@@ -6,7 +6,8 @@
     "vitepress-build": {
       "inputs": [
         "...",
-        "{workspaceRoot}/tools/idempotency-keys/ts/test/helpers/memory-store.ts"
+        "{workspaceRoot}/tools/idempotency-keys/ts/test/helpers/memory-store.ts",
+        "!{projectRoot}/src/**/reviewed.txt"
       ]
     },
     "vitepress-dev": {
@@ -16,6 +17,27 @@
         "command": "vitepress dev",
         "cwd": "{projectRoot}"
       },
+      "dependsOn": [
+        "^build"
+      ]
+    },
+    "check-docs-reviewed": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ./scripts/docs-reviewed.mjs --check",
+        "color": true,
+        "cwd": "{projectRoot}"
+      },
+      "cache": false
+    },
+    "docs-reviewed": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node ./scripts/docs-reviewed.mjs",
+        "color": true,
+        "cwd": "{projectRoot}"
+      },
+      "cache": false,
       "dependsOn": [
         "^build"
       ]

@@ -1,0 +1,9 @@
+# Written by docs/scripts/docs-reviewed.mjs: the public surface of pg-dolly-schema that the pages
+# in this directory were last read against, each file with its SHA-256 (line endings normalized).
+# `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
+# rewrite this file with `nx run @leyman/docs:docs-reviewed -- pg-dolly-schema`, never by hand.
+db5ee60c4c74f63064a754554f74decc7647b796cf24126db6fbd31a51ed5221  apps/pg-dolly-schema/README.md
+c9148cc03ca7392faf71f162b720180481b816273097f86fb38668f9f83bdd72  apps/pg-dolly-schema/dist/index.d.ts
+943eed2b6873d26f2e430fda9e192271b2ae366f02643ba303cc30f4a5155733  apps/pg-dolly-schema/dist/lib/errors.d.ts
+3cb1ae669bda7548194bf6abebc49e4f3c4f68d72d12e1f6d4020090c0f905c5  apps/pg-dolly-schema/dist/lib/snapshot-schema.d.ts
+24e5d11f8aa1de045b704a1435afe89797fa4960e0dace600682d32ed93a408c  apps/pg-dolly-schema/src/cli.ts

@@ -294,6 +294,14 @@ Writes each version pinned in several files from its one source (`leyman/main/sc
 
 ---
 
+### `check-docs-reviewed`
+
+Only in `@leyman/docs`: runs [`docs/scripts/docs-reviewed.mjs`](../../../docs/scripts/docs-reviewed.mjs) `--check`, which fails when a documented package's public surface changed since its hand-written pages were last reviewed, naming the files that changed and the pages to read (see the [docs-site skill](../docs-site/SKILL.md#keeping-pages-in-sync)). The surface is each source's README, `WHY-*.md` and the declarations reachable from its `exports` (also into workspace packages with no pages of their own), plus the `surface` globs in `projects.ts` (which must cover a CLI's flags); each file's hash is recorded in `reviewed.txt` beside the pages. Runs in `check:lint`, after the packages are built, since it reads their declarations. Uncached: its inputs are spread over every documented package and the globs in `projects.ts`, and it takes about 0.2 s.
+
+`nx run @leyman/docs:docs-reviewed -- <slug>...` records the current surface once the pages have been read, edited or not. It depends on `^build`, and no other target writes `reviewed.txt`.
+
+---
+
 ### `schema-snapshot`
 
 Keeps `schema.sql` of what the package's Postgres migrations build, with [`pg-dolly-schema`](../../../apps/pg-dolly-schema/): migrates an empty database on the `postgres` sidecar (Dagger's service in CI), dumps its schema, and writes `schema.sql`. In CI it only checks, failing if the committed file is stale. Tests build their databases from it with [`pg-dolly`](../../../tools/pg-dolly/) (see the [testing skill](../testing/SKILL.md#postgres-tests)).

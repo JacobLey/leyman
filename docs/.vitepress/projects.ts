@@ -41,6 +41,12 @@ export interface Package {
      */
     readonly sources: readonly string[];
     /**
+     * Globs of repo files, beyond each source's README, WHY file and public declarations, whose
+     * change means the pages need reading again: a CLI's flags, another language's README, a
+     * spec. `docs/scripts/docs-reviewed.mjs` hashes them, and fails when one matches nothing.
+     */
+    readonly surface?: readonly string[];
+    /**
      * Slugs of related packages. Declared on one side, shown on both.
      */
     readonly related?: readonly string[];
@@ -78,6 +84,17 @@ export interface Demo {
      */
     readonly readmes?: readonly { readonly title: string; readonly path: string }[];
     readonly pages: readonly Page[];
+}
+
+/**
+ * An infrastructure entry: a demo's shape, with pages written by hand.
+ */
+export interface Infrastructure extends Demo {
+    /**
+     * Globs of repo files, beyond the source's README, whose change means the pages need reading
+     * again. See `surface` on `Package`.
+     */
+    readonly surface?: readonly string[];
 }
 
 /**
@@ -180,6 +197,7 @@ export const packages: readonly Package[] = [
         category: 'Schemas and types',
         pitch: 'Generate TypeScript types from JSON Schema files and OpenAPI documents, with strict schema checks and the same types Juniper infers.',
         sources: ['apps/genever/ts'],
+        surface: ['apps/genever/ts/src/cli.ts', 'apps/genever/go/README.md'],
         related: ['populate-files', 'generated-signature'],
         pages: [
             { text: 'Overview', link: '' },
@@ -212,6 +230,7 @@ export const packages: readonly Package[] = [
         category: 'Schemas and types',
         pitch: 'Parse XML into typed objects, validated against a schema written in TypeScript or generated from an XSD.',
         sources: ['apps/xenever'],
+        surface: ['apps/xenever/src/cli.ts'],
         related: ['genever', 'generated-signature'],
         pages: [
             { text: 'Overview', link: '' },
@@ -280,6 +299,7 @@ export const packages: readonly Package[] = [
         category: 'Testing',
         pitch: 'Starts AWS Emulator for tests, on a free port, and returns its endpoint, credentials and certificate authority, in TypeScript and Go.',
         sources: ['tools/aws-emulator-launch/ts'],
+        surface: ['tools/aws-emulator-launch/go/README.md'],
         related: ['idempotency-keys'],
         pages: [
             { text: 'Overview', link: '' },
@@ -344,6 +364,7 @@ export const packages: readonly Package[] = [
         category: 'Testing',
         pitch: 'Keep a schema.sql of what your Postgres migrations build, for any migration tool, and fail CI when it’s stale.',
         sources: ['apps/pg-dolly-schema'],
+        surface: ['apps/pg-dolly-schema/src/cli.ts'],
         related: ['populate-files'],
         pages: [
             { text: 'Overview', link: '' },
@@ -357,6 +378,11 @@ export const packages: readonly Package[] = [
         category: 'Generated files and monorepo tooling',
         pitch: 'Nx plugin that derives every dependsOn from declared lifecycle stages (build, test, …) and the targets bound to them.',
         sources: ['apps/nx-lifecycle'],
+        surface: [
+            'apps/nx-lifecycle/src/commands/*-command.ts',
+            'apps/nx-lifecycle/out/schema.json',
+            'apps/nx-lifecycle/out/nx-executor/schema.json',
+        ],
         related: ['populate-files'],
         pages: [
             { text: 'Overview', link: '' },
@@ -385,6 +411,7 @@ export const packages: readonly Package[] = [
         category: 'Generated files and monorepo tooling',
         pitch: 'Writes TypeScript barrel files (an index.ts that re-exports its directory) with import extensions that resolve under Node ESM, and checks in CI that they are up to date.',
         sources: ['apps/barrelify'],
+        surface: ['apps/barrelify/src/cli.ts'],
         related: ['populate-files'],
         pages: [
             { text: 'Overview', link: '' },
@@ -399,6 +426,10 @@ export const packages: readonly Package[] = [
         category: 'Generated files and monorepo tooling',
         pitch: 'Write generated files from code, and fail CI when they are out of date or were edited by hand, with editable manual sections.',
         sources: ['apps/populate-files/ts', 'apps/populate-files/load-populate-files'],
+        surface: [
+            'apps/populate-files/load-populate-files/src/cli.ts',
+            'apps/populate-files/go/README.md',
+        ],
         related: ['generated-signature'],
         pages: [
             { text: 'Overview', link: '' },
@@ -427,6 +458,7 @@ export const packages: readonly Package[] = [
         category: 'Generated files and monorepo tooling',
         pitch: 'Sign generated files so hand edits are detected by an ESLint rule or a single function call, while manual sections stay editable.',
         sources: ['tools/generated-signature/ts'],
+        surface: ['tools/generated-signature/go/README.md'],
         pages: [
             { text: 'Overview', link: '' },
             { text: 'Getting started', link: 'getting-started' },
@@ -472,6 +504,7 @@ export const packages: readonly Package[] = [
         category: 'Data and caching',
         pitch: 'Server-side support for the Idempotency-Key header, so clients can safely retry a POST. Works across instances on a shared store, with Postgres, DynamoDB and Valkey built in, in TypeScript and Go.',
         sources: ['tools/idempotency-keys/ts'],
+        surface: ['tools/idempotency-keys/SPEC.md', 'tools/idempotency-keys/go/README.md'],
         related: ['lease-cache'],
         pages: [
             { text: 'Overview', link: '' },
@@ -779,12 +812,13 @@ export const demos: readonly Demo[] = [
  * systems rather than examples, so `related` names other infrastructure entries. Pages live in
  * `src/infrastructure/<slug>/`.
  */
-export const infrastructure: readonly Demo[] = [
+export const infrastructure: readonly Infrastructure[] = [
     {
         slug: 'nx-cache',
         title: 'Hosted Nx cache',
         pitch: 'One Nx cache shared by CI and every devcontainer, on a Cloudflare Worker and R2. Anyone can read from it, and only CI on main can write to it, using GitHub OIDC. The Worker is deployed with wrangler, and OpenTofu manages its bucket and tokens.',
         source: 'infra/nx-cache',
+        surface: ['infra/nx-cache/tofu/*.tf', 'infra/nx-cache/worker/src/**/*.ts'],
         files: [
             { label: 'The Worker', path: 'infra/nx-cache/worker/src/handle.ts' },
             { label: 'OIDC check', path: 'infra/nx-cache/worker/src/github-oidc.ts' },

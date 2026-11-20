@@ -90,13 +90,13 @@ Infrastructure ([`infra/`](../../../infra/)) is documented the same way as demos
 
 ## Keeping pages in sync
 
-Every change to a documented package's API, behavior, defaults, CLI flags or errors updates its pages **in the same commit**. A change that needs a [changeset](../versioning/SKILL.md) or a README update almost always needs a docs update too.
+Every change to a documented package's API, behavior, defaults, CLI flags or errors updates its pages **in the same commit**. `check-docs-reviewed`, in `verify`, makes sure they were read: each package's pages (and each infrastructure entry's) have a `reviewed.txt` recording the public surface they were last read against, which is each source's README, `WHY-*.md` and the declarations reachable from its `exports` (also into workspace packages with no pages of their own), plus the `surface` globs in `projects.ts`, which must cover a CLI's flags. When the surface changes, the check fails, naming the files that changed and the pages to read.
 
-1. `grep -rn '<changed name>' docs/src/<package>/` to find every page that mentions what changed. Option tables, CLI tables and "Things to know" lists are easy to miss.
-2. Update examples, tables and prose. Add the new feature where a reader would look for it (usually a guide and the reference page).
-3. Build: `nx run @leyman/docs:build`.
+1. Read those pages against the change. `grep -rn '<changed name>' docs/src/packages/<package>/` finds every mention; option tables, CLI tables and "Things to know" lists are easy to miss. Fix what it made wrong, and add a new feature where a reader would look for it (usually a guide and the reference page).
+2. Record the review, whether the pages needed an edit or not: `nx run @leyman/docs:docs-reviewed -- <slug>`, and commit `reviewed.txt` with the change.
+3. Build: `nx run @leyman/docs:build`. It type-checks examples against the built types, but can't catch changed behavior, defaults, output shown in comments, or JSON examples.
 
-The build catches some drift on its own: examples are type-checked against the package's built types, so a renamed export or changed signature fails it. It can't catch changed behavior, defaults, CLI flags, output shown in comments, or JSON examples, so read the pages rather than relying on a green build.
+A behavior change that touches neither the README nor the declarations doesn't trip the check, so read the pages anyway (it usually deserves a README line, which then does). When a package's behavior is documented by files outside its declarations, such as a CLI's flags or another language's README, add them to its `surface`.
 
 The README and the docs site cover the same API, so keep them consistent. Fix a mistake found in one in the other.
 

@@ -1,0 +1,6 @@
+# Written by docs/scripts/docs-reviewed.mjs: the public surface of haywire-launcher that the pages
+# in this directory were last read against, each file with its SHA-256 (line endings normalized).
+# `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
+# rewrite this file with `nx run @leyman/docs:docs-reviewed -- haywire-launcher`, never by hand.
+91a191e58cce2c4f70f8ad3a917fae31f4fcd60b2e1a76312195af731fc564e0  tools/haywire-launcher/README.md
+6ad1b363253bb427bbe5c2f90ea0c14ad2a36c1292f6beea4916065f3e29bd86  tools/haywire-launcher/dist/launch.d.ts

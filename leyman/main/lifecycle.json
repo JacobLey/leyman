@@ -81,6 +81,7 @@
     "rust-clippy": "check:lint",
     "tofu-validate": "check:lint",
     "check-version": "check:lint",
+    "check-docs-reviewed": "check:lint",
     "tsc": "build:run",
     "vitepress-build": "build:run",
     "rust-wasm": "build:run",

@@ -1,0 +1,13 @@
+# Written by docs/scripts/docs-reviewed.mjs: the public surface of vitest-chain that the pages
+# in this directory were last read against, each file with its SHA-256 (line endings normalized).
+# `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
+# rewrite this file with `nx run @leyman/docs:docs-reviewed -- vitest-chain`, never by hand.
+69a4f2c0906fd18c559e97d59db6b60454bab6bdc5f44ca80a5bf7c318d9b39d  tools/test-chain/test-chain-core/dist/index.d.ts
+05ae55043969f98769a3da0f43edcf340e35c0e2d7607a8e4bc36a684f348306  tools/test-chain/test-chain-core/dist/lib/chain.d.ts
+1fa5845e2ff4a1741d2ff4cecad4914d141dd72f3daa9ead7a83caf585c5cfc8  tools/test-chain/test-chain-core/dist/lib/errors.d.ts
+2df39bbc07f74692939dfb81d1098626f7e53322c2048b9b06e4aa4fe47b206f  tools/test-chain/test-chain-core/dist/lib/framework.d.ts
+5d6793eee63982ca0f059be1fe94b6b2c63be43f6080a62ac2e35cf3336b5331  tools/test-chain/test-chain-core/dist/lib/merge-context.d.ts
+d0f4a0b778e4b4c0fcfb6521852b10e694d0e3ea2d3e8972914de7c18b708be6  tools/test-chain/test-chain-core/dist/lib/wrappers.d.ts
+27748b8ea32f3d49717969817e849edbe275831dfb0ef2f4ac9cdacebad78f73  tools/test-chain/vitest-chain/README.md
+877bf03ebdaefa4ffb25576add3b79a18b3e720690d65a300fa1e4c7484b26d6  tools/test-chain/vitest-chain/dist/index.d.ts
+1367f39070e636854e590d82426278ace5cdd6d664abbfbea13d4b78e05f6495  tools/test-chain/vitest-chain/dist/lib/types.d.ts

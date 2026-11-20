@@ -1,0 +1,12 @@
+# Written by docs/scripts/docs-reviewed.mjs: the public surface of nx-cache that the pages
+# in this directory were last read against, each file with its SHA-256 (line endings normalized).
+# `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
+# rewrite this file with `nx run @leyman/docs:docs-reviewed -- nx-cache`, never by hand.
+d54d6485f809eb177d6fc38dc7dca13e152292731f35568892b2ffd309c7e21b  infra/nx-cache/README.md
+547a6eaeb4a26f119e319da8821b1b319911be412e62c3f6bf940a8859c1f0bb  infra/nx-cache/tofu/main.tf
+f1fd634851174720227fb64206a6596ae06e5c57813091cfc320699e0fe8bb69  infra/nx-cache/tofu/outputs.tf
+ecfbc1089aa58352b8a541104bd8ac3945b80f92b6178f914843951afe560db0  infra/nx-cache/tofu/variables.tf
+0152527d252aca41e44c3bf6c840c1477be2368f0b26063af20cfd0092d2fcf7  infra/nx-cache/tofu/versions.tf
+0799a90eb4e71a56be98f61458a5c68ff89cc8286eb916f70436f95158d7d933  infra/nx-cache/worker/src/github-oidc.ts
+a89f1d9ca0d32be477ff1689d1896d5666e26cdda136959d76d77a062c9c1656  infra/nx-cache/worker/src/handle.ts
+111d9e02538880d133c84621d4c95f60bb53d8a56023a1551de669048af7fc25  infra/nx-cache/worker/src/worker.ts

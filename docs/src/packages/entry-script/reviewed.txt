@@ -1,0 +1,8 @@
+# Written by docs/scripts/docs-reviewed.mjs: the public surface of entry-script that the pages
+# in this directory were last read against, each file with its SHA-256 (line endings normalized).
+# `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
+# rewrite this file with `nx run @leyman/docs:docs-reviewed -- entry-script`, never by hand.
+bcf77bee26beeee092441457baa4923bf4dbef8512f8d8a3dd58d4cf2658282f  tools/entry-script/README.md
+339ef48c44bfe47619b417259b5f8c897c9e21edd9ae24a0fb26b4baf6b71829  tools/entry-script/dist/index.d.ts
+039a053627e41a13ddb1c277b1e18b5d0e10121a08859b377ab34d968137d76a  tools/entry-script/dist/lib/entry-script.d.ts
+703558c5ebeabae7fa670c35c3e8b8afc0a4685e5f49a54d6a3581e0aa929bc5  tools/entry-script/dist/lib/not-implemented-error.d.ts

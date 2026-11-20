@@ -1080,6 +1080,11 @@
         "prepare:_"
       ]
     },
+    "check-docs-reviewed": {
+      "dependsOn": [
+        "check:_"
+      ]
+    },
     "install:_": {
       "executor": "nx:noop",
       "dependsOn": [
@@ -1175,7 +1180,8 @@
         "check-go-release",
         "rust-clippy",
         "tofu-validate",
-        "check-version"
+        "check-version",
+        "check-docs-reviewed"
       ],
       "configurations": {
         "__lifecycle": {}

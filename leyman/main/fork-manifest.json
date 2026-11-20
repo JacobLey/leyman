@@ -642,6 +642,7 @@
       ]
     },
     "repoOnlyTargets": [
+      "check-docs-reviewed",
       "check-fork-manifest",
       "check-parity",
       "check-skills",
