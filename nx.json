@@ -323,6 +323,40 @@
         "check:_"
       ]
     },
+    "check-readme-links": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node ${NX_WORKSPACE_ROOT}/leyman/main/scripts/check-readme-links.mjs"
+        ],
+        "color": true
+      },
+      "cache": true,
+      "inputs": [
+        "shared-globals",
+        {
+          "externalDependencies": [
+            "github-slugger",
+            "ignore",
+            "mdast-util-from-markdown",
+            "mdast-util-gfm",
+            "mdast-util-to-string",
+            "micromark-extension-gfm"
+          ]
+        },
+        "{workspaceRoot}/leyman/main/scripts/check-readme-links.mjs",
+        "{workspaceRoot}/leyman/main/scripts/visible-files.mjs",
+        "{workspaceRoot}/pnpm-workspace.yaml",
+        "{workspaceRoot}/**/.gitignore",
+        "{workspaceRoot}/**/package.json",
+        "{workspaceRoot}/**/README.md",
+        "{workspaceRoot}/**/WHY-*.md"
+      ],
+      "outputs": [],
+      "dependsOn": [
+        "check:_"
+      ]
+    },
     "check-go-release": {
       "executor": "nx:run-commands",
       "options": {
@@ -1103,6 +1137,7 @@
         "check-skills",
         "check-skill-references",
         "check-workspace-dependencies",
+        "check-readme-links",
         "drop-when-check",
         "drizzle-kit-check",
         "go-lint",

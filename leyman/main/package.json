@@ -27,6 +27,12 @@
     "@typescript/native": "catalog:",
     "drop-when": "workspace:^",
     "eslint": "catalog:",
+    "github-slugger": "catalog:",
+    "ignore": "catalog:",
+    "mdast-util-from-markdown": "catalog:",
+    "mdast-util-gfm": "catalog:",
+    "mdast-util-to-string": "catalog:",
+    "micromark-extension-gfm": "catalog:",
     "nx": "catalog:",
     "nx-lifecycle": "workspace:^",
     "typescript": "catalog:"

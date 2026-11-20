@@ -72,6 +72,7 @@
     "check-skills": "check:lint",
     "check-skill-references": "check:lint",
     "check-workspace-dependencies": "check:lint",
+    "check-readme-links": "check:lint",
     "drop-when-check": "check:lint",
     "drizzle-kit-check": "check:lint",
     "go-lint": "check:lint",

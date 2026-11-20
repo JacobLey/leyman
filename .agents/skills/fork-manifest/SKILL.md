@@ -110,6 +110,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `scripts/commands/test-ci` | verify |
 | `scripts/commands/test-only` | test |
 | `scripts/commands/yolo-claude` | the agent without prompts, in the container |
+| `leyman/main/scripts/visible-files.mjs` | lists the files Git would see from the .gitignore files, for the checks that read the workspace |
 | `scripts/worktree` | creates and opens worktrees from the host |
 | `.gitattributes` | marks generated output |
 | `.gitignore` | what the targets write and nothing should commit |
@@ -183,6 +184,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | Path | Why |
 |------|-----|
 | `.agents/skills/versioning` | changesets |
+| `leyman/main/scripts/check-readme-links.mjs` | the check-readme-links target |
 | `.changeset/config.json` | how changesets versions packages |
 
 ### `rust`: has Rust crates

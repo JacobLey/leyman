@@ -161,14 +161,12 @@ Export types used by the API should be documented inline where first used, or in
 
 ## Links
 
-The README is rendered on npmjs.com, which does not resolve relative links inside a monorepo package (`./WHY-PACKAGE.md` 404s there). Every link must be absolute:
+The README and WHY files are rendered on npmjs.com, which does not resolve relative links inside a monorepo package (`./WHY-PACKAGE.md` 404s there). [`check-readme-links`](../nx-tasks-reference/SKILL.md#check-readme-links) fails on a relative link, or an in-page anchor that isn't GitHub's slug of one of the file's headings (`` ### `suite(title, fn)` `` is `#suitetitle-fn`). Where links go:
 
 - Another package's README → its npm page: `https://www.npmjs.com/package/<name>`
 - Any other repo file (WHY file, LICENSE, config) → `https://github.com/<owner>/<repo>/blob/main/<repo path>` (for leyman, `https://github.com/JacobLey/leyman/blob/main/<repo path>`)
 - A package on the [docs site](../docs-site/SKILL.md#documented-packages) links its overview page near the top: `Guides and the full reference are on the [docs site](<docs site>/packages/<slug>/).` (for leyman, `https://jacobley.github.io/leyman/packages/<slug>/`) Its `package.json` `homepage` is that page too (npm's "Homepage" link is for a project site; npm already shows the README). Others keep `homepage` on the GitHub README. The docs build fails when either is missing.
-- In-page anchors (`#...`) are fine, but must match GitHub's slug of the full heading text: `` ### `suite(title, fn)` `` is `#suitetitle-fn`, not `#suite`. Repeated headings get `-1`, `-2` suffixes.
-
-The same applies to WHY files, which link back to the README via its npm page.
+- A WHY file → the README by its npm page.
 
 ## Prose
 

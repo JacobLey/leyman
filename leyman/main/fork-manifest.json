@@ -291,6 +291,15 @@
       "why": "the gofmt target"
     },
     {
+      "path": "leyman/main/scripts/visible-files.mjs",
+      "why": "lists the files Git would see from the .gitignore files, for the checks that read the workspace"
+    },
+    {
+      "path": "leyman/main/scripts/check-readme-links.mjs",
+      "when": "publishing",
+      "why": "the check-readme-links target"
+    },
+    {
       "path": "leyman/main/scripts/check-go-release.mjs",
       "when": "go",
       "why": "the check-go-release target"
@@ -553,7 +562,12 @@
       "@naxodev/gonx"
     ],
     "publishing": [
-      "@changesets/cli"
+      "@changesets/cli",
+      "github-slugger",
+      "mdast-util-from-markdown",
+      "mdast-util-gfm",
+      "mdast-util-to-string",
+      "micromark-extension-gfm"
     ]
   },
   "nx": {
@@ -605,7 +619,8 @@
         "schema-snapshot"
       ],
       "publishing": [
-        "check-version"
+        "check-version",
+        "check-readme-links"
       ],
       "rust": [
         "rust-clippy",

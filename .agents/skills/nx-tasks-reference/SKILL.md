@@ -192,6 +192,14 @@ Fails if a `package.json` or catalog takes a package in this workspace from npm 
 
 ---
 
+### `check-readme-links`
+
+Fails if the README or a `WHY-*.md` file of a published package (one without `"private": true`) has a relative link, or an in-page anchor that matches none of the file's headings as GitHub slugs them (github-slugger) or an HTML `id` or `name` (`leyman/main/scripts/check-readme-links.mjs`). npmjs.com renders these files and can't follow either. Files are parsed as GitHub Flavored Markdown, so code isn't read for links, and only files Git would see count. Runs in `check:lint`.
+
+**Add when:** Never: only `@leyman/main` has it.
+
+---
+
 ### `drop-when-check`
 
 Fails on a malformed [`drop-when`](../../../apps/drop-when/) marker (the line beside a workaround naming the upstream fix or the date that ends it) in any file of the workspace that no `.gitignore` ignores, naming the file and line. It leaves out `apps/drop-when`, whose sources, tests and README hold the token as examples. Runs in `check:lint`, cached on every file of the workspace. It reads no Git metadata, so it runs the same in Dagger, whose source has no `.git`.

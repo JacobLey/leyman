@@ -5,6 +5,7 @@
     "biome": {},
     "check-fork-manifest": {},
     "check-parity": {},
+    "check-readme-links": {},
     "check-skills": {},
     "check-skill-references": {},
     "check-workspace-dependencies": {},

@@ -211,6 +211,7 @@ catalog:
   fast-equals: ^6.2.1
   fastify: ^5.12.6
   find-up: ^8.0.0
+  github-slugger: ^2.0.0
   globals: ^17.13.0
   hono: ^4.13.17
   ignore: ^7.0.14
@@ -221,6 +222,10 @@ catalog:
   jose: ^6.2.14
   ky: ^2.2.0
   lru-cache: ^11.5.3
+  mdast-util-from-markdown: ^2.1.0
+  mdast-util-gfm: ^3.1.0
+  mdast-util-to-string: ^4.0.0
+  micromark-extension-gfm: ^3.0.0
   # The stable line, for tests. wrangler 4 ships a 5.x prerelease of its own, whose options are still changing
   miniflare: ^4.20260730.0
   mocha: ^12.0.3
