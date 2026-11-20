@@ -316,7 +316,8 @@
         "shared-globals",
         "{workspaceRoot}/leyman/main/scripts/check-workspace-dependencies.mjs",
         "{workspaceRoot}/pnpm-workspace.yaml",
-        "{workspaceRoot}/**/package.json"
+        "{workspaceRoot}/**/package.json",
+        "{workspaceRoot}/.changeset/*.md"
       ],
       "outputs": [],
       "dependsOn": [

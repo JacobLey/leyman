@@ -38,4 +38,4 @@ A released module requires its workspace dependencies at their `VERSION` (with a
 
 `go install <module>/cmd/...@<version>` refuses a module whose `go.mod` has `replace` directives, so the genever command is installed with `go get -tool` (which ignores a dependency's `replace`) instead. A root `go.work` doesn't avoid them: Go still fetches each workspace module's required version, which doesn't exist until it is tagged.
 
-A changeset naming a package that is no longer in the workspace makes `changeset version` fail, so delete or edit changesets when removing a package.
+[`check-workspace-dependencies`](../nx-tasks-reference/SKILL.md#check-workspace-dependencies) fails on a changeset naming a private package, or one no longer in the workspace (which would make `changeset version` fail), so edit or delete changesets when removing a package.

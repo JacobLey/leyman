@@ -507,7 +507,7 @@
     },
     {
       "path": "leyman/main/scripts/check-workspace-dependencies.mjs",
-      "why": "only matters to a workspace that also publishes what it depends on"
+      "why": "holds this repo's named catalogs and demos layout, and only matters to a workspace that also publishes what it depends on"
     },
     {
       "path": "leyman/main/scripts/drop-when-report.sh",
