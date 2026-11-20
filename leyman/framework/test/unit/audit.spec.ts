@@ -111,9 +111,21 @@ suite('audit', () => {
             });
         });
 
+        test('Finds a prerelease of the version on npm', async () => {
+            const report = await auditRepo({
+                'packages/pub/node_modules/@leyman/configs/package.json': {
+                    version: '0.2.0-next.1',
+                },
+            });
+
+            expect(problemsOf(report)).to.deep.equal({
+                versions: ['@leyman/configs: 0.2.0-next.1 installed, 0.2.0 on npm'],
+            });
+        });
+
         test('Accepts versions ahead of npm, and packages npm lacks', async () => {
             const report = await auditRepo({
-                'node_modules/@leyman/configs/package.json': { version: '0.2.0-next.1' },
+                'node_modules/@leyman/configs/package.json': { version: '0.2.1-next.1' },
                 'node_modules/nx-lifecycle/package.json': { version: '0.0.1' },
                 'packages/pub/node_modules/@leyman/configs/package.json': { version: '0.10.0' },
             });

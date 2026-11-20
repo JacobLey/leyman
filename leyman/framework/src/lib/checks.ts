@@ -4,6 +4,7 @@ import type { Document, Pair, Scalar, YAMLMap } from 'yaml';
 import type { PackageJson, Workspace, WorkspacePackage } from './workspace.js';
 import Path from 'node:path';
 import { isMap, parse } from 'yaml';
+import { isOlder } from './semver.js';
 
 /**
  * A tier of adoption, as the tiers page numbers them: checks, shared configs, the Nx plugin and lifecycle, and the
@@ -142,17 +143,6 @@ const floorOf = (range: string | undefined): number | undefined => {
     return match === null ? undefined : Number(match.groups!.major);
 };
 
-/**
- * Orders versions part by part, as numbers: `0.10.0` is after `0.9.0`. A prerelease counts as after its release, which
- * only ever reads as ahead of npm.
- *
- * @param a - a version
- * @param b - another version
- * @returns negative when `a` is older
- */
-const compareVersions = (a: string, b: string): number =>
-    a.localeCompare(b, 'en', { numeric: true });
-
 const eslintConfigCheck: Check = {
     id: 'eslint-config',
     tier: 1,
@@ -243,7 +233,7 @@ const versionsCheck: Check = {
                 continue;
             }
             for (const version of versions) {
-                if (compareVersions(version, latest) < 0) {
+                if (isOlder(version, latest)) {
                     problems.push(`${name}: ${version} installed, ${latest} on npm`);
                 }
             }
