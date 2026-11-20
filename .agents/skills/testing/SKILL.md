@@ -22,7 +22,7 @@ To run one test, use the play button in VS Code ([`vscode-tests`](../../../leyma
 
 100% lines, statements, functions and branches, enforced by `coverage-report` as the last step of `test` (`test:report`). An incomplete package fails `test`.
 
-Coverage is per package: only the package's own tests count, not tests of packages that depend on it. Every package must fully test itself.
+Coverage is per package: only the package's own tests count, not tests of packages that depend on it.
 
 Checks that span packages, which no single package can test, go in a test-only package under `e2e/` (see [create-package](../create-package/SKILL.md#e2e-packages)). These have no source of their own, so no coverage report.
 
@@ -86,7 +86,7 @@ Tests are compiled into `dist-test/` (`tsc-test`) and run against the package's 
   ```
 
   `tsconfig.test.json` sets `rootDir` and `outDir` so TypeScript reads `#test/...` from `test/`. `src/` likewise imports its own files outside the current folder as `#internal/...`.
-- **Never import `../../src/...`**: it would load a second copy of the module (breaking `instanceof` and singletons) and skip the published types.
+- `import-x/no-relative-parent-imports` rejects `../../src/...`, which would load a second copy of the module (breaking `instanceof` and singletons) and skip the published types.
 
 ## Libraries
 

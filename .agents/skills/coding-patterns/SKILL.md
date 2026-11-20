@@ -153,7 +153,7 @@ If you need to access private fields for testing or mocking, that is a sign of p
 
 ## Custom errors: named hierarchy
 
-When defining errors, extend from a package-specific abstract base class and always set `.name` explicitly:
+When defining errors, extend from a package-specific abstract base class and set `.name` explicitly (`unicorn/custom-error-definition` fails a class that doesn't):
 
 ```ts
 export abstract class HaywireError extends Error {}

@@ -18,7 +18,7 @@ The main checkout stays wherever you cloned it. Worktrees go in a **dedicated si
 ```
 ~/code/
   some-other-project/          <- untouched, never mounted
-  <repo>/                      <- main checkout, owns .git (never delete it)
+  <repo>/                      <- main checkout, owns .git
   <repo>-worktrees/            <- created automatically
     feat-x/                    <- worktree for branch feat/x
     .shared/
@@ -158,7 +158,7 @@ Then:
 
 If you are already in a worktree, do the work there, on its branch. Don't create another worktree: `scripts/worktree new` is only for starting a branch from the main checkout.
 
-Never `rm` the worktree you are running in; `scripts/worktree` refuses to do it.
+Remove a worktree only with `scripts/worktree rm`, which refuses to remove the worktree you are running in or the main checkout. A raw `rm -rf` or `git worktree remove` checks neither.
 
 ---
 

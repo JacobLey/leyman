@@ -47,7 +47,7 @@ Rules ship with the package whose code they are about, as an ESLint plugin on a 
 ### Writing a plugin
 
 - Put the plugin under `src/eslint/` (entry `src/eslint/plugin.ts`, rules in `src/eslint/rules/`), exported as `"./eslint": "./dist/eslint/plugin.js"`. Files under any `eslint/` directory may name object methods in PascalCase, for AST visitors like `Program`.
-- The main entry point must never import from `src/eslint/`. Import `eslint` for types only (`import type`), and declare it as an optional peer (`peerDependencies` + `peerDependenciesMeta.optional`) plus a devDependency. [`e2e/published-entrypoints`](../../../e2e/published-entrypoints/test/integration/eslint-entrypoints.spec.ts) checks all of this for every package with an `./eslint` export.
+- Keep the main entry point free of `src/eslint/`, import `eslint` for types only (`import type`), and declare it as an optional peer (`peerDependencies` + `peerDependenciesMeta.optional`) plus a devDependency. [`e2e/published-entrypoints`](../../../e2e/published-entrypoints/test/integration/eslint-entrypoints.spec.ts) checks all of this for every package with an `./eslint` export.
 - The plugin has `meta.namespace` and a flat `configs.recommended` that turns on its rules and registers the plugin itself (`recommended.plugins = { [namespace]: plugin }`), so consumers can use it on its own. See [`generated-signature`'s plugin](../../../tools/generated-signature/ts/src/eslint/plugin.ts) and [`juniper`'s](../../../apps/juniper/src/eslint/plugin.ts).
 - Each rule has `meta.docs.url` pointing at a `### \`<namespace>/<rule>\`` section of the package README, with a wrong and a right example.
 - Prefer AST and import tracking over type information. Autofix only when the fix is always safe; no fix at all where it would just approve the problem.
@@ -55,7 +55,7 @@ Rules ship with the package whose code they are about, as an ESLint plugin on a 
 
 ### Turning a plugin on in a project
 
-Pass the plugin to `configGenerator`, which turns on its `configs.recommended` rules for the package's source files, except under `test/` (tests build fixtures freely, e.g. a schema per test). The project must depend on the package providing it:
+Pass the plugin to `configGenerator`, which turns on its `configs.recommended` rules for the package's source files, except under `test/` (tests build fixtures freely, e.g. a schema per test). Hoisting is off, so the import only resolves once the project depends on the package providing it:
 
 ```js
 import configGenerator from '@leyman/eslint-config';
@@ -69,4 +69,4 @@ export default configGenerator({
 });
 ```
 
-`@leyman/eslint-config` never imports a package's plugin itself: every package devDepends on it, so that would be a circular dependency. Nx builds the plugin's package before linting (its `dist` is an input of `eslint`), so rule changes apply to dependents without publishing. A package isn't linted by its own plugin.
+`@leyman/eslint-config` can't import a package's plugin itself: every package devDepends on it, so `disallowWorkspaceCycles` would fail the install. Nx builds the plugin's package before linting (its `dist` is an input of `eslint`), so rule changes apply to dependents without publishing. A package isn't linted by its own plugin.
