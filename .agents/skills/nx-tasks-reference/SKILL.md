@@ -167,6 +167,23 @@ Fails if a skill that a package of this workspace ships (`<package>/skills/<name
 
 ---
 
+### `check-skill-references`
+
+Fails if a skill names something that doesn't exist (`leyman/main/scripts/check-skill-references.mjs`). It reads every `SKILL.md` in a `skills/<name>/` directory that Git would commit, each once from its source, with the other `.md` files beside it, and reports:
+
+- frontmatter the skills table can't read (`name` and `description` plain, on one line, between `---` lines ending in a line feed, without `: `, a trailing `:` or ` #`), or a `name` other than the directory's;
+- a relative Markdown link, outside code, that doesn't resolve from the file;
+- in a repository skill (in an `.agents/skills/<name>/` directory), a path in inline code, read from the root, that doesn't exist or that no committed path matches when it holds a glob or placeholder (`*`, `<pkg>`, `{ts,go}`);
+- in a repository skill, `nx run <project>:<target>` with an unknown project or target, or `nx run-many`/`nx affected -t` with a target no project has, code blocks included.
+
+A skill a package ships (`<package>/skills/<name>/`) is read where the package is installed, so only its frontmatter and links are checked, and a link must stay inside the package. It skips what may not mean this repository rather than report a sound reference: code without a `/`, starting with `./` or `../`, whose first directory isn't one at the root (`src/`, `@leyman/configs/...`, `unicorn/no-thenable`), with a URL, after a possessive ("the package's", "its") or given as an example ("e.g."), and paths Git ignores. `docs/scripts/populate-docs.mjs` and `fork-manifest.mjs` read the frontmatter with its `readSkillFrontmatter`.
+
+Runs in `check:lint`, cached on the skills, the list of paths Git would commit or has deleted, and the files Nx reads targets from (`project.json`, `package.json`, `pnpm-workspace.yaml`, the local Nx plugins and what the Go and Rust plugins read). The Nx commands need the project graph (`nx graph --file=stdout`), so the installed workspace, and the rest needs a Git checkout, so CI runs them apart: `--no-nx-targets` in the `test` job before Dagger, and `--only-nx-targets` in Dagger's `Floors`, which finds the repository skills on disk. Each says what it skipped. With neither flag outside a Git checkout, as in the source Dagger tests, it checks nothing and says so.
+
+**Add when:** Never: only `@leyman/main` has it.
+
+---
+
 ### `check-workspace-dependencies`
 
 Fails if a `package.json` or catalog takes a package in this workspace from npm rather than `workspace:` (`leyman/main/scripts/check-workspace-dependencies.mjs`), including through an `npm:` alias. pnpm's `disallowWorkspaceCycles` fails on a cycle, and a published copy is the only way around it. Runs in `check:lint`.

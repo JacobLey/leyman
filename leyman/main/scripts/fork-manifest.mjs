@@ -29,6 +29,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { readSkillFrontmatter } from './check-skill-references.mjs';
 
 export const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
 
@@ -673,29 +674,6 @@ const rewriteMainReadme = (files, to) => {
         target,
         withoutTable.join('\n').replace(scriptsHeading, () => scriptsHeading + note)
     );
-};
-
-/**
- * A skill's `name` and `description`, from its frontmatter. Only plain one-line values are read, as
- * `docs/scripts/populate-docs.mjs` reads them for this repository's table; anything else fails rather than being
- * misread.
- *
- * @param file - the `SKILL.md`, for the error
- * @param text - its content
- * @returns its name and description
- * @throws {Error} when either is missing or not a plain one-line value
- */
-const readSkillFrontmatter = (file, text) => {
-    const frontmatter = /^---\n(?<yaml>.*?)\n---\n/sv.exec(text)?.groups?.yaml ?? '';
-    const field = key => {
-        const pattern = new RegExp(`^${key}:(?<value>.*)$`, 'mv');
-        const value = pattern.exec(frontmatter)?.groups?.value.trim();
-        if (!value || /^["'>\|]/v.test(value)) {
-            throw new Error(`${file}: frontmatter needs a plain one-line ${key}`);
-        }
-        return value;
-    };
-    return { name: field('name'), description: field('description') };
 };
 
 /**

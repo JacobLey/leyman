@@ -453,6 +453,35 @@
         "check:_"
       ]
     },
+    "check-skill-references": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node ${NX_WORKSPACE_ROOT}/leyman/main/scripts/check-skill-references.mjs"
+        ],
+        "color": true
+      },
+      "cache": true,
+      "inputs": [
+        "shared-globals",
+        "{workspaceRoot}/leyman/main/scripts/check-skill-references.mjs",
+        "{workspaceRoot}/**/skills/**/*.md",
+        {
+          "runtime": "{ git ls-files --cached --others --exclude-standard; git ls-files --deleted; } 2>/dev/null | cksum"
+        },
+        "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/pnpm-workspace.yaml",
+        "{workspaceRoot}/**/project.json",
+        "{workspaceRoot}/**/package.json",
+        "{workspaceRoot}/leyman/main/scripts/nx-*-plugin.mjs",
+        "{workspaceRoot}/**/Cargo.toml",
+        "{workspaceRoot}/**/main.go"
+      ],
+      "outputs": [],
+      "dependsOn": [
+        "check:_"
+      ]
+    },
     "check-parity": {
       "executor": "nx:run-commands",
       "options": {
@@ -1072,6 +1101,7 @@
         "check-fork-manifest",
         "check-parity",
         "check-skills",
+        "check-skill-references",
         "check-workspace-dependencies",
         "drop-when-check",
         "drizzle-kit-check",

@@ -26,6 +26,7 @@ Nx, ESLint, Biome, Changesets, TypeScript and the like are dependencies of this 
 | [`audit-starter.mjs`](./scripts/audit-starter.mjs)                               | Runs every `sh` block of the getting-started page in a temporary directory, then `verify`. Not part of `verify` itself                                                             |
 | [`check-go-release.mjs`](./scripts/check-go-release.mjs)                         | Checks a released Go module's `VERSION`, changelog and module path, and that what it requires from the workspace is released                                                       |
 | [`link-skills.mjs`](./scripts/link-skills.mjs)                                   | Links the skills this workspace's packages ship into `.agents/skills`, which pnpm only does for installed dependencies                                                             |
+| [`check-skill-references.mjs`](./scripts/check-skill-references.mjs)             | Checks that the skills' frontmatter parses, and that the paths, links and `nx run` targets they name exist                                                                         |
 
 ## Why the root `package.json` has no dependencies
 

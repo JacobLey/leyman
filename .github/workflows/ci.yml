@@ -79,6 +79,10 @@ jobs:
       - name: Check skill links
         run: node leyman/main/scripts/link-skills.mjs --check
 
+      # Here for the same reasons. The Nx commands they name need the project graph, so `Floors` checks those
+      - name: Check skill references
+        run: node leyman/main/scripts/check-skill-references.mjs --no-nx-targets
+
       # Here because it reads the released modules' tags with git: a pull request fails when it changes a released Go
       # module's code without bumping its VERSION
       - name: Check Go releases

@@ -236,9 +236,9 @@ func (m *Ci) Test(
 }
 
 // Check the support floors and generated config: install, build, then in parallel verify generated lifecycle config
-// and the generated files `New` leaves out of the source are up to date, check published entry points import on their
-// oldest supported Node.js and their types check on the oldest supported TypeScript, and test released Go modules on
-// their oldest supported Go.
+// and the generated files `New` leaves out of the source are up to date, and the Nx commands the skills name exist,
+// check published entry points import on their oldest supported Node.js and their types check on the oldest supported
+// TypeScript, and test released Go modules on their oldest supported Go.
 //
 // Separate from `Test` so CI runs it on its own runner: `floor-types` runs a `tsc` per CPU for minutes, which next
 // to `test-ci` slowed tests past their timeouts.
@@ -249,9 +249,9 @@ func (m *Ci) Floors(
 	// +optional
 	nxCache *dagger.Service,
 	// The files `docs/scripts/populate-docs.mjs` generates in the paths `New` leaves out of the source (its
-	// `ciExcluded`), and the skills `AGENTS.md`'s table is generated from, and only those, so editing anything else
-	// there never invalidates this call. A file it generates there that is missing from this list fails the check as
-	// out of date, as does a missing skill, so the list can't fall behind silently.
+	// `ciExcluded`), and the skills `AGENTS.md`'s table is generated from (whose Nx commands are checked too), and only
+	// those, so editing anything else there never invalidates this call. A file it generates there that is missing from
+	// this list fails the check as out of date, as does a missing skill, so the list can't fall behind silently.
 	// +defaultPath="/"
 	// +ignore=["*", "!AGENTS.md", "!README.md", "!.agents/skills/*/SKILL.md", "!.claude/rules/docs-site-sync.md", "!.github/ISSUE_TEMPLATE/bug_report.yml", "!.github/ISSUE_TEMPLATE/feature_request.yml"]
 	generated *dagger.Directory,
@@ -266,10 +266,13 @@ func (m *Ci) Floors(
 	})
 	group.Go(func() error {
 		// `build` already ran it on the rest. With these files present, it checks them too (`CI` is set, so a file that
-		// would change fails it). On the built workspace: it needs `populate-files`, `generated-signature` and Biome
+		// would change fails it). On the built workspace: it needs `populate-files`, `generated-signature` and Biome.
+		// Then the Nx commands the skills name, which need the project graph: the rest of `check-skill-references` runs
+		// before Dagger, from the checkout, as this source has no `.git`
 		_, err := built.
 			WithDirectory(workdir, generated).
 			WithExec([]string{"node", "docs/scripts/populate-docs.mjs"}).
+			WithExec([]string{"node", "leyman/main/scripts/check-skill-references.mjs", "--only-nx-targets"}).
 			Sync(ctx)
 
 		return err

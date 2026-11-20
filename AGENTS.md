@@ -5,7 +5,7 @@
 
 This is an Nx-managed PNPM monorepo. See [nx.dev](https://nx.dev) for general Nx documentation.
 
-This file is the entry point for any coding agent; `CLAUDE.md` is a symlink to it. Put agent-focused documentation in `SKILL.md` files under `.agents/skills/` (or a package's own `.agents/skills/`), each listed under [Skills](#skills) by its `name` and `description` frontmatter. Each `.claude/skills` is a link to the `.agents/skills` beside it, for Claude Code, which reads only that.
+This file is the entry point for any coding agent; `CLAUDE.md` is a symlink to it. Put agent-focused documentation in `SKILL.md` files under `.agents/skills/` (or a package's own `.agents/skills/`), each listed under [Skills](#skills) by its `name` and `description` frontmatter. Each `.claude/skills` is a link to the `.agents/skills` beside it, for Claude Code, which reads only that. `verify` fails on a skill that names a path, link or `nx run` target that doesn't exist (the `check-skill-references` target).
 
 <!-- fork-manifest:repo-only -->
 The table is generated from that frontmatter by [`docs/scripts/populate-docs.mjs`](./docs/scripts/populate-docs.mjs) (`nx run @leyman/docs:populate-docs`): edit this file only inside its manual sections.

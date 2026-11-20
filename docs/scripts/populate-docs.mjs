@@ -16,6 +16,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { manualSection, signatureToken } from 'generated-signature';
 import { populateFiles } from 'populate-files';
+import { readSkillFrontmatter } from '../../leyman/main/scripts/check-skill-references.mjs';
 import { demos, infrastructure, packages } from '../.vitepress/projects.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -691,29 +692,9 @@ if (nestedReadmes.length > 0) {
     );
 }
 
-/**
- * A skill's `name` and `description`, from the frontmatter of its `SKILL.md`. Only plain one-line
- * values are read, which every skill here uses; anything else fails, rather than being misread.
- *
- * @param filePath - the `SKILL.md`, from the root
- * @returns its name and description
- * @throws when either is missing or not a plain one-line value
- */
-const readSkill = filePath => {
-    const frontmatter = /^---\n(?<yaml>.*?)\n---\n/sv.exec(
-        readFileSync(path.join(root, filePath), 'utf8')
-    )?.groups?.yaml;
-    const field = key => {
-        const value = new RegExp(`^${key}:(?<value>.*)$`, 'mv')
-            .exec(frontmatter ?? '')
-            ?.groups?.value.trim();
-        if (!value || /^["'\|>]/v.test(value)) {
-            throw new Error(`${filePath}: frontmatter needs a plain one-line ${key}`);
-        }
-        return value;
-    };
-    return { name: field('name'), description: field('description') };
-};
+// A skill's `name` and `description`, read as every reader of the skills table reads them
+const readSkill = filePath =>
+    readSkillFrontmatter(filePath, readFileSync(path.join(root, filePath), 'utf8'));
 
 const skillFiles = directory =>
     existsSync(path.join(root, directory))

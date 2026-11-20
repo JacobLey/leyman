@@ -6,6 +6,7 @@
     "check-fork-manifest": {},
     "check-parity": {},
     "check-skills": {},
+    "check-skill-references": {},
     "check-workspace-dependencies": {},
     "drop-when-check": {},
     "populate-versions": {},

@@ -70,6 +70,7 @@
     "check-fork-manifest": "check:lint",
     "check-parity": "check:lint",
     "check-skills": "check:lint",
+    "check-skill-references": "check:lint",
     "check-workspace-dependencies": "check:lint",
     "drop-when-check": "check:lint",
     "drizzle-kit-check": "check:lint",
