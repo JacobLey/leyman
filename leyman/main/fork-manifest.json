@@ -112,11 +112,6 @@
       "why": "writing docs pages"
     },
     {
-      "path": ".claude/rules/docs-site-sync.md",
-      "when": "docs-site",
-      "why": "keeps docs pages in step with their packages"
-    },
-    {
       "path": ".agents/skills/versioning",
       "when": "publishing",
       "why": "changesets"

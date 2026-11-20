@@ -1,7 +1,7 @@
 /**
  * Generates the package lists that docs repeat: the README's package and demo tables, the
  * projects skill's tables, the docs-site skill's tables, `docs/README.md`'s list of documented
- * packages, the paths of the docs-site rule, and the package dropdowns of the issue templates.
+ * packages, and the package dropdowns of the issue templates.
  * Also the principles skill `@leyman/configs` ships, from the principles page, and the skills
  * table of `AGENTS.md`, from each skill's frontmatter. And each documented package's `why` page,
  * from its `WHY-<PACKAGE>.md`, and each demo's page, from its READMEs.
@@ -174,8 +174,6 @@ const whyFiles = directory =>
     readdirSync(path.join(root, directory))
         .filter(name => /^WHY-.+\.md$/v.test(name))
         .map(name => `${directory}/${name}`);
-const readmes = directory =>
-    existsSync(path.join(root, directory, 'README.md')) ? [`${directory}/README.md`] : [];
 
 const manual = (filePath, id) => manualSection({ id, filePath });
 const header = () =>
@@ -328,29 +326,6 @@ ${manual(filePath, 'infrastructure')}
 ${showcaseTable('Infrastructure', 'infrastructure', infrastructure)}
 
 ${manual(filePath, 'rest')}
-`;
-};
-
-const docsSiteRule = () => {
-    const filePath = '.claude/rules/docs-site-sync.md';
-    const paths = [
-        ...packages.flatMap(({ sources }) =>
-            sources.flatMap(source => [`${source}/src/**`, ...readmes(source), ...whyFiles(source)])
-        ),
-        ...[...demos, ...infrastructure].flatMap(({ source }) => [
-            `${source}/**/src/**`,
-            `${source}/**/README.md`,
-        ]),
-    ].toSorted(byName);
-    return `---
-paths:
-${paths.map(entry => `  - "${entry}"`).join('\n')}
-${manualSection({ id: 'paths', comment: { start: '#' }, indent: '  ' })}
----
-
-${header()}
-
-${manual(filePath, 'body')}
 `;
 };
 
@@ -762,7 +737,6 @@ const files = [
     { filePath: 'docs/README.md', content: docsReadme },
     { filePath: '.agents/skills/projects/SKILL.md', content: projectsSkill },
     { filePath: '.agents/skills/docs-site/SKILL.md', content: docsSiteSkill },
-    { filePath: '.claude/rules/docs-site-sync.md', content: docsSiteRule },
     { filePath: 'leyman/configs/skills/principles/SKILL.md', content: principlesSkill },
     {
         filePath: '.github/ISSUE_TEMPLATE/bug_report.yml',

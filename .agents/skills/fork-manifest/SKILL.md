@@ -155,7 +155,6 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | Path | Why |
 |------|-----|
 | `.agents/skills/docs-site` | writing docs pages |
-| `.claude/rules/docs-site-sync.md` | keeps docs pages in step with their packages |
 
 ### `drizzle`: has packages with Drizzle migrations
 
