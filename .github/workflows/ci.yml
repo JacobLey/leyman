@@ -26,7 +26,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Keep in sync with `engineVersion` in `dagger/dagger.json` and `.devcontainer/Dockerfile`
+  # `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
   DAGGER_VERSION: 0.21.11
   # For the scripts jobs run from the checkout around Dagger (some need Node.js 22 or later), rather than whichever
   # Node.js the runner image has. The version of `nodeImage` in `dagger/main.go`, which `check-parity` checks
@@ -64,6 +64,12 @@ jobs:
       # Here, because the source Dagger tests leaves out the devcontainer and this workflow
       - name: Check version parity
         run: node leyman/main/scripts/check-parity.mjs
+
+      # fork-manifest:when dagger
+      # Here for the same reason. With `CI` set it writes nothing, and fails on a version that differs from its source
+      - name: Check written versions
+        run: node leyman/main/scripts/populate-versions.mjs
+      # fork-manifest:end
 
       # Here for the same reason, and because it lists files with git, which that source also leaves out
       - name: Check fork manifest

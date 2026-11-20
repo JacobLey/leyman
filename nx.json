@@ -178,6 +178,19 @@
         "prepare:_"
       ]
     },
+    "populate-versions": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node ${NX_WORKSPACE_ROOT}/leyman/main/scripts/populate-versions.mjs"
+        ],
+        "color": true
+      },
+      "cache": false,
+      "dependsOn": [
+        "prepare:_"
+      ]
+    },
     "gofmt": {
       "executor": "nx:run-commands",
       "options": {
@@ -454,12 +467,9 @@
         "{workspaceRoot}/.devcontainer/Dockerfile",
         "{workspaceRoot}/.devcontainer/docker-compose.yml",
         "{workspaceRoot}/.github/workflows/ci.yml",
-        "{workspaceRoot}/.github/workflows/adoption-audits.yml",
         "{workspaceRoot}/.github/workflows/comparison-report.yml",
-        "{workspaceRoot}/.github/workflows/test-uncached.yml",
         "{workspaceRoot}/Cargo.lock",
         "{workspaceRoot}/Cargo.toml",
-        "{workspaceRoot}/dagger/dagger.json",
         "{workspaceRoot}/dagger/main.go",
         "{workspaceRoot}/demos/local-ingress/run",
         "{workspaceRoot}/infra/nx-cache/tofu/variables.tf",
@@ -1013,7 +1023,8 @@
         "schema-snapshot",
         "genever-go",
         "dagger-develop",
-        "populate-docs"
+        "populate-docs",
+        "populate-versions"
       ],
       "configurations": {
         "__lifecycle": {}

@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 env:
-  # Keep in sync with `engineVersion` in `dagger/dagger.json` and `.devcontainer/Dockerfile`
+  # `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
   DAGGER_VERSION: 0.21.11
 
 jobs:

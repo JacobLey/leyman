@@ -2,7 +2,8 @@
 // different runtime than local development (see "Version parity" in the devcontainer skill).
 //
 // Each value stays where it is used, and is read with a pattern anchored on its name. A value that can't be found
-// fails too, so renaming a pin can't quietly drop it from the check.
+// fails too, so renaming a pin can't quietly drop it from the check. A version with one source, such as Dagger's, is
+// written into its copies by `populate-versions.mjs` instead.
 //
 // Has no dependencies, because CI's `test` job runs it straight from the checkout, with no `node_modules`.
 
@@ -15,7 +16,6 @@ const dockerfile = '.devcontainer/Dockerfile';
 const compose = '.devcontainer/docker-compose.yml';
 const workflow = '.github/workflows/ci.yml';
 const reportWorkflow = '.github/workflows/comparison-report.yml';
-const uncachedWorkflow = '.github/workflows/test-uncached.yml';
 const wrangler = 'infra/nx-cache/worker/wrangler.jsonc';
 
 // `BASE_IMAGE` names the Debian release by number, every other image by codename
@@ -88,21 +88,6 @@ const checks = () => ({
         ),
     ],
     'OpenTofu image': [dockerArg('TOFU_IMAGE'), daggerConst('tofuImage')],
-    Dagger: [
-        dockerArg('DAGGER_VERSION'),
-        mapped(
-            read('dagger/dagger.json', /"engineVersion": "(?<value>.+)"/v, 'engineVersion'),
-            version => version.replace(/^v/v, '')
-        ),
-        workflowEnv('DAGGER_VERSION'),
-        read(
-            '.github/workflows/adoption-audits.yml',
-            /^ {2}DAGGER_VERSION: (?<value>.+)$/mv,
-            'DAGGER_VERSION'
-        ),
-        workflowEnv('DAGGER_VERSION', reportWorkflow),
-        workflowEnv('DAGGER_VERSION', uncachedWorkflow),
-    ],
     Debian: [
         mapped(dockerArg('BASE_IMAGE'), image =>
             debianCodenames.get(/debian(?<release>\d+)$/v.exec(imageTag(image))?.groups?.release)

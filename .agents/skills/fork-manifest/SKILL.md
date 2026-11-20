@@ -144,6 +144,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `scripts/commands/dagger-develop` | regenerates the Dagger module's code |
 | `scripts/commands/dagger-test` | runs CI locally |
 | `scripts/nx/dagger-develop.sh` | the dagger-develop target |
+| `leyman/main/scripts/populate-versions.mjs` | the populate-versions target, which writes the Dagger version from dagger/dagger.json into the Dockerfile and workflows |
 | `dagger` | the CI module, to copy and adapt |
 
 ### `docs-site`: has a VitePress docs site

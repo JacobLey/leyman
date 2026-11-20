@@ -8,6 +8,7 @@
     "check-skills": {},
     "check-workspace-dependencies": {},
     "drop-when-check": {},
+    "populate-versions": {},
     "eslint": {
       "inputs": [
         "eslint-input",

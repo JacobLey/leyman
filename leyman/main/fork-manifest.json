@@ -267,6 +267,11 @@
       "why": "the dagger-develop target"
     },
     {
+      "path": "leyman/main/scripts/populate-versions.mjs",
+      "when": "dagger",
+      "why": "the populate-versions target, which writes the Dagger version from dagger/dagger.json into the Dockerfile and workflows"
+    },
+    {
       "path": "scripts/nx/drizzle-kit-check.sh",
       "when": "drizzle",
       "why": "the drizzle-kit-check target"
@@ -572,7 +577,8 @@
     },
     "targets": {
       "dagger": [
-        "dagger-develop"
+        "dagger-develop",
+        "populate-versions"
       ],
       "docs-site": [
         "vitepress-build"

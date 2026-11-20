@@ -160,6 +160,7 @@ RUN cd /tmp \
 
 # fork-manifest:when dagger
 FROM base AS dagger
+# `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
 ARG DAGGER_VERSION=0.21.11
 RUN curl -fsSL https://dl.dagger.io/dagger/install.sh | DAGGER_VERSION=${DAGGER_VERSION} BIN_DIR=/opt/dagger sh
 # fork-manifest:end

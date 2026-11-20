@@ -153,7 +153,7 @@ Runs every `sh` block of the [getting-started page](../../../docs/src/framework/
 
 ### `check-parity`
 
-Fails if the versions the devcontainer and CI pin separately differ (`leyman/main/scripts/check-parity.mjs`), naming each location and its value. Runs in `check:lint`. It skips inside Dagger, whose source leaves out `.devcontainer`, `.github` and `dagger`, so CI's `test` job runs the script from the checkout before Dagger starts.
+Fails if the versions the devcontainer and CI pin separately differ (`leyman/main/scripts/check-parity.mjs`), naming each location and its value. A version with one source is written by [`populate-versions`](#populate-versions) instead. Runs in `check:lint`. It skips inside Dagger, whose source leaves out `.devcontainer`, `.github` and `dagger`, so CI's `test` job runs the script from the checkout before Dagger starts.
 
 **Add when:** Never: only `@leyman/main` has it. A new pin goes in the script's `checks`.
 
@@ -250,6 +250,14 @@ Rewrites `index.ts` files that contain an `// AUTO-BARREL` marker with correct r
 ### `populate-docs`
 
 Only in `@leyman/docs`: runs [`docs/scripts/populate-docs.mjs`](../../../docs/scripts/populate-docs.mjs), which writes the generated docs pages (each demo's page, each `why.md`) and the tables in `AGENTS.md`, the READMEs and the skills (see the [docs-site skill](../docs-site/SKILL.md)). In CI it only checks. It runs in `prepare:generate`, before `vitepress-build` reads the pages, so a new demo's page is written before the site builds. Uncached: it reads every project's README and `package.json`.
+
+---
+
+### `populate-versions`
+
+Writes each version pinned in several files from its one source (`leyman/main/scripts/populate-versions.mjs`): the Dagger version from `engineVersion` in `dagger/dagger.json` into `ARG DAGGER_VERSION` in `.devcontainer/Dockerfile` and `DAGGER_VERSION` in the workflows' `env`. Each copy is one line, found by its name and rewritten in place, so the rest of those files stays hand-written; a copy it can't find fails. In CI it only checks, naming the file and line of each copy that differs. Runs in `prepare:generate`. Uncached: it reads a handful of small files. It skips inside Dagger, whose source leaves out `.devcontainer` and `.github`, so CI's `test` job runs the script from the checkout before Dagger starts.
+
+**Add when:** Never: only `@leyman/main` has it. A new copy, or a new version with one source, goes in the script's `versions`.
 
 ---
 
