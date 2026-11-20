@@ -1,9 +1,11 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers -- Each check names its tier by the number the tiers page gives it */
 
 import type { Document, Pair, Scalar, YAMLMap } from 'yaml';
+import type { InstallableReason, Packument } from './release-age.js';
 import type { PackageJson, Workspace, WorkspacePackage } from './workspace.js';
 import Path from 'node:path';
 import { isMap, parse } from 'yaml';
+import { installableLatest, readReleaseAge, releaseAgeExclusions } from './release-age.js';
 import { isOlder } from './semver.js';
 
 /**
@@ -27,9 +29,13 @@ export const tiers: readonly Tier[] = [1, 2, 3, 4];
  */
 export interface CheckContext {
     /**
-     * The `latest` version of a package on npm, or `false` to skip what needs the network.
+     * A package's packument on npm, `undefined` when npm has none, or `false` to skip what needs the network.
      */
-    readonly latestVersion: false | ((name: string) => Promise<string | undefined>);
+    readonly packument: false | ((name: string) => Promise<Packument | undefined>);
+    /**
+     * When the audit runs, in milliseconds since the epoch, which `minimumReleaseAge` counts back from.
+     */
+    readonly now: number;
 }
 
 /**
@@ -143,6 +149,8 @@ const floorOf = (range: string | undefined): number | undefined => {
     return match === null ? undefined : Number(match.groups!.major);
 };
 
+const msPerMinute = 60_000;
+
 const eslintConfigCheck: Check = {
     id: 'eslint-config',
     tier: 1,
@@ -200,10 +208,10 @@ const checkPackageCheck: Check = {
 const versionsCheck: Check = {
     id: 'versions',
     tier: 1,
-    title: 'The framework packages installed are their latest versions',
+    title: "The framework packages installed are the latest versions pnpm's minimumReleaseAge allows",
     fix: 'Update them, reading each changelog: pnpm update --recursive --latest <package>',
-    run: async (workspace, { latestVersion }) => {
-        if (latestVersion === false) {
+    run: async (workspace, { packument, now }) => {
+        if (packument === false) {
             return { skipped: 'offline' };
         }
         const dirs = new Set(['.', ...workspace.packages.map(({ dir }) => dir)]);
@@ -221,22 +229,48 @@ const versionsCheck: Check = {
                 installed.set(name, versions);
             }
         }
+        const releaseAge = readReleaseAge(
+            (workspace.pnpmWorkspace?.toJS() ?? {}) as Readonly<Record<string, unknown>>
+        );
+        if ('invalid' in releaseAge) {
+            return [`pnpm-workspace.yaml: ${releaseAge.invalid}`];
+        }
+        const { minutes, isDefault, exclude } = releaseAge;
+        const age = `minimumReleaseAge (${minutes} minutes${isDefault ? ", pnpm's default" : ''})`;
+        const newest: Readonly<Record<InstallableReason, (version: string) => string>> = {
+            latest: version => `${version} on npm`,
+            aged: version => `${version} is the newest past the ${age}`,
+            exempt: version =>
+                `${version} on npm, which minimumReleaseAgeExclude exempts from the ${age}`,
+            undated: version =>
+                `${version} on npm, which has no publish times for the ${age} to check`,
+        };
         const problems: string[] = [];
         for (const [name, versions] of installed) {
-            let latest: string | undefined;
+            let found: Packument | undefined;
             try {
-                latest = await latestVersion(name);
+                found = await packument(name);
             } catch (error) {
                 return { skipped: `npm's registry: ${(error as Error).message}` };
             }
-            if (latest === undefined) {
+            const target =
+                found &&
+                installableLatest(
+                    found,
+                    minutes > 0 ? now - minutes * msPerMinute : undefined,
+                    releaseAgeExclusions(exclude, name)
+                );
+            if (target === undefined) {
                 continue;
             }
-            for (const version of versions) {
-                if (isOlder(version, latest)) {
-                    problems.push(`${name}: ${version} installed, ${latest} on npm`);
-                }
-            }
+            problems.push(
+                ...[...versions]
+                    .filter(version => isOlder(version, target.version))
+                    .map(
+                        version =>
+                            `${name}: ${version} installed, ${newest[target.reason](target.version)}`
+                    )
+            );
         }
         return problems;
     },

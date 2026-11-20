@@ -67,7 +67,7 @@ export default class Cli extends EntryScript {
                 async options => {
                     const report = await audit({
                         cwd: options.cwd,
-                        ...(options.offline && { latestVersion: false }),
+                        ...(options.offline && { packument: false }),
                     });
                     console.log(formatReport(report, skill));
                     if (options.tier !== undefined && report.tier < options.tier) {

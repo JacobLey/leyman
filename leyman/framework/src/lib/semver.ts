@@ -1,7 +1,7 @@
 /**
  * A version split into what semver orders it by.
  */
-interface Semver {
+export interface Semver {
     readonly release: readonly [number, number, number];
     readonly prerelease: readonly string[];
 }
@@ -15,7 +15,7 @@ const semverPattern =
  * @param version - a version
  * @returns its parts, or `undefined` when it isn't semver
  */
-const parseVersion = (version: string): Semver | undefined => {
+export const parseVersion = (version: string): Semver | undefined => {
     const groups = semverPattern.exec(version)?.groups;
     return (
         groups && {
@@ -55,7 +55,7 @@ const compareIdentifiers = (a: string, b: string): number => {
  * @param b - another version
  * @returns negative when `a` is older
  */
-const compareSemver = (a: Semver, b: Semver): number => {
+export const compareSemver = (a: Semver, b: Semver): number => {
     const release = a.release.findIndex((part, index) => part !== b.release[index]);
     if (release !== -1) {
         return a.release[release]! - b.release[release]!;

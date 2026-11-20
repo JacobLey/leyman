@@ -1,14 +1,41 @@
-import type { AuditReport, CheckResult } from '@leyman/framework';
+import type { AuditReport, CheckResult, Packument } from '@leyman/framework';
 import type { Files } from '#test/lib/repo.js';
 import { mkdir } from 'node:fs/promises';
 import Path from 'node:path';
 import { expect } from '@leyman/expect';
 import { audit } from '@leyman/framework';
 import { afterEach, suite, test } from 'mocha-chain';
-import { writeRepo } from '#test/lib/repo.js';
+import { fullRepo, writeRepo } from '#test/lib/repo.js';
 
-const latestVersion = async (name: string): Promise<string | undefined> =>
-    name === '@leyman/configs' ? '0.2.0' : undefined;
+// 2026-11-20T12:00:00Z
+const now = 1_795_176_000_000;
+const msPerDay = 86_400_000;
+
+/**
+ * A packument of `@leyman/configs` alone, published as many days before {@link now} as each version gives.
+ *
+ * @param latest - its `latest` version
+ * @param ages - each version's age in days
+ * @returns the packument function an audit takes
+ */
+const registry =
+    (latest: string, ages: Readonly<Record<string, number>>) =>
+    async (name: string): Promise<Packument | undefined> =>
+        name === '@leyman/configs'
+            ? {
+                  'dist-tags': { latest },
+                  versions: Object.fromEntries(Object.keys(ages).map(version => [version, {}])),
+                  time: Object.fromEntries(
+                      Object.entries(ages).map(([version, days]) => {
+                          // eslint-disable-next-line unicorn/prefer-temporal -- Temporal isn't in Node.js 22, the floor the tests also run on
+                          const published = new Date(now - days * msPerDay);
+                          return [version, published.toISOString()];
+                      })
+                  ),
+              }
+            : undefined;
+
+const packument = registry('0.2.0', { '0.1.9': 30, '0.2.0': 10 });
 
 const problemsOf = (report: AuditReport): Record<string, readonly string[]> =>
     Object.fromEntries(
@@ -25,7 +52,7 @@ suite('audit', () => {
         return repo.root;
     };
     const auditRepo = async (files: Files, base?: Files): Promise<AuditReport> =>
-        audit({ cwd: await tracked(files, base), latestVersion });
+        audit({ cwd: await tracked(files, base), packument, now });
 
     afterEach(async () => {
         await Promise.all(removes.splice(0).map(async remove => remove()));
@@ -101,26 +128,177 @@ suite('audit', () => {
     });
 
     suite('versions', () => {
-        test('Finds packages behind npm', async () => {
+        const workspaceYaml = (settings: string): string =>
+            `${fullRepo['pnpm-workspace.yaml'] as string}${settings}`;
+        const configsProblems = async (
+            installed: string,
+            settings: string,
+            published: (name: string) => Promise<Packument | undefined>
+        ): Promise<Record<string, readonly string[]>> =>
+            problemsOf(
+                await audit({
+                    cwd: await tracked({
+                        'packages/pub/node_modules/@leyman/configs/package.json': {
+                            version: installed,
+                        },
+                        'pnpm-workspace.yaml': workspaceYaml(settings),
+                    }),
+                    packument: published,
+                    now,
+                })
+            );
+        const weekOld = 'minimumReleaseAge: 10080\n';
+        const releases = registry('0.3.0', {
+            '0.1.9': 30,
+            '0.2.0': 10,
+            '0.2.1-next.0': 8,
+            '0.3.0': 2,
+        });
+
+        test("Finds packages behind npm, past pnpm's default minimumReleaseAge", async () => {
             const report = await auditRepo({
                 'packages/pub/node_modules/@leyman/configs/package.json': { version: '0.1.9' },
             });
 
             expect(problemsOf(report)).to.deep.equal({
-                versions: ['@leyman/configs: 0.1.9 installed, 0.2.0 on npm'],
+                versions: [
+                    "@leyman/configs: 0.1.9 installed, 0.2.0 is the newest past the minimumReleaseAge (1440 minutes, pnpm's default)",
+                ],
             });
         });
 
-        test('Finds a prerelease of the version on npm', async () => {
-            const report = await auditRepo({
-                'packages/pub/node_modules/@leyman/configs/package.json': {
-                    version: '0.2.0-next.1',
-                },
-            });
-
-            expect(problemsOf(report)).to.deep.equal({
+        test('Finds a prerelease of the version npm has', async () => {
+            expect(
+                await configsProblems('0.2.0-next.1', 'minimumReleaseAge: 0\n', packument)
+            ).to.deep.equal({
                 versions: ['@leyman/configs: 0.2.0-next.1 installed, 0.2.0 on npm'],
             });
+        });
+
+        test('Finds packages behind the newest version past minimumReleaseAge', async () => {
+            expect(await configsProblems('0.1.9', weekOld, releases)).to.deep.equal({
+                versions: [
+                    '@leyman/configs: 0.1.9 installed, 0.2.0 is the newest past the minimumReleaseAge (10080 minutes)',
+                ],
+            });
+        });
+
+        test('Accepts the newest version past minimumReleaseAge', async () => {
+            expect(await configsProblems('0.2.0', weekOld, releases)).to.deep.equal({});
+        });
+
+        test('Accepts versions newer than minimumReleaseAge allows', async () => {
+            expect(await configsProblems('0.3.0-next.0', weekOld, releases)).to.deep.equal({});
+        });
+
+        test('Accepts any version while none is old enough', async () => {
+            expect(
+                await configsProblems(
+                    '0.1.0',
+                    weekOld,
+                    registry('0.2.0', { '0.1.9': 6, '0.2.0': 1 })
+                )
+            ).to.deep.equal({});
+        });
+
+        test('Reads minimumReleaseAge from a string of digits, as pnpm does', async () => {
+            expect(
+                await configsProblems('0.1.9', "minimumReleaseAge: '10080'\n", releases)
+            ).to.deep.equal({
+                versions: [
+                    '@leyman/configs: 0.1.9 installed, 0.2.0 is the newest past the minimumReleaseAge (10080 minutes)',
+                ],
+            });
+        });
+
+        test("Reads a null minimumReleaseAge as pnpm's default", async () => {
+            expect(
+                await configsProblems('0.2.0', 'minimumReleaseAge: null\n', releases)
+            ).to.deep.equal({
+                versions: [
+                    "@leyman/configs: 0.2.0 installed, 0.3.0 is the newest past the minimumReleaseAge (1440 minutes, pnpm's default)",
+                ],
+            });
+        });
+
+        const invalid: readonly (readonly [setting: string, problem: string])[] = [
+            ['minimumReleaseAge: -1\n', 'minimumReleaseAge is -1'],
+            ['minimumReleaseAge: -0\n', 'minimumReleaseAge is -0'],
+            ['minimumReleaseAge: 1.5\n', 'minimumReleaseAge is 1.5'],
+            ["minimumReleaseAge: 'week'\n", 'minimumReleaseAge is "week"'],
+            ['minimumReleaseAge: true\n', 'minimumReleaseAge is true'],
+        ];
+        for (const [setting, problem] of invalid) {
+            test(`Reports ${setting.trim()}, which pnpm rejects`, async () => {
+                expect(await configsProblems('0.3.0', setting, releases)).to.deep.equal({
+                    versions: [
+                        `pnpm-workspace.yaml: ${problem}, which pnpm rejects: it takes a whole number of minutes`,
+                    ],
+                });
+            });
+        }
+
+        test('Reports a minimumReleaseAgeExclude that is not a list, which pnpm rejects', async () => {
+            expect(
+                await configsProblems('0.3.0', "minimumReleaseAgeExclude: '@leyman/*'\n", releases)
+            ).to.deep.equal({
+                versions: [
+                    'pnpm-workspace.yaml: minimumReleaseAgeExclude is "@leyman/*", which pnpm rejects: it takes a list of package names',
+                ],
+            });
+        });
+
+        test('Compares with latest when minimumReleaseAge is 0', async () => {
+            expect(
+                await configsProblems('0.2.0', 'minimumReleaseAge: 0\n', releases)
+            ).to.deep.equal({
+                versions: ['@leyman/configs: 0.2.0 installed, 0.3.0 on npm'],
+            });
+        });
+
+        test('Compares with latest when minimumReleaseAgeExclude names the package', async () => {
+            expect(
+                await configsProblems(
+                    '0.2.0',
+                    `${weekOld}minimumReleaseAgeExclude:\n  - '@leyman/*'\n`,
+                    releases
+                )
+            ).to.deep.equal({
+                versions: [
+                    '@leyman/configs: 0.2.0 installed, 0.3.0 on npm, which minimumReleaseAgeExclude exempts from the minimumReleaseAge (10080 minutes)',
+                ],
+            });
+        });
+
+        test('Installs the versions minimumReleaseAgeExclude names whatever their age', async () => {
+            expect(
+                await configsProblems(
+                    '0.2.0',
+                    `${weekOld}minimumReleaseAgeExclude:\n  - '@leyman/configs@0.3.0'\n`,
+                    releases
+                )
+            ).to.deep.equal({
+                versions: [
+                    '@leyman/configs: 0.2.0 installed, 0.3.0 on npm, which minimumReleaseAgeExclude exempts from the minimumReleaseAge (10080 minutes)',
+                ],
+            });
+        });
+
+        test('Compares with latest when npm has no publish times', async () => {
+            expect(
+                await configsProblems('0.2.0', weekOld, async () => ({
+                    'dist-tags': { latest: '0.3.0' },
+                    versions: { '0.2.0': {}, '0.3.0': {} },
+                }))
+            ).to.deep.equal({
+                versions: [
+                    '@leyman/configs: 0.2.0 installed, 0.3.0 on npm, which has no publish times for the minimumReleaseAge (10080 minutes) to check',
+                ],
+            });
+        });
+
+        test('Accepts any version of a package whose every version was unpublished', async () => {
+            expect(await configsProblems('0.2.0', weekOld, async () => ({}))).to.deep.equal({});
         });
 
         test('Accepts versions ahead of npm, and packages npm lacks', async () => {
@@ -134,9 +312,9 @@ suite('audit', () => {
         });
 
         const skipped = async (
-            latest: false | (() => Promise<string>)
+            fetchPackument: false | (() => Promise<Packument>)
         ): Promise<CheckResult | undefined> => {
-            const report = await audit({ cwd: await tracked({}), latestVersion: latest });
+            const report = await audit({ cwd: await tracked({}), packument: fetchPackument, now });
             expect(report.tier).to.equal(4);
             return report.checks.find(({ id }) => id === 'versions');
         };
@@ -348,7 +526,7 @@ peerDependencyRules:
         const root = await tracked({ 'biome.json': null });
         await mkdir(Path.join(root, 'biome.json'));
 
-        await expect(audit({ cwd: root, latestVersion: false })).to.eventually.be.rejectedWith(
+        await expect(audit({ cwd: root, packument: false })).to.eventually.be.rejectedWith(
             /EISDIR/v
         );
     });

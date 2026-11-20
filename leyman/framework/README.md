@@ -49,7 +49,7 @@ Audit of /home/me/my-workspace
 Tier 1: Checks
   ✓ Each TypeScript package lints with @leyman/eslint-config
   ✓ Each public TypeScript package runs check-package
-  ✓ The framework packages installed are their latest versions
+  ✓ The framework packages installed are the latest versions pnpm's minimumReleaseAge allows
 ...
 Tier 4: Devcontainer, CI and skills
   ✗ A devcontainer defines the toolchain
@@ -81,7 +81,7 @@ A tier is met when every check of it, and of each tier before it, passes. A skip
 | ---- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | `eslint-config` | Each package with a `tsconfig.json` has an `eslint.config.js`, its own or the root's, that uses `@leyman/eslint-config`.                                                                            |
 | 1    | `check-package` | Each public package with a `tsconfig.json` runs `check-package`: a `check-package` target in its `project.json`, or a script.                                                                       |
-| 1    | `versions`      | Each of the framework's packages installed, at the root or in a package, is its `latest` version on npm.                                                                                            |
+| 1    | `versions`      | Each of the framework's packages installed, at the root or in a package, is no older than what `pnpm update --latest` would install today.                                                          |
 | 2    | `tsconfig`      | Each package's `tsconfig.json` extends `@leyman/configs`, which the package installs. A published package with an `engines.node` floor extends that floor's `tsconfig.node-<major>.json`.           |
 | 2    | `biome`         | The root `biome.json` extends `@leyman/configs/biome.base.json`.                                                                                                                                    |
 | 2    | `coverage`      | No `.c8rc`, `package.json` `c8` or `@leyman/nx-plugin` `coverage` option lowers a threshold below 100% or turns `check-coverage` off.                                                               |
@@ -96,6 +96,8 @@ A tier is met when every check of it, and of each tier before it, passes. A skip
 | 4    | `agents`        | `AGENTS.md` exists, `CLAUDE.md` is a link to it, `.agents/skills` has a skill, and `.claude/skills` is a link to `../.agents/skills`.                                                               |
 
 The packages are those `pnpm-workspace.yaml` (or `package.json` `workspaces`) lists, or the root package in a repository of one.
+
+What `pnpm update --latest` installs is npm's `latest`, unless `minimumReleaseAge` in `pnpm-workspace.yaml` holds it back: then it is the newest version old enough, chosen as pnpm 12 chooses it. Unset or `null`, that setting is 1440 minutes, pnpm's default, and `0` turns it off. The packages and versions `minimumReleaseAgeExclude` names count as old enough, and so does every version of a package whose packument has no publish times, as pnpm warns and installs `latest`. A value of either setting that pnpm refuses to run with is the check's problem.
 
 ## The agent audit
 
@@ -116,18 +118,19 @@ if (report.tier < 2) {
 
 Runs every check, and resolves to an `AuditReport`: the `root` audited, the `tier` met (`0` to `4`), and `checks`, each with its `id`, `tier`, `title`, `fix`, `problems` (empty when it passes) and `skipped` (why it didn't run, if it didn't). Rejects when the root has no `package.json`.
 
-| Option          | Default            | Description                                                                                                       |
-| --------------- | ------------------ | ----------------------------------------------------------------------------------------------------------------- |
-| `cwd`           | `process.cwd()`    | Root of the repository.                                                                                           |
-| `latestVersion` | `npmLatestVersion` | `(name) => Promise<string \| undefined>`: a package's `latest` version, for the versions check. `false` skips it. |
+| Option      | Default         | Description                                                                                                                              |
+| ----------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `cwd`       | `process.cwd()` | Root of the repository.                                                                                                                  |
+| `packument` | `npmPackument`  | `(name) => Promise<Packument \| undefined>`: a package's versions, `latest` and publish times, for the versions check. `false` skips it. |
+| `now`       | `Date.now()`    | When the audit runs, in milliseconds since the epoch, which `minimumReleaseAge` counts back from.                                        |
 
 ### `formatReport(report, skill)`
 
 The report as the CLI prints it, with `skill` as the path of the agent audit brief.
 
-### `npmLatestVersion(name)`
+### `npmPackument(name)`
 
-Reads a package's `latest` version from npm's registry, or `undefined` when npm has none. Rejects when the registry can't be reached.
+Reads a package's packument from npm's registry: its `dist-tags`, `versions` and the `time` each version was published, typed as `Packument` with only what the versions check reads. Resolves to `undefined` when npm has none, and rejects when the registry can't be reached.
 
 ### `frameworkPackages`, `tierNames`
 

@@ -1,4 +1,5 @@
 import type { Check, CheckContext, Tier } from './checks.js';
+import type { Packument } from './release-age.js';
 import Path from 'node:path';
 import { checks, maxTier } from './checks.js';
 import { readWorkspace } from './workspace.js';
@@ -50,31 +51,37 @@ export interface AuditOptions {
      */
     readonly cwd?: string;
     /**
-     * Where the versions check finds each package's `latest` version, or `false` to skip it.
+     * Where the versions check reads each package's versions and their publish dates, or `false` to skip it.
      *
-     * @default npm's registry
+     * @default npmPackument
      */
-    readonly latestVersion?: CheckContext['latestVersion'];
+    readonly packument?: CheckContext['packument'];
+    /**
+     * When the audit runs, in milliseconds since the epoch, which pnpm's `minimumReleaseAge` counts back from.
+     *
+     * @default Date.now()
+     */
+    readonly now?: number;
 }
 
 const notFound = 404;
 
 /**
- * Reads a package's `latest` version from npm's registry.
+ * Reads a package's packument from npm's registry: its versions, its dist-tags and when each version was published.
  *
  * @param name - the package
- * @returns its version, or `undefined` when npm has none
+ * @returns its packument, or `undefined` when npm has none
  * @rejects {Error} when the registry can't be reached
  */
-export const npmLatestVersion = async (name: string): Promise<string | undefined> => {
-    const response = await fetch(`https://registry.npmjs.org/${name}/latest`);
+export const npmPackument = async (name: string): Promise<Packument | undefined> => {
+    const response = await fetch(`https://registry.npmjs.org/${name}`);
     if (response.status === notFound) {
         return undefined;
     }
     if (!response.ok) {
         throw new Error(`npm's registry answered ${response.status} for ${name}`);
     }
-    return ((await response.json()) as { version: string }).version;
+    return (await response.json()) as Packument;
 };
 
 const runCheck = async (check: Check, ...args: Parameters<Check['run']>): Promise<CheckResult> => {
@@ -96,7 +103,10 @@ const runCheck = async (check: Check, ...args: Parameters<Check['run']>): Promis
 export const audit = async (options: AuditOptions = {}): Promise<AuditReport> => {
     const root = Path.resolve(options.cwd ?? process.cwd());
     const workspace = await readWorkspace(root);
-    const context: CheckContext = { latestVersion: options.latestVersion ?? npmLatestVersion };
+    const context: CheckContext = {
+        packument: options.packument ?? npmPackument,
+        now: options.now ?? Date.now(),
+    };
     const results = await Promise.all(
         checks.map(async check => runCheck(check, workspace, context))
     );
