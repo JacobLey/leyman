@@ -4,6 +4,7 @@
   "targets": {
     "biome": {},
     "check-fork-manifest": {},
+    "check-nx-targets": {},
     "check-parity": {},
     "check-readme-links": {},
     "check-skills": {},

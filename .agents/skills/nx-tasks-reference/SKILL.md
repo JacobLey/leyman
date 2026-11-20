@@ -42,7 +42,7 @@ Named inputs in [`nx.json`](../../../nx.json):
 Gotchas, all verified on Nx 23:
 
 - Nx hashes the root `tsconfig.base.json` into every task, or the root `tsconfig.json` if there is none. So `tsconfig.base.json` stays empty, and shared compiler options go in [`@leyman/configs`](../../../leyman/configs/): an edit to `tsconfig.base.json` misses the cache on every task. The root `tsconfig.json` is free to change, as its `references` do with each new package.
-- **Never hash `dist/` with a file glob.** `dist/` is gitignored, and Nx only sees git-visible files, so a glob like `^{projectRoot}/dist/**` silently matches nothing. Use `dependentTasksOutputFiles`.
+- **Hash a dependency's `dist/` with `dependentTasksOutputFiles`.** Nx only sees files Git doesn't ignore, so a glob like `^{projectRoot}/dist/**` matches nothing, which [`check-nx-targets`](#check-nx-targets) fails on.
 - **`dependentTasksOutputFiles` does not support extglobs** like `*.(c|m)?js`. Use one entry per extension. Plain file inputs do support them.
 - **A generator's inputs must include everything it reads,** not just the files it writes. `barrelify` hashes all of `src/`, since adding a sibling module changes the barrel.
 - **Clean output inside the task that writes it** (as `tsc` and the test targets do), not in a separate uncached target. An uncached cleanup runs every time and forces every cached output to be copied back.
@@ -55,7 +55,7 @@ Use `nx show target inputs <project>:<target>` to list the files a target hashes
 
 ## Work Targets
 
-Every work target except repo-wide commands (like `lifecycle` itself) must be bound in `lifecycle.json`.
+[`check-nx-targets`](#check-nx-targets) fails on a `targetDefaults` entry that `lifecycle.json` doesn't bind, which no stage would run. A repo-wide command (like `lifecycle` itself) goes in its project's `project.json` instead.
 
 ### `biome`
 
@@ -187,6 +187,14 @@ Runs in `check:lint`, cached on the skills, the list of paths Git would commit o
 ### `check-workspace-dependencies`
 
 Fails if a `package.json` or catalog takes a package in this workspace from npm rather than `workspace:` (`leyman/main/scripts/check-workspace-dependencies.mjs`), including through an `npm:` alias. pnpm's `disallowWorkspaceCycles` fails on a cycle, and a published copy is the only way around it. It also fails on a dependency version other than `catalog:` or `workspace:` (peers aside), a peer dependency missing from `devDependencies`, a named catalog the script doesn't list, `storeDir` in `pnpm-workspace.yaml`, a demo without `"private": true`, and a pending changeset naming a private package or one not in the workspace. Runs in `check:lint`.
+
+**Add when:** Never: only `@leyman/main` has it.
+
+---
+
+### `check-nx-targets`
+
+Fails if a key of `nx.json`'s `targetDefaults` is neither a stage or hook of `lifecycle.json` nor bound by it, or a file input of a target or named input (in `nx.json` or a `project.json`) is a pattern under a path Git ignores, which Nx can't see (`leyman/main/scripts/check-nx-targets.mjs`). `{projectRoot}` in `nx.json` is checked against the root `.gitignore`, and only `project.json` files Git would see are read. A key naming an executor (`nx:run-commands`), which Nx applies to every target using it, isn't a target, so it needs no binding. Runs in `check:lint`.
 
 **Add when:** Never: only `@leyman/main` has it.
 

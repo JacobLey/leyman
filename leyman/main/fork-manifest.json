@@ -222,6 +222,10 @@
       "why": "the check-skill-references target: skills that name a path, link or Nx target that doesn't exist"
     },
     {
+      "path": "leyman/main/scripts/check-nx-targets.mjs",
+      "why": "the check-nx-targets target: unbound target defaults and inputs Git ignores"
+    },
+    {
       "path": "leyman/main/scripts/nx-rust-plugin.mjs",
       "when": "rust",
       "why": "infers a crate's Nx targets"

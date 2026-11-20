@@ -358,6 +358,35 @@
         "check:_"
       ]
     },
+    "check-nx-targets": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node ${NX_WORKSPACE_ROOT}/leyman/main/scripts/check-nx-targets.mjs"
+        ],
+        "color": true
+      },
+      "cache": true,
+      "inputs": [
+        "shared-globals",
+        {
+          "externalDependencies": [
+            "ignore"
+          ]
+        },
+        "{workspaceRoot}/leyman/main/scripts/check-nx-targets.mjs",
+        "{workspaceRoot}/leyman/main/scripts/visible-files.mjs",
+        "{workspaceRoot}/leyman/main/lifecycle.json",
+        "{workspaceRoot}/nx.json",
+        "{workspaceRoot}/**/project.json",
+        "{workspaceRoot}/**/.gitignore",
+        "{workspaceRoot}/leyman/main/package.json"
+      ],
+      "outputs": [],
+      "dependsOn": [
+        "check:_"
+      ]
+    },
     "check-go-release": {
       "executor": "nx:run-commands",
       "options": {
@@ -1139,6 +1168,7 @@
         "check-skill-references",
         "check-workspace-dependencies",
         "check-readme-links",
+        "check-nx-targets",
         "drop-when-check",
         "drizzle-kit-check",
         "go-lint",
