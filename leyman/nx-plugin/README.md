@@ -129,7 +129,7 @@ All optional.
 | `scripts`                    | —                                                                       | A directory to run the scripts from instead of the bins, such as `${NX_WORKSPACE_ROOT}/tools/nx-plugin/scripts` for a copy in the workspace. |
 | `namedInputs.<name>`         | —                                                                       | Inputs added to the end of a named input, such as `{ "test-source": ["{projectRoot}/schema.sql"] }` for a file the tests read.               |
 
-The options are checked against [`out/schema.json`](./out/schema.json); an invalid one fails with its path.
+The options are checked against [`out/schema.json`](https://github.com/JacobLey/leyman/blob/main/leyman/nx-plugin/out/schema.json); an invalid one fails with its path.
 
 ## Generators
 
