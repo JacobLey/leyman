@@ -210,6 +210,8 @@ suite('configGenerator per file', function (this: Suite) {
                     "'use strict';\n\nconst path = require('node:path');\n\nmodule.exports = path.sep;\n",
                 'src/d.js':
                     '// biome-ignore lint/suspicious/noDebugger: example\n// biome-ignore-all format: example\nexport const d = 1;\n',
+                'src/g.js':
+                    '// fork-manifest:when ci\nexport const g = 1;\n// fork-manifest:end\n// fork-manifest:repo-only\nexport const h = 2;\n// fork-manifest:end\n',
                 'src/f.ts':
                     "/*\n * Block\n * comment\n */\n//Unspaced\nexport type F = '' | 0;\nexport type G = { b: 1 } & { a: 1 };\n",
             },
@@ -279,6 +281,10 @@ suite('configGenerator per file', function (this: Suite) {
 
     test("Doesn't capitalize Biome suppressions", async () => {
         expect(await eslint.reported('src/d.js')).to.deep.equal([]);
+    });
+
+    test('Leaves fork manifest region markers as written', async () => {
+        expect(await eslint.reported('src/g.js')).to.deep.equal([]);
     });
 
     test('Checks comments with ESLint Stylistic, and type constituents with Perfectionist', async () => {

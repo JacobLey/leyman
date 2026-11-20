@@ -266,8 +266,9 @@ export default async function makeEslintConfigForPackage({
             {
                 ignoreConsecutiveComments: true,
                 ignoreInlineComments: true,
-                // `label: ...`, and Biome's suppressions (`biome-ignore lint/suspicious/noDebugger: ...`, `biome-ignore-all`...)
-                ignorePattern: String.raw`\w+:|biome-ignore\b`,
+                // `label: ...`, Biome's suppressions (`biome-ignore lint/suspicious/noDebugger: ...`, `biome-ignore-all`...),
+                // and the region markers leyman's fork manifest reads as written (`fork-manifest:when ci`)
+                ignorePattern: String.raw`\w+:|biome-ignore\b|fork-manifest:`,
             },
         ],
         // Replaced by `@typescript-eslint/class-methods-use-this`
@@ -792,6 +793,8 @@ export default async function makeEslintConfigForPackage({
         ],
         ...nonDeprecatedRules('unicorn', unicornPlugin),
         'unicorn/catch-error-name': ['error', { ignore: [/^error$/v], name: 'err' }],
+        // Region markers leyman's fork manifest reads as written (`fork-manifest:when ci`)
+        'unicorn/comment-content': ['error', { ignore: [/^\s*fork-manifest:.*/v] }],
         // Contradicts `arrow-body-style`
         'unicorn/consistent-arrow-return-style': 'off',
         'unicorn/consistent-boolean-name': [
