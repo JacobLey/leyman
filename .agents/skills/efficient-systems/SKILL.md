@@ -1,6 +1,6 @@
 ---
 name: efficient-systems
-description: Making a hot system fast and small (simulations, generators, pathfinding, anything run per event at scale): budgets, a bench that matches real load, refactoring with no change in output, and the techniques that have paid off
+description: Making a hot system fast and small (simulations, generators, pathfinding, anything run per event at scale), with budgets, a bench that matches real load, refactoring with no change in output, and the techniques that have paid off
 ---
 
 # Efficient systems

@@ -20,7 +20,7 @@ A project is any directory with a `project.json`. Every project has a README.md.
 
 ## Packages
 
-**The tables below are generated** by [`populate-docs.mjs`](../../../docs/scripts/populate-docs.mjs): a section per top-level folder, and each project's `package.json` `description` (which its README's subtitle repeats), or `metadata.description` in its `project.json` when it has no `package.json`. After adding, removing or describing a project, run `nx run @leyman/docs:populate-files`, which also updates the root README; CI fails when they're out of date. A new top-level folder needs a section in the script. Edit this file only inside its manual sections.
+**The tables below are generated** by [`populate-docs.mjs`](../../../docs/scripts/populate-docs.mjs): a section per top-level folder, and each project's `package.json` `description` (which its README's subtitle repeats), or `metadata.description` in its `project.json` when it has no `package.json`. After adding, removing or describing a project, run `nx run @leyman/docs:populate-docs`, which also updates the root README; CI fails when they're out of date. A new top-level folder needs a section in the script. Edit this file only inside its manual sections.
 
 **When you remove a published package, add it to the top of [`DEPRECATED_PACKAGES.md`](../../../DEPRECATED_PACKAGES.md)**, linking its source at the last commit before the removal.
 
