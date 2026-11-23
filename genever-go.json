@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-22T18:02:16.985217823Z",
+  "generatedAt": "2026-11-23T22:14:44.847772849Z",
   "commit": "df0c15d69a3550e3754fdf3625dffcc3889c39d9",
   "suites": {
     "jsonSchema": [
@@ -139,7 +139,7 @@
             true,
             true
           ],
-          "generateMs": 35.106397
+          "generateMs": 54.462086
         },
         "openApi": {
           "typeErrors": [],
@@ -152,7 +152,7 @@
             true,
             true
           ],
-          "generateMs": 82.561821
+          "generateMs": 132.225358
         }
       }
     },
@@ -183,7 +183,7 @@
             true,
             true
           ],
-          "generateMs": 443.479127
+          "generateMs": 691.925237
         }
       }
     },
@@ -203,7 +203,7 @@
             true,
             false
           ],
-          "generateMs": 53.925708
+          "generateMs": 82.853032
         }
       }
     }
