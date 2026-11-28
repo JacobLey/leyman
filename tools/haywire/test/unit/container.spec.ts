@@ -20,7 +20,7 @@ import {
     SyncContainer,
     transientScope,
 } from 'haywire';
-import { suite, test } from 'mocha-chain';
+import { beforeEach, suite, test } from 'mocha-chain';
 import { InstanceBinding, TempBinding } from '#binding';
 import { addBoundInstances } from '#container';
 import {
@@ -1790,7 +1790,7 @@ suite('container', () => {
         });
 
         suite('Supplier scope propagates supplier request', () => {
-            test('Sync component', () => {
+            suite('Sync component', () => {
                 const aSupplierIdentifier = identifier<{
                     aSupplier: Supplier<A>;
                 }>();
@@ -1799,108 +1799,128 @@ suite('container', () => {
                     cSupplier: Supplier<C>;
                 }>();
 
-                const container = createContainer(
-                    createModule(
-                        bind(aSupplierIdentifier)
-                            .withDependencies([
-                                identifier(A).supplier({
-                                    sync: true,
-                                    propagateScope: true,
-                                }),
-                            ])
-                            .withProvider(aSupplier => ({ aSupplier }))
-                    )
-                        .addBinding(
-                            bind(A)
+                const withContainer = beforeEach(() => {
+                    const container = createContainer(
+                        createModule(
+                            bind(aSupplierIdentifier)
                                 .withDependencies([
-                                    B,
-                                    C,
-                                    cSupplierIdentifier,
-                                    cSupplierIdentifier,
-                                    cSupplierIdentifier.named('request'),
-                                ])
-                                .withConstructorProvider()
-                        )
-                        .addBinding(bind(B).withConstructorFactory().scoped(requestScope))
-                        .addBinding(
-                            bind(cSupplierIdentifier)
-                                .withDependencies([
-                                    identifier(C).supplier({
+                                    identifier(A).supplier({
                                         sync: true,
                                         propagateScope: true,
                                     }),
                                 ])
-                                .withProvider(cSupplier => ({ cSupplier }))
-                                .scoped(isolatedRequestScope)
+                                .withProvider(aSupplier => ({ aSupplier }))
                         )
-                        .addBinding(
-                            bind(cSupplierIdentifier.named('request'))
-                                .withDependencies([
-                                    identifier(C).supplier({
-                                        sync: true,
-                                        propagateScope: true,
-                                    }),
-                                ])
-                                .withProvider(cSupplier => ({ cSupplier }))
-                                .scoped(requestScope)
-                        )
-                        .addBinding(bind(C).withConstructorFactory().scoped(requestScope))
-                );
+                            .addBinding(
+                                bind(A)
+                                    .withDependencies([
+                                        B,
+                                        C,
+                                        cSupplierIdentifier,
+                                        cSupplierIdentifier,
+                                        cSupplierIdentifier.named('request'),
+                                    ])
+                                    .withConstructorProvider()
+                            )
+                            .addBinding(bind(B).withConstructorFactory().scoped(requestScope))
+                            .addBinding(
+                                bind(cSupplierIdentifier)
+                                    .withDependencies([
+                                        identifier(C).supplier({
+                                            sync: true,
+                                            propagateScope: true,
+                                        }),
+                                    ])
+                                    .withProvider(cSupplier => ({ cSupplier }))
+                                    .scoped(isolatedRequestScope)
+                            )
+                            .addBinding(
+                                bind(cSupplierIdentifier.named('request'))
+                                    .withDependencies([
+                                        identifier(C).supplier({
+                                            sync: true,
+                                            propagateScope: true,
+                                        }),
+                                    ])
+                                    .withProvider(cSupplier => ({ cSupplier }))
+                                    .scoped(requestScope)
+                            )
+                            .addBinding(bind(C).withConstructorFactory().scoped(requestScope))
+                    );
 
-                for (const { aSupplier, viaASupplier } of [
-                    {
-                        aSupplier: container.get(aSupplierIdentifier).aSupplier,
-                        viaASupplier: true,
-                    },
-                    {
-                        aSupplier: () => container.get(A),
-                        viaASupplier: false,
-                    },
-                ]) {
-                    const a = aSupplier();
-                    expect(a).to.not.equal(aSupplier());
+                    return { container };
+                });
 
-                    const [b] = aSupplier().params;
-                    expect(b).to.be.an.instanceOf(B);
-                    if (viaASupplier) {
+                withContainer.test(
+                    'Through the supplier, shares the request scope',
+                    ({ container }) => {
+                        const { aSupplier } = container.get(aSupplierIdentifier);
+                        const a = aSupplier();
+                        expect(a).to.not.equal(aSupplier());
+
+                        const [b] = aSupplier().params;
+                        expect(b).to.be.an.instanceOf(B);
                         expect(b).to.equal(aSupplier().params[0]);
-                    } else {
-                        expect(b).to.not.equal(aSupplier().params[0]);
-                    }
 
-                    const { cSupplier: cSupplier1 } = a.params[2] as HaywireIdType<
-                        typeof cSupplierIdentifier
-                    >;
-                    const { cSupplier: cSupplier2 } = a.params[3] as HaywireIdType<
-                        typeof cSupplierIdentifier
-                    >;
-                    const { cSupplier: cSupplier3 } = a.params[4] as HaywireIdType<
-                        typeof cSupplierIdentifier
-                    >;
+                        const { cSupplier: cSupplier1 } = a.params[2] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
+                        const { cSupplier: cSupplier2 } = a.params[3] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
+                        const { cSupplier: cSupplier3 } = a.params[4] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
 
-                    expect(cSupplier1()).to.be.an.instanceOf(C);
-                    expect(cSupplier3()).to.be.an.instanceOf(C);
-                    expect(a.params[1]).to.be.an.instanceOf(C);
+                        expect(cSupplier1()).to.be.an.instanceOf(C);
+                        expect(cSupplier3()).to.be.an.instanceOf(C);
+                        expect(a.params[1]).to.be.an.instanceOf(C);
 
-                    expect(cSupplier1()).to.equal(cSupplier1());
-                    expect(cSupplier1()).to.equal(cSupplier2());
-                    if (viaASupplier) {
+                        expect(cSupplier1()).to.equal(cSupplier1());
+                        expect(cSupplier1()).to.equal(cSupplier2());
                         expect(cSupplier1()).to.not.equal(cSupplier3());
                         expect(cSupplier1()).to.not.equal(a.params[1]);
-                    } else {
+
+                        expect(aSupplier().params[1]).to.equal(a.params[1]);
+                    }
+                );
+
+                withContainer.test(
+                    'Through the container, starts a request scope each time',
+                    ({ container }) => {
+                        const aSupplier = (): A => container.get(A);
+                        const a = aSupplier();
+                        expect(a).to.not.equal(aSupplier());
+
+                        const [b] = aSupplier().params;
+                        expect(b).to.be.an.instanceOf(B);
+                        expect(b).to.not.equal(aSupplier().params[0]);
+
+                        const { cSupplier: cSupplier1 } = a.params[2] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
+                        const { cSupplier: cSupplier2 } = a.params[3] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
+                        const { cSupplier: cSupplier3 } = a.params[4] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
+
+                        expect(cSupplier1()).to.be.an.instanceOf(C);
+                        expect(cSupplier3()).to.be.an.instanceOf(C);
+                        expect(a.params[1]).to.be.an.instanceOf(C);
+
+                        expect(cSupplier1()).to.equal(cSupplier1());
+                        expect(cSupplier1()).to.equal(cSupplier2());
                         expect(cSupplier1()).to.equal(cSupplier3());
                         expect(cSupplier1()).to.equal(a.params[1]);
-                    }
 
-                    if (viaASupplier) {
-                        expect(aSupplier().params[1]).to.equal(a.params[1]);
-                    } else {
                         expect(aSupplier().params[1]).to.not.equal(a.params[1]);
                     }
-                }
+                );
             });
 
-            test('Async component', async () => {
+            suite('Async component', () => {
                 const aSupplierIdentifier = identifier<{
                     aSupplier: AsyncSupplier<A>;
                 }>();
@@ -1909,123 +1929,145 @@ suite('container', () => {
                     cSupplier: AsyncSupplier<C>;
                 }>();
 
-                const container = createContainer(
-                    createModule(
-                        bind(aSupplierIdentifier)
-                            .withDependencies([
-                                identifier(A).supplier({
-                                    sync: false,
-                                    propagateScope: true,
-                                }),
-                            ])
-                            .withAsyncProvider(aSupplier => ({ aSupplier }))
-                    )
-                        .addBinding(
-                            bind(A)
+                const withContainer = beforeEach(() => {
+                    const container = createContainer(
+                        createModule(
+                            bind(aSupplierIdentifier)
                                 .withDependencies([
-                                    B,
-                                    C,
-                                    cSupplierIdentifier,
-                                    cSupplierIdentifier,
-                                    cSupplierIdentifier.named('request'),
-                                ])
-                                .withAsyncProvider((...params) => new A(...params))
-                        )
-                        .addBinding(
-                            bind(B)
-                                .withAsyncProvider(() => new B())
-                                .withDependencies([])
-                                .scoped(requestScope)
-                        )
-                        .addBinding(
-                            bind(cSupplierIdentifier)
-                                .withDependencies([
-                                    identifier(C).supplier({
+                                    identifier(A).supplier({
                                         sync: false,
                                         propagateScope: true,
                                     }),
                                 ])
-                                .withAsyncProvider(cSupplier => ({ cSupplier }))
-                                .scoped(isolatedRequestScope)
+                                .withAsyncProvider(aSupplier => ({ aSupplier }))
                         )
-                        .addBinding(
-                            bind(cSupplierIdentifier.named('request'))
-                                .withDependencies([
-                                    identifier(C).supplier({
-                                        sync: false,
-                                        propagateScope: true,
-                                    }),
-                                ])
-                                .withAsyncProvider(cSupplier => ({ cSupplier }))
-                                .scoped(requestScope)
-                        )
-                        .addBinding(
-                            bind(C)
-                                .withAsyncProvider(() => new C())
-                                .withDependencies([])
-                                .scoped(requestScope)
-                        )
-                );
+                            .addBinding(
+                                bind(A)
+                                    .withDependencies([
+                                        B,
+                                        C,
+                                        cSupplierIdentifier,
+                                        cSupplierIdentifier,
+                                        cSupplierIdentifier.named('request'),
+                                    ])
+                                    .withAsyncProvider((...params) => new A(...params))
+                            )
+                            .addBinding(
+                                bind(B)
+                                    .withAsyncProvider(() => new B())
+                                    .withDependencies([])
+                                    .scoped(requestScope)
+                            )
+                            .addBinding(
+                                bind(cSupplierIdentifier)
+                                    .withDependencies([
+                                        identifier(C).supplier({
+                                            sync: false,
+                                            propagateScope: true,
+                                        }),
+                                    ])
+                                    .withAsyncProvider(cSupplier => ({ cSupplier }))
+                                    .scoped(isolatedRequestScope)
+                            )
+                            .addBinding(
+                                bind(cSupplierIdentifier.named('request'))
+                                    .withDependencies([
+                                        identifier(C).supplier({
+                                            sync: false,
+                                            propagateScope: true,
+                                        }),
+                                    ])
+                                    .withAsyncProvider(cSupplier => ({ cSupplier }))
+                                    .scoped(requestScope)
+                            )
+                            .addBinding(
+                                bind(C)
+                                    .withAsyncProvider(() => new C())
+                                    .withDependencies([])
+                                    .scoped(requestScope)
+                            )
+                    );
 
-                for (const { aSupplier, viaASupplier } of [
-                    await (async () => {
-                        const val = await container.getAsync(aSupplierIdentifier);
-                        return {
-                            aSupplier: val.aSupplier,
-                            viaASupplier: true,
-                        };
-                    })(),
-                    {
-                        aSupplier: async () => container.getAsync(A),
-                        viaASupplier: false,
-                    },
-                ]) {
-                    const a1 = await aSupplier();
-                    const a2 = await aSupplier();
-                    expect(a1).to.not.equal(a2);
+                    return { container };
+                });
 
-                    const a3 = await aSupplier();
-                    const [b] = a3.params;
-                    expect(b).to.be.an.instanceOf(B);
+                withContainer.test(
+                    'Through the supplier, shares the request scope',
+                    async ({ container }) => {
+                        const { aSupplier } = await container.getAsync(aSupplierIdentifier);
+                        const a1 = await aSupplier();
+                        const a2 = await aSupplier();
+                        expect(a1).to.not.equal(a2);
 
-                    const a4 = await aSupplier();
-                    if (viaASupplier) {
+                        const a3 = await aSupplier();
+                        const [b] = a3.params;
+                        expect(b).to.be.an.instanceOf(B);
+
+                        const a4 = await aSupplier();
                         expect(b).to.equal(a4.params[0]);
-                    } else {
-                        expect(b).to.not.equal(a4.params[0]);
-                    }
 
-                    const { cSupplier: cSupplier1 } = a1.params[2] as HaywireIdType<
-                        typeof cSupplierIdentifier
-                    >;
-                    const { cSupplier: cSupplier2 } = a1.params[3] as HaywireIdType<
-                        typeof cSupplierIdentifier
-                    >;
-                    const { cSupplier: cSupplier3 } = a1.params[4] as HaywireIdType<
-                        typeof cSupplierIdentifier
-                    >;
+                        const { cSupplier: cSupplier1 } = a1.params[2] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
+                        const { cSupplier: cSupplier2 } = a1.params[3] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
+                        const { cSupplier: cSupplier3 } = a1.params[4] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
 
-                    expect(await cSupplier1()).to.be.an.instanceOf(C);
-                    expect(await cSupplier3()).to.be.an.instanceOf(C);
-                    expect(a1.params[1]).to.be.an.instanceOf(C);
+                        expect(await cSupplier1()).to.be.an.instanceOf(C);
+                        expect(await cSupplier3()).to.be.an.instanceOf(C);
+                        expect(a1.params[1]).to.be.an.instanceOf(C);
 
-                    expect(await cSupplier1()).to.equal(await cSupplier1());
-                    expect(await cSupplier1()).to.equal(await cSupplier2());
-                    if (viaASupplier) {
+                        expect(await cSupplier1()).to.equal(await cSupplier1());
+                        expect(await cSupplier1()).to.equal(await cSupplier2());
                         expect(await cSupplier1()).to.not.equal(await cSupplier3());
                         expect(await cSupplier1()).to.not.equal(a1.params[1]);
-                    } else {
+
+                        const supplied = await aSupplier();
+                        expect(supplied.params[1]).to.equal(a1.params[1]);
+                    }
+                );
+
+                withContainer.test(
+                    'Through the container, starts a request scope each time',
+                    async ({ container }) => {
+                        const aSupplier = async (): Promise<A> => container.getAsync(A);
+                        const a1 = await aSupplier();
+                        const a2 = await aSupplier();
+                        expect(a1).to.not.equal(a2);
+
+                        const a3 = await aSupplier();
+                        const [b] = a3.params;
+                        expect(b).to.be.an.instanceOf(B);
+
+                        const a4 = await aSupplier();
+                        expect(b).to.not.equal(a4.params[0]);
+
+                        const { cSupplier: cSupplier1 } = a1.params[2] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
+                        const { cSupplier: cSupplier2 } = a1.params[3] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
+                        const { cSupplier: cSupplier3 } = a1.params[4] as HaywireIdType<
+                            typeof cSupplierIdentifier
+                        >;
+
+                        expect(await cSupplier1()).to.be.an.instanceOf(C);
+                        expect(await cSupplier3()).to.be.an.instanceOf(C);
+                        expect(a1.params[1]).to.be.an.instanceOf(C);
+
+                        expect(await cSupplier1()).to.equal(await cSupplier1());
+                        expect(await cSupplier1()).to.equal(await cSupplier2());
                         expect(await cSupplier1()).to.equal(await cSupplier3());
                         expect(await cSupplier1()).to.equal(a1.params[1]);
-                    }
 
-                    const supplied = await aSupplier();
-                    if (viaASupplier) {
-                        expect(supplied.params[1]).to.equal(a1.params[1]);
-                    } else {
+                        const supplied = await aSupplier();
                         expect(supplied.params[1]).to.not.equal(a1.params[1]);
                     }
-                }
+                );
             });
         });
 
@@ -2879,50 +2921,68 @@ suite('container', () => {
             suite('Failed deferred dependency is not an unhandled rejection', () => {
                 // The failure is reported by the request, so a provider that only stores the
                 // deferred promise (or chains `.then()`) must not crash the process.
-                for (const isSynchronous of [true, false]) {
-                    test(isSynchronous ? 'Sync provider' : 'Async provider', async () => {
-                        const unhandled: unknown[] = [];
-                        const onUnhandled = (reason: unknown): void => {
-                            unhandled.push(reason);
-                        };
-                        const existingListeners = process.listeners('unhandledRejection');
-                        process.removeAllListeners('unhandledRejection');
-                        process.on('unhandledRejection', onUnhandled);
+                const withUnhandled = beforeEach(() => {
+                    const unhandled: unknown[] = [];
+                    const onUnhandled = (reason: unknown): void => {
+                        unhandled.push(reason);
+                    };
+                    const existingListeners = process.listeners('unhandledRejection');
+                    process.removeAllListeners('unhandledRejection');
+                    process.on('unhandledRejection', onUnhandled);
+                    return { existingListeners, onUnhandled, unhandled };
+                });
 
-                        try {
-                            const aBinding = bind(A).withDependencies([identifier(B).deferred()]);
-                            const container = createContainer(
-                                createModule(
-                                    isSynchronous
-                                        ? aBinding.withConstructorProvider()
-                                        : aBinding.withAsyncProvider(async b => new A(b))
-                                )
-                                    .addBinding(
-                                        bind(B).withDependencies([C]).withConstructorProvider()
-                                    )
-                                    .addBinding(
-                                        bind(C).withFactory(() => {
-                                            throw new Error('<ERROR>');
-                                        })
-                                    )
-                            );
+                withUnhandled.afterEach(({ existingListeners, onUnhandled }) => {
+                    process.off('unhandledRejection', onUnhandled);
+                    for (const listener of existingListeners) {
+                        process.on('unhandledRejection', listener);
+                    }
+                });
 
-                            if (isSyncContainer(container)) {
-                                expect(() => container.get(A)).to.throw('<ERROR>');
-                            }
-                            await expect(container.getAsync(A)).to.be.rejectedWith('<ERROR>');
+                withUnhandled.test('Sync provider', async ({ unhandled }) => {
+                    const container = createContainer(
+                        createModule(
+                            bind(A)
+                                .withDependencies([identifier(B).deferred()])
+                                .withConstructorProvider()
+                        )
+                            .addBinding(bind(B).withDependencies([C]).withConstructorProvider())
+                            .addBinding(
+                                bind(C).withFactory(() => {
+                                    throw new Error('<ERROR>');
+                                })
+                            )
+                    );
 
-                            // Unhandled rejections are reported after the microtask queue drains
-                            await setTimeout(0);
-                            expect(unhandled).to.deep.equal([]);
-                        } finally {
-                            process.off('unhandledRejection', onUnhandled);
-                            for (const listener of existingListeners) {
-                                process.on('unhandledRejection', listener);
-                            }
-                        }
-                    });
-                }
+                    expect(() => container.get(A)).to.throw('<ERROR>');
+                    await expect(container.getAsync(A)).to.be.rejectedWith('<ERROR>');
+
+                    // Unhandled rejections are reported after the microtask queue drains
+                    await setTimeout(0);
+                    expect(unhandled).to.deep.equal([]);
+                });
+
+                withUnhandled.test('Async provider', async ({ unhandled }) => {
+                    const container = createContainer(
+                        createModule(
+                            bind(A)
+                                .withDependencies([identifier(B).deferred()])
+                                .withAsyncProvider(async b => new A(b))
+                        )
+                            .addBinding(bind(B).withDependencies([C]).withConstructorProvider())
+                            .addBinding(
+                                bind(C).withFactory(() => {
+                                    throw new Error('<ERROR>');
+                                })
+                            )
+                    );
+
+                    await expect(container.getAsync(A)).to.be.rejectedWith('<ERROR>');
+
+                    // Unhandled rejections are reported after the microtask queue drains
+                    await setTimeout(0);
+                    expect(unhandled).to.deep.equal([]);
+                });
             });
         });
     });
@@ -3124,8 +3184,17 @@ suite('container', () => {
         const numId = identifier<number>().named('nums').list();
         const sumId = identifier<number>().named('sum');
 
-        for (const isWired of [false, true] as const) {
-            suite(isWired ? 'wired' : 'unwired', () => {
+        for (const { name, prepare } of [
+            { name: 'unwired', prepare: <T extends { wire: () => void }>(target: T): T => target },
+            {
+                name: 'wired',
+                prepare: <T extends { wire: () => void }>(target: T): T => {
+                    target.wire();
+                    return target;
+                },
+            },
+        ]) {
+            suite(name, () => {
                 test('Replaces a temp list binding and appends further instances', async () => {
                     // A missing list dependency becomes a temp binding in the factory. Registering
                     // the first instance replaces that temp, and the second appends to it.
@@ -3147,10 +3216,7 @@ suite('container', () => {
                             .scoped(eagerSingletonScope)
                     );
 
-                    const factory = createContainerFactory(module);
-                    if (isWired) {
-                        factory.wire();
-                    }
+                    const factory = prepare(createContainerFactory(module));
 
                     const container = factory
                         .bindInstance(numId, 1)
@@ -3176,10 +3242,7 @@ suite('container', () => {
                             .scoped(eagerSingletonScope)
                     );
 
-                    const container = createContainer(module);
-                    if (isWired) {
-                        container.wire();
-                    }
+                    const container = prepare(createContainer(module));
 
                     const cloned = addBoundInstances(container, [new InstanceBinding(numId, 20)]);
 
@@ -3195,10 +3258,7 @@ suite('container', () => {
                             .scoped(singletonScope)
                     );
 
-                    const container = createContainer(module);
-                    if (isWired) {
-                        container.wire();
-                    }
+                    const container = prepare(createContainer(module));
 
                     const cloned = addBoundInstances(container, [
                         new InstanceBinding(freshListId, 7),
@@ -4168,17 +4228,17 @@ suite('container', () => {
                         expect(await lateSummaries[0]).to.equal(result);
                     });
 
+                    const selfId = identifier<number>().named('self').list();
+                    const outId = identifier<number[]>().named('self-out');
+                    const firstSelf = isSynchronous
+                        ? bind(selfId).withFactory(() => 1)
+                        : bind(selfId).withAsyncFactory(async () => 1);
+
                     test('Element defers to its own list', async () => {
-                        const selfId = identifier<number>().named('self').list();
-                        const outId = identifier<number[]>().named('self-out');
                         const lateLists: Promise<number[]>[] = [];
 
                         const container = createContainer(
-                            createModule(
-                                isSynchronous
-                                    ? bind(selfId).withFactory(() => 1)
-                                    : bind(selfId).withAsyncFactory(async () => 1)
-                            )
+                            createModule(firstSelf)
                                 .addBinding(
                                     bind(selfId)
                                         .withDependencies([selfId.deferred()])
@@ -4340,14 +4400,12 @@ suite('container', () => {
                         .withProvider((...params) => new C(...params))
                 );
 
-            let thrown: unknown;
-            try {
+            expect(() => {
                 createContainer(module).wire();
-            } catch (err) {
-                thrown = err;
-            }
-            expect(thrown).to.be.an.instanceOf(HaywireCircularDependencyError);
-            expect((thrown as HaywireCircularDependencyError).circularChains).to.have.lengthOf(2);
+            })
+                .to.throw(HaywireCircularDependencyError)
+                .with.property('circularChains')
+                .that.has.lengthOf(2);
         });
 
         test('Self-referential deferred dependency resolves in a sync container', async () => {

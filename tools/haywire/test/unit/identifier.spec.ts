@@ -163,9 +163,9 @@ suite('annotations', () => {
         // @ts-expect-error
         id.named(Symbol.for('abc'));
         // @ts-expect-error
-        id.named(Math.random() ? sym : ('a' as const));
+        id.named(sym as 'a' | typeof sym);
         // @ts-expect-error
-        id.named(Math.random() ? sym : Symbol.iterator);
+        id.named(sym as typeof sym | typeof Symbol.iterator);
         // @ts-expect-error
         id.named<string>('a');
         // @ts-expect-error

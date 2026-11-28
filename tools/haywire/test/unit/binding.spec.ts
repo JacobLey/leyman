@@ -1001,9 +1001,9 @@ suite('binding', () => {
         expectTypeOf(namedBinding.named()).toEqualTypeOf(namedBinding.named(null));
 
         // @ts-expect-error
-        binding.named(Math.random() < 0.5 ? ('a' as const) : ('b' as const));
+        binding.named('a' as 'a' | 'b');
         // @ts-expect-error
-        binding.named(Math.random() < 0.5 ? ('a' as const) : uniqueSym);
+        binding.named('a' as 'a' | typeof uniqueSym);
         // @ts-expect-error
         binding.named(Symbol.for('abc'));
     });

@@ -431,19 +431,12 @@ suite('dispose', () => {
                 )
         );
 
-        const err = (() => {
-            try {
-                container.check();
-            } catch (error) {
-                return error;
-            }
-            return null;
-        })();
-        expect(err).to.be.an.instanceOf(HaywireDisposerScopeError);
-        expect(err).to.be.an.instanceOf(HaywireContainerValidationError);
-        expect((err as HaywireDisposerScopeError).outputIds).to.deep.equal([
-            transientId,
-            requestScopedId,
-        ]);
+        expect(() => {
+            container.check();
+        })
+            .to.throw(HaywireDisposerScopeError)
+            .that.is.an.instanceOf(HaywireContainerValidationError)
+            .and.has.property('outputIds')
+            .that.deep.equals([transientId, requestScopedId]);
     });
 });
