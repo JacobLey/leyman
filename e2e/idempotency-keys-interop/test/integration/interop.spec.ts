@@ -71,9 +71,18 @@ const normalizedTargets = [
     return vector;
 });
 
-// Node's HTTP parser answers a raw non-ASCII byte in the target with a 400, before the server sees it, while Go's
-// accepts it: the raw form only goes to Go
-const isAscii = (target: string): boolean => /^\p{ASCII}*$/v.test(target);
+const isAscii = (target: { readonly raw: string }): boolean => /^\p{ASCII}*$/v.test(target.raw);
+
+/**
+ * Targets whose raw form either server accepts.
+ */
+const asciiTargets = normalizedTargets.filter(target => isAscii(target));
+
+/**
+ * Targets whose raw form only Go accepts: Node's HTTP parser answers a raw non-ASCII byte in the target with a 400,
+ * before the server sees it, while Go's accepts it.
+ */
+const nonAsciiTargets = normalizedTargets.filter(target => !isAscii(target));
 
 /**
  * When a response arrived.
@@ -133,6 +142,66 @@ const expectProblem = (response: InteropResponse, status: number): void => {
     expect(response.headers.get('content-type')).to.equal('application/problem+json');
 };
 
+/**
+ * A request to one server under a key, then the same key at the other, each with its own form of a target.
+ */
+interface SentTarget {
+    readonly server: Server;
+    readonly target: string;
+}
+
+/**
+ * Expect the second request to replay the first: the two forms of the target normalize to the same one.
+ *
+ * @param scope - scope of the key
+ * @param raw - raw target, which labels the assertions
+ * @param original - the server first sent the key, with its form of the target
+ * @param replayed - the server sent it after, with its form
+ */
+const expectSameTarget = async (
+    scope: string,
+    raw: string,
+    original: SentTarget,
+    replayed: SentTarget
+): Promise<void> => {
+    const key = randomUUID();
+    const first = await send(original.server.port, { scope, key, target: original.target });
+    expect(first.status, raw).to.equal(201);
+    const replay = await send(replayed.server.port, { scope, key, target: replayed.target });
+    expect(replay.headers.get('idempotent-replayed'), raw).to.equal('true');
+    expect(replay.body, raw).to.equal(first.body);
+};
+
+/**
+ * Start a request at the first server, then send its duplicate to the second while it runs.
+ *
+ * @param servers - the first server, the second, and the request's scope and key
+ * @returns how long after the first's response the duplicate's arrived
+ */
+const waitOnTheOther = async ({
+    first,
+    second,
+    scope,
+    key,
+}: {
+    readonly first: Server;
+    readonly second: Server;
+    readonly scope: string;
+    readonly key: string;
+}): Promise<number> => {
+    const started = first.started(scope);
+    const running = answeredAt(send(first.port, { scope, key, delayMs: wakeDelayMs }));
+    await started;
+
+    const duplicate = await answeredAt(send(second.port, { scope, key, delayMs: wakeDelayMs }));
+
+    const original = await running;
+    expectFirstRun(original.response, first);
+    expectReplayOf(duplicate.response, original.response);
+    expect(await runs(second, scope)).to.equal(0);
+    return duplicate.at - original.at;
+};
+
 for (const { store, notifier } of combinations as readonly Pick<
     ServerConfig,
     'notifier' | 'store'
@@ -182,30 +251,21 @@ for (const { store, notifier } of combinations as readonly Pick<
                     }
                 );
 
-                withServers.test(
-                    notifier === 'none'
-                        ? 'Waits on a running request on the other server, and polls for its response'
-                        : 'Waits on a running request on the other server, and is woken by its notification',
-                    async ({ first, second, scope, key }) => {
-                        const started = first.started(scope);
-                        const running = answeredAt(
-                            send(first.port, { scope, key, delayMs: wakeDelayMs })
-                        );
-                        await started;
-
-                        const duplicate = await answeredAt(
-                            send(second.port, { scope, key, delayMs: wakeDelayMs })
-                        );
-
-                        const original = await running;
-                        expectFirstRun(original.response, first);
-                        expectReplayOf(duplicate.response, original.response);
-                        if (notifier !== 'none') {
-                            expect(duplicate.at - original.at).to.be.below(wokenWithinMs);
+                if (notifier === 'none') {
+                    withServers.test(
+                        'Waits on a running request on the other server, and polls for its response',
+                        async context => {
+                            await waitOnTheOther(context);
                         }
-                        expect(await runs(second, scope)).to.equal(0);
-                    }
-                );
+                    );
+                } else {
+                    withServers.test(
+                        'Waits on a running request on the other server, and is woken by its notification',
+                        async context => {
+                            expect(await waitOnTheOther(context)).to.be.below(wokenWithinMs);
+                        }
+                    );
+                }
 
                 withServers.test(
                     'Answers 409 once its wait runs out while the other server holds the lease',
@@ -275,23 +335,23 @@ for (const { store, notifier } of combinations as readonly Pick<
                 withServers.test(
                     'Normalizes request targets as the other server does',
                     async ({ first, second, scope }) => {
-                        for (const { raw, target } of normalizedTargets) {
-                            const key = randomUUID();
-                            // The raw form goes to the first server, unless only Go accepts it
-                            const isRawFirst = isAscii(raw) || first.language === 'go';
-                            const original = await send(first.port, {
+                        for (const { raw, target } of asciiTargets) {
+                            await expectSameTarget(
                                 scope,
-                                key,
-                                target: isRawFirst ? raw : target,
-                            });
-                            expect(original.status, raw).to.equal(201);
-                            const replay = await send(second.port, {
+                                raw,
+                                { server: first, target: raw },
+                                { server: second, target }
+                            );
+                        }
+                        // Only Go accepts the raw form
+                        for (const { raw, target } of nonAsciiTargets) {
+                            const forms = { go: raw, ts: target };
+                            await expectSameTarget(
                                 scope,
-                                key,
-                                target: isRawFirst ? target : raw,
-                            });
-                            expect(replay.headers.get('idempotent-replayed'), raw).to.equal('true');
-                            expect(replay.body, raw).to.equal(original.body);
+                                raw,
+                                { server: first, target: forms[first.language] },
+                                { server: second, target: forms[second.language] }
+                            );
                         }
 
                         // A percent-encoding stays as it is: these are two targets
@@ -307,7 +367,7 @@ for (const { store, notifier } of combinations as readonly Pick<
                             422
                         );
 
-                        const ts = first.language === 'ts' ? first : second;
+                        const ts = [first, second].find(server => server.language === 'ts')!;
                         const rawNonAscii = await send(ts.port, {
                             scope,
                             key: randomUUID(),
