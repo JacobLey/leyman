@@ -73,6 +73,17 @@ const serviceToken = async (server: ListeningAuthorizationServer): Promise<strin
     return token;
 };
 
+/**
+ * The class of the error each server ends a request in when discovery fails. The Go server's errors are read back from
+ * its output, so are plain `Error`s.
+ */
+const discoveryErrorClass = { Go: Error, TypeScript: NotesAuthorizationServerError } as const;
+
+/**
+ * The class of the error each server ends a request in when the issuer refuses the connection: Fetch's, in TypeScript.
+ */
+const refusedErrorClass = { Go: Error, TypeScript: TypeError } as const;
+
 // Black-box tests, through HTTP alone, so each server is held to the same expectations
 for (const implementation of implementations) {
     suite(`JWT authentication on ${implementation.name}`, () => {
@@ -402,9 +413,9 @@ for (const implementation of implementations) {
                         const errors = await served.close();
                         expect(errors).to.have.length(2);
                         expect(errors[0]?.message).to.include('discovery answered 404');
-                        if (implementation.name === 'TypeScript') {
-                            expect(errors[0]).to.be.instanceOf(NotesAuthorizationServerError);
-                        }
+                        expect(errors[0]).to.be.instanceOf(
+                            discoveryErrorClass[implementation.name]
+                        );
                     } finally {
                         await served.close();
                     }
@@ -458,10 +469,7 @@ for (const implementation of implementations) {
                         expect(response.status).to.equal(500);
                         const errors = await served.close();
                         expect(errors).to.have.length(1);
-                        if (implementation.name === 'TypeScript') {
-                            // Fetch's, for a connection refused
-                            expect(errors[0]).to.be.instanceOf(TypeError);
-                        }
+                        expect(errors[0]).to.be.instanceOf(refusedErrorClass[implementation.name]);
                     } finally {
                         await served.close();
                         issuer.close();
