@@ -101,8 +101,8 @@ const checkNx = ({ nx }) => {
     ];
 };
 
-// A dependency cut by condition must be one that a package.json a fork takes declares
-const checkDependencies = ({ dependencies, entries, packages }, files) => {
+// A dependency cut by condition, or for every fork, must be one that a package.json a fork takes declares
+const checkDependencies = ({ dependencies, entries, packages, repoOnlyDependencies }, files) => {
     const taken = [...entries, ...packages];
     const declared = new Set(
         files
@@ -115,8 +115,7 @@ const checkDependencies = ({ dependencies, entries, packages }, files) => {
                 return dependencyFields.flatMap(field => Object.keys(packageJson[field] ?? {}));
             })
     );
-    return Object.values(dependencies)
-        .flat()
+    return [...Object.values(dependencies).flat(), ...repoOnlyDependencies]
         .filter(name => !declared.has(name))
         .map(name => `dependencies ${name}: no package.json a fork takes depends on it`);
 };

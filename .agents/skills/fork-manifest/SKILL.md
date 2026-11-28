@@ -16,7 +16,7 @@ A fork is the last of the [adoption tiers](https://jacobley.github.io/leyman/fra
 - `entries`: a fork takes it. Add `when` if only some forks need it, and `why` in one line.
 - `repoOnly`: it stays here. `why` says what ties it to this repo.
 
-An `nx.json` target, named input or plugin that belongs to one condition goes under `nx` too, so a fork without that condition doesn't get it. Anything else in `nx.json` goes to every fork. Likewise a dependency of a taken `package.json` that only one condition uses goes under `dependencies` (`@changesets/cli` under `publishing`); `apply` then prunes the catalog and patches to what is left.
+An `nx.json` target, named input or plugin that belongs to one condition goes under `nx` too, so a fork without that condition doesn't get it. Anything else in `nx.json` goes to every fork. Likewise a dependency of a taken `package.json` that only one condition uses goes under `dependencies` (`@changesets/cli` under `publishing`); `apply` then prunes the catalog and patches to what is left. One that only repo-only files use goes in `repoOnlyDependencies` (`drop-when`, which only the repo-only `drop-when-check` target runs). A fork installs every workspace package it doesn't take from npm, so `check-fork-manifest` fails on a dependency on a private one that a fork would keep.
 
 ## Lines only some forks take
 

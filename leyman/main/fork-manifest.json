@@ -570,6 +570,9 @@
       "why": "vendor: what the test explorer extension loads"
     }
   ],
+  "repoOnlyDependencies": [
+    "drop-when"
+  ],
   "dependencies": {
     "go": [
       "@naxodev/gonx"
