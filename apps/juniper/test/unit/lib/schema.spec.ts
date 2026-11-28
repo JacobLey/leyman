@@ -53,10 +53,7 @@ suite('schema', () => {
         });
 
         test('Narrows type', () => {
-            const value: unknown = numberSchema();
-            if (isSchema<number>(value)) {
-                expectTypeOf(value).toEqualTypeOf<Schema<number>>();
-            }
+            expectTypeOf(isSchema<number>).guards.toEqualTypeOf<Schema<number>>();
         });
     });
 
