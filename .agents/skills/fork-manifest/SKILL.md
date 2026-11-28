@@ -30,7 +30,7 @@ FROM ${GO_IMAGE} AS go
 
 `fork-manifest:when <condition>` keeps the lines only for a fork with that condition, `fork-manifest:repo-only` keeps them for none (this repo's own `permissions`, a rule for one of its packages), and regions nest: a comment naming `dagger/main.go` inside a `go` stage sits in a `dagger` region of its own. A fork never sees the markers, and a blank line left doubled by a cut goes too. `check-fork-manifest` fails on a marker it can't parse, an unknown condition, or an unbalanced region. Prefer a marker to a rewrite in `fork-manifest.mjs`, which only fits what a marker can't express: JSON without comments, or a value a fork renames.
 
-`AGENTS.md` is the one file `apply` writes from what it took: its skills table lists the skills the fork took and those its installed packages ship (which `apply` approves in `pnpm-workspace.yaml`, so pnpm links them), and the signature and manual-section markers go, since nothing in a fork regenerates it. The prose of its manual sections is copied, so keep it true of a fork, with what is only true here in a `repo-only` region.
+`AGENTS.md` is the one file `apply` writes from what it took: its skills table lists the skills the fork took and those its installed packages ship (which `apply` approves in `pnpm-workspace.yaml`, so pnpm links them), and the signature and manual-section markers go, since nothing in a fork regenerates it. The prose of its manual sections is copied, so keep it true of a fork, with what is only true here in a `repo-only` region. Any other file `docs/scripts/populate-docs.mjs` generates that a fork takes, such as the devcontainer skill and its parity table, loses its signature and markers the same way and becomes the fork's to edit.
 
 ## What portable means
 
@@ -242,6 +242,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `leyman/main/scripts/audit-starter.mjs` | runs this repo's getting-started page |
 | `leyman/main/scripts/check-fork-manifest.mjs` | checks this repo's classification |
 | `leyman/main/scripts/check-parity.mjs` | anchored on this repo's Dockerfile, compose file and Dagger module |
+| `leyman/main/scripts/parity.mjs` | the pins check-parity compares, anchored on this repo's Dockerfile, compose file and Dagger module |
 | `leyman/main/scripts/check-workspace-dependencies.mjs` | holds this repo's named catalogs and demos layout, and only matters to a workspace that also publishes what it depends on |
 | `leyman/main/scripts/drop-when-report.sh` | runs drop-when, a private package of this repo, until it is published |
 | `leyman/main/scripts/fork-manifest.mjs` | applies this repo's classification; a fork keeps the list of what it took |

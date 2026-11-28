@@ -153,9 +153,9 @@ Runs every `sh` block of the [getting-started page](../../../docs/src/framework/
 
 ### `check-parity`
 
-Fails if the versions the devcontainer and CI pin separately differ (`leyman/main/scripts/check-parity.mjs`), naming each location and its value. A version with one source is written by [`populate-versions`](#populate-versions) instead. Runs in `check:lint`. It skips inside Dagger, whose source leaves out `.devcontainer`, `.github` and `dagger`, so CI's `test` job runs the script from the checkout before Dagger starts.
+Fails if a value the devcontainer and CI pin separately (a version, or a Postgres or Valkey service setting) differs between them (`leyman/main/scripts/check-parity.mjs`), naming each location and its value. The values are listed in `leyman/main/scripts/parity.mjs`, which also generates the parity table in the [devcontainer skill](../devcontainer/SKILL.md#version-parity-devcontainer--dagger). A version with one source is written by [`populate-versions`](#populate-versions) instead. Runs in `check:lint`. It skips inside Dagger, whose source leaves out `.devcontainer`, `.github` and `dagger`, so CI's `test` job runs the script from the checkout before Dagger starts.
 
-**Add when:** Never: only `@leyman/main` has it. A new pin goes in the script's `checks`.
+**Add when:** Never: only `@leyman/main` has it. A new pin goes in `parityChecks` in `parity.mjs`; run `nx run @leyman/docs:populate-docs` to update the table.
 
 ---
 

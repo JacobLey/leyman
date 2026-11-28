@@ -519,6 +519,10 @@
       "why": "anchored on this repo's Dockerfile, compose file and Dagger module"
     },
     {
+      "path": "leyman/main/scripts/parity.mjs",
+      "why": "the pins check-parity compares, anchored on this repo's Dockerfile, compose file and Dagger module"
+    },
+    {
       "path": "leyman/main/scripts/check-workspace-dependencies.mjs",
       "why": "holds this repo's named catalogs and demos layout, and only matters to a workspace that also publishes what it depends on"
     },

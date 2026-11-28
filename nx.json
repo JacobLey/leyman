@@ -576,6 +576,7 @@
         },
         "{workspaceRoot}/leyman/main/scripts/check-parity.mjs",
         "{workspaceRoot}/leyman/main/scripts/dagger-source.mjs",
+        "{workspaceRoot}/leyman/main/scripts/parity.mjs",
         "{workspaceRoot}/.devcontainer/Dockerfile",
         "{workspaceRoot}/.devcontainer/docker-compose.yml",
         "{workspaceRoot}/.github/workflows/ci.yml",

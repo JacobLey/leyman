@@ -16,6 +16,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { manualSection, signatureToken } from 'generated-signature';
 import { populateFiles } from 'populate-files';
+import { parityChecks } from '../../leyman/main/scripts/parity.mjs';
 import { readSkillFrontmatter } from '../../leyman/main/scripts/skill-frontmatter.mjs';
 import { demos, infrastructure, packages } from '../.vitepress/projects.ts';
 
@@ -324,6 +325,34 @@ ${showcaseTable('Demo', 'demos', demos)}
 ${manual(filePath, 'infrastructure')}
 
 ${showcaseTable('Infrastructure', 'infrastructure', infrastructure)}
+
+${manual(filePath, 'rest')}
+`;
+};
+
+/**
+ * The devcontainer skill, with the table of the values the devcontainer and Dagger pin separately, from the list
+ * `check-parity` compares.
+ */
+const devcontainerSkill = () => {
+    const filePath = '.agents/skills/devcontainer/SKILL.md';
+    return `---
+name: devcontainer
+description: DevContainer runtimes, CLI tools, and version parity with Dagger
+---
+
+${header()}
+
+${manual(filePath, 'intro')}
+
+${table(
+    ['Value', 'Pinned in', 'Notes'],
+    parityChecks.map(({ name, sources, note = '' }) => [
+        name,
+        sources.map(({ where }) => where).join('; '),
+        note,
+    ])
+)}
 
 ${manual(filePath, 'rest')}
 `;
@@ -737,6 +766,7 @@ const files = [
     { filePath: 'docs/README.md', content: docsReadme },
     { filePath: '.agents/skills/projects/SKILL.md', content: projectsSkill },
     { filePath: '.agents/skills/docs-site/SKILL.md', content: docsSiteSkill },
+    { filePath: '.agents/skills/devcontainer/SKILL.md', content: devcontainerSkill },
     { filePath: 'leyman/configs/skills/principles/SKILL.md', content: principlesSkill },
     {
         filePath: '.github/ISSUE_TEMPLATE/bug_report.yml',
