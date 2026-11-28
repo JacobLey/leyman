@@ -1,5 +1,5 @@
 import type { ErrorCase } from '@leyman/genever-test-vectors';
-import { expect } from '@leyman/expect';
+import { assert, expect } from '@leyman/expect';
 import { invalidSchemas, strictSchemas, unsupportedSchemas } from '@leyman/genever-test-vectors';
 import {
     genever,
@@ -33,12 +33,10 @@ suite('errors', () => {
 
         for (const key of ['a/b~c', '', 'a b%é"#[]', '\u{1F600}', "-._~!$&'()*+,;=:@?"]) {
             test(`the pointer is a $ref to the same schema, for ${JSON.stringify(key)}`, () => {
-                let pointer = '';
-                try {
+                // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+                const { pointer } = assert.throws(() => {
                     genever({ type: 'object', properties: { [key]: { type: 'date' } } });
-                } catch (error) {
-                    ({ pointer } = error as GeneverError);
-                }
+                }) as unknown as GeneverError;
                 expect(pointer).to.match(/\/type$/v);
                 const propertyPointer = pointer.slice(0, -'/type'.length);
 
