@@ -207,7 +207,7 @@ catalog:
   eslint-config-prettier: ^10.1.8
   expect-type: ^1.4.0
   fast-xml-parser: ^5.12.0
-  fast-check: ^4.10.2
+  fast-check: ^4.10.3
   fast-equals: ^6.2.1
   fastify: ^5.12.6
   find-up: ^8.0.0
@@ -309,11 +309,3 @@ catalogs:
     '@types/node': ^22.20.5
   node-24:
     '@types/node': ^24.19.2
-# Each patch fixes a bug that a release doesn't yet. Delete it once a release with the fix is at least 7 days old.
-patchedDependencies:
-  # The first string of a unit made of code point ranges (`binary`, and so `webUrl`, `webPath` and the other web
-  # arbitraries) fills a Map with all 1.1 million code points to unmap it: ~0.5s and 85MB per process, which times out
-  # the first property test on CI. Unmaps from the ranges instead. Drop once a release fixing
-  # https://github.com/dubzzz/fast-check/issues/7551 is 7 days old
-  # @drop-when released https://github.com/dubzzz/fast-check/pull/7566
-  fast-check@4.10.2: patches/fast-check@4.10.2.patch

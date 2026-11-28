@@ -226,10 +226,6 @@
       "why": "infers a crate's Nx targets"
     },
     {
-      "path": "patches/fast-check@4.10.2.patch",
-      "why": "fast-check's first Unicode or web string fills a Map of every code point (~0.5s), timing out property tests"
-    },
-    {
       "path": "scripts/commands/nx-daemon-bench",
       "why": "measures the Nx daemon's time and memory"
     },

@@ -105,7 +105,6 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `leyman/main/project.json` | the lifecycle targets of the tools package |
 | `leyman/main/scripts/check-skill-references.mjs` | the check-skill-references target: skills that name a path, link or Nx target that doesn't exist |
 | `leyman/main/scripts/check-nx-targets.mjs` | the check-nx-targets target: unbound target defaults and inputs Git ignores |
-| `patches/fast-check@4.10.2.patch` | fast-check's first Unicode or web string fills a Map of every code point (~0.5s), timing out property tests |
 | `scripts/commands/nx-daemon-bench` | measures the Nx daemon's time and memory |
 | `scripts/commands/test-and-fix` | verify with auto-fix |
 | `scripts/commands/test-ci` | verify |
