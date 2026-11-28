@@ -35,7 +35,7 @@ What each work target does: [nx-tasks-reference](../../../../../.agents/skills/n
 
 1. Add it to `targetDefaults` in `nx.json`.
 2. Bind it to a stage hook in `lifecycle.json` (`check-nx-targets` fails until it is).
-3. Run `nx run @leyman/main:lifecycle` to regenerate `dependsOn`.
+3. Run `nx run @leyman/main:lifecycle` to regenerate `dependsOn` (`verify` runs it too, in `prepare:generate`, and fails on drift in CI).
 4. Add it as `{}` to the `project.json` of every project that uses it (this is not automatic).
 5. Document it in [nx-tasks-reference](../../../../../.agents/skills/nx-tasks-reference/SKILL.md).
 

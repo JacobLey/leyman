@@ -62,6 +62,7 @@
     "dagger-develop": "prepare:generate",
     "populate-docs": "prepare:generate",
     "populate-versions": "prepare:generate",
+    "lifecycle": "prepare:generate",
     "gofmt": "prepare:format",
     "rustfmt": "prepare:format",
     "tofu-fmt": "prepare:format",

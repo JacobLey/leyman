@@ -1104,6 +1104,11 @@
         "check:_"
       ]
     },
+    "lifecycle": {
+      "dependsOn": [
+        "prepare:_"
+      ]
+    },
     "install:_": {
       "executor": "nx:noop",
       "dependsOn": [
@@ -1141,7 +1146,8 @@
         "genever-go",
         "dagger-develop",
         "populate-docs",
-        "populate-versions"
+        "populate-versions",
+        "lifecycle"
       ],
       "configurations": {
         "__lifecycle": {}
