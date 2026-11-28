@@ -50,6 +50,35 @@ const flatten = (result: VerifyResult): Record<string, unknown> =>
 
 const encoder = new TextEncoder();
 
+/**
+ * Whether a vector expects an error.
+ *
+ * @param vector - test vector
+ * @returns true if it has an `error`
+ */
+const isErrorVector = <Vector extends object>(
+    vector: Vector
+): vector is Extract<Vector, { error: unknown }> => 'error' in vector;
+
+/**
+ * Whether a vector expects a result, rather than an error.
+ *
+ * @param vector - test vector
+ * @returns true if it has no `error`
+ */
+const isResultVector = <Vector extends object>(
+    vector: Vector
+): vector is Exclude<Vector, { error: unknown }> => !('error' in vector);
+
+/**
+ * Sign a vector's text, with its options if it has any.
+ *
+ * @param vector - `sign` test vector
+ * @returns signed text
+ */
+const signVector = (vector: (typeof testVectors.sign)[number]): string =>
+    sign(vector.text, 'options' in vector ? vector.options : undefined);
+
 suite('Test vectors', () => {
     test('commentStyle', () => {
         for (const { filePath, style } of testVectors.commentStyles) {
@@ -58,14 +87,16 @@ suite('Test vectors', () => {
     });
 
     test('sign', () => {
-        for (const vector of testVectors.sign) {
-            const run = (): string =>
-                sign(vector.text, 'options' in vector ? vector.options : undefined);
-            if ('error' in vector) {
-                expectError(run, vector.error);
-            } else {
-                expect(run(), vector.description).to.equal(vector.signed);
-            }
+        const vectors = testVectors.sign.filter(isResultVector);
+        for (const vector of vectors) {
+            expect(signVector(vector), vector.description).to.equal(vector.signed);
+        }
+    });
+
+    test('sign errors', () => {
+        const vectors = testVectors.sign.filter(isErrorVector);
+        for (const vector of vectors) {
+            expectError(() => signVector(vector), vector.error);
         }
     });
 
@@ -76,36 +107,52 @@ suite('Test vectors', () => {
     });
 
     test('parseSections', () => {
-        for (const vector of testVectors.sections) {
-            const run = (): unknown => parseSections(vector.text).values().toArray();
-            if ('error' in vector) {
-                expectError(run, vector.error);
-            } else {
-                expect(run(), vector.description).to.deep.equal(vector.sections);
-            }
+        const vectors = testVectors.sections.filter(isResultVector);
+        for (const vector of vectors) {
+            expect(parseSections(vector.text).values().toArray(), vector.description).to.deep.equal(
+                vector.sections
+            );
+        }
+    });
+
+    test('parseSections errors', () => {
+        const vectors = testVectors.sections.filter(isErrorVector);
+        for (const vector of vectors) {
+            expectError(() => parseSections(vector.text).values().toArray(), vector.error);
         }
     });
 
     test('mergeSections', () => {
-        for (const vector of testVectors.merge) {
-            const run = (): unknown =>
-                mergeSections({ generated: vector.generated, existing: vector.existing });
-            if ('error' in vector) {
-                expectError(run, vector.error);
-            } else {
-                expect(run(), vector.description).to.deep.equal(vector.result);
-            }
+        const vectors = testVectors.merge.filter(isResultVector);
+        for (const vector of vectors) {
+            expect(
+                mergeSections({ generated: vector.generated, existing: vector.existing }),
+                vector.description
+            ).to.deep.equal(vector.result);
+        }
+    });
+
+    test('mergeSections errors', () => {
+        const vectors = testVectors.merge.filter(isErrorVector);
+        for (const vector of vectors) {
+            expectError(
+                () => mergeSections({ generated: vector.generated, existing: vector.existing }),
+                vector.error
+            );
         }
     });
 
     test('manualSection', () => {
-        for (const vector of testVectors.manualSection) {
-            const run = (): string => manualSection(vector.options);
-            if ('error' in vector) {
-                expectError(run, vector.error);
-            } else {
-                expect(run(), vector.description).to.equal(vector.text);
-            }
+        const vectors = testVectors.manualSection.filter(isResultVector);
+        for (const vector of vectors) {
+            expect(manualSection(vector.options), vector.description).to.equal(vector.text);
+        }
+    });
+
+    test('manualSection errors', () => {
+        const vectors = testVectors.manualSection.filter(isErrorVector);
+        for (const vector of vectors) {
+            expectError(() => manualSection(vector.options), vector.error);
         }
     });
 
@@ -126,13 +173,18 @@ suite('Test vectors', () => {
     });
 
     test('parseManifest', () => {
-        for (const vector of testVectors.parseManifest) {
-            const run = (): unknown => parseManifest(vector.text).files;
-            if ('error' in vector) {
-                expectError(run, vector.error);
-            } else {
-                expect(run(), vector.description).to.deep.equal(vector.files);
-            }
+        const vectors = testVectors.parseManifest.filter(isResultVector);
+        for (const vector of vectors) {
+            expect(parseManifest(vector.text).files, vector.description).to.deep.equal(
+                vector.files
+            );
+        }
+    });
+
+    test('parseManifest errors', () => {
+        const vectors = testVectors.parseManifest.filter(isErrorVector);
+        for (const vector of vectors) {
+            expectError(() => parseManifest(vector.text).files, vector.error);
         }
     });
 
