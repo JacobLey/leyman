@@ -20,7 +20,11 @@ This repo primarily uses vanilla typescript. Transformers (like babel plugins) a
 
 The general goal is that the path from src -> dist should be fairly obvious. Import aliases are managed via `package.json` rather than `tsconfig` magic.
 
-Compiler, SWC, c8, Biome and Vitest configs live in [`@leyman/configs`](../../../leyman/configs/), which every TypeScript package devDepends on: tsconfigs extend `@leyman/configs/<file>`, and the `tsc`, `tsc-test`, `coverage-report` and `vitest-unit-test` targets pass the file in the package's `node_modules` (SWC and Vitest can't extend a package's config). Like any workspace dependency, each package has its own copy ([`sync-injected`](../nx-tasks-reference/SKILL.md#sync-injected)), so after editing a config run `nx run @leyman/configs:build` before the editor or a tool run outside Nx sees it; Nx tasks run it first. The root `tsconfig.json` and `biome.json` extend `./leyman/configs/...` by path, as the root package installs nothing.
+Compiler, SWC, c8, Biome and Vitest configs live in [`@leyman/configs`](../../../leyman/configs/), which every TypeScript package devDepends on: tsconfigs extend `@leyman/configs/<file>`, and the `tsc`, `tsc-test`, `coverage-report` and `vitest-unit-test` targets pass the file in the package's `node_modules` (SWC and Vitest can't extend a package's config). Like any workspace dependency, each package has its own copy ([`sync-injected`](../nx-tasks-reference/SKILL.md#sync-injected)).
+
+<!-- fork-manifest:repo-only -->
+After editing a config, run `nx run @leyman/configs:build` before the editor or a tool run outside Nx sees it; Nx tasks run it first. The root `tsconfig.json` and `biome.json` extend `./leyman/configs/...` by path, as the root package installs nothing.
+<!-- fork-manifest:end -->
 
 The `tsc` target transpiles `src/` → `dist/` with SWC, then runs `tsc` for type checking and `.d.ts` output, one command after another. `.ts` and `.mts` compile to ESM, `.cts` to CommonJS.
 

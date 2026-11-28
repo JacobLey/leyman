@@ -17,11 +17,10 @@ import {
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { apply, drift, inspect, resync } from './fork-manifest.mjs';
+import { apply, drift, inspect, resync, samplePackage } from './fork-manifest.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../../..');
 
-const samplePackage = 'tools/parse-cwd';
 const millisecondsPerSecond = 1000;
 
 const { values } = parseArgs({

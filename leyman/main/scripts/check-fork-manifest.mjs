@@ -22,6 +22,7 @@ import {
     readSkill,
     regionProblems,
     renderSkill,
+    samplePackage,
     workspaceRoot,
 } from './fork-manifest.mjs';
 
@@ -156,7 +157,7 @@ const checkApplied = ({ conditions }) =>
     [[], Object.keys(conditions)].flatMap(requested => {
         const to = mkdtempSync(path.join(tmpdir(), 'fork-manifest-'));
         try {
-            const { files } = apply({ conditions: requested, to });
+            const { files } = apply({ conditions: requested, extraPackages: [samplePackage], to });
             const label = requested.length === 0 ? 'no conditions' : 'all conditions';
             return [
                 ...inspect({ conditions: requested, files, to }),

@@ -977,6 +977,10 @@ const readUpstream = fork => {
     return readJson(file);
 };
 
+// The package a fork is applied with by the audit, which installs and verifies it, and by check-fork-manifest, which
+// checks its skills: one real, small package, so the fork has a `tools/` directory as a real one does.
+export const samplePackage = 'tools/parse-cwd';
+
 /**
  * Copies what a fork with these conditions takes, and cuts the shared configs down to it.
  *
