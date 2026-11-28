@@ -510,6 +510,7 @@ suite('makeArbitrary', () => {
             });
         }
 
+        // A `maxLength` of `Infinity` sets no limit
         const lengthWindows: Readonly<Record<string, readonly [number, number]>> = {
             '30-40': [30, 40],
             'exactly 24': [24, 24],
@@ -518,11 +519,8 @@ suite('makeArbitrary', () => {
         for (const format of lengthenedFormats) {
             for (const [name, [minLength, maxLength]] of Object.entries(lengthWindows)) {
                 test(`format ${format} of ${name}`, () => {
-                    const schema = stringSchema().format(format).minLength(minLength);
                     expectAllValid(
-                        maxLength === Number.POSITIVE_INFINITY
-                            ? schema
-                            : schema.maxLength(maxLength)
+                        stringSchema().format(format).minLength(minLength).maxLength(maxLength)
                     );
                 });
             }
