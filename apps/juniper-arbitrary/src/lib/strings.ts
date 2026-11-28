@@ -48,11 +48,11 @@ const maxCodePoint = 0x10ffff;
 
 /**
  * One Unicode scalar value (any code point but a surrogate), which is what lengths count. It generates and shrinks
- * exactly as fast-check's `binary` unit does: the index is the code point, shifted past the surrogates. fast-check
- * builds that unit with `mapToConstant`, whose unmapper fills a `Map` with all 1.1 million values the first time
- * `fc.string` checks its default slices, about half a second per process
- * ([source](https://github.com/dubzzz/fast-check/blob/9a5f8e257dba762b3288701ae79b77d3d9b43505/packages/fast-check/src/arbitrary/_internals/mappers/IndexToMappedConstant.ts#L41-L66)).
- * Unmapping arithmetically costs nothing.
+ * exactly as fast-check's `binary` unit does: the index is the code point, shifted past the surrogates. Before 4.10.3
+ * ([#7566](https://github.com/dubzzz/fast-check/pull/7566)), that unit's unmapper fills a `Map` with all 1.1 million
+ * values the first time `fc.string` checks its default slices, about half a second per process
+ * ([source](https://github.com/dubzzz/fast-check/blob/9a5f8e257dba762b3288701ae79b77d3d9b43505/packages/fast-check/src/arbitrary/_internals/mappers/IndexToMappedConstant.ts#L41-L66)),
+ * and the peer range starts at 4.0.0. Unmapping arithmetically costs nothing on any version.
  */
 export const scalarValue: fc.Arbitrary<string> = fc.nat({ max: maxCodePoint - surrogateCount }).map(
     index => String.fromCodePoint(index < surrogateStart ? index : index + surrogateCount),
