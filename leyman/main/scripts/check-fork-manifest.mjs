@@ -1,11 +1,13 @@
 // Checks that `fork-manifest.json` still draws the line between what a fork takes and what stays in this repo: every
 // file under its `roots`, and every file at the top of the workspace, is classified exactly once, every path,
 // condition, dependency and target it names is real, and the region markers in what a fork takes balance. It then
-// applies the manifest to a temporary directory, and inspects that whatever the result names came along too, so a wrong
+// applies the manifest to a temporary directory, and inspects that whatever the result names came along too, and that
+// the skills it took name only what it has (the fork's own `check-skill-references`, but for Nx commands), so a wrong
 // classification fails here without installing anything.
 //
 // Has no dependencies, because CI's `test` job runs it straight from the checkout, with no `node_modules`.
 
+import { spawnSync } from 'node:child_process';
 import { lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -135,15 +137,31 @@ const checkRegions = ({ conditions, entries, packages }, files) => {
 };
 
 // Whatever a fork asks for, what it gets must hang together: with nothing optional, and with everything
+/**
+ * The problems the fork's own `check-skill-references` finds in the skills it took, but for the Nx commands, which need
+ * an install. It lists files with Git, so the fork gets a repository of its own first.
+ *
+ * @param to - the applied fork
+ * @returns each problem, with its file and line
+ */
+const skillReferenceProblems = to => {
+    const script = path.join(to, 'leyman/main/scripts/check-skill-references.mjs');
+    const run = (command, args) => spawnSync(command, args, { cwd: to, encoding: 'utf8' });
+    run('git', ['init', '--quiet']);
+    const { status, stderr } = run(process.execPath, [script, '--no-nx-targets']);
+    return status === 0 ? [] : stderr.trim().split('\n');
+};
+
 const checkApplied = ({ conditions }) =>
     [[], Object.keys(conditions)].flatMap(requested => {
         const to = mkdtempSync(path.join(tmpdir(), 'fork-manifest-'));
         try {
             const { files } = apply({ conditions: requested, to });
             const label = requested.length === 0 ? 'no conditions' : 'all conditions';
-            return inspect({ conditions: requested, files, to }).map(
-                problem => `Applied with ${label}: ${problem}`
-            );
+            return [
+                ...inspect({ conditions: requested, files, to }),
+                ...skillReferenceProblems(to),
+            ].map(problem => `Applied with ${label}: ${problem}`);
         } finally {
             rmSync(to, { force: true, recursive: true });
         }

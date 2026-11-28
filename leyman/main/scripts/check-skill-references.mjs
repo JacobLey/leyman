@@ -10,7 +10,8 @@
 // Each `SKILL.md`, and every other `.md` in its directory, is checked for:
 //
 // - frontmatter the skills table can't read, or a `name` other than the directory's (see `readSkillFrontmatter`);
-// - a relative Markdown link, outside code, to something that doesn't exist, resolved from the file's directory;
+// - a relative Markdown link, outside code, to something that doesn't exist, resolved from the file's directory, or to
+//   an anchor of a Markdown file that none of its headings has;
 // - in a repository skill, a path in inline code that doesn't exist, or that nothing matches when it holds a glob or
 //   placeholder (see `pathIn`);
 // - in a repository skill, `nx run <project>:<target>` naming a project or target that doesn't exist, and
@@ -351,7 +352,8 @@ const decodeLink = target => {
     }
 };
 
-// Markdown links and reference definitions on a line outside code, with no scheme, so relative to the file
+// Markdown links and reference definitions on a line outside code, with no scheme, so relative to the file: each with
+// its anchor, if any, and an empty target for a link to an anchor of the file itself
 const linksIn = line => {
     const text = withoutInlineCode(line);
     const definition = /^ {0,3}\[[^\]]+\]:\s+(?<target>\S+)/v.exec(text)?.groups.target;
@@ -361,9 +363,72 @@ const linksIn = line => {
             .map(({ groups }) => groups.target),
         ...(definition === undefined ? [] : [definition]),
     ]
-        .map(target => target.replace(/^<(?<url>.*)>$/v, '$<url>').split(/[#?]/v, 1)[0])
+        .map(target => target.replace(/^<(?<url>.*)>$/v, '$<url>'))
         .filter(target => target !== '' && !/^(?:[a-z][\w+\-.]*:|\/)/iv.test(target))
-        .map(target => decodeLink(target));
+        .map(target => {
+            const { anchor = '', path: linked } =
+                /^(?<path>[^#?]*)(?:\?[^#]*)?(?:#(?<anchor>.*))?$/v.exec(target).groups;
+            return { ...decodeLink(linked), anchor };
+        });
+};
+
+// A heading's text without the optional closing run of `#`, which needs a space before it
+const withoutClosingHashes = heading => {
+    let end = heading.length;
+    while (end > 0 && heading[end - 1] === '#') {
+        end -= 1;
+    }
+    const kept = heading.slice(0, end);
+    return end === heading.length || (kept !== '' && kept.trimEnd() === kept)
+        ? heading
+        : kept.trimEnd();
+};
+
+/**
+ * The anchors GitHub gives a Markdown file's headings: the text, lowercased, without punctuation and with spaces as
+ * hyphens, and `-1`, `-2` and so on after a repeat, as github-slugger does
+ * (https://github.com/Flet/github-slugger/blob/v2.0.0/index.js). The heading's inline Markdown is read as its text.
+ *
+ * @param text - the file
+ * @returns each heading's anchor
+ */
+const headingAnchors = text => {
+    const counts = new Map();
+    return new Set(
+        markdownLines(text)
+            .filter(({ inCode }) => !inCode)
+            .map(({ line }) => /^ {0,3}#{1,6}[\t ](?<heading>.*)$/v.exec(line)?.groups.heading)
+            .filter(heading => heading !== undefined)
+            .map(heading => withoutClosingHashes(heading.trim()))
+            .map(heading => {
+                const slug = heading
+                    .replaceAll(/\[(?<text>[^\[\]]*)\]\([^\(\)]*\)/gv, '$<text>')
+                    .replaceAll(/<[^<>]*>/gv, '')
+                    .toLowerCase()
+                    .replaceAll(/[^\p{L}\p{M}\p{N}\p{Pc} \-]/gv, '')
+                    .replaceAll(' ', '-');
+                const count = counts.get(slug) ?? 0;
+                counts.set(slug, count + 1);
+                return count === 0 ? slug : `${slug}-${count}`;
+            })
+    );
+};
+
+const anchorsByFile = new Map();
+
+// The problem with a link's anchor into a Markdown file that exists, if any
+const anchorProblem = (file, target, anchor) => {
+    const linked = path.posix.normalize(path.posix.join(path.posix.dirname(file), target));
+    if (anchor === '' || !linked.endsWith('.md')) {
+        return null;
+    }
+    if (!anchorsByFile.has(linked)) {
+        const text = readFileSync(path.join(workspaceRoot, linked), 'utf8');
+        anchorsByFile.set(linked, headingAnchors(text));
+    }
+    return anchorsByFile.get(linked).has(anchor)
+        ? null
+        : `link ${target}#${anchor} matches no heading's anchor in ${linked}`;
 };
 
 const isPlaceholder = name => /[$*<>\{\}]/v.test(name);
@@ -436,8 +501,11 @@ const skillFiles = files =>
         });
 
 const lineProblems = ({ file, line, resolve }) => [
-    ...linksIn(line).flatMap(({ problem, target }) => {
-        const found = problem ?? resolve(file, target, 'link');
+    ...linksIn(line).flatMap(({ anchor, problem, target }) => {
+        const found =
+            problem ??
+            (target === '' ? null : resolve(file, target, 'link')) ??
+            anchorProblem(file, target === '' ? path.posix.basename(file) : target, anchor);
         return found === null ? [] : [found.startsWith('link ') ? found : `link ${found}`];
     }),
     ...(isRepositorySkill(file)

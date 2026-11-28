@@ -24,7 +24,11 @@ A package in this repo is never installed from npm, even as a dev dependency, as
 "devDependencies": { "@leyman/expect": "workspace:^" }
 ```
 
-External packages use `catalog:` and packages in this repo `workspace:^` (a peer may take a published range instead), and a peer is listed in `devDependencies` too, so it is installed for the package's own build and tests. `check-workspace-dependencies` fails otherwise.
+External packages use `catalog:` and packages in this repo `workspace:^` (a peer may take a published range instead), and a peer is listed in `devDependencies` too, so it is installed for the package's own build and tests.
+
+<!-- fork-manifest:repo-only -->
+`check-workspace-dependencies` fails otherwise.
+<!-- fork-manifest:end -->
 
 Workspace packages are injected, not symlinked: a dependent sees a copy of only the files the package publishes, and the package's peers resolve from the dependent, as they would from npm. The dependency's `build` keeps the copy current (see [`sync-injected`](../nx-tasks-reference/SKILL.md#sync-injected)).
 
