@@ -14,6 +14,7 @@ Commands:
         Create a worktree for <branch> in <main checkout>-worktrees/ and open it in
         your editor's devcontainer. Checks out <branch> if it exists, otherwise
         creates it from <base> (default: the current HEAD). --no-open only prints.
+        Run it from the main checkout: it refuses inside a worktree.
   open <branch|path> [--local] [--print]
         Open a worktree in your editor, directly inside its devcontainer
         (--local: open on the host instead; --print: only print the link).
@@ -124,6 +125,13 @@ cmd_new() {
         esac
     done
     [ -n "$branch" ] || die 'missing <branch>'
+
+    # From a worktree, the default base would be that worktree's branch, and a session there should stay on it
+    # (.agents/skills/worktrees/SKILL.md#agents). A lightweight worktree for a subagent is Git's own, not this.
+    local git_dir
+    git_dir="$(git rev-parse --path-format=absolute --git-dir)"
+    [ "$git_dir" = "$common_dir" ] ||
+        die "inside the worktree $(git rev-parse --show-toplevel): run it from the main checkout (cd $main_checkout)"
 
     local path
     path="$(worktree_path "$branch")"

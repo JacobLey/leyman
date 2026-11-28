@@ -156,7 +156,7 @@ Then:
 
 ## Agents
 
-If you are already in a worktree, do the work there, on its branch. Don't create another worktree: `scripts/worktree new` is only for starting a branch from the main checkout.
+If you are already in a worktree, do the work there, on its branch. Don't create another worktree: `scripts/worktree new` is only for starting a branch from the main checkout, and refuses anywhere else. That is about full worktrees, each with its devcontainer: a lightweight one for a subagent's isolated edits (Git's own `git worktree add`, as an agent harness makes) is a different thing, never opened in an editor, and removed when the subagent is done.
 
 Remove a worktree only with `scripts/worktree rm`, which refuses to remove the worktree you are running in or the main checkout. A raw `rm -rf` or `git worktree remove` checks neither.
 
