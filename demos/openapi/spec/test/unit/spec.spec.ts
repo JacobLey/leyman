@@ -45,9 +45,9 @@ suite('spec', () => {
     });
 
     test('Requires a bearer token for every operation, with a scope to read or write', () => {
+        const scopes: Readonly<Record<string, string>> = { get: 'notes:read', post: 'notes:write' };
         for (const { method, operation } of operations()) {
-            const scope = method === 'get' ? 'notes:read' : 'notes:write';
-            expect(operation.security).to.deep.equal([{ bearer: [scope] }]);
+            expect(operation.security).to.deep.equal([{ bearer: [scopes[method]] }]);
             expect(operation.responses).to.have.property('401');
             expect(operation.responses).to.have.property('403');
         }
@@ -83,9 +83,10 @@ suite('spec', () => {
                 parameter => parameter.in === 'header' && parameter.name === 'Idempotency-Key'
             );
             expect(hasKey).to.equal(method === 'post');
-            if (!hasKey) {
-                continue;
-            }
+        }
+        const writes = operations().filter(({ method }) => method === 'post');
+        expect(writes).to.have.length.greaterThan(0);
+        for (const { operation } of writes) {
             expect(operation.responses).to.have.property('409');
             expect(operation.responses).to.have.property('422');
         }
