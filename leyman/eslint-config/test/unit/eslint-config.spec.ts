@@ -250,6 +250,14 @@ suite('configGenerator per file', function (this: Suite) {
         expect(await eslint.reported('src/b.js')).to.deep.equal([]);
     });
 
+    test('Disallows branches in tests, and only there', async () => {
+        const [source, tests] = await Promise.all(
+            ['src/a.ts', 'test/a.spec.ts'].map(async file => eslint.rulesFor(file))
+        );
+        expect(source).to.not.have.property('leyman/no-conditional-in-test');
+        expect(tests!['leyman/no-conditional-in-test']?.[0]).to.equal(2);
+    });
+
     test('Allows require in CommonJS', async () => {
         expect(await eslint.reported('src/c.cjs')).to.deep.equal([]);
     });

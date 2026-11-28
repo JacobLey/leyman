@@ -705,6 +705,7 @@ suite('ObjectSchema', () => {
             expectTypeOf(example.c).toEqualTypeOf<number>();
             expectTypeOf(example.d).toEqualTypeOf<number>();
 
+            /* eslint-disable leyman/no-conditional-in-test -- What a branch narrows the inferred type to is under test */
             if (typeof example.a === 'number') {
                 expectTypeOf(example.a).toEqualTypeOf<number>();
                 expectTypeOf(example.b).toEqualTypeOf<number>();
@@ -730,6 +731,7 @@ suite('ObjectSchema', () => {
             } else {
                 expectTypeOf(example.b).toEqualTypeOf<undefined>();
             }
+            /* eslint-enable leyman/no-conditional-in-test */
 
             const withIfSchema = schema.if(
                 objectSchema({
@@ -953,6 +955,7 @@ suite('ObjectSchema', () => {
             // @ts-expect-error
             expectTypeOf(example.e);
 
+            /* eslint-disable leyman/no-conditional-in-test -- What a branch narrows the inferred type to is under test */
             if (typeof example.a === 'number') {
                 expectTypeOf(example.a).toEqualTypeOf<number>();
                 expectTypeOf(example.b).toEqualTypeOf<number>();
@@ -979,6 +982,7 @@ suite('ObjectSchema', () => {
             if (!('e' in example)) {
                 return;
             }
+            /* eslint-enable leyman/no-conditional-in-test */
 
             expectTypeOf(example.a).toEqualTypeOf<number | undefined>();
             expectTypeOf(example.b).toEqualTypeOf<number>();

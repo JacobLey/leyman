@@ -9,6 +9,7 @@ import rawPerfectionistPlugin from 'eslint-plugin-perfectionist';
 import rawRegexpPlugin from 'eslint-plugin-regexp';
 import rawSonarPlugin from 'eslint-plugin-sonarjs';
 import rawUnicornPlugin from 'eslint-plugin-unicorn';
+import { noConditionalInTest } from '#internal/eslint/no-conditional-in-test.js';
 
 export { default as eslintConfig } from '@eslint/js';
 
@@ -26,3 +27,11 @@ export const unicornPlugin: ESLint.Plugin = rawUnicornPlugin;
 // Typed, but more narrowly than `ESLint.Plugin` (their `configs` aren't all flat configs)
 export const perfectionistPlugin = rawPerfectionistPlugin as ESLint.Plugin;
 export const stylisticPlugin = rawStylisticPlugin as ESLint.Plugin;
+
+/**
+ * This package's own rules, for conventions no other plugin checks. All are errors.
+ */
+export const leymanPlugin = {
+    meta: { name: '@leyman/eslint-config', namespace: 'leyman' },
+    rules: { 'no-conditional-in-test': noConditionalInTest },
+} satisfies ESLint.Plugin;

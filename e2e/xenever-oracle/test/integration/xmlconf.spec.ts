@@ -4,6 +4,7 @@ import { extractSuite } from '#test/lib/suites.js';
 import { hasDoctype, readXmlTests, runXmlTest } from '#test/lib/xmlconf.js';
 
 suite('W3C XML conformance suite', () => {
+    /* eslint-disable leyman/no-conditional-in-test -- One run over the whole suite, tallying each case's outcome into counts and a list of failures */
     test('parse rejects every document that is not well-formed, and every DTD, with XeneverXmlError', async () => {
         const extracted = await extractSuite('xmlconf');
         try {
@@ -40,4 +41,5 @@ suite('W3C XML conformance suite', () => {
             await extracted.remove();
         }
     }).timeout(120_000);
+    /* eslint-enable leyman/no-conditional-in-test */
 });

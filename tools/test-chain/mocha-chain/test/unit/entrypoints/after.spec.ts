@@ -13,6 +13,7 @@ suite('after', () => {
         mocha.test('Fails first time', done => {
             const isShouldFail = shouldFail;
             shouldFail = false;
+            // eslint-disable-next-line leyman/no-conditional-in-test -- Fails only on its first try, so Mocha retries it
             done(isShouldFail ? new Error('<ERROR>') : null);
         });
 

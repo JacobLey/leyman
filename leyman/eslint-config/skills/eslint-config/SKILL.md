@@ -23,7 +23,7 @@ export default configGenerator({ configUrl: import.meta.url, packageJson });
 ## What each directory is held to
 
 - `src/`: importing a `devDependency` is an error. `src/cli.ts` and `src/commands/**` may use `console`.
-- `test/`: Node.js globals, and the rules that get in the way of tests (magic numbers, return types, `@ts-expect-error`...) are off.
+- `test/`: Node.js globals, and the rules that get in the way of tests (magic numbers, return types, `@ts-expect-error`...) are off. This config's own rule, `leyman/no-conditional-in-test`, rejects `if`, `switch`, `?:` and `catch` in a test's body (not in functions defined there, such as fakes). Split the test, register one per case in a loop with the varying part in the case table, assert errors with `.throw()` or `rejectedWith()`, narrow with chai's `assert`, or move setup into a hook or helper. Disable it only where the branch is what's tested.
 - `**/eslint/**`: plugin code may name visitors after AST nodes (`Program`) and use kebab-case rule names.
 - `coverage`, `dist`, `dist-test`, `out` and `node_modules` aren't linted.
 

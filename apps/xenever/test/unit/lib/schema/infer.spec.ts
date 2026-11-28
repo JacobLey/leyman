@@ -479,6 +479,7 @@ suite('Infer', () => {
                 | ({ attributes: { id?: string } } & { type: 'Shape' })
             >();
             const value = inferred(element);
+            // eslint-disable-next-line leyman/no-conditional-in-test -- That `type` narrows the union is under test
             if (value.type === 'Circle') {
                 expectTypeOf(value.children).toEqualTypeOf<{ radius: number }>();
             }

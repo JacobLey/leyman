@@ -64,6 +64,8 @@ It expects this layout, per package:
 
 `.tsx` files get the React, React Hooks and JSX accessibility rules, and the other files (`.ts` and `.js`) don't. CommonJS files (`.cjs`, `.cts`) may use `require`.
 
+Tests are also held to the config's own rule, `leyman/no-conditional-in-test`: a test's body has no `if`, `switch`, `?:` or `catch`, since a test that branches runs one of its paths without saying which. Functions defined inside a test, such as a fake, may branch.
+
 A disable comment needs a description (`// eslint-disable-next-line rule -- why`), and one that no longer suppresses anything is reported.
 
 ## API

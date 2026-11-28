@@ -48,6 +48,7 @@ suite('test', () => {
     suite('With retries', function (this) {
         this.retries(2);
 
+        /* eslint-disable leyman/no-conditional-in-test -- Each fails only on its first try, so Mocha retries it */
         let shouldFailAsync = true;
         test('Async test fails first time', async () => {
             if (!shouldFailAsync) {
@@ -66,6 +67,7 @@ suite('test', () => {
             }
             done();
         });
+        /* eslint-enable leyman/no-conditional-in-test */
     });
 
     mocha.after(() => {

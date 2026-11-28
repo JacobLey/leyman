@@ -17,6 +17,7 @@ import {
     eslintConfig,
     importPlugin,
     jsDocPlugin,
+    leymanPlugin,
     nodePlugin,
     perfectionistPlugin,
     prettierConfig,
@@ -874,6 +875,7 @@ export default async function makeEslintConfigForPackage({
                 '@typescript-eslint': typescriptPlugin as unknown as ESLint.Plugin,
                 'import-x': importPlugin,
                 jsdoc: jsDocPlugin,
+                leyman: leymanPlugin,
                 n: nodePlugin,
                 perfectionist: perfectionistPlugin,
                 regexp: regexpPlugin,
@@ -1005,6 +1007,8 @@ export default async function makeEslintConfigForPackage({
                 'unicorn/consistent-function-scoping': 'off',
                 // Fluent test setup (e.g. haywire's `bind(identifier(A).nullable())`) nests calls by design
                 'unicorn/max-nested-calls': 'off',
+                // A test that branches runs one of its paths, and doesn't say which
+                'leyman/no-conditional-in-test': 'error',
                 '@typescript-eslint/ban-ts-comment': [
                     'error',
                     {
