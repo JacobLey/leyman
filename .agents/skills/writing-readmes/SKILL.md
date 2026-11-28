@@ -21,7 +21,7 @@ The README is also how the package is found and judged. npm search, web search, 
 
 **Rule:** The README introduces the problem and says *that* the package is different, in a few short paragraphs. The WHY file says *why* at length: worked examples, design decisions and the full comparison belong in WHY-\<PACKAGE\>.md.
 
-See leyman's [`tools/haywire/WHY-HAYWIRE.md`](../../../tools/haywire/WHY-HAYWIRE.md) as the reference example.
+See leyman's [WHY-HAYWIRE.md](../../../tools/haywire/WHY-HAYWIRE.md) as the reference example.
 
 A WHY file is plain Markdown that reads the same on GitHub, on npm and as a page: a `# Why <package>?` title and `##` sections, with no centered `<div>`, Contents list, `---` rules or "Back to README" link. For a package on the [docs site](../docs-site/SKILL.md#documented-packages), its `why` page is generated from it, so it is the only place to edit that text. Its links follow [Links](#links) (absolute npm, GitHub and docs site URLs), and the generator turns those into site links. A `ts` block is type-checked on the site. The setup it needs to compile, and directives such as `// @errors: 2554` or `// @noErrors`, go in a twoslash comment right above the fence, which GitHub and npm hide:
 
@@ -161,7 +161,11 @@ Export types used by the API should be documented inline where first used, or in
 
 ## Links
 
-The README and WHY files are rendered on npmjs.com, which does not resolve relative links inside a monorepo package (`./WHY-PACKAGE.md` 404s there). [`check-readme-links`](../nx-tasks-reference/SKILL.md#check-readme-links) fails on a relative link, or an in-page anchor that isn't GitHub's slug of one of the file's headings (`` ### `suite(title, fn)` `` is `#suitetitle-fn`). Where links go:
+The README and WHY files are rendered on npmjs.com, which does not resolve relative links inside a monorepo package (`./WHY-PACKAGE.md` 404s there).
+<!-- fork-manifest:when publishing -->
+[`check-readme-links`](../nx-tasks-reference/SKILL.md#check-readme-links) fails on a relative link, or an in-page anchor that isn't GitHub's slug of one of the file's headings (`` ### `suite(title, fn)` `` is `#suitetitle-fn`).
+<!-- fork-manifest:end -->
+Where links go:
 
 - Another package's README → its npm page: `https://www.npmjs.com/package/<name>`
 - Any other repo file (WHY file, LICENSE, config) → `https://github.com/<owner>/<repo>/blob/main/<repo path>` (for leyman, `https://github.com/JacobLey/leyman/blob/main/<repo path>`)

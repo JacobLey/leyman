@@ -56,12 +56,16 @@ Measured during the 2026-11-01 CI audit (60 runs; `test` on a `main` push had a 
 - **Inferring the empty orchestration targets** instead of declaring them in `project.json`: the plugin would need a published `nx-lifecycle` loaded on every command, and the repo would stop testing its local build.
 - **Small costs:** caching formatters (about 3.4 s of CPU, and a target that writes locally but checks in CI is a muddy thing to cache), runtime inputs (2–76 ms each), `sync-injected` (about 0.7 s), lifecycle no-op tasks (about 1 s in a warm `verify`). ARM runners: every pinned tool has an arm64 checksum, but nothing shows they'd be faster.
 
+<!-- fork-manifest:repo-only -->
+
 ## Adoption audits
 
 The weekly `Adoption audits` workflow (`adoption-audits.yml`) runs two Dagger functions, each on every call since they resolve from the registry. A failure there blocks nothing.
 
 - **`fork-manifest-audit`**: runs the [fork manifest](../fork-manifest/SKILL.md)'s audit from a source that keeps the files `New` leaves out, without `.git`.
 - **`starter-audit`**: runs the getting-started page's commands (`leyman/main/scripts/audit-starter.mjs`) in a container holding only the page and the script, so everything else comes from npm.
+
+<!-- fork-manifest:end -->
 
 ## Releasing
 

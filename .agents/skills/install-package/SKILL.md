@@ -7,9 +7,15 @@ description: Installing a package dependency
 
 ## 1. Add the version to the default `catalog:` in [`pnpm-workspace.yaml`](../../../pnpm-workspace.yaml)
 
-Skip if it is already there. Use the default `catalog:`, so every package gets the same version. [`check-workspace-dependencies`](../nx-tasks-reference/SKILL.md#check-workspace-dependencies) fails on a named catalog it doesn't list with a reason, such as `node-<major>` for a published package's `@types/node` (see [Support floors](../typescript/SKILL.md#support-floors)). When a version really must differ from the default, add the catalog to `namedCatalogs` in [`check-workspace-dependencies.mjs`](../../../leyman/main/scripts/check-workspace-dependencies.mjs) with a comment saying why, and a comment above it in `pnpm-workspace.yaml`.
+Skip if it is already there. Use the default `catalog:`, so every package gets the same version.
+
+<!-- fork-manifest:repo-only -->
+
+[`check-workspace-dependencies`](../nx-tasks-reference/SKILL.md#check-workspace-dependencies) fails on a named catalog it doesn't list with a reason, such as `node-<major>` for a published package's `@types/node` (see [Support floors](../typescript/SKILL.md#support-floors)). When a version really must differ from the default, add the catalog to `namedCatalogs` in [`check-workspace-dependencies.mjs`](../../../leyman/main/scripts/check-workspace-dependencies.mjs) with a comment saying why, and a comment above it in `pnpm-workspace.yaml`.
 
 A package in this repo is never installed from npm, even as a dev dependency, as [`check-workspace-dependencies`](../nx-tasks-reference/SKILL.md#check-workspace-dependencies) enforces. If a dependency would make a cycle, which pnpm fails on, change what depends on what instead.
+
+<!-- fork-manifest:end -->
 
 ## 2. Reference it from the package's `package.json`
 

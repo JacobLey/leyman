@@ -54,10 +54,10 @@ A worked example under `demos/` shows how to use open-source projects and servic
 
 ## One package in several languages
 
-A package implemented in more than one language is a directory named after the package, holding one project per language, beside the vectors they share (e.g. `tools/constant-consistent-hash/`, `apps/genever/`):
+A package implemented in more than one language is a directory named after the package, holding one project per language, beside the vectors they share (e.g. [constant-consistent-hash](../../../tools/constant-consistent-hash/), `apps/genever/`):
 
 - `ts/`, `go/`, `rust/`: one implementation each. `wasm/` is a TypeScript package calling the Rust one.
-- `SPEC.md`: the format and rules every implementation follows, precisely enough to implement from (beside the projects, or in `ts/` when the npm package ships it). It has a `Version X.Y` line under its title and a `## Changelog` section at the end, each version a `### X.Y` heading. The version is `major.minor`, independent of the packages' versions: a major version changes anything on the wire, in a store or in the output, so old and new implementations can't share data; a minor version adds what old implementations can ignore; a wording fix changes neither. See `tools/idempotency-keys/SPEC.md`.
+- `SPEC.md`: the format and rules every implementation follows, precisely enough to implement from (beside the projects, or in `ts/` when the npm package ships it). It has a `Version X.Y` line under its title and a `## Changelog` section at the end, each version a `### X.Y` heading. The version is `major.minor`, independent of the packages' versions: a major version changes anything on the wire, in a store or in the output, so old and new implementations can't share data; a minor version adds what old implementations can ignore; a wording fix changes neither. See [idempotency-keys' spec](../../../tools/idempotency-keys/SPEC.md).
 - `test-vectors/`: inputs and expected results every implementation runs, as an npm package. Other languages read its JSON by path (a Go module or crate wrapping it is fine while the implementation is unpublished; see below). The TypeScript implementation computes the expected values once, and they are committed. An implementation never regenerates the values it is tested against. The JSON's first key is `"specVersion": "X.Y"`, the version of `SPEC.md` the values follow, and the TypeScript implementation has a test that reads `SPEC.md`'s `Version` line and asserts it equals `specVersion`.
 - Other packages built on it, such as `weighted-rendezvous-hash` or `load-populate-files`, stay beside them under their own names.
 - `README.md`: what every implementation promises, whatever its language (the format it reads and writes, its rules), the spec version, and a table of the projects. Each project still has its own README, which says which spec version it implements.
@@ -66,23 +66,29 @@ Each implementation exports the spec version it implements as public API: `expor
 
 A new language's implementation goes in that directory, not inside the package that first needs it, so the package's format stays in one place.
 
+<!-- fork-manifest:when go -->
+
 ## Go projects
 
-Nx is not limited to TypeScript. Copy `tools/constant-consistent-hash/go`. Go is in the devcontainer and the Dagger pipeline (see the [devcontainer skill](../devcontainer/SKILL.md#version-parity-devcontainer--dagger)), and the gonx plugin makes a project of every `go.mod` (see [Go projects](../nx-tasks-reference/SKILL.md#go-projects)). Compared to a regular package:
+Nx is not limited to TypeScript. Copy [constant-consistent-hash's Go module](../../../tools/constant-consistent-hash/go/). Go is in the devcontainer and the Dagger pipeline (see the [devcontainer skill](../devcontainer/SKILL.md#version-parity-devcontainer--dagger)), and the gonx plugin makes a project of every `go.mod` (see [Go projects](../nx-tasks-reference/SKILL.md#go-projects)). Compared to a regular package:
 
 - No `package.json`: pnpm doesn't need to know about it. Add a `project.json` named `@leyman/<name>` for the targets gonx doesn't infer.
 - `go.mod`: module `github.com/<owner>/<repo>/<path>` (`github.com/JacobLey/leyman/<path>` in leyman), with a `go` directive no newer than the pinned Go version (a newer one fails in Dagger, which sets `GOTOOLCHAIN=local`). A released module's directive is its support floor: the oldest Go it can support without losing functionality, `go 1.24` unless it needs newer. CI tests each released module with the Go minor its directive names (`goFloorTest` in `dagger/main.go`), since a newer Go's `go vet` doesn't catch newer standard library APIs or behaviour. A floor with no image in `goFloorImages` fails, so a new floor needs one added (pinned by digest, at least 7 days old).
-- Depend on another workspace Go module with `require <module> v0.0.0` plus `replace <module> => ../<path>`, and import it. gonx infers the Nx dependency from the import. To share data with TypeScript, read the file by relative path from the tests, and list the project holding it under `implicitDependencies` in `project.json`, so `go-test` (which hashes `^dependency-files`) reruns when it changes (see `apps/genever/go`). A published module can't require an unpublished one, so this is the way for a released module. An unreleased one may instead give the other project a `go.mod` and `//go:embed` the data (see `tools/constant-consistent-hash/test-vectors`).
+- Depend on another workspace Go module with `require <module> v0.0.0` plus `replace <module> => ../<path>`, and import it. gonx infers the Nx dependency from the import. To share data with TypeScript, read the file by relative path from the tests, and list the project holding it under `implicitDependencies` in `project.json`, so `go-test` (which hashes `^dependency-files`) reruns when it changes (see `apps/genever/go`). A published module can't require an unpublished one, so this is the way for a released module. An unreleased one may instead give the other project a `go.mod` and `//go:embed` the data (see [constant-consistent-hash's test vectors](../../../tools/constant-consistent-hash/test-vectors/)).
 - Source and `_test.go` files at the project root.
 - `project.json` targets: `biome` (formats `project.json`), `gofmt`, and `go-coverage-report` when it has tests (see the [Go template](../nx-tasks-reference/SKILL.md#go-project)). `go-lint` and `go-test` are inferred. No `tsconfig.json`, `eslint.config.js` or TypeScript targets.
 - Not released by default. To release one, add a `VERSION` and `CHANGELOG.md` and the `check-go-release` target (see the [versioning skill](../versioning/SKILL.md#go-modules)), which fails until every workspace module it requires is released too.
 
+<!-- fork-manifest:end -->
+
+<!-- fork-manifest:when rust -->
+
 ## Rust projects
 
-Copy `tools/constant-consistent-hash/rust`, or `test-vectors` for a crate with only data. Rust is in the devcontainer and the Dagger pipeline (see the [devcontainer skill](../devcontainer/SKILL.md#version-parity-devcontainer--dagger)), and the repo's plugin makes targets of every `Cargo.toml` (see [Rust projects](../nx-tasks-reference/SKILL.md#rust-projects)). Compared to a regular package:
+Copy [constant-consistent-hash's Rust crate](../../../tools/constant-consistent-hash/rust/), or `test-vectors` for a crate with only data. Rust is in the devcontainer and the Dagger pipeline (see the [devcontainer skill](../devcontainer/SKILL.md#version-parity-devcontainer--dagger)), and the repo's plugin makes targets of every `Cargo.toml` (see [Rust projects](../nx-tasks-reference/SKILL.md#rust-projects)). Compared to a regular package:
 
 - `Cargo.toml`: add the crate to `members` in the root `Cargo.toml`, take `edition`, `rust-version`, `license` and `publish` from the workspace (`edition.workspace = true`), and set `[lints] workspace = true`. There is one `Cargo.lock` and one `target/`, both at the root. After changing dependencies run `cargo check --workspace` and commit `Cargo.lock`.
-- Depend on another crate of the workspace with `name = { path = "../name" }`. The plugin infers the Nx dependency from that. To share data with TypeScript, give the other project a `Cargo.toml` too, and `include_str!` the data (see `tools/constant-consistent-hash/test-vectors`).
+- Depend on another crate of the workspace with `name = { path = "../name" }`. The plugin infers the Nx dependency from that. To share data with TypeScript, give the other project a `Cargo.toml` too, and `include_str!` the data (see [constant-consistent-hash's test vectors](../../../tools/constant-consistent-hash/test-vectors/)).
 - Source in `src/`, tests in `tests/`.
 - `project.json`, named `@leyman/<name>`, targets: `biome` (formats `project.json`), `rustfmt`, and `rust-coverage-report` when it has tests (see the [Rust template](../nx-tasks-reference/SKILL.md#rust-project)). `rust-clippy`, `rust-test` and `rust-wasm` are inferred. No `tsconfig.json`, `eslint.config.js` or TypeScript targets.
 - No `unsafe`: it is denied across the workspace. Only bindings allow it, in a file that holds nothing else: `#[wasm_bindgen]`'s generated code, or a C ABI's raw pointers.
@@ -93,7 +99,9 @@ Copy `tools/constant-consistent-hash/rust`, or `test-vectors` for a crate with o
 
 A crate that depends on `wasm-bindgen` also gets `rust-wasm`, which builds `dist/`. Keep it on `wasm32` only, under `[target.'cfg(target_arch = "wasm32")'.dependencies]`, with the bindings in a logic-free `src/wasm.rs`: `cargo llvm-cov` runs natively and never sees that file, so tests through TypeScript are what cover it. Pin it exactly, to the `wasm-bindgen-cli` version in the toolchain.
 
-Give that crate a minimal `package.json` exporting `dist/` (with `sync-injected` in its targets, and `dist` in `files`), and wrap it in a regular TypeScript package with a `workspace:^` dependency, which also gives Nx the build order. Copy `tools/constant-consistent-hash/wasm`: its `node` and `browser` entry points each load the `.wasm` their own way. To run it on a frontend, copy `e2e/constant-consistent-hash-wasm-browser`. For a dependency on a crate, a worker and tests in browsers, see `demos/blake3-wasm`.
+Give that crate a minimal `package.json` exporting `dist/` (with `sync-injected` in its targets, and `dist` in `files`), and wrap it in a regular TypeScript package with a `workspace:^` dependency, which also gives Nx the build order. Copy [constant-consistent-hash's WASM package](../../../tools/constant-consistent-hash/wasm/): its `node` and `browser` entry points each load the `.wasm` their own way. To run it on a frontend, copy `e2e/constant-consistent-hash-wasm-browser`. For a dependency on a crate, a worker and tests in browsers, see `demos/blake3-wasm`.
+
+<!-- fork-manifest:when go -->
 
 ### Calling Rust from Go
 
@@ -101,3 +109,7 @@ Go runs the same `wasm32` build through [wazero](https://wazero.io), with no cgo
 
 - The crate builds a `cdylib` with no `wasm-bindgen`, so `rust-wasm` copies the bare `.wasm` to `dist/`. Its exports are a C ABI (`alloc`, `dealloc` and the functions themselves, over pointers into WASM's memory) in a logic-free `src/ffi.rs`, on `wasm32` only, which tests through Go cover.
 - The crate's directory is a Go module too, whose one file `//go:embed`s `dist/`'s `.wasm`. A Go project that imports it gets the Nx dependency from gonx, so the crate builds first, and `go-test` hashes `^rustSource`, so it reruns when the crate changes.
+
+<!-- fork-manifest:end -->
+
+<!-- fork-manifest:end -->
