@@ -1,5 +1,16 @@
 # @leyman/eslint-config
 
+## 0.6.0
+
+### Minor Changes
+
+- e20b03d: Tests are held to a new rule, `leyman/no-conditional-in-test`, which reports `if`, `switch`, conditional expressions and `catch` in a test's body (the callback passed to `it`, `test`, `specify` or `xit`, including mocha-chain and vitest-chain chains such as `withDb.test(...)`). A test that branches runs only one of its paths, without saying which. Functions defined inside a test, such as a fake implementation, aren't checked, and `try`/`finally` is allowed. Code that used to pass may now fail: split such tests, register a test per case, or assert errors with `.throw()` and `rejectedWith()`.
+
+### Patch Changes
+
+- a9bf2f2: `import-x/no-cycle` no longer follows imports into installed packages (`ignoreExternal`), which can't import a package's own files and so can't be part of a cycle. Following them parsed everything they import: linting a package that imports TypeScript took 15 s and 2.9 GB for 17 files, now 6 s and 760 MB. Workspace packages are still followed.
+- d11321a: Comments that are leyman fork manifest region markers (`// fork-manifest:when ci`, `// fork-manifest:end`) no longer fail `capitalized-comments` or `unicorn/comment-content`, so a file can hold them without disabling either rule around them.
+
 ## 0.5.1
 
 ### Patch Changes
