@@ -61,9 +61,11 @@ const (
 	wasmBindgenArm64Sha256 = "2ed4351c35dd9440308bbb02767d47ea278efe851a52465300f3c94f5b6c2a87"
 	// ghcr.io/opentofu/opentofu:1.13.2-minimal, for `infra/`. Keep in sync with `TOFU_IMAGE` in `.devcontainer/Dockerfile`.
 	tofuImage = "ghcr.io/opentofu/opentofu:1.13.2-minimal@sha256:622dc6bb98b105c18f53cf419ab64a4f3b88bd9f8c16cc978cf89e4202f4613f"
-	// valkey/valkey:9.1.2-trixie. Keep in sync with the `valkey` service in `.devcontainer/docker-compose.yml`.
+	// valkey/valkey:9.1.2-trixie. The `valkey` service in `.devcontainer/docker-compose.yml` pins the same, which
+	// `check-parity` checks.
 	valkeyImage = "valkey/valkey:9.1.2-trixie@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd"
-	// postgres:18.6-trixie. Keep in sync with the `postgres` service in `.devcontainer/docker-compose.yml`.
+	// postgres:18.6-trixie. The `postgres` service in `.devcontainer/docker-compose.yml` pins the same, which
+	// `check-parity` checks.
 	postgresImage = "postgres:18.6-trixie@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336"
 	// Client tools (`psql`, `pg_dump`) from the PostgreSQL apt repository: `pg_dump` must be at least the server's
 	// major version. Keep in sync with `POSTGRES_MAJOR` in `.devcontainer/Dockerfile`.

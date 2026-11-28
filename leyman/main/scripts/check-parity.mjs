@@ -1,5 +1,6 @@
-// Checks that the versions the devcontainer and CI pin separately still match, so `dagger-test` can't run under a
-// different runtime than local development (see "Version parity" in the devcontainer skill).
+// Checks that the versions the devcontainer and CI pin separately still match, and the settings of the services both
+// run (Postgres and Valkey), so `dagger-test` can't run under a different runtime than local development (see
+// "Version parity" in the devcontainer skill).
 //
 // Each value stays where it is used, and is read with a pattern anchored on its name. A value that can't be found
 // fails too, so renaming a pin can't quietly drop it from the check. A version with one source, such as Dagger's, is
@@ -41,6 +42,69 @@ const workflowEnv = (name, file = workflow) =>
     read(file, new RegExp(`^  ${name}: (?<value>.+)$`, 'mv'), name);
 const wranglerVar = name =>
     read(wrangler, new RegExp(String.raw`^\s+"${name}": "(?<value>.+)",?$`, 'mv'), name);
+
+// The text from a marker (ending in a line feed) to the next line indented no deeper than the marker's line, or `''`
+// without the marker
+const block = (text, marker) => {
+    const start = text.indexOf(marker);
+    const markerLine = marker.split('\n').find(line => line.trim() !== '');
+    const indent = /^ */v.exec(markerLine)[0].length;
+    const rest = start === -1 ? '' : text.slice(start + marker.length);
+    const end = rest.search(new RegExp(String.raw`^ {0,${indent}}\S`, 'mv'));
+    return end === -1 ? rest : rest.slice(0, end);
+};
+
+// A YAML scalar as compose reads it, for the plain and quoted forms the compose file uses
+const yamlScalar = text =>
+    /^'(?<single>.*)'$/v.exec(text)?.groups.single.replaceAll("''", "'") ??
+    /^"(?<double>.*)"$/v.exec(text)?.groups.double ??
+    text;
+
+// A service's `command` list in the compose file, as JSON so a missing or extra argument shows
+const composeCommand = service => {
+    const text = readFileSync(path.join(workspaceRoot, compose), 'utf8');
+    const command = block(block(text, `\n  ${service}:\n`), '\n    command:\n');
+    const args = command
+        .split('\n')
+        .map(line => /^ {6}- (?<arg>.*)$/v.exec(line)?.groups.arg)
+        .filter(arg => arg !== undefined)
+        .map(arg => yamlScalar(arg));
+    return {
+        label: `${compose} (${service} command)`,
+        value: args.length > 0 ? JSON.stringify(args) : undefined,
+    };
+};
+
+// The `Args` a Dagger service function starts its container with, as JSON
+const daggerServiceArgs = name => {
+    const text = readFileSync(path.join(workspaceRoot, 'dagger/main.go'), 'utf8');
+    const body = block(text, `\nfunc ${name}() *dagger.Service {\n`);
+    const args = /Args: \[\]string\{(?<args>[^\}]*)\}/v.exec(body)?.groups.args;
+    return {
+        label: `dagger/main.go (${name} Args)`,
+        value:
+            args === undefined
+                ? undefined
+                : JSON.stringify(args.matchAll(/"(?<arg>[^"]*)"/gv).map(match => match.groups.arg).toArray()),
+    };
+};
+
+// The hostname Dagger binds a service function's container under
+const daggerBinding = name =>
+    read(
+        'dagger/main.go',
+        new RegExp(String.raw`WithServiceBinding\("(?<value>[^"]+)", ${name}\(\)\)`, 'v'),
+        `${name} binding`
+    );
+// A compose service's name, when the compose file has it
+const composeService = service => ({
+    label: `${compose} (services)`,
+    value: readFileSync(path.join(workspaceRoot, compose), 'utf8').includes(`\n  ${service}:\n`)
+        ? service
+        : undefined,
+});
+const composeEnv = (service, name) =>
+    read(compose, new RegExp(`^ +${name}: (?<value>.+)$`, 'mv'), `${service} ${name}`, `\n  ${service}:\n`);
 
 const mapped = ({ label, value }, transform) => ({
     label,
@@ -105,7 +169,21 @@ const checks = () => ({
         read('pnpm-workspace.yaml', /^ {2}playwright: (?<value>.+)$/mv, 'playwright'),
     ],
     'Valkey image': [composeImage('valkey'), daggerConst('valkeyImage')],
+    'Valkey command': [composeCommand('valkey'), daggerServiceArgs('valkeyService')],
+    'Valkey hostname': [composeService('valkey'), daggerBinding('valkeyService')],
     'Postgres image': [composeImage('postgres'), daggerConst('postgresImage')],
+    // The settings: durability off and more connections
+    'Postgres command': [composeCommand('postgres'), daggerServiceArgs('postgresService')],
+    'Postgres hostname': [composeService('postgres'), daggerBinding('postgresService')],
+    'Postgres password': [
+        composeEnv('postgres', 'POSTGRES_PASSWORD'),
+        read(
+            'dagger/main.go',
+            /WithEnvVariable\("POSTGRES_PASSWORD", "(?<value>[^"]+)"\)/v,
+            'POSTGRES_PASSWORD'
+        ),
+    ],
+    DATABASE_URL: [composeEnv('leyman', 'DATABASE_URL'), daggerConst('databaseURL')],
     'AWS Emulator': [dockerArg('AWS_EMULATOR_VERSION'), daggerConst('awsEmulatorVersion')],
     'AWS Emulator signing key': [
         read(dockerfile, /VALIDSIG \.\* (?<value>[\dA-F]{40})\$/v, 'AWS Emulator signing key'),
