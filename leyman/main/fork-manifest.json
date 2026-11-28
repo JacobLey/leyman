@@ -629,6 +629,9 @@
         "go-test",
         "gofmt"
       ],
+      "local-ingress": [
+        "check-version"
+      ],
       "playwright": [
         "playwright-install"
       ],
@@ -636,7 +639,6 @@
         "schema-snapshot"
       ],
       "publishing": [
-        "check-version",
         "check-readme-links"
       ],
       "rust": [

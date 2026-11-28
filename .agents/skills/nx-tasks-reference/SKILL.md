@@ -283,7 +283,7 @@ Runs `tofu init -backend=false -lockfile=readonly` then `tofu validate` (`script
 
 <!-- fork-manifest:end -->
 
-<!-- fork-manifest:when publishing -->
+<!-- fork-manifest:when local-ingress -->
 
 ### `check-version`
 
