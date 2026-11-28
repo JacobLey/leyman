@@ -244,10 +244,8 @@ suite('juniper-validator', () => {
         test('success', () => {
             for (const valid of valids) {
                 expect(validator.is(valid)).to.equal(true);
-                if (validator.is(valid)) {
-                    expectTypeOf(valid).toEqualTypeOf<SchemaType<typeof schema>>();
-                }
             }
+            expectTypeOf(validator.is).guards.toEqualTypeOf<SchemaType<typeof schema>>();
         });
 
         test('failure', () => {
@@ -285,27 +283,22 @@ suite('juniper-validator', () => {
                 }).to.throw(Error, 'Value does not match schema');
             }
 
-            let thrown: unknown;
-            try {
+            expect(() => {
                 assert([]);
-            } catch (err) {
-                thrown = err;
-            }
-            expect(thrown).to.be.an.instanceOf(Error);
-            expect((thrown as Error).message).to.equal(
-                [
-                    'Value does not match schema:',
-                    '  (root): must be number',
-                    '  (root): must be string',
-                    '  (root): must match a schema in anyOf',
-                ].join('\n')
-            );
-            const cause = (thrown as Error).cause as { message: string }[];
-            expect(cause.map(issue => issue.message)).to.deep.equal([
-                'must be number',
-                'must be string',
-                'must match a schema in anyOf',
-            ]);
+            })
+                .to.throw(Error)
+                .that.nested.includes({
+                    message: [
+                        'Value does not match schema:',
+                        '  (root): must be number',
+                        '  (root): must be string',
+                        '  (root): must match a schema in anyOf',
+                    ].join('\n'),
+                    'cause.length': 3,
+                    'cause[0].message': 'must be number',
+                    'cause[1].message': 'must be string',
+                    'cause[2].message': 'must match a schema in anyOf',
+                });
         });
     });
 
