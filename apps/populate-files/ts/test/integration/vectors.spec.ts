@@ -7,7 +7,7 @@ import testVectors from '@leyman/populate-files-test-vectors/test-vectors.json' 
     type: 'json',
 };
 import { GeneratedSignatureManifestError, parseManifest } from 'generated-signature';
-import { suite, test } from 'mocha-chain';
+import { beforeEach, suite } from 'mocha-chain';
 import {
     populateFile,
     populateFiles,
@@ -88,70 +88,120 @@ const errorOf = (cwd: string, err: unknown): unknown => {
     throw err;
 };
 
+type Scenario = (typeof testVectors.scenarios)[number];
+type ErrorScenario = Extract<Scenario, { error: unknown }>;
+type SuccessScenario = Exclude<Scenario, ErrorScenario>;
+type ManifestScenario = Extract<SuccessScenario, { manifest: unknown }>;
+
+const isError = (vector: Scenario): vector is ErrorScenario => 'error' in vector;
+const isSuccess = (vector: Scenario): vector is SuccessScenario => !isError(vector);
+const hasManifest = (vector: SuccessScenario): vector is ManifestScenario => 'manifest' in vector;
+
+/**
+ * Lay out a scenario's starting files: run its setup steps, then apply its writes and edits.
+ *
+ * @param cwd - directory the scenario runs in
+ * @param vector - scenario
+ * @returns paths of the manifests its calls use, which aren't compared as files
+ */
+const prepare = async (cwd: string, vector: Scenario): Promise<ReadonlySet<string>> => {
+    const setup: readonly Step[] = 'setup' in vector ? vector.setup : [];
+    for (const step of setup) {
+        await run(cwd, step);
+    }
+    const writes: Readonly<Record<string, string | null>> = 'writes' in vector ? vector.writes : {};
+    for (const [filePath, content] of Object.entries(writes)) {
+        const full = Path.join(cwd, filePath);
+        if (content === null) {
+            await rm(full);
+        } else {
+            await mkdir(Path.dirname(full), { recursive: true });
+            await writeFile(full, content);
+        }
+    }
+    const edits = 'edits' in vector ? vector.edits : [];
+    for (const edit of edits) {
+        const full = Path.join(cwd, edit.filePath);
+        const text = await readFile(full, 'utf8');
+        await writeFile(
+            full,
+            text.replace(edit.from, () => edit.to)
+        );
+    }
+
+    const step: Step = vector;
+    return new Set(
+        [...setup, step]
+            .map(({ options }) => options.manifest)
+            .filter(manifest => typeof manifest === 'string')
+            .map(manifest => Path.normalize(manifest))
+    );
+};
+
+/**
+ * Run a scenario that succeeds, and expect its results and the files it leaves.
+ *
+ * @param cwd - directory the scenario runs in
+ * @param vector - scenario
+ */
+const expectSuccess = async (cwd: string, vector: SuccessScenario): Promise<void> => {
+    const manifests = await prepare(cwd, vector);
+    const results = await run(cwd, vector);
+    expect(
+        results.map(result => ({ ...result, filePath: relative(cwd, result.filePath) }))
+    ).to.deep.equal(vector.results);
+    expect(await listFiles(cwd, manifests)).to.deep.equal(vector.after);
+};
+
+/**
+ * The files a manifest lists, or `null` when there is no manifest.
+ *
+ * @param manifestPath - where the manifest is written
+ * @returns parsed files, or `null`
+ */
+const readManifestFiles = async (manifestPath: string): Promise<unknown> => {
+    const text = await settle(readFile(manifestPath, 'utf8'));
+    return typeof text === 'string' ? parseManifest(text).files : null;
+};
+
 // Scenarios shared with every populate-files implementation. Manifests are compared parsed, as their layout is the
 // formatter's.
 suite('Test vectors', () => {
-    for (const vector of testVectors.scenarios) {
-        test(vector.description, async () => {
-            const tmpDir = await dir({ prefix: 'populate-files-vectors', unsafeCleanup: true });
-            const cwd = tmpDir.path;
-            try {
-                const setup: readonly Step[] = 'setup' in vector ? vector.setup : [];
-                for (const step of setup) {
-                    await run(cwd, step);
-                }
-                const writes: Readonly<Record<string, string | null>> =
-                    'writes' in vector ? vector.writes : {};
-                for (const [filePath, content] of Object.entries(writes)) {
-                    const full = Path.join(cwd, filePath);
-                    if (content === null) {
-                        await rm(full);
-                    } else {
-                        await mkdir(Path.dirname(full), { recursive: true });
-                        await writeFile(full, content);
-                    }
-                }
-                const edits = 'edits' in vector ? vector.edits : [];
-                for (const edit of edits) {
-                    const full = Path.join(cwd, edit.filePath);
-                    const text = await readFile(full, 'utf8');
-                    await writeFile(
-                        full,
-                        text.replace(edit.from, () => edit.to)
-                    );
-                }
+    const withTmpDir = beforeEach(async () => ({
+        tmpDir: await dir({ prefix: 'populate-files-vectors', unsafeCleanup: true }),
+    }));
 
-                const step: Step = vector;
-                const manifests = new Set(
-                    [...setup, step]
-                        .map(({ options }) => options.manifest)
-                        .filter(manifest => typeof manifest === 'string')
-                        .map(manifest => Path.normalize(manifest))
-                );
-                if ('error' in vector) {
-                    const thrown = await settle(run(cwd, step));
-                    expect(errorOf(cwd, thrown)).to.deep.equal(vector.error);
-                    // Nothing is written when a call fails
-                    expect(await listFiles(cwd, manifests)).to.deep.equal(vector.after);
-                    return;
-                }
+    withTmpDir.afterEach(async ({ tmpDir }) => {
+        await tmpDir.cleanup();
+    });
 
-                const results = await run(cwd, step);
-                expect(
-                    results.map(result => ({ ...result, filePath: relative(cwd, result.filePath) }))
-                ).to.deep.equal(vector.results);
-                expect(await listFiles(cwd, manifests)).to.deep.equal(vector.after);
+    const errors = testVectors.scenarios.filter(isError);
+    const successes = testVectors.scenarios.filter(isSuccess);
+    const withoutManifest = successes.filter(vector => !hasManifest(vector));
+    const withManifest = successes.filter(hasManifest);
 
-                if ('manifest' in vector) {
-                    const manifestPath = Path.join(cwd, step.options.manifest!);
-                    const text = await settle(readFile(manifestPath, 'utf8'));
-                    expect(
-                        typeof text === 'string' ? parseManifest(text).files : null
-                    ).to.deep.equal(vector.manifest);
-                }
-            } finally {
-                await tmpDir.cleanup();
-            }
+    for (const vector of errors) {
+        withTmpDir.test(vector.description, async ({ tmpDir: { path: cwd } }) => {
+            const manifests = await prepare(cwd, vector);
+            const thrown = await settle(run(cwd, vector));
+            expect(errorOf(cwd, thrown)).to.deep.equal(vector.error);
+            // Nothing is written when a call fails
+            expect(await listFiles(cwd, manifests)).to.deep.equal(vector.after);
+        });
+    }
+
+    for (const vector of withoutManifest) {
+        withTmpDir.test(vector.description, async ({ tmpDir: { path: cwd } }) => {
+            await expectSuccess(cwd, vector);
+        });
+    }
+
+    for (const vector of withManifest) {
+        withTmpDir.test(vector.description, async ({ tmpDir: { path: cwd } }) => {
+            await expectSuccess(cwd, vector);
+            expect(await readManifestFiles(Path.join(cwd, vector.options.manifest))).to.deep.equal(
+                vector.manifest
+            );
         });
     }
 });
