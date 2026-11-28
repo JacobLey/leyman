@@ -1,5 +1,11 @@
 # @leyman/nx-plugin
 
+## 0.6.1
+
+### Patch Changes
+
+- 9f3279d: Link the README's options schema by its GitHub URL, so the link works on npmjs.com.
+
 ## 0.6.0
 
 ### Minor Changes
