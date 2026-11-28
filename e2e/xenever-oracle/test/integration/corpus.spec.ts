@@ -1,6 +1,7 @@
+import type { Result } from '#test/lib/outcome.js';
 import { readdir } from 'node:fs/promises';
 import Path from 'node:path';
-import { expect } from '@leyman/expect';
+import { assert, expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { loadOutcome, parseOutcome, readXml } from '#test/lib/outcome.js';
 import { xmllint } from '#test/lib/xmllint.js';
@@ -32,9 +33,11 @@ suite('Hand-written corpus', () => {
                 .map(file => `${name}/${file}`)
                 .toSorted((a, b) => a.localeCompare(b));
             const set = await loadOutcome(Path.join(dataRoot, schema));
-            if (!('elements' in set)) {
-                throw new Error(`xenever could not load ${schema}: ${String(set.message)}`);
-            }
+            // Only shown when the assertion fails, when `set` is a `Result`
+            assert(
+                'elements' in set,
+                `xenever could not load ${schema}: ${String((set as Result).message)}`
+            );
             const lint = await xmllint(dataRoot, [schema], instances);
             expect(lint.schemaValid).to.equal(true);
             const outcomes = await Promise.all(
