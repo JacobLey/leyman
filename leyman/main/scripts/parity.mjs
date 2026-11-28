@@ -1,6 +1,6 @@
 // The values the devcontainer and CI pin separately, which must match: each with where it is pinned, and how to read
 // it there. `check-parity.mjs` compares them, and `docs/scripts/populate-docs.mjs` writes the table of them in the
-// devcontainer skill.
+// devcontainer skill, where each file is a relative link: a fork without the file gets it as a link to this repository.
 //
 // Each value stays where it is used, and is read with a pattern anchored on its name. A version with one source, such
 // as Dagger's, is written into its copies by `populate-versions.mjs` instead.
@@ -22,14 +22,14 @@ const debianCodenames = new Map([['13', 'trixie']]);
  * A pinned value: the `value` group of the pattern's first match, in the file or in what follows the `after` marker.
  *
  * @param file - the file, from the root
- * @param where - where in the file, in Markdown, for the table and for failures
+ * @param what - what in the file holds it, in Markdown, for the table and for failures
  * @param pattern - a pattern with a `value` group
  * @param after - text the value follows, when the pattern alone isn't specific enough
- * @returns the source: its file, where it is, and how to read it from the file's text
+ * @returns the source: its file, what in it holds the value, and how to read it from the file's text
  */
-const pinned = (file, where, pattern, after = '') => ({
+const pinned = (file, what, pattern, after = '') => ({
     file,
-    where: `${where} in \`${file}\``,
+    what,
     read: text => {
         const start = text.indexOf(after);
         return start === -1 ? undefined : pattern.exec(text.slice(start))?.groups?.value;
@@ -83,7 +83,7 @@ const yamlScalar = text =>
 // A service's `command` list in the compose file, as JSON so a missing or extra argument shows
 const composeCommand = service => ({
     file: compose,
-    where: `the \`${service}\` \`command\` in \`${compose}\``,
+    what: `the \`${service}\` \`command\``,
     read: text => {
         const args = block(block(text, `\n  ${service}:\n`), '\n    command:\n')
             .split('\n')
@@ -97,14 +97,14 @@ const composeCommand = service => ({
 // A compose service's name, when the compose file has the service
 const composeService = service => ({
     file: compose,
-    where: `the \`${service}\` service in \`${compose}\``,
+    what: `the \`${service}\` service`,
     read: text => (text.includes(`\n  ${service}:\n`) ? service : undefined),
 });
 
 // The `Args` a Dagger service function starts its container with, as JSON
 const daggerServiceArgs = name => ({
     file: daggerModule,
-    where: `the \`Args\` of \`${name}\` in \`${daggerModule}\``,
+    what: `the \`Args\` of \`${name}\``,
     read: text => {
         const body = block(text, `\nfunc ${name}() *dagger.Service {\n`);
         const args = /Args: \[\]string\{(?<args>[^\}]*)\}/v.exec(body)?.groups.args;
@@ -131,13 +131,13 @@ const daggerBinding = name =>
  * A source whose value is derived from another's.
  *
  * @param source - the pin it is read from
- * @param where - what is taken from it, given where it is
+ * @param what - what is taken from it, given what holds the source's value
  * @param transform - takes the source's value to this one's
  * @returns a source, like `pinned` returns
  */
-const derived = (source, where, transform) => ({
+const derived = (source, what, transform) => ({
     file: source.file,
-    where: where(source.where),
+    what: what(source.what),
     read: text => {
         const value = source.read(text);
         return value === undefined ? undefined : transform(value);
@@ -149,25 +149,25 @@ const imageTag = image => image.split('@', 1)[0].split(':').at(-1);
 const imageVersion = source =>
     derived(
         source,
-        where => `the version in ${where}`,
+        what => `the version in ${what}`,
         image => imageTag(image).split('-', 1)[0].replace(/^v/v, '')
     );
 const imageVariant = source =>
     derived(
         source,
-        where => `the Debian codename in ${where}`,
+        what => `the Debian codename in ${what}`,
         image => imageTag(image).split('-', 2)[1]
     );
 const majorMinor = source =>
     derived(
         source,
-        where => `the minor of ${where}`,
+        what => `the minor of ${what}`,
         version => version.split('.', 2).join('.')
     );
 const major = source =>
     derived(
         source,
-        where => `the major of ${where}`,
+        what => `the major of ${what}`,
         version => version.split('.', 1)[0]
     );
 
@@ -242,7 +242,7 @@ export const parityChecks = [
         sources: [
             derived(
                 dockerArg('BASE_IMAGE'),
-                where => `the Debian release in ${where} (\`debian13\` is \`trixie\`)`,
+                what => `the Debian release in ${what} (\`debian13\` is \`trixie\`)`,
                 image =>
                     debianCodenames.get(
                         /debian(?<release>\d+)$/v.exec(imageTag(image))?.groups?.release
@@ -250,7 +250,7 @@ export const parityChecks = [
             ),
             derived(
                 daggerConst('debianImage'),
-                where => `the codename in ${where}`,
+                what => `the codename in ${what}`,
                 image => imageTag(image).split('-', 1)[0]
             ),
             imageVariant(daggerConst('nodeImage')),

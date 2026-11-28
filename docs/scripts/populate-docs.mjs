@@ -349,7 +349,7 @@ ${table(
     ['Value', 'Pinned in', 'Notes'],
     parityChecks.map(({ name, sources, note = '' }) => [
         name,
-        sources.map(({ where }) => where).join('; '),
+        sources.map(({ file, what }) => `${what} in [${file}](../../../${file})`).join('; '),
         note,
     ])
 )}

@@ -24,7 +24,10 @@ const failures = () =>
     parityChecks
         .map(({ name, sources }) => ({
             name,
-            found: sources.map(({ file, where, read }) => ({ where, value: read(readText(file)) })),
+            found: sources.map(({ file, what, read }) => ({
+                where: `${what} in ${file}`,
+                value: read(readText(file)),
+            })),
         }))
         .filter(({ found }) => {
             const values = new Set(found.map(({ value }) => value));
