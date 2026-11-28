@@ -15,8 +15,11 @@
 // - A pending changeset names only packages in the workspace that are published. `changeset version` fails on one it
 //   doesn't know, and would version and write a changelog for a private one.
 
-import { globSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { parse } from 'yaml';
+import { visibleFiles } from './visible-files.mjs';
+import { workspacePackages } from './workspace-packages.mjs';
 
 const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
 const dependencyFields = [
@@ -36,32 +39,12 @@ const namedCatalogs = [
     /^typescript-next$/v,
 ];
 
-const workspaceYaml = readFileSync(path.join(workspaceRoot, 'pnpm-workspace.yaml'), 'utf8');
-const lines = workspaceYaml.split('\n');
-
-// Each line of a top-level section of the YAML, which is simple enough to not need a parser
-const sectionLines = name => {
-    const start = lines.indexOf(`${name}:`);
-    if (start === -1) {
-        return [];
-    }
-    const end = lines.findIndex((line, i) => i > start && /^[^\s#]/v.test(line));
-    return lines.slice(start + 1, end === -1 ? undefined : end);
-};
-
-const patterns = sectionLines('packages')
-    .map(line => /^\s*- '?(?<pattern>[^\s']+)'?$/v.exec(line)?.groups?.pattern)
-    .filter(pattern => pattern !== undefined);
-const isIncluded = file =>
-    file.split(path.sep).every(part => part !== 'node_modules' && part !== 'test');
-
-const packageFiles = patterns
-    .filter(pattern => !pattern.startsWith('!'))
-    .flatMap(pattern => globSync(`${pattern}/package.json`, { cwd: workspaceRoot }))
-    .filter(file => isIncluded(file));
-const packages = packageFiles.map(file => ({
-    file,
-    json: JSON.parse(readFileSync(path.join(workspaceRoot, file), 'utf8')),
+const workspaceYaml =
+    parse(readFileSync(path.join(workspaceRoot, 'pnpm-workspace.yaml'), 'utf8')) ?? {};
+const { files } = visibleFiles(workspaceRoot);
+const packages = workspacePackages(workspaceRoot, files).map(({ directory, json }) => ({
+    file: `${directory}/package.json`,
+    json,
 }));
 const workspaceNames = new Set(packages.map(({ json }) => json.name));
 const privateNames = new Set(
@@ -98,50 +81,48 @@ for (const { file, json } of packages) {
             problems.push(`${file}: peerDependencies has ${name}, which devDependencies doesn't`);
         }
     }
-    if (file.split(path.sep)[0] === 'demos' && json.private !== true) {
+    if (file.startsWith('demos/') && json.private !== true) {
         problems.push(`${file}: a demo is never published, so it sets "private": true`);
     }
 }
 
-const catalogLines = [...sectionLines('catalog'), ...sectionLines('catalogs')];
-for (const line of catalogLines) {
-    const entry = /^\s+'?(?<name>[^\s#':]+)'?:\s+(?<version>\S+)/v.exec(line)?.groups;
-    if (
-        entry &&
-        (workspaceNames.has(entry.name) || workspaceNames.has(aliasTarget(entry.version)))
-    ) {
-        publishedCopies.push(`pnpm-workspace.yaml: catalog has ${entry.name}: ${entry.version}`);
+const { catalog, catalogs = {} } = workspaceYaml;
+const catalogEntries = [
+    ['catalog', catalog],
+    ...Object.entries(catalogs).map(([name, entries]) => [`catalog ${name}`, entries]),
+].flatMap(([where, entries]) =>
+    Object.entries(entries ?? {}).map(([name, version]) => ({ where, name, version }))
+);
+for (const { where, name, version } of catalogEntries) {
+    if (workspaceNames.has(name) || workspaceNames.has(aliasTarget(version))) {
+        publishedCopies.push(`pnpm-workspace.yaml: ${where} has ${name}: ${version}`);
     }
 }
 
-for (const line of sectionLines('catalogs')) {
-    const name = /^ {2}'?(?<name>[^\s#':]+)'?:\s*$/v.exec(line)?.groups?.name;
-    if (name !== undefined && namedCatalogs.every(pattern => !pattern.test(name))) {
+for (const name of Object.keys(catalogs)) {
+    if (namedCatalogs.every(pattern => !pattern.test(name))) {
         problems.push(
             `pnpm-workspace.yaml: catalogs has ${name}. Use the default catalog, so every package gets the same version`
         );
     }
 }
 
-if (lines.some(line => /^storeDir\s*:/v.test(line))) {
+if (Object.hasOwn(workspaceYaml, 'storeDir')) {
     problems.push(
         'pnpm-workspace.yaml: storeDir is set, which overrides the pnpm_config_store_dir Dagger and the devcontainer set'
     );
 }
 
-const changesets = globSync('.changeset/*.md', { cwd: workspaceRoot }).filter(
-    file => path.basename(file) !== 'README.md'
-);
+const changesets = files.filter(file => /^\.changeset\/(?!README\.md$)[^\/]+\.md$/v.test(file));
 for (const file of changesets) {
+    // The frontmatter: a mapping of package names to bump types
     const [, frontmatter = ''] = readFileSync(path.join(workspaceRoot, file), 'utf8').split(
         /^---$/mv,
         2
     );
-    for (const line of frontmatter.split('\n')) {
-        const name = /^(?<name>[^:]+):\s*(?:major|minor|none|patch)$/v
-            .exec(line.trim())
-            ?.groups?.name.replaceAll(/^["']|["']$/gv, '');
-        if (name !== undefined && !workspaceNames.has(name)) {
+    const names = Object.keys(parse(frontmatter) ?? {});
+    for (const name of names) {
+        if (!workspaceNames.has(name)) {
             problems.push(`${file}: names ${name}, which isn't a package in the workspace`);
         } else if (privateNames.has(name)) {
             problems.push(`${file}: names ${name}, which is private and needs no changeset`);

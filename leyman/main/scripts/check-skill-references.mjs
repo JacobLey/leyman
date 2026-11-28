@@ -19,72 +19,96 @@
 //
 // It would rather miss a broken reference than report a sound one, so anything that might not mean this repository
 // is skipped. A path exists if Git would commit it, or a symlink that Git would commit leads to it; a path in code that
-// Git ignores (`node_modules`, `.env`) can't be checked from the source, so it is skipped too.
+// Git ignores (`node_modules`, `.env`) can't be checked from the source, so it is skipped too. What Git would commit
+// and ignore is decided by the `.gitignore` files alone, so a user's own excludes don't change the result.
 //
 // The Nx commands need the project graph, read with this package's `nx`, so the workspace installed; the rest needs
 // only Node.js and a Git checkout. CI runs the two apart: `--no-nx-targets` from the checkout, before anything is
 // installed, and `--only-nx-targets` on the installed workspace, which has no `.git`, so it finds the repository
-// skills in `.agents/skills` directories on disk instead. Each prints what it left out. With neither flag, outside a
-// Git checkout (the source the CI tests run in), it checks nothing and says so.
+// skills in `.agents/skills` directories on disk instead. Each prints what it left out. Without a root `.agents`
+// directory (the source the CI tests run in leaves it out) it checks nothing and says so; with one, the frontmatter,
+// link and path checks fail outside a Git checkout.
 
 import { execFileSync } from 'node:child_process';
-import { existsSync, globSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
+import {
+    existsSync,
+    globSync,
+    lstatSync,
+    mkdtempSync,
+    readFileSync,
+    realpathSync,
+    rmSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { readSkillFrontmatter } from './skill-frontmatter.mjs';
 
 const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
 const nxBin = path.join(import.meta.dirname, '../node_modules/.bin/nx');
 // The project graph with every target's options runs to megabytes
 const maxGraphBytes = 1_073_741_824;
 
-/**
- * A skill's `name` and `description`, from the frontmatter of its `SKILL.md`, as the skills table of `AGENTS.md` reads
- * them (this repository's `docs/scripts/populate-docs.mjs` and `fork-manifest.mjs` import it). The frontmatter starts
- * the file between `---` lines ending in a line feed, and both are plain values on one line: not quoted, not a block,
- * and without what YAML reads otherwise in a plain value, a `:` before a space or the end (a mapping, which it
- * rejects) or ` #` (a comment). Anything else fails, rather than being misread.
- *
- * @param file - the `SKILL.md`, for the error
- * @param text - its content
- * @returns its name and description
- * @throws {Error} when either is missing or not a plain one-line value
- */
-export const readSkillFrontmatter = (file, text) => {
-    const frontmatter = /^---\n(?<yaml>.*?)\n---\n/sv.exec(text)?.groups?.yaml ?? '';
-    const field = key => {
-        const pattern = new RegExp(String.raw`^${key}:(?<value>.*)$(?<continued>\n[\t ])?`, 'mv');
-        const match = pattern.exec(frontmatter);
-        const value = match?.groups.value.trim();
-        if (!value || /^["'>\|]/v.test(value) || match.groups.continued !== undefined) {
-            throw new Error(`${file}: frontmatter needs a plain one-line ${key}`);
-        }
-        if (/:(?:\s|$)| #/v.test(value)) {
-            throw new Error(
-                `${file}: frontmatter ${key} holds \`: \`, a trailing \`:\` or \` #\`, which YAML doesn't read as text`
-            );
-        }
-        return value;
-    };
-    return { name: field('name'), description: field('description') };
-};
-
-const git = args =>
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- the checkout's own Git, in a script run by hand or CI
-    execFileSync('git', args, { cwd: workspaceRoot, encoding: 'utf8', stdio: 'pipe' });
-
-const isGitCheckout = () => {
+// Runs Git, failing with what to do when it can't run here. Exit code 1 is an answer (`check-ignore`: not ignored)
+const git = args => {
     try {
-        return git(['rev-parse', '--is-inside-work-tree']).trim() === 'true';
-    } catch {
-        return false;
+        // eslint-disable-next-line sonarjs/no-os-command-from-path -- the checkout's own Git, in a script run by hand or CI
+        return execFileSync('git', args, { cwd: workspaceRoot, encoding: 'utf8', stdio: 'pipe' });
+    } catch (error) {
+        if (error.status === 1) {
+            throw error;
+        }
+        throw new Error(
+            `git ${args.join(' ')} failed, and the frontmatter, link and path checks list skills with Git: run them in a checkout\n${error.stderr ?? error.message}`,
+            { cause: error }
+        );
     }
 };
 
-// What Git would commit: tracked files that still exist, and new ones that aren't ignored
-const listFiles = () =>
-    git(['ls-files', '--cached', '--others', '--exclude-standard', '-z'])
-        .split('\0')
-        .filter(file => file !== '' && existsSync(path.join(workspaceRoot, file)));
+/**
+ * Lists what Git would commit, by the `.gitignore` files alone, like `visible-files.mjs` (which this can't import, as
+ * CI runs it before installing): neither `.git/info/exclude` nor a global excludes file, which hold one user's rules,
+ * and not a tracked file that a `.gitignore` matches, which Dagger's source leaves out too.
+ *
+ * @returns the files, from the root, and whether a `.gitignore` matches a path, which may not exist
+ */
+const gitFiles = () => {
+    const list = args =>
+        git(['ls-files', '--exclude-per-directory=.gitignore', '-z', ...args])
+            .split('\0')
+            .filter(file => file !== '');
+    const ignoredTracked = new Set(list(['--cached', '--ignored']));
+    const files = list(['--cached', '--others']).filter(
+        file => !ignoredTracked.has(file) && existsSync(path.join(workspaceRoot, file))
+    );
+    // `check-ignore` always reads the repository's `info/exclude`, so it asks an empty repository with no template
+    // about this work tree, and with no global excludes file
+    const emptyRepository = mkdtempSync(path.join(tmpdir(), 'check-skill-references-'));
+    process.on('exit', () => rmSync(emptyRepository, { force: true, recursive: true }));
+    git(['init', '--quiet', '--template=', emptyRepository]);
+    const isIgnored = relative => {
+        try {
+            git([
+                `--git-dir=${path.join(emptyRepository, '.git')}`,
+                `--work-tree=${workspaceRoot}`,
+                '-c',
+                'core.excludesFile=',
+                'check-ignore',
+                '--quiet',
+                '--no-index',
+                '--',
+                relative,
+            ]);
+            return true;
+        } catch (error) {
+            if (error.status === 1) {
+                return false;
+            }
+            throw error;
+        }
+    };
+    return { files, isIgnored };
+};
 
 // Every directory holding one of the files, without a trailing slash
 const listDirectories = files => {
@@ -95,15 +119,6 @@ const listDirectories = files => {
         }
     }
     return directories;
-};
-
-const isIgnored = relative => {
-    try {
-        git(['check-ignore', '--quiet', '--no-index', '--', relative]);
-        return true;
-    } catch {
-        return false;
-    }
 };
 
 const isRepositorySkill = file => /(?:^|\/)\.agents\/skills\/[^\/]+\//v.test(file);
@@ -171,12 +186,12 @@ const markdownLines = text => {
     });
 };
 
-// Inline code spans on a line (a run of backticks up to the next run of the same length), with the text before each
+// Inline code spans on a line (a run of backticks up to the next run of the same length), with the text after each
 const inlineCode = line =>
     line
         .matchAll(/(?<!`)(?<ticks>`+)(?!`)(?<code>.+?)(?<!`)\k<ticks>(?!`)/gv)
-        .map(({ groups, index }) => ({
-            before: line.slice(0, index),
+        .map(({ 0: span, groups, index }) => ({
+            after: line.slice(index + span.length),
             code: /^ .* $/v.test(groups.code) ? groups.code.slice(1, -1) : groups.code,
         }))
         .toArray();
@@ -219,15 +234,8 @@ const patternRegex = pattern =>
         'v'
     );
 
-// Whether the text before some code makes it relative to something else, or an example
-const isQualified = before =>
-    /(?:['\u{2019}]s|\bits)\s+$/iv.test(before) ||
-    /\b(?:e_g|for example)\b/iv.test(
-        before
-            .replaceAll(/\be\.g\./giv, 'e_g')
-            .split(/[!.:;?\u{2014}]\s/v)
-            .at(-1)
-    );
+// What follows inline code to say it isn't a path from the root, such as a Git tag. Rendered Markdown hides it
+const notAPath = '<!-- not a path -->';
 
 /**
  * The repository path inline code names, if any. Only these are taken as paths, so that a package name
@@ -238,18 +246,18 @@ const isQualified = before =>
  *   line number (`:12`, `:12-20`) or punctuation;
  * - containing a `/`, so a bare `package.json` (whose?) is skipped;
  * - not starting with `./` or `../`, which in code is an import or a path inside a package, not from the skill;
- * - not after a possessive ("the package's", "its"), which makes it relative to something else, nor given as an
- *   example ("e.g." or "for example" earlier in its clause), which may name a tag, or a file another tool makes;
+ * - not followed by `<!-- not a path -->`, which a skill writes after something shaped like a path that isn't one
+ *   (a Git tag, or a file another tool makes);
  * - read from the root, and only when its first directory is one at the root of the repository (`createResolver`
  *   checks that). `{workspaceRoot}/` is the root too.
  *
  * Anything with `://`, `#`, `=`, `~`, `$`, a quote, a comma or a parenthesis is skipped.
  *
  * @param code - the text of an inline code span
- * @param before - the text before it on its line
+ * @param after - the text after it on its line
  * @returns the path, or `null`
  */
-const pathIn = (code, before) => {
+const pathIn = (code, after) => {
     const words = code.trim().split(/\s+/v);
     const word = ['node', 'sh', 'bash'].includes(words[0]) ? words[1] : words[0];
     const candidate = word && withoutTrailingPunctuation(word.replace(/:\d+(?:-\d+)?$/v, ''));
@@ -258,20 +266,22 @@ const pathIn = (code, before) => {
         !candidate.startsWith('./') &&
         !candidate.startsWith('../') &&
         !/:\/\/|["#$'\(\),;=`~]|\{projectRoot\}/v.test(candidate) &&
-        !isQualified(before);
+        !after.startsWith(notAPath);
     return isPath ? candidate.replace(/^\{workspaceRoot\}\//v, '') : null;
 };
 
 /**
  * Builds the check of a path from a skill.
  *
- * @param files - every file Git would commit
+ * @param git - what Git would commit (`gitFiles`)
+ * @param git.files - every file Git would commit
+ * @param git.isIgnored - whether a `.gitignore` matches a path
  * @returns the check, which takes the skill file (from the root), the path (a link, from the file's directory, or a
  * path in code, from the root) and its kind, `link` or `code`, and returns the problem or `null`. A path in code is
  * skipped unless its first directory is at the root, or when Git ignores it, as what is ignored can't be checked from
  * source; a link to an ignored path is broken in a clone, and one from a shipped skill must stay in its package
  */
-const createResolver = files => {
+const createResolver = ({ files, isIgnored }) => {
     const directories = listDirectories(files);
     const fileSet = new Set(files);
     const topLevel = new Set(directories.values().filter(dir => !dir.includes('/')));
@@ -431,8 +441,8 @@ const lineProblems = ({ file, line, resolve }) => [
         return found === null ? [] : [found.startsWith('link ') ? found : `link ${found}`];
     }),
     ...(isRepositorySkill(file)
-        ? inlineCode(line).flatMap(({ before, code }) => {
-              const target = pathIn(code, before);
+        ? inlineCode(line).flatMap(({ after, code }) => {
+              const target = pathIn(code, after);
               const found = target === null ? null : resolve(file, target, 'code');
               return found === null ? [] : `\`${code}\`: ${found}`;
           })
@@ -448,15 +458,15 @@ const readGraph = () => {
  * The problems with the skills.
  *
  * @param options - what to check
- * @param options.files - every file Git would commit, for the frontmatter, link and path checks; `null` leaves them
- * out, and the repository skills are found in `.agents/skills` directories on disk
+ * @param options.git - what Git would commit (`gitFiles`), for the frontmatter, link and path checks; `null` leaves
+ * them out, and the repository skills are found in `.agents/skills` directories on disk
  * @param options.graph - the project graph, for the Nx commands; `null` leaves them out
  * @returns each problem, with its file and line
  */
-const failures = ({ files, graph }) => {
-    const resolve = files === null ? null : createResolver(files);
+const failures = ({ git: committed, graph }) => {
+    const resolve = committed === null ? null : createResolver(committed);
     const skills =
-        files === null
+        committed === null
             ? globSync('**/.agents/skills/*/**/*.md', {
                   cwd: workspaceRoot,
                   exclude: entry => path.basename(entry) === 'node_modules',
@@ -464,7 +474,7 @@ const failures = ({ files, graph }) => {
                   const skill = /^.*?\.agents\/skills\/[^\/]+/v.exec(file)[0];
                   return !lstatSync(path.join(workspaceRoot, skill)).isSymbolicLink();
               })
-            : skillFiles(files);
+            : skillFiles(committed.files);
     const problems = [];
     for (const file of skills) {
         const text = readFileSync(path.join(workspaceRoot, file), 'utf8');
@@ -493,14 +503,13 @@ const main = () => {
     if (values['no-nx-targets'] && values['only-nx-targets']) {
         throw new Error('Pass --no-nx-targets or --only-nx-targets, not both');
     }
-    if (!values['only-nx-targets'] && !values['no-nx-targets'] && !isGitCheckout()) {
-        console.log(
-            'Checked nothing: not a Git checkout, which the frontmatter, link and path checks list skills with. Run it with --only-nx-targets here, and --no-nx-targets in a checkout'
-        );
+    // The source Dagger tests leaves out the repository's skills (`New` in `dagger/main.go`), as `check-skills` does
+    if (!existsSync(path.join(workspaceRoot, '.agents'))) {
+        console.log('Skipped: no .agents directory, so no repository skills to check');
         return;
     }
     const found = failures({
-        files: values['only-nx-targets'] ? null : listFiles(),
+        git: values['only-nx-targets'] ? null : gitFiles(),
         graph: values['no-nx-targets'] ? null : readGraph(),
     });
     if (values['no-nx-targets']) {
@@ -517,6 +526,4 @@ const main = () => {
     process.exitCode = 1;
 };
 
-if (process.argv[1] === import.meta.filename) {
-    main();
-}
+main();

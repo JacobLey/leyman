@@ -7,8 +7,9 @@
 //
 // Has no dependencies, because CI's `test` job runs it straight from the checkout, with no `node_modules`.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { isInDaggerSource } from './dagger-source.mjs';
 
 const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
 
@@ -147,10 +148,7 @@ const failures = () =>
 
 // The source Dagger tests leaves these directories out (`New` in `dagger/main.go`), so inside it there is nothing to
 // compare. The `test` job in CI runs this script from the checkout first, where they do exist.
-const isInDagger =
-    process.env.CI !== undefined && !existsSync(path.join(workspaceRoot, '.devcontainer'));
-
-if (isInDagger) {
+if (isInDaggerSource(workspaceRoot)) {
     console.log('Skipped: the devcontainer is not part of the source Dagger tests');
 } else {
     const found = failures();

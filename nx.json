@@ -314,8 +314,17 @@
       "cache": true,
       "inputs": [
         "shared-globals",
+        {
+          "externalDependencies": [
+            "ignore",
+            "yaml"
+          ]
+        },
         "{workspaceRoot}/leyman/main/scripts/check-workspace-dependencies.mjs",
+        "{workspaceRoot}/leyman/main/scripts/visible-files.mjs",
+        "{workspaceRoot}/leyman/main/scripts/workspace-packages.mjs",
         "{workspaceRoot}/pnpm-workspace.yaml",
+        "{workspaceRoot}/**/.gitignore",
         "{workspaceRoot}/**/package.json",
         "{workspaceRoot}/.changeset/*.md"
       ],
@@ -342,11 +351,13 @@
             "mdast-util-from-markdown",
             "mdast-util-gfm",
             "mdast-util-to-string",
-            "micromark-extension-gfm"
+            "micromark-extension-gfm",
+            "yaml"
           ]
         },
         "{workspaceRoot}/leyman/main/scripts/check-readme-links.mjs",
         "{workspaceRoot}/leyman/main/scripts/visible-files.mjs",
+        "{workspaceRoot}/leyman/main/scripts/workspace-packages.mjs",
         "{workspaceRoot}/pnpm-workspace.yaml",
         "{workspaceRoot}/**/.gitignore",
         "{workspaceRoot}/**/package.json",
@@ -379,8 +390,7 @@
         "{workspaceRoot}/leyman/main/lifecycle.json",
         "{workspaceRoot}/nx.json",
         "{workspaceRoot}/**/project.json",
-        "{workspaceRoot}/**/.gitignore",
-        "{workspaceRoot}/leyman/main/package.json"
+        "{workspaceRoot}/**/.gitignore"
       ],
       "outputs": [],
       "dependsOn": [
@@ -486,6 +496,9 @@
       },
       "cache": true,
       "inputs": [
+        {
+          "env": "CI"
+        },
         "{workspaceRoot}/*",
         "{workspaceRoot}/.agents/**/*",
         "{workspaceRoot}/.claude/**/*",
@@ -529,9 +542,11 @@
       "inputs": [
         "shared-globals",
         "{workspaceRoot}/leyman/main/scripts/check-skill-references.mjs",
+        "{workspaceRoot}/leyman/main/scripts/skill-frontmatter.mjs",
         "{workspaceRoot}/**/skills/**/*.md",
+        "{workspaceRoot}/**/.gitignore",
         {
-          "runtime": "{ git ls-files --cached --others --exclude-standard; git ls-files --deleted; } 2>/dev/null | cksum"
+          "runtime": "{ git ls-files --cached --others --exclude-per-directory=.gitignore; git ls-files --deleted; } 2>/dev/null | cksum"
         },
         "{workspaceRoot}/nx.json",
         "{workspaceRoot}/pnpm-workspace.yaml",
@@ -556,7 +571,11 @@
       },
       "cache": true,
       "inputs": [
+        {
+          "env": "CI"
+        },
         "{workspaceRoot}/leyman/main/scripts/check-parity.mjs",
+        "{workspaceRoot}/leyman/main/scripts/dagger-source.mjs",
         "{workspaceRoot}/.devcontainer/Dockerfile",
         "{workspaceRoot}/.devcontainer/docker-compose.yml",
         "{workspaceRoot}/.github/workflows/ci.yml",

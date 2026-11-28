@@ -35,6 +35,7 @@
     "micromark-extension-gfm": "catalog:",
     "nx": "catalog:",
     "nx-lifecycle": "workspace:^",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "yaml": "catalog:"
   }
 }

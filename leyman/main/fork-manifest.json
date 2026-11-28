@@ -294,6 +294,20 @@
       "why": "lists the files Git would see from the .gitignore files, for the checks that read the workspace"
     },
     {
+      "path": "leyman/main/scripts/workspace-packages.mjs",
+      "when": "publishing",
+      "why": "lists the workspace's packages from pnpm-workspace.yaml, for check-readme-links"
+    },
+    {
+      "path": "leyman/main/scripts/skill-frontmatter.mjs",
+      "why": "reads a skill's frontmatter, for check-skill-references and the skills table"
+    },
+    {
+      "path": "leyman/main/scripts/dagger-source.mjs",
+      "when": "dagger",
+      "why": "tells populate-versions it runs in the source Dagger tests, which has nothing to write"
+    },
+    {
       "path": "leyman/main/scripts/check-readme-links.mjs",
       "when": "publishing",
       "why": "the check-readme-links target"
@@ -566,7 +580,8 @@
       "mdast-util-from-markdown",
       "mdast-util-gfm",
       "mdast-util-to-string",
-      "micromark-extension-gfm"
+      "micromark-extension-gfm",
+      "yaml"
     ]
   },
   "nx": {

@@ -29,7 +29,7 @@ import {
 } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { readSkillFrontmatter } from './check-skill-references.mjs';
+import { readSkillFrontmatter } from './skill-frontmatter.mjs';
 
 export const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
 

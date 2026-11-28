@@ -24,9 +24,16 @@ import { createHash } from 'node:crypto';
 import { existsSync, globSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
+import { workspacePackages } from '../../leyman/main/scripts/workspace-packages.mjs';
 import { infrastructure, packages } from '../.vitepress/projects.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
+
+/**
+ * A problem with the docs or the packages that someone has to fix, printed as its message alone, unlike a bug in this
+ * script, which keeps its stack trace.
+ */
+class ReviewError extends Error {}
 const stampName = 'reviewed.txt';
 const checkCommand = 'nx run @leyman/docs:check-docs-reviewed';
 const stampCommand = 'nx run @leyman/docs:docs-reviewed --';
@@ -68,13 +75,22 @@ const entries = [
         pages: handWritten(pages),
     })),
 ];
-const entriesBySlug = new Map();
-for (const entry of entries) {
-    if (entriesBySlug.has(entry.slug)) {
-        throw new Error(`Two entries of projects.ts have the slug ${entry.slug}`);
+/**
+ * The entries by slug.
+ *
+ * @returns each entry by its slug
+ * @throws when two entries share a slug
+ */
+const bySlug = () => {
+    const entriesBySlug = new Map();
+    for (const entry of entries) {
+        if (entriesBySlug.has(entry.slug)) {
+            throw new ReviewError(`Two entries of projects.ts have the slug ${entry.slug}`);
+        }
+        entriesBySlug.set(entry.slug, entry);
     }
-    entriesBySlug.set(entry.slug, entry);
-}
+    return entriesBySlug;
+};
 
 /**
  * A path whose declarations a published package has: a built module or a declaration file. A
@@ -90,7 +106,7 @@ const builtFile = /\.(?:[cm]?js|d\.[cm]?ts)$/v;
  */
 const declarationOf = modulePath => {
     if (!builtFile.test(modulePath)) {
-        throw new Error(`Can't tell which declarations ${modulePath} has`);
+        throw new ReviewError(`Can't tell which declarations ${modulePath} has`);
     }
     return modulePath.replace(/(?<!\.d)\.(?<kind>[cm]?)js$/v, '.d.$<kind>ts');
 };
@@ -217,37 +233,11 @@ const moduleReferences = file => {
 };
 
 /**
- * Every workspace package by name, from the `packages` globs of `pnpm-workspace.yaml`.
+ * Every workspace package's directory, by name.
  */
-const workspacePackages = (() => {
-    const lines = readText('pnpm-workspace.yaml').split('\n');
-    const start = lines.indexOf('packages:');
-    const patterns = [];
-    for (const line of lines.slice(start + 1)) {
-        const item = /^ {2}- '?(?<pattern>[^']+)'?$/v.exec(line);
-        if (!item) {
-            break;
-        }
-        patterns.push(item.groups.pattern);
-    }
-    const included = patterns.filter(pattern => !pattern.startsWith('!'));
-    const excluded = patterns
-        .filter(pattern => pattern.startsWith('!'))
-        .map(pattern => path.posix.join(pattern.slice(1), 'package.json'));
-    const directories = globSync(
-        included.map(pattern => path.posix.join(pattern, 'package.json')),
-        {
-            cwd: root,
-            exclude: [...excluded, '**/node_modules/**'],
-        }
-    ).map(file => path.dirname(file).split(path.sep).join('/'));
-    return new Map(
-        directories.map(directory => [
-            JSON.parse(readText(`${directory}/package.json`)).name,
-            directory,
-        ])
-    );
-})();
+const workspacePackagesByName = new Map(
+    workspacePackages(root).map(({ directory, json }) => [json.name, directory])
+);
 /**
  * The directories of every package the site documents, whose declarations its own pages cover.
  */
@@ -263,7 +253,7 @@ const documentedSources = new Set(packages.flatMap(({ sources }) => sources));
 const readPackage = directory => {
     const packageJson = JSON.parse(readText(`${directory}/package.json`));
     if (packageJson.typesVersions !== undefined) {
-        throw new Error(
+        throw new ReviewError(
             `${directory}/package.json has typesVersions, which docs-reviewed.mjs doesn't follow`
         );
     }
@@ -273,12 +263,12 @@ const readPackage = directory => {
         }
         for (const target of exportedPaths(value)) {
             if (!builtFile.test(target)) {
-                throw new Error(
+                throw new ReviewError(
                     `${directory}/package.json exports ${subpath} as ${target}, which docs-reviewed.mjs can't find declarations for`
                 );
             }
             if (target.includes('*')) {
-                throw new Error(
+                throw new ReviewError(
                     `${directory}/package.json: docs-reviewed.mjs doesn't support subpath patterns in exports yet`
                 );
             }
@@ -305,13 +295,13 @@ const declarations = source => {
         .filter(entryPoint => typeof entryPoint === 'string' && builtFile.test(entryPoint))
         .map(entryPoint => path.posix.join(source, declarationOf(entryPoint)));
     if (entryPoints.length === 0) {
-        throw new Error(`${source}/package.json exports no module`);
+        throw new ReviewError(`${source}/package.json exports no module`);
     }
     const packagesByDirectory = new Map([[source, packageJson]]);
     const resolveTarget = (directory, targets, what) => {
         const target = targets?.find(candidate => builtFile.test(candidate));
         if (target === undefined) {
-            throw new Error(`${what} matches nothing in ${directory}/package.json`);
+            throw new ReviewError(`${what} matches nothing in ${directory}/package.json`);
         }
         return { file: path.posix.join(directory, declarationOf(target)), directory };
     };
@@ -324,7 +314,9 @@ const declarations = source => {
         }
         if (!existsSync(path.join(root, file))) {
             const { name } = packagesByDirectory.get(directory);
-            throw new Error(`${file} doesn't exist: build ${name} first (nx run ${name}:build)`);
+            throw new ReviewError(
+                `${file} doesn't exist: build ${name} first (nx run ${name}:build)`
+            );
         }
         found.add(file);
         const { specifiers, referenced } = moduleReferences(file);
@@ -345,7 +337,7 @@ const declarations = source => {
                 continue;
             }
             const name = /^(?:@[^\/]+\/)?[^\/]+/v.exec(specifier)[0];
-            const dependency = workspacePackages.get(name);
+            const dependency = workspacePackagesByName.get(name);
             if (
                 dependency === undefined ||
                 (documentedSources.has(dependency) && dependency !== directory)
@@ -402,7 +394,7 @@ const surfaceFiles = entry => {
             const literal = pattern.split('/').filter(segment => !/[\*\?\[\{]/v.test(segment));
             const owner = owningPackage(literal.join('/'));
             const built = /(?:^|\/)(?:dist|out)(?:\/|$)/v.test(pattern);
-            throw new Error(
+            throw new ReviewError(
                 owner && built
                     ? `The surface of ${entry.slug} in projects.ts names ${pattern}, which matches nothing: build ${owner.name} first (nx run ${owner.name}:build)`
                     : `The surface of ${entry.slug} in projects.ts names ${pattern}, which matches nothing`
@@ -424,7 +416,7 @@ const surfaceFiles = entry => {
         }
         const { bin } = JSON.parse(readText(`${source}/package.json`));
         if (bin !== undefined && !globbed.some(file => file.startsWith(`${source}/src/`))) {
-            throw new Error(
+            throw new ReviewError(
                 `${source} has a bin, but no glob in the surface of ${entry.slug} in projects.ts matches a file in its src/: add the files that define its CLI's flags`
             );
         }
@@ -479,7 +471,7 @@ const reviewedSurface = entry => {
         }
         const match = /^(?<hash>[\da-f]{64}) {2}(?<file>\S.*)$/v.exec(line);
         if (!match) {
-            throw new Error(
+            throw new ReviewError(
                 `${stampPath}:${index + 1}: expected "<sha256>  <file>"; rewrite it with ${stampCommand} ${entry.slug}`
             );
         }
@@ -539,50 +531,65 @@ const problem = entry => {
     ].join('\n');
 };
 
-const args = process.argv.slice(2);
-if (args.includes('--check')) {
-    const failing = entries
-        .map(entry => ({ entry, report: problem(entry) }))
-        .filter(({ report }) => report !== null);
-    const directories = new Set(entries.map(({ directory }) => directory));
-    const orphans = globSync(`docs/src/*/*/${stampName}`, { cwd: root })
-        .map(file => path.dirname(file).split(path.sep).join('/'))
-        .filter(directory => !directories.has(directory));
-    if (orphans.length > 0) {
-        console.error(
-            orphans
-                .map(
-                    directory =>
-                        `${directory}/${stampName} belongs to no package or infrastructure entry in projects.ts: delete it`
-                )
-                .join('\n')
+const main = () => {
+    const entriesBySlug = bySlug();
+    const args = process.argv.slice(2);
+    if (args.includes('--check')) {
+        const failing = entries
+            .map(entry => ({ entry, report: problem(entry) }))
+            .filter(({ report }) => report !== null);
+        const directories = new Set(entries.map(({ directory }) => directory));
+        const orphans = globSync(`docs/src/*/*/${stampName}`, { cwd: root })
+            .map(file => path.dirname(file).split(path.sep).join('/'))
+            .filter(directory => !directories.has(directory));
+        if (orphans.length > 0) {
+            console.error(
+                orphans
+                    .map(
+                        directory =>
+                            `${directory}/${stampName} belongs to no package or infrastructure entry in projects.ts: delete it`
+                    )
+                    .join('\n')
+            );
+            process.exitCode = 1;
+            return;
+        }
+        if (failing.length > 0) {
+            console.error(
+                [
+                    ...failing.map(({ report }) => report),
+                    `Record the review once the pages match, edited or not:\n  ${stampCommand} ${failing.map(({ entry }) => entry.slug).join(' ')}`,
+                ].join('\n\n')
+            );
+            process.exitCode = 1;
+            return;
+        }
+        console.log(
+            `The pages of ${entries.length} entries were reviewed against their current surface.`
         );
-        process.exit(1);
-    }
-    if (failing.length > 0) {
-        console.error(
-            [
-                ...failing.map(({ report }) => report),
-                `Record the review once the pages match, edited or not:\n  ${stampCommand} ${failing.map(({ entry }) => entry.slug).join(' ')}`,
-            ].join('\n\n')
-        );
-        process.exit(1);
-    }
-    console.log(
-        `The pages of ${entries.length} entries were reviewed against their current surface.`
-    );
-} else if (args.length > 0) {
-    const unknown = args.filter(slug => !entriesBySlug.has(slug));
-    if (unknown.length > 0) {
-        throw new Error(
-            `No package or infrastructure entry in projects.ts has the slug ${unknown.join(', ')}`
+    } else if (args.length > 0) {
+        const unknown = args.filter(slug => !entriesBySlug.has(slug));
+        if (unknown.length > 0) {
+            throw new ReviewError(
+                `No package or infrastructure entry in projects.ts has the slug ${unknown.join(', ')}`
+            );
+        }
+        for (const slug of args) {
+            stamp(entriesBySlug.get(slug));
+        }
+    } else {
+        throw new ReviewError(
+            `Pass --check, or the slugs of the entries whose pages you reviewed: ${stampCommand} <slug>...`
         );
     }
-    for (const slug of args) {
-        stamp(entriesBySlug.get(slug));
+};
+
+try {
+    main();
+} catch (error) {
+    if (!(error instanceof ReviewError)) {
+        throw error;
     }
-} else {
-    throw new Error(
-        `Pass --check, or the slugs of the entries whose pages you reviewed: ${stampCommand} <slug>...`
-    );
+    console.error(error.message);
+    process.exitCode = 1;
 }

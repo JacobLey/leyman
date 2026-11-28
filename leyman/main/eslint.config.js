@@ -2,7 +2,7 @@ import configGenerator from '@leyman/eslint-config';
 import packageJson from './package.json' with { type: 'json' };
 
 // Past the 8 typescript-eslint allows by default, and each is small
-const maxScriptsLinted = 16;
+const maxScriptsLinted = 24;
 
 export default [
     ...(await configGenerator({ configUrl: import.meta.url, node: true, packageJson })),

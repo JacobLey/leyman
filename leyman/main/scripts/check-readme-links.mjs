@@ -16,39 +16,15 @@ import { gfmFromMarkdown } from 'mdast-util-gfm';
 import { toString as nodeText } from 'mdast-util-to-string';
 import { gfm } from 'micromark-extension-gfm';
 import { visibleFiles } from './visible-files.mjs';
+import { workspacePackages } from './workspace-packages.mjs';
 
 const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
 const { files } = visibleFiles(workspaceRoot);
 
-const workspaceYaml = readFileSync(path.join(workspaceRoot, 'pnpm-workspace.yaml'), 'utf8');
-const yamlLines = workspaceYaml.split('\n');
-const packagesStart = yamlLines.indexOf('packages:');
-const packagesEnd = yamlLines.findIndex((line, i) => i > packagesStart && /^[^\s#]/v.test(line));
-const patterns = (packagesStart === -1 ? [] : yamlLines.slice(packagesStart + 1, packagesEnd))
-    .map(line => /^\s*- '?(?<pattern>[^\s']+)'?$/v.exec(line)?.groups?.pattern)
-    .filter(pattern => pattern !== undefined);
-// The patterns apply in order, so a later `!pattern` leaves out what an earlier one matched
-const isPackage = directory => {
-    let isMatch = false;
-    for (const pattern of patterns) {
-        isMatch = pattern.startsWith('!')
-            ? isMatch && !path.matchesGlob(directory, pattern.slice(1))
-            : isMatch || path.matchesGlob(directory, pattern);
-    }
-    return isMatch;
-};
-
 const publishedDirectories = new Set(
-    files
-        .filter(file => path.posix.basename(file) === 'package.json')
-        .map(file => path.posix.dirname(file))
-        .filter(directory => isPackage(directory))
-        .filter(
-            directory =>
-                !JSON.parse(
-                    readFileSync(path.join(workspaceRoot, directory, 'package.json'), 'utf8')
-                ).private
-        )
+    workspacePackages(workspaceRoot, files)
+        .filter(({ json }) => !json.private)
+        .map(({ directory }) => directory)
 );
 const markdownFiles = files.filter(
     file =>

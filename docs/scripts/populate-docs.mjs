@@ -16,7 +16,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { manualSection, signatureToken } from 'generated-signature';
 import { populateFiles } from 'populate-files';
-import { readSkillFrontmatter } from '../../leyman/main/scripts/check-skill-references.mjs';
+import { readSkillFrontmatter } from '../../leyman/main/scripts/skill-frontmatter.mjs';
 import { demos, infrastructure, packages } from '../.vitepress/projects.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');

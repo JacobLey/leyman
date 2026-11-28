@@ -2,8 +2,7 @@
 //
 // - A key of nx.json's `targetDefaults` that lifecycle.json neither declares (a stage, `<stage>:_` or a hook) nor
 //   binds to a hook. No stage depends on it, so `verify` never runs it. A command run by hand belongs in the
-//   `project.json` of the project that has it. A key naming an executor (`<package>:<executor>`, of a package Nx can
-//   load) isn't a target: Nx applies it to every target run with that executor, so it isn't checked here.
+//   `project.json` of the project that has it.
 // - An input file pattern under a path Git ignores, such as `{projectRoot}/dist/**`. Nx only hashes files Git can see,
 //   so it matches nothing, and a change there never reruns the task. A dependency's build output is hashed with
 //   `dependentTasksOutputFiles` instead.
@@ -12,7 +11,7 @@
 // in a project.json is checked against every .gitignore from the root down to it, the deepest matching rule deciding.
 // Only files Git would see are read, so a project.json left under an ignored directory doesn't count.
 
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { visibleFiles } from './visible-files.mjs';
 
@@ -30,26 +29,8 @@ for (const [stage, { hooks = [] }] of Object.entries(stages)) {
     }
 }
 
-/**
- * Whether a `targetDefaults` key names an executor: `<package>:<executor>`, where Nx can load the package (from
- * `.nx/installation`, where it looks first).
- *
- * @param key - a key of `targetDefaults`
- * @returns true if it names an executor
- */
-const isExecutor = key => {
-    const separator = key.lastIndexOf(':');
-    const packageName = key.slice(0, Math.max(0, separator));
-    return (
-        separator > 0 &&
-        existsSync(
-            path.join(workspaceRoot, '.nx/installation/node_modules', packageName, 'package.json')
-        )
-    );
-};
-
 const unbound = Object.keys(targetDefaults)
-    .filter(key => !lifecycleTargets.has(key) && !isExecutor(key))
+    .filter(key => !lifecycleTargets.has(key))
     .map(target => `nx.json: targetDefaults has ${target}`);
 
 // Stands in for `{projectRoot}` in nx.json, where it may be any project

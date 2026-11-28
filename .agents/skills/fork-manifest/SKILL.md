@@ -112,6 +112,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `scripts/commands/test-only` | test |
 | `scripts/commands/yolo-claude` | the agent without prompts, in the container |
 | `leyman/main/scripts/visible-files.mjs` | lists the files Git would see from the .gitignore files, for the checks that read the workspace |
+| `leyman/main/scripts/skill-frontmatter.mjs` | reads a skill's frontmatter, for check-skill-references and the skills table |
 | `scripts/worktree` | creates and opens worktrees from the host |
 | `.gitattributes` | marks generated output |
 | `.gitignore` | what the targets write and nothing should commit |
@@ -148,6 +149,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `scripts/commands/dagger-test` | runs CI locally |
 | `scripts/nx/dagger-develop.sh` | the dagger-develop target |
 | `leyman/main/scripts/populate-versions.mjs` | the populate-versions target, which writes the Dagger version from dagger/dagger.json into the Dockerfile and workflows |
+| `leyman/main/scripts/dagger-source.mjs` | tells populate-versions it runs in the source Dagger tests, which has nothing to write |
 | `dagger` | the CI module, to copy and adapt |
 
 ### `docs-site`: has a VitePress docs site
@@ -184,6 +186,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | Path | Why |
 |------|-----|
 | `.agents/skills/versioning` | changesets |
+| `leyman/main/scripts/workspace-packages.mjs` | lists the workspace's packages from pnpm-workspace.yaml, for check-readme-links |
 | `leyman/main/scripts/check-readme-links.mjs` | the check-readme-links target |
 | `.changeset/config.json` | how changesets versions packages |
 

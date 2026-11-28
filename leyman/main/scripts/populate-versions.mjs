@@ -16,6 +16,7 @@
 
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import { isCi, isInDaggerSource } from './dagger-source.mjs';
 
 const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
 
@@ -68,12 +69,16 @@ const populate = () => {
             continue;
         }
         for (const { file, prefix } of copies) {
-            const text = texts.get(file) ?? readText(file);
+            const text =
+                texts.get(file) ??
+                (existsSync(path.join(workspaceRoot, file)) ? readText(file) : undefined);
             const pattern = new RegExp(`^${RegExp.escape(prefix(variable))}(?<value>.*)$`, 'dgmv');
-            const matches = text.matchAll(pattern).toArray();
+            const matches = text?.matchAll(pattern).toArray() ?? [];
             if (matches.length !== 1) {
                 problems.push(
-                    `${file}: expected one line starting \`${prefix(variable)}\`, found ${matches.length}`
+                    text === undefined
+                        ? `${file}: doesn't exist`
+                        : `${file}: expected one line starting \`${prefix(variable)}\`, found ${matches.length}`
                 );
                 continue;
             }
@@ -94,14 +99,9 @@ const populate = () => {
     return { texts, stale, problems };
 };
 
-// As the nx-plugin's generators read it: `CI` set to anything but empty, `0` or `false`
-const isCi = !['', '0', 'false', undefined].includes(process.env.CI);
-
 // The source Dagger tests leaves out `.devcontainer` and `.github` (`New` in `dagger/main.go`), so inside it there is
 // nothing to write. The `test` job in CI runs this script from the checkout first, where they do exist.
-const isInDagger = isCi && !existsSync(path.join(workspaceRoot, '.devcontainer'));
-
-if (isInDagger) {
+if (isInDaggerSource(workspaceRoot)) {
     console.log('Skipped: the devcontainer is not part of the source Dagger tests');
 } else {
     const { texts, stale, problems } = populate();
