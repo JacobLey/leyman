@@ -19,6 +19,19 @@ const readIfExists = async (path: string): Promise<string | null> => {
     }
 };
 
+/**
+ * Writes a file's new text, unless it already has it, so an up-to-date file is never written.
+ *
+ * @param path - path of the file
+ * @param committed - its current text, or `null` when there is none
+ * @param text - the text it should have
+ */
+const refresh = async (path: string, committed: string | null, text: string): Promise<void> => {
+    if (committed !== text) {
+        await writeFile(path, text);
+    }
+};
+
 suite('Generated fixtures', () => {
     for (const { name, xsd, options } of codegenFixtures) {
         // The committed output is what the test type check reads, so a stale one would check the wrong code. A
@@ -29,9 +42,7 @@ suite('Generated fixtures', () => {
                 ext: '.ts',
             });
             const committed = await readIfExists(path);
-            if (committed !== generated) {
-                await writeFile(path, generated);
-            }
+            await refresh(path, committed, generated);
             expect(committed, `${path} was stale, and is rewritten`).to.equal(generated);
         });
     }
