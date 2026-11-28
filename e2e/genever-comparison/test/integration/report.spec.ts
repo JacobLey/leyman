@@ -16,7 +16,7 @@ import {
     writeReport,
 } from '@leyman/e2e-genever-comparison';
 import { expect } from '@leyman/expect';
-import { suite, test } from 'mocha-chain';
+import { beforeEach, suite, test } from 'mocha-chain';
 
 const options = {
     commit: 'abc',
@@ -79,19 +79,27 @@ suite('createReport', () => {
     });
 
     /* eslint-disable n/no-process-env -- What it reads */
-    test('takes its commit from the environment', () => {
-        const previous = process.env.COMPARISON_COMMIT;
-        process.env.COMPARISON_COMMIT = 'abc';
-        const { commit, generatedAt } = environmentOptions();
-        delete process.env.COMPARISON_COMMIT;
-        const { commit: local } = environmentOptions();
-        if (previous !== undefined) {
-            process.env.COMPARISON_COMMIT = previous;
-        }
+    suite('environment', () => {
+        const withPrevious = beforeEach(() => ({ previous: process.env.COMPARISON_COMMIT }));
 
-        expect(commit).to.equal('abc');
-        expect(local).to.equal('local');
-        expect(generatedAt).to.match(/^\d{4}-\d{2}-\d{2}T/v);
+        withPrevious.afterEach(({ previous }) => {
+            if (previous === undefined) {
+                delete process.env.COMPARISON_COMMIT;
+            } else {
+                process.env.COMPARISON_COMMIT = previous;
+            }
+        });
+
+        test('takes its commit from the environment', () => {
+            process.env.COMPARISON_COMMIT = 'abc';
+            const { commit, generatedAt } = environmentOptions();
+            delete process.env.COMPARISON_COMMIT;
+            const { commit: local } = environmentOptions();
+
+            expect(commit).to.equal('abc');
+            expect(local).to.equal('local');
+            expect(generatedAt).to.match(/^\d{4}-\d{2}-\d{2}T/v);
+        });
     });
 
     /* eslint-enable n/no-process-env */
