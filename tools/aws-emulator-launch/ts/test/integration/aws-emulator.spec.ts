@@ -60,41 +60,50 @@ suite('launchAwsEmulator with the installed emulator', () => {
         }
     );
 
-    withEmulator.test(
-        'Serves an SDK client of awsClientConfig, whatever the environment says',
-        async ({ emulator }) => {
-            // Each would break the request, or change how it is retried, if the SDK read it
-            const hostile = {
-                AWS_USE_FIPS_ENDPOINT: 'true',
-                AWS_USE_DUALSTACK_ENDPOINT: 'true',
-                AWS_MAX_ATTEMPTS: '1',
-                AWS_RETRY_MODE: 'adaptive',
-                AWS_REGION: 'eu-central-1',
-                AWS_ACCESS_KEY_ID: 'WRONGKEY',
-                AWS_SECRET_ACCESS_KEY: 'WRONGSECRET',
-            };
+    suite('With an environment the SDK would misread', () => {
+        // Each would break the request, or change how it is retried, if the SDK read it
+        const hostile = {
+            AWS_USE_FIPS_ENDPOINT: 'true',
+            AWS_USE_DUALSTACK_ENDPOINT: 'true',
+            AWS_MAX_ATTEMPTS: '1',
+            AWS_RETRY_MODE: 'adaptive',
+            AWS_REGION: 'eu-central-1',
+            AWS_ACCESS_KEY_ID: 'WRONGKEY',
+            AWS_SECRET_ACCESS_KEY: 'WRONGSECRET',
+        };
+        const withHostileEnv = withEmulator.beforeEach(() => {
             const { env } = process;
             const saved = Object.fromEntries(Object.keys(hostile).map(name => [name, env[name]]));
             Object.assign(env, hostile);
-            const dynamodb = new DynamoDB(awsClientConfig(emulator));
-            try {
-                const { TableNames: tables } = await dynamodb.listTables({});
-                expect(tables).to.deep.equal([]);
-                expect(await dynamodb.config.maxAttempts()).to.equal(3);
-                expect(await dynamodb.config.retryStrategy()).to.include({ mode: 'standard' });
-            } finally {
-                dynamodb.destroy();
-                for (const [name, value] of Object.entries(saved)) {
-                    if (value === undefined) {
-                        // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Restores the environment
-                        delete env[name];
-                    } else {
-                        env[name] = value;
-                    }
+            return { saved };
+        });
+        withHostileEnv.afterEach(({ saved }) => {
+            const { env } = process;
+            for (const [name, value] of Object.entries(saved)) {
+                if (value === undefined) {
+                    // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Restores the environment
+                    delete env[name];
+                } else {
+                    env[name] = value;
                 }
             }
-        }
-    );
+        });
+
+        withHostileEnv.test(
+            'Serves an SDK client of awsClientConfig, whatever the environment says',
+            async ({ emulator }) => {
+                const dynamodb = new DynamoDB(awsClientConfig(emulator));
+                try {
+                    const { TableNames: tables } = await dynamodb.listTables({});
+                    expect(tables).to.deep.equal([]);
+                    expect(await dynamodb.config.maxAttempts()).to.equal(3);
+                    expect(await dynamodb.config.retryStrategy()).to.include({ mode: 'standard' });
+                } finally {
+                    dynamodb.destroy();
+                }
+            }
+        );
+    });
 
     withEmulator.test('Reads the region of its config', ({ emulator }) => {
         expect(emulator.region).to.equal('us-east-1');
