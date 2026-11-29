@@ -2,15 +2,15 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- nx-lifecycle`, never by hand.
-3eeae46309b7649f58f960de91a1d9281fcd878601b14e2023284e4cfc3791d7  apps/nx-lifecycle/README.md
+30a4babfcfda903b9448aea7a06e181dfb4c75dff5aae15871b3a85ab554a547  apps/nx-lifecycle/README.md
 abba5bf08749d2416e6d52a0f2a0f2a7d8889707f3d89acc25062cc9ec17bbce  apps/nx-lifecycle/WHY-NX-LIFECYCLE.md
 ba2bb94fa064222b33729d10f2214807f5278abf161e9e79e92e911701a862dc  apps/nx-lifecycle/dist/lifecycle/normalizer.d.ts
-f80fc5c5889bf3f92564756051b563d1f034fe2d921b99e5960feac61dd198f3  apps/nx-lifecycle/dist/lifecycle/processor.d.ts
-a3234a4035e26044db55029ce0f93cd30e9454c5e86e961a874ebf309d99411d  apps/nx-lifecycle/dist/lifecycle/schema.d.ts
+a2a7aac16f2b63578eac46187c2fefba920eb3561b2cd82b288fb97a38ae33a9  apps/nx-lifecycle/dist/lifecycle/processor.d.ts
+14f36ea5576a9d5f1c3ff16d1c2023876bc54ee40eda4c425c9cb61793c0ebf2  apps/nx-lifecycle/dist/lifecycle/schema.d.ts
 0ba63b4a9c0e09a0208f6cf4f1a8f7fd4cb08ef51d344720a33d3b558f3da641  apps/nx-lifecycle/dist/lifecycle/types.d.ts
 edb12744eea5db57f0174e7d82e3c5b58ee5ff94ff406115fff366ec08db8c66  apps/nx-lifecycle/dist/plugin/index.d.ts
 7afbb7318ce2a55be56a9ef6a5ceffcd928abd626446f44d8e7c5ec25d6d4f28  apps/nx-lifecycle/dist/plugin/lifecycle-plugin.d.ts
-cbb6d3742c3922e66e5b176160b4cb05ef601d27c93ec9f7332cdcf572295577  apps/nx-lifecycle/dist/plugin/schema.d.ts
+bea6d3dd67b0aca41912821703f2443ed5134a6a4be150716aa27ca9ef5b2297  apps/nx-lifecycle/dist/plugin/schema.d.ts
 f9c9cbaa5cb4073ed874ad9cdfe85339eb2652829ea5317351fc95afa07df0af  apps/nx-lifecycle/dist/schemas/configurations.d.ts
 a640e878aa37a9a683ddfa67e01a753393c7f329de1e1feccd4ed0a70f76a9e5  apps/nx-lifecycle/dist/schemas/depend-on.d.ts
 3ff08879ba0c9c29ed78635f0ed0d3948bfaef4ae70ade35ac9edf5227d38dcb  apps/nx-lifecycle/dist/schemas/empty.d.ts
@@ -22,3 +22,8 @@ c6d835afcc8a00489d2e3320f87e9ea2363417cba7fda8ce5d13985ca48a2917  apps/nx-lifecy
 c8e05c630b77194ba18f65305377fe825f313e9c05c4c6a18b2de0c332844ad3  apps/nx-lifecycle/out/schema.json
 56bae07ca4ab8c6c2b0e73134202c131880d055dbd9b130c99c8a3c2f9c1037c  apps/nx-lifecycle/src/commands/explain-command.ts
 9ab7629a95bf7137834b48e270ddba8a69029568852ac744749b0203fd80b7da  apps/nx-lifecycle/src/commands/lifecycle-command.ts
+9d0bc1e2b2c8d5a7cfd3173b8b9c4ad2ed487ec39287046f9c76822a559f61bd  tools/lifecycle-planner/dist/lib/dependencies.d.ts
+e3484044f125bc1e9e779232271951701a878e0fa81ade391f44591963cec2c4  tools/lifecycle-planner/dist/lib/plan.d.ts
+2cd6f406e4404f5423abb151d140ef4e34ab8fbe08b09a4751f4419611981a6d  tools/lifecycle-planner/dist/lib/schema.d.ts
+1bf2be55ac1709f718739180b6047a94fb40bcb681cf396354a0e4e4328ac6af  tools/lifecycle-planner/dist/lib/types.d.ts
+3e38e461a695a39624d067ed6259fe5a6ff901c3901e436ee34e670879878759  tools/lifecycle-planner/dist/lifecycle-planner.d.ts
