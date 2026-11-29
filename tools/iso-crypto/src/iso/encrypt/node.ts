@@ -93,7 +93,7 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (
             (decipher as DecipherGCM).setAAD(aad);
         }
         (decipher as DecipherGCM).setAuthTag(content.subarray(-GCM_TAG_BYTES));
-        content = content.subarray(0, -GCM_TAG_BYTES) as Uint8ArrayBuffer;
+        content = content.subarray(0, -GCM_TAG_BYTES);
     }
 
     // Throws for GCM if the content or tag was altered

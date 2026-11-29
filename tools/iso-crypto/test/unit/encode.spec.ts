@@ -1,7 +1,7 @@
 import type { InputText, Uint8ArrayBuffer } from 'iso-crypto';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
-import { decode, decodeObject, encodeObject } from 'iso-crypto';
+import { decode, decodeObject, encode, encodeObject } from 'iso-crypto';
 import { suite, test } from 'mocha-chain';
 
 suite('Exported types', () => {
@@ -9,7 +9,23 @@ suite('Exported types', () => {
         expectTypeOf(decode).parameter(0).toEqualTypeOf<InputText>();
         expectTypeOf(decode).returns.toEqualTypeOf<Uint8ArrayBuffer>();
     });
+
+    test('Bytes from decode pass back in, whole or sliced', () => {
+        const bytes = decode('abc');
+        expectTypeOf(bytes.subarray(1)).toExtend<InputText>();
+        expect(encode(bytes.subarray(1))).to.equal('bc');
+    });
 });
+
+// Interfaces have no implicit index signature, unlike type aliases
+interface StoredText {
+    foo: string;
+    bar?: string;
+}
+interface StoredBytes {
+    foo: Uint8ArrayBuffer;
+    bar?: Uint8ArrayBuffer;
+}
 
 suite('EncodeObject', () => {
     suite('decodeObject', () => {
@@ -27,6 +43,22 @@ suite('EncodeObject', () => {
                 foo: Uint8ArrayBuffer;
                 bar: Uint8ArrayBuffer;
             }>();
+        });
+
+        test('Accepts an interface', () => {
+            const myData: StoredText = { foo: 'abcdef' };
+            const decoded = decodeObject(myData, 'hex');
+            expect(decoded).to.deep.equal({ foo: decode({ text: 'abcdef', encoding: 'hex' }) });
+            expectTypeOf(decoded).toEqualTypeOf<{
+                foo: Uint8ArrayBuffer;
+                bar?: Uint8ArrayBuffer;
+            }>();
+        });
+
+        test('Rejects properties that are not strings', () => {
+            expectTypeOf(decodeObject).toBeCallableWith({ foo: 'abc' });
+            // @ts-expect-error -- every property must be text
+            expectTypeOf(decodeObject).toBeCallableWith({ foo: 1 });
         });
 
         test('Default utf8', () => {
@@ -57,6 +89,16 @@ suite('EncodeObject', () => {
             expectTypeOf(encoded).toEqualTypeOf<{
                 foo: string;
                 bar: string;
+            }>();
+        });
+
+        test('Accepts an interface', () => {
+            const myData: StoredBytes = { foo: decode({ text: 'abcdef', encoding: 'hex' }) };
+            const encoded = encodeObject(myData, 'hex');
+            expect(encoded).to.deep.equal({ foo: 'abcdef' });
+            expectTypeOf(encoded).toEqualTypeOf<{
+                foo: string;
+                bar?: string;
             }>();
         });
 

@@ -4,11 +4,21 @@ import { defaultEncoding } from './iso/lib/types.js';
 
 export { decode, encode, type Encoding };
 
-type Replace<From, To, T extends Record<string, From>> = {
+/**
+ * An object whose every property is `Value`.
+ * Constrained by its own keys rather than `Record<string, Value>`, so an `interface` (which has no
+ * implicit index signature) is accepted as well as a `type` alias. Optional properties stay optional.
+ *
+ * @template T - object type
+ * @template Value - type of each property
+ */
+type PropertiesOf<T, Value> = { [K in keyof T]?: Value };
+
+type Replace<To, T> = {
     [k in keyof T]: To;
 };
-type Encoded<T extends Record<string, string>> = Replace<string, Uint8ArrayBuffer, T>;
-type Decoded<T extends Record<string, Uint8ArrayBuffer>> = Replace<Uint8ArrayBuffer, string, T>;
+type Encoded<T extends PropertiesOf<T, string>> = Replace<Uint8ArrayBuffer, T>;
+type Decoded<T extends PropertiesOf<T, Uint8ArrayBuffer>> = Replace<string, T>;
 
 /**
  * Decode every attribute in an object.
@@ -19,12 +29,13 @@ type Decoded<T extends Record<string, Uint8ArrayBuffer>> = Replace<Uint8ArrayBuf
  * @param [encoding] - encoding of strings, defaults to UTF-8
  * @returns same interface as input, with Uint8Array
  */
-export const decodeObject = <T extends Record<string, string>>(
+export const decodeObject = <T extends PropertiesOf<T, string>>(
     obj: T,
     encoding: Encoding = defaultEncoding
 ): Encoded<T> => {
     const result: Partial<Encoded<T>> = {};
-    for (const [key, text] of Object.entries(obj)) {
+    // An optional property is absent rather than `undefined`, so every value present is text
+    for (const [key, text] of Object.entries(obj as Readonly<Record<string, string>>)) {
         result[key as keyof T] = decode({ text, encoding });
     }
     return result as Encoded<T>;
@@ -39,12 +50,13 @@ export const decodeObject = <T extends Record<string, string>>(
  * @param [encoding] - encoding to use, defaults to UTF-8
  * @returns same interface as input, with strings
  */
-export const encodeObject = <T extends Record<string, Uint8ArrayBuffer>>(
+export const encodeObject = <T extends PropertiesOf<T, Uint8ArrayBuffer>>(
     obj: T,
     encoding?: Encoding
 ): Decoded<T> => {
     const result: Partial<Decoded<T>> = {};
-    for (const [key, arr] of Object.entries(obj)) {
+    // An optional property is absent rather than `undefined`, so every value present is bytes
+    for (const [key, arr] of Object.entries(obj as Readonly<Record<string, Uint8ArrayBuffer>>)) {
         result[key as keyof T] = encode(arr, encoding);
     }
     return result as Decoded<T>;

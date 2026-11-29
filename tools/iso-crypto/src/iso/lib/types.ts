@@ -111,7 +111,11 @@ export const defaultEncoding: Encoding = 'utf8';
 export type Curve = 'p256' | 'p384' | 'p521';
 export const defaultCurve: Curve = 'p256';
 
-export type Uint8ArrayBuffer = ArrayBufferView<ArrayBuffer> & Uint8Array;
+/**
+ * Bytes backed by an `ArrayBuffer`, never a `SharedArrayBuffer`, which Web Crypto refuses.
+ * Every output is one, and so is anything derived from it, like `subarray()`, so outputs pass back in as inputs.
+ */
+export type Uint8ArrayBuffer = Uint8Array<ArrayBuffer>;
 
 export type InputText =
     | string

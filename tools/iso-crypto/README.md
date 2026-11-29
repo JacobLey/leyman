@@ -48,8 +48,8 @@ Node.js and browsers both have cryptography built in, but with different APIs. N
   - [randomBytes](#randombytessize-number)
   - [decode](#decodeinput-inputtext)
   - [encode](#encodeinput-inputtext-outputencoding-hex--base64--base64url--utf8)
-  - [decodeObject](#decodeobjectinput-recordstring-string)
-  - [encodeObject](#encodeobjectinput-recordstring-uint8array)
+  - [decodeObject](#decodeobjectinput-recordstring-string-encoding-hex--base64--base64url--utf8)
+  - [encodeObject](#encodeobjectinput-recordstring-uint8array-encoding-hex--base64--base64url--utf8)
   - [hash](#hashinput-inputtext-algorithm-hash)
   - [hmac](#hmacparams--data-inputtext-secret-inputtext--options--hash-hashalgorithm-)
   - [verifyHmac](#verifyhmacparams--data-inputtext-secret-inputtext-signature-inputtext--options--hash-hashalgorithm-)
@@ -123,7 +123,7 @@ No dependencies or peer dependencies. Requires Node.js 22.12 or later (`engines`
 ```ts
 import { decode, encode } from 'iso-crypto';
 
-const buffer: Uint8Array = decode('This is my text');
+const buffer: Uint8Array<ArrayBuffer> = decode('This is my text');
 const encoded = encode(buffer); // 'This is my text'
 ```
 
@@ -132,7 +132,7 @@ const encoded = encode(buffer); // 'This is my text'
 ```ts
 import { randomBytes } from 'iso-crypto';
 
-const rand: Uint8Array = await randomBytes(10);
+const rand: Uint8Array<ArrayBuffer> = await randomBytes(10);
 ```
 
 ### Hash
@@ -140,10 +140,10 @@ const rand: Uint8Array = await randomBytes(10);
 ```ts
 import { encode, hash } from 'iso-crypto';
 
-const hashed: Uint8Array = await hash('This is my text');
+const hashed: Uint8Array<ArrayBuffer> = await hash('This is my text');
 encode(hashed, 'hex'); // 04405de6b2dcefcd85a03503cefad765a88c8083c5fede2eb7e4354e5643e2df
 
-const customHashed: Uint8Array = await hash(
+const customHashed: Uint8Array<ArrayBuffer> = await hash(
     { text: 'abc123', encoding: 'hex' },
     {
         algorithm: 'SHA2',
@@ -157,6 +157,10 @@ encode(customHashed, 'base64'); // 8ff0IFBTdySF86lYF23zbCfmerD9ieLgid5Ak+5pRwffO
 
 A webhook sender signs each request with a secret it shares with you. [Standard Webhooks](https://www.standardwebhooks.com/), for one, sends an HMAC-SHA256 of `id.timestamp.body` in base64, as `v1,<signature>` in the `webhook-signature` header:
 
+<!-- twoslash
+declare const headers: Record<'webhook-id' | 'webhook-signature' | 'webhook-timestamp', string>;
+declare const body: string;
+-->
 ```ts
 import { decode, verifyHmac } from 'iso-crypto';
 
@@ -164,12 +168,12 @@ import { decode, verifyHmac } from 'iso-crypto';
 const secret = decode({ text: 'MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw', encoding: 'base64' });
 
 // A header can carry several space-separated signatures, check each
-const signature = headers['webhook-signature'].split(' ')[0].replace('v1,', '');
+const [signature = ''] = headers['webhook-signature'].split(' ');
 
 const isValid: boolean = await verifyHmac({
     data: `${headers['webhook-id']}.${headers['webhook-timestamp']}.${body}`,
     secret,
-    signature: { text: signature, encoding: 'base64' },
+    signature: { text: signature.replace('v1,', ''), encoding: 'base64' },
 });
 ```
 
@@ -178,7 +182,7 @@ Check the timestamp is recent as well, or an old request can be replayed. To sig
 ```ts
 import { encode, hmac } from 'iso-crypto';
 
-const signature: Uint8Array = await hmac({ data: 'This is my text', secret: 'Super duper secret' });
+const signature: Uint8Array<ArrayBuffer> = await hmac({ data: 'This is my text', secret: 'Super duper secret' });
 encode(signature, 'hex');
 ```
 
@@ -249,8 +253,8 @@ const decrypted = await decrypt({ ...encrypted, secret: key }, { hash: 'raw' });
 ```ts
 import { eccDecrypt, eccEncrypt, encode, generateEccPrivateKey, generateEccPublicKey } from 'iso-crypto';
 
-const anne: Uint8Array = await generateEccPrivateKey();
-const bob: Uint8Array = await generateEccPrivateKey();
+const anne: Uint8Array<ArrayBuffer> = await generateEccPrivateKey();
+const bob: Uint8Array<ArrayBuffer> = await generateEccPrivateKey();
 
 const fromAnneEncrypted = await eccEncrypt({
     data: 'Hello, would you like a cup to tea?',
@@ -303,7 +307,7 @@ Any method that takes input "text" (`InputText`, see [Types](#types)) allows 3 f
 - { text: string; encoding: string } - text with a custom encoding
   - Supported encodings: `hex`, `base64`, `base64url`, `utf8`
 
-A `Uint8Array` input must be typed `Uint8Array<ArrayBuffer>` (what `new Uint8Array(n)`, `decode` and every iso-crypto output give you). A value typed as a plain `Uint8Array` (`Uint8Array<ArrayBufferLike>`) is a type error, because it could be backed by a `SharedArrayBuffer`.
+A `Uint8Array` input must be typed `Uint8Array<ArrayBuffer>`. That is what `new Uint8Array(n)`, `decode` and every iso-crypto output give you, and what `subarray()` of them gives, so outputs pass straight back in. A value typed as a plain `Uint8Array` (`Uint8Array<ArrayBufferLike>`) is a type error, because it could be backed by a `SharedArrayBuffer`, which Web Crypto refuses. So annotate variables as `Uint8Array<ArrayBuffer>`, as the examples do, or leave the type to be inferred.
 
 Algorithm options are literal types. An options object declared on its own widens `'AES'` to `string` and `128` to `number`, which is a type error when passed in. Annotate it (`const encryption: Encryption = { ... }`), add `as const`, or write it inline in the call. The `Sizes`, `Ciphers`, `Modes` and `Algorithms` enums are exported and accepted in place of the literals.
 
@@ -342,6 +346,11 @@ Many methods in this module deal with "private" or "secret" values. Proper handl
 
 - **The default encryption is AES-256-GCM**, instead of AES-256-CTR. GCM detects tampering, so `decrypt` rejects altered content or the wrong secret. Data encrypted with the old default, by `encrypt` or `eccEncrypt` without an `encryption` option, no longer decrypts with the default: it rejects rather than returning garbage. Pass `unsafeLegacyEncryption`, the old default, to `decrypt` or `eccDecrypt` to read it:
 
+  <!-- twoslash
+  declare const encrypted: Uint8Array<ArrayBuffer>;
+  declare const iv: Uint8Array<ArrayBuffer>;
+  declare const secret: string;
+  -->
   ```ts
   import { decrypt, unsafeLegacyEncryption } from 'iso-crypto';
 
@@ -420,15 +429,32 @@ Encodes any input (ideally as Uint8Array, but potentially as a differently encod
 
 Defaults to `UTF8`.
 
-### decodeObject(input: Record<string, string>)
+### decodeObject(input: Record<string, string>, encoding?: 'hex' | 'base64' | 'base64url' | 'utf8')
 
 Decodes each attribute in an object to `Uint8Array`. Convenience method around manually calling `decode` for each attribute.
 
+`encoding` is the encoding of every value, and defaults to `utf8`. The result has the same keys as `input`, including optional ones, and `input` can be typed by an `interface` as well as a `type`.
+
+```ts
+import { decodeObject } from 'iso-crypto';
+
+interface StoredField {
+    encrypted: string;
+    iv: string;
+}
+const stored: StoredField = { encrypted: '3q2+7w==', iv: 'AAECAw==' };
+
+// { encrypted: Uint8Array<ArrayBuffer>; iv: Uint8Array<ArrayBuffer> }
+const { encrypted, iv } = decodeObject(stored, 'base64');
+```
+
 Potentially useful for converting serialized text (e.g. JSON containing hex-decoded data) to usable buffers.
 
-### encodeObject(input: Record<string, Uint8Array>)
+### encodeObject(input: Record<string, Uint8Array>, encoding?: 'hex' | 'base64' | 'base64url' | 'utf8')
 
 Encodes each attribute in an object to string. Convenience method around manually calling `encode` for each attribute.
+
+`encoding` is the encoding of every value, and defaults to `utf8`. Pass the same one to `decodeObject` to read the result back. Raw bytes are rarely valid UTF-8, so use `base64` or `hex` for the output of `encrypt`, e.g. `encodeObject(await encrypt({ data, secret }), 'base64')`.
 
 Potentially useful for serializing decoded text (JSON does not like raw Uint8Array).
 
@@ -458,6 +484,12 @@ With `GCM`, the last 16 bytes of `encrypted` are the authentication tag (the sam
 
 With GCM, `encrypt`, `decrypt`, `eccEncrypt` and `eccDecrypt` take an `additionalData` option: data that is authenticated but not encrypted, and not part of the output. Decryption rejects unless it is given the same value, which binds a ciphertext to its context, e.g. a record ID, so it can't be swapped into another record.
 
+<!-- twoslash
+import { decrypt, encrypt } from 'iso-crypto';
+declare const data: string;
+declare const secret: string;
+declare const userId: string;
+-->
 ```ts
 const encryption = { cipher: 'AES', size: 256, mode: 'GCM' } as const;
 const encrypted = await encrypt({ data, secret }, { encryption, additionalData: `user:${userId}` });
