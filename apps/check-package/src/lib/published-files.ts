@@ -5,8 +5,8 @@ import ignore from 'ignore';
 import { isPresent } from './installed.js';
 
 /**
- * Top-level paths a package keeps out of `files` by default: ignore files, its source, tests, and
- * the configs of its tools.
+ * Top-level paths a package keeps out of `files` by default: ignore files, its source, tests, the
+ * configs of its tools, and those of a repository that is the package.
  */
 export const defaultNotPublished: readonly string[] = [
     // Never packed by npm or pnpm
@@ -21,7 +21,27 @@ export const defaultNotPublished: readonly string[] = [
     'tsconfig.json',
     // Ambient declarations for untyped dependencies, used only to compile the source
     'types.d.ts',
+    // The repository's own, when the package is the repository: its CI and its pnpm settings
+    '.github',
+    'pnpm-workspace.yaml',
 ];
+
+/**
+ * Top-level paths npm and pnpm never pack, even when `files` lists them, so they can't be published
+ * and aren't checked: what both leave out, as npm's packer
+ * (https://github.com/npm/npm-packlist/blob/v11.3.2/lib/index.js#L313-L330) and pnpm's
+ * (https://github.com/pnpm/pnpm/blob/v12.15.0/pnpm/crates/fs-packlist/src/ignore_walk.rs#L103,
+ * https://github.com/pnpm/pnpm/blob/v12.15.0/pnpm/crates/fs-packlist/src/ignore_walk.rs#L195-L201) list them.
+ */
+const neverPacked: ReadonlySet<string> = new Set([
+    '.git',
+    '.npmrc',
+    'bun.lockb',
+    'node_modules',
+    'package-lock.json',
+    'pnpm-lock.yaml',
+    'yarn.lock',
+]);
 
 /**
  * The `.gitignore` files that apply to the package: each one from the workspace root down to it.
@@ -81,9 +101,9 @@ const isIgnored = (
 };
 
 /**
- * Checks every top-level path of the package that Git doesn't ignore is either published or known
- * not to be, so a new one (like `data/`) can't be left out of `files` by accident, and nothing known
- * not to be published is.
+ * Checks every top-level path of the package that Git doesn't ignore, and that npm and pnpm can pack,
+ * is either published or known not to be, so a new one (like `data/`) can't be left out of `files`
+ * by accident, and nothing known not to be published is.
  *
  * @param params - the package, what it publishes and what it never does, and the workspace root
  * @param params.cwd - the package directory
@@ -111,7 +131,7 @@ export const publishedFilesProblems = async ({
     const problems: string[] = [];
     for (const entry of entries) {
         const path = Path.join(cwd, entry.name);
-        if (entry.name === '.git' || isIgnored(rules, path, entry.isDirectory())) {
+        if (neverPacked.has(entry.name) || isIgnored(rules, path, entry.isDirectory())) {
             continue;
         }
         if (published.has(entry.name) && notPublished.has(entry.name)) {

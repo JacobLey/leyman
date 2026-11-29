@@ -70,7 +70,7 @@ What it checks, in order of what it prints:
 
 A package with no entry point (none of `main`, `exports`, `bin`, `module`, `types` or `typings`, and no root `index.js`, `index.json` or `index.node`, which Node.js loads without a `main`) publishes only files read by path, like a package of shared configs. It is checked as files only: the published files, publint and its peer ranges. There are no types for Are The Types Wrong to resolve, no declarations to compile, and no code for Node.js to run, so it needs no `engines.node`, and `@types/node` and `--floor-tsconfig` aren't checked. If it does name a floor, its runtime dependencies must support it.
 
-Paths never published, by default: `.gitignore`, `.npmignore`, `CHANGELOG.md`, `biome.json`, `eslint.config.js`, `project.json`, `src`, `test`, `tsconfig.json` and `types.d.ts`. Add others with `--not-published`.
+Paths never published, by default: `.gitignore`, `.npmignore`, `CHANGELOG.md`, `biome.json`, `eslint.config.js`, `project.json`, `src`, `test`, `tsconfig.json` and `types.d.ts`, and for a package that is its own repository, `.github` and `pnpm-workspace.yaml`. Add others with `--not-published`. What npm and pnpm never pack, even when `files` lists it (`.git`, `.npmrc`, `node_modules` and the lockfiles `package-lock.json`, `pnpm-lock.yaml`, `yarn.lock` and `bun.lockb`), isn't checked.
 
 ## CLI
 

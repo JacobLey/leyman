@@ -255,8 +255,50 @@ suite('checkPackage', () => {
             }
         );
 
+        withWorkspace.test(
+            'Skips what npm and pnpm never pack, even when files lists it',
+            async ({ cwd, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage({ files: ['dist', 'pnpm-lock.yaml', '.npmrc'] }),
+                    // The package is its own repository, with the lockfile beside it
+                    'pkg/pnpm-lock.yaml': '',
+                    'pkg/package-lock.json': '{}',
+                    'pkg/yarn.lock': '',
+                    'pkg/bun.lockb': '',
+                    'pkg/.npmrc': '',
+                    'pkg/node_modules/dependency/package.json': '{}',
+                });
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal([]);
+            }
+        );
+
+        withWorkspace.test(
+            "Doesn't publish the files of a repository that is the package",
+            async ({ cwd, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage(),
+                    'pkg/pnpm-lock.yaml': '',
+                    'pkg/pnpm-workspace.yaml': 'minimumReleaseAge: 10080\n',
+                    'pkg/.github/workflows/ci.yml': 'on: push\n',
+                });
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal([]);
+            }
+        );
+
         withWorkspace.test('Lists what is never published by default', () => {
-            expect(defaultNotPublished).to.include.members(['src', 'test', 'tsconfig.json']);
+            expect(defaultNotPublished).to.include.members([
+                'src',
+                'test',
+                'tsconfig.json',
+                '.github',
+                'pnpm-workspace.yaml',
+            ]);
         });
     });
 
