@@ -89,6 +89,8 @@ Each hook returns an object of chained hooks/tests, which receive the merged con
 
 A hook returns a plain object, a `Promise` of one, or nothing. Only the object's own enumerable properties are copied into the context, so return `{ db }` rather than a class instance (`return db`), whose methods would be missing from the context. A number or a string, and an array, function, `Map`, `Set`, `Date` or `RegExp`, is a type error. Types can't tell a class instance from a plain object, so a hook that returns one (or any object whose prototype isn't `Object.prototype` or `null`) fails with `HookContextError`. A hook written as an arrow function without braces (`beforeEach(() => db.clear())`) returns whatever that call returns, and merges it, so use braces when the hook shouldn't add context. If two hooks return the same key, the later value replaces the earlier at runtime, but the type is the intersection of both (`never` for unrelated types).
 
+A test may return anything, as in Vitest, which awaits a promise and ignores any other value, so an expression body such as `({ list }) => expect(list).toHaveLength(3)` is a valid test.
+
 Each test gets a shallow copy of the context, so reassigning a key in one test does not affect others, while objects inside it, like `db`, are shared.
 
 Top-level ("entrypoint") hooks/tests receive vitest's native arguments. Chained hooks/tests receive the context, followed by vitest's native arguments.

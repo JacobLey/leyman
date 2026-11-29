@@ -20,9 +20,15 @@ export type TestArgs = [context: vitest.TestContext];
 
 // Test
 
+/**
+ * A test may return anything, as in Vitest, which awaits a promise and ignores any other value. So an expression body
+ * such as `() => expect(x).toBe(1)` is a valid test.
+ *
+ * @template ExistingContext - context of the hooks the test is chained from
+ */
 export type ExclusiveContextualTest<ExistingContext extends object> = (
     name: string,
-    fn: (ctx: ExistingContext, ...args: TestArgs) => Promise<void> | void
+    fn: (ctx: ExistingContext, ...args: TestArgs) => unknown
 ) => void;
 export interface ContextualTest<ExistingContext extends object>
     extends ExclusiveContextualTest<ExistingContext> {
@@ -30,10 +36,7 @@ export interface ContextualTest<ExistingContext extends object>
     only: ExclusiveContextualTest<ExistingContext>;
 }
 
-export type ExclusiveEntrypointTest = (
-    name: string,
-    fn: (...args: TestArgs) => Promise<void> | void
-) => void;
+export type ExclusiveEntrypointTest = (name: string, fn: (...args: TestArgs) => unknown) => void;
 export interface EntrypointTest extends ExclusiveEntrypointTest {
     skip: ExclusiveEntrypointTest;
     only: ExclusiveEntrypointTest;

@@ -19,6 +19,8 @@ Each function calls the Vitest function of the same name. vitest-chain is ESM on
 
 Callbacks that aren't chained receive Vitest's arguments. Chained ones receive the chain's context first, then Vitest's arguments. A hook may return a plain object, or a `Promise` of one, to add its keys to the context. Returning nothing (`undefined` or `null`) keeps the context unchanged. Only the object's own enumerable properties are copied, so return `{ db }` rather than a class instance, whose methods would be missing from the context. A number or a string, and an array, function, `Map`, `Set`, `Date` or `RegExp`, is a type error. Types can't tell a class instance from a plain object, so a hook that returns one (or any object whose prototype isn't `Object.prototype` or `null`) fails with `HookContextError`. An arrow function without braces (`beforeEach(() => db.clear())`) returns, and merges, whatever the call returns.
 
+A test may return anything, as in Vitest, which awaits a promise and ignores any other value, so an expression body such as `({ list }) => expect(list).toHaveLength(3)` is a valid test.
+
 ## Requirements and errors
 
 - Vitest must run hooks in declaration order, so set `sequence.hooks: 'list'` in its config. A hook that runs before one it's chained to fails with `HookOrderError`.
