@@ -1,4 +1,5 @@
 import type { Main } from 'entry-script';
+import { expectTypeOf } from 'expect-type';
 import { fake, verifyAndRestore } from 'sinon';
 import { expect } from '@leyman/expect';
 import EntryScript, { MainNotImplementedError } from 'entry-script';
@@ -42,6 +43,7 @@ suite('launch', () => {
             const entry = launch(container);
 
             expect(Object.prototype.isPrototypeOf.call(EntryScript, entry)).to.equal(true);
+            expectTypeOf(entry.getOriginal).returns.resolves.toEqualTypeOf<EntryScript>();
             expect(await entry.getOriginal()).to.be.an.instanceOf(myEntry);
 
             const args = ['--foo', 'bar'];
@@ -96,6 +98,7 @@ suite('launch', () => {
             const entry = launch(container, id);
 
             expect(Object.prototype.isPrototypeOf.call(EntryScript, entry)).to.equal(true);
+            expectTypeOf(entry.getOriginal).returns.resolves.toEqualTypeOf<Main>();
             expect(await entry.getOriginal()).to.equal(mainInstance);
 
             const args = ['--bar', 'foo'];
@@ -181,6 +184,10 @@ suite('launch', () => {
             async ({ container, fakeMain, myEntry }) => {
                 const entry = launch(container, myEntry);
 
+                // Typed as the entry class, so a test reaches its members without a cast
+                expectTypeOf(entry.getOriginal).returns.resolves.toEqualTypeOf<
+                    InstanceType<typeof myEntry>
+                >();
                 expect(await entry.getOriginal())
                     .to.be.an.instanceOf(myEntry)
                     .that.contains({

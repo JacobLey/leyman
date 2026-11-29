@@ -4743,6 +4743,9 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.14.0(supports-color@8.1.1)
+      expect-type:
+        specifier: 'catalog:'
+        version: 1.4.0
       haywire:
         specifier: workspace:^
         version: file:tools/haywire

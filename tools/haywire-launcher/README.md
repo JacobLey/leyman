@@ -89,10 +89,10 @@ Returns an `EntryScript` subclass that, when invoked as the entry point, resolve
 
 **Returns** `WrapperMain` (an `EntryScript` subclass), a class that can be exported as `default` and will be picked up by the `entry-script` lifecycle. Its members are static, so use it as the class itself, not an instance:
 
-| Member          | Description                                                                                                                               |
-| --------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `main(argv)`    | Gets the id from the container with `getAsync()` and calls its `main(argv)`. Called by `entry-script` when the module is the entry point. |
-| `getOriginal()` | Gets the id from the container without calling `main`, to test the wiring.                                                                |
+| Member          | Description                                                                                                                                                                                          |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main(argv)`    | Gets the id from the container with `getAsync()` and calls its `main(argv)`. Called by `entry-script` when the module is the entry point.                                                            |
+| `getOriginal()` | Gets the id from the container without calling `main`, to test the wiring. Typed as the id's type: the entry class's instance when launched with a class, `EntryScript` when launched without an id. |
 
 Passing a container that cannot provide a binding for the given id, or an id whose type does not implement `Main`, is a compile-time error that says which, e.g. `Property 'error' is missing ... '{ error: "Error: the container has no binding for this id."; }'`.
 

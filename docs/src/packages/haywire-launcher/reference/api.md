@@ -19,6 +19,6 @@ haywire-launcher is ESM only, with `haywire` and `entry-script` as peer dependen
 | Static method   | Description                                                                                                                              |
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
 | `main(argv)`    | Gets the id from the container with `getAsync()`, and calls its `main(argv)`. Called by entry-script when the module is the entry point. |
-| `getOriginal()` | Gets the id from the container, without calling `main`.                                                                                  |
+| `getOriginal()` | Gets the id from the container, without calling `main`. Typed as the id's type: the entry class's instance when launched with a class, `EntryScript` when launched without an id. |
 
 A container that can't provide `id`, or an `id` whose type doesn't implement `Main`, is a type error.

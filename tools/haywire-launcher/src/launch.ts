@@ -15,12 +15,14 @@ import { identifier } from 'haywire';
 /**
  * What `launch()` returns: an `EntryScript` subclass, to export as the module's `default`.
  * Its static `main(argv)` gets the id from the container and calls its `main(argv)`.
+ *
+ * @template Instance - what the container builds for the id: the entry class's instance, or the id's type
  */
-export interface WrapperMain extends Main {
+export interface WrapperMain<Instance extends Main = Main> extends Main {
     /**
      * Gets the id from the container without calling `main`, to test the wiring.
      */
-    getOriginal: () => Promise<Main>;
+    getOriginal: () => Promise<Instance>;
 }
 
 /**
@@ -64,7 +66,7 @@ type EntryLauncher = <C extends GenericContainer>(
     container: C & Invalid<EntryContainerFailures<C>>,
     id?: undefined,
     options?: LaunchOptions
-) => WrapperMain;
+) => WrapperMain<EntryScript>;
 
 /**
  * Id for what is passed to `launch()`: an id as is, or a class's id.
@@ -77,11 +79,18 @@ type IdOf<IdOrClass> = IdOrClass extends GenericHaywireId
       ? ClassToConstructable<IdOrClass>
       : never;
 
+/**
+ * What the container builds for an id: `launch()` requests its base id, so never `null` or `undefined`.
+ *
+ * @template Id - id passed to `launch()`, or a class's id
+ */
+type InstanceOf<Id extends GenericHaywireId> = NonNullable<HaywireIdType<OutputHaywireId<Id>>>;
+
 type IdContainerFailures<C extends GenericContainer, Id extends GenericHaywireId> =
     | (C extends Container<infer O>
           ? [
                 NonExtendable<
-                    NonNullable<HaywireIdType<OutputHaywireId<Id>>>,
+                    InstanceOf<Id>,
                     Id['construct'],
                     Id['annotations']['named'],
                     false,
@@ -92,7 +101,7 @@ type IdContainerFailures<C extends GenericContainer, Id extends GenericHaywireId
               ? never
               : 'containerDoesNotOutputId'
           : 'notAContainer')
-    | (NonNullable<HaywireIdType<OutputHaywireId<Id>>> extends Main ? never : 'idIsNotMain');
+    | (InstanceOf<Id> extends Main ? never : 'idIsNotMain');
 /**
  * Options for `launch()`.
  */
@@ -110,7 +119,7 @@ type IdLauncher = <C extends GenericContainer, IdOrClass extends GenericHaywireI
     container: C,
     id: IdOrClass & Invalid<IdContainerFailures<C, IdOf<IdOrClass>>>,
     options?: LaunchOptions
-) => WrapperMain;
+) => WrapperMain<InstanceOf<IdOf<IdOrClass>> extends Main ? InstanceOf<IdOf<IdOrClass>> : Main>;
 
 export const launch = ((
     container: AsyncDisposable & {

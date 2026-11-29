@@ -127,4 +127,4 @@ const greeter: Greeter = { greet: name => `Hi ${name}` };
 await new Cli(greeter).main(['Ada']);
 ```
 
-To test the wiring, `getOriginal()` on the launched class returns the instance the container builds.
+To test the wiring, `getOriginal()` on the launched class returns the instance the container builds, typed as the entry class when launched with one.
