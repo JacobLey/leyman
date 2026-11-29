@@ -70,6 +70,7 @@
     "haywire-launcher": "workspace:^",
     "juniper": "workspace:^",
     "juniper-validator": "workspace:^",
+    "lifecycle-planner": "workspace:^",
     "nx": "catalog:",
     "parse-cwd": "workspace:^",
     "unknown-error": "workspace:^",

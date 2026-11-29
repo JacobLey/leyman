@@ -17,6 +17,9 @@
       "path": "../../tools/parse-cwd"
     },
     {
+      "path": "../../tools/lifecycle-planner"
+    },
+    {
       "path": "../juniper-validator"
     },
     {

@@ -1081,6 +1081,9 @@ importers:
       juniper-validator:
         specifier: workspace:^
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+      lifecycle-planner:
+        specifier: workspace:^
+        version: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       nx:
         specifier: 'catalog:'
         version: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
@@ -19350,6 +19353,10 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
 
+  lifecycle-planner@file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))):
+    dependencies:
+      juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
+
   lifecycle-planner@file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))):
     dependencies:
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
@@ -20022,6 +20029,7 @@ snapshots:
       haywire-launcher: file:tools/haywire-launcher(entry-script@file:tools/entry-script)(haywire@file:tools/haywire)
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
+      lifecycle-planner: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
       nx: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
       parse-cwd: file:tools/parse-cwd
       unknown-error: file:tools/unknown-error
@@ -20044,6 +20052,7 @@ snapshots:
       haywire-launcher: file:tools/haywire-launcher(entry-script@file:tools/entry-script)(haywire@file:tools/haywire)
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+      lifecycle-planner: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       nx: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
       parse-cwd: file:tools/parse-cwd
       unknown-error: file:tools/unknown-error

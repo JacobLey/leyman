@@ -62,7 +62,7 @@ const hasDependency = (
  */
 const validateProject = (
     { targets = {} }: ProjectConfiguration,
-    { lifecycleTargets, registeredTargets }: LifecyclePlan
+    { lifecycleTargets, boundTargets }: LifecyclePlan
 ): string[] => {
     const errors: string[] = [];
 
@@ -81,7 +81,7 @@ const validateProject = (
         }
     }
 
-    for (const [targetName, lifecycleTarget] of registeredTargets) {
+    for (const [targetName, lifecycleTarget] of boundTargets) {
         const target = targets[targetName];
         if (!target) {
             continue;
@@ -131,7 +131,7 @@ export const planPluginOptions = (options: LifecyclePluginOptions | undefined): 
 
 const createProjectNode = (
     projectJsonPath: string,
-    { lifecycleTargets, registeredTargets }: LifecyclePlan,
+    { lifecycleTargets, boundTargets }: LifecyclePlan,
     context: CreateNodesContext
 ): CreateNodesResult => {
     const projectJson: unknown = readJsonFile(Path.join(context.workspaceRoot, projectJsonPath));
@@ -139,7 +139,7 @@ const createProjectNode = (
     const declaredTargets = projectJson.targets ?? {};
 
     const targets: Record<string, TargetConfiguration> = {};
-    const boundTargets = [...registeredTargets].filter(([targetName]) =>
+    const declaredBoundTargets = [...boundTargets].filter(([targetName]) =>
         Object.hasOwn(declaredTargets, targetName)
     );
     for (const [targetName, lifecycleTarget] of lifecycleTargets) {
@@ -148,7 +148,7 @@ const createProjectNode = (
             dependsOn: [
                 // The schema validates `params`, but types it as a plain string
                 ...(lifecycleTarget.dependsOn as NonNullable<TargetConfiguration['dependsOn']>),
-                ...boundTargets
+                ...declaredBoundTargets
                     .filter(([, { name }]) => name === targetName)
                     .map(([boundTarget]) => boundTarget),
             ],
@@ -158,7 +158,7 @@ const createProjectNode = (
         };
     }
 
-    for (const [targetName, lifecycleTarget] of boundTargets) {
+    for (const [targetName, lifecycleTarget] of declaredBoundTargets) {
         targets[targetName] = {
             dependsOn: [lifecycleTarget.previousHook],
         };
@@ -247,7 +247,7 @@ export const createDependencies = (
         );
     }
 
-    for (const targetName of lifecyclePlan.registeredTargets.keys()) {
+    for (const targetName of lifecyclePlan.boundTargets.keys()) {
         if (options?.warnUnusedBindings !== false && !definedTargets.has(targetName)) {
             logger.warn(`Bound target ${targetName} is not defined in any project. Is it a typo?`);
         }

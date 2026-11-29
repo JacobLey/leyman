@@ -1,6 +1,7 @@
 import type { SchemaType } from 'juniper';
-import { arraySchema, booleanSchema, mergeSchema, objectSchema, stringSchema } from 'juniper';
+import { booleanSchema, mergeSchema, objectSchema, stringSchema } from 'juniper';
 import { makeValidator } from 'juniper-validator';
+import { bindingsSchema, makeStagesSchema } from 'lifecycle-planner';
 import { dependsOnSchema } from '#schemas';
 
 const checkAndDryRunSchema = objectSchema({
@@ -21,37 +22,7 @@ const checkAndDryRunSchema = objectSchema({
     },
 });
 
-const hooksSchema = arraySchema({
-    items: stringSchema({
-        description: 'Name of a hook, which becomes the `stage:hook` target',
-        minLength: 1,
-    }).not(
-        stringSchema({
-            description: '`_` is reserved for the stage anchor, `stage:_`',
-            pattern: '^_$',
-        })
-    ),
-    uniqueItems: true,
-});
-
-export const stagesSchema = objectSchema({
-    description: 'Lifecycle stages by name',
-    properties: {},
-    additionalProperties: objectSchema({
-        properties: {
-            dependsOn: dependsOnSchema,
-            hooks: hooksSchema,
-        },
-    }),
-});
-
-export const bindingsSchema = objectSchema({
-    description: 'Bind targets to hooks',
-    properties: {},
-    additionalProperties: stringSchema({
-        description: 'Name of hook in `stage:hook` format',
-    }),
-});
+export const stagesSchema = makeStagesSchema(dependsOnSchema);
 
 const lifecycleOptionsSchema = checkAndDryRunSchema
     .title('lifecycle')

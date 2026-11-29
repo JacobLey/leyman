@@ -252,7 +252,7 @@ export const explainLifecycle = ({
                 ),
                 hooks: hookTargets.map(hook => ({
                     name: hook.name,
-                    targets: [...plan.registeredTargets]
+                    targets: [...plan.boundTargets]
                         .filter(
                             ([targetName, lifecycleTarget]) =>
                                 lifecycleTarget.name === hook.name &&
