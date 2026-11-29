@@ -114,9 +114,12 @@ suite('planLifecycle', () => {
 
         test('A binding to a hook that does not exist', () => {
             expect(() =>
-                plan({ stages: { myStage: {} }, bindings: { myTarget: 'doesNotExist' } })
+                plan({
+                    stages: { myStage: {}, withHooks: { hooks: ['pre', 'run'] } },
+                    bindings: { myTarget: 'doesNotExist' },
+                })
             ).to.throw(
-                'Target myTarget is bound to doesNotExist, which is not a stage or hook. Bind it to an existing stage:hook (or a stage without hooks), or add doesNotExist to the stages'
+                'Target myTarget is bound to doesNotExist, which is not a stage or hook. Bind it to one of myStage, withHooks:pre, withHooks:run, or add doesNotExist to the stages'
             );
         });
 
@@ -133,7 +136,7 @@ suite('planLifecycle', () => {
                     bindings: { myTarget: 'myStage' },
                 })
             ).to.throw(
-                'Target myTarget cannot be part of base hook myStage. Use format myStage:<hook>'
+                'Target myTarget cannot be part of stage myStage, which has hooks. Use format myStage:<hook>'
             );
         });
 

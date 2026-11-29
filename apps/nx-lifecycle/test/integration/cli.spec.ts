@@ -20,6 +20,12 @@ suite('cli', () => {
         expect(result.stdout).to.contain('nx-lifecycle explain <project> [stage]');
     });
 
+    test('--help lists the options as the README names them', async () => {
+        const result = await execAsync('./bin.mjs --help');
+
+        expect(result.stdout).to.contain('--config-file').and.contain('--dry-run');
+    });
+
     test('--version', async () => {
         const result = await execAsync('./bin.mjs --version');
 

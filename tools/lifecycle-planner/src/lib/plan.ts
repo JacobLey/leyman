@@ -165,8 +165,16 @@ const bindTargets = <Dependency>(
         }
         const hook = lifecycleTargets.get(hookName);
         if (!hook) {
+            // What a binding can name: a hook, or a stage without hooks
+            const bindable = lifecycleTargets
+                .values()
+                .filter(
+                    target => target.kind === 'hook' || (target.kind === 'base' && !target.hasHooks)
+                )
+                .map(target => target.name)
+                .toArray();
             throw new Error(
-                `Target ${targetName} is bound to ${hookName}, which is not a stage or hook. Bind it to an existing stage:hook (or a stage without hooks), or add ${hookName} to the stages`
+                `Target ${targetName} is bound to ${hookName}, which is not a stage or hook. Bind it to one of ${bindable.join(', ')}, or add ${hookName} to the stages`
             );
         }
         if (hook.kind === 'anchor') {
@@ -174,7 +182,7 @@ const bindTargets = <Dependency>(
         }
         if (hook.kind === 'base' && hook.hasHooks) {
             throw new Error(
-                `Target ${targetName} cannot be part of base hook ${hook.name}. Use format ${hook.name}:<hook>`
+                `Target ${targetName} cannot be part of stage ${hook.name}, which has hooks. Use format ${hook.name}:<hook>`
             );
         }
         boundTargets.set(targetName, hook);

@@ -73,6 +73,8 @@ export const explainCommand: Command<ExplainCommandExtendedInput> = {
             })
             .options({
                 configFile: {
+                    // The form the README uses, which `--help` then lists too
+                    alias: 'config-file',
                     describe:
                         'Lifecycle config file, used when nx.json does not register the plugin',
                     type: 'string',

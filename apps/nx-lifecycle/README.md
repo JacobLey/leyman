@@ -47,7 +47,7 @@ npm i -D nx-lifecycle
 - The [plugin](#plugin) (recommended) infers the lifecycle targets whenever Nx builds the project graph. Nothing is written to files.
 - The [executor](#executor) writes the lifecycle targets into `nx.json` and every `project.json`, to be committed. CI checks they are up to date.
 
-Both take the same [stages](#stages) and [bindings](#bindings). Requires Node.js 24 or later. `nx` and `@nx/devkit` (`^23.3.0`) are regular dependencies of `nx-lifecycle` (not peers), so use the same Nx major version in the workspace.
+Both take the same [stages](#stages) and [bindings](#bindings). Requires Node.js 24 or later. `nx` and `@nx/devkit` are regular dependencies of `nx-lifecycle` (not peers), so use the Nx major version its `package.json` names in the workspace.
 
 The package ships a skill for coding agents, `skills/nx-lifecycle/SKILL.md`, which explains how the workspace orders its targets and how to add one without breaking the wiring. pnpm (12.11 or later) links it into your agent's skills once you approve it, with `pnpm approve` or `nx-lifecycle: { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
 

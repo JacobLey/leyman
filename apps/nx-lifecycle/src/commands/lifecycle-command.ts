@@ -21,6 +21,8 @@ export const lifecycleCommand: Command<LifecycleCommandExtendedInput> = {
         yargs
             .options({
                 configFile: {
+                    // The form the README uses, which `--help` then lists too
+                    alias: 'config-file',
                     describe: 'Config file with `stages` and `bindings`',
                     type: 'string',
                     default: 'lifecycle.json',
@@ -32,6 +34,7 @@ export const lifecycleCommand: Command<LifecycleCommandExtendedInput> = {
                     alias: 'check',
                 },
                 dryRun: {
+                    alias: 'dry-run',
                     describe: 'Do not write file',
                     type: 'boolean',
                     default: false,

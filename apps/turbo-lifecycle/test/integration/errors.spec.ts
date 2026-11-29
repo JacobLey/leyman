@@ -61,7 +61,7 @@ suite('Errors and modes', () => {
                 await workspace.write('lifecycle.json', { stages, bindings: { lint: 'check' } });
 
                 expect(await failure(workspace)).to.equal(
-                    'Invalid lifecycle.json: Target lint cannot be part of base hook check. Use format check:<hook>\n'
+                    'Invalid lifecycle.json: Target lint cannot be part of stage check, which has hooks. Use format check:<hook>\n'
                 );
             }
         );
