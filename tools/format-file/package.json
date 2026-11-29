@@ -42,8 +42,8 @@
     "haywire": "workspace:^"
   },
   "peerDependencies": {
-    "@biomejs/biome": "catalog:",
-    "prettier": "catalog:"
+    "@biomejs/biome": "^2.6.2",
+    "prettier": "^3.5.0"
   },
   "peerDependenciesMeta": {
     "@biomejs/biome": {
