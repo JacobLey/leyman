@@ -258,6 +258,13 @@ suite('objects', () => {
             );
         });
 
+        test('dependentRequired naming a property twice', () => {
+            expectGenerated(
+                { type: 'object', properties: {}, dependentRequired: { a: ['b', 'b'] } },
+                { Schema: 'Record<string, unknown> & ({ a?: never } | { b: unknown })' }
+            );
+        });
+
         test('dependentSchemas', () => {
             expectGenerated(
                 {

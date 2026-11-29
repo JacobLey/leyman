@@ -1391,14 +1391,15 @@ export class Converter {
                         ? this.#convert(dependent, dependentPointer, objectScope)
                         : {
                               kind: 'object',
-                              properties: readPropertyNames(dependent, dependentPointer).map(
-                                  required => ({
-                                      name: required,
-                                      doc: null,
-                                      optional: false,
-                                      type: scope.properties.get(required) ?? unknownType,
-                                  })
-                              ),
+                              // Each once, as `required` reads them, where a property written twice doesn't compile
+                              properties: [
+                                  ...new Set(readPropertyNames(dependent, dependentPointer)),
+                              ].map(required => ({
+                                  name: required,
+                                  doc: null,
+                                  optional: false,
+                                  type: scope.properties.get(required) ?? unknownType,
+                              })),
                               index: [],
                           };
                 }
