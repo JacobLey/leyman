@@ -6,6 +6,7 @@
 - A property that holds the type it is in, such as `{ "type": "object", "$ref": "#" }` of the root's `properties`, refers to its own struct, held by pointer where it is required, where `Generate` never returned, declaring the struct within itself.
 - An empty tuple, such as `"const": []`, builds: its `UnmarshalJSON` no longer declares the items it doesn't read.
 - An object with `dependentRequired`, `dependentSchemas` or `dependencies` and no `properties` keeps the keys its dependents don't name, in `AdditionalProperties`, instead of dropping them on decoding. So `{ "dependentSchemas": { "a": false } }` reads `{ "b": 1 }` and writes it back.
+- A struct with additional properties reads each field by its exact key, as JSON Schema and the TypeScript genever do, where `encoding/json` also read a key that differs only in case into the field. So with the property `a`, the key `A` is an additional property, instead of overwriting `a` or failing to decode as its type. A closed object's struct still reads with `encoding/json` alone, which prefers the field of the exact key, as a valid value has no other key.
 
 ## 0.3.0
 

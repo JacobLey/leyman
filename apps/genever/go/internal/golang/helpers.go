@@ -24,6 +24,7 @@ const (
 	helperExtra    = "geneverExtra"
 	helperWith     = "geneverWithExtra"
 	helperReadKeys = "geneverReadKeys"
+	helperExact    = "geneverExact"
 	helperPick     = "geneverPick"
 	helperTuple    = "geneverTuple"
 	helperNoMatch  = "geneverNoMatch"
@@ -159,6 +160,31 @@ func geneverWithExtra[V any](object []byte, extra map[string]V) ([]byte, error) 
 		return more, nil
 	}
 	return append(append(object[:len(object)-1:len(object)-1], ','), more[1:]...), nil
+}`,
+	},
+	helperExact: {
+		imports: []string{importJSON},
+		code: `// geneverExact reads an object into target, a struct, by its fields' exact keys, as encoding/json also reads a key
+// that differs from a field's only in case into the field.
+func geneverExact(data []byte, target any, keys ...string) error {
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(data, &all); err != nil {
+		return err
+	}
+	if all == nil {
+		return nil
+	}
+	exact := make(map[string]json.RawMessage, len(keys))
+	for _, key := range keys {
+		if raw, ok := all[key]; ok {
+			exact[key] = raw
+		}
+	}
+	data, err := json.Marshal(exact)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(data, target)
 }`,
 	},
 	helperReadKeys: {

@@ -763,12 +763,43 @@ func (s %[1]s) MarshalJSON() ([]byte, error) {
 func (s *%[1]s) UnmarshalJSON(data []byte) error {
 	type plain %[1]s
 	var value plain
-	if err := %[2]s.Unmarshal(data, &value); err != nil {
+	if err := %[6]s; err != nil {
 		return err
 	}
 %[5]s	*s = %[1]s(value)
 	return nil
-}`, name, encoding, marshal, written, unmarshal)
+}`, name, encoding, marshal, written, unmarshal, g.readFields(fields))
+}
+
+// readFields is the expression that reads the tagged fields of an object's JSON, data, into value: by their exact keys
+// where a key could differ from one only in case, which encoding/json would read into the field
+// (https://pkg.go.dev/encoding/json#Unmarshal), as JSON Schema and the TypeScript genever tell such keys apart. A
+// struct without additional properties reads with encoding/json alone: a valid value of it has no key a field doesn't
+// declare, and encoding/json prefers a field of the exact key.
+func (g *generator) readFields(fields []field) string {
+	if !foldable(fields) {
+		return g.json() + ".Unmarshal(data, &value)"
+	}
+
+	var keys []string
+
+	for _, result := range fields {
+		if taggable(result.jsonKey) {
+			keys = append(keys, strconv.Quote(result.jsonKey))
+		}
+	}
+
+	return g.use(helperExact) + "(data, &value" + joinPrefixed(keys) + ")"
+}
+
+// foldable reports whether a key that differs from a tagged field's only in case could be read into the field: one
+// with a letter that has another case.
+func foldable(fields []field) bool {
+	return slices.ContainsFunc(fields, func(result field) bool {
+		return taggable(result.jsonKey) && strings.ContainsFunc(result.jsonKey, func(char rune) bool {
+			return unicode.SimpleFold(char) != char
+		})
+	})
 }
 
 // untaggedMethods writes the parts of MarshalJSON and UnmarshalJSON that handle the fields of keys a struct tag can't

@@ -323,7 +323,45 @@ func untaggedCases() []testCase {
 }
 
 func allCases() []testCase {
-	return slices.Concat([]testCase{objectCase(), namedCase()}, tupleCases(), unionCases(), untaggedCases())
+	return slices.Concat(
+		[]testCase{objectCase(), namedCase()}, caseCases(), tupleCases(), unionCases(), untaggedCases(),
+	)
+}
+
+// A key that differs from a field's only in case is another key, as JSON Schema reads it: an additional property, or
+// a field of its own, never the field's value. A key with no letter that has another case is read as encoding/json
+// reads it.
+func caseCases() []testCase {
+	return []testCase{
+		{
+			name: "caseopen",
+			types: []convert.NamedType{named("Schema", openObject(model.NumberType,
+				prop("a", model.StringType, true), prop("k", model.StringType, true), prop("1", model.NullType, true),
+			))},
+			accept: []string{`{"a": "x", "A": 1}`, `{"A": 1, "a": "x"}`, `{"K": 2, "K": 3, "k": "y"}`, `{"1": null}`},
+			reject: []string{`{"A": "x"}`, `{"a": 1}`},
+		},
+		{
+			name: "caseclosed",
+			types: []convert.NamedType{named("Schema", object(
+				prop("a", model.StringType, true), prop("A", model.NumberType, true),
+			))},
+			accept: []string{`{"a": "x", "A": 1}`, `{"A": 1}`, `{}`},
+			reject: []string{`{"a": 1}`, `"a"`},
+		},
+		{
+			name:   "nocase",
+			types:  []convert.NamedType{named("Schema", object(prop("1", model.StringType, false)))},
+			accept: []string{`{"1": "x"}`},
+			reject: []string{`{"1": 1}`},
+		},
+		{
+			name:   "nocaseopen",
+			types:  []convert.NamedType{named("Schema", openObject(model.NumberType, prop("1", model.StringType, true)))},
+			accept: []string{`{"1": "x", "2": 3}`},
+			reject: []string{`{"2": "x"}`},
+		},
+	}
 }
 
 // compile generates a case's types and type checks them.
