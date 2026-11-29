@@ -28,10 +28,10 @@ It is the config of the [leyman](https://github.com/JacobLey/leyman) monorepo, p
 ## Install
 
 ```sh
-npm i -D @leyman/eslint-config eslint typescript
+npm i -D @leyman/eslint-config eslint typescript@6
 ```
 
-`eslint` (10) and `typescript` (a version typescript-eslint supports) are peers.
+`eslint` (`^10.4.0`) and `typescript` (`>=5.9.2 <6.1.0`) are peers. typescript-eslint supports TypeScript up to 6.0, and some of the sonarjs rules crash on TypeScript before 5.9. TypeScript 7 has no compiler API for typescript-eslint to load, so a project that compiles with TypeScript 7 installs TypeScript 6 beside it for linting.
 
 The package ships a skill for coding agents, `skills/eslint-config/SKILL.md`: the options, what each directory is held to, and when to disable a rule. pnpm (12.11 or later) links it into your agent's skills once you approve it: `pnpm approve`, or `'@leyman/eslint-config': { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
 

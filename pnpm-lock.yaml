@@ -7212,8 +7212,8 @@ packages:
     resolution: {directory: leyman/eslint-config, type: directory}
     engines: {node: '>=24.15.0'}
     peerDependencies:
-      eslint: 'catalog:'
-      typescript: '*'
+      eslint: ^10.4.0
+      typescript: '>=5.9.2 <6.1.0'
 
   '@leyman/expect@file:leyman/expect':
     resolution: {directory: leyman/expect, type: directory}

@@ -201,7 +201,12 @@ suite('configGenerator per file', function (this: Suite) {
     before(async () => {
         eslint = await packageEslint(
             {
-                'tsconfig.json': JSON.stringify({ include: ['src'] }),
+                // Set, since only TypeScript 6 turns it on by default, and with it off the type-aware rules
+                // report the fixtures that test other rules
+                'tsconfig.json': JSON.stringify({
+                    compilerOptions: { strict: true },
+                    include: ['src'],
+                }),
                 'src/a.ts': 'export const a = 1;\n',
                 'src/b.js':
                     '/**\n * An example function.\n *\n * @returns the number one\n */\nexport const b = () => 1;\n',

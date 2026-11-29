@@ -62,8 +62,8 @@
     "globals": "catalog:"
   },
   "peerDependencies": {
-    "eslint": "catalog:",
-    "typescript": "*"
+    "eslint": "^10.4.0",
+    "typescript": ">=5.9.2 <6.1.0"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
