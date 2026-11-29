@@ -38,16 +38,16 @@ suite('differential', () => {
     });
 
     suite('generate', () => {
-        // Discrepancies found by generated schemas, each fixed
+        // Discrepancies found by generated schemas, each fixed in genever-go
         const pinned: Record<string, GenerateCase> = {
-            // Genever-go panicked naming a reference to the root of an OpenAPI document
+            // It panicked naming a reference to the root of an OpenAPI document
             '$ref to the root of an OpenAPI document': lax({
                 openapi: '3.1.0',
                 info: { title: 'a', version: '1' },
                 paths: {},
                 components: { schemas: { A: { $ref: '#' } } },
             }),
-            // Genever-go declared the property's struct within itself, forever
+            // It declared the property's struct within itself, forever
             '$ref to the root beside a type': lax({
                 type: 'object',
                 properties: { a: { type: 'object', $ref: '#' } },
@@ -96,8 +96,9 @@ suite('differential', () => {
     suite('values', () => {
         test('pinned', async function (this: Context) {
             this.timeout(120_000);
+            // Discrepancies found by generated values, each fixed in genever-go unless the comment says otherwise
             const cases: ValueCase[] = [
-                // Genever-go's struct dropped the keys a dependent didn't name
+                // The struct dropped the keys a dependent didn't name
                 {
                     schema: { dependentSchemas: { '~': { not: true } } },
                     accepted: [{ a: true }, {}, 1],
@@ -108,7 +109,22 @@ suite('differential', () => {
                     accepted: [{ c: 1 }, { a: 1, b: 2, c: 3 }],
                     rejected: [{ a: 1 }],
                 },
-                // Genever-go's empty tuple didn't build
+                // The struct read a key that differs from a property's only in case into the property's field
+                {
+                    schema: { type: 'object', properties: { a: { type: 'string' } } },
+                    accepted: [{ a: 'x', A: 1 }, { A: 1 }],
+                    rejected: [{ a: 1 }],
+                },
+                {
+                    schema: {
+                        type: 'object',
+                        properties: { a: { type: 'string' }, A: { type: 'number' } },
+                        additionalProperties: false,
+                    },
+                    accepted: [{ a: 'x', A: 1 }],
+                    rejected: [{ a: 1 }],
+                },
+                // The empty tuple didn't build
                 { schema: { const: [] }, accepted: [[]], rejected: [[1], {}] },
                 // The TypeScript genever wrote the index signature of each twice
                 {

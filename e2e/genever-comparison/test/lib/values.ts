@@ -117,6 +117,38 @@ const mutate = (value: Json, position: number, replacement: Json): Json => {
 };
 
 /**
+ * Swaps the case of each letter of a key.
+ *
+ * @param key - object key
+ * @returns the key in the other case
+ */
+const swapCase = (key: string): string =>
+    key.replaceAll(/\p{L}/gv, char => {
+        const upper = char.toUpperCase();
+        return upper === char ? char.toLowerCase() : upper;
+    });
+
+/**
+ * A value with another key that differs from one of its keys only in case, holding the same value, so a value the schema
+ * still accepts checks the types tell such keys apart, where a generated value's keys rarely collide.
+ *
+ * @param value - generated value
+ * @returns the object with the key added, or the value unchanged if it has no key to swap
+ */
+const caseVariant = (value: Json): Json => {
+    if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+        return value;
+    }
+    const entries = Object.entries(value);
+    const swapped = entries.find(
+        ([key]) => swapCase(key) !== key && !Object.hasOwn(value, swapCase(key))
+    );
+    return swapped === undefined
+        ? value
+        : Object.fromEntries([...entries, [swapCase(swapped[0]), swapped[1]]]);
+};
+
+/**
  * The largest `minItems`, `minProperties`, `minLength` or `minContains` a schema of the test may have: juniper-arbitrary
  * builds a value of that size, so `"minProperties": 1e20` exhausts the heap.
  */
@@ -194,7 +226,9 @@ export const valueCase = (schema: Json, seed: number, count: number): ValueCase 
         .slice(0, count);
     return {
         schema,
-        accepted: accepted.filter(value => !hasProtoKey(value) && validate(value) === true),
+        accepted: [...accepted, ...accepted.map(value => caseVariant(value))].filter(
+            value => !hasProtoKey(value) && validate(value) === true
+        ),
         rejected: rejected.filter(value => !hasProtoKey(value)),
     };
 };
