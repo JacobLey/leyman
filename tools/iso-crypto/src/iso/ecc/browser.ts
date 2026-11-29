@@ -3,7 +3,7 @@ import type { Curve, InputText, Uint8ArrayBuffer } from '#internal/iso/lib/types
 import type * as Ecc from './types.js';
 import { decode, encode } from '#encode';
 import { decrypt, encrypt } from '#encrypt';
-import { padBytes } from '#internal/iso/lib/bytes-length.js';
+import { fixBytes, padBytes } from '#internal/iso/lib/bytes-length.js';
 import { curves, derivePublicKey } from '#internal/iso/lib/math.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
@@ -84,6 +84,12 @@ const eccSecret = async ({
 }> => {
     const bufferPrivateKey = decode(privateKey);
     const curveParams = curveToKeyParams(curve);
+    const { bytes } = eccMeta(curve);
+    // Checked first, as fitting a key out of range could strip more than its leading zero bytes
+    const publicPoint = derivePublicKeyBase64(bufferPrivateKey, curve);
+    // Browsers require `d` to be exactly the curve's length, where `node:crypto` accepts a key with
+    // leading zero bytes stripped or added
+    const d = encode(fixBytes(bufferPrivateKey, bytes), 'base64url');
 
     const [privateEc, publicEc] = await Promise.all([
         crypto.subtle.importKey(
@@ -91,8 +97,8 @@ const eccSecret = async ({
             {
                 crv: curveParams.namedCurve,
                 kty: 'EC',
-                d: encode(bufferPrivateKey, 'base64url'),
-                ...derivePublicKeyBase64(bufferPrivateKey, curve),
+                d,
+                ...publicPoint,
             },
             curveParams,
             true,
@@ -107,7 +113,6 @@ const eccSecret = async ({
         ),
     ]);
 
-    const { bytes } = eccMeta(curve);
     const derivedSecret = await crypto.subtle.deriveKey(
         {
             name: 'ECDH',

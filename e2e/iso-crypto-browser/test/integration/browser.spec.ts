@@ -537,6 +537,47 @@ suite('iso-crypto in the browser', () => {
                 }
             );
 
+            withPage.test(
+                'ECDH takes a private key of any length, as Node.js does',
+                async ({ page }) => {
+                    const data = 'Short and sweet';
+                    for (const curve of curves) {
+                        const nodePrivateKey = await NodeIsoCrypto.generateEccPrivateKey(curve);
+                        const nodePublicKey = hex(
+                            NodeIsoCrypto.generateEccPublicKey(nodePrivateKey, curve)
+                        );
+                        // Without its leading zero bytes, and with one too many
+                        for (const privateKey of ['07', `00${'07'.padStart(132, '0')}`]) {
+                            const fromBrowser = await page.evaluate(
+                                async input => {
+                                    const iso = globalThis.isoCrypto;
+                                    const { encrypted, iv, publicKey } = await iso.eccEncrypt(
+                                        {
+                                            data: input.data,
+                                            privateKey: { text: input.privateKey, encoding: 'hex' },
+                                            publicKey: { text: input.publicKey, encoding: 'hex' },
+                                        },
+                                        { curve: input.curve }
+                                    );
+                                    return iso.encodeObject({ encrypted, iv, publicKey }, 'hex');
+                                },
+                                { data, curve, privateKey, publicKey: nodePublicKey }
+                            );
+                            const decrypted = await NodeIsoCrypto.eccDecrypt(
+                                {
+                                    encrypted: fromHex(fromBrowser.encrypted),
+                                    iv: fromHex(fromBrowser.iv),
+                                    publicKey: fromHex(fromBrowser.publicKey),
+                                    privateKey: nodePrivateKey,
+                                },
+                                { curve }
+                            );
+                            expect(NodeIsoCrypto.encode(decrypted)).to.equal(data);
+                        }
+                    }
+                }
+            );
+
             withPage.test('Derives keys with Web Crypto, matching Node.js', async ({ page }) => {
                 for (const options of [
                     { iterations: 1000 },
