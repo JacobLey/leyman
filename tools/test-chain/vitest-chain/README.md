@@ -13,7 +13,14 @@ Setting up fresh state in a `beforeEach` usually means assigning it to a `let` v
 
 `vitest-chain` wraps Vitest's hooks so they can return that state instead. The object a hook returns is passed to the hooks and tests chained from it, merged with what earlier hooks returned, and fully typed. Chained callbacks still receive Vitest's own arguments (like the test context) after it, and you can mix native Vitest calls into the same suite.
 
-It is the Vitest version of [mocha-chain](https://www.npmjs.com/package/mocha-chain), with the same API (apart from `beforeAll` and `afterAll` in place of Mocha's `before` and `after`). Context only flows forward, so Vitest has to be configured to run hooks in the order they're declared (see [Usage](#usage)).
+It is the Vitest version of [mocha-chain](https://www.npmjs.com/package/mocha-chain), and chains hooks the same way. Its functions follow Vitest rather than Mocha, so mocha-chain code doesn't port as is:
+
+- `beforeAll` and `afterAll` in place of Mocha's `before` and `after`, and only Vitest's names: `describe`/`suite` and `test`/`it`, none of Mocha's aliases (`suiteSetup`, `setup`, `teardown`, `suiteTeardown`, `context`, `specify`, `xit`, `xdescribe`).
+- Hooks take only a callback, with no title. Tests take a name and a callback.
+- No `done` callback and no Mocha `this`: callbacks receive Vitest's arguments, such as the test context, after the chain's context.
+- A `describe` callback may be async, as in Vitest.
+
+It requires Vitest's `sequence.hooks: 'list'` (see [Usage](#usage)). Context only flows forward, and Vitest's default (`'stack'`) runs `afterEach` and `afterAll` hooks in reverse. Under it, nothing fails until an after hook is chained from another after hook, which then runs first and fails with `HookOrderError`, so a missing setting can go unnoticed for a while.
 
 Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/vitest-chain/). For more on the problem, see [WHY-MOCHA-CHAIN.md](https://github.com/JacobLey/leyman/blob/main/tools/test-chain/mocha-chain/WHY-MOCHA-CHAIN.md).
 
@@ -70,7 +77,7 @@ describe('Example Database Test', () => {
 
 Native vitest methods and `vitest-chain` methods can be mixed in the same suite.
 
-Hooks must run in the order they're registered. Context flows forward from one hook to the next, but vitest's default `sequence.hooks` (`"stack"`) runs `afterEach`/`afterAll` in reverse, so set it to `"list"`:
+Hooks must run in the order they're registered. Context flows forward from one hook to the next, but vitest's default `sequence.hooks` (`"stack"`) runs `afterEach`/`afterAll` in reverse, so set it to `"list"`. Without it, a suite with a single `afterEach` still passes, and only an after hook chained from another after hook fails, with `HookOrderError`:
 
 ```ts
 // vitest.config.ts
@@ -82,6 +89,8 @@ export default {
 ```
 
 A hook or test chained from a hook whose context isn't available to it fails with `HookOrderError`, instead of waiting for that context or receiving another suite's. That is a hook that runs before the one it is chained from, or a handle used outside the suite that declares its hook (and suites nested in it), such as in a sibling suite. The message names the hook, and the error's `cause` shows where it is declared.
+
+`HookOrderError` and `HookContextError` are exported from `vitest-chain`, for `instanceof` checks.
 
 ## API
 
@@ -104,7 +113,7 @@ Top-level ("entrypoint") hooks/tests receive vitest's native arguments. Chained 
 | `afterAll(fn)`                 | `afterAll`                                                      | `(context, suite)` |
 | `describe(name, fn)` / `suite` | —                                                               | —                  |
 
-`test` and `describe` also expose `.only` and `.skip`. Hooks and tests take only a callback (and a name), not vitest's timeout or options arguments, and there is no `.each`, `.concurrent`, `.todo` or `.skipIf`: use vitest's own functions for those.
+`test` and `describe` also expose `.only` and `.skip`. Hooks take only a callback, with no title, and tests a name and a callback. Neither takes vitest's timeout or options arguments, and there is no `.each`, `.concurrent`, `.todo` or `.skipIf`: use vitest's own functions for those.
 
 Declaring a hook, test, or suite while a hook/test is executing throws an error.
 

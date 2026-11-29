@@ -39,4 +39,8 @@ export const { afterEach } = chain;
  * Context returned from this method will be propagated to chained hooks/tests.
  */
 export const { afterAll } = chain;
+/**
+ * Errors a chained hook or test fails with, re-exported from `test-chain-core` so they can be imported from here.
+ */
+export { HookContextError, HookOrderError } from 'test-chain-core';
 export { describe as suite, test as it };

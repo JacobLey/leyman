@@ -1,6 +1,7 @@
 import type * as vitest from 'vitest';
 import type { VitestMethods } from '#internal/lib/vitest-chain.js';
 import { describe, expect, test } from 'vitest';
+import { HookContextError, HookOrderError } from 'vitest-chain';
 import { createVitestChain } from '#internal/lib/vitest-chain.js';
 
 /**
@@ -52,6 +53,7 @@ describe('Failure cases', () => {
             const [first, second] = registered.afterEach;
 
             // Vitest's default `stack` sequence runs afterEach hooks in reverse
+            await expect(second!(fakeTestContext())).rejects.toThrow(HookOrderError);
             await expect(second!(fakeTestContext())).rejects.toThrow(message);
             await first!(fakeTestContext());
         });
@@ -62,9 +64,19 @@ describe('Failure cases', () => {
 
             const [first, second] = registered.afterAll;
 
+            await expect(second!({})).rejects.toThrow(HookOrderError);
             await expect(second!({})).rejects.toThrow(message);
             await first!({});
         });
+    });
+
+    test('Hook returns a class instance', async () => {
+        const { registered, chain } = createFakeVitest();
+        chain.beforeEach(() => new URL('https://example.com'));
+
+        await expect(registered.beforeEach[0]!(fakeTestContext())).rejects.toThrow(
+            HookContextError
+        );
     });
 
     describe('Failed hooks still propagate existing context', () => {

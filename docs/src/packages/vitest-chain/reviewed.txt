@@ -4,10 +4,10 @@
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- vitest-chain`, never by hand.
 69a4f2c0906fd18c559e97d59db6b60454bab6bdc5f44ca80a5bf7c318d9b39d  tools/test-chain/test-chain-core/dist/index.d.ts
 05ae55043969f98769a3da0f43edcf340e35c0e2d7607a8e4bc36a684f348306  tools/test-chain/test-chain-core/dist/lib/chain.d.ts
-1fa5845e2ff4a1741d2ff4cecad4914d141dd72f3daa9ead7a83caf585c5cfc8  tools/test-chain/test-chain-core/dist/lib/errors.d.ts
+d0545fe1b794c3b77d398f867d43be5341638875faf6ba83d39125eff934995a  tools/test-chain/test-chain-core/dist/lib/errors.d.ts
 2df39bbc07f74692939dfb81d1098626f7e53322c2048b9b06e4aa4fe47b206f  tools/test-chain/test-chain-core/dist/lib/framework.d.ts
 5d6793eee63982ca0f059be1fe94b6b2c63be43f6080a62ac2e35cf3336b5331  tools/test-chain/test-chain-core/dist/lib/merge-context.d.ts
-d0f4a0b778e4b4c0fcfb6521852b10e694d0e3ea2d3e8972914de7c18b708be6  tools/test-chain/test-chain-core/dist/lib/wrappers.d.ts
-27748b8ea32f3d49717969817e849edbe275831dfb0ef2f4ac9cdacebad78f73  tools/test-chain/vitest-chain/README.md
-877bf03ebdaefa4ffb25576add3b79a18b3e720690d65a300fa1e4c7484b26d6  tools/test-chain/vitest-chain/dist/index.d.ts
-1367f39070e636854e590d82426278ace5cdd6d664abbfbea13d4b78e05f6495  tools/test-chain/vitest-chain/dist/lib/types.d.ts
+aa7134b425d6f1f2c9c0b919c83b17e4cac831ddd3ba5e50d69aa30dbd212223  tools/test-chain/test-chain-core/dist/lib/wrappers.d.ts
+089e51185a7d4941e7cdfc81aa22054bc5c4c5c0d586196f01c4c5fec19b15a5  tools/test-chain/vitest-chain/README.md
+10299a14900490040227f8d5ca8fafc3f54571a5fc0a7ed05b916fea4c62045d  tools/test-chain/vitest-chain/dist/index.d.ts
+02f3d3e65e375dd41889716179483e33b9d714bb28afa1da0a24241ac6d1b8c7  tools/test-chain/vitest-chain/dist/lib/types.d.ts

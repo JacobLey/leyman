@@ -6,7 +6,7 @@ description: Chain Vitest hooks so each one passes typed context to the next. Th
 
 <ProjectHeader />
 
-Chain Vitest hooks so each one passes typed context to the next. The same API as [mocha-chain](/packages/mocha-chain/), for Vitest.
+Chain Vitest hooks so each one passes typed context to the next. It chains hooks like [mocha-chain](/packages/mocha-chain/), with functions that follow Vitest's: `beforeAll`/`afterAll`, no hook titles, no `done`, and Vitest's arguments after the context. It requires Vitest's `sequence.hooks: 'list'`.
 
 ```ts
 class Counter {

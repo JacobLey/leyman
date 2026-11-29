@@ -41,7 +41,7 @@ export default defineConfig({
 });
 ```
 
-Without it, a hook that runs too early fails with `HookOrderError` instead of receiving an incomplete context.
+Without it, a hook that runs too early fails with `HookOrderError` instead of receiving an incomplete context. That only happens once an after hook is chained from another after hook: a suite with a single `afterEach` passes either way, so set it before then.
 
 ## Chain hooks
 
