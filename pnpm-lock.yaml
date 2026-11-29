@@ -10675,7 +10675,7 @@ packages:
     resolution: {directory: apps/juniper-arbitrary, type: directory}
     engines: {node: '>=22.13.0'}
     peerDependencies:
-      fast-check: ^4.0.0
+      fast-check: ^4.9.0
       juniper: workspace:^
 
   juniper-validator@file:apps/juniper-validator:

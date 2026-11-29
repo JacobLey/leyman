@@ -42,7 +42,7 @@
     "default-import": "workspace:^"
   },
   "peerDependencies": {
-    "fast-check": "^4.0.0",
+    "fast-check": "^4.9.0",
     "juniper": "workspace:^"
   },
   "devDependencies": {
