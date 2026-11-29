@@ -1,12 +1,21 @@
+import { execFile } from 'node:child_process';
 import { readFile, stat, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
+import { promisify } from 'node:util';
 import { dir, file } from 'tmp-promise';
 import { stringToUint8Array } from 'uint8array-extras';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import { populateFile, populateFiles, PopulateFilesCheckError } from 'populate-files';
 
+const execFileAsync = promisify(execFile);
+
 const prettyJson = (json: object) => `${JSON.stringify(json, null, 2)}\n`;
+
+/**
+ * Preloads a hook that hides Biome and Prettier from `format-file`.
+ */
+const withoutFormatters = import.meta.resolve('#test/data/without-formatters.js');
 
 suite('Integration test', () => {
     const withTmpFiles = beforeEach(async () => {
@@ -57,6 +66,27 @@ suite('Integration test', () => {
 
             const data = await readFile(filePath, 'utf8');
             expect(data).to.equal(prettyJson(content));
+        });
+
+        withTmpFiles.test('Writes an object as 2-space JSON without a formatter', async ctx => {
+            const filePath = Path.join(ctx.tmpDir.path, 'data.json');
+            const populate = `
+                const { populateFile } = await import(${JSON.stringify(import.meta.resolve('populate-files'))});
+                await populateFile(
+                    { filePath: ${JSON.stringify(filePath)}, content: { a: 1, b: [1, 2] } },
+                    { check: false }
+                );
+            `;
+
+            await execFileAsync(
+                process.execPath,
+                ['--import', withoutFormatters, '--input-type=module', '--eval', populate],
+                { cwd: ctx.tmpDir.path }
+            );
+
+            expect(await readFile(filePath, 'utf8')).to.equal(
+                '{\n  "a": 1,\n  "b": [\n    1,\n    2\n  ]\n}\n'
+            );
         });
 
         withTmpFiles.test('Updates file out of sync, then skips future updates', async ctx => {

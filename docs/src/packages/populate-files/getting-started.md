@@ -43,7 +43,7 @@ await populateFiles(
 ```
 
 - `filePath` is resolved from `targetDir`, which is resolved from `cwd` (the current directory by default). Missing directories are created.
-- A string or a `Uint8Array` is written as is. Any other object is serialized as JSON and formatted with your project's Biome or Prettier config, if either is installed. `content` can also be a `Promise` of any of these.
+- A string or a `Uint8Array` is written as is. Any other object is serialized as JSON indented by 2 spaces with a trailing newline, then formatted with your project's Biome or Prettier config, if either is installed. `content` can also be a `Promise` of any of these.
 - A file whose content is already the same isn't written again, so its modification time doesn't change.
 
 Commit the generated files, like any other source file.

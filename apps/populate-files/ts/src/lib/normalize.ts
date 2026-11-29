@@ -12,6 +12,18 @@ import { stringToUint8Array } from 'uint8array-extras';
 import { formatText } from 'format-file';
 import { parseCwd } from 'parse-cwd';
 
+/**
+ * @import { FormatFileError } from 'format-file'
+ */
+
+/**
+ * Content as bytes. An object is written as JSON indented by 2 spaces with a trailing newline, which is readable and
+ * the same on every machine, and then formatted by the project's formatter, if one is installed.
+ *
+ * @param content - raw content
+ * @returns bytes to write
+ * @rejects {FormatFileError} if the formatter fails on the JSON
+ */
 const parseContent = async (content: FileContent): Promise<Uint8Array> => {
     if (content instanceof Uint8Array) {
         return content;
@@ -19,7 +31,7 @@ const parseContent = async (content: FileContent): Promise<Uint8Array> => {
     const str =
         typeof content === 'string'
             ? content
-            : await formatText(JSON.stringify(content), { ext: '.json' });
+            : await formatText(`${JSON.stringify(content, null, 2)}\n`, { ext: '.json' });
 
     return stringToUint8Array(str);
 };
