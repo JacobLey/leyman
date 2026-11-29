@@ -7,7 +7,10 @@ import cjs from '#test/data/cjs.cjs';
 import esm from '#test/data/esm.js';
 import namedCjs from '#test/data/named-cjs.cjs';
 import * as noDefault from '#test/data/no-default.js';
+import * as nullDefault from '#test/data/null-default.js';
 import rootCjs from '#test/data/root-cjs.cjs';
+import undefinedDefaultCjs from '#test/data/undefined-default-cjs.cjs';
+import * as undefinedDefault from '#test/data/undefined-default.js';
 
 const [dynamicCjs, dynamicEsm, dynamicNamedCjs, dynamicNoDefault, dynamicRootCjs] =
     await Promise.all([
@@ -68,6 +71,27 @@ suite('defaultImport', () => {
             expect(DefaultImport.defaultImport(cjs)).to.deep.equal({
                 cjs: true,
             });
+        });
+    });
+
+    suite('Returns a null or undefined default', () => {
+        test('ESM export of null', () => {
+            expect(DefaultImport.defaultImport(nullDefault)).to.equal(null);
+            expectTypeOf(DefaultImport.defaultImport(nullDefault)).toEqualTypeOf(null);
+        });
+
+        test('ESM export of undefined', () => {
+            // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- The default export is `undefined`, which is the case under test
+            expect(DefaultImport.defaultImport(undefinedDefault)).to.equal(undefined);
+            // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- The default export is `undefined`, which is the case under test
+            expectTypeOf(DefaultImport.defaultImport(undefinedDefault)).toEqualTypeOf(undefined);
+        });
+
+        test('Transpiled CJS export of undefined', () => {
+            // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- The default export is `undefined`, which is the case under test
+            expect(DefaultImport.defaultImport(undefinedDefaultCjs)).to.equal(undefined);
+            // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- The default export is `undefined`, which is the case under test
+            expectTypeOf(DefaultImport.defaultImport(undefinedDefaultCjs)).toEqualTypeOf(undefined);
         });
     });
 

@@ -7,6 +7,26 @@ type ExtractDefault<T> = T extends { __esModule?: boolean; default: infer U }
     : T;
 
 /**
+ * Whether `value` holds a module's default export under `default`: a module namespace (tagged
+ * `Module` by Node.js, or by a bundler such as webpack) or CommonJS transpiled from ESM (flagged
+ * `__esModule`), with a `default` key.
+ *
+ * The key is checked with `in` rather than for `undefined`, so a module whose default export is
+ * `undefined` or `null` is unwrapped like any other, as the return type says. A module with no
+ * default export at all, such as one of only named exports, has no `default` key and is not.
+ *
+ * @param value - any value
+ * @returns whether `value.default` is the module's default export
+ */
+const hasDefaultExport = (value: unknown): value is { default: unknown } =>
+    typeof value === 'object' &&
+    value !== null &&
+    'default' in value &&
+    ((value as { [Symbol.toStringTag]?: unknown })[Symbol.toStringTag] === 'Module' ||
+        // eslint-disable-next-line @typescript-eslint/naming-convention, no-underscore-dangle -- `__esModule` is the flag bundlers set on a transpiled module
+        (value as { __esModule?: unknown }).__esModule === true);
+
+/**
  * With ESM it is possible to export both a default value and multiple named exports.
  * With CJS it is possible to "mock" ESM functionality with a `__esModule=true` flag
  * but still only export a single "default" export, or multiple named exports.
@@ -24,30 +44,8 @@ type ExtractDefault<T> = T extends { __esModule?: boolean; default: infer U }
  * @returns unwrapped module
  */
 export const defaultImport = <T>(mod: T): ExtractDefault<T> => {
-    if (typeof mod !== 'object' || mod === null) {
-        return mod as ExtractDefault<T>;
-    }
-
-    // Webpack provides a Module tag to match Node.js' Module module
-    const defaultVal =
-        (mod as unknown as { [Symbol.toStringTag]?: string; default: T })[Symbol.toStringTag] ===
-        'Module'
-            ? ((
-                  mod as unknown as {
-                      [Symbol.toStringTag]: 'Module';
-                      default?: T;
-                  }
-              ).default ?? mod)
-            : mod;
-
-    if (
-        typeof defaultVal === 'object' &&
-        '__esModule' in defaultVal &&
-        // eslint-disable-next-line @typescript-eslint/naming-convention, no-underscore-dangle -- `__esModule` is the flag bundlers set on a transpiled module
-        (defaultVal as unknown as { __esModule?: boolean }).__esModule === true &&
-        (defaultVal as unknown as { default?: ExtractDefault<T> | undefined }).default !== undefined
-    ) {
-        return (defaultVal as unknown as { default: ExtractDefault<T> }).default;
-    }
-    return defaultVal as ExtractDefault<T>;
+    // Up to twice, as the return type unwraps: Node.js' namespace of transpiled CommonJS holds its
+    // `exports` under `default`, and those hold the real default under `default` again
+    const outer = hasDefaultExport(mod) ? mod.default : mod;
+    return (hasDefaultExport(outer) ? outer.default : outer) as ExtractDefault<T>;
 };

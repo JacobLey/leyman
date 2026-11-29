@@ -33,9 +33,9 @@ npm i default-import
 import a from './a.cjs';
 import { defaultImport } from 'default-import';
 
-// Without defaultImport:
+// Without defaultImport, the whole exports object (its `__esModule: true` flag isn't enumerable, so Node.js doesn't print it):
 console.log(a);
-// { __esModule: true, default: 123, named: 456 }  ← not what you wanted
+// { named: 456, default: 123 }  ← not what you wanted
 
 // With defaultImport:
 console.log(defaultImport(a));          // 123
@@ -48,7 +48,7 @@ console.log(defaultImport(await import('./a.cjs'))); // 123
 
 `defaultImport()` is idempotent, so it is safe to call on values that are already correctly typed default exports.
 
-At runtime it unwraps a module namespace (an object tagged `Symbol.toStringTag` `'Module'`) to its `default`, and then an object with `__esModule: true` and a defined `default` to that `default`. Anything else, including a plain object that merely has a `default` key, is returned as is. The return type unwraps any object with a `default` property, up to two levels, so for a plain `{ default: x }` the type is `typeof x` while the value is still the object.
+At runtime it unwraps a module namespace (an object tagged `Symbol.toStringTag` `'Module'`) or an object with `__esModule: true` to its `default`, when it has a `default` key, and then does the same once more to the result. A `default` of `null` or `undefined` is unwrapped like any other value, so a module with `export default null` gives `null`. A module namespace with no `default` key (a module of only named exports), and anything else, including a plain object that merely has a `default` key, is returned as is. The return type unwraps any object with a `default` property, up to two levels, so for a plain `{ default: x }` the type is `typeof x` while the value is still the object.
 
 ## API
 
