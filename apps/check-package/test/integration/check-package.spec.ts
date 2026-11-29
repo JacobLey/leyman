@@ -519,6 +519,155 @@ suite('checkPackage', () => {
         });
     });
 
+    suite('Peer ranges', () => {
+        withWorkspace.test(
+            'Reports a peer range wider than a dependency allows',
+            async ({ cwd, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage({
+                        dependencies: { plugin: '^1' },
+                        peerDependencies: { host: '>=1.2.0' },
+                    }),
+                    'node_modules/plugin/package.json': JSON.stringify({
+                        peerDependencies: { host: '^1.2.0 || ^2.0.0' },
+                    }),
+                    'node_modules/host/package.json': JSON.stringify({}),
+                });
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal([
+                    `peerDependencies: host is ">=1.2.0", which allows versions outside plugin's "^1.2.0 || ^2.0.0". Narrow it to fit.`,
+                ]);
+            }
+        );
+
+        withWorkspace.test(
+            "Reports a dependency's peer that is not a version range",
+            async ({ cwd, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage({
+                        dependencies: { plugin: '^1' },
+                        peerDependencies: { host: '^1' },
+                    }),
+                    'node_modules/plugin/package.json': JSON.stringify({
+                        peerDependencies: { host: 'workspace:^' },
+                    }),
+                    'node_modules/host/package.json': JSON.stringify({}),
+                });
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal([
+                    `peerDependencies: host is "^1", which allows versions outside plugin's "workspace:^". Narrow it to fit.`,
+                ]);
+            }
+        );
+
+        withWorkspace.test(
+            "Checks peers against each other's peer ranges",
+            async ({ cwd, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage({
+                        peerDependencies: { framework: '^1', host: '^1 || ^2' },
+                    }),
+                    'node_modules/framework/package.json': JSON.stringify({
+                        peerDependencies: { host: '^2' },
+                    }),
+                    'node_modules/host/package.json': JSON.stringify({}),
+                });
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal([
+                    `peerDependencies: host is "^1 || ^2", which allows versions outside framework's "^2". Narrow it to fit.`,
+                ]);
+            }
+        );
+
+        withWorkspace.test(
+            'Finds no problems in peer ranges inside every dependency range',
+            async ({ cwd, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage({
+                        dependencies: { plugin: '^1' },
+                        optionalDependencies: { unrelated: '^1' },
+                        peerDependencies: { framework: '^1', host: '^1.3.0 || ^2.1.0' },
+                    }),
+                    'node_modules/plugin/package.json': JSON.stringify({
+                        peerDependencies: { host: '^1.2.0 || ^2.0.0' },
+                    }),
+                    'node_modules/framework/package.json': JSON.stringify({
+                        peerDependencies: { host: '*' },
+                    }),
+                    'node_modules/host/package.json': JSON.stringify({}),
+                    'node_modules/unrelated/package.json': JSON.stringify({}),
+                });
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal([]);
+            }
+        );
+
+        withWorkspace.test(
+            'Reads the ranges the package is published with',
+            async ({ cwd, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage({
+                        dependencies: { plugin: '^1' },
+                        peerDependencies: { host: 'catalog:' },
+                    }),
+                    'pnpm-workspace.yaml': "packages:\n  - pkg\ncatalog:\n  host: '^1.2.0'\n",
+                    'node_modules/plugin/package.json': JSON.stringify({
+                        peerDependencies: { host: '^1' },
+                    }),
+                    'node_modules/host/package.json': JSON.stringify({}),
+                });
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal([]);
+            }
+        );
+
+        withWorkspace.test(
+            'Reports a peer that is not a version range',
+            async ({ cwd, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage({ peerDependencies: { host: 'latest' } }),
+                    'node_modules/host/package.json': JSON.stringify({}),
+                });
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal([
+                    `peerDependencies: host is "latest", which is not a version range, so it can't be checked against its dependencies' ranges.`,
+                ]);
+            }
+        );
+
+        withWorkspace.test(
+            'Reports a dependency that is not installed',
+            async ({ cwd, writeFiles }) => {
+                await writeFiles({
+                    ...goodPackage({
+                        dependencies: { missing: '^1' },
+                        peerDependencies: { host: '^1' },
+                    }),
+                    'node_modules/host/package.json': JSON.stringify({}),
+                });
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal([
+                    "engines.node: missing is not installed, so its engines can't be checked.",
+                    "peerDependencies: missing is not installed, so its peer ranges can't be checked.",
+                ]);
+            }
+        );
+    });
+
     suite('Declarations', () => {
         withWorkspace.test(
             'Reports an error in a published declaration',

@@ -1,3 +1,4 @@
+import type { PeersPackageJson } from './peers.js';
 import { publint } from 'publint';
 import { formatMessage } from 'publint/utils';
 
@@ -5,11 +6,11 @@ import { formatMessage } from 'publint/utils';
  * Lints the tarball with publint in strict mode: entry points exist and are well formed.
  *
  * @param tarball - the packed package
- * @returns errors and warnings as problems, suggestions apart
+ * @returns errors and warnings as problems, suggestions apart, and the `package.json` in the tarball
  */
 export const lintProblems = async (
     tarball: Uint8Array
-): Promise<{ problems: string[]; suggestions: string[] }> => {
+): Promise<{ packageJson: PeersPackageJson; problems: string[]; suggestions: string[] }> => {
     const { messages, pkg } = await publint({
         pack: {
             tarball: tarball.buffer.slice(
@@ -31,5 +32,5 @@ export const lintProblems = async (
             .join(' ');
         (message.type === 'suggestion' ? suggestions : problems).push(text);
     }
-    return { problems, suggestions };
+    return { packageJson: pkg as PeersPackageJson, problems, suggestions };
 };

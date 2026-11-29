@@ -103,8 +103,8 @@ export default class Cli extends EntryScript {
                         const name = Path.basename(Path.resolve(options.cwd));
                         console.log(
                             filesOnly
-                                ? `${name}: has no entry point, and publint, the floor and the published files found no problems`
-                                : `${name}: publint, attw, the floor, the published files and tsc found no problems`
+                                ? `${name}: has no entry point, and publint, the floor, the peer ranges and the published files found no problems`
+                                : `${name}: publint, attw, the floor, the peer ranges, the published files and tsc found no problems`
                         );
                     }
                 }

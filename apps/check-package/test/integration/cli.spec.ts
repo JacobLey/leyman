@@ -53,7 +53,7 @@ suite('cli', () => {
                 ]);
 
                 expect(result.stdout).to.equal(
-                    'pkg: publint, attw, the floor, the published files and tsc found no problems\n'
+                    'pkg: publint, attw, the floor, the peer ranges, the published files and tsc found no problems\n'
                 );
                 expect(result.stderr).to.equal('');
             }
@@ -76,7 +76,7 @@ suite('cli', () => {
                 const result = await execFileAsync('./bin.mjs', ['--cwd', cwd]);
 
                 expect(result.stdout).to.equal(
-                    'pkg: has no entry point, and publint, the floor and the published files found no problems\n'
+                    'pkg: has no entry point, and publint, the floor, the peer ranges and the published files found no problems\n'
                 );
             }
         );
