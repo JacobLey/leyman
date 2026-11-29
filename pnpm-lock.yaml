@@ -10337,8 +10337,8 @@ packages:
     resolution: {directory: tools/haywire-launcher, type: directory}
     engines: {node: '>=24'}
     peerDependencies:
-      entry-script: workspace:^
-      haywire: workspace:^
+      entry-script: workspace:^3.0.0 || ^4.0.0
+      haywire: workspace:^2.0.0
 
   haywire@file:tools/haywire:
     resolution: {directory: tools/haywire, type: directory}

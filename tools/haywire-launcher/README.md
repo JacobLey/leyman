@@ -30,7 +30,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 npm i haywire-launcher haywire entry-script
 ```
 
-`haywire` and `entry-script` are required peer dependencies (not optional), so install them too. Node.js 24 or later; ESM only.
+`haywire` (`^2.0.0`) and `entry-script` (`^3.0.0 || ^4.0.0`) are required peer dependencies (not optional), so install them too. Node.js 24 or later; ESM only.
 
 ## Example
 
