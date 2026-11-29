@@ -52,7 +52,9 @@ export interface BatchReport {
 const hasProtoKey = (value: Json): boolean => JSON.stringify(value).includes('"__proto__":');
 
 /**
- * The validator: draft 2020-12, with formats, as juniper-arbitrary's.
+ * The validator: draft 2020-12, with formats, as juniper-arbitrary's. It reads only a value's own properties, as JSON
+ * Schema does, where by default Ajv finds a key like `toString` on the prototype: `{}` would have the `required` property
+ * `toString`, and not match `{ "properties": { "constructor": { "type": "string" } } }`.
  *
  * @param schema - schema to compile
  * @returns its validate function, or `null` when it doesn't compile. The function answers `null` for a value it
@@ -60,7 +62,9 @@ const hasProtoKey = (value: Json): boolean => JSON.stringify(value).includes('"_
  */
 const compile = (schema: Json): ((value: unknown) => boolean | null) | null => {
     try {
-        const ajv = addFormats(new Ajv2020({ discriminator: true, logger: false, strict: false }));
+        const ajv = addFormats(
+            new Ajv2020({ discriminator: true, logger: false, ownProperties: true, strict: false })
+        );
         const validate = ajv.compile(schema as object);
         return value => {
             try {

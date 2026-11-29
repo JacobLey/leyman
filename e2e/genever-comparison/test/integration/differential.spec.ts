@@ -12,7 +12,7 @@ import {
 } from '#test/lib/differential.js';
 import { classifyKnown, classifyKnownValue } from '#test/lib/known.js';
 import { generateCaseArbitrary } from '#test/lib/schema-arbitrary.js';
-import { checkValueCases, decodeBatch } from '#test/lib/values.js';
+import { checkValueCases, decodeBatch, valueCase } from '#test/lib/values.js';
 
 /**
  * The TypeScript genever and genever-go, on generated schemas: both reject the same schemas with the same kind of error
@@ -181,6 +181,15 @@ suite('differential', () => {
             ];
             const report = await checkValueCases(cases);
             expect(report.findings).to.deep.equal([]);
+        });
+
+        test('values a schema with a key of Object.prototype accepts', () => {
+            // The validator reads own properties only, so `{}` lacks `toString`
+            const item = valueCase({ type: 'object', required: ['toString'] }, 1, 20);
+            expect(item!.rejected).to.deep.include({});
+            for (const value of item!.accepted) {
+                expect(Object.hasOwn(value as object, 'toString')).to.equal(true);
+            }
         });
 
         for (const seed of [1, 2]) {
