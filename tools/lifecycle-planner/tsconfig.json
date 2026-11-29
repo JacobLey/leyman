@@ -1,0 +1,28 @@
+{
+  "extends": "@leyman/configs/tsconfig.node-22.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../test-chain/mocha-chain"
+    },
+    {
+      "path": "../../apps/juniper-arbitrary"
+    },
+    {
+      "path": "../../leyman/expect"
+    },
+    {
+      "path": "../../leyman/eslint-config"
+    },
+    {
+      "path": "../../apps/juniper"
+    }
+  ]
+}

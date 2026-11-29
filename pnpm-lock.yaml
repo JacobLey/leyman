@@ -3224,6 +3224,9 @@ importers:
       lease-cache:
         specifier: workspace:^
         version: file:tools/lease-cache
+      lifecycle-planner:
+        specifier: workspace:^
+        version: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       load-populate-files:
         specifier: workspace:^
         version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
@@ -4826,6 +4829,63 @@ importers:
       redis:
         specifier: 'catalog:'
         version: 6.3.1
+      typescript:
+        specifier: 'catalog:'
+        version: '@typescript/typescript6@6.0.2'
+
+  tools/lifecycle-planner:
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 'catalog:'
+        version: 2.6.4
+      '@leyman/configs':
+        specifier: workspace:^
+        version: file:leyman/configs
+      '@leyman/eslint-config':
+        specifier: workspace:^
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)
+      '@leyman/expect':
+        specifier: workspace:^
+        version: file:leyman/expect
+      '@swc/cli':
+        specifier: 'catalog:'
+        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+      '@swc/core':
+        specifier: 'catalog:'
+        version: 1.16.20(@swc/helpers@0.5.23)
+      '@types/mocha':
+        specifier: 'catalog:'
+        version: 10.0.10
+      '@types/node':
+        specifier: catalog:node-22
+        version: 22.20.5
+      '@typescript/native':
+        specifier: 'catalog:'
+        version: typescript@7.0.2
+      c8:
+        specifier: 'catalog:'
+        version: 12.0.0
+      eslint:
+        specifier: 'catalog:'
+        version: 10.14.0(supports-color@10.2.2)
+      expect-type:
+        specifier: 'catalog:'
+        version: 1.4.0
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.3
+      juniper:
+        specifier: workspace:^
+        version: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
+      juniper-arbitrary:
+        specifier: workspace:^
+        version: file:apps/juniper-arbitrary(fast-check@4.10.3)(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
+      mocha:
+        specifier: 'catalog:'
+        version: 12.0.3
+      mocha-chain:
+        specifier: workspace:^
+        version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -10530,6 +10590,12 @@ packages:
   levn@0.4.1:
     resolution: {integrity: sha512-+bT2uH4E5LGE7h/n3evcS/sQlJXCpIp6ym8OWJ5eV6+67Dsql/LaaT7qJBAt2rzfoa/5QBGBhxDix1dMt2kQKQ==}
     engines: {node: '>= 0.8.0'}
+
+  lifecycle-planner@file:tools/lifecycle-planner:
+    resolution: {directory: tools/lifecycle-planner, type: directory}
+    engines: {node: '>=22.13.0'}
+    peerDependencies:
+      juniper: workspace:^
 
   light-my-request@6.6.0:
     resolution: {integrity: sha512-CHYbu8RtboSIoVsHZ6Ye4cj4Aw/yg2oAFimlF7mNvfDV192LR7nDiKtSIfCuLT7KokPSTn/9kfVLm5OGN0A28A==}
@@ -19283,6 +19349,10 @@ snapshots:
     dependencies:
       prelude-ls: 1.2.1
       type-check: 0.4.0
+
+  lifecycle-planner@file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))):
+    dependencies:
+      juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
 
   light-my-request@6.6.0:
     dependencies:

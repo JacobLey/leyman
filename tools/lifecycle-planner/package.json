@@ -1,0 +1,68 @@
+{
+  "name": "lifecycle-planner",
+  "version": "0.0.1",
+  "description": "Plans lifecycle stages, hooks and the tasks bound to them as a task dependency graph, for any monorepo task runner.",
+  "engines": {
+    "node": ">=22.13.0"
+  },
+  "type": "module",
+  "author": "JacobLey",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JacobLey/leyman.git",
+    "directory": "tools/lifecycle-planner"
+  },
+  "homepage": "https://github.com/JacobLey/leyman/tree/main/tools/lifecycle-planner#readme",
+  "bugs": {
+    "url": "https://github.com/JacobLey/leyman/issues"
+  },
+  "keywords": [
+    "lifecycle",
+    "monorepo",
+    "task-pipeline",
+    "task-graph",
+    "dependsOn",
+    "nx",
+    "turborepo",
+    "stages",
+    "hooks"
+  ],
+  "sideEffects": false,
+  "types": "./dist/lifecycle-planner.js",
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/tsconfig.tsbuildinfo"
+  ],
+  "exports": {
+    ".": "./dist/lifecycle-planner.js"
+  },
+  "imports": {
+    "#internal/*": "./dist/*",
+    "#test/*": "./dist-test/*"
+  },
+  "peerDependencies": {
+    "juniper": "workspace:^"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@leyman/configs": "workspace:^",
+    "@leyman/eslint-config": "workspace:^",
+    "@leyman/expect": "workspace:^",
+    "@swc/cli": "catalog:",
+    "@swc/core": "catalog:",
+    "@types/mocha": "catalog:",
+    "@types/node": "catalog:node-22",
+    "@typescript/native": "catalog:",
+    "c8": "catalog:",
+    "eslint": "catalog:",
+    "expect-type": "catalog:",
+    "fast-check": "catalog:",
+    "juniper": "workspace:^",
+    "juniper-arbitrary": "workspace:^",
+    "mocha": "catalog:",
+    "mocha-chain": "workspace:^",
+    "typescript": "catalog:"
+  }
+}

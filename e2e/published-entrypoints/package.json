@@ -48,6 +48,7 @@
     "juniper-arbitrary": "workspace:^",
     "juniper-validator": "workspace:^",
     "lease-cache": "workspace:^",
+    "lifecycle-planner": "workspace:^",
     "load-populate-files": "workspace:^",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",

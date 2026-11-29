@@ -186,6 +186,9 @@
     },
     {
       "path": "./apps/drop-when"
+    },
+    {
+      "path": "./tools/lifecycle-planner"
     }
   ]
 }
