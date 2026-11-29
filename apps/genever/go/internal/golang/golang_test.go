@@ -272,6 +272,8 @@ func namedTypes() []convert.NamedType {
 		named("Loop", model.Intersection(ref("LoopB"), object(prop("x", model.NumberType, true)))),
 		named("LoopB", model.Intersection(ref("Loop"), object(prop("y", model.NumberType, true)))),
 		named("MaybeText", model.Union(model.StringType, model.NullType)),
+		// Types no other key, but doesn't close an intersection, so any object's keys are kept beside it
+		named("Untyped", openObject(model.NeverType, prop("x", model.NumberType, true), prop("y", model.NumberType, true))),
 		named("Alias", ref("Text")),
 	}
 }
@@ -301,7 +303,7 @@ func namedCase() testCase {
 				prop("either", model.Intersection(object(prop("a", model.NumberType, false)),
 					model.Union(object(prop("b", lit("x"), false)), object(prop("b", lit("y"), false)),
 						object(prop("c", model.NumberType, false)))), true),
-				prop("anyObject", model.Intersection(model.ObjectType, ref("Loop")), true),
+				prop("anyObject", model.Intersection(model.ObjectType, ref("Untyped")), true),
 			)),
 		}, namedTypes()...),
 		accept: []string{
@@ -342,7 +344,8 @@ func untaggedCases() []testCase {
 
 func allCases() []testCase {
 	return slices.Concat(
-		[]testCase{objectCase(), namedCase()}, caseCases(), valueCases(), tupleCases(), unionCases(), untaggedCases(),
+		[]testCase{objectCase(), namedCase()}, caseCases(), valueCases(), shapeCases(), tupleCases(), unionCases(),
+		untaggedCases(),
 	)
 }
 
@@ -389,6 +392,39 @@ func valueCases() []testCase {
 			},
 			accept: []string{`{"a": 1}`, `null`, `"x"`},
 			reject: nil,
+		},
+	}
+}
+
+// Objects merged into one struct: a property only some members of a union declare, which the others allow as any
+// other key, and a closed part of an intersection, which closes it.
+func shapeCases() []testCase {
+	return []testCase{
+		{
+			// Without "card", as `dependentSchemas` allows, "cvv" is any other key of the open object
+			name: "lackingproperty",
+			types: []convert.NamedType{named("Schema", model.Intersection(
+				openObject(model.UnknownType, prop("card", model.StringType, true)),
+				model.Union(
+					openObject(model.UnknownType, prop("card", model.NeverType, true)),
+					openObject(model.UnknownType, prop("cvv", model.NumberType, false)),
+				),
+			))},
+			accept: []string{`{"card": "c", "cvv": 1}`, `{"cvv": "x"}`},
+			reject: []string{`{"card": 1}`},
+		},
+		{
+			// A closed part closes the intersection, though its other parts are open
+			name: "closedpart",
+			types: []convert.NamedType{named("Schema", model.Intersection(
+				object(prop("card", model.StringType, true), prop("cvv", model.NumberType, true)),
+				model.Union(
+					openObject(model.UnknownType, prop("card", model.NeverType, true)),
+					openObject(model.UnknownType, prop("cvv", model.NumberType, false)),
+				),
+			))},
+			accept: []string{`{"card": "c", "cvv": 1}`, `{}`},
+			reject: []string{`{"z": 1}`},
 		},
 	}
 }

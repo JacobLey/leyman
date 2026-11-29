@@ -96,6 +96,10 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 		// Keys no property declares are kept, as JSON Schema allows them unless additionalProperties is false. An
 		// object with no properties or patterns stays the plain object type, which keeps every key already
 		index, properties = additionalKeys(model.UnknownType, nameKeys, index, properties)
+	case !hasAdditional && unevaluated == false && len(index) == 0 && len(properties) > 0:
+		// `unevaluatedProperties: false` allows only keys some keyword evaluates, which may be another part's, beside
+		// this one in an intersection: so it types no other key, but doesn't close the parts it is with
+		index = untypedKeys
 	}
 
 	dependents, err := c.dependents(schema, pointer, sub)
@@ -335,6 +339,11 @@ func (c *converter) patternProperties(
 	return index, properties, nil
 }
 
+// anyKeys is the index of an object that allows any other key, of any value.
+//
+//nolint:gochecknoglobals // Never changed
+var anyKeys = []model.Index{{Key: model.StringType, Value: model.UnknownType}}
+
 // dependents are the types of `dependentRequired` and `dependentSchemas` (or the older `dependencies`), to intersect
 // with the object: when a property is present, other properties are required, or another schema applies.
 func (c *converter) dependents(schema *jsonv.Object, pointer string, sub scope) ([]*model.Type, error) {
@@ -369,9 +378,10 @@ func (c *converter) dependents(schema *jsonv.Object, pointer string, sub scope) 
 
 		for _, name := range entries.Keys() {
 			present := presents[name]
+			// Only the property is absent, and other keys are as the object allows
 			absent := model.Object([]model.Property{{
 				Doc: nil, Name: name, Optional: true, Pointer: "", Type: model.NeverType,
-			}}, nil)
+			}}, anyKeys)
 			dependents = append(dependents, model.Union(absent, present))
 		}
 	}
@@ -404,5 +414,6 @@ func (c *converter) dependent(
 		properties[position] = model.Property{Doc: nil, Name: name, Optional: false, Pointer: "", Type: propertyType}
 	}
 
-	return model.Object(properties, nil), nil
+	// Only the properties are required, and other keys are as the object allows
+	return model.Object(properties, anyKeys), nil
 }

@@ -118,7 +118,7 @@ func TestObjects(t *testing.T) {
 
 	noKeys := object()
 	xKey := model.Template([]model.TemplatePart{{IsString: false, Text: "x-"}, {IsString: true, Text: ""}})
-	absent := func(name string) *model.Type { return object(property(name, true, model.NeverType)) }
+	absent := func(name string) *model.Type { return open(property(name, true, model.NeverType)) }
 
 	runTypeCases(t, map[string]typeCase{
 		"properties":           {open(property("a", false, model.StringType), property("b", true, model.NumberType)), `{ "type": "object", "properties": { "a": { "type": "string" }, "b": { "type": "number" } }, "required": ["a"] }`},
@@ -138,17 +138,17 @@ func TestObjects(t *testing.T) {
 		"names true":           {model.Object(nil, []model.Index{index(model.StringType, model.NumberType)}), `{ "type": "object", "propertyNames": true, "additionalProperties": { "type": "number" } }`},
 		"names false":          {noKeys, `{ "type": "object", "propertyNames": false, "additionalProperties": { "type": "number" } }`},
 		"names not strings":    {noKeys, `{ "type": "object", "propertyNames": { "type": "string", "enum": [1] } }`},
-		"unevaluated false":    {object(property("a", true, model.StringType)), `{ "type": "object", "properties": { "a": { "type": "string" } }, "unevaluatedProperties": false }`},
+		"unevaluated false":    {model.Object([]model.Property{property("a", true, model.StringType)}, []model.Index{index(model.StringType, model.NeverType)}), `{ "type": "object", "properties": { "a": { "type": "string" } }, "unevaluatedProperties": false }`},
 		"name enum open":       {object(property("a", true, model.StringType), property("b", true, model.UnknownType)), `{ "type": "object", "properties": { "a": { "type": "string" } }, "propertyNames": { "enum": ["a", "b"] } }`},
 		"names false open":     {object(property("a", true, model.StringType)), `{ "type": "object", "properties": { "a": { "type": "string" } }, "propertyNames": false }`},
 		"names no additional":  {model.Object([]model.Property{property("a", true, model.UnknownType)}, []model.Index{index(model.Template([]model.TemplatePart{{IsString: false, Text: "a"}, {IsString: true, Text: ""}}), model.UnknownType)}), `{ "type": "object", "properties": { "a": true }, "propertyNames": { "pattern": "^a" } }`},
 		"required in allOf":    {model.Intersection(open(property("a", true, model.StringType)), open(property("a", false, model.StringType))), `{ "type": "object", "properties": { "a": { "type": "string" } }, "allOf": [{ "required": ["a"] }] }`},
 		"required undeclared":  {open(property("a", false, model.UnknownType)), `{ "type": "object", "required": ["a"] }`},
-		"dependentRequired":    {model.Intersection(open(property("a", true, model.StringType), property("b", true, model.NumberType)), model.Union(absent("a"), object(property("b", false, model.NumberType)))), `{ "type": "object", "properties": { "a": { "type": "string" }, "b": { "type": "number" } }, "dependentRequired": { "a": ["b"] } }`},
-		"undeclared dependent": {model.Intersection(open(property("a", true, model.StringType)), model.Union(absent("a"), object(property("b", false, model.UnknownType)))), `{ "type": "object", "properties": { "a": { "type": "string" } }, "dependentRequired": { "a": ["b"] } }`},
+		"dependentRequired":    {model.Intersection(open(property("a", true, model.StringType), property("b", true, model.NumberType)), model.Union(absent("a"), open(property("b", false, model.NumberType)))), `{ "type": "object", "properties": { "a": { "type": "string" }, "b": { "type": "number" } }, "dependentRequired": { "a": ["b"] } }`},
+		"undeclared dependent": {model.Intersection(open(property("a", true, model.StringType)), model.Union(absent("a"), open(property("b", false, model.UnknownType)))), `{ "type": "object", "properties": { "a": { "type": "string" } }, "dependentRequired": { "a": ["b"] } }`},
 		"dependentSchemas":     {model.Intersection(open(property("a", true, model.StringType), property("b", true, model.NumberType)), model.Union(absent("a"), open(property("b", false, model.NumberType)))), `{ "type": "object", "properties": { "a": { "type": "string" }, "b": { "type": "number" } }, "dependentSchemas": { "a": { "required": ["b"] } } }`},
-		"dependencies":         {model.Intersection(open(property("a", true, model.StringType), property("c", true, model.BooleanType)), model.Union(absent("a"), object(property("c", false, model.BooleanType))), model.Union(absent("c"), open(property("a", false, model.StringType)))), `{ "type": "object", "properties": { "a": { "type": "string" }, "c": { "type": "boolean" } }, "dependencies": { "a": ["c"], "c": { "required": ["a"] } } }`},
-		"empty dependent":      {model.Intersection(open(), model.Union(absent("a"), object())), `{ "type": "object", "dependentRequired": { "a": [] } }`},
+		"dependencies":         {model.Intersection(open(property("a", true, model.StringType), property("c", true, model.BooleanType)), model.Union(absent("a"), open(property("c", false, model.BooleanType))), model.Union(absent("c"), open(property("a", false, model.StringType)))), `{ "type": "object", "properties": { "a": { "type": "string" }, "c": { "type": "boolean" } }, "dependencies": { "a": ["c"], "c": { "required": ["a"] } } }`},
+		"empty dependent":      {model.Intersection(open(), model.Union(absent("a"), open())), `{ "type": "object", "dependentRequired": { "a": [] } }`},
 		"dependent of nothing": {model.Intersection(open(), absent("a")), `{ "type": "object", "dependentSchemas": { "a": false } }`},
 		"escaped pointer":      {open(property("a/b~c", true, model.StringType)), `{ "type": "object", "properties": { "a/b~c": { "type": "string" } } }`},
 	}, lax())

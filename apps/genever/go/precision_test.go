@@ -162,7 +162,8 @@ var precision = map[string]map[string]string{
 		"Schema": "{Card *string; Address *string; AdditionalProperties map[string]json.RawMessage}",
 	},
 	"dependentSchemas": {
-		"Schema": "{Card *string; Address *string; Cvv *float64; AdditionalProperties map[string]json.RawMessage}",
+		// Without card, cvv is any other key
+		"Schema": "{Card *string; Address *string; Cvv json.RawMessage; AdditionalProperties map[string]json.RawMessage}",
 	},
 	"describedReference": {
 		"Address": "{City string; Zip *string; AdditionalProperties map[string]json.RawMessage}",

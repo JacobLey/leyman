@@ -14,6 +14,7 @@
 - The README says how an `integer` beyond an `int64` decodes: it fails, and is never rounded.
 - The README lists the Go regular expression syntax a `pattern` may still use, which ECMAScript and the TypeScript genever reject, such as `\z`, `\Q...\E` and `[[:alpha:]]`, and says to write patterns in ECMA-262's dialect, as JSON Schema does.
 - A struct of an object without other properties (`additionalProperties: false`, or a `const` object) fails to decode an object with a key none of its fields has, instead of dropping the key. So in a union, a value goes on to the variant that holds it, where the first variant holding such a struct took every object: of `"enum": [[{}], [{"B": "b"}]]`, `[{"B": "b"}]` came back as `[{}]`. An operation's input and its locations still take keys they don't declare, such as other headers.
+- A property only some members of a union declare, merged into one struct, also takes the values the other members allow as any other key: of `{ "dependentSchemas": { "card": { "properties": { "cvv": { "type": "number" } } } } }`, `{"cvv": "x"}` decodes, as without `card`, `cvv` may be anything. A part of an intersection without other properties (`additionalProperties: false`) closes the struct, though another part allows other keys, so the struct of a closed object with dependents stays closed. `unevaluatedProperties: false` types no other key, but doesn't close the parts beside it, whose keys it allows.
 
 ## 0.3.0
 

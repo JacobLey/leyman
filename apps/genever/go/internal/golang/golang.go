@@ -544,21 +544,45 @@ func (s *shaper) add(property model.Property, optional bool) {
 }
 
 // visitReference visits a named type, unless already within it.
-func (s *shaper) visitReference(name string, optional bool) {
-	if !s.g.resolving[name] {
-		s.g.resolving[name] = true
-		s.visit(s.g.named[name], optional)
-		delete(s.g.resolving, name)
+func (s *shaper) visitReference(name string, optional bool) bool {
+	if s.g.resolving[name] {
+		return false
 	}
+
+	s.g.resolving[name] = true
+	defer delete(s.g.resolving, name)
+
+	return s.visit(s.g.named[name], optional)
+}
+
+// visitIntersection adds the properties of the members of an intersection. When one is closed, so is the intersection,
+// as a key that member doesn't declare is in no value of it: it keeps no index signature, though another member's
+// would allow more keys.
+func (s *shaper) visitIntersection(members []*model.Type, optional bool) bool {
+	start := len(s.index)
+	closed := false
+
+	for _, member := range members {
+		closed = s.visit(member, optional) || closed
+	}
+
+	if closed {
+		s.index = s.index[:start]
+	}
+
+	return closed
 }
 
 // visitUnion adds the properties of the members of a union: a property's type is its types in each member together,
-// and it is optional unless every member requires it.
-func (s *shaper) visitUnion(members []*model.Type, optional bool) {
+// and it is optional unless every member requires it. A member without the property allows it as any other key, by
+// its index signatures. The union is closed when every member is.
+func (s *shaper) visitUnion(members []*model.Type, optional bool) bool {
 	shapes := make([]*shaper, len(members))
+	closed := true
+
 	for i, member := range members {
 		shapes[i] = &shaper{g: s.g, properties: nil, index: nil, positions: map[string]int{}}
-		shapes[i].visit(member, false)
+		closed = shapes[i].visit(member, false) && closed
 		s.index = append(s.index, shapes[i].index...)
 	}
 
@@ -576,6 +600,8 @@ func (s *shaper) visitUnion(members []*model.Type, optional bool) {
 				if !ok {
 					required = false
 
+					typesOf = append(typesOf, s.g.indexValue(other.index))
+
 					continue
 				}
 
@@ -587,10 +613,14 @@ func (s *shaper) visitUnion(members []*model.Type, optional bool) {
 			s.add(property, !required)
 		}
 	}
+
+	return closed
 }
 
-// visit adds the properties of a part, all optional if the part may be absent.
-func (s *shaper) visit(part *model.Type, optional bool) {
+// visit adds the properties of a part, all optional if the part may be absent, and reports whether the part is closed:
+// an object with no index signatures, which allows no key it doesn't declare. A type within itself isn't, as what it
+// allows is already being added.
+func (s *shaper) visit(part *model.Type, optional bool) bool {
 	switch part.Kind {
 	case model.KindObject:
 		for _, property := range part.Properties {
@@ -598,19 +628,21 @@ func (s *shaper) visit(part *model.Type, optional bool) {
 		}
 
 		s.index = append(s.index, part.Index...)
+
+		return len(part.Index) == 0
 	case model.KindReference:
-		s.visitReference(part.Name, optional)
+		return s.visitReference(part.Name, optional)
 	case model.KindIntersection:
-		for _, member := range part.Members {
-			s.visit(member, optional)
-		}
+		return s.visitIntersection(part.Members, optional)
 	case model.KindUnion:
-		s.visitUnion(part.Members, optional)
+		return s.visitUnion(part.Members, optional)
 	case model.KindKeyword:
 		// Any object
 		s.index = append(s.index, model.Index{Key: model.StringType, Value: model.UnknownType})
 	case model.KindTuple, model.KindArray, model.KindLiteral, model.KindTemplate:
 	}
+
+	return false
 }
 
 // indexValue is the type of the values of keys no property declares: of every index signature.

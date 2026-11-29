@@ -97,6 +97,20 @@ func TestIntersectionMergesObjects(t *testing.T) {
 	}
 }
 
+// A key a closed object doesn't declare is in no value of it, whatever the other objects allow.
+func TestIntersectionMergesClosedObjects(t *testing.T) {
+	t.Parallel()
+
+	closed := model.Object([]model.Property{prop("a", model.StringType, true)}, nil)
+	open := model.Object([]model.Property{prop("b", model.NumberType, true)}, []model.Index{
+		{Key: model.StringType, Value: model.UnknownType},
+	})
+
+	expectSame(t, model.Intersection(closed, open), model.Object([]model.Property{
+		prop("a", model.StringType, true), prop("b", model.NumberType, true),
+	}, nil))
+}
+
 func TestIntersectionMergesArrays(t *testing.T) {
 	t.Parallel()
 

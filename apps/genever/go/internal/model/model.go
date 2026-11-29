@@ -474,8 +474,6 @@ func combine(kind Kind, members []*Type, empty *Type) *Type {
 	}
 }
 
-// Merge object types of an intersection into one object type. A key in both is required if required in either, and
-// its type is the intersection of both.
 // appendIndex adds the index signatures not already in index.
 func appendIndex(index, signatures []Index) []Index {
 	for _, signature := range signatures {
@@ -489,10 +487,14 @@ func appendIndex(index, signatures []Index) []Index {
 	return index
 }
 
+// mergeObjects merges the object types of an intersection into one object type. A key in both is required if required
+// in either, and its type is the intersection of both. When one is closed, with no index signatures, so is the merged
+// type, as a key it doesn't declare is in no value of it.
 func mergeObjects(objects []*Type) *Type {
 	var (
-		names []string
-		index []Index
+		names  []string
+		index  []Index
+		closed bool
 	)
 
 	properties := map[string]Property{}
@@ -527,11 +529,16 @@ func mergeObjects(objects []*Type) *Type {
 		}
 
 		index = appendIndex(index, object.Index)
+		closed = closed || len(object.Index) == 0
 	}
 
 	merged := make([]Property, len(names))
 	for i, name := range names {
 		merged[i] = properties[name]
+	}
+
+	if closed {
+		index = nil
 	}
 
 	return Object(merged, index)
