@@ -78,7 +78,7 @@ export const POST = async (request: Request): Promise<Response> =>
 
 Requests without an `Idempotency-Key` header go straight to the handler. If you'd rather reject them, pass `required: true` and they get a `400`.
 
-The notifier is optional. Without it, a retry waiting on a running request checks the store every so often; with it, the retry is woken as soon as the first request finishes, even when that happened on another instance.
+The notifier is optional. Without it, a retry waiting on a running request polls the store, 50 ms after its first try and then twice as long each time, up to a second apart (not configurable: it is only the fallback for a lost notification). With it, the retry is woken as soon as the first request finishes, even when that happened on another instance.
 
 ## Usage
 
@@ -132,6 +132,7 @@ app.post(
 ```ts
 import { computeFingerprint, parseIdempotencyKey } from 'idempotency-keys';
 
+// One value per Idempotency-Key header received: with node:http, req.headersDistinct['idempotency-key'] ?? []
 const key = parseIdempotencyKey(headerValues); // throws IdempotencyKeyHeaderError: a 400
 if (key === null) {
     return createNote(); // no key: runs as it would without the library
@@ -141,12 +142,16 @@ const result = await keys.begin({ scope, operation: 'createNote', key, fingerpri
 
 switch (result.outcome) {
     case 'run': {
+        // A response is { status, headers: [name, value][], body: Uint8Array }, not a fetch Response
         const response = await createNote();
         await result.attempt.respond(response); // stored, released by the policy, or lost
         return response;
     }
-    case 'replay':
-        return result.response;
+    case 'replay': {
+        // The response as stored: a replay adds Idempotent-Replayed, as handle() does
+        const { status, headers, body } = result.response;
+        return { status, headers: [...headers, ['idempotent-replayed', 'true'] as const], body };
+    }
     case 'conflict':
         return conflict409();
     case 'mismatch':
@@ -202,7 +207,7 @@ The [test helpers](https://github.com/JacobLey/leyman/blob/main/tools/idempotenc
 | `problem`            | `(kind, request) => Response`           | `problemResponse`      | `handle()`'s answer to `'missing-key'`, `'invalid-key'`, `'conflict'` or `'mismatch'`.                                                                                                                                                                                                                           |
 | `onError`            | `(error, identity) => void`             | ignored                | Called with a failure that doesn't fail the request: announcing an ended request failed (other servers notice by polling), or in `handle()` the response couldn't be stored or released, by the store or as one a replay couldn't send (the caller still gets it, and the key is held until its lease runs out). |
 
-Durations are whole milliseconds. **Throws** `IdempotencyKeysOptionError` for a duration below 1 (`waitMs` below 0) or not whole, or a `leaseMs` not below `ttlMs`.
+Durations are whole milliseconds. **Throws** `IdempotencyKeysOptionError` for a duration below 1 (`waitMs` below 0) or not whole, a `leaseMs` not below `ttlMs`, or a `fingerprintHeaders` name that isn't well-formed Unicode.
 
 #### `.handle(request, options, run)`
 
@@ -220,7 +225,9 @@ Reads the request's `Idempotency-Key`, runs `run(request)` at most once per key,
 
 The request's body must be unread: `handle()` **rejects** with `IdempotencyKeysBodyUsedError` otherwise, since it couldn't fingerprint it. It reads the whole body, so put a body-size limit before it. It reads each response whole to store it, so a streamed response is buffered before it is sent.
 
-The fingerprint's target is the URL's path and query (`/notes?draft=1`, or `/notes` when the query is empty), without the origin or fragment. A named header's value must be Latin-1 (every character at most `U+00FF`), as HTTP allows: `handle()` and `computeFingerprint()` throw `IdempotencyKeysHeaderValueError` otherwise.
+The fingerprint's target is the URL's path and query (`/notes?draft=1`, or `/notes` when the query is empty), without the origin or fragment. A `GET` or `HEAD` request's body is never hashed, as `fetch` can't give one a body. A named header's value must be Latin-1 (every character at most `U+00FF`), as HTTP allows: `handle()` and `computeFingerprint()` throw `IdempotencyKeysHeaderValueError` otherwise.
+
+A named `host` is the request's `Host` header. For a request whose target is in absolute form (`POST http://host/notes`), HTTP has the server ignore the `Host` header received and take the target's authority instead ([RFC 9112, section 3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2)), so whatever builds the `Request` must put that authority, as received and without any userinfo, in its `Host` header, for the fingerprint to match a Go server's.
 
 #### `.begin(params)`
 
@@ -237,10 +244,10 @@ Claims a key. A completed request's response is replayed, and a running one is w
 
 - `{ outcome: 'run', attempt }`: the request holds the key. End it with `attempt.respond(response)`, which resolves to `'stored'` or `'released'` (by the policy), or `'lost'` (its lease ran out and another request took over, so nothing changed), and rejects with `IdempotencyKeysResponseError` for a response a replay couldn't send (a status that isn't a whole number from 200 to 599, or a body on a `204`, `205` or `304`; the store isn't touched and the attempt still holds the key, so respond again or release it); or with `attempt.release()`, which resolves to whether it released. While it runs, `attempt.renew()` renews its lease, and resolves to `false` once another request took over, the attempt ended or the key expired.
 - `{ outcome: 'replay', response }`: the stored `{ status, headers, body }`, `headers` as `[name, value]` pairs with repeated names kept, and `body` as bytes.
-
-A stored response keeps its headers except `Connection`, `Content-Length`, `Keep-Alive`, `Transfer-Encoding` and `Idempotent-Replayed`, which describe one transfer rather than the response; a replay adds `Idempotent-Replayed: true` once.
 - `{ outcome: 'conflict' }`: still running after `waitMs`.
 - `{ outcome: 'mismatch' }`: the key was used on a different request.
+
+A stored response keeps its headers except `Connection`, `Content-Length`, `Keep-Alive`, `Transfer-Encoding` and `Idempotent-Replayed`, which describe one transfer rather than the response. `begin()` returns a replay's response as stored, so send it with `Idempotent-Replayed: true` added, as `handle()` does.
 
 ### `PostgresStore`
 
@@ -315,7 +322,7 @@ From `idempotency-keys/valkey`, like `ValkeyNotifier`.
 | `connection` | `ValkeyConnection` | —                    | Required. Anything with `eval(script, numKeys, ...args)`.           |
 | `prefix`     | `string`           | `'idempotency_keys'` | Each key is a hash at `<prefix>:<identity>`, expiring with the key. |
 
-`eval` must reply with bytes, so a binary body comes back as it was stored. ioredis's own `eval` decodes replies as text, which the store rejects with `IdempotencyKeysReplyError` on the first replay; send `EVAL` through `callBuffer`:
+`eval` must reply with bytes, so a binary body comes back as it was stored. ioredis's own `eval` decodes replies as text, so passing an ioredis client itself is a type error, and an `eval` that replies with text fails the store's first claim with `IdempotencyKeysReplyError`; send `EVAL` through `callBuffer`:
 
 ```ts
 import { Redis } from 'ioredis'; // or Cluster, or iovalkey
@@ -350,25 +357,26 @@ Either notifier works with any store; DynamoDB has none of its own. A notifier o
 ### Hashes and keys
 
 - `parseIdempotencyKey(values)`: reads the key from the header's values (one per header, or already joined by `, `). A value in quotes is a Structured Field String; any other is the key as it is, and can't hold a comma, so a repeated header is always rejected. **Returns** the key, or `null` without a header. **Throws** `IdempotencyKeyHeaderError` for a repeated header, or a key that isn't 1 to 255 characters of `0x20` to `0x7E`.
-- `computeIdentity({ scope, operation?, key })` and `computeFingerprint({ method, target, headers, named, body })`: the spec's SHA-256 hashes, as 64 hex characters. `headers` takes `[name, value]` pairs or a `Headers`. The method is hashed as received, except that `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST` and `PUT` are upper-cased, as `fetch` does.
+- `computeIdentity({ scope, operation?, key })` and `computeFingerprint({ method, target, headers, named, body })`: the spec's SHA-256 hashes, as 64 hex characters. `headers` takes `[name, value]` pairs or a `Headers`. The method is hashed as received, except that `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST` and `PUT` are upper-cased, as `fetch` does, and a `GET` or `HEAD` request's body is never hashed. **Rejects** with `IdempotencyKeysOptionError` for a scope, operation, key, method, target or named header that isn't well-formed Unicode (a lone surrogate), rather than hash it as `U+FFFD`.
 - `defaultRespondPolicy` and `problemResponse(kind)`: the defaults of `respondPolicy` and `problem`, to build on.
 
 ### Errors
 
 Every error extends `IdempotencyKeysError`.
 
-| Error                                  | When                                                                                                                                                                  |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IdempotencyKeysOptionError`           | An option out of range; an empty or not well-formed (lone surrogate) scope, operation or key; or an empty or over 63-byte table or channel. Has `option` and `value`. |
-| `IdempotencyKeyHeaderError`            | `parseIdempotencyKey()` can't read the header. Has `values`.                                                                                                          |
-| `IdempotencyKeysHeaderValueError`      | A named header's value isn't Latin-1. Has `header` and `value`.                                                                                                       |
-| `IdempotencyKeysBodyUsedError`         | `handle()` got a request whose body was already read.                                                                                                                 |
-| `IdempotencyKeysReplyError`            | From `idempotency-keys/valkey`: a `ValkeyStore` connection replied with text (ioredis's own `eval`).                                                                  |
-| `IdempotencyKeysResponseError`         | `attempt.respond()` got a response a replay couldn't send: a status that isn't a whole number from 200 to 599, or a body on a `204`, `205` or `304`. Has `status`.    |
-| `IdempotencyKeysRenewUnsupportedError` | `attempt.renew()` on a store without the optional `renew`.                                                                                                            |
+| Error                                  | When                                                                                                                                                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `IdempotencyKeysOptionError`           | An option out of range; an empty or not well-formed (lone surrogate) scope, operation or key; a method, target or fingerprint header that isn't well-formed; or an empty or over 63-byte table or channel. Has `option` and `value`. |
+| `IdempotencyKeyHeaderError`            | `parseIdempotencyKey()` can't read the header. Has `values`.                                                                                                                                                                         |
+| `IdempotencyKeysHeaderValueError`      | A named header's value isn't Latin-1. Has `header` and `value`.                                                                                                                                                                      |
+| `IdempotencyKeysBodyUsedError`         | `handle()` got a request whose body was already read.                                                                                                                                                                                |
+| `IdempotencyKeysReplyError`            | From `idempotency-keys/valkey`: a `ValkeyStore` connection replied with text (ioredis's own `eval`).                                                                                                                                 |
+| `IdempotencyKeysResponseError`         | `attempt.respond()` got a response a replay couldn't send: a status that isn't a whole number from 200 to 599, or a body on a `204`, `205` or `304`. Has `status`.                                                                   |
+| `IdempotencyKeysRenewUnsupportedError` | `attempt.renew()` on a store without the optional `renew`.                                                                                                                                                                           |
 
 ## Limits
 
 - **Responses are read whole** to be stored, so `handle()` buffers a streamed response before sending it.
 - **Headers are stored in the order the response lists them.** For `handle()` that is the order of `fetch`'s `Headers`: sorted by name, repeated values joined, and repeated `Set-Cookie` kept.
+- **Node.js upper-cases `query`.** Its `fetch` (undici 8 and later) normalizes the `QUERY` method in any case, as the [Fetch Standard](https://fetch.spec.whatwg.org/#concept-method-normalize) only does for `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST` and `PUT`, so on Node.js `handle()` hashes a `query` request as `QUERY`, where a Go server (and the spec) hashes `query`. Clients send it upper-case, as with every standard method.
 - **A proxied response must match its body.** A response from an upstream `fetch` carries the upstream's `Content-Encoding` with a body `fetch` already decoded; strip that header in `run`, or a replay sends a decoded body labelled as encoded. `handle()` doesn't strip it for you, since a handler may really send an encoded body.

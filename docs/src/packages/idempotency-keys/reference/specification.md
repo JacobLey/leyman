@@ -27,7 +27,7 @@ There are two SHA-256 hashes, each written out as 64 lower-case hex characters:
 - The **identity** of `(scope, operation, key)` says which record a request claims.
 - The **fingerprint** of the method, the request target, the headers the server names and the body says whether a reused key is on the same request.
 
-Each is a sequence of length-prefixed fields, so no two inputs hash the same by running fields together, and an absent operation never equals an empty one. The target is the path and query as a WHATWG URL serializes them (as `fetch`'s `Request.url` holds them), so a Go server, which gets the raw target, hashes `/a/../notes` and `/notes` as one request, as a TypeScript server does.
+Each is a sequence of length-prefixed fields, so no two inputs hash the same by running fields together, and an absent operation never equals an empty one. The target is the path and query as a WHATWG URL serializes them (as `fetch`'s `Request.url` holds them), so a Go server, which gets the raw target, hashes `/a/../notes` and `/notes` as one request, as a TypeScript server does. A `GET` or `HEAD` request's body is never hashed, since `fetch` can't carry one; a named `host` on an absolute-form target is the target's authority, as HTTP has a server take it; and every string hashed as UTF-8 must be well-formed, so an implementation rejects a lone surrogate rather than hash it as `U+FFFD`.
 
 ## What is stored
 

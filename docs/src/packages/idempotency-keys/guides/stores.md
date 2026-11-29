@@ -79,7 +79,7 @@ Two things are different from the other stores:
 
 Valkey is the lax store, where a claim is a hash with a time to live. Use it for deduplicating notifications or non-financial creates, but not for payments, since a failover that loses writes, or a `FLUSHALL`, forgets keys, and a retry after that runs again.
 
-Its connection needs one method, `eval(script, numKeys, ...args)`, which must reply with bytes, so a binary body comes back as it was stored. ioredis's own `eval` decodes replies as text, which the store rejects with `IdempotencyKeysReplyError` on the first replay. Send `EVAL` through `callBuffer` instead:
+Its connection needs one method, `eval(script, numKeys, ...args)`, which must reply with bytes, so a binary body comes back as it was stored. ioredis's own `eval` decodes replies as text, so passing an ioredis client itself is a type error, and an `eval` that replies with text fails the store's first claim with `IdempotencyKeysReplyError`. Send `EVAL` through `callBuffer` instead:
 
 ```ts
 import { Redis } from 'ioredis'; // or Cluster, or iovalkey

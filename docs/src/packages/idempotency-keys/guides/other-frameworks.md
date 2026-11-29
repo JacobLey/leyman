@@ -62,9 +62,11 @@ export const handleCreateNote = async (
             await result.attempt.respond(response);
             return response;
         }
-        case 'replay':
-            // Send it with the header Idempotent-Replayed: true
-            return result.response;
+        case 'replay': {
+            // The response as stored: a replay adds Idempotent-Replayed, as handle() does
+            const { status, headers, body } = result.response;
+            return { status, headers: [...headers, ['idempotent-replayed', 'true'] as const], body };
+        }
         case 'conflict':
             return conflict409();
         case 'mismatch':
@@ -87,7 +89,7 @@ export const handleCreateNote = async (
 | `target`  | The path and query.                                                                                                                   |
 | `headers` | The request's headers, as `[name, value]` pairs in the order received, or a `Headers`.                                                |
 | `named`   | The names of the headers that are part of the fingerprint, in any case. `[]` for none.                                                |
-| `body`    | The raw body, as bytes, or a string as UTF-8. Empty for a request without one.                                                        |
+| `body`    | The raw body, as bytes, or a string as UTF-8. Empty for a request without one. Never hashed for a `GET` or `HEAD` request.            |
 
 To share keys with `handle()`, or with a Go server, the target must be hashed as a WHATWG URL serializes it, the way `Request.url` holds it. That makes `/a/../notes` the same as `/notes`, and `/café` the same as `/caf%C3%A9`. Build it from the raw target with `URL`, as `handle()` does:
 

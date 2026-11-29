@@ -113,20 +113,31 @@ suite('ValkeyStore', () => {
     );
 
     withContext.test(
-        'Rejects a body replied as text, rather than change it',
+        'Rejects an ioredis client itself, whose eval replies with text, as a type error',
+        ({ valkey, prefix }) => {
+            // @ts-expect-error -- Ioredis's own eval decodes every reply as UTF-8, so it must be wrapped
+            expect(new ValkeyStore({ connection: valkey, prefix })).to.be.an.instanceOf(
+                ValkeyStore
+            );
+        }
+    );
+
+    withContext.test(
+        'Rejects a client that replies with text on its first claim, before any response is stored',
         async ({ valkey, prefix, identity }) => {
-            // Ioredis's own eval decodes every reply as UTF-8
-            const store = new ValkeyStore({ connection: valkey, prefix });
-            await store.claim({
-                identity,
-                fingerprint,
-                token: '1'.repeat(32),
-                leaseMs: 60_000,
-                ttlMs: 86_400_000,
+            const store = new ValkeyStore({
+                // Ioredis's own eval decodes every reply as UTF-8
+                connection: { eval: async (...args) => valkey.eval(...args) },
+                prefix,
             });
-            await store.complete(identity, '1'.repeat(32), response);
             await expect(
-                store.claim({ identity, fingerprint, token: '2'.repeat(32), leaseMs: 1, ttlMs: 2 })
+                store.claim({
+                    identity,
+                    fingerprint,
+                    token: '1'.repeat(32),
+                    leaseMs: 60_000,
+                    ttlMs: 86_400_000,
+                })
             ).to.be.rejectedWith(IdempotencyKeysReplyError);
         }
     );
@@ -134,7 +145,9 @@ suite('ValkeyStore', () => {
     withContext.test(
         'Prefixes keys with idempotency_keys by default',
         async ({ valkey, identity }) => {
-            const store = new ValkeyStore({ connection: valkey });
+            const store = new ValkeyStore({
+                connection: { eval: async (...args) => valkey.callBuffer('EVAL', ...args) },
+            });
             // Shared with other tests' default prefix, so it expires soon rather than being deleted after
             await store.claim({
                 identity,

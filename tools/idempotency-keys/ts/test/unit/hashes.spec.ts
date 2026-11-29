@@ -4,6 +4,7 @@ import {
     computeFingerprint,
     computeIdentity,
     IdempotencyKeysHeaderValueError,
+    IdempotencyKeysOptionError,
 } from 'idempotency-keys';
 import { suite, test } from 'mocha-chain';
 import { vectors } from '#test/helpers/vectors.js';
@@ -21,6 +22,14 @@ suite('Hashes', () => {
         test('Resolves to hex', () => {
             expectTypeOf(computeIdentity).returns.toEqualTypeOf<Promise<string>>();
         });
+
+        for (const part of ['scope', 'operation', 'key'] as const) {
+            test(`Rejects a ${part} that isn't well-formed, rather than hash it as U+FFFD`, async () => {
+                await expect(
+                    computeIdentity({ scope: 's', operation: 'o', key: 'k', [part]: 'a\u{D800}' })
+                ).to.be.rejectedWith(IdempotencyKeysOptionError);
+            });
+        }
     });
 
     suite('computeFingerprint', () => {
@@ -47,6 +56,25 @@ suite('Hashes', () => {
                 await computeFingerprint({ ...input, named: ['accept', 'content-type'] })
             ).to.equal(fingerprint);
         });
+
+        for (const [part, value] of [
+            ['method', 'P\u{DC00}'],
+            ['target', '/\u{D800}'],
+            ['named', ['x-a', '\u{DBFF}']],
+        ] as const) {
+            test(`Rejects a ${part} that isn't well-formed, rather than hash it as U+FFFD`, async () => {
+                await expect(
+                    computeFingerprint({
+                        method: 'POST',
+                        target: '/notes',
+                        headers: [],
+                        named: [],
+                        body: '',
+                        [part]: value,
+                    })
+                ).to.be.rejectedWith(IdempotencyKeysOptionError);
+            });
+        }
 
         test('Rejects a named header value above U+00FF, which no request can hold', async () => {
             await expect(

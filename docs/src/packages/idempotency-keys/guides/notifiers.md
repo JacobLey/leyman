@@ -80,6 +80,6 @@ Both use the channel `idempotency_keys` unless given `channel`. Every server sha
 
 ## Without a notifier
 
-Leave `notifier` out, and waiting requests only poll. That is a fine choice when duplicates are rare, or when the server has no connection of its own to listen on. The [OpenAPI demo](/demos/openapi/) runs without one for that reason.
+Leave `notifier` out, and waiting requests only poll: 50 ms after their first try, then twice as long each time, up to a second apart. The interval isn't configurable, since with a notifier it only covers a lost message. That is a fine choice when duplicates are rare, or when the server has no connection of its own to listen on. The [OpenAPI demo](/demos/openapi/) runs without one for that reason.
 
 A failed announcement doesn't fail the request, whose key was already completed or released. It goes to `onError`, and other servers notice by polling.

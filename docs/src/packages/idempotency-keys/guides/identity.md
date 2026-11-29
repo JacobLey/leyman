@@ -47,7 +47,7 @@ A reused key must match the request that first used it. Otherwise the request ge
 - the method (`POST`, and so on);
 - the path and query of `request.url` (`/notes?draft=1`; `/notes?` is `/notes`), without the origin or fragment;
 - the headers named in `fingerprintHeaders`, in any case;
-- the body.
+- the body, except for a `GET` or `HEAD` request, which `fetch` can't give one.
 
 No header is in the fingerprint unless you name it. Name the ones that change what the handler does, such as `Content-Type` when the handler accepts several, or `Accept-Language` when the response depends on it:
 
@@ -62,6 +62,10 @@ const keys = new IdempotencyKeys({ store, fingerprintHeaders: ['content-type'] }
 ```
 
 A named header's value must be Latin-1 (every character at most `U+00FF`), as HTTP allows, and anything else throws `IdempotencyKeysHeaderValueError`.
+
+A named `host` is the request's `Host` header. For a request whose target is in absolute form (`POST http://host/notes`), HTTP has the server take the target's authority instead of the `Host` header received ([RFC 9112, section 3.2.2](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2)), so whatever builds the `Request` must put that authority there, as received and without any userinfo, for the fingerprint to match a Go server's.
+
+Node.js's `fetch` (undici 8 and later) upper-cases a `query` method, which the [Fetch Standard](https://fetch.spec.whatwg.org/#concept-method-normalize) doesn't, so on Node.js `handle()` hashes it as `QUERY`, where a Go server hashes `query`.
 
 A mismatch is answered at once, without waiting on the request that holds the key, and without disturbing it.
 

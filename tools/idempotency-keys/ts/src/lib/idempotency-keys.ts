@@ -11,7 +11,7 @@ import type { IdempotencyNotifier } from './listeners.js';
 import { Attempt } from './attempt.js';
 import { newToken } from './encoding.js';
 import { IdempotencyKeysBodyUsedError, IdempotencyKeysOptionError } from './errors.js';
-import { computeFingerprint, computeIdentity } from './hashes.js';
+import { computeFingerprint, computeIdentity, wellFormed } from './hashes.js';
 import { problemResponse, replayResponse, requestTarget, responseBody } from './http.js';
 import { readKeyValue } from './key.js';
 import { Wakeup } from './wakeup.js';
@@ -166,10 +166,7 @@ const checkPart = (option: string, value: string | undefined): void => {
     if (value === '') {
         throw new IdempotencyKeysOptionError(option, value, 'must not be empty');
     }
-    // A lone surrogate has no UTF-8 encoding, so it can't be hashed as the spec says
-    if (value?.isWellFormed() === false) {
-        throw new IdempotencyKeysOptionError(option, value, 'must be well-formed Unicode');
-    }
+    wellFormed(option, value);
 };
 
 /**
@@ -189,7 +186,8 @@ export class IdempotencyKeys {
 
     /**
      * @param options - Store, notifier and timings
-     * @throws {IdempotencyKeysOptionError} When a duration is invalid, or `leaseMs` isn't below `ttlMs`
+     * @throws {IdempotencyKeysOptionError} When a duration is invalid, `leaseMs` isn't below `ttlMs`, or a
+     * fingerprint header's name isn't well-formed Unicode
      */
     public constructor({
         store,
@@ -219,7 +217,9 @@ export class IdempotencyKeys {
             onError,
         };
         this.#onError = onError;
-        this.#fingerprintHeaders = fingerprintHeaders;
+        this.#fingerprintHeaders = fingerprintHeaders.map(name =>
+            wellFormed('fingerprintHeaders', name)
+        );
         this.#problem = problem;
     }
 

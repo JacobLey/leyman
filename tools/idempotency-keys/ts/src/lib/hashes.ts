@@ -1,5 +1,5 @@
 import { FieldEncoder } from './encoding.js';
-import { IdempotencyKeysHeaderValueError } from './errors.js';
+import { IdempotencyKeysHeaderValueError, IdempotencyKeysOptionError } from './errors.js';
 
 /**
  * What identifies a key: the caller, the operation, and the key it sent.
@@ -43,7 +43,8 @@ export interface FingerprintInput {
      */
     readonly named: readonly string[];
     /**
-     * Raw body: bytes, or a string as UTF-8. Empty for a request without one.
+     * Raw body: bytes, or a string as UTF-8. Empty for a request without one. Never hashed for a `GET` or `HEAD`
+     * request, which `fetch` can't give a body.
      */
     readonly body: string | Uint8Array;
 }
@@ -118,6 +119,27 @@ const byCodePoint = (a: string, b: string): number => {
 const maxLatin1 = 0xff;
 
 /**
+ * Checks that a string hashed as UTF-8 is well-formed Unicode: a lone surrogate has no UTF-8, and encoding it as
+ * `U+FFFD` would make it collide with a real `U+FFFD`.
+ *
+ * @param option - Name of the value, for the error
+ * @param value - Value to hash
+ * @returns The value
+ * @throws {IdempotencyKeysOptionError} When it holds a lone surrogate
+ */
+export const wellFormed = <T extends string | undefined>(option: string, value: T): T => {
+    if (value?.isWellFormed() === false) {
+        throw new IdempotencyKeysOptionError(option, value, 'must be well-formed Unicode');
+    }
+    return value;
+};
+
+/**
+ * The methods whose requests `fetch` can't give a body, so their body is never hashed.
+ */
+const bodilessMethods: ReadonlySet<string> = new Set(['GET', 'HEAD']);
+
+/**
  * Encodes a header value back to the bytes received: `fetch`'s `Headers` gives each byte as one character from
  * `U+0000` to `U+00FF`, so each character is one byte, never UTF-8.
  *
@@ -140,6 +162,7 @@ const latin1 = (name: string, value: string): Uint8Array =>
  *
  * @param input - Scope, operation and key
  * @returns SHA-256, as 64 lower-case hex characters
+ * @rejects {IdempotencyKeysOptionError} When the scope, operation or key isn't well-formed Unicode
  */
 export const computeIdentity = async ({
     scope,
@@ -148,9 +171,9 @@ export const computeIdentity = async ({
 }: IdentityInput): Promise<string> => {
     const encoder = new FieldEncoder();
     return encoder
-        .field(scope)
-        .field(operation ?? null)
-        .field(key)
+        .field(wellFormed('scope', scope))
+        .field(wellFormed('operation', operation) ?? null)
+        .field(wellFormed('key', key))
         .sha256();
 };
 
@@ -159,7 +182,8 @@ export const computeIdentity = async ({
  *
  * @param input - Method, target, headers and body
  * @returns SHA-256, as 64 lower-case hex characters
- * @throws {IdempotencyKeysHeaderValueError} When a named header's value holds a character above `U+00FF`
+ * @rejects {IdempotencyKeysHeaderValueError} When a named header's value holds a character above `U+00FF`
+ * @rejects {IdempotencyKeysOptionError} When the method, target or a named header's name isn't well-formed Unicode
  */
 export const computeFingerprint = async ({
     method,
@@ -169,17 +193,20 @@ export const computeFingerprint = async ({
     body,
 }: FingerprintInput): Promise<string> => {
     // In byte order of their UTF-8, never by locale
-    const names = [...new Set(named.map(name => asciiLower(name)))].toSorted(byCodePoint);
+    const names = [...new Set(named.map(name => asciiLower(wellFormed('named', name))))].toSorted(
+        byCodePoint
+    );
     const values = new Map<string, string[]>(names.map(name => [name, []]));
     for (const [name, value] of headers) {
         values.get(asciiLower(name))?.push(value);
     }
 
+    const normalized = normalizeMethod(wellFormed('method', method));
     const encoder = new FieldEncoder();
-    encoder.field(normalizeMethod(method)).field(target).uint32(names.length);
+    encoder.field(normalized).field(wellFormed('target', target)).uint32(names.length);
     for (const name of names) {
         const list = values.get(name)!;
         encoder.field(name).field(list.length === 0 ? null : latin1(name, list.join(', ')));
     }
-    return encoder.field(body).sha256();
+    return encoder.field(bodilessMethods.has(normalized) ? '' : body).sha256();
 };

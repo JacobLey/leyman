@@ -50,6 +50,12 @@ suite('Options', () => {
         );
     });
 
+    test("Rejects a fingerprint header name that isn't well-formed Unicode", () => {
+        expect(
+            () => new IdempotencyKeys({ store, fingerprintHeaders: ['x-a', 'x-\u{D800}'] })
+        ).to.throw(IdempotencyKeysOptionError);
+    });
+
     test('Accepts a waitMs of 0', () => {
         expect(new IdempotencyKeys({ store, waitMs: 0 })).to.be.instanceOf(IdempotencyKeys);
     });

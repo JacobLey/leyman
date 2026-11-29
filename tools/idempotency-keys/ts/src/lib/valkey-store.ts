@@ -13,7 +13,7 @@ import { claimScript, completeScript, releaseScript, renewScript } from './scrip
 /**
  * The one command needed from a Valkey (or Redis) client: `EVAL`, replying with bytes, so a binary body comes back as
  * it was stored. With ioredis, `{ eval: async (...args) => redis.callBuffer('EVAL', ...args) }`; its own `eval`
- * decodes replies as text, which the store rejects with `IdempotencyKeysReplyError`.
+ * decodes replies as text, which the store rejects with `IdempotencyKeysReplyError` on its first claim.
  */
 export interface ValkeyConnection {
     eval: (
@@ -21,6 +21,11 @@ export interface ValkeyConnection {
         numKeys: number,
         ...args: (number | string | Buffer)[]
     ) => Promise<unknown>;
+    /**
+     * Never set: an ioredis (or iovalkey) client has `callBuffer`, and its own `eval` replies with text, so passing the
+     * client itself is a type error rather than a store that fails at runtime. Wrap its `callBuffer` instead.
+     */
+    readonly callBuffer?: never;
 }
 
 export interface ValkeyStoreOptions {
@@ -38,12 +43,12 @@ const decoder = new TextDecoder();
 
 type Reply = string | Uint8Array;
 
-const text = (reply: Reply): string => (typeof reply === 'string' ? reply : decoder.decode(reply));
-
 /**
- * Reads the body, which must come back as bytes: a client that decodes replies as text changes a binary body.
+ * Reads a reply, which must come back as bytes: a client that decodes replies as text changes a binary body. Every
+ * reply is checked, not only a body, so such a client fails on its first claim, rather than on the first replay after
+ * its responses were stored.
  *
- * @param reply - The body reply
+ * @param reply - A reply
  * @returns Its bytes
  * @throws {IdempotencyKeysReplyError} When the client decoded it as text
  */
@@ -53,6 +58,8 @@ const bytes = (reply: Reply): Uint8Array => {
     }
     return reply;
 };
+
+const text = (reply: Reply): string => decoder.decode(bytes(reply));
 
 /**
  * The lax store: a claim is a key with a time to live, so a failover that loses writes, or a flush, forgets keys,

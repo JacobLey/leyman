@@ -20,7 +20,7 @@ The protocol, `handle()`, the hashes, the errors and the interfaces are exported
 | `problem`            | `(kind: ProblemKind, request: Request) => Response \| Promise<Response>` | [`problemResponse`](#problemresponse-kind)      | `handle()`'s answer to `'missing-key'`, `'invalid-key'`, `'conflict'` or `'mismatch'`.                                                                                                                                                                                                                           |
 | `onError`            | `(error: unknown, identity: string) => void`                             | ignored                                         | Called with a failure that doesn't fail the request: announcing an ended request failed (other servers notice by polling), or in `handle()` the response couldn't be stored or released, by the store or as one a replay couldn't send (the caller still gets it, and the key is held until its lease runs out). |
 
-Durations are whole milliseconds. **Throws** `IdempotencyKeysOptionError` for a duration below 1 (`waitMs` below 0) or not whole, or a `leaseMs` not below `ttlMs`.
+Durations are whole milliseconds. **Throws** `IdempotencyKeysOptionError` for a duration below 1 (`waitMs` below 0) or not whole, a `leaseMs` not below `ttlMs`, or a `fingerprintHeaders` name that isn't well-formed Unicode.
 
 While a request waits, it claims the key again 50 ms after its first try, then twice as long each time, up to a second between tries, and at once when the notifier announces the key.
 
@@ -64,12 +64,12 @@ Claims a key, for a framework without `fetch`'s `Request`. A completed request's
 
 **Returns** `Promise<BeginResult>`, one of:
 
-| `outcome`    | With       | Means                                                                             |
-| ------------ | ---------- | --------------------------------------------------------------------------------- |
-| `'run'`      | `attempt`  | The request holds the key. Run it, and end the [attempt](#idempotencyattempt).    |
-| `'replay'`   | `response` | A request with the key completed: the stored [`StoredResponse`](#storedresponse). |
-| `'conflict'` |            | A request with the key is still running after `waitMs`: answer `409`.             |
-| `'mismatch'` |            | The key was used on a different request: answer `422`.                            |
+| `outcome`    | With       | Means                                                                                                                             |
+| ------------ | ---------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `'run'`      | `attempt`  | The request holds the key. Run it, and end the [attempt](#idempotencyattempt).                                                    |
+| `'replay'`   | `response` | A request with the key completed: the stored [`StoredResponse`](#storedresponse), to send with `Idempotent-Replayed: true` added. |
+| `'conflict'` |            | A request with the key is still running after `waitMs`: answer `409`.                                                             |
+| `'mismatch'` |            | The key was used on a different request: answer `422`.                                                                            |
 
 **Rejects** with `IdempotencyKeysOptionError` when `scope`, `operation` or `key` is empty or not well-formed Unicode (a lone surrogate), and with the store's error.
 
@@ -191,7 +191,7 @@ The `UpdateTimeToLive` input that turns on Time to Live for the `ttl` attribute,
 | `connection` | `ValkeyConnection` | —                    | Required. Anything with `eval(script, numKeys, ...args)` replying with bytes. With ioredis, `{ eval: async (...args) => redis.callBuffer('EVAL', ...args) }`. Never closed by the store. |
 | `prefix`     | `string`           | `'idempotency_keys'` | Each key is a hash at `<prefix>:<identity>`, expiring with the key.                                                                                                                      |
 
-A connection replying with text, such as ioredis's own `eval`, makes a replay reject with `IdempotencyKeysReplyError`.
+An ioredis client itself, whose own `eval` replies with text, is a type error. Any connection replying with text makes the store's first claim reject with `IdempotencyKeysReplyError`.
 
 ### `ValkeyNotifier.listen(options)`
 
@@ -213,7 +213,7 @@ Reads the key from the header's values: one per header, or already joined by `, 
 
 ### `computeIdentity(input)`
 
-The identity hash: SHA-256 of `scope`, `operation` (optional) and `key`. **Returns** `Promise<string>`, 64 hex characters.
+The identity hash: SHA-256 of `scope`, `operation` (optional) and `key`. **Returns** `Promise<string>`, 64 hex characters. **Rejects** with `IdempotencyKeysOptionError` for a part that isn't well-formed Unicode (a lone surrogate), rather than hash it as `U+FFFD`.
 
 ### `computeFingerprint(input)`
 
@@ -225,9 +225,9 @@ The fingerprint hash. **Returns** `Promise<string>`, 64 hex characters.
 | `target`  | `string`                              | The path and query, as a WHATWG URL serializes them (as `Request.url` holds them).                                                               |
 | `headers` | `Iterable<readonly [string, string]>` | The request's headers as `[name, value]` pairs in the order received, or a `Headers`. Values hold one character per byte (`U+0000` to `U+00FF`). |
 | `named`   | `readonly string[]`                   | The names of the headers in the fingerprint, in any case and order.                                                                              |
-| `body`    | `string \| Uint8Array`                | The raw body: bytes, or a string as UTF-8. Empty for a request without one.                                                                      |
+| `body`    | `string \| Uint8Array`                | The raw body: bytes, or a string as UTF-8. Empty for a request without one. Never hashed for a `GET` or `HEAD` request.                          |
 
-**Throws** `IdempotencyKeysHeaderValueError` for a named header whose value has a character above `U+00FF`.
+**Rejects** with `IdempotencyKeysHeaderValueError` for a named header whose value has a character above `U+00FF`, and with `IdempotencyKeysOptionError` for a method, target or name that isn't well-formed Unicode.
 
 ### `SPEC_VERSION`
 
@@ -237,15 +237,15 @@ The version of the [specification](/packages/idempotency-keys/reference/specific
 
 Every error extends `IdempotencyKeysError`.
 
-| Error                                  | When                                                                                                                                                                  |
-| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IdempotencyKeysOptionError`           | An option out of range; an empty or not well-formed (lone surrogate) scope, operation or key; or an empty or over 63-byte table or channel. Has `option` and `value`. |
-| `IdempotencyKeyHeaderError`            | `parseIdempotencyKey()` can't read the header. Has `values`.                                                                                                          |
-| `IdempotencyKeysHeaderValueError`      | A named header's value isn't Latin-1. Has `header` and `value`.                                                                                                       |
-| `IdempotencyKeysBodyUsedError`         | `handle()` got a request whose body was already read.                                                                                                                 |
-| `IdempotencyKeysReplyError`            | From `idempotency-keys/valkey`: a `ValkeyStore` connection replied with text (ioredis's own `eval`).                                                                  |
-| `IdempotencyKeysResponseError`         | `attempt.respond()` got a response a replay couldn't send: a status that isn't a whole number from 200 to 599, or a body on a `204`, `205` or `304`. Has `status`.    |
-| `IdempotencyKeysRenewUnsupportedError` | `attempt.renew()` on a store without the optional `renew`.                                                                                                            |
+| Error                                  | When                                                                                                                                                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `IdempotencyKeysOptionError`           | An option out of range; an empty or not well-formed (lone surrogate) scope, operation or key; a method, target or fingerprint header that isn't well-formed; or an empty or over 63-byte table or channel. Has `option` and `value`. |
+| `IdempotencyKeyHeaderError`            | `parseIdempotencyKey()` can't read the header. Has `values`.                                                                                                                                                                         |
+| `IdempotencyKeysHeaderValueError`      | A named header's value isn't Latin-1. Has `header` and `value`.                                                                                                                                                                      |
+| `IdempotencyKeysBodyUsedError`         | `handle()` got a request whose body was already read.                                                                                                                                                                                |
+| `IdempotencyKeysReplyError`            | From `idempotency-keys/valkey`: a `ValkeyStore` connection replied with text, on its first claim.                                                                                                                                    |
+| `IdempotencyKeysResponseError`         | `attempt.respond()` got a response a replay couldn't send: a status that isn't a whole number from 200 to 599, or a body on a `204`, `205` or `304`. Has `status`.                                                                   |
+| `IdempotencyKeysRenewUnsupportedError` | `attempt.renew()` on a store without the optional `renew`.                                                                                                                                                                           |
 
 ## Types
 

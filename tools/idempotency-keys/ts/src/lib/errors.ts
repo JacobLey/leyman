@@ -18,8 +18,8 @@ export class IdempotencyKeyHeaderError extends IdempotencyKeysError {
 
 /**
  * An option out of range: a duration that isn't a whole number of milliseconds above 0 (`waitMs` may be 0), a
- * `leaseMs` not below `ttlMs`, an empty name or one Postgres can't hold, or a scope, operation or key that is empty or
- * not well-formed Unicode.
+ * `leaseMs` not below `ttlMs`, an empty name or one Postgres can't hold, a scope, operation or key that is empty or
+ * not well-formed Unicode, or a method, target or fingerprint header name that isn't well-formed Unicode.
  */
 export class IdempotencyKeysOptionError extends IdempotencyKeysError {
     public readonly option: string;
@@ -58,8 +58,8 @@ export class IdempotencyKeysBodyUsedError extends IdempotencyKeysError {
 }
 
 /**
- * The Valkey client gave a stored body back as text, not bytes, which would change a binary body. Give the store an
- * `eval` whose replies are bytes, e.g. ioredis's `callBuffer('EVAL', ...)`.
+ * The Valkey client replied with text, not bytes, which would change a binary body: thrown by the first claim on such
+ * a client. Give the store an `eval` whose replies are bytes, e.g. ioredis's `callBuffer('EVAL', ...)`.
  */
 export class IdempotencyKeysReplyError extends IdempotencyKeysError {
     public constructor() {
