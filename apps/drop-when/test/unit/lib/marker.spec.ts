@@ -47,6 +47,75 @@ suite('parseMarkers', () => {
             expect(markers[0]?.condition).to.include({ url: 'https://github.com/o/r/pull/3' });
         });
 
+        suite('tagged', () => {
+            const url = 'https://github.com/o/r/pull/3';
+
+            test('Reads the prefix before the *', () => {
+                const { markers } = parseMarkers('a.ts', `// ${token} released ${url} tagged v*`);
+                expect(markers[0]?.condition).to.deep.equal({
+                    url,
+                    kind: 'released',
+                    owner: 'o',
+                    repo: 'r',
+                    type: 'pull',
+                    number: 3,
+                    tagPrefix: 'v',
+                });
+            });
+
+            test('Reads a prefix with slashes and @', () => {
+                const { markers } = parseMarkers(
+                    'a.ts',
+                    `// ${token} released ${url} tagged @tanstack/query-core@*`
+                );
+                expect(markers[0]?.condition).to.include({ tagPrefix: '@tanstack/query-core@' });
+            });
+
+            test('Reads an empty prefix', () => {
+                const { markers } = parseMarkers('a.ts', `// ${token} released ${url} tagged *`);
+                expect(markers[0]?.condition).to.include({ tagPrefix: '' });
+            });
+
+            test('Ignores what follows the pattern', () => {
+                const { markers } = parseMarkers(
+                    'a.md',
+                    `<!-- ${token} released ${url} tagged jest/v* -->`
+                );
+                expect(markers[0]?.condition).to.include({ tagPrefix: 'jest/v' });
+            });
+
+            test('Ignores any other word after the URL', () => {
+                const { markers } = parseMarkers(
+                    'a.ts',
+                    `// ${token} released ${url} tags v* (see the changelog)`
+                );
+                expect(markers[0]?.condition).not.to.have.property('tagPrefix');
+            });
+
+            test('Rejects a missing pattern', () => {
+                expect(
+                    parseMarkers('a.ts', `// ${token} released ${url} tagged`).malformed
+                ).to.deep.equal([
+                    {
+                        path: 'a.ts',
+                        line: 1,
+                        problem:
+                            '"tagged" needs a tag pattern ending in its only "*", like "v*" or "jest/v*", got ""',
+                    },
+                ]);
+            });
+
+            for (const pattern of ['v', 'v*.x', '*v*', 'v**']) {
+                test(`Rejects ${pattern}`, () => {
+                    const { malformed } = parseMarkers(
+                        'a.ts',
+                        `// ${token} released ${url} tagged ${pattern}`
+                    );
+                    expect(malformed[0]?.problem).to.contain(`got "${pattern}"`);
+                });
+            }
+        });
+
         test('Rejects a URL that is not an issue or pull request', () => {
             const { malformed } = parseMarkers(
                 'a.ts',

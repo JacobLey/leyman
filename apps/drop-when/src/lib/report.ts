@@ -65,6 +65,7 @@ const sections: readonly { readonly section: Section; readonly heading: string }
 
 const sectionOf: Readonly<Record<Outcome['status'], Section>> = {
     due: 'due',
+    ambiguousTags: 'decide',
     closedNoCommit: 'decide',
     closedNotPlanned: 'decide',
     closedUnmerged: 'decide',
@@ -100,8 +101,15 @@ const describers: {
     },
     unreleased: ({ sha }) => `fixed by ${shortSha(sha)}, in no release yet`,
     open: () => null,
-    noReleases: ({ sha }) =>
-        `fixed by ${shortSha(sha)}, but the repository has no GitHub Releases to tell when it ships`,
+    noReleases: ({ sha, tagPrefix }) => {
+        const releases =
+            tagPrefix === undefined ? 'GitHub Releases' : `GitHub Release tagged \`${tagPrefix}*\``;
+        return `fixed by ${shortSha(sha)}, but the repository has no ${releases} to tell when it ships`;
+    },
+    ambiguousTags: ({ sha, examples }) => {
+        const tags = examples.map(tag => `\`${tag}\``).join(', ');
+        return `fixed by ${shortSha(sha)}, but releases aren't all tagged \`<version>\` or \`v<version>\` (${tags}): name the tags to follow with \`tagged <prefix>*\``;
+    },
     closedUnmerged: () => 'closed without merging',
     closedNotPlanned: () => 'closed as not planned',
     closedNoCommit: () =>

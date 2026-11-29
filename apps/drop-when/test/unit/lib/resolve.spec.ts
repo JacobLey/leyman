@@ -23,13 +23,14 @@ const timing = {
     now: Temporal.Instant.from('2026-11-18T12:00:00Z'),
 };
 
-const released = (type: 'issues' | 'pull', number: number): Condition => ({
+const released = (type: 'issues' | 'pull', number: number, tagPrefix?: string): Condition => ({
     kind: 'released',
     url: `https://github.com/owner/repo/${type}/${number}`,
     owner: 'owner',
     repo: 'repo',
     type,
     number,
+    ...(tagPrefix !== undefined && { tagPrefix }),
 });
 
 const resolve = async (
@@ -129,16 +130,14 @@ suite('resolveMarker', () => {
                 [`${repo}/releases?per_page=100`]: ok([
                     releaseResponse({ tag: 'v2.0.0', publishedAt: '2026-11-04T00:00:00Z' }),
                     releaseResponse({ tag: 'v1.2.0', publishedAt: '2026-11-03T00:00:00Z' }),
-                    releaseResponse({ tag: 'other/v1.0.0', publishedAt: '2026-11-03T00:00:00Z' }),
+                    releaseResponse({ tag: '1.1.2', publishedAt: '2026-11-03T00:00:00Z' }),
                     releaseResponse({ tag: 'v1.1.1', publishedAt: '2026-11-02T00:00:00Z' }),
                     // Before the merge, so never compared: the fake answers 404 for it
                     releaseResponse({ tag: 'v1.0.0', publishedAt: '2026-10-01T00:00:00Z' }),
                 ]),
                 // A backport branch, without the fix
                 [`${repo}/compare/v1.1.1...${sha}?per_page=1`]: ok(compareResponse('diverged')),
-                [`${repo}/compare/other%2Fv1.0.0...${sha}?per_page=1`]: ok(
-                    compareResponse('ahead')
-                ),
+                [`${repo}/compare/1.1.2...${sha}?per_page=1`]: ok(compareResponse('ahead')),
                 [`${repo}/compare/v1.2.0...${sha}?per_page=1`]: ok(compareResponse('behind')),
             });
             expect(outcome).to.have.nested.property('release.tag', 'v1.2.0');
@@ -158,6 +157,109 @@ suite('resolveMarker', () => {
                     ]),
                 })
             ).to.deep.equal({ status: 'noReleases', sha });
+        });
+
+        suite('Tags', () => {
+            test('Leaves it to decide by hand when releases are not all plain', async () => {
+                expect(
+                    await resolve(released('pull', 7), {
+                        ...mergedPull,
+                        [`${repo}/releases?per_page=100`]: ok([
+                            releaseResponse({ tag: 'v2.0.0', publishedAt: '2026-11-06T00:00:00Z' }),
+                            releaseResponse({
+                                tag: 'vitest/v1.0.0',
+                                publishedAt: '2026-11-05T00:00:00Z',
+                            }),
+                            releaseResponse({
+                                tag: 'jest/v3.0.0',
+                                publishedAt: '2026-11-04T00:00:00Z',
+                            }),
+                            releaseResponse({
+                                tag: '@a/b@1.0.0',
+                                publishedAt: '2026-11-03T00:00:00Z',
+                            }),
+                            releaseResponse({
+                                tag: 'jest/v2.0.0',
+                                publishedAt: '2026-11-02T00:00:00Z',
+                            }),
+                            releaseResponse({
+                                tag: 'a-rc',
+                                publishedAt: '2026-11-02T00:00:00Z',
+                                prerelease: true,
+                            }),
+                            releaseResponse({ tag: '1.0.0', publishedAt: '2026-10-01T00:00:00Z' }),
+                        ]),
+                    })
+                ).to.deep.equal({
+                    sha,
+                    status: 'ambiguousTags',
+                    examples: ['@a/b@1.0.0', 'jest/v2.0.0', 'jest/v3.0.0'],
+                });
+            });
+
+            test('Counts only releases tagged with the prefix', async () => {
+                expect(
+                    await resolve(released('pull', 7, 'v'), {
+                        ...mergedPull,
+                        [`${repo}/releases?per_page=100`]: ok([
+                            releaseResponse({ tag: 'v1.1.0', publishedAt: '2026-11-05T00:00:00Z' }),
+                            // Never compared: the fake answers 404 for it
+                            releaseResponse({
+                                tag: 'vitest/v0.6.0',
+                                publishedAt: '2026-11-03T00:00:00Z',
+                            }),
+                        ]),
+                        [`${repo}/compare/v1.1.0...${sha}?per_page=1`]: ok(
+                            compareResponse('behind')
+                        ),
+                    })
+                ).to.have.nested.property('release.tag', 'v1.1.0');
+            });
+
+            test('Matches an empty prefix to a tag starting with a digit', async () => {
+                expect(
+                    await resolve(released('pull', 7, ''), {
+                        ...mergedPull,
+                        [`${repo}/releases?per_page=100`]: ok([
+                            releaseResponse({ tag: '1.1.0', publishedAt: '2026-11-05T00:00:00Z' }),
+                            releaseResponse({ tag: 'v1.0.1', publishedAt: '2026-11-03T00:00:00Z' }),
+                        ]),
+                        [`${repo}/compare/1.1.0...${sha}?per_page=1`]: ok(
+                            compareResponse('behind')
+                        ),
+                    })
+                ).to.have.nested.property('release.tag', '1.1.0');
+            });
+
+            test('Has no releases when none is tagged with the prefix, after reading every page', async () => {
+                const page2 = `${api}/repositories/9/releases?per_page=100&page=2`;
+                const fake = fakeGitHub({
+                    ...mergedPull,
+                    [`${repo}/releases?per_page=100`]: ok(
+                        [
+                            releaseResponse({
+                                tag: 'jest/v3.0.0',
+                                publishedAt: '2026-11-05T00:00:00Z',
+                            }),
+                        ],
+                        `<${page2}>; rel="next"`
+                    ),
+                    [page2]: ok([
+                        releaseResponse({
+                            tag: 'jest/v2.0.0',
+                            publishedAt: '2026-10-01T00:00:00Z',
+                        }),
+                    ]),
+                });
+
+                const { outcome } = await resolveMarker(
+                    new GitHub({ fetch: fake.fetch }),
+                    { path: 'a.ts', line: 1, condition: released('pull', 7, 'v') },
+                    timing
+                );
+                expect(outcome).to.deep.equal({ sha, status: 'noReleases', tagPrefix: 'v' });
+                expect(fake.requests.map(({ url }) => url)).to.include(page2);
+            });
         });
 
         suite('Pages of releases', () => {
@@ -187,6 +289,41 @@ suite('resolveMarker', () => {
                 );
                 expect(outcome).to.have.property('status', 'due');
                 expect(fake.requests.map(({ url }) => url)).not.to.include(page2);
+            });
+
+            test('Reads on past releases from before the fix without the prefix', async () => {
+                const page3 = `${api}/repositories/9/releases?per_page=100&page=3`;
+                const fake = fakeGitHub({
+                    ...mergedPull,
+                    [`${repo}/releases?per_page=100`]: ok(
+                        [
+                            releaseResponse({ tag: 'v1.1.0', publishedAt: '2026-11-05T00:00:00Z' }),
+                            releaseResponse({
+                                tag: 'jest/v1.0.0',
+                                publishedAt: '2026-10-02T00:00:00Z',
+                            }),
+                        ],
+                        next
+                    ),
+                    [page2]: ok(
+                        [releaseResponse({ tag: 'v1.0.0', publishedAt: '2026-10-01T00:00:00Z' })],
+                        `<${page3}>; rel="next"`
+                    ),
+                    [page3]: () => {
+                        throw new Error('Requested a page of releases from before the fix');
+                    },
+                    [`${repo}/compare/v1.1.0...${sha}?per_page=1`]: ok(compareResponse('behind')),
+                });
+
+                const { outcome } = await resolveMarker(
+                    new GitHub({ fetch: fake.fetch }),
+                    { path: 'a.ts', line: 1, condition: released('pull', 7, 'v') },
+                    timing
+                );
+                expect(outcome).to.have.nested.property('release.tag', 'v1.1.0');
+                expect(fake.requests.map(({ url }) => url))
+                    .to.include(page2)
+                    .and.not.include(page3);
             });
 
             test('Reads on past drafts and prereleases from before the fix', async () => {

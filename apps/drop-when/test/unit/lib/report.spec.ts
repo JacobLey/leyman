@@ -52,13 +52,19 @@ suite('renderReport', () => {
             entry(9, url(9), { status: 'noReleases', sha }),
             entry(10, url(10), { status: 'due', release }),
             entry(11, { kind: 'date', date: '2026-11-01' }, { status: 'due' }),
+            entry(12, url(12), {
+                sha,
+                status: 'ambiguousTags',
+                examples: ['@a/b@1.0.0', 'jest/v3.0.0'],
+            }),
+            entry(13, url(13), { sha, status: 'noReleases', tagPrefix: 'jest/v' }),
         ];
 
         expect(renderReport(resolved, { now, minAge: '7d' })).to.equal(
             [
                 '# drop-when report',
                 '',
-                '11 markers, at 2026-11-18T12:00Z, with a minimum release age of 7d.',
+                '13 markers, at 2026-11-18T12:00Z, with a minimum release age of 7d.',
                 '',
                 '## Due',
                 '',
@@ -71,6 +77,8 @@ suite('renderReport', () => {
                 '- `a.ts:7` https://github.com/o/r/pull/7: closed as not planned',
                 '- `a.ts:8` https://github.com/o/r/pull/8: closed with no commit named: point the marker at the pull request that fixed it',
                 '- `a.ts:9` https://github.com/o/r/pull/9: fixed by `e8d2bdc`, but the repository has no GitHub Releases to tell when it ships',
+                "- `a.ts:12` https://github.com/o/r/pull/12: fixed by `e8d2bdc`, but releases aren't all tagged `<version>` or `v<version>` (`@a/b@1.0.0`, `jest/v3.0.0`): name the tags to follow with `tagged <prefix>*`",
+                '- `a.ts:13` https://github.com/o/r/pull/13: fixed by `e8d2bdc`, but the repository has no GitHub Release tagged `jest/v*` to tell when it ships',
                 '',
                 '## Waiting',
                 '',

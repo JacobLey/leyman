@@ -16,17 +16,28 @@ export interface Release {
  * - `waiting`: due later, on the date or once the fix's release is old enough.
  * - `unreleased`: fixed upstream, in no release yet.
  * - `open`: upstream is still open.
- * - `noReleases`: fixed upstream, in a repository with no GitHub Releases to tell when it ships.
+ * - `noReleases`: fixed upstream, in a repository with no GitHub Releases to tell when it ships, or none tagged with
+ *   the marker's prefix.
+ * - `ambiguousTags`: fixed upstream, but the marker names no tag prefix and the repository's releases aren't all
+ *   tagged `<version>` or `v<version>`, so the first release containing the fix may be another package's.
  * - `closedUnmerged`: the pull request was closed without merging.
  * - `closedNotPlanned`: the issue was closed as not planned, or as a duplicate.
  * - `closedNoCommit`: the issue was closed with no commit named, by hand or by merging a pull request.
  * - `failed`: a request to GitHub failed.
  */
 export type Outcome =
+    | {
+          readonly status: 'ambiguousTags';
+          readonly sha: string;
+          /**
+           * Distinct tags that aren't plain, sorted, at most 3.
+           */
+          readonly examples: readonly string[];
+      }
     | { readonly status: 'closedNoCommit' | 'closedNotPlanned' | 'closedUnmerged' }
     | { readonly status: 'due'; readonly release?: Release }
     | { readonly status: 'failed'; readonly error: string }
-    | { readonly status: 'noReleases'; readonly sha: string }
+    | { readonly status: 'noReleases'; readonly sha: string; readonly tagPrefix?: string }
     | { readonly status: 'open' }
     | { readonly status: 'unreleased'; readonly sha: string }
     | { readonly status: 'waiting'; readonly dueAt: Temporal.Instant; readonly release?: Release };
@@ -89,6 +100,27 @@ type FixOutcome =
 
 const repoPath = ({ owner, repo }: ReleasedCondition): string => `/repos/${owner}/${repo}`;
 
+const maxExamples = 3;
+
+/**
+ * Whether a tag is the prefix then a version: the prefix, then a digit. `tagged v*` matches `v4.10.3`, not
+ * `vitest/v0.6.0`.
+ *
+ * @param tag - a release's tag
+ * @param prefix - from `tagged <prefix>*`
+ * @returns whether the tag matches
+ */
+const isTagged = (tag: string, prefix: string): boolean =>
+    tag.startsWith(prefix) && /^\d/v.test(tag.slice(prefix.length));
+
+/**
+ * A plain tag is a version, or `v` then a version, as a repository releasing one package tags it.
+ *
+ * @param tag - a release's tag
+ * @returns whether the tag is plain
+ */
+const isPlain = (tag: string): boolean => isTagged(tag, '') || isTagged(tag, 'v');
+
 const resolvePull = async (github: GitHub, condition: ReleasedCondition): Promise<FixOutcome> => {
     const pull = await github.get<PullResponse>(`${repoPath(condition)}/pulls/${condition.number}`);
     if (pull.merged_at !== null) {
@@ -134,11 +166,15 @@ const resolveIssue = async (github: GitHub, condition: ReleasedCondition): Promi
 };
 
 /**
- * Finds the first release containing the fix: of the releases published after it (neither drafts nor prereleases),
- * oldest first, the first whose tag the fix is an ancestor of.
+ * Finds the first release containing the fix: of the releases that count published after it, oldest first, the first
+ * whose tag the fix is an ancestor of. A release counts when it is neither a draft nor a prerelease and, when the
+ * marker names a tag prefix, its tag matches it.
+ *
+ * A marker without a prefix can only be followed in a repository whose releases are all plain, since otherwise the
+ * first release containing the fix may be a sibling package's, released from the same branch.
  *
  * @param github - client
- * @param condition - the repository
+ * @param condition - the repository, and the tag prefix if any
  * @param fix - the commit
  * @returns the release, or why there is none
  */
@@ -146,23 +182,44 @@ const findRelease = async (
     github: GitHub,
     condition: ReleasedCondition,
     fix: Fix
-): Promise<Extract<Outcome, { readonly status: 'noReleases' | 'unreleased' }> | Release> => {
+): Promise<
+    Extract<Outcome, { readonly status: 'ambiguousTags' | 'noReleases' | 'unreleased' }> | Release
+> => {
+    const { tagPrefix } = condition;
     const isRelease = ({ draft, prerelease }: ReleaseResponse): boolean => !draft && !prerelease;
-    // GitHub lists releases newest first, so once a page holds a release published before the fix, no later page
-    // holds one published after it: https://docs.github.com/en/rest/releases/releases#list-releases
+    const isCounted = (release: ReleaseResponse): boolean =>
+        isRelease(release) && (tagPrefix === undefined || isTagged(release.tag_name, tagPrefix));
+    // GitHub lists releases newest first, so once a page holds a release that counts published before the fix, no
+    // later page holds one published after it: https://docs.github.com/en/rest/releases/releases#list-releases
     const listed = await github.getAll<ReleaseResponse>(
         `${repoPath(condition)}/releases?per_page=100`,
         page =>
             page.some(
                 release =>
-                    isRelease(release) &&
+                    isCounted(release) &&
                     Temporal.Instant.compare(Temporal.Instant.from(release.published_at!), fix.at) <
                         0
             )
     );
-    const releases = listed.filter(release => isRelease(release));
+    const releases = listed.filter(release => isCounted(release));
     if (releases.length === 0) {
-        return { status: 'noReleases', sha: fix.sha };
+        return {
+            status: 'noReleases',
+            sha: fix.sha,
+            ...(tagPrefix !== undefined && { tagPrefix }),
+        };
+    }
+    if (tagPrefix === undefined) {
+        const examples = [
+            ...new Set(releases.map(release => release.tag_name).filter(tag => !isPlain(tag))),
+        ].toSorted((a, b) => Number(a > b) - Number(a < b));
+        if (examples.length > 0) {
+            return {
+                status: 'ambiguousTags',
+                sha: fix.sha,
+                examples: examples.slice(0, maxExamples),
+            };
+        }
     }
 
     const candidates = releases

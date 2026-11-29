@@ -14,6 +14,10 @@ export interface ReleasedCondition {
     readonly repo: string;
     readonly type: 'issues' | 'pull';
     readonly number: number;
+    /**
+     * Only releases whose tag is this prefix then a digit count, from `tagged <prefix>*`. Absent when not given.
+     */
+    readonly tagPrefix?: string;
 }
 
 /**
@@ -63,6 +67,14 @@ const datePattern = /^(?<year>\d{4})-(?<month>\d{2})-(?<day>\d{2})$/v;
 const urlPattern =
     /^https:\/\/github\.com\/(?<owner>[\w\-.]+)\/(?<repo>[\w\-.]+)\/(?<type>issues|pull)\/(?<number>[1-9]\d*)$/v;
 const expected = 'expected "released <GitHub issue or pull request URL>" or a date (YYYY-MM-DD)';
+/**
+ * A tag pattern is a prefix, possibly empty, then a single `*` that stands for a version.
+ */
+const tagPattern = /^(?<prefix>[^*]*)\*$/v;
+/**
+ * The most words a condition has: `released <URL> tagged <prefix>*`.
+ */
+const conditionWords = 4;
 
 /**
  * Parses a day, which must exist: `2026-02-30` does not.
@@ -85,10 +97,10 @@ const parseDate = (date: string): DateCondition | { readonly problem: string } |
 };
 
 /**
- * Parses the condition after one marker token: `released` and a URL, or a date. Whitespace separates its words,
- * and anything after it is ignored, so a marker can end a comment line, and a comment closes after a space
- * (`<!-- @drop-when 2026-11-25 -->`). Whitespace also separates the condition from the token, so `@drop-whenever`
- * is malformed rather than ignored.
+ * Parses the condition after one marker token: `released`, a URL and optionally `tagged <prefix>*`, or a date.
+ * Whitespace separates its words, and anything after it is ignored, so a marker can end a comment line, and a comment
+ * closes after a space (`<!-- @drop-when 2026-11-25 -->`). Whitespace also separates the condition from the token, so
+ * `@drop-whenever` is malformed rather than ignored.
  *
  * @param rest - the line after the token
  * @returns the condition, or what is wrong with it
@@ -97,7 +109,7 @@ const parseCondition = (rest: string): Condition | { readonly problem: string } 
     if (!/^\s/v.test(rest)) {
         return { problem: `${expected}, after a space` };
     }
-    const [first = '', second = ''] = rest.trim().split(/\s+/v, 2);
+    const [first = '', second = '', third, fourth = ''] = rest.trim().split(/\s+/v, conditionWords);
 
     if (first === 'released') {
         const url = urlPattern.exec(second)?.groups;
@@ -106,7 +118,7 @@ const parseCondition = (rest: string): Condition | { readonly problem: string } 
                 problem: `"released" needs a GitHub issue or pull request URL (https://github.com/<owner>/<repo>/issues/<number> or /pull/<number>), got "${second}"`,
             };
         }
-        return {
+        const condition: ReleasedCondition = {
             kind: 'released',
             url: second,
             owner: url.owner!,
@@ -114,6 +126,16 @@ const parseCondition = (rest: string): Condition | { readonly problem: string } 
             type: url.type as ReleasedCondition['type'],
             number: Number(url.number),
         };
+        if (third !== 'tagged') {
+            return condition;
+        }
+        const tagPrefix = tagPattern.exec(fourth)?.groups?.prefix;
+        if (tagPrefix === undefined) {
+            return {
+                problem: `"tagged" needs a tag pattern ending in its only "*", like "v*" or "jest/v*", got "${fourth}"`,
+            };
+        }
+        return { ...condition, tagPrefix };
     }
 
     return parseDate(first) ?? { problem: `${expected}, got "${first}"` };
