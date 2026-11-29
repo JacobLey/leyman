@@ -29,7 +29,7 @@ import {
 } from 'juniper-arbitrary';
 import { suite, test } from 'mocha-chain';
 import { Builder } from '#internal/lib/build.js';
-import { LazyArbitrary } from '#internal/lib/filtered-arbitrary.js';
+import { LazyArbitrary, uniqueArray } from '#internal/lib/filtered-arbitrary.js';
 import { SchemaIndex } from '#internal/lib/refs.js';
 import { scalarValue, stringUnit } from '#internal/lib/strings.js';
 
@@ -40,9 +40,16 @@ const addFormats = defaultImport(ajvFormats);
 
 // Not strict, since these test what a schema means rather than how it is written. Skipping the
 // meta-schema check, which `makeArbitrary` makes, saves compiling the meta-schemas on every call.
+// Only own properties, as JSON has no inherited ones.
 const compile = (schema: Schema<unknown>): ((value: unknown) => boolean) => {
     const validate = addFormats(
-        new Ajv2020({ discriminator: true, logger: false, strict: false, validateSchema: false })
+        new Ajv2020({
+            discriminator: true,
+            logger: false,
+            ownProperties: true,
+            strict: false,
+            validateSchema: false,
+        })
     ).compile(schema.toJSON());
     return value => validate(value);
 };
@@ -246,6 +253,20 @@ suite('makeArbitrary', () => {
             'unique items': arraySchema(numberSchema().type('integer').minimum(0).maximum(9))
                 .uniqueItems(true)
                 .minItems(2),
+            // `{}` has a `constructor` only through its prototype, so it isn't an object this matches
+            'not a property every object inherits': customSchema({
+                not: { type: 'object', properties: { constructor: { enum: [false] } } },
+            }),
+            // Deep in a collection, a union once only took its first type (`null`), so this never filled
+            'unique items of a union, in a collection': customSchema({
+                type: 'array',
+                items: {
+                    type: 'array',
+                    uniqueItems: true,
+                    minItems: 2,
+                    items: { type: ['null', 'number'] },
+                },
+            }),
             contains: arraySchema(numberSchema()).contains(numberSchema().minimum(1000)),
             'contains with limit': arraySchema(numberSchema().type('integer').minimum(0).maximum(3))
                 .contains(numberSchema().minimum(3))
@@ -938,6 +959,30 @@ suite('makeArbitrary', () => {
             const arbitrary = new LazyArbitrary(() => fc.constant(1), '#');
             expect(arbitrary.canShrinkWithoutContext(1)).to.equal(true);
         });
+
+        test('unique items to a smaller array still without duplicates', () => {
+            const schema = arraySchema(numberSchema().type('integer'))
+                .uniqueItems(true)
+                .minItems(2);
+            const failure = fc.check(
+                fc.property(makeArbitrary(schema), value => value.length < 4),
+                { seed: 42 }
+            );
+            const [counterexample] = failure.counterexample ?? [];
+            expect(counterexample).to.have.length(4);
+            const distinct = new Set(counterexample);
+            expect(distinct.size).to.equal(4);
+        });
+
+        test('values given rather than generated, without duplicates', () => {
+            const arbitrary = uniqueArray(
+                fc.boolean(),
+                { minLength: 1, selector: item => item },
+                '#'
+            );
+            expect(arbitrary.canShrinkWithoutContext([true, false])).to.equal(true);
+            expect(arbitrary.canShrinkWithoutContext([true, true])).to.equal(false);
+        });
     });
 
     suite('Types', () => {
@@ -1078,6 +1123,20 @@ suite('makeArbitrary', () => {
             'recursion with no way out': defineRecursive<object>('Forever', self =>
                 objectSchema({ properties: { next: self }, required: ['next'] })
             ),
+            // Where fast-check's `uniqueArray` retries forever, as it can't reach `minLength`
+            'more unique items than null has values': arraySchema(nullSchema())
+                .uniqueItems(true)
+                .minItems(2),
+            'more unique items than an enum has values': arraySchema(
+                enumSchema({ enum: ['a', 'b'] })
+            )
+                .uniqueItems(true)
+                .minItems(3),
+            'more unique items than integers in range': arraySchema(
+                numberSchema().type('integer').minimum(0).maximum(1)
+            )
+                .uniqueItems(true)
+                .minItems(3),
         };
         for (const [name, schema] of Object.entries(rarelyMatches)) {
             test(`when generating: ${name}`, () => {
@@ -1197,6 +1256,27 @@ suite('makeArbitrary', () => {
                     .with.property('path', path);
             });
         }
+
+        test('too few distinct items names uniqueItems', () => {
+            const schema = objectSchema({
+                properties: { a: arraySchema(booleanSchema()).uniqueItems(true).minItems(3) },
+                required: ['a'],
+            });
+            expect(() => fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 }))
+                .to.throw(
+                    UnsatisfiableSchemaError,
+                    'Found 2 distinct items in 1000 attempts, 3 needed'
+                )
+                .with.property('path', '#/properties/a/uniqueItems');
+        });
+
+        test('just enough distinct items', () => {
+            const schema = arraySchema(booleanSchema()).uniqueItems(true).minItems(2);
+            const values = fc.sample(makeArbitrary(schema), { numRuns: 20, seed: 42 });
+            for (const value of values) {
+                expect(value).to.have.members([false, true]);
+            }
+        });
 
         test('errors share a base class', () => {
             expect(() => makeArbitrary(neverSchema())).to.throw(JuniperArbitraryError);

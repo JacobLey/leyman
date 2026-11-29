@@ -1,7 +1,7 @@
 import type { Branch, SchemaNode, TypeName } from './flatten.js';
 import * as fc from 'fast-check';
 import { UnsatisfiableSchemaError } from './errors.js';
-import { filtered, LazyArbitrary } from './filtered-arbitrary.js';
+import { filtered, LazyArbitrary, uniqueArray } from './filtered-arbitrary.js';
 import { flatten } from './flatten.js';
 import { canonicalJson } from './json.js';
 import { numberArbitrary } from './numbers.js';
@@ -270,9 +270,16 @@ export class Builder {
         if (rest.length === 0) {
             return first;
         }
+        // Only a choice that leads back into the schema needs to stop at the depth limit. Any other
+        // would always take its first choice there, so deep values would all be the same type, and
+        // `uniqueItems` arrays of them couldn't fill `minItems`
+        const isDepthLimited = rest.some(result => result.recursive);
         return {
             arbitrary: fc.oneof(
-                { maxDepth, depthIdentifier: this.#depthIdentifier, withCrossShrink: true },
+                {
+                    ...(isDepthLimited && { maxDepth, depthIdentifier: this.#depthIdentifier }),
+                    withCrossShrink: true,
+                },
                 first.arbitrary,
                 ...rest.map(result => result.arbitrary)
             ),
@@ -400,10 +407,11 @@ export class Builder {
         if (items) {
             const anyLength =
                 uniqueItems && !contained && prefix.length === 0
-                    ? fc.uniqueArray(items.arbitrary, {
-                          ...arrayConstraints,
-                          selector: canonicalJson,
-                      })
+                    ? uniqueArray(
+                          items.arbitrary,
+                          { ...arrayConstraints, selector: canonicalJson },
+                          `${path}/uniqueItems`
+                      )
                     : fc.array(items.arbitrary, arrayConstraints);
             restArbitrary = items.recursive
                 ? this.#limitDepth(

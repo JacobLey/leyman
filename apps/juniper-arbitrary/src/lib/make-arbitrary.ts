@@ -58,9 +58,17 @@ export const makeArbitrary = <T>(schema: Schema<T>): Arbitrary<T> => {
     // eslint-disable-next-line unicorn/prefer-structured-clone -- `structuredClone` keeps shared objects shared
     const root = JSON.parse(JSON.stringify(schema.toJSON())) as SchemaObject;
 
-    // Not strict: this checks values, and has no opinion on how a schema is written
+    // Not strict: this checks values, and has no opinion on how a schema is written. Only own
+    // properties, as a JSON value has no others: by default Ajv reads `{}.constructor` from the
+    // prototype. https://ajv.js.org/options.html#ownproperties
     const ajv = addFormats(
-        new Ajv2020({ discriminator: true, logger: false, strict: false, validateSchema: false })
+        new Ajv2020({
+            discriminator: true,
+            logger: false,
+            ownProperties: true,
+            strict: false,
+            validateSchema: false,
+        })
     );
     let rootValidator: ValidateFunction;
     try {
