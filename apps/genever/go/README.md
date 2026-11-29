@@ -94,6 +94,8 @@ The root schema is a type named `--name`, and each definition in its `$defs` (or
 | `false`                                                        | `Never`                                                                                                                             |
 | a type that holds itself by value                              | a pointer, so the type is finite                                                                                                    |
 
+An `integer` is an `int64`, so a value outside its range (from -2^63 to 2^63 - 1), such as `1e20`, fails to decode, as does one written with a fraction or exponent, such as `1.0` or `1e2`, though JSON Schema counts each as an integer. Such a value is never rounded.
+
 ### Operations
 
 Each operation of an OpenAPI document has these types, named after its `operationId`, or else (or when it has no letter or digit) its method and path (`post /users/{id}` is `PostUsersId`). Operations with an `operationId` are named first, so a derived name never takes theirs:

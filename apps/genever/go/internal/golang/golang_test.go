@@ -350,6 +350,13 @@ func caseCases() []testCase {
 			reject: []string{`{"a": 1}`, `"a"`},
 		},
 		{
+			// An integer an int64 can't hold, or written with a fraction or exponent, fails to decode, never rounds
+			name:   "integers",
+			types:  []convert.NamedType{named("Schema", model.IntegerType)},
+			accept: []string{`9223372036854775807`, `-9223372036854775808`, `9007199254740993`},
+			reject: []string{`9223372036854775808`, `-9223372036854775809`, `1e20`, `1e2`, `1.0`, `1.5`},
+		},
+		{
 			name:   "nocase",
 			types:  []convert.NamedType{named("Schema", object(prop("1", model.StringType, false)))},
 			accept: []string{`{"1": "x"}`},

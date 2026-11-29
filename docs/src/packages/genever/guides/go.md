@@ -47,6 +47,8 @@ Every type holds every value the schema accepts, and can tell apart the values t
 | `oneOf`/`anyOf`, several `type`s            | a struct holding one of its variants                                                                        |
 | `true`, `false`                             | `json.RawMessage`, `Never`                                                                                  |
 
+The one value a type doesn't hold is an `integer` an `int64` can't: one outside its range, such as `1e20`, or written with a fraction or exponent, such as `1.0` or `1e2`. It fails to decode, rather than being rounded.
+
 Each operation gets `<Id>Input`, what a call sends (its JSON body, `<Id>Body`, and its path, query, header and cookie parameters), `<Id>Response<Status>`, each JSON response body, and `<Id>Result`, what a handler answers with or a client gets back. With `--parameter-defaults`, it also gets `<Id>Request`, what a handler gets once a validator filled in defaults. An operation without an `operationId` is named after its method and path: `post /users/{id}` is `PostUsersIdInput`.
 
 `<Id>Result` is the Go form of genever's `OperationResult`: a pointer field per documented response, of which exactly one is set, named after its status's reason phrase from RFC 9110 and tagged with the status. A range's or `default`'s field holds the status with the body, as it could be any of several:
