@@ -215,7 +215,7 @@ Runs in `check:lint`, cached on the skills, the `.gitignore` files, the list of 
 
 ### `check-workspace-dependencies`
 
-Fails if a `package.json` or catalog takes a package in this workspace from npm rather than `workspace:` (`leyman/main/scripts/check-workspace-dependencies.mjs`), including through an `npm:` alias. pnpm's `disallowWorkspaceCycles` fails on a cycle, and a published copy is the only way around it. It also fails on a dependency version other than `catalog:` or `workspace:` (peers aside), a peer dependency missing from `devDependencies`, a named catalog the script doesn't list, `storeDir` in `pnpm-workspace.yaml`, a demo without `"private": true`, and a pending changeset naming a private package or one not in the workspace. Runs in `check:lint`.
+Fails if a `package.json` or catalog takes a package in this workspace from npm rather than `workspace:` (`leyman/main/scripts/check-workspace-dependencies.mjs`), including through an `npm:` alias. pnpm's `disallowWorkspaceCycles` fails on a cycle, and a published copy is the only way around it. It also fails on a dependency version other than `catalog:` or `workspace:` (peers aside), a published package's peer dependency from a catalog (its range is written out at the lowest version the package works with, which `lowest-suites` tests, since a catalog's rises with every bump), a peer dependency missing from `devDependencies`, a named catalog the script doesn't list, `storeDir` in `pnpm-workspace.yaml`, a demo without `"private": true`, and a pending changeset naming a private package or one not in the workspace. Runs in `check:lint`.
 
 **Add when:** Never: only `@leyman/main` has it.
 

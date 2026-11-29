@@ -6,6 +6,9 @@
 //   also test against an old build of the package, not the current one.
 // - Every other dependency takes its version from a catalog (`catalog:`), so the workspace uses one version of each.
 //   Peer dependencies are exempt: a published range is the point of a peer.
+// - A published package's peer dependency never comes from a catalog. Its range is the oldest version the package's
+//   users may install, so it is written out at the lowest version the package works with (which `lowest-suites` in
+//   `e2e/published-entrypoints` tests), while a catalog's rises with every bump for no reason of the package's.
 // - A peer dependency is also a devDependency: `autoInstallPeers: false` leaves it uninstalled otherwise, so the
 //   package's own build and tests wouldn't have it.
 // - Every named catalog is one of `namedCatalogs` below.
@@ -63,6 +66,14 @@ for (const { file, json } of packages) {
             const isPublishedCopy = workspaceNames.has(name) && !version.startsWith('workspace:');
             if (isPublishedCopy || workspaceNames.has(aliasTarget(version))) {
                 publishedCopies.push(`${file}: ${field} has ${name}: ${version}`);
+            } else if (
+                field === 'peerDependencies' &&
+                !json.private &&
+                version.startsWith('catalog:')
+            ) {
+                problems.push(
+                    `${file}: peerDependencies has ${name}: ${version}. A published peer range is the oldest version its users may install, and a catalog's rises with every bump, so write out the lowest range the package works with`
+                );
             } else if (
                 field !== 'peerDependencies' &&
                 !version.startsWith('catalog:') &&
