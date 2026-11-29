@@ -94,7 +94,7 @@ Throws while building, and while generating when the schema can only be found ou
 
 ### Errors
 
-Each has `path`, a JSON Pointer to the part of the schema responsible (`#/properties/name`), and extends `JuniperArbitraryError`.
+Each has `path`, a JSON Pointer to the part of the schema responsible (`#/properties/name`), and extends `JuniperArbitraryError`. When nothing can match, `path` is the deepest part that rules out every value on its own, such as `#/properties/a/items` for a required array of at least one item that can't exist. When different parts each rule out some ways of matching, like every `anyOf` branch failing on its own property, it is the schema that holds them.
 
 | Error                      | Thrown when                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |

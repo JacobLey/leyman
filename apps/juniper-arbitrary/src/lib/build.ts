@@ -50,6 +50,42 @@ interface BuiltType extends Built {
 }
 
 /**
+ * Nothing can match a schema, because of one part of it.
+ */
+interface Unmatched {
+    /**
+     * Path of the part responsible: the deepest one that alone rules out every value.
+     */
+    readonly unmatchedAt: string;
+}
+
+const isUnmatched = (outcome: Built | Unmatched): outcome is Unmatched => 'unmatchedAt' in outcome;
+
+/**
+ * {@link Unmatched} for a schema wherever it is reached, as the path of the part responsible
+ * relative to the schema's own. Every part a schema is built from lies below its path, including
+ * what its `$ref`s resolve to, which is built at the path of the `$ref`.
+ */
+interface UnmatchedBelow {
+    readonly unmatchedBelow: string;
+}
+
+/**
+ * The part responsible when every way of satisfying a schema failed: the one they all failed on,
+ * or the schema itself when they failed on different parts (each `anyOf` branch on its own).
+ *
+ * @param failures - why each way failed
+ * @param path - path of the schema
+ * @returns why the schema matches nothing
+ */
+const unmatchedBy = (failures: readonly Unmatched[], path: string): Unmatched => {
+    const [first, ...rest] = failures;
+    return first && rest.every(({ unmatchedAt }) => unmatchedAt === first.unmatchedAt)
+        ? first
+        : { unmatchedAt: path };
+};
+
+/**
  * Whether `patternProperties` covers a key, leaving it out of what `additionalProperties` applies to.
  *
  * @param patterns - `patternProperties` keys
@@ -115,9 +151,9 @@ export class Builder {
     /**
      * Built schemas by content (and base URI, see {@link SchemaIndex.keyOf}), so a schema reaching
      * itself finds its own entry.
-     * Null when nothing can match. Absent while still being built.
+     * Unmatched when nothing can match, wherever the schema is reached. Absent while still being built.
      */
-    readonly #memo = new Map<string, Built | null>();
+    readonly #memo = new Map<string, Built | UnmatchedBelow>();
     readonly #inProgress = new Set<string>();
     readonly #params: BuilderParams;
     readonly #index: SchemaIndex;
@@ -132,23 +168,30 @@ export class Builder {
      *
      * @param node - schema
      * @param path - path of the schema, for errors
-     * @returns arbitrary of the schema's values, or null when nothing can match
+     * @returns arbitrary of the schema's values
+     * @throws {UnsatisfiableSchemaError} when nothing can match, at the part of the schema responsible
      */
-    public build(node: SchemaNode, path: string): ValueArbitrary | null {
-        return this.#build(node, path)?.arbitrary ?? null;
+    public build(node: SchemaNode, path: string): ValueArbitrary {
+        const built = this.#build(node, path);
+        if (isUnmatched(built)) {
+            throw new UnsatisfiableSchemaError('Nothing can match this schema', built.unmatchedAt);
+        }
+        return built.arbitrary;
     }
 
-    #build(node: SchemaNode, path: string): Built | null {
+    #build(node: SchemaNode, path: string): Built | Unmatched {
         const key = this.#index.keyOf(node);
         const memoized = this.#memo.get(key);
         if (memoized !== undefined) {
-            return memoized;
+            return 'unmatchedBelow' in memoized
+                ? { unmatchedAt: `${path}${memoized.unmatchedBelow}` }
+                : memoized;
         }
         if (this.#inProgress.has(key)) {
             return {
                 arbitrary: new LazyArbitrary(() => {
                     const resolved = this.#memo.get(key);
-                    if (!resolved) {
+                    if (!resolved || 'unmatchedBelow' in resolved) {
                         throw new UnsatisfiableSchemaError('Recursion never bottoms out', path);
                     }
                     return resolved.arbitrary;
@@ -159,17 +202,24 @@ export class Builder {
         this.#inProgress.add(key);
         const built = this.#buildUncached(node, path);
         this.#inProgress.delete(key);
-        this.#memo.set(key, built);
+        this.#memo.set(
+            key,
+            isUnmatched(built) ? { unmatchedBelow: built.unmatchedAt.slice(path.length) } : built
+        );
         return built;
     }
 
-    #buildUncached(node: SchemaNode, path: string): Built | null {
-        const results = flatten(this.#index, node, path).flatMap(branch =>
+    #buildUncached(node: SchemaNode, path: string): Built | Unmatched {
+        const outcomes = flatten(this.#index, node, path).flatMap(branch =>
             this.#buildBranch(branch, path)
         );
+        const results = outcomes.filter((outcome): outcome is BuiltType => !isUnmatched(outcome));
         const chosen = this.#choose(results);
         if (!chosen) {
-            return null;
+            return unmatchedBy(
+                outcomes.filter(outcome => isUnmatched(outcome)),
+                path
+            );
         }
         return results.every(result => result.exact)
             ? chosen
@@ -219,12 +269,12 @@ export class Builder {
         return fc.oneof({ maxDepth, depthIdentifier: this.#depthIdentifier }, smallest, collection);
     }
 
-    #buildBranch(branch: Branch, path: string): BuiltType[] {
+    #buildBranch(branch: Branch, path: string): (BuiltType | Unmatched)[] {
         if (branch.enum) {
             const allowed = branch.enum.filter(value => hasAnyType(value, branch.types));
             const [first, ...rest] = allowed;
             if (allowed.length === 0) {
-                return [];
+                return [{ unmatchedAt: path }];
             }
             return [
                 {
@@ -235,18 +285,14 @@ export class Builder {
                 },
             ];
         }
-        const results: BuiltType[] = [];
-        for (const type of effectiveTypes(branch.types)) {
-            const result = this.#buildType(branch, type, path);
-            if (result) {
-                results.push(result);
-            }
-        }
         const isExact = !branch.residual;
-        return results.map(result => ({ ...result, exact: result.exact && isExact }));
+        return effectiveTypes(branch.types).map(type => {
+            const outcome = this.#buildType(branch, type, path);
+            return isUnmatched(outcome) ? outcome : { ...outcome, exact: outcome.exact && isExact };
+        });
     }
 
-    #buildType(branch: Branch, type: TypeName, path: string): BuiltType | null {
+    #buildType(branch: Branch, type: TypeName, path: string): BuiltType | Unmatched {
         if (type === 'null') {
             return { arbitrary: fc.constant(null), exact: true, recursive: false };
         }
@@ -263,10 +309,10 @@ export class Builder {
             type === 'string'
                 ? stringArbitrary(branch)
                 : numberArbitrary(branch, type === 'integer');
-        return result && { ...result, recursive: false };
+        return result ? { ...result, recursive: false } : { unmatchedAt: path };
     }
 
-    #combined(nodes: readonly SchemaNode[], path: string): Built | null {
+    #combined(nodes: readonly SchemaNode[], path: string): Built | Unmatched {
         // Without duplicates: a schema reaching itself through `allOf` would otherwise get one
         // longer each time, and never find its own entry in the memo
         const byContent = new Map(nodes.map(node => [this.#index.keyOf(node), node]));
@@ -278,42 +324,44 @@ export class Builder {
         return this.#build(rest.length === 0 ? first : { allOf: unique }, path);
     }
 
-    #buildArray(branch: Branch, path: string): BuiltType | null {
+    #buildArray(branch: Branch, path: string): BuiltType | Unmatched {
         const { contains, maxContains, maxItems, minContains, minItems, prefixItems, uniqueItems } =
             branch;
         if (minItems > maxItems) {
-            return null;
+            return { unmatchedAt: path };
         }
         // Past the first item that can't exist, no array can be longer
         const prefixNodes = mergePrefixes(prefixItems);
         const prefix: Built[] = [];
+        let blocked: Unmatched | null = null;
         for (const [index, nodes] of prefixNodes.entries()) {
             const built = this.#combined(nodes, `${path}/prefixItems/${index}`);
-            if (!built) {
+            if (isUnmatched(built)) {
+                blocked = built;
                 break;
             }
             prefix.push(built);
         }
-        const isBlocked = prefix.length < prefixNodes.length;
-        const items = isBlocked ? null : this.#combined(branch.items, `${path}/items`);
+        const itemsOutcome = blocked ?? this.#combined(branch.items, `${path}/items`);
+        const items = isUnmatched(itemsOutcome) ? null : itemsOutcome;
 
         const required = contains.length > 0 ? (minContains ?? 1) : 0;
         const contained =
             required > 0
                 ? this.#combined([...contains, ...branch.items], `${path}/contains`)
                 : null;
-        if (!contained && required > 0) {
-            return null;
+        if (contained && isUnmatched(contained)) {
+            return contained;
         }
 
         const restMin = Math.max(0, minItems - prefix.length - required);
         const restMax = maxItems - prefix.length - required;
         const minimumLength = prefix.length + required + restMin;
-        if (!items && minimumLength > prefix.length + required) {
-            return null;
+        if (isUnmatched(itemsOutcome) && minimumLength > prefix.length + required) {
+            return itemsOutcome;
         }
         if (restMax < 0 && required > 0) {
-            return null;
+            return { unmatchedAt: path };
         }
 
         const arrayConstraints = {
@@ -422,11 +470,11 @@ export class Builder {
             .map(([always, chosen]) => [...always, ...chosen]);
     }
 
-    #buildObject(branch: Branch, path: string): BuiltType | null {
+    #buildObject(branch: Branch, path: string): BuiltType | Unmatched {
         const { maxProperties, minProperties, patternProperties, propertyNames, required } = branch;
         // Every required key is a different one, so they alone can be too many
         if (minProperties > maxProperties || required.size > maxProperties) {
-            return null;
+            return { unmatchedAt: path };
         }
         const additional = branch.additionalProperties;
         const compiledPatterns = patternProperties
@@ -457,11 +505,11 @@ export class Builder {
             const nodes = branch.properties.has(key) || matching.length > 0 ? declared : additional;
             const built = isAllowedName(key)
                 ? this.#combined(nodes, `${path}/properties/${key}`)
-                : null;
+                : { unmatchedAt: `${path}/propertyNames` };
             const isRequired = required.has(key);
-            if (!built) {
+            if (isUnmatched(built)) {
                 if (isRequired) {
-                    return null;
+                    return built;
                 }
                 continue;
             }
@@ -477,17 +525,19 @@ export class Builder {
             .map(({ arbitrary }) => arbitrary);
 
         const isOpen = additional.length === 0;
-        const additionalBuilt = this.#combined(additional, `${path}/additionalProperties`);
+        const additionalOutcome = this.#combined(additional, `${path}/additionalProperties`);
+        const additionalBuilt = isUnmatched(additionalOutcome) ? null : additionalOutcome;
         const dictionaries: fc.Arbitrary<readonly Entry[]>[] = [];
         const roomForExtras = maxProperties - required.size;
         const neededOptional = Math.max(0, minProperties - required.size);
         const neededExtras = Math.max(0, neededOptional - optionalEntries.length);
 
         // Only strings can be keys, whatever `propertyNames` leaves open
-        const keyNodes = this.#combined(
+        const keyOutcome = this.#combined(
             [{ type: 'string' }, ...propertyNames],
             `${path}/propertyNames`
         );
+        const keyNodes = isUnmatched(keyOutcome) ? null : keyOutcome;
         const hasAdditional = additionalBuilt !== null && keyNodes !== null;
         if (additionalBuilt && keyNodes) {
             isRecursive ||= additionalBuilt.recursive;
@@ -523,7 +573,7 @@ export class Builder {
         for (const [pattern, nodes] of patternProperties) {
             const built = this.#combined(nodes, `${path}/patternProperties/${pattern}`);
             const patternKeys = stringsMatching(pattern);
-            if (!built || !patternKeys) {
+            if (!patternKeys || isUnmatched(built)) {
                 continue;
             }
             isRecursive ||= built.recursive;

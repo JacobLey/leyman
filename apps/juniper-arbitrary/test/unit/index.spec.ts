@@ -695,7 +695,7 @@ suite('makeArbitrary', () => {
                 const builder = new Builder({ root, validatorFor: () => () => true });
                 const arbitrary = builder.build(root, '#');
                 const validate = compile(schema);
-                const values = fc.sample(arbitrary!, { numRuns: 200, seed: 42 });
+                const values = fc.sample(arbitrary, { numRuns: 200, seed: 42 });
                 for (const value of values) {
                     expect(validate(value), JSON.stringify(value)).to.equal(true);
                 }
@@ -719,7 +719,7 @@ suite('makeArbitrary', () => {
                     return compile(customSchema(node as Record<string, unknown>));
                 },
             });
-            const values = fc.sample(builder.build(root, '#')!, { numRuns: 200, seed: 42 });
+            const values = fc.sample(builder.build(root, '#'), { numRuns: 200, seed: 42 });
             for (const value of values) {
                 expect(validate(value), JSON.stringify(value)).to.equal(true);
             }
@@ -776,7 +776,7 @@ suite('makeArbitrary', () => {
             });
             const arbitrary = builder.build({ $ref: 'https://example.com/elsewhere.json' }, '#');
             const types = new Set(
-                fc.sample(arbitrary!, { numRuns: 200, seed: 42 }).map(value => typeof value)
+                fc.sample(arbitrary, { numRuns: 200, seed: 42 }).map(value => typeof value)
             );
             expect(types.size).to.be.greaterThan(2);
         });
@@ -1095,6 +1095,71 @@ suite('makeArbitrary', () => {
                 .to.throw(UnsatisfiableSchemaError)
                 .with.property('path', '#/properties/a');
         });
+
+        const responsibleParts: Readonly<Record<string, readonly [Schema<unknown>, string]>> = {
+            'a nested property': [
+                objectSchema({
+                    properties: {
+                        a: objectSchema({
+                            properties: {
+                                b: arraySchema(numberSchema().minimum(5).maximum(1)).minItems(1),
+                            },
+                            required: ['b'],
+                        }),
+                    },
+                    required: ['a'],
+                }),
+                '#/properties/a/properties/b/items',
+            ],
+            'propertyNames rejecting a required key': [
+                customSchema({ type: 'object', required: ['a'], propertyNames: { pattern: '^k' } }),
+                '#/propertyNames',
+            ],
+            'a prefix item that stops the array short': [
+                customSchema({
+                    type: 'array',
+                    prefixItems: [{ type: 'number' }, false],
+                    minItems: 2,
+                }),
+                '#/prefixItems/1',
+            ],
+            contains: [customSchema({ type: 'array', contains: false }), '#/contains'],
+            'an enum of the wrong type in a property': [
+                objectSchema({
+                    properties: { a: customSchema({ enum: ['a'], type: 'number' }) },
+                    required: ['a'],
+                }),
+                '#/properties/a',
+            ],
+            'anyOf branches failing on different parts': [
+                objectSchema({
+                    properties: {
+                        a: mergeSchema().anyOf([
+                            objectSchema({ properties: { b: neverSchema() }, required: ['b'] }),
+                            objectSchema({ properties: { c: neverSchema() }, required: ['c'] }),
+                        ]),
+                    },
+                    required: ['a'],
+                }),
+                '#/properties/a',
+            ],
+            'a definition reached first where it is optional': [
+                customSchema({
+                    type: 'object',
+                    properties: { a: { $ref: '#/$defs/never' }, b: { $ref: '#/$defs/never' } },
+                    required: ['b'],
+                    $defs: { never: { type: 'array', items: false, minItems: 1 } },
+                }),
+                '#/properties/b/items',
+            ],
+        };
+        for (const [name, [schema, path]] of Object.entries(responsibleParts)) {
+            test(`error names the part responsible: ${name}`, () => {
+                expect(() => makeArbitrary(schema))
+                    .to.throw(UnsatisfiableSchemaError)
+                    .with.property('path', path);
+            });
+        }
 
         test('errors share a base class', () => {
             expect(() => makeArbitrary(neverSchema())).to.throw(JuniperArbitraryError);

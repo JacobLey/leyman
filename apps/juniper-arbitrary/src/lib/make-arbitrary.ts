@@ -97,8 +97,5 @@ export const makeArbitrary = <T>(schema: Schema<T>): Arbitrary<T> => {
     });
 
     const arbitrary = builder.build(root, rootPath);
-    if (!arbitrary) {
-        throw new UnsatisfiableSchemaError('Nothing can match this schema', rootPath);
-    }
     return filtered(arbitrary, value => rootValidator(value), rootPath) as Arbitrary<T>;
 };
