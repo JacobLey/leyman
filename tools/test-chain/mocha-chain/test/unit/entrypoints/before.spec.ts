@@ -114,7 +114,10 @@ suite('before', () => {
     mergedBeforeEach.test(
         'Done cannot return',
         // @ts-expect-error
-        (): number => 0
+        (_, done): number => {
+            done();
+            return 0;
+        }
     );
 
     contextualBefore

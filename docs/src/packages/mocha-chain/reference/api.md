@@ -26,6 +26,8 @@ Each function calls the Mocha function of the same name, and takes the same argu
 
 A hook may return a plain object, or a `Promise` of one, to add its keys to the context of what it chains to. Returning nothing (`undefined` or `null`) keeps the context unchanged. Only the object's own enumerable properties are copied, so return `{ db }` rather than a class instance, whose methods would be missing from the context. A number or a string, and an array, function, `Map`, `Set`, `Date` or `RegExp`, is a type error. Types can't tell a class instance from a plain object, so a hook that returns one (or any object whose prototype isn't `Object.prototype` or `null`) fails with `HookContextError`. An arrow function without braces (`beforeEach(() => db.clear())`) returns, and merges, whatever the call returns. Tests' return values are ignored, apart from Mocha waiting for a `Promise`.
 
+A test may return anything, as in Mocha, which awaits a promise and ignores any other value, so an expression body such as `({ list }) => expect(list).to.have.length(3)` is a valid test. A test that declares `done` must not return a promise or another truthy value: that's a type error, and fails the test.
+
 Each test, and each run of a per-test hook, gets a shallow copy of the context. The merged type is an intersection: a key returned twice keeps the later value at runtime, but has the intersection of both types. See [Chaining hooks](/packages/mocha-chain/guides/chaining).
 
 ## Errors

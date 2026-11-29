@@ -19,4 +19,18 @@ suite('types', () => {
         before(() => ({ fn: () => 1 })).before(async () => {});
         beforeEach(() => (Math.random() > 0.5 ? { a: 1 } : undefined));
     });
+
+    // Skipped on purpose: only checks types
+    test.skip('Tests may return a value, as in Mocha', () => {
+        const values = [1];
+        test('Entrypoint', () => values.includes(2));
+        test.skip('Entrypoint skip', () => values.at(0));
+        const withList = beforeEach(() => ({ list: [1, 2, 3] }));
+        withList.test('Chained', ({ list }) => list.includes(4));
+        withList.test.skip('Chained skip', ({ list }) => list.at(-1));
+        before(() => ({ a: 1 })).test('Chained from before', ({ a }) => values.includes(a));
+
+        // @ts-expect-error -- Mocha fails a test that both declares `done` and returns a value
+        withList.test('Done and value', (ctx, done) => [ctx, done]);
+    });
 });

@@ -149,6 +149,8 @@ If two hooks return the same key, the later value replaces the earlier at runtim
 
 A callback that declares a second parameter after the context gets mocha's `done` callback, as in mocha: `test('Name', (ctx, done) => { ... })`.
 
+A test may return anything, as in mocha, which awaits a promise and ignores any other value, so an expression body such as `({ list }) => expect(list).to.have.length(3)` is a valid test. A test that declares `done` must not return a promise or another truthy value, which is a type error, and fails the test.
+
 All mocha features are preserved: async callbacks, named hooks, `this` as the hook/test instance, `.only()`, and `.skip()`.
 
 `mocha-chain` also enforces that tests and hooks are not nested inside other tests or hooks. Native mocha silently ignores such nesting, while `mocha-chain` throws immediately, so the enclosing test fails.

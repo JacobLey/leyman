@@ -6,6 +6,13 @@ import type {
     MergeContext,
 } from 'test-chain-core';
 
+/**
+ * What a test that declares `done` may return: Mocha fails one that also returns a promise, and mocha-chain one that
+ * returns any truthy value.
+ *
+ * A test without `done` may return anything, as in Mocha, which awaits a promise and ignores any other value. So an
+ * expression body such as `() => expect(x).to.equal(1)` is a valid test.
+ */
 export type ValidDoneReturnTypes = 0 | 0n | '' | false | null | undefined | void;
 
 export interface GenericContextualHook {
@@ -32,7 +39,7 @@ export interface GenericContextualTest {
         fn: (this: MochaContext, ctx: object, done: Done) => ValidDoneReturnTypes
     ): MochaTest;
     // eslint-disable-next-line @typescript-eslint/unified-signatures -- Separate overloads type each callback's parameters, which a union of callbacks leaves untyped
-    (name: string, fn: (this: MochaContext, ctx: object) => Promise<void> | void): MochaTest;
+    (name: string, fn: (this: MochaContext, ctx: object) => unknown): MochaTest;
 }
 
 // Test
@@ -44,7 +51,7 @@ export interface ExclusiveContextualTest<ExistingContext extends object>
         fn: (this: MochaContext, ctx: ExistingContext, done: Done) => ValidDoneReturnTypes
     ): MochaTest;
     // eslint-disable-next-line @typescript-eslint/unified-signatures -- Separate overloads type each callback's parameters, which a union of callbacks leaves untyped
-    (name: string, fn: (this: MochaContext, ctx: ExistingContext) => Promise<void>): MochaTest;
+    (name: string, fn: (this: MochaContext, ctx: ExistingContext) => unknown): MochaTest;
 }
 export interface ContextualTest<ExistingContext extends object>
     extends ExclusiveContextualTest<ExistingContext> {
@@ -55,7 +62,7 @@ export interface ContextualTest<ExistingContext extends object>
 export interface ExclusiveEntrypointTest {
     (name: string, fn: (this: MochaContext, done: Done) => ValidDoneReturnTypes): MochaTest;
     // eslint-disable-next-line @typescript-eslint/unified-signatures -- Separate overloads type each callback's parameters, which a union of callbacks leaves untyped
-    (name: string, fn: (this: MochaContext) => Promise<void> | void): MochaTest;
+    (name: string, fn: (this: MochaContext) => unknown): MochaTest;
 }
 export interface EntrypointTest extends ExclusiveEntrypointTest {
     skip: ExclusiveEntrypointTest;
