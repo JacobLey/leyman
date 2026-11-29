@@ -63,14 +63,56 @@ const normalizedMethods: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * Normalizes a method as `fetch` does, so a server that gets the method as received hashes it the same.
+ * Upper-cases ASCII letters only, as `fetch`'s "byte-uppercase" does: `toUpperCase()` would also map other letters
+ * (`ſ` to `S`, `ﬆ` to `ST`), making `poſt` a `POST`.
+ *
+ * @param value - Any string
+ * @returns It with `a` to `z` upper-cased
+ */
+const asciiUpper = (value: string): string =>
+    value.replaceAll(/[a-z]+/gv, letters => letters.toUpperCase());
+
+/**
+ * Lower-cases ASCII letters only, as `fetch`'s "byte-lowercase" does for header names: `toLowerCase()` would also map
+ * other letters (the Kelvin sign `K` to `k`).
+ *
+ * @param value - Any string
+ * @returns It with `A` to `Z` lower-cased
+ */
+const asciiLower = (value: string): string =>
+    value.replaceAll(/[A-Z]+/gv, letters => letters.toLowerCase());
+
+/**
+ * Normalizes a method as `fetch` does, so a server that gets the method as received hashes it the same: a
+ * byte-case-insensitive match is byte-uppercased ([Fetch, normalize a method](https://fetch.spec.whatwg.org/#concept-method-normalize)).
  *
  * @param method - Method as received
  * @returns The method, upper-cased if `fetch` would
  */
 const normalizeMethod = (method: string): string => {
-    const upper = method.toUpperCase();
+    const upper = asciiUpper(method);
     return normalizedMethods.has(upper) ? upper : method;
+};
+
+/**
+ * Orders strings by code point, which is the byte order of their UTF-8, unlike `<` on UTF-16 code units (which puts
+ * `😀` before `\uFFFD`).
+ *
+ * @param a - A string
+ * @param b - Another
+ * @returns Negative when `a` comes first, positive when `b` does, zero when equal
+ */
+const byCodePoint = (a: string, b: string): number => {
+    // Iterating a string gives its code points
+    const left = Array.from(a, char => char.codePointAt(0)!);
+    const right = Array.from(b, char => char.codePointAt(0)!);
+    for (let i = 0; i < Math.min(left.length, right.length); i++) {
+        const difference = left[i]! - right[i]!;
+        if (difference !== 0) {
+            return difference;
+        }
+    }
+    return left.length - right.length;
 };
 
 const maxLatin1 = 0xff;
@@ -126,14 +168,11 @@ export const computeFingerprint = async ({
     named,
     body,
 }: FingerprintInput): Promise<string> => {
-    // In byte order (names are ASCII, where UTF-16 order is byte order), never by locale
-    // eslint-disable-next-line unicorn/prefer-simple-sort-comparator -- Its suggestion, `a - b`, only sorts numbers
-    const names = [...new Set(named.map(name => name.toLowerCase()))].toSorted((a, b) =>
-        a < b ? -1 : 1
-    );
+    // In byte order of their UTF-8, never by locale
+    const names = [...new Set(named.map(name => asciiLower(name)))].toSorted(byCodePoint);
     const values = new Map<string, string[]>(names.map(name => [name, []]));
     for (const [name, value] of headers) {
-        values.get(name.toLowerCase())?.push(value);
+        values.get(asciiLower(name))?.push(value);
     }
 
     const encoder = new FieldEncoder();
