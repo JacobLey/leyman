@@ -15,7 +15,7 @@ A lifecycle splits this in two. You declare the stages once, like a `build` stag
 
 `lifecycle-planner` is the part of that which doesn't depend on the task runner. For each stage it generates an anchor `stage:_` that waits for what the stage depends on, a `stage:hook` target per hook that runs after the one before it, and the `stage` target that runs after the last hook. It works out which hook each bound task runs in, and rewrites a task's existing `dependsOn` to match. A config that can't work, such as a hook listed twice, a binding to a missing hook, or a stage that depends on the middle of another stage, is rejected with an error that says what to change.
 
-It reads dependencies through a small format you supply, so the same planner handles Nx's `{ "target": "build", "dependencies": true }` and Turborepo's `web#build`. [`nx-lifecycle`](https://www.npmjs.com/package/nx-lifecycle) is built on it.
+It reads dependencies through a small format you supply, so the same planner handles Nx's `{ "target": "build", "dependencies": true }` and Turborepo's `web#build`. It also builds the outline a backend's `explain` command prints, from what the backend reads in its task runner's graph, so every backend prints the same format. [`nx-lifecycle`](https://www.npmjs.com/package/nx-lifecycle) and [`turbo-lifecycle`](https://www.npmjs.com/package/turbo-lifecycle) are built on it.
 
 It doesn't read or write config files, or run anything. If you use Nx, use `nx-lifecycle` instead, since this package is meant for building the same thing for another task runner. For a worked example of the problem, see [WHY-NX-LIFECYCLE.md](https://github.com/JacobLey/leyman/blob/main/apps/nx-lifecycle/WHY-NX-LIFECYCLE.md).
 
@@ -29,6 +29,9 @@ It doesn't read or write config files, or run anything. If you use Nx, use `nx-l
   - [`rewriteDependsOn(params, format)`](#rewritedependsonparams-format)
   - [`validateStaleDependencies(params, format)`](#validatestaledependenciesparams-format)
   - [`getInternalTargets(plan)`](#getinternaltargetsplan)
+  - [`explainLifecycle(params)`](#explainlifecycleparams)
+  - [`formatExplanation(explanation, options?)`](#formatexplanationexplanation-options)
+  - [`getStageNames(plan)`](#getstagenamesplan)
   - [Schemas](#schemas)
   - [Types](#types)
 - [Also See](#also-see)
@@ -138,6 +141,81 @@ A stale target is one that an earlier config generated and the task runner's con
 
 **Returns** `Set<string>`: the names of every anchor and hook. Only the lifecycle depends on these, while anything may depend on a `stage` target.
 
+### `explainLifecycle(params)`
+
+Describes what runs, and in which order, for the stages of one package: each stage after the stages of the same package it depends on, its dependencies, its hooks, and the bound targets the package runs in each. The stages and their dependencies come from the plan. What only the task runner knows (which bound targets the package runs, their other dependencies, and the upstream packages a `^` dependency runs) comes from a `view` the backend builds from its graph.
+
+| Parameter      | Type                        | Default | Description                                            |
+| -------------- | --------------------------- | ------- | ------------------------------------------------------ |
+| `params.plan`  | `LifecyclePlan<Dependency>` | —       | Required. From `planLifecycle`.                        |
+| `params.view`  | `LifecycleView<Dependency>` | —       | Required. The package, as the task runner resolves it. |
+| `params.stage` | `string`                    | —       | Only explain this stage, and the stages it runs after. |
+
+**Returns** `LifecycleExplanation`: the package's name and its stages, in the order they run. Without `stage`, every stage; stages that don't depend on each other keep the order they are declared in.
+
+**Throws** `Error` when `stage` isn't a stage of the plan, listing the stages.
+
+```ts
+import { explainLifecycle, formatExplanation, planLifecycle } from 'lifecycle-planner';
+
+const plan = planLifecycle(
+    {
+        stages: { build: { dependsOn: ['^build'], hooks: ['pre', 'run'] } },
+        bindings: { codegen: 'build:pre', compile: 'build:run' },
+    },
+    turboFormat
+);
+
+const explanation = explainLifecycle({
+    plan,
+    view: {
+        project: 'web',
+        getLocalTask: dependency => (/[#^]/v.test(dependency) ? undefined : dependency),
+        explainStageDependency: dependency =>
+            dependency.startsWith('^') ? { label: dependency, upstream: ['ui'] } : { label: dependency },
+        // `web` has a `compile` script, but no `codegen`
+        explainBoundTarget: task => (task === 'compile' ? [] : null),
+    },
+});
+
+formatExplanation(explanation, { packages: 'packages' });
+// web
+//
+// 1. build
+//    after: ^build (ui)
+//    build:pre (nothing bound)
+//    build:run
+//      compile
+```
+
+#### `LifecycleView<Dependency>`
+
+| Property                 | Type                                                                              | Description                                                                                                                                                                    |
+| ------------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `project`                | `string`                                                                          | Name of the package (or Nx project), printed first.                                                                                                                            |
+| `getLocalTask`           | `(dependency: Dependency) => string \| undefined`                                 | The task a dependency runs in the same package (`build` for `build`), or `undefined` for one that runs in other packages (`^build`, `web#build`). Stages are ordered by these. |
+| `explainStageDependency` | `(dependency: Dependency, stage: string) => DependencyExplanation`                | A stage's dependency, rendered by the backend. For a `^` dependency, include the `upstream` packages it runs.                                                                  |
+| `explainBoundTarget`     | `(target: string, hook: BoundLifecycleTarget) => DependencyExplanation[] \| null` | The target's dependencies besides `hook.previousHook`, or `null` when the package doesn't run the target, which leaves it out.                                                 |
+
+#### `LifecycleExplanation`
+
+`project`, and `stages` in run order. Each stage has a `name`, its `dependsOn` (`DependencyExplanation[]`), `hasHooks`, and `hooks` in order (a stage without hooks has one entry, the stage itself), each with the `targets` the package runs: `{ name, dependsOn }`. A `DependencyExplanation` is `{ label, upstream? }`: the dependency as the backend writes it, and for a `^` dependency, the upstream packages.
+
+### `formatExplanation(explanation, options?)`
+
+Prints an explanation as an indented outline: the package, then each numbered stage with an `after:` line for its dependencies, each hook with its bound targets (or `(nothing bound)`), and `(also after: ...)` for a bound target's other dependencies. A `^` dependency lists its upstream packages in parentheses.
+
+| Parameter          | Type                   | Default      | Description                                                           |
+| ------------------ | ---------------------- | ------------ | --------------------------------------------------------------------- |
+| `explanation`      | `LifecycleExplanation` | —            | Required. From `explainLifecycle`.                                    |
+| `options.packages` | `string`               | `'projects'` | What the task runner calls its packages, in `(no upstream projects)`. |
+
+**Returns** `string`, without a trailing newline.
+
+### `getStageNames(plan)`
+
+**Returns** `string[]`: the plan's stages, in the order they are configured.
+
 ### Schemas
 
 Schemas of a config file, so a backend's JSON schema describes stages and bindings the same way. Each one is a [Standard JSON Schema](https://standardschema.dev/json-schema), so `schema['~standard'].jsonSchema.input({ target })` returns its JSON Schema, which you can pass to a validator or put in your own config schema. The type each one describes is the planner's own, so a validated config can go straight to `planLifecycle`.
@@ -198,4 +276,5 @@ Every target has a `name` and the `stage` it belongs to, and a `kind`:
 ## Also See
 
 - [`nx-lifecycle`](https://www.npmjs.com/package/nx-lifecycle): the Nx plugin built on this package.
+- [`turbo-lifecycle`](https://www.npmjs.com/package/turbo-lifecycle): the Turborepo command line tool built on this package.
 - [Standard JSON Schema](https://standardschema.dev/json-schema): the interface the schemas implement.

@@ -1,51 +1,13 @@
 import type { ProjectGraph, TargetConfiguration } from '@nx/devkit';
+import type { DependencyExplanation, LifecycleExplanation } from 'lifecycle-planner';
 import type { DependsOn } from '#schemas';
 import type { LifecyclePlan } from './processor.js';
+import { explainLifecycle as explainGenericLifecycle } from 'lifecycle-planner';
+
+export { formatExplanation, type LifecycleExplanation } from 'lifecycle-planner';
 
 // Nx's own config may hold any dependency it accepts, not only those the lifecycle schema allows
 type Dependency = DependsOn[number] | NonNullable<TargetConfiguration['dependsOn']>[number];
-
-export interface DependencyExplanation {
-    /**
-     * Dependency as written, e.g. `prepare`, `^build` or `my-server:build`.
-     */
-    label: string;
-    /**
-     * For a `^` dependency, the upstream projects it runs the target of.
-     */
-    upstream?: readonly string[];
-}
-
-export interface BoundTargetExplanation {
-    name: string;
-    /**
-     * Dependencies besides the hook the target is bound after.
-     */
-    dependsOn: readonly DependencyExplanation[];
-}
-
-export interface HookExplanation {
-    name: string;
-    targets: readonly BoundTargetExplanation[];
-}
-
-export interface StageExplanation {
-    name: string;
-    dependsOn: readonly DependencyExplanation[];
-    /**
-     * Hooks in order. A stage without hooks has a single entry, the stage itself.
-     */
-    hooks: readonly HookExplanation[];
-    hasHooks: boolean;
-}
-
-export interface LifecycleExplanation {
-    project: string;
-    /**
-     * Stages in the order they run, each after the stages it depends on.
-     */
-    stages: readonly StageExplanation[];
-}
 
 const normalizeDependency = (
     dependency: Dependency
@@ -119,48 +81,6 @@ const explainDependency = (
 };
 
 /**
- * Stages run after the stages of the same project they depend on.
- * Otherwise, they keep the order they are declared in.
- *
- * @param plan - lifecycle targets
- * @param stageDependencies - stages each stage depends on in the same project
- * @param stage - only order this stage, and the stages it depends on
- * @returns stage names in run order
- */
-const orderStages = (
-    plan: LifecyclePlan,
-    stageDependencies: ReadonlyMap<string, readonly string[]>,
-    stage: string | undefined
-): string[] => {
-    const ordered: string[] = [];
-    const visited = new Set<string>();
-
-    const visit = (name: string): void => {
-        // Nx rejects circular dependencies, so a revisit is already ordered
-        if (visited.has(name)) {
-            return;
-        }
-        visited.add(name);
-        for (const dependency of stageDependencies.get(name)!) {
-            visit(dependency);
-        }
-        ordered.push(name);
-    };
-
-    if (stage === undefined) {
-        for (const [name, target] of plan.lifecycleTargets) {
-            if (target.kind === 'base') {
-                visit(name);
-            }
-        }
-    } else {
-        visit(stage);
-    }
-
-    return ordered;
-};
-
-/**
  * Describes what runs, and in which order, for the stages of one project.
  *
  * Stage dependencies come from the lifecycle configuration.
@@ -192,130 +112,31 @@ export const explainLifecycle = ({
     }
     const targets = node.data.targets ?? {};
 
-    const stageNames = plan.lifecycleTargets
-        .values()
-        .filter(target => target.kind === 'base')
-        .map(target => target.name)
-        .toArray();
-    if (stage !== undefined && !stageNames.includes(stage)) {
-        throw new Error(`Stage ${stage} not found. Stages: ${stageNames.join(', ')}`);
-    }
-
-    const stageDependencies = new Map<string, string[]>();
-    for (const stageName of stageNames) {
-        const anchor = plan.lifecycleTargets.get(`${stageName}:_`)!;
-        stageDependencies.set(
-            stageName,
-            anchor.dependsOn
-                .map(dependency => normalizeDependency(dependency))
-                .filter(
-                    ({ target, dependencies, projects }) =>
-                        dependencies !== true &&
-                        projects === undefined &&
-                        stageNames.includes(target)
-                )
-                .map(({ target }) => target)
-        );
-    }
-
-    const explainTarget = (targetName: string, previousHook: string): BoundTargetExplanation => ({
-        name: targetName,
-        dependsOn: (targets[targetName]?.dependsOn ?? [])
-            .filter(dependency => {
-                const normalized = normalizeDependency(dependency);
-                return (
-                    normalized.target !== previousHook ||
-                    normalized.dependencies !== undefined ||
-                    normalized.projects !== undefined
-                );
-            })
-            .map(dependency => explainDependency(graph, project, dependency)),
+    return explainGenericLifecycle({
+        plan,
+        stage,
+        view: {
+            project,
+            getLocalTask: dependency => {
+                const { target, dependencies, projects } = normalizeDependency(dependency);
+                return dependencies !== true && projects === undefined ? target : undefined;
+            },
+            explainStageDependency: dependency => explainDependency(graph, project, dependency),
+            explainBoundTarget: (targetName, { previousHook }) => {
+                if (!Object.hasOwn(targets, targetName)) {
+                    return null;
+                }
+                return (targets[targetName]!.dependsOn ?? [])
+                    .filter(dependency => {
+                        const normalized = normalizeDependency(dependency);
+                        return (
+                            normalized.target !== previousHook ||
+                            normalized.dependencies !== undefined ||
+                            normalized.projects !== undefined
+                        );
+                    })
+                    .map(dependency => explainDependency(graph, project, dependency));
+            },
+        },
     });
-
-    const stages = orderStages(plan, stageDependencies, stage).map(
-        (stageName): StageExplanation => {
-            const base = plan.lifecycleTargets.get(stageName)!;
-            const anchor = plan.lifecycleTargets.get(`${stageName}:_`)!;
-            const hookTargets = plan.lifecycleTargets
-                .values()
-                .filter(
-                    target =>
-                        target.stage === stageName &&
-                        (target.kind === 'hook' || (target.kind === 'base' && !target.hasHooks))
-                )
-                .toArray();
-
-            return {
-                name: stageName,
-                dependsOn: anchor.dependsOn.map(dependency =>
-                    explainDependency(graph, project, dependency)
-                ),
-                hooks: hookTargets.map(hook => ({
-                    name: hook.name,
-                    targets: [...plan.boundTargets]
-                        .filter(
-                            ([targetName, lifecycleTarget]) =>
-                                lifecycleTarget.name === hook.name &&
-                                Object.hasOwn(targets, targetName)
-                        )
-                        .map(([targetName, lifecycleTarget]) =>
-                            explainTarget(targetName, lifecycleTarget.previousHook)
-                        ),
-                })),
-                hasHooks: base.kind === 'base' && base.hasHooks,
-            };
-        }
-    );
-
-    return { project, stages };
-};
-
-const formatDependencies = (dependencies: readonly DependencyExplanation[]): string =>
-    dependencies
-        .map(({ label, upstream }) => {
-            if (!upstream) {
-                return label;
-            }
-            return `${label} (${upstream.length > 0 ? upstream.join(', ') : 'no upstream projects'})`;
-        })
-        .join('; ');
-
-// Lines of a stage line up after its number, e.g. `1. `
-const STAGE_INDENT = ' '.repeat('1. '.length);
-const HOOK_TARGET_INDENT = `${STAGE_INDENT}  `;
-
-/**
- * Prints an explanation as an indented outline.
- *
- * @param explanation - stages of a project
- * @returns human readable outline
- */
-export const formatExplanation = ({ project, stages }: LifecycleExplanation): string => {
-    const lines = [project];
-
-    for (const [index, stage] of stages.entries()) {
-        lines.push('', `${index + 1}. ${stage.name}`);
-        if (stage.dependsOn.length > 0) {
-            lines.push(`${STAGE_INDENT}after: ${formatDependencies(stage.dependsOn)}`);
-        }
-
-        for (const hook of stage.hooks) {
-            // Targets bound to a stage without hooks are listed under the stage itself
-            const indent = stage.hasHooks ? HOOK_TARGET_INDENT : STAGE_INDENT;
-            if (stage.hasHooks) {
-                lines.push(
-                    `${STAGE_INDENT}${hook.name}${hook.targets.length > 0 ? '' : ' (nothing bound)'}`
-                );
-            }
-            for (const target of hook.targets) {
-                const after =
-                    target.dependsOn.length > 0
-                        ? ` (also after: ${formatDependencies(target.dependsOn)})`
-                        : '';
-                lines.push(`${indent}${target.name}${after}`);
-            }
-        }
-    }
-
-    return lines.join('\n');
 };
