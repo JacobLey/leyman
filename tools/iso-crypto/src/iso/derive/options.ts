@@ -1,4 +1,18 @@
+import type { HashAlgorithm } from '#internal/iso/lib/types.js';
+import { Sizes } from '#internal/iso/lib/types.js';
 import { BITS_PER_BYTE, defaultIterations, defaultSize } from './defaults.js';
+
+/**
+ * Most blocks of its hash that HKDF derives.
+ *
+ * @see {@link https://www.rfc-editor.org/rfc/rfc5869#section-2.3}
+ */
+const HKDF_MAX_BLOCKS = 255;
+/**
+ * Most PBKDF2 iterations `node:crypto` runs. Chromium and WebKit take more, and run for as long as they're told, so
+ * both builds stop at the same count.
+ */
+const PBKDF2_MAX_ITERATIONS = 2_147_483_647;
 
 /**
  * Check the size of a derived key.
@@ -20,17 +34,45 @@ export const keySize = (size: number | undefined = defaultSize): number => {
 };
 
 /**
+ * Check the size of a key derived with HKDF, which derives at most 255 blocks of its hash.
+ *
+ * `node:crypto` and Web Crypto reject a larger size with different errors, so both builds check first.
+ *
+ * @param size - key size in bits, defaults to 256
+ * @param hash - hash HKDF is built on
+ * @returns key size in bits
+ * @throws {RangeError} unless the size is a positive multiple of 8, and at most 255 blocks of the hash
+ */
+export const hkdfKeySize = (size: number | undefined, hash: HashAlgorithm): number => {
+    const bits = keySize(size);
+    const { hashBits, hashName } =
+        hash.algorithm === 'SHA1'
+            ? { hashBits: Sizes.KEY_160, hashName: 'SHA1' }
+            : { hashBits: hash.size, hashName: `SHA${hash.size}` };
+    const maxBits = HKDF_MAX_BLOCKS * hashBits;
+    if (bits > maxBits) {
+        throw new RangeError(`HKDF with ${hashName} derives at most ${maxBits} bits, got ${bits}`);
+    }
+    return bits;
+};
+
+/**
  * Check the number of PBKDF2 iterations.
  *
  * Web Crypto rounds a fractional count down, where `node:crypto` throws, so both builds throw instead.
  *
  * @param iterations - PBKDF2 iterations, defaults to 600,000
  * @returns PBKDF2 iterations
- * @throws {RangeError} unless the count is a positive integer
+ * @throws {RangeError} unless the count is a positive integer, at most 2,147,483,647
  */
 export const pbkdf2Iterations = (iterations: number | undefined = defaultIterations): number => {
     if (!Number.isSafeInteger(iterations) || iterations <= 0) {
         throw new RangeError(`PBKDF2 iterations must be a positive integer, got ${iterations}`);
+    }
+    if (iterations > PBKDF2_MAX_ITERATIONS) {
+        throw new RangeError(
+            `PBKDF2 iterations must be at most ${PBKDF2_MAX_ITERATIONS}, got ${iterations}`
+        );
     }
     return iterations;
 };

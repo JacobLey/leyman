@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { decode } from '#encode';
 import { defaultHash } from '#internal/iso/lib/types.js';
 import { BITS_PER_BYTE } from './defaults.js';
-import { keySize, pbkdf2Iterations } from './options.js';
+import { hkdfKeySize, keySize, pbkdf2Iterations } from './options.js';
 
 const hkdfAsync = promisify(hkdf);
 const pbkdf2Async = promisify(pbkdf2);
@@ -14,10 +14,11 @@ const hashAlgorithm = ({ algorithm, size }: HashAlgorithm): string =>
     algorithm === 'SHA1' ? 'sha1' : `sha${size}`;
 
 export const deriveKey: (typeof Derive)['deriveKey'] = async ({ secret, salt }, options = {}) => {
-    const digest = hashAlgorithm(options.hash ?? defaultHash);
-    const bytes = keySize(options.size) / BITS_PER_BYTE;
+    const hashOption = options.hash ?? defaultHash;
+    const digest = hashAlgorithm(hashOption);
 
     if (options.algorithm === 'HKDF') {
+        const bytes = hkdfKeySize(options.size, hashOption) / BITS_PER_BYTE;
         const key = await hkdfAsync(
             digest,
             decode(secret),
@@ -28,6 +29,7 @@ export const deriveKey: (typeof Derive)['deriveKey'] = async ({ secret, salt }, 
         return new Uint8Array(key);
     }
 
+    const bytes = keySize(options.size) / BITS_PER_BYTE;
     const key = await pbkdf2Async(
         decode(secret),
         decode(salt),

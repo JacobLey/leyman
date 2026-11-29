@@ -528,7 +528,7 @@ Asynchronously derives a key of a fixed size from a secret. Use the result as th
 | `iterations` | `number`             | `600_000`  | PBKDF2 only. OWASP's recommendation for PBKDF2 with SHA256.                                                                                           |
 | `info`       | `InputText`          | `''`       | HKDF only. Context for the key, so one secret can derive several unrelated keys.                                                                      |
 
-Throws a `RangeError` for a `size` that isn't a positive multiple of 8, or `iterations` that aren't a positive integer.
+Throws a `RangeError` for a `size` that isn't a positive multiple of 8, or `iterations` that aren't a positive integer up to 2,147,483,647 (the most `node:crypto` runs). HKDF derives at most 255 blocks of its hash, e.g. 65,280 bits with SHA256, and throws a `RangeError` for a larger `size`.
 
 ### generateEccPrivateKey(curve?: Curve)
 

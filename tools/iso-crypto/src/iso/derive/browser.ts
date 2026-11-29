@@ -2,7 +2,7 @@ import type { HashAlgorithm } from '#internal/iso/lib/types.js';
 import type * as Derive from './types.js';
 import { decode } from '#encode';
 import { defaultHash } from '#internal/iso/lib/types.js';
-import { keySize, pbkdf2Iterations } from './options.js';
+import { hkdfKeySize, keySize, pbkdf2Iterations } from './options.js';
 
 const { crypto } = globalThis;
 
@@ -10,9 +10,13 @@ const hashAlgorithm = ({ algorithm, size }: HashAlgorithm): string =>
     algorithm === 'SHA1' ? 'SHA-1' : `SHA-${size}`;
 
 export const deriveKey: (typeof Derive)['deriveKey'] = async ({ secret, salt }, options = {}) => {
-    const hash = hashAlgorithm(options.hash ?? defaultHash);
+    const hashOption = options.hash ?? defaultHash;
+    const hash = hashAlgorithm(hashOption);
     const name = options.algorithm ?? 'PBKDF2';
-    const size = keySize(options.size);
+    const size =
+        options.algorithm === 'HKDF'
+            ? hkdfKeySize(options.size, hashOption)
+            : keySize(options.size);
 
     const key = await crypto.subtle.importKey('raw', decode(secret), name, false, ['deriveBits']);
 

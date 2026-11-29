@@ -55,6 +55,40 @@ suite('Derive', () => {
                 expect(key).to.have.length(16);
             });
 
+            test('HKDF derives at most 255 blocks of its hash', async () => {
+                for (const { hash, hashName, maxBits } of [
+                    { hash: { algorithm: 'SHA1' }, hashName: 'SHA1', maxBits: 255 * 160 },
+                    {
+                        hash: { algorithm: 'SHA2', size: 512 },
+                        hashName: 'SHA512',
+                        maxBits: 255 * 512,
+                    },
+                ] as const) {
+                    const params = { secret: 'secret', salt: 'salt' };
+                    const key = await source.deriveKey(params, {
+                        hash,
+                        algorithm: 'HKDF',
+                        size: maxBits,
+                    });
+                    expect(key).to.have.length(maxBits / 8);
+                    await expect(
+                        source.deriveKey(params, { hash, algorithm: 'HKDF', size: maxBits + 8 })
+                    ).to.be.rejectedWith(
+                        RangeError,
+                        `HKDF with ${hashName} derives at most ${maxBits} bits, got ${maxBits + 8}`
+                    );
+                }
+            });
+
+            test('PBKDF2 runs at most 2,147,483,647 iterations', async () => {
+                await expect(
+                    source.deriveKey({ secret: 'secret', salt: 'salt' }, { iterations: 2 ** 31 })
+                ).to.be.rejectedWith(
+                    RangeError,
+                    'PBKDF2 iterations must be at most 2147483647, got 2147483648'
+                );
+            });
+
             test('Defaults to 256 bit PBKDF2 with 600,000 iterations', async () => {
                 const [defaults, explicit] = await Promise.all([
                     source.deriveKey({ secret: 'password', salt: 'salt' }),
