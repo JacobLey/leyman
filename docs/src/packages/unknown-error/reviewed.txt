@@ -5,7 +5,7 @@
 83cb274298010c97545e9511d36aa9a609aaa08384be54e6c96fe56f876434fc  tools/unknown-error/README.md
 49bf3440e356a9ba6aba9b218efb986af79ad833c33649539dd13a163c74735a  tools/unknown-error/WHY-UNKNOWN-ERROR.md
 7a25606129fb771b9c495d1f3f5b78270e869c1826a81ec733f3972457e754cc  tools/unknown-error/dist/index.d.ts
-92eeb45d3b30a10e5af4b0891a6e878172a5a83f37bd8d1c07d75eeff5449b4b  tools/unknown-error/dist/lib/to-error.d.ts
+e5084b2ae50b5e68eec2e9f9dc28145766bb5fe78da64bdeac0aedc2f09cc8f5  tools/unknown-error/dist/lib/to-error.d.ts
 be88d636e033bc2a8f6f09f16f7ddfb0db6e6507e70146e349e1a1fb5f80ae51  tools/unknown-error/dist/lib/walk.d.ts
 ac5e58612cddb706679b37f7068622075d4abcaeb419f1f4e169bce0aba8ac99  tools/unknown-error/dist/to-error.d.ts
 6b176419af2dee9c296bf9698d9c47706090fea7a41441a57b77ddfb7cc6c58b  tools/unknown-error/dist/walk.d.ts

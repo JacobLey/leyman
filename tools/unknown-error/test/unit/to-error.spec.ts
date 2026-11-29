@@ -17,6 +17,11 @@ suite('to-error', () => {
             expect(error.thrown).to.equal(thrown);
         });
 
+        test('Types its name as NonError', () => {
+            const error = new NonError('x');
+            expectTypeOf(error.name).toEqualTypeOf<'NonError'>();
+        });
+
         test('Accepts standard Error options', () => {
             const cause = new Error('cause');
             const error = new NonError('thrown', { cause });

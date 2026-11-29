@@ -11,6 +11,7 @@ const MAX_MESSAGE_LENGTH = 1000;
  * The message describes the value, and the value itself is kept as `thrown`.
  */
 export class NonError extends Error {
+    declare public name: 'NonError';
     public readonly thrown: unknown;
 
     /**

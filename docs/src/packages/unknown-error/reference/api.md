@@ -59,11 +59,11 @@ Only real Errors match. To match error-like objects too, use `hasCode(toError(er
 | `thrown`  | `unknown`      | —       | The value that was thrown.               |
 | `options` | `ErrorOptions` | —       | Standard Error options, such as `cause`. |
 
-| Property  | Type      | Description                                                                                                                           |
-| --------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`    | `string`  | `'NonError'`.                                                                                                                         |
-| `message` | `string`  | A description of `thrown`, cut to 1,000 characters. See [Everything else](/packages/unknown-error/guides/converting#everything-else). |
-| `thrown`  | `unknown` | The original value.                                                                                                                   |
+| Property  | Type         | Description                                                                                                                           |
+| --------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`    | `'NonError'` |                                                                                                                                       |
+| `message` | `string`     | A description of `thrown`, cut to 1,000 characters. See [Everything else](/packages/unknown-error/guides/converting#everything-else). |
+| `thrown`  | `unknown`    | The original value.                                                                                                                   |
 
 ## `walkErrors(value, options?)`
 
