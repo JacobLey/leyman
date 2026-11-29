@@ -628,6 +628,13 @@ abModule.mergeModule(bcModule);
 
 Similarly to the enforcement that bindings are unique, there is enforcement that the collected module has outputs that successfully satisfy all dependencies. Note these enforcements are _only_ at build time. The equivalent runtime checks are enforced during the later `container.check()` stage.
 
+`createContainer()` (or `toContainer()`) on a module with unbound dependencies names them in the type error, each as the type its provider receives and its `.named()` name:
+
+```
+... parameter of type '{ missingDependencies: [type: string, named: "dbUrl"] | [type: Logger, named: null];
+error: "Error: some dependencies have no binding. Add bindings for them before creating a container."; } & Module<...>'.
+```
+
 If you declare a binding that returns a nullable value, Haywire will enforce that any and all dependencies on that type support null.
 
 Similarly introducing dependencies that require a stricter version of existing outputs, is also an error.

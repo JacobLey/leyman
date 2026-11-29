@@ -86,6 +86,20 @@ suite('module', () => {
         // @ts-expect-error
         createContainer(bazModule);
 
+        test('The type error names the dependencies with no binding', () => {
+            type Missing =
+                | [type: 'a' | 'b' | null | undefined, named: 'AorB']
+                | [type: number, named: 'num'];
+            expectTypeOf<
+                Parameters<
+                    typeof Module.createContainer<typeof bazModule>
+                >[0]['missingDependencies']
+            >().toEqualTypeOf<Missing>();
+            expectTypeOf<
+                ThisParameterType<typeof bazModule.toContainer>['missingDependencies']
+            >().toEqualTypeOf<Missing>();
+        });
+
         suite('addBinding', () => {
             const module = aOrBModule.addBinding(numberBinding).addBinding(fooBinding);
             expectTypeOf(module).toEqualTypeOf(

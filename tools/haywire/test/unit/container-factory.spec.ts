@@ -3,7 +3,14 @@ import type { CombineListOutputs } from '#module';
 import type { ExpandOutput } from '#types';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
-import { bind, createContainer, createContainerFactory, createModule, identifier } from 'haywire';
+import {
+    bind,
+    ContainerFactory,
+    createContainer,
+    createContainerFactory,
+    createModule,
+    identifier,
+} from 'haywire';
 import { suite, test } from 'mocha-chain';
 import { HaywireDuplicateOutputError, HaywireProviderMissingError } from '#errors';
 
@@ -68,6 +75,20 @@ suite('factory', () => {
                 message:
                     'Providers missing for container: D(named: d, nullable) (needed by B), D(named: d, undefinable) (needed by c), E (needed by c), F(nullable, undefinable) (needed by c)',
             });
+
+        // The type errors name the same dependencies
+        type Missing =
+            | [type: D | null, named: 'd']
+            | [type: D | undefined, named: 'd']
+            | [type: E, named: null]
+            | [type: F | null | undefined, named: null];
+        expectTypeOf(ContainerFactory.createContainer<typeof factory>)
+            .parameter(0)
+            .toHaveProperty('missingDependencies')
+            .toEqualTypeOf<Missing>();
+        expectTypeOf<Parameters<typeof factory.toContainer>>()
+            .toHaveProperty('missingDependencies')
+            .toEqualTypeOf<Missing>();
     });
 
     suite('sync', () => {

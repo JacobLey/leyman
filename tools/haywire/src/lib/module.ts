@@ -329,11 +329,54 @@ type ListDependencies<Dependencies extends [Extendable]> = Extract<
     [NonExtendable<any, any, any, true, any, any>]
 >;
 
-type ValidateToContainer<Outputs extends [Extendable], Dependencies extends [Extendable]> = [
+/**
+ * Dependencies with no binding, each as the type its provider would receive and its `named()` name,
+ * e.g. `[type: number | null, named: "limit"]`. Short, so that TypeScript prints several before it truncates the error.
+ *
+ * @template Missing - dependencies with no binding
+ */
+type MissingIds<Missing extends [Extendable]> = Missing extends [
+    NonExtendable<infer T, any, infer Named, infer List, infer Nullable, infer Undefinable>,
+]
+    ? [
+          type:
+              | T
+              | (Nullable extends true ? null : never)
+              | (Undefinable extends true ? undefined : never) extends infer Value
+              ? List extends true
+                  ? Value[]
+                  : Value
+              : never,
+          named: Named,
+      ]
+    : never;
+
+/**
+ * Fails with the `MissingOutput` message, and names the dependencies with no binding (`missingDependencies`),
+ * so the type error says what to bind.
+ * The ids come before the message, so TypeScript prints them before it truncates the error.
+ *
+ * @template Missing - dependencies with no binding, never when every dependency has one
+ */
+export type InvalidMissingOutputs<Missing extends [Extendable]> = [Missing] extends [never]
+    ? unknown
+    : {
+          missingDependencies: MissingIds<Missing>;
+          error: Invalid<[InvalidInput<'MissingOutput'>]>['error'];
+      };
+
+/**
+ * Dependencies with no binding, never when every dependency has one.
+ * Only collected when the check fails, so a valid module only pays for the check.
+ *
+ * @template Outputs - outputs of the module
+ * @template Dependencies - dependencies of the module
+ */
+type MissingDependencies<Outputs extends [Extendable], Dependencies extends [Extendable]> = [
     Dependencies,
 ] extends [Outputs]
-    ? []
-    : [InvalidInput<'MissingOutput'>];
+    ? never
+    : Exclude<Dependencies, Outputs>;
 
 declare const idType: unique symbol;
 /**
@@ -623,9 +666,10 @@ export class Module<
      * @param options - how the container handles provider errors
      */
     public toContainer(
-        this: Invalid<
-            ValidateConcrete<Outputs, ValidateToContainer<ListOutputs | Outputs, Dependencies>>
-        >,
+        // Skipped when `Outputs` is `any`, see `ValidateConcrete`
+        this: 0 extends 1 & Outputs
+            ? unknown
+            : InvalidMissingOutputs<MissingDependencies<ListOutputs | Outputs, Dependencies>>,
         options?: ContainerOptions
     ): MaybeSyncContainer<ListOutputs | Outputs, Async>;
     public toContainer(options: ContainerOptions = {}): Container<ListOutputs | Outputs> {
@@ -649,8 +693,8 @@ export class Module<
      */
     public static createContainer<T extends GenericModule>(
         this: void,
-        mod: Invalid<
-            ValidateToContainer<
+        mod: InvalidMissingOutputs<
+            MissingDependencies<
                 T[typeof idType]['listOutputs'] | T[typeof idType]['outputs'],
                 T[typeof idType]['dependencies']
             >

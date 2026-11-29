@@ -4,6 +4,15 @@ description: Read Haywire's container and request errors, and draw a container's
 
 # Debugging
 
+## Reading type errors
+
+Most type errors say what is wrong in an `error` property, e.g. `"Error: an output is already bound. Use replaceBinding() on a module to swap it."`. Creating a container from a module with unbound dependencies also names them, each as the type its provider receives and its `.named()` name:
+
+```sh
+... parameter of type '{ missingDependencies: [type: string, named: "dbUrl"] | [type: Logger, named: null];
+error: "Error: some dependencies have no binding. Add bindings for them before creating a container."; } & Module<...>'.
+```
+
 ## Reading check errors
 
 Types catch most wiring mistakes, and [`container.check()`](/packages/haywire/guides/testing#check-the-container) catches the rest. Its errors name the bindings involved, not only the id that failed.

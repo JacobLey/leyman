@@ -16,17 +16,11 @@ import type {
 } from '#identifier';
 import type {
     CombineListOutputs,
+    InvalidMissingOutputs,
     ValidateOutputIdDoesNotExist,
     ValidateOutputSatisfiesDependency,
 } from '#module';
-import type {
-    Extendable,
-    InstanceOfClass,
-    Invalid,
-    InvalidInput,
-    IsClass,
-    ValidateConcrete,
-} from '#types';
+import type { Extendable, InstanceOfClass, Invalid, IsClass, ValidateConcrete } from '#types';
 import { collectDependentIds, InstanceBinding, normalizeOutputId, TempBinding } from '#binding';
 import { addBoundInstances, createAsyncContainer, createSyncContainer } from '#container';
 import { HaywireDuplicateOutputError, HaywireProviderMissingError } from '#errors';
@@ -47,20 +41,19 @@ type ValidateBindInstance<
 ];
 
 /**
- * Verify that the container has no dependencies remaining unbound before exposing the container.
+ * Verify that the container has no dependencies remaining unbound before exposing the container,
+ * naming the ones that are on failure.
  * Exclude outputs before checking (even though dependencies _should_ already do that) so that `GenericContainerFactory` templates
  * can use this method.
  *
  * @template F - factory
  */
-type ValidateToContainer<F extends GenericContainerFactory> = [
+type ValidateToContainer<F extends GenericContainerFactory> = InvalidMissingOutputs<
     Exclude<
         F[typeof idType]['dependencies'],
         F[typeof idType]['listOutputs'] | F[typeof idType]['outputs']
-    >,
-] extends [never]
-    ? []
-    : [InvalidInput<'MissingOutput'>];
+    >
+>;
 
 /**
  * Output id for an id or class passed to `bindInstance`.
@@ -415,7 +408,7 @@ export class ContainerFactory<
     public toContainer(
         // Not a `this` check: factories are usually incomplete, and would stop matching `GenericContainerFactory`.
         // An intersection, unlike a tuple, makes a missing argument fail on its type, which shows the message.
-        ...invalidInput: Invalid<ValidateToContainer<this>> & []
+        ...invalidInput: ValidateToContainer<this> & []
     ): MaybeSyncContainer<ListOutputs | Outputs, Async>;
     public toContainer(): MaybeSyncContainer<ListOutputs | Outputs, Async> {
         if (this.#missingDependencyOutputsByBaseId.size > 0) {
@@ -434,7 +427,7 @@ export class ContainerFactory<
 
     public static createContainer<F extends GenericContainerFactory>(
         this: void,
-        factory: F & Invalid<ValidateToContainer<F>>
+        factory: F & ValidateToContainer<F>
     ): ReturnType<F['toContainer']>;
     public static createContainer<F extends GenericContainerFactory>(
         this: void,
