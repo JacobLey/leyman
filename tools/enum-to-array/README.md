@@ -53,13 +53,15 @@ console.log(enumToArray(MyEnum));
 
 TypeScript's [reverse mappings](https://www.typescriptlang.org/docs/handbook/enums.html#reverse-mappings) for numeric enums add extra entries to the enum object (e.g. `{ FOO: 0, 0: 'FOO' }`). All three functions filter these out automatically, returning only the forward key→value pairs.
 
-Any object with string keys is accepted, so an `as const` object works the same way as an enum. A value typed as an `interface` works too. Results are arrays of the union of members rather than tuples, and an enum with no members gives `[]`. Order follows `Object.keys`, so integer-like keys of a plain object come first, in ascending order.
+Any object with string keys is accepted, so an `as const` object works the same way as an enum. A value typed as an `interface` works too, and optional properties that are absent are left out. Results are arrays of the union of members rather than tuples, and an enum with no members gives `[]`. A type with an index signature, such as `Record<string, number>`, gives arrays of its key and value types (`{ key: string; value: number }[]`). Keys are typed as `Object.keys` returns them, so a numeric key `1` is the string `'1'`.
+
+Order follows `Object.keys`: declaration order, except that integer-like keys of a plain object come first, in ascending order. Enum member names can't be integer-like, so an enum always comes back in declaration order.
 
 ## API
 
 ### `enumToArray(enumDict)`
 
-Returns key-value pairs for all enum members in declaration order.
+Returns key-value pairs for all enum members, in [`Object.keys` order](#usage).
 
 **Parameters**
 
@@ -78,7 +80,7 @@ console.log(enumToArray(MyEnum));
 
 ### `enumToValues(enumDict, options?)`
 
-Returns only the values of the enum in declaration order. TypeScript narrows the return type to the enum's value union type.
+Returns only the values of the enum, in [`Object.keys` order](#usage). TypeScript narrows the return type to the enum's value union type.
 
 **Parameters**
 
@@ -102,7 +104,7 @@ console.log(enumToValues(MyEnum, { unique: true }));
 
 ### `enumToKeys(enumDict)`
 
-Returns only the keys of the enum in declaration order.
+Returns only the keys of the enum, in [`Object.keys` order](#usage).
 
 **Parameters**
 

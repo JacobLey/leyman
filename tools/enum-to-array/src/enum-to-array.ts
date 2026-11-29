@@ -1,8 +1,30 @@
-type Values<T> = T[Extract<keyof T, string>];
+/**
+ * A key as `Object.entries` reports it: numeric keys (`{ 1: 'a' }`, `Record<number, T>`) come back as strings, and
+ * symbol keys are skipped.
+ *
+ * @template Key - a key of the input type
+ */
+type EntryKey<Key> = Key extends string ? Key : Key extends number ? `${Key}` : never;
 
-type IfEmpty<Enum extends object, Else> =
-    // eslint-disable-next-line @typescript-eslint/no-generated-empty-object-type -- Only an empty enum is assignable from `{}`
-    Record<never, string> extends Enum ? [] : Else;
+/**
+ * Union of the `{ key, value }` pairs `Object.entries` can return for `Enum`.
+ * Literal keys (enums, `as const` objects, interfaces) give one member per key, and an index signature
+ * (`Record<string, number>`) gives its key and value types.
+ * `-?` keeps an optional property's absence out of the union: an absent property has no entry at all.
+ *
+ * @template Enum - the input type
+ */
+type Entry<Enum extends object> = {
+    [Key in keyof Enum]-?: Key extends symbol ? never : { key: EntryKey<Key>; value: Enum[Key] };
+}[keyof Enum];
+
+/**
+ * A type with no keys at all (an enum with no members) can only give `[]`.
+ *
+ * @template Enum - the input type
+ * @template Item - what the list holds when `Enum` has keys
+ */
+type ListOf<Enum extends object, Item> = [keyof Enum] extends [never] ? [] : Item[];
 
 /**
  * List key-value pairs of enum, in order that they occur.
@@ -18,14 +40,7 @@ type IfEmpty<Enum extends object, Else> =
  * @param enumDict - enum variable
  * @returns list of key+value
  */
-export const enumToArray = <Enum extends object>(
-    enumDict: Enum
-): IfEmpty<
-    Enum,
-    Values<{
-        [key in keyof Enum]: number extends key ? never : { key: key; value: Enum[key] };
-    }>[]
-> => {
+export const enumToArray = <Enum extends object>(enumDict: Enum): ListOf<Enum, Entry<Enum>> => {
     const knownValues: {
         value: unknown;
         key: string;
@@ -45,12 +60,7 @@ export const enumToArray = <Enum extends object>(
         }
     }
 
-    return knownValues as IfEmpty<
-        Enum,
-        Values<{
-            [key in keyof Enum]: number extends key ? never : { key: key; value: Enum[key] };
-        }>[]
-    >;
+    return knownValues as ListOf<Enum, Entry<Enum>>;
 };
 
 /**
@@ -87,20 +97,10 @@ export const enumToValues = <Enum extends object>(
          */
         unique?: boolean;
     } = {}
-): IfEmpty<
-    Enum,
-    Values<{
-        [key in keyof Enum]: number extends key ? never : Enum[key];
-    }>[]
-> => {
+): ListOf<Enum, Entry<Enum>['value']> => {
     const arr = enumToArray(enumDict).map(v => v.value);
 
-    return (unique ? [...new Set(arr)] : arr) as IfEmpty<
-        Enum,
-        Values<{
-            [key in keyof Enum]: number extends key ? never : Enum[key];
-        }>[]
-    >;
+    return (unique ? [...new Set(arr)] : arr) as ListOf<Enum, Entry<Enum>['value']>;
 };
 
 /**
@@ -118,5 +118,5 @@ export const enumToValues = <Enum extends object>(
  * @param enumDict - enum variable
  * @returns list of enum keys
  */
-export const enumToKeys = <Enum extends object>(enumDict: Enum): IfEmpty<Enum, (keyof Enum)[]> =>
-    enumToArray(enumDict).map(v => v.key) as IfEmpty<Enum, (keyof Enum)[]>;
+export const enumToKeys = <Enum extends object>(enumDict: Enum): ListOf<Enum, Entry<Enum>['key']> =>
+    enumToArray(enumDict).map(v => v.key) as ListOf<Enum, Entry<Enum>['key']>;

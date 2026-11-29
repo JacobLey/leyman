@@ -411,6 +411,86 @@ suite('enumToArray', () => {
         expectTypeOf(EnumToArray.enumToKeys(colors)).toEqualTypeOf<('blue' | 'red')[]>();
     });
 
+    test('Object typed with optional properties', () => {
+        interface Flags {
+            debug?: boolean;
+            color?: boolean;
+        }
+        const flags: Flags = { debug: true };
+
+        expectTypeOf(EnumToArray.enumToArray(flags)).toEqualTypeOf<
+            (
+                | { key: 'color'; value: boolean | undefined }
+                | { key: 'debug'; value: boolean | undefined }
+            )[]
+        >();
+        expect(EnumToArray.enumToArray(flags)).to.deep.equal([{ key: 'debug', value: true }]);
+        expectTypeOf(EnumToArray.enumToValues(flags)).toEqualTypeOf<(boolean | undefined)[]>();
+        expect(EnumToArray.enumToValues(flags)).to.deep.equal([true]);
+        expectTypeOf(EnumToArray.enumToKeys(flags)).toEqualTypeOf<('color' | 'debug')[]>();
+        expect(EnumToArray.enumToKeys(flags)).to.deep.equal(['debug']);
+
+        interface Named {
+            name: string;
+            debug?: boolean;
+        }
+        const named: Named = { name: 'x' };
+
+        expectTypeOf(EnumToArray.enumToArray(named)).toEqualTypeOf<
+            ({ key: 'debug'; value: boolean | undefined } | { key: 'name'; value: string })[]
+        >();
+        expect(EnumToArray.enumToArray(named)).to.deep.equal([{ key: 'name', value: 'x' }]);
+    });
+
+    test('Record with an index signature', () => {
+        const ports: Record<string, number> = { http: 80, https: 443 };
+
+        expectTypeOf(EnumToArray.enumToArray(ports)).toEqualTypeOf<
+            { key: string; value: number }[]
+        >();
+        expect(EnumToArray.enumToArray(ports)).to.deep.equal([
+            { key: 'http', value: 80 },
+            { key: 'https', value: 443 },
+        ]);
+        expectTypeOf(EnumToArray.enumToValues(ports)).toEqualTypeOf<number[]>();
+        expect(EnumToArray.enumToValues(ports)).to.deep.equal([80, 443]);
+        expectTypeOf(EnumToArray.enumToKeys(ports)).toEqualTypeOf<string[]>();
+        expect(EnumToArray.enumToKeys(ports)).to.deep.equal(['http', 'https']);
+
+        const codes: Record<number, string> = { 200: 'OK', 404: 'Not Found' };
+
+        expectTypeOf(EnumToArray.enumToArray(codes)).toEqualTypeOf<
+            { key: `${number}`; value: string }[]
+        >();
+        expect(EnumToArray.enumToArray(codes)).to.deep.equal([
+            { key: '200', value: 'OK' },
+            { key: '404', value: 'Not Found' },
+        ]);
+        expectTypeOf(EnumToArray.enumToKeys(codes)).toEqualTypeOf<`${number}`[]>();
+    });
+
+    test('`as const` object with an integer-like key', () => {
+        const regions = { eu: 'eu-west-1', us: 'us-east-1', 1: 'ap-south-1' } as const;
+
+        expectTypeOf(EnumToArray.enumToArray(regions)).toEqualTypeOf<
+            (
+                | { key: '1'; value: 'ap-south-1' }
+                | { key: 'eu'; value: 'eu-west-1' }
+                | { key: 'us'; value: 'us-east-1' }
+            )[]
+        >();
+        // `Object.keys` order: integer-like keys first.
+        expect(EnumToArray.enumToArray(regions)).to.deep.equal([
+            { key: '1', value: 'ap-south-1' },
+            { key: 'eu', value: 'eu-west-1' },
+            { key: 'us', value: 'us-east-1' },
+        ]);
+        expectTypeOf(EnumToArray.enumToValues(regions)).toEqualTypeOf<
+            ('ap-south-1' | 'eu-west-1' | 'us-east-1')[]
+        >();
+        expectTypeOf(EnumToArray.enumToKeys(regions)).toEqualTypeOf<('1' | 'eu' | 'us')[]>();
+    });
+
     test('Empty enum', () => {
         enum Empty {}
 
