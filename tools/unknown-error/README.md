@@ -197,6 +197,8 @@ console.log(formatError(new Error('request failed', { cause: new Error('ECONNREF
 
 Causes are labeled `Caused by:`, and `AggregateError` entries `-`. Each error is printed as its `stack`, with a `Name: message` line added first when the stack doesn't start with one (as in Firefox and Safari). Where `maxDepth` cut the walk short, a `… more causes omitted` line says so.
 
+Indentation stops growing at level 32 (the default `maxDepth`): deeper levels are indented the same as level 32, so with `maxDepth: Infinity` the output grows in proportion to the depth rather than its square.
+
 ## Compared to alternatives
 
 |                                     | unknown-error | [normalize-exception](https://www.npmjs.com/package/normalize-exception) | [ensure-error](https://www.npmjs.com/package/ensure-error) | [serialize-error](https://www.npmjs.com/package/serialize-error) | [pony-cause](https://www.npmjs.com/package/pony-cause) |

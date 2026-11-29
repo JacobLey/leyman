@@ -158,6 +158,15 @@ suite('walk', () => {
 
     suite('formatError', () => {
         /**
+         * Width of each line's leading spaces.
+         *
+         * @param text - formatted output
+         * @returns the indent of each line
+         */
+        const indents = (text: string): number[] =>
+            text.split('\n').map(line => line.length - line.trimStart().length);
+
+        /**
          * Builds an error whose stack is only its header, so tests don't depend on stack frames.
          *
          * @param message - error message
@@ -222,6 +231,23 @@ suite('walk', () => {
             const error = withStack(new Error('m'), '');
             Object.defineProperty(error, 'name', { value: 7 });
             expect(formatError(error)).to.equal('7: m');
+        });
+
+        test('Stops indenting below 32 levels', () => {
+            const lines = indents(formatError(chain(40), { maxDepth: Number.POSITIVE_INFINITY }));
+            expect(lines.slice(30)).to.deep.equal(
+                Array.from({ length: 11 }, (_, i) => 4 * Math.min(30 + i, 32))
+            );
+        });
+
+        test('Formats chains too deep to indent in full', function (this: Context) {
+            // A fraction of a second alone, but a full CI run shares a small runner with every other suite
+            this.timeout(10_000);
+            const depth = 100_000;
+            const output = formatError(chain(depth), { maxDepth: Number.POSITIVE_INFINITY });
+            // Each line holds at most the capped indent, a label and an `Error: e99999` header
+            const longestLine = 4 * 32 + 'Caused by: Error: e99999'.length;
+            expect(output.length).to.be.at.most((depth + 1) * (longestLine + 1));
         });
 
         test('Notes where maxDepth cut the chain', () => {

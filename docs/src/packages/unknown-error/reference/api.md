@@ -85,7 +85,7 @@ Formats an error with every cause and `AggregateError` entry, each indented unde
 | `value`   | `unknown`                     | —       | A caught value. |
 | `options` | [`WalkOptions`](#walkoptions) | `{}`    |                 |
 
-**Returns** `string`. Each error is printed as its `stack`, with a `Name: message` line added first when the stack doesn't start with one. Where `maxDepth` cut the walk short, a `… more causes omitted` line says so.
+**Returns** `string`. Each error is printed as its `stack`, with a `Name: message` line added first when the stack doesn't start with one. Where `maxDepth` cut the walk short, a `… more causes omitted` line says so. Indentation stops growing at level 32, so the output grows in proportion to the depth.
 
 ## Types
 

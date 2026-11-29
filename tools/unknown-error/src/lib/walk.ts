@@ -49,6 +49,16 @@ interface Pending {
 
 const DEFAULT_MAX_DEPTH = 32;
 const INDENT_WIDTH = 4;
+/**
+ * Deepest level `formatError` indents further than its parent. Below it, every level has the same
+ * indent as this one.
+ *
+ * Indenting every level by its depth makes the output grow with the square of the depth: a
+ * 10,000-deep chain needs hundreds of MB, past the longest string a runtime can build, and
+ * `formatError` would throw. Capping the indent keeps the output linear in depth. The cap is the
+ * default `maxDepth`, so a walk with default options is always indented in full.
+ */
+const MAX_INDENT_DEPTH = DEFAULT_MAX_DEPTH;
 
 /**
  * The `cause` and `errors` entries of an error, in the order they are visited.
@@ -146,7 +156,8 @@ const describe = (error: Error): string => {
 };
 
 /**
- * Formats an error with every cause and `AggregateError` entry, indented by depth. Never throws.
+ * Formats an error with every cause and `AggregateError` entry, indented by depth up to
+ * {@link MAX_INDENT_DEPTH}. Never throws.
  *
  * Each error is printed as its stack, with causes labeled `Caused by:` and `AggregateError` entries
  * labeled `-`.
@@ -158,7 +169,7 @@ const describe = (error: Error): string => {
 export const formatError = (value: unknown, options: WalkOptions = {}): string => {
     const lines: string[] = [];
     for (const { error, depth, relation, truncated } of walkErrors(value, options)) {
-        const indent = ' '.repeat(INDENT_WIDTH * depth);
+        const indent = ' '.repeat(INDENT_WIDTH * Math.min(depth, MAX_INDENT_DEPTH));
         const [first = '', ...rest] = describe(error).split('\n');
         lines.push(`${indent}${labels[relation]}${first}`, ...rest.map(line => indent + line));
         if (truncated) {

@@ -105,4 +105,4 @@ console.log(formatError(error, { maxDepth: 2 }));
 //             … more causes omitted (maxDepth: 2)
 ```
 
-Pass `maxDepth: Infinity` for no limit. The walk uses a stack of its own rather than recursion, so even a chain 100,000 levels deep can't overflow the call stack.
+Pass `maxDepth: Infinity` for no limit. The walk uses a stack of its own rather than recursion, so even a chain 100,000 levels deep can't overflow the call stack. `formatError` stops indenting further at level 32, so its output grows in proportion to the depth rather than its square.
