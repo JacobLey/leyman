@@ -1181,6 +1181,63 @@ suite('ObjectSchema', () => {
                 expect(json.type).to.equal('object');
                 expect(compile(json)(null)).to.equal(false);
             });
+
+            test('An unknown if keeps null when either branch accepts it', () => {
+                // `null` fails the `if`, so `else` decides; Juniper doesn't read the custom `if`, so keeps it either way
+                for (const [then, otherwise, isNullValid] of [
+                    [nullSchema(), objectSchema(), false],
+                    [objectSchema(), nullSchema(), true],
+                ] as const) {
+                    const json = objectSchema()
+                        .nullable()
+                        .allOf(
+                            mergeSchema()
+                                .if(customSchema({ const: 'abc' }), { then, else: otherwise })
+                                .cast<Record<string, unknown> | null>()
+                        )
+                        .toJSON();
+                    expect(json.type).to.deep.equal(['object', 'null']);
+                    expect(compile(json)(null)).to.equal(isNullValid);
+                }
+            });
+
+            test('Inverting an unknown if drops null only when both branches accept it', () => {
+                const json = objectSchema()
+                    .nullable()
+                    .allOf(
+                        mergeSchema()
+                            .not(
+                                mergeSchema().if(customSchema({ minProperties: 1 }), {
+                                    then: nullSchema(),
+                                    else: nullSchema(),
+                                })
+                            )
+                            .cast<Record<string, unknown> | null>()
+                    )
+                    .toJSON();
+                expect(json.type).to.equal('object');
+                // Strict mode rejects the `null` that `not` inverts, as the object can never be it
+                expect(compile(json, { strict: true, strictTypes: false })(null)).to.equal(false);
+            });
+
+            test('Inverting a oneOf that surely takes null drops it', () => {
+                const json = objectSchema()
+                    .nullable()
+                    .allOf(
+                        mergeSchema()
+                            .not(
+                                mergeSchema().oneOf([
+                                    nullSchema(),
+                                    objectSchema({ minProperties: 1 }),
+                                ])
+                            )
+                            .cast<Record<string, unknown> | null>()
+                    )
+                    .toJSON();
+                expect(json.type).to.equal('object');
+                // Strict mode rejects the `null` that `not` inverts, as the object can never be it
+                expect(compile(json, { strict: true, strictTypes: false })(null)).to.equal(false);
+            });
         });
     });
 
