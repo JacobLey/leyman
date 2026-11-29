@@ -111,7 +111,7 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 	// which only name some keys, the object keeps every other key, as the object type would be dropped beside them
 	object := model.ObjectType
 	if additional == false || len(nameKeys) == 0 {
-		object = model.Object(nil, []model.Index{{Key: model.StringType, Value: model.NeverType}})
+		object = model.Object(nil, nil)
 	} else if len(dependents) > 0 {
 		object = model.Object(nil, []model.Index{{Key: model.StringType, Value: model.UnknownType}})
 	}

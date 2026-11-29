@@ -13,6 +13,7 @@ const (
 	goBool     = "bool"
 	goFloat    = "float64"
 	importJSON = "encoding/json"
+	importFmt  = "fmt"
 )
 
 // Helper names, as types and functions of the generated package.
@@ -25,6 +26,7 @@ const (
 	helperWith     = "geneverWithExtra"
 	helperReadKeys = "geneverReadKeys"
 	helperExact    = "geneverExact"
+	helperClosed   = "geneverClosed"
 	helperPick     = "geneverPick"
 	helperTuple    = "geneverTuple"
 	helperNoMatch  = "geneverNoMatch"
@@ -187,6 +189,24 @@ func geneverExact(data []byte, target any, keys ...string) error {
 	return json.Unmarshal(data, target)
 }`,
 	},
+	helperClosed: {
+		imports: []string{importJSON, importFmt, "slices"},
+		code: `// geneverClosed reads an object into target, a struct with a field for each of keys, and fails on any other key, as
+// the object has no other properties. Every key read is one of a field, so encoding/json reads none into a field of
+// a key that differs only in case.
+func geneverClosed(data []byte, target any, keys ...string) error {
+	var all map[string]json.RawMessage
+	if err := json.Unmarshal(data, &all); err != nil {
+		return err
+	}
+	for key := range all {
+		if !slices.Contains(keys, key) {
+			return fmt.Errorf("genever: unknown property %q", key)
+		}
+	}
+	return json.Unmarshal(data, target)
+}`,
+	},
 	helperReadKeys: {
 		imports: []string{importJSON},
 		code: `// geneverReadKeys reads the values of an object's keys into targets, one per key, in order. A target is left as it
@@ -244,7 +264,7 @@ func geneverPick[V any](keys map[string]V, variants ...geneverVariant) int {
 }`,
 	},
 	helperTuple: {
-		imports: []string{importJSON, "fmt"},
+		imports: []string{importJSON, importFmt},
 		code: `// geneverTuple reads a JSON array of at least min items, and at most max unless max is negative.
 func geneverTuple(data []byte, min, max int) ([]json.RawMessage, error) {
 	var items []json.RawMessage
@@ -258,7 +278,7 @@ func geneverTuple(data []byte, min, max int) ([]json.RawMessage, error) {
 }`,
 	},
 	helperNoMatch: {
-		imports: []string{"fmt"},
+		imports: []string{importFmt},
 		code: `// geneverNoMatch is the error of a union no variant of which can hold a value.
 func geneverNoMatch(union string) error {
 	return fmt.Errorf("genever: no variant of %s holds the value", union)

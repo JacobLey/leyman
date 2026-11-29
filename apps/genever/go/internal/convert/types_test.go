@@ -116,7 +116,7 @@ func TestArrays(t *testing.T) {
 func TestObjects(t *testing.T) {
 	t.Parallel()
 
-	noKeys := model.Object(nil, []model.Index{index(model.StringType, model.NeverType)})
+	noKeys := object()
 	xKey := model.Template([]model.TemplatePart{{IsString: false, Text: "x-"}, {IsString: true, Text: ""}})
 	absent := func(name string) *model.Type { return object(property(name, true, model.NeverType)) }
 

@@ -81,18 +81,18 @@ A `Pointer`, of an error or a name, is in the same form as the TypeScript geneve
 
 The root schema is a type named `--name`, and each definition in its `$defs` (or draft 7 `definitions`), or an OpenAPI document's `components.schemas`, is a type named after its key. An OpenAPI document's operations have [types of their own](#operations).
 
-| Schema                                                         | Go                                                                                                                                  |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `string`, `boolean`, `integer`, `number`                       | `string`, `bool`, `int64`, `float64`                                                                                                |
-| `null`                                                         | `Null`                                                                                                                              |
-| string or number `enum`, string `const`                        | a `string` or `float64` type, with a constant per value                                                                             |
-| object with `properties`                                       | a struct; a required property is a field, an optional one a pointer, or `Optional[T]` where a pointer can't tell absent from `null` |
-| other properties (`additionalProperties`, `patternProperties`) | an `AdditionalProperties` map on the struct                                                                                         |
-| array                                                          | a slice; a tuple (`prefixItems`) is a struct written as a JSON array                                                                |
-| `oneOf`/`anyOf`, or several `type`s                            | a struct holding one of its variants                                                                                                |
-| `true`, `{}`                                                   | `json.RawMessage`                                                                                                                   |
-| `false`                                                        | `Never`                                                                                                                             |
-| a type that holds itself by value                              | a pointer, so the type is finite                                                                                                    |
+| Schema                                                         | Go                                                                                                                                   |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `string`, `boolean`, `integer`, `number`                       | `string`, `bool`, `int64`, `float64`                                                                                                 |
+| `null`                                                         | `Null`                                                                                                                               |
+| string or number `enum`, string `const`                        | a `string` or `float64` type, with a constant per value                                                                              |
+| object with `properties`                                       | a struct; a required property is a field, an optional one a pointer, or `Optional[T]` where a pointer can't tell absent from `null`  |
+| other properties (`additionalProperties`, `patternProperties`) | an `AdditionalProperties` map on the struct. Without any (`additionalProperties: false`), an object with another key fails to decode |
+| array                                                          | a slice; a tuple (`prefixItems`) is a struct written as a JSON array                                                                 |
+| `oneOf`/`anyOf`, or several `type`s                            | a struct holding one of its variants                                                                                                 |
+| `true`, `{}`                                                   | `json.RawMessage`                                                                                                                    |
+| `false`                                                        | `Never`                                                                                                                              |
+| a type that holds itself by value                              | a pointer, so the type is finite                                                                                                     |
 
 An `integer` is an `int64`, so a value outside its range (from -2^63 to 2^63 - 1), such as `1e20`, fails to decode, as does one written with a fraction or exponent, such as `1.0` or `1e2`, though JSON Schema counts each as an integer. Such a value is never rounded.
 

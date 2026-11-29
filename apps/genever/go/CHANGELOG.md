@@ -13,6 +13,7 @@
 - A union variant whose Go type reads and writes JSON with methods of its own (`json.RawMessage`, `Null`, `Never`, `Optional`) is a struct holding a value of it, instead of a type defined from it, which has none of those methods. So a variant of null, as of a `$ref` to a definition of any value beside other keywords, no longer reads an object as an empty struct and writes it back as `{}`.
 - The README says how an `integer` beyond an `int64` decodes: it fails, and is never rounded.
 - The README lists the Go regular expression syntax a `pattern` may still use, which ECMAScript and the TypeScript genever reject, such as `\z`, `\Q...\E` and `[[:alpha:]]`, and says to write patterns in ECMA-262's dialect, as JSON Schema does.
+- A struct of an object without other properties (`additionalProperties: false`, or a `const` object) fails to decode an object with a key none of its fields has, instead of dropping the key. So in a union, a value goes on to the variant that holds it, where the first variant holding such a struct took every object: of `"enum": [[{}], [{"B": "b"}]]`, `[{"B": "b"}]` came back as `[{}]`. An operation's input and its locations still take keys they don't declare, such as other headers.
 
 ## 0.3.0
 

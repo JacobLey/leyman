@@ -93,6 +93,11 @@ const usersComponents = `
 	"requestBodies": {"Update": {"required": true, "content": {"application/json": {"schema": {"type": "boolean"}}}}}
 `
 
+// input is an operation's input, or one of its locations, which keeps keys it doesn't declare without typing them.
+func input(properties ...model.Property) *model.Type {
+	return model.Object(properties, []model.Index{index(model.StringType, model.NeverType)})
+}
+
 // Each operation has a type for its input, and one for each of its JSON responses, named after its operationId, or else
 // its method and path.
 func TestOperationTypes(t *testing.T) {
@@ -106,9 +111,9 @@ func TestOperationTypes(t *testing.T) {
 		"PostUsersIdInput", "PostUsersIdResponse201", "PostUsersIdResult", "DeleteUsersIdInput", "DeleteUsersIdResult",
 		"UploadInput", "UploadResult", "AddNoteInput", "AddNoteBody", "AddNoteResult",
 	}, map[string]*model.Type{
-		"GetUserInput": object(
-			field("path", object(field("id", model.StringType, false)), false),
-			field("query", object(
+		"GetUserInput": input(
+			field("path", input(field("id", model.StringType, false)), false),
+			field("query", input(
 				field("fields", model.StringType, true),
 				field("page", model.Reference("Page"), false),
 				field("filter", model.NumberType, true),
@@ -116,26 +121,26 @@ func TestOperationTypes(t *testing.T) {
 				field("empty", model.UnknownType, true),
 			), false),
 			// Replaced by the operation's, where the path item's was
-			field("header", object(field("trace", model.BooleanType, false)), false),
-			field("cookie", object(field("session", model.StringType, true)), true),
+			field("header", input(field("trace", model.BooleanType, false)), false),
+			field("cookie", input(field("session", model.StringType, true)), true),
 		),
 		"GetUserResponse200":     model.Reference("User"),
 		"GetUserResponseDefault": model.StringType,
-		"UpdateUserInput": object(
+		"UpdateUserInput": input(
 			field("body", model.Reference("UpdateUserBody"), false),
-			field("path", object(field("id", model.StringType, false)), false),
-			field("header", object(field("trace", model.StringType, true)), true),
+			field("path", input(field("id", model.StringType, false)), false),
+			field("header", input(field("trace", model.StringType, true)), true),
 		),
 		"UpdateUserBody":        model.BooleanType,
 		"UpdateUserResponse2XX": model.Reference("User"),
-		"PostUsersIdInput": object(
-			field("path", object(field("id", model.StringType, false)), false),
-			field("header", object(field("trace", model.StringType, true)), true),
+		"PostUsersIdInput": input(
+			field("path", input(field("id", model.StringType, false)), false),
+			field("header", input(field("trace", model.StringType, true)), true),
 		),
 		"PostUsersIdResponse201": model.UnknownType,
-		"AddNoteInput":           object(field("body", model.Reference("AddNoteBody"), true)),
+		"AddNoteInput":           input(field("body", model.Reference("AddNoteBody"), true)),
 		"AddNoteBody":            model.UnknownType,
-		"UploadInput":            object(),
+		"UploadInput":            input(),
 	})
 }
 
@@ -311,7 +316,7 @@ func TestOperationRequestDefaults(t *testing.T) {
 		{"name": "q", "in": "query", "schema": {"type": "string"}}
 	]}}}`, `"schemas": {}`))
 
-	expected := object(field("query", object(
+	expected := input(field("query", input(
 		field("limit", model.IntegerType, false),
 		field("q", model.StringType, true),
 	), false))

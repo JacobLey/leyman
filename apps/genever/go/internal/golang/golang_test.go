@@ -134,6 +134,17 @@ func tupleCases() []testCase {
 			reject: []string{`[1, "a", 2, 3]`, `[1, "a", 2, 3, 4]`},
 		},
 		{
+			// A closed struct in a variant other than an object's holds only its own keys, so the first variant doesn't
+			// take every object, dropping the keys it lacks
+			name: "closedvariants",
+			types: []convert.NamedType{named("Schema", model.Union(
+				model.Tuple([]model.Element{element(object(), false)}, nil),
+				model.Tuple([]model.Element{element(object(prop("B", lit("b"), false)), false)}, nil),
+			))},
+			accept: []string{`[{}]`, `[{"B": "b"}]`},
+			reject: []string{`[{"C": 1}]`, `[{"b": "b"}]`},
+		},
+		{
 			// Such as `"const": []`
 			name:   "emptytuples",
 			types:  []convert.NamedType{named("Schema", model.Tuple(nil, nil))},
@@ -402,6 +413,31 @@ func caseCases() []testCase {
 			))},
 			accept: []string{`{"a": "x", "A": 1}`, `{"A": 1}`, `{}`},
 			reject: []string{`{"a": 1}`, `"a"`},
+		},
+		{
+			// A closed struct holds no key its fields don't declare, such as one that only differs from one in case
+			name: "closedkeys",
+			types: []convert.NamedType{named("Schema", object(
+				prop("a", model.StringType, true), prop("a,b", model.NumberType, true),
+			))},
+			accept: []string{`{"a": "x", "a,b": 1}`, `{}`},
+			reject: []string{`{"z": 1}`, `{"A": "x"}`, `{"a": "x", "b": 1}`},
+		},
+		{
+			name:   "nokeys",
+			types:  []convert.NamedType{named("Schema", object())},
+			accept: []string{`{}`},
+			reject: []string{`{"a": 1}`, `[]`},
+		},
+		{
+			// An index of never types no other key, but a value may have one, as the parts of an operation's input
+			name: "untypedkeys",
+			types: []convert.NamedType{named("Schema", model.Object(
+				[]model.Property{prop("a", model.StringType, true)},
+				[]model.Index{{Key: model.StringType, Value: model.NeverType}},
+			))},
+			accept: []string{`{"a": "x"}`},
+			reject: []string{`{"a": 1}`},
 		},
 		{
 			name:   "nocase",

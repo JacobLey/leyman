@@ -721,6 +721,13 @@ func operationTypeDoc(title string, own *model.Doc) *model.Doc {
 	return doc
 }
 
+// untypedKeys is the index of an object whose other keys have no type, but aren't rejected either: the input and its
+// locations aren't schemas, and a server may fill them from more than the operation declares, such as other headers,
+// or a location it has no parameters in.
+//
+//nolint:gochecknoglobals // Never changed
+var untypedKeys = []model.Index{{Key: model.StringType, Value: model.NeverType}}
+
 // inputType is what a call to an operation sends: its JSON `body`, and its parameters by location, each only if it has
 // them, the body as the named type bodyName. A body or location is optional if the request body, or every parameter
 // there, is. With defaulted, a parameter with a default is required, as a validator fills it in.
@@ -757,10 +764,10 @@ func inputType(item operation, bodyName string, defaulted bool) *model.Type {
 
 		if located != nil {
 			properties = append(properties, model.Property{
-				Doc: nil, Type: model.Object(located, nil), Name: location, Pointer: "", Optional: isOptional,
+				Doc: nil, Type: model.Object(located, untypedKeys), Name: location, Pointer: "", Optional: isOptional,
 			})
 		}
 	}
 
-	return model.Object(properties, nil)
+	return model.Object(properties, untypedKeys)
 }

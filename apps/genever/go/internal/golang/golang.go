@@ -707,8 +707,11 @@ func (g *generator) declareObject(name string, doc *model.Doc, properties []mode
 
 	decl.WriteString("}")
 
-	if hasExtra || slices.ContainsFunc(fields, func(result field) bool { return !taggable(result.jsonKey) }) {
-		decl.WriteString("\n\n" + g.objectMethods(name, extraType, fields))
+	// Without index signatures, the object has no other keys. With only an index of never, it has none that a value
+	// gives a type, as of the parts of an operation's input, which a server may fill from more than they declare
+	closed := len(index) == 0
+	if hasExtra || closed || slices.ContainsFunc(fields, func(result field) bool { return !taggable(result.jsonKey) }) {
+		decl.WriteString("\n\n" + g.objectMethods(name, extraType, fields, closed))
 	}
 
 	write(decl.String())
@@ -747,10 +750,11 @@ func taggable(key string) bool {
 	return true
 }
 
-// objectMethods writes MarshalJSON and UnmarshalJSON of a struct encoding/json can't handle alone: one with additional
-// properties of extraType (unless empty), or with fields of keys a struct tag can't name. They handle the tagged fields,
-// then the fields of those keys, then the additional properties.
-func (g *generator) objectMethods(name, extraType string, fields []field) string {
+// objectMethods writes the methods of a struct encoding/json can't handle alone: one with additional properties of
+// extraType (unless empty), closed (with no other keys), or with fields of keys a struct tag can't name. UnmarshalJSON
+// reads the tagged fields, then the fields of those keys, then the additional properties, and MarshalJSON, unless
+// encoding/json writes the same, writes them in that order.
+func (g *generator) objectMethods(name, extraType string, fields []field, closed bool) string {
 	encoding := g.json()
 	marshal, unmarshal, written := g.untaggedMethods(fields)
 
@@ -760,7 +764,7 @@ func (g *generator) objectMethods(name, extraType string, fields []field) string
 			known[i] = strconv.Quote(result.jsonKey)
 		}
 
-		if written != "data" {
+		if written != plainJSON {
 			marshal += "\tdata, err = " + written + "\n\tif err != nil {\n\t\treturn nil, err\n\t}\n"
 		}
 
@@ -769,7 +773,9 @@ func (g *generator) objectMethods(name, extraType string, fields []field) string
 			"\tvalue.AdditionalProperties = extra\n", g.use(helperExtra), extraType, joinPrefixed(known))
 	}
 
-	return fmt.Sprintf(`// MarshalJSON writes the fields, then any of keys a struct tag can't name, then any additional properties.
+	methods := ""
+	if written != plainJSON {
+		methods = fmt.Sprintf(`// MarshalJSON writes the fields, then any of keys a struct tag can't name, then any additional properties.
 func (s %[1]s) MarshalJSON() ([]byte, error) {
 	type plain %[1]s
 	data, err := %[2]s.Marshal(plain(s))
@@ -779,25 +785,43 @@ func (s %[1]s) MarshalJSON() ([]byte, error) {
 %[3]s	return %[4]s
 }
 
-// UnmarshalJSON reads the fields, then any of keys a struct tag can't name, then any other properties as additional
-// properties.
+`, name, encoding, marshal, written)
+	}
+
+	comment := "// UnmarshalJSON reads the fields, then any of keys a struct tag can't name, then any other properties as " +
+		"additional\n// properties."
+	if closed {
+		comment = "// UnmarshalJSON reads the fields, then any of keys a struct tag can't name, and fails on a key none of them has."
+	}
+
+	return methods + fmt.Sprintf(`%[4]s
 func (s *%[1]s) UnmarshalJSON(data []byte) error {
 	type plain %[1]s
 	var value plain
-	if err := %[6]s; err != nil {
+	if err := %[3]s; err != nil {
 		return err
 	}
-%[5]s	*s = %[1]s(value)
+%[2]s	*s = %[1]s(value)
 	return nil
-}`, name, encoding, marshal, written, unmarshal, g.readFields(fields))
+}`, name, unmarshal, g.readFields(fields, closed), comment)
 }
 
-// readFields is the expression that reads the tagged fields of an object's JSON, data, into value: by their exact keys
-// where a key could differ from one only in case, which encoding/json would read into the field
-// (https://pkg.go.dev/encoding/json#Unmarshal), as JSON Schema and the TypeScript genever tell such keys apart. A
-// struct without additional properties reads with encoding/json alone: a valid value of it has no key a field doesn't
-// declare, and encoding/json prefers a field of the exact key.
-func (g *generator) readFields(fields []field) string {
+// readFields is the expression that reads the tagged fields of an object's JSON, data, into value. A struct without
+// additional properties (closed) fails on any key its fields don't declare, so it holds only values of its own: in a
+// union, a value goes on to a variant that holds every key, rather than the first object taking it without the keys it
+// lacks. Otherwise, by their exact keys where a key could differ from one only in case, which encoding/json would read
+// into the field (https://pkg.go.dev/encoding/json#Unmarshal), as JSON Schema and the TypeScript genever tell such keys
+// apart.
+func (g *generator) readFields(fields []field, closed bool) string {
+	if closed {
+		keys := make([]string, len(fields))
+		for i, result := range fields {
+			keys[i] = strconv.Quote(result.jsonKey)
+		}
+
+		return g.use(helperClosed) + "(data, &value" + joinPrefixed(keys) + ")"
+	}
+
 	if !foldable(fields) {
 		return g.json() + ".Unmarshal(data, &value)"
 	}
@@ -822,6 +846,9 @@ func foldable(fields []field) bool {
 		})
 	})
 }
+
+// plainJSON is the expression of the JSON MarshalJSON writes of a struct's tagged fields alone.
+const plainJSON = "data"
 
 // untaggedMethods writes the parts of MarshalJSON and UnmarshalJSON that handle the fields of keys a struct tag can't
 // name, and the expression of the JSON MarshalJSON has written once they are added.
@@ -848,7 +875,7 @@ func (g *generator) untaggedMethods(fields []field) (string, string, string) {
 	}
 
 	if len(keys) == 0 {
-		return "", "", "data"
+		return "", "", plainJSON
 	}
 
 	unmarshal := fmt.Sprintf("\tif err := %s(data, []string{%s}, %s); err != nil {\n\t\treturn err\n\t}\n",
