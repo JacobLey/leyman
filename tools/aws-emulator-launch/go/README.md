@@ -39,8 +39,8 @@ func TestMain(m *testing.M) {
 | --------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `Binary`        | `"aws-emulator"` | The emulator's executable, a path or a name looked up on `PATH`.                                                                 |
 | `IdleTimeout`   | 10 minutes       | How long the emulator runs without an API call before it exits on its own. Whole seconds, as the emulator takes, or `ErrOption`. |
-| `StartTimeout`  | 10 seconds       | How long to wait for the startup line before killing the emulator.                                                               |
-| `StopTimeout`   | 10 seconds       | How long `Stop` waits for the emulator to exit after `SIGTERM` before killing it.                                                |
+| `StartTimeout`  | 10 seconds       | How long to wait for the startup line before killing the emulator. Not negative, or `ErrOption`.                                 |
+| `StopTimeout`   | 10 seconds       | How long `Stop` waits for the emulator to exit after `SIGTERM` before killing it. Not negative, or `ErrOption`.                  |
 
 An `*Emulator` has the `Endpoint`, the `Region` of its config file, the run's `Credentials`, and its certificate authority as PEM (`CA`) and as a file (`CAFile`, which the emulator deletes when it stops). `HTTPClient()` returns a client that trusts that certificate authority and no other. `Stop()` sends `SIGTERM`, which makes the emulator delete its files and exit, and returns once it has exited. An emulator still running after `StopTimeout` is killed, leaving its files behind, and a process the emulator started that still holds its output keeps `Stop` waiting a second at most. Calling it again, or after the emulator exited on its own, only waits for that exit.
 
@@ -48,13 +48,13 @@ An emulator that gets no API call for `IdleTimeout` exits on its own, without a 
 
 Errors match with `errors.Is`, and include the emulator's output where it wrote any:
 
-| Error             | When                                                                                                                                   |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `ErrNotRun`       | The binary couldn't be run, most often because it isn't installed or isn't on `PATH`. The message links AWS's install guide.           |
-| `ErrExited`       | The emulator exited before it started, for instance on an option it doesn't know.                                                      |
-| `ErrStartTimeout` | No startup line within `StartTimeout`, so the emulator was killed. A release before 1.0.290 always ends here, and the message says so. |
-| `ErrFile`         | A file the startup line names couldn't be read, or lacks the region, a key or a certificate. The emulator is stopped first.            |
-| `ErrOption`       | An `IdleTimeout` that isn't a whole number of seconds. The emulator isn't started.                                                     |
+| Error             | When                                                                                                                                                                                                                                                           |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ErrNotRun`       | The binary couldn't be run, most often because it isn't installed or isn't on `PATH`. The message links AWS's install guide.                                                                                                                                   |
+| `ErrExited`       | The emulator exited before it started, for instance on an option it doesn't know.                                                                                                                                                                              |
+| `ErrStartTimeout` | No startup line within `StartTimeout`, so the emulator was killed. Either it needs longer, or it is a release before 1.0.290, which always ends here: the message blames the one the installed version (`--version`) leaves, or names both when it can't tell. |
+| `ErrFile`         | A file the startup line names couldn't be read, or lacks the region, a key or a certificate. The emulator is stopped first.                                                                                                                                    |
+| `ErrOption`       | An `IdleTimeout` that isn't a whole number of seconds, or a negative `StartTimeout` or `StopTimeout`. The emulator isn't started.                                                                                                                              |
 
 ## Development
 

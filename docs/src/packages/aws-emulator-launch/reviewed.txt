@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- aws-emulator-launch`, never by hand.
-9b028ffcf9c034dfa08eb93d79d3e2eab1a37edb69fe5fa862e77e58c0e7169c  tools/aws-emulator-launch/go/README.md
+ebc02ee8658bfeaf772cbf6ade3008d9f1a493613b1d45c9b6000264ad37ea7c  tools/aws-emulator-launch/go/README.md
 a6deda49dd83a5ee8431a7f5934e67c1b9095d95294ac7597cf31714c423fe60  tools/aws-emulator-launch/ts/README.md
 6fd7d56381e74c129bd363e44ad20235488f8b101499f760e29c6f8663c4a22e  tools/aws-emulator-launch/ts/dist/aws-emulator-launch.d.ts
 a005c2c879ad686d3307ba1ba647db209e8c0f947382e9ade23307f8e6afa731  tools/aws-emulator-launch/ts/dist/lib/client-config.d.ts

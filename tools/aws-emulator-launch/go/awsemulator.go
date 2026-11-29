@@ -17,13 +17,24 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strconv"
+	"strings"
 	"sync"
 	"syscall"
 	"time"
 )
 
 const installPage = "https://docs.aws.amazon.com/emulator/latest/userguide/getting-started.html"
+
+// minimumVersion is the first release that prints the startup line.
+const minimumVersion = "1.0.290"
+
+// versionTimeout is how long --version may take, when a start timed out, before the version counts as unknown.
+const versionTimeout = 2 * time.Second
+
+// versionLine is the line of --version that holds the version, such as "Version: 1.0.290".
+var versionLine = regexp.MustCompile(`(?m)^Version: (\d+\.\d+\.\d+)$`)
 
 // The defaults of Options.
 const (
@@ -45,13 +56,15 @@ var (
 	// know.
 	ErrExited = errors.New("AWS Emulator exited before it started")
 	// ErrStartTimeout is an emulator that didn't print its startup line within Options.StartTimeout, so it was
-	// killed. Releases before 1.0.290 print a different line, so they always end here.
+	// killed. Either it needs longer, or it is a release before 1.0.290, which prints a different line, so always
+	// ends here. The message blames only the cause the installed version (aws-emulator --version) leaves, or gives
+	// both when it can't be read.
 	ErrStartTimeout = errors.New("AWS Emulator didn't print its startup line in time")
 	// ErrFile is a file the startup line named that couldn't be read, or lacks what it should hold (the region, the
 	// keys, a certificate), so the emulator was stopped.
 	ErrFile = errors.New("could not read a file of AWS Emulator")
-	// ErrOption is an option Launch can't pass to the emulator, such as an IdleTimeout that isn't whole seconds. The
-	// emulator isn't started.
+	// ErrOption is an option Launch can't pass to the emulator, such as an IdleTimeout that isn't whole seconds, or a
+	// negative StartTimeout or StopTimeout. The emulator isn't started.
 	ErrOption = errors.New("invalid option for AWS Emulator")
 )
 
@@ -64,10 +77,10 @@ type Options struct {
 	// takes whole seconds, so any other value (or a negative one) is an ErrOption.
 	IdleTimeout time.Duration
 	// StartTimeout is how long to wait for the startup line, after which the emulator is killed:
-	// DefaultStartTimeout by default.
+	// DefaultStartTimeout by default. A negative one is an ErrOption.
 	StartTimeout time.Duration
 	// StopTimeout is how long Stop waits for the emulator to exit after SIGTERM, after which it is killed:
-	// DefaultStopTimeout by default.
+	// DefaultStopTimeout by default. A negative one is an ErrOption.
 	StopTimeout time.Duration
 }
 
@@ -199,8 +212,8 @@ func Launch(ctx context.Context, options Options) (*Emulator, error) {
 		// It may be stuck, so it isn't asked to stop
 		kill()
 
-		return nil, fmt.Errorf("%w (%s), so it was killed: it needs version 1.0.290 or later (%s); its output:\n%s",
-			ErrStartTimeout, startTimeout, installPage, output.text())
+		return nil, fmt.Errorf("%w (%s), so it was killed: %s; its output:\n%s",
+			ErrStartTimeout, startTimeout, startTimeoutCause(ctx, binary, startTimeout), output.text())
 	case <-ctx.Done():
 		kill()
 
@@ -208,8 +221,85 @@ func Launch(ctx context.Context, options Options) (*Emulator, error) {
 	}
 }
 
-// command is the emulator's command, its lifetime Stop's rather than a context's.
+// checkTimeouts refuses a negative start or stop timeout, which a timer fires on at once: no time to start, or
+// SIGKILL straight after SIGTERM.
+func checkTimeouts(options Options) error {
+	if options.StartTimeout < 0 {
+		return fmt.Errorf("%w: StartTimeout %s is negative", ErrOption, options.StartTimeout)
+	}
+
+	if options.StopTimeout < 0 {
+		return fmt.Errorf("%w: StopTimeout %s is negative", ErrOption, options.StopTimeout)
+	}
+
+	return nil
+}
+
+// startTimeoutCause says why the emulator didn't start in time, by its version: a release that prints the startup
+// line needed longer than the timeout, an older one needs upgrading, and when the version can't be read it may be
+// either.
+func startTimeoutCause(ctx context.Context, binary string, startTimeout time.Duration) string {
+	raise := fmt.Sprintf("it needs longer than StartTimeout (%s) to start", startTimeout)
+	upgrade := fmt.Sprintf("it needs version %s or later (%s)", minimumVersion, installPage)
+
+	version := installedVersion(ctx, binary)
+
+	switch {
+	case version == "":
+		return fmt.Sprintf("either %s, or %s", raise, upgrade)
+	case isSupported(version):
+		return fmt.Sprintf("version %s is installed, which prints it, so %s", version, raise)
+	default:
+		return fmt.Sprintf("version %s is installed, but %s", version, upgrade)
+	}
+}
+
+// installedVersion asks the binary its version (aws-emulator --version prints "Version: 1.0.290" first). It is ""
+// when the binary fails, prints none, or takes longer than versionTimeout.
+func installedVersion(ctx context.Context, binary string) string {
+	ctx, cancel := context.WithTimeout(ctx, versionTimeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, binary, "--version")
+	cmd.WaitDelay = waitDelay
+
+	stdout, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+
+	match := versionLine.FindSubmatch(stdout)
+	if match == nil {
+		return ""
+	}
+
+	return string(match[1])
+}
+
+// isSupported is whether a version, major.minor.patch, is at least minimumVersion, so prints the startup line.
+func isSupported(version string) bool {
+	minimum := strings.Split(minimumVersion, ".")
+
+	for i, part := range strings.Split(version, ".") {
+		// Only digits, matched by versionLine, so they fail only past the range of an int, which no version reaches
+		have, _ := strconv.Atoi(part)
+		want, _ := strconv.Atoi(minimum[i])
+
+		if have != want {
+			return have > want
+		}
+	}
+
+	return true
+}
+
+// command is the emulator's command, its lifetime Stop's rather than a context's, or the ErrOption of an option it
+// can't take.
 func command(binary string, options Options) (*exec.Cmd, error) {
+	if err := checkTimeouts(options); err != nil {
+		return nil, err
+	}
+
 	args, err := arguments(options)
 	if err != nil {
 		return nil, err
