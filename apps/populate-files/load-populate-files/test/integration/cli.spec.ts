@@ -6,6 +6,20 @@ import { suite, test } from 'mocha-chain';
 
 const execAsync = promisify(exec);
 
+/**
+ * Runs a command that must fail.
+ *
+ * @param command - shell command, expected to exit with an error
+ * @returns its exit code and output
+ */
+const execFailure = async (
+    command: string
+): Promise<{ code: number; stderr: string; stdout: string }> => {
+    const thrown: unknown = await expect(execAsync(command)).to.be.rejectedWith(Error);
+    const { code, stderr, stdout } = thrown as { code: number; stderr: string; stdout: string };
+    return { code, stderr, stdout };
+};
+
 suite('cli', () => {
     test('--help', async () => {
         const result = await execAsync('./bin.mjs --help');
@@ -51,14 +65,17 @@ suite('cli', () => {
             });
 
             test('ci', async () => {
-                const thrown: unknown = await expect(
-                    execAsync('./bin.mjs --ci --file-path ./dist-test/data/out-of-sync.js')
-                ).to.be.rejectedWith(Error);
-                expect(thrown)
-                    .to.have.property('message')
-                    .that.includes(
-                        `Error: File ${Path.join(import.meta.dirname, '../../test/data/out-of-sync.txt')} not up to date. Reason: content-changed`
-                    );
+                expect(
+                    await execFailure('./bin.mjs --ci --file-path ./dist-test/data/out-of-sync.js')
+                ).to.deep.equal({
+                    code: 1,
+                    stderr: [
+                        'Files are out of date. Run load-populate-files without --ci to update them',
+                        `Caused by: PopulateFilesCheckError: File ${Path.join(import.meta.dirname, '../../test/data/out-of-sync.txt')} not up to date. Reason: content-changed`,
+                        '',
+                    ].join('\n'),
+                    stdout: '',
+                });
             });
 
             test('dry run', async () => {
@@ -72,16 +89,17 @@ suite('cli', () => {
 
             suite('failure', () => {
                 test('Not found', async () => {
-                    const thrown: unknown = await expect(
-                        execAsync(
-                            './bin.mjs --ci=false --file-path ./dist-test/data/does-not-exist.js'
-                        )
-                    ).to.be.rejectedWith(Error);
-                    expect(thrown)
-                        .to.have.property('message')
-                        .that.includes(
-                            `JS file not found: ${Path.resolve('./dist-test/data/does-not-exist.js')}`
-                        );
+                    const { code, stderr } = await execFailure(
+                        './bin.mjs --ci=false --file-path ./dist-test/data/does-not-exist.js'
+                    );
+
+                    expect(code).to.equal(1);
+                    expect(stderr).to.match(
+                        /^Could not read the files to populate\nCaused by: LoadPopulateFilesError: Config file not found: [^\n]+\nCaused by: Error: Cannot find module [^\n]+\n$/v
+                    );
+                    expect(stderr).to.contain(
+                        `Config file not found: ${Path.resolve('./dist-test/data/does-not-exist.js')}\n`
+                    );
                 });
 
                 test('File fails to load', async () => {
@@ -93,17 +111,38 @@ suite('cli', () => {
                     expect(thrown).to.have.property('message').that.includes("Can't load me!");
                 });
 
-                test('Invalid export syntax', async () => {
-                    const thrown: unknown = await expect(
-                        execAsync(
-                            './bin.mjs --ci=false --file-path ./dist-test/data/invalid-export.js'
+                test('Invalid entries', async () => {
+                    expect(
+                        await execFailure(
+                            './bin.mjs --ci=false --file-path ./dist-test/data/invalid-entries.js'
                         )
-                    ).to.be.rejectedWith(Error);
-                    expect(thrown)
-                        .to.have.property('message')
-                        .that.includes(
-                            `File content does not fulfill populate-file input at: ${Path.resolve('./dist-test/data/invalid-export.js')}`
-                        );
+                    ).to.deep.equal({
+                        code: 1,
+                        stderr: [
+                            'Could not read the files to populate',
+                            `Caused by: LoadPopulateFilesError: The default export of ${Path.resolve('./dist-test/data/invalid-entries.js')} is not populate-files input (an object with filePath and content, or an array of them):`,
+                            "- [0].content: must have required property 'content'",
+                            '- [2].filePath: must be string',
+                            '',
+                        ].join('\n'),
+                        stdout: '',
+                    });
+                });
+
+                test('No default export', async () => {
+                    expect(
+                        await execFailure(
+                            './bin.mjs --ci=false --file-path ./dist-test/data/named-export.js'
+                        )
+                    ).to.deep.equal({
+                        code: 1,
+                        stderr: [
+                            'Could not read the files to populate',
+                            `Caused by: LoadPopulateFilesError: ${Path.resolve('./dist-test/data/named-export.js')} has no default export, only files by name. Export the files to populate as its default: \`export default [...]\``,
+                            '',
+                        ].join('\n'),
+                        stdout: '',
+                    });
                 });
             });
         });

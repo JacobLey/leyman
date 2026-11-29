@@ -34,4 +34,4 @@ load-populate-files --file-path ./dist/file-content.js -t ./out \
 load-populate-files --file-path ./dist/file-content.js -t ./out --force        # discard hand edits
 ```
 
-The command exits with an error, and prints it, if anything fails.
+The command exits with code 1 if anything fails. A failure caused by the config module or the files, such as a `LoadPopulateFilesError`, a failed `--ci` check or an ownership error, prints what to do and the error behind it, without a stack trace. Any other error, including one the config module throws, prints its stack trace.

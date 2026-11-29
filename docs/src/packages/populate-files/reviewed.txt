@@ -3,14 +3,15 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- populate-files`, never by hand.
 f35ba0026cc939b55a117e5b686b1d2770b76b9269a89785a08ed1fe4cb3338c  apps/populate-files/go/README.md
-4ee68f7319c0bf55a2c4ff946c8cdcbfb5b8f104ced304ec015134be95c11493  apps/populate-files/load-populate-files/README.md
-28267b9befc315f0b71f1240bf81b171ec8ef89730e2023154b200446efbebe2  apps/populate-files/load-populate-files/dist/index.d.ts
+db31279e09078eb22ef5f2ba67cb6fe38248d23c63a652a8d6d347b5360bf974  apps/populate-files/load-populate-files/README.md
+7a299ae6999f23cebd5fbf8f2c3957a37ea3157fdc1cbc85c31283d555ae1820  apps/populate-files/load-populate-files/dist/index.d.ts
+7750585b579072c4017af8486f27cea7da27cffcc56b5fc9f6b89e6435c700a8  apps/populate-files/load-populate-files/dist/lib/errors.d.ts
 ee1953dad960799d59ec6a866bf501fb20962228c2203616afe0ed33ac40d428  apps/populate-files/load-populate-files/dist/lib/load-populate-files.d.ts
 61e283f17aac7249ef7d2560f6d52d0eb38b17d9b467896da687007b79d3267a  apps/populate-files/load-populate-files/dist/lib/types.d.ts
-12572d1833709a387b55a61fd785e31a1fa572125d892b7083d235403d7c32d1  apps/populate-files/load-populate-files/src/cli.ts
-7dec7ecdf1a087e9c81938c1fb3f41b1519d2d499c22e54dcc815ce93cd189af  apps/populate-files/ts/README.md
+60f212dd9c80b588f9f91fcfca5abd57fc44c6797f0d9b70ef3943af85b47cce  apps/populate-files/load-populate-files/src/cli.ts
+45c4223a27bc34e3f2e916185202e1ba5dc69c6955c45493ec2df75254f62dea  apps/populate-files/ts/README.md
 c35808383651f1630d6d6cd2e20a4f710e2d97364275f4ced2577c8dda883f83  apps/populate-files/ts/dist/index.d.ts
-b831577331f510d0b21bf77a998905fd5ff1c719b4a639811bff1063d2dc74e1  apps/populate-files/ts/dist/lib/lib/errors.d.ts
+90f25423bf16a579f1f622494dcef4041ef48a7ff2ab58f60ac8aaa89b959910  apps/populate-files/ts/dist/lib/lib/errors.d.ts
 fa378bde373c32c8a99590908e0c51a4ec7a14ca60127a57c739d299a1dcaf68  apps/populate-files/ts/dist/lib/lib/types.d.ts
-de7696e72a8390b56fda57edaab6f468d8b11d50bcd1bd315494f84a35d8a537  apps/populate-files/ts/dist/populate-file.d.ts
+59cac1782d4adfa72e6a287ca3260b75489cf05d7da72b945719a5c099facc1c  apps/populate-files/ts/dist/populate-file.d.ts
 8d17041ec6439cc9090597cbf95bef1f22dd1965315fc165d6ec2a3db08c4c18  tools/parse-cwd/dist/parse-cwd.d.ts

@@ -100,7 +100,7 @@ await loadAndPopulateFiles({ filePath: './dist/file-content.js' }, { targetDir: 
 
 **Returns** `Promise<PopulationResponse[]>`, from `populateFiles`.
 
-**Throws** `Error` if the module doesn't exist, or its default export isn't a valid config.
+**Throws** `LoadPopulateFilesError` (from `load-populate-files`, with the module's `filePath`) if the module doesn't exist, has no default export, or its default export isn't a valid config. An error the module throws while loading passes through as it is.
 
 ## Errors
 

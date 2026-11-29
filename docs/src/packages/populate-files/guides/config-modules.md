@@ -41,9 +41,9 @@ export default [
 ] satisfies PopulateFileParams[];
 ```
 
-The module is loaded with `import()`, so it must be JavaScript that Node can run: point the CLI at the compiled file. Anything the module imports runs as usual, so it can build content from your own code. For example, [nx-lifecycle](/packages/nx-lifecycle/) writes its JSON Schemas from the [Juniper](/packages/juniper/) schemas it validates with, so the published schema can't drift from the code.
+The module is loaded with `import()`, so it must be a module Node can run. Node 24 runs a `.ts` file directly by [stripping its types](https://nodejs.org/api/typescript.html#type-stripping), as long as it only uses TypeScript syntax that can be erased (no `enum`, for example), imports other TypeScript files by their `.ts` path, and isn't inside `node_modules`. Otherwise, point the CLI at the compiled file. Anything the module imports runs as usual, so it can build content from your own code. For example, [nx-lifecycle](/packages/nx-lifecycle/) writes its JSON Schemas from the [Juniper](/packages/juniper/) schemas it validates with, so the published schema can't drift from the code.
 
-A default export that isn't a valid config fails with `File content does not fulfill populate-file input at: <path>`, followed by a line for each problem, such as `- filePath: must have required property 'filePath'`.
+A module that has no default export, or whose default export isn't a valid config, fails with a `LoadPopulateFilesError` saying so, with a line for each problem at its entry, such as `- [1].filePath: must have required property 'filePath'`. The CLI prints it without a stack trace, and exits with code 1.
 
 ## Run the CLI
 

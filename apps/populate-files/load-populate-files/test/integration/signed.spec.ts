@@ -45,6 +45,24 @@ suite('Signed files', () => {
         expect(verify(await readFile(ctx.filePath, 'utf8'))).to.deep.equal({ status: 'valid' });
     });
 
+    withEditedFile.test(
+        'The CLI refuses to overwrite an edited file, without a stack',
+        async ctx => {
+            const thrown: unknown = await expect(
+                execAsync(
+                    `./bin.mjs --ci=false --target-dir ${ctx.tmpDir.path} --file-path ./dist-test/data/signed.js`
+                )
+            ).to.be.rejectedWith(Error);
+            expect(thrown).to.have.property('code', 1);
+            expect(thrown)
+                .to.have.property('stderr')
+                .that.matches(
+                    /^A file may hold edits, so it was left as it is\. Pass --force to overwrite or remove it\nCaused by: PopulateFilesOwnershipError: [^\n]+\n$/v
+                );
+            expect(thrown).to.have.property('stderr').that.contains(ctx.filePath);
+        }
+    );
+
     withEditedFile.test('Overwrites with --force', async ctx => {
         await execAsync(
             `./bin.mjs --ci=false --force --target-dir ${ctx.tmpDir.path} --file-path ./dist-test/data/signed.js`

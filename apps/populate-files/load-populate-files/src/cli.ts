@@ -1,6 +1,8 @@
 import { isCI } from 'ci-info';
 import yargs from 'yargs';
-import { EntryScript } from 'entry-script';
+import { EntryScript, ExpectedError } from 'entry-script';
+import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
+import { LoadPopulateFilesError } from './lib/errors.js';
 import { loadAndPopulateFiles } from './lib/load-populate-files.js';
 
 const yargsOutput = (e: Error | undefined, _argv: unknown, log: string): void => {
@@ -12,6 +14,33 @@ const yargsOutput = (e: Error | undefined, _argv: unknown, log: string): void =>
     } else if (log) {
         console.log(log);
     }
+};
+
+/**
+ * Wraps an error the user caused (in the config module or a file it generates) in an `ExpectedError` saying
+ * what to do, so it prints without a stack. Anything else is a bug, or an error the config module threw while
+ * loading, whose stack points into the module, and is returned as is.
+ *
+ * @param error - what `loadAndPopulateFiles` threw
+ * @returns the error to throw
+ */
+const toCliError = (error: unknown): unknown => {
+    if (error instanceof LoadPopulateFilesError) {
+        return new ExpectedError('Could not read the files to populate', { cause: error });
+    }
+    if (error instanceof PopulateFilesCheckError) {
+        return new ExpectedError(
+            'Files are out of date. Run load-populate-files without --ci to update them',
+            { cause: error }
+        );
+    }
+    if (error instanceof PopulateFilesOwnershipError) {
+        return new ExpectedError(
+            'A file may hold edits, so it was left as it is. Pass --force to overwrite or remove it',
+            { cause: error }
+        );
+    }
+    return error;
 };
 
 /**
@@ -95,21 +124,25 @@ export default class Cli extends EntryScript {
                         })
                         .strict(),
                 async options => {
-                    await loadAndPopulateFiles(
-                        {
-                            filePath: options.filePath,
-                        },
-                        {
-                            cwd: options.cwd,
-                            targetDir: options.targetDir,
-                            check: options.ci,
-                            dryRun: options.dryRun,
-                            clean: options.clean,
-                            unsafeCleanUnlisted: options.unsafeCleanUnlisted,
-                            force: options.force,
-                            manifest: options.manifest,
-                        }
-                    );
+                    try {
+                        await loadAndPopulateFiles(
+                            {
+                                filePath: options.filePath,
+                            },
+                            {
+                                cwd: options.cwd,
+                                targetDir: options.targetDir,
+                                check: options.ci,
+                                dryRun: options.dryRun,
+                                clean: options.clean,
+                                unsafeCleanUnlisted: options.unsafeCleanUnlisted,
+                                force: options.force,
+                                manifest: options.manifest,
+                            }
+                        );
+                    } catch (error) {
+                        throw toCliError(error);
+                    }
                 }
             )
             .parseAsync(argv, {}, yargsOutput);

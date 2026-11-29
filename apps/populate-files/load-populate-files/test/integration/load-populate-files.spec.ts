@@ -1,6 +1,6 @@
 import Path from 'node:path';
 import { expect } from '@leyman/expect';
-import { loadAndPopulateFiles } from 'load-populate-files';
+import { loadAndPopulateFiles, LoadPopulateFilesError } from 'load-populate-files';
 import { suite, test } from 'mocha-chain';
 
 suite('loadAndPopulateFiles', () => {
@@ -76,12 +76,15 @@ suite('loadAndPopulateFiles', () => {
                         check: false,
                     }
                 )
-            ).to.be.rejectedWith(Error);
+            ).to.be.rejectedWith(LoadPopulateFilesError);
             expect(thrown)
                 .to.have.property('message')
-                .that.includes(
-                    `JS file not found: ${Path.resolve('./dist-test/data/does-not-exist.js')}`
+                .that.equals(
+                    `Config file not found: ${Path.resolve('./dist-test/data/does-not-exist.js')}`
                 );
+            expect(thrown)
+                .to.have.property('filePath')
+                .that.equals(Path.resolve('./dist-test/data/does-not-exist.js'));
         });
 
         test('File fails to load', async () => {
@@ -108,11 +111,81 @@ suite('loadAndPopulateFiles', () => {
                         check: false,
                     }
                 )
-            ).to.be.rejectedWith(Error);
+            ).to.be.rejectedWith(LoadPopulateFilesError);
             expect(thrown)
                 .to.have.property('message')
-                .that.includes(
-                    `File content does not fulfill populate-file input at: ${Path.resolve('./dist-test/data/invalid-export.js')}\n- filePath: must have required property 'filePath'\n- must be array`
+                .that.equals(
+                    `The default export of ${Path.resolve('./dist-test/data/invalid-export.js')} is not populate-files input (an object with filePath and content, or an array of them):\n- filePath: must have required property 'filePath'`
+                );
+        });
+
+        test('Names each invalid entry', async () => {
+            const thrown: unknown = await expect(
+                loadAndPopulateFiles(
+                    { filePath: './dist-test/data/invalid-entries.js' },
+                    { check: false }
+                )
+            ).to.be.rejectedWith(LoadPopulateFilesError);
+            expect(thrown)
+                .to.have.property('message')
+                .that.equals(
+                    `The default export of ${Path.resolve('./dist-test/data/invalid-entries.js')} is not populate-files input (an object with filePath and content, or an array of them):\n- [0].content: must have required property 'content'\n- [2].filePath: must be string`
+                );
+        });
+
+        test('Default export is not an object', async () => {
+            const thrown: unknown = await expect(
+                loadAndPopulateFiles(
+                    { filePath: './dist-test/data/string-export.js' },
+                    { check: false }
+                )
+            ).to.be.rejectedWith(LoadPopulateFilesError);
+            expect(thrown)
+                .to.have.property('message')
+                .that.equals(
+                    `The default export of ${Path.resolve('./dist-test/data/string-export.js')} is not populate-files input (an object with filePath and content, or an array of them):\n- must be object`
+                );
+        });
+
+        test('No default export', async () => {
+            const thrown: unknown = await expect(
+                loadAndPopulateFiles(
+                    { filePath: './dist-test/data/named-export.js' },
+                    { check: false }
+                )
+            ).to.be.rejectedWith(LoadPopulateFilesError);
+            expect(thrown)
+                .to.have.property('message')
+                .that.equals(
+                    `${Path.resolve('./dist-test/data/named-export.js')} has no default export, only files by name. Export the files to populate as its default: \`export default [...]\``
+                );
+        });
+
+        test('No exports at all', async () => {
+            const thrown: unknown = await expect(
+                loadAndPopulateFiles(
+                    { filePath: './dist-test/data/no-exports.js' },
+                    { check: false }
+                )
+            ).to.be.rejectedWith(LoadPopulateFilesError);
+            expect(thrown)
+                .to.have.property('message')
+                .that.equals(
+                    `${Path.resolve('./dist-test/data/no-exports.js')} has no default export. Export the files to populate as its default: \`export default [...]\``
+                );
+        });
+
+        test('Default export is a function', async () => {
+            const thrown: unknown = await expect(
+                loadAndPopulateFiles(
+                    { filePath: './dist-test/data/function-export.js' },
+                    { check: false }
+                )
+            ).to.be.rejectedWith(LoadPopulateFilesError);
+            expect(thrown)
+                .to.have.property('message')
+                .that.equals(
+                    `The default export of ${Path.resolve('./dist-test/data/function-export.js')} is a function. Export the files to populate themselves: an object, or an array of them`
                 );
         });
     });
