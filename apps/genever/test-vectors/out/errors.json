@@ -85,6 +85,13 @@
       },
       "pointer": "#/pattern"
     },
+    "pattern sets flags for the rest": {
+      "schema": {
+        "type": "string",
+        "pattern": "(?i)a"
+      },
+      "pointer": "#/pattern"
+    },
     "property pattern is not a regular expression": {
       "schema": {
         "type": "object",

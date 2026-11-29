@@ -54,6 +54,11 @@ export const invalidSchemas: Readonly<Record<string, ErrorCase>> = {
         schema: { type: 'string', pattern: '(' },
         pointer: '#/pattern',
     },
+    // ECMAScript has modifier groups, `(?i:a)`, but not flags for the rest of the pattern
+    'pattern sets flags for the rest': {
+        schema: { type: 'string', pattern: '(?i)a' },
+        pointer: '#/pattern',
+    },
     'property pattern is not a regular expression': {
         schema: { type: 'object', patternProperties: { '(': true } },
         pointer: '#/patternProperties/(',
