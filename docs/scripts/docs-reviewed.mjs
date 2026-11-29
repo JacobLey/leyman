@@ -285,9 +285,9 @@ const readPackage = directory => {
  * pages' business, and anything else is outside the workspace.
  *
  * @param source - the package's directory, from the root
- * @returns the files, from the root
+ * @returns the files, from the root, none for a command line tool that exports no module
  * @throws when a file is missing, which means a package isn't built, or an import can't be
- * resolved
+ * resolved, or a package without a `bin` exports no module
  */
 const declarations = source => {
     const packageJson = readPackage(source);
@@ -295,6 +295,10 @@ const declarations = source => {
         .filter(entryPoint => typeof entryPoint === 'string' && builtFile.test(entryPoint))
         .map(entryPoint => path.posix.join(source, declarationOf(entryPoint)));
     if (entryPoints.length === 0) {
+        // A command line tool may export no module: its surface is then its `bin`'s flags, which `surfaceFiles` requires
+        if (packageJson.bin !== undefined) {
+            return [];
+        }
         throw new ReviewError(`${source}/package.json exports no module`);
     }
     const packagesByDirectory = new Map([[source, packageJson]]);
