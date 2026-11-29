@@ -223,9 +223,17 @@ suite('StaticEmitter', () => {
         test('Releases signal after resolving', async () => {
             const emitter = new CustomEmitter();
             const controller = new AbortController();
+            // Node.js itself leaves an abort listener behind for a `once` listener with a signal,
+            // so `next()` is measured against `once()`: it must leave no listener of its own.
+            const onceController = new AbortController();
+            emitter.once('foo', () => {}, { signal: onceController.signal });
 
             const next = emitter.next('foo', { signal: controller.signal });
             emitter.emit('foo', 123);
+
+            expect(getEventListeners(controller.signal, 'abort')).to.have.length(
+                getEventListeners(onceController.signal, 'abort').length
+            );
             controller.abort();
 
             await expect(next).to.eventually.equal(123);
@@ -239,6 +247,7 @@ suite('StaticEmitter', () => {
             const next = emitter.next('foo', { signal: controller.signal });
             controller.abort(reason);
 
+            expect(getEventListeners(controller.signal, 'abort')).to.deep.equal([]);
             await expect(next).to.be.rejectedWith(reason);
         });
 
