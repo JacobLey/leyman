@@ -39,8 +39,6 @@ It doesn't read or write config files, or run anything. If you use Nx, use `nx-l
 npm i lifecycle-planner
 ```
 
-`juniper` is a peer dependency, for the [schemas](#schemas).
-
 ## Example
 
 ```ts
@@ -142,20 +140,30 @@ A stale target is one that an earlier config generated and the task runner's con
 
 ### Schemas
 
-[Juniper](https://www.npmjs.com/package/juniper) schemas for a config file, so a backend's JSON schema describes stages and bindings the same way.
+Schemas of a config file, so a backend's JSON schema describes stages and bindings the same way. Each one is a [Standard JSON Schema](https://standardschema.dev/json-schema), so `schema['~standard'].jsonSchema.input({ target })` returns its JSON Schema, which you can pass to a validator or put in your own config schema. The type each one describes is the planner's own, so a validated config can go straight to `planLifecycle`.
 
-- `hooksSchema`: an array of unique, non-empty hook names other than `_`.
-- `bindingsSchema`: an object of target names mapped to their hook, in `stage:hook` format.
-- `makeStagesSchema(dependsOnSchema)`: an object of stages by name, each with optional `hooks` and a `dependsOn` in the task runner's own schema. Its type is `StagesSchema<DependsOnSchema>`.
+- `hooksSchema`: an array of unique, non-empty hook names other than `_`. Its type is `readonly string[]`.
+- `bindingsSchema`: an object of target names mapped to their hook, in `stage:hook` format. Its type is `Readonly<Record<string, string>>`.
+- `makeStagesSchema(dependsOnSchema)`: an object of stages by name, each with optional `hooks` and a `dependsOn` in the task runner's own schema. Its type is `StagesSchema<Dependency>`, which describes `LifecycleConfig<Dependency>['stages']`.
+
+The schemas support the `draft-2020-12`, `draft-07` and `openapi-3.0` targets, and render the same JSON Schema for each, as they only use keywords all three read the same way. Any other target throws.
+
+`dependsOnSchema` is any Standard JSON Schema of an array, such as a Juniper schema. The stages schema renders it with the same options it is given, so the target reaches it too. `Dependency` is inferred from the Standard types the schema declares. Juniper schemas don't declare them, so with one, pass the type yourself:
 
 ```ts
-import { arraySchema, objectSchema, stringSchema } from 'juniper';
-import { bindingsSchema, makeStagesSchema } from 'lifecycle-planner';
+import { arraySchema, customSchema, objectSchema, stringSchema } from 'juniper';
+import { bindingsSchema, type LifecycleConfig, makeStagesSchema } from 'lifecycle-planner';
+
+const stagesSchema = makeStagesSchema<string>(arraySchema(stringSchema()));
 
 const configSchema = objectSchema({
     properties: {
-        stages: makeStagesSchema(arraySchema(stringSchema())),
-        bindings: bindingsSchema,
+        stages: customSchema<LifecycleConfig<string>['stages']>(
+            stagesSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })
+        ),
+        bindings: customSchema<LifecycleConfig<string>['bindings']>(
+            bindingsSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })
+        ),
     },
     required: ['stages', 'bindings'],
 });
@@ -190,4 +198,4 @@ Every target has a `name` and the `stage` it belongs to, and a `kind`:
 ## Also See
 
 - [`nx-lifecycle`](https://www.npmjs.com/package/nx-lifecycle): the Nx plugin built on this package.
-- [`juniper`](https://www.npmjs.com/package/juniper): the JSON schema builder the schemas use.
+- [Standard JSON Schema](https://standardschema.dev/json-schema): the interface the schemas implement.

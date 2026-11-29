@@ -42,8 +42,8 @@
     "#internal/*": "./dist/*",
     "#test/*": "./dist-test/*"
   },
-  "peerDependencies": {
-    "juniper": "workspace:^"
+  "dependencies": {
+    "@standard-schema/spec": "catalog:"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
@@ -61,6 +61,7 @@
     "fast-check": "catalog:",
     "juniper": "workspace:^",
     "juniper-arbitrary": "workspace:^",
+    "juniper-validator": "workspace:^",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
     "typescript": "catalog:"

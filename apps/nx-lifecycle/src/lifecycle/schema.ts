@@ -1,7 +1,9 @@
 import type { SchemaType } from 'juniper';
-import { booleanSchema, mergeSchema, objectSchema, stringSchema } from 'juniper';
+import type { LifecycleConfig } from 'lifecycle-planner';
+import type { DependsOn } from '#schemas';
+import { booleanSchema, customSchema, mergeSchema, objectSchema, stringSchema } from 'juniper';
 import { makeValidator } from 'juniper-validator';
-import { bindingsSchema, makeStagesSchema } from 'lifecycle-planner';
+import { makeStagesSchema, bindingsSchema as standardBindingsSchema } from 'lifecycle-planner';
 import { dependsOnSchema } from '#schemas';
 
 const checkAndDryRunSchema = objectSchema({
@@ -22,7 +24,18 @@ const checkAndDryRunSchema = objectSchema({
     },
 });
 
-export const stagesSchema = makeStagesSchema(dependsOnSchema);
+type Dependency = DependsOn[number];
+
+// The planner's schemas are Standard JSON Schemas, wrapped as custom Juniper schemas to compose here.
+// Juniper schemas don't declare Standard types, so the dependency type is given rather than inferred.
+export const stagesSchema = customSchema<LifecycleConfig<Dependency>['stages']>(
+    makeStagesSchema<Dependency>(dependsOnSchema)['~standard'].jsonSchema.input({
+        target: 'draft-2020-12',
+    })
+);
+export const bindingsSchema = customSchema<LifecycleConfig<Dependency>['bindings']>(
+    standardBindingsSchema['~standard'].jsonSchema.input({ target: 'draft-2020-12' })
+);
 
 const lifecycleOptionsSchema = checkAndDryRunSchema
     .title('lifecycle')

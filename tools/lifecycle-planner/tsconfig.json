@@ -13,16 +13,19 @@
       "path": "../test-chain/mocha-chain"
     },
     {
+      "path": "../../apps/juniper-validator"
+    },
+    {
       "path": "../../apps/juniper-arbitrary"
+    },
+    {
+      "path": "../../apps/juniper"
     },
     {
       "path": "../../leyman/expect"
     },
     {
       "path": "../../leyman/eslint-config"
-    },
-    {
-      "path": "../../apps/juniper"
     }
   ]
 }

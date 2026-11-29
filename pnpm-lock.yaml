@@ -1089,7 +1089,7 @@ importers:
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       lifecycle-planner:
         specifier: workspace:^
-        version: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+        version: file:tools/lifecycle-planner
       nx:
         specifier: 'catalog:'
         version: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
@@ -1480,7 +1480,7 @@ importers:
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
       lifecycle-planner:
         specifier: workspace:^
-        version: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
+        version: file:tools/lifecycle-planner
       parse-cwd:
         specifier: workspace:^
         version: file:tools/parse-cwd
@@ -3329,7 +3329,7 @@ importers:
         version: file:tools/lease-cache
       lifecycle-planner:
         specifier: workspace:^
-        version: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+        version: file:tools/lifecycle-planner
       load-populate-files:
         specifier: workspace:^
         version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
@@ -4940,6 +4940,10 @@ importers:
         version: '@typescript/typescript6@6.0.2'
 
   tools/lifecycle-planner:
+    dependencies:
+      '@standard-schema/spec':
+        specifier: 'catalog:'
+        version: 1.1.0
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
@@ -4986,6 +4990,9 @@ importers:
       juniper-arbitrary:
         specifier: workspace:^
         version: file:apps/juniper-arbitrary(fast-check@4.10.3)(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
+      juniper-validator:
+        specifier: workspace:^
+        version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -10730,8 +10737,6 @@ packages:
   lifecycle-planner@file:tools/lifecycle-planner:
     resolution: {directory: tools/lifecycle-planner, type: directory}
     engines: {node: '>=22.13.0'}
-    peerDependencies:
-      juniper: workspace:^
 
   light-my-request@6.6.0:
     resolution: {integrity: sha512-CHYbu8RtboSIoVsHZ6Ye4cj4Aw/yg2oAFimlF7mNvfDV192LR7nDiKtSIfCuLT7KokPSTn/9kfVLm5OGN0A28A==}
@@ -19515,13 +19520,9 @@ snapshots:
       prelude-ls: 1.2.1
       type-check: 0.4.0
 
-  lifecycle-planner@file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))):
+  lifecycle-planner@file:tools/lifecycle-planner:
     dependencies:
-      juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
-
-  lifecycle-planner@file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))):
-    dependencies:
-      juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
+      '@standard-schema/spec': 1.1.0
 
   light-my-request@6.6.0:
     dependencies:
@@ -20191,7 +20192,7 @@ snapshots:
       haywire-launcher: file:tools/haywire-launcher(entry-script@file:tools/entry-script)(haywire@file:tools/haywire)
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
-      lifecycle-planner: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
+      lifecycle-planner: file:tools/lifecycle-planner
       nx: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
       parse-cwd: file:tools/parse-cwd
       unknown-error: file:tools/unknown-error
@@ -20214,7 +20215,7 @@ snapshots:
       haywire-launcher: file:tools/haywire-launcher(entry-script@file:tools/entry-script)(haywire@file:tools/haywire)
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
-      lifecycle-planner: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+      lifecycle-planner: file:tools/lifecycle-planner
       nx: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
       parse-cwd: file:tools/parse-cwd
       unknown-error: file:tools/unknown-error
@@ -21463,7 +21464,7 @@ snapshots:
       jsonc-parser: 3.3.1
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
-      lifecycle-planner: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+      lifecycle-planner: file:tools/lifecycle-planner
       parse-cwd: file:tools/parse-cwd
       turbo: 2.11.13
       unknown-error: file:tools/unknown-error
