@@ -13,5 +13,5 @@ c49a3ae625733b8051d776ee8bf8cf5f71ecb72523db2bdd2031d72396971eaa  apps/genever/t
 b04d167a404d79fba835b335e2e161cc679339dc06af9daef1f4f8ba0bfe84db  apps/genever/ts/dist/lib/load.d.ts
 01d0b96aaa31bba7b3a2f70512be76708f5fb29ca94c64e2f1db72365282445a  apps/genever/ts/dist/lib/parse.d.ts
 1038e7df98b9c4cc8b8d039c09bec9e402f0973110fb63650cd98addb2144ee7  apps/genever/ts/dist/lib/resources.d.ts
-ea6ecfb4a34ae3726737db9e8b047469cce208b99f1b42d71cf56ae060aed010  apps/genever/ts/src/cli.ts
+9b78bfbdbe03b82216da26e29cebd0a444803c87328ad6af2c0c93f23988d1f7  apps/genever/ts/src/cli.ts
 8d17041ec6439cc9090597cbf95bef1f22dd1965315fc165d6ec2a3db08c4c18  tools/parse-cwd/dist/parse-cwd.d.ts
