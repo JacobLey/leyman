@@ -348,6 +348,30 @@ const lowered = (where: string, config: unknown): readonly string[] => {
     return problems;
 };
 
+/**
+ * The config files c8 reads: the first of these it finds from the directory it runs in upward
+ * (https://github.com/bcoe/c8/blob/v12.0.0/lib/parse-args.js#L21), as well as the `c8` key of the nearest
+ * `package.json` (https://github.com/bcoe/c8/blob/v12.0.0/lib/parse-args.js#L166).
+ */
+const c8Files = ['.c8rc', '.c8rc.json', '.nycrc', '.nycrc.json'] as const;
+
+/**
+ * The directories c8 reads a config in when it runs at the root or in a package: the root, each package, and each
+ * directory between them.
+ *
+ * @param workspace - the repository
+ * @returns each directory, sorted
+ */
+const c8Dirs = (workspace: Workspace): readonly string[] => {
+    const dirs = new Set(['.']);
+    for (const { dir } of workspace.packages) {
+        for (let current = dir; current !== '.'; current = Path.posix.dirname(current)) {
+            dirs.add(current);
+        }
+    }
+    return [...dirs].toSorted((a, b) => a.localeCompare(b));
+};
+
 const coverageCheck: Check = {
     id: 'coverage',
     tier: 2,
@@ -366,11 +390,13 @@ const coverageCheck: Check = {
                 );
             }
         }
-        for (const { dir, packageJson } of workspace.packages) {
-            problems.push(...lowered(join(dir, 'package.json c8'), packageJson.c8));
-            for (const file of ['.c8rc', '.c8rc.json']) {
-                const path = join(dir, file);
-                problems.push(...lowered(path, await workspace.readJson(path)));
+        for (const dir of c8Dirs(workspace)) {
+            const path = join(dir, 'package.json');
+            const packageJson = await workspace.readJson<PackageJson>(path);
+            problems.push(...lowered(`${path} c8`, packageJson?.c8));
+            for (const file of c8Files) {
+                const configPath = join(dir, file);
+                problems.push(...lowered(configPath, await workspace.readJson(configPath)));
             }
         }
         return problems;

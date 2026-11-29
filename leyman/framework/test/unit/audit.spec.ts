@@ -367,6 +367,32 @@ suite('audit', () => {
         });
     });
 
+    test('Finds lowered thresholds wherever c8 reads them', async () => {
+        const report = await auditRepo({
+            'package.json': {
+                name: 'workspace',
+                private: true,
+                devDependencies: { '@leyman/check-package': '^0.1.0' },
+                c8: { functions: 95 },
+            },
+            '.c8rc': { lines: 90 },
+            '.nycrc.json': { 'check-coverage': false },
+            'packages/.nycrc': { statements: 99 },
+            'packages/pub/.c8rc.json': { branches: 80 },
+            'test/data/.c8rc': { lines: 0 },
+        });
+
+        expect(problemsOf(report)).to.deep.equal({
+            coverage: [
+                'package.json c8: functions at 95%',
+                '.c8rc: lines at 90%',
+                '.nycrc.json: turns check-coverage off',
+                'packages/.nycrc: statements at 99%',
+                'packages/pub/.c8rc.json: branches at 80%',
+            ],
+        });
+    });
+
     test("Skips the floor of a package that doesn't name one", async () => {
         const report = await auditRepo({
             'packages/pub/package.json': {
