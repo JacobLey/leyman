@@ -40,7 +40,9 @@ suite('options', () => {
         test('a schema without a type accepts every type', () => {
             expectGenerated(
                 { properties: { a: { type: 'string' } }, required: ['a'] },
-                { Schema: '{ a: string } | string | number | boolean | null | unknown[]' },
+                {
+                    Schema: '{ a: string; [key: string]: unknown } | string | number | boolean | null | unknown[]',
+                },
                 { strict: false }
             );
         });

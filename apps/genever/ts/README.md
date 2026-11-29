@@ -13,7 +13,7 @@ A JSON Schema is often shared as a plain file (an API's OpenAPI spec, or the sch
 
 `genever` is a code generator that reads a JSON Schema file or OpenAPI document and writes the TypeScript types for it. You run it as a build step and commit the output, and `--ci` fails when the committed file is out of date, like [populate-files](https://www.npmjs.com/package/populate-files). The output is plain TypeScript types, with no runtime dependency.
 
-The types are as precise as TypeScript allows. Tuples (`prefixItems`), `oneOf` unions you can narrow, `patternProperties` keys like `` `x-${string}` ``, recursive `$defs` and `if`/`then`/`else` each get a matching type, where other generators often fall back to `any` or `unknown[]`. For a schema built with [Juniper](https://www.npmjs.com/package/juniper), serialized and read back, genever gives the same type Juniper inferred, and every release is tested against that.
+The types are as precise as TypeScript allows. Tuples (`prefixItems`), `oneOf` unions you can narrow, `patternProperties` keys like `` `x-${string}` ``, recursive `$defs` and `if`/`then`/`else` each get a matching type, where other generators often fall back to `any` or `unknown[]`. For a schema built with [Juniper](https://www.npmjs.com/package/juniper), serialized and read back, genever gives the same type Juniper inferred, but for an index signature where the schema allows other keys (see [Differences from Juniper](#differences-from-juniper)), and every release is tested against that.
 
 Strict mode is on by default. Unknown keywords, keywords that don't apply to the schema's type, undeclared `required` properties, and contradictions like `minLength` over `maxLength` fail generation, because a validator would quietly ignore them and accept more (or less) than the schema seems to say. With strict mode off, the type follows exactly what a validator accepts.
 
@@ -93,10 +93,12 @@ export type User = {
      * @minItems 2
      */
     point?: [number, number];
+    [key: string]: unknown;
 };
 
 export type Address = {
     city: string;
+    [key: string]: unknown;
 };
 ```
 
@@ -195,9 +197,9 @@ Each row is checked by the probes on the [comparison page](https://jacobley.gith
 | `prefixItems` + `items: false`                                                    | `[A, B]`, with items beyond `minItems` optional                                                                                                                                                                          |
 | `prefixItems` + `items`                                                           | `[A, B, ...T[]]`                                                                                                                                                                                                         |
 | draft 7 `items` array + `additionalItems`                                         | same as `prefixItems` + `items`                                                                                                                                                                                          |
-| `properties` + `required`                                                         | `{ a: A; b?: B }`                                                                                                                                                                                                        |
-| `additionalProperties: true` / schema                                             | `[key: string]: unknown` / `T`, or with `properties` or `patternProperties`, a union of `T` and their types: TypeScript applies an index signature to every key, so `T` alone would leave those keys with no valid value |
-| `patternProperties`                                                               | an index signature, keyed by `` `x-${string}` `` for a literal prefix like `^x-`, or `string` otherwise                                                                                                                  |
+| `properties` + `required`                                                         | `{ a: A; b?: B; [key: string]: unknown }`, without the index signature when `additionalProperties` is `false`                                                                                                            |
+| `additionalProperties` absent or `true` / schema                                  | `[key: string]: unknown` / `T`, or with `properties` or `patternProperties`, a union of `T` and their types: TypeScript applies an index signature to every key, so `T` alone would leave those keys with no valid value |
+| `patternProperties`                                                               | an index signature, keyed by `` `x-${string}` `` for a literal prefix like `^x-`, or `string` otherwise, which the index signature of other keys replaces unless `additionalProperties` is `false`                       |
 | `type: "object"` with no properties                                               | `Record<string, unknown>`                                                                                                                                                                                                |
 | `dependentRequired`, `dependentSchemas`, draft 7 `dependencies`                   | `{ a?: never } \| { b: B }`                                                                                                                                                                                              |
 | `allOf`                                                                           | intersection                                                                                                                                                                                                             |
@@ -212,7 +214,7 @@ Each row is checked by the probes on the [comparison page](https://jacobley.gith
 
 Subschemas of `allOf`, `anyOf`, `oneOf`, `if`/`then`/`else` and `not` without a `type` of their own apply to their parent's types, as Juniper writes them. So `{ "type": ["string", "null"], "allOf": [{ "pattern": "^a" }] }` is `` `a${string}` | null ``.
 
-Without `additionalProperties`, an object type has no index signature: TypeScript objects already allow other keys, and reading an undeclared key stays an error.
+Without `additionalProperties`, an object schema allows any other key, so its type has an index signature, `[key: string]: unknown`. That keeps every value the schema accepts assignable: TypeScript rejects an object that shares no property with a type of only optional properties, so `{ b: 1 }`, from a variable, isn't a `{ a?: string }`. Set `additionalProperties: false` for a type of only the declared properties.
 
 ### Not supported
 
@@ -227,6 +229,7 @@ Without `additionalProperties`, an object type has no index signature: TypeScrip
 genever is tested to generate the same type Juniper infers, for Juniper schemas covering each of its schema types and keywords. The exceptions are where the JSON says more than Juniper's type does, or less:
 
 - An object schema with no properties is `Record<string, unknown>`, not Juniper's empty object type.
+- An object schema without `additionalProperties` has an index signature, `[key: string]: unknown`, where Juniper only adds one for `additionalProperties: true`.
 - In `if`/`then`/`else`, a property set to `false` in `else` is `?: never`.
 - A type from `.cast<T>()` or `customSchema<T>()` exists only in TypeScript, so genever reads the JSON it emits instead.
 

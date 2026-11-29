@@ -10,8 +10,18 @@ import { typeCheck } from './type-check.js';
  *
  * Normalized types are compared by TypeScript's identity check, so e.g. `{ a?: string }` and `{}`
  * are different, though each is assignable to the other.
+ *
+ * It also declares `Closed`, which removes index signatures of `unknown` values, at any depth. genever gives one to
+ * every object schema that allows other keys, where Juniper only types `additionalProperties: true` with one.
  */
-export const normalizeModule = `export type Normalize<T> = T extends object ? { [K in keyof T]: Normalize<T[K]> } : T;`;
+export const normalizeModule = [
+    'export type Normalize<T> = T extends object ? { [K in keyof T]: Normalize<T[K]> } : T;',
+    'export type Closed<T> = T extends readonly unknown[]',
+    '    ? { [K in keyof T]: Closed<T[K]> }',
+    '    : T extends object',
+    '      ? { [K in keyof T as string extends K ? (unknown extends T[K] ? never : K) : K]: Closed<T[K]> }',
+    '      : T;',
+].join('\n');
 
 /**
  * Lines asserting the type `actual` is equivalent to `expected`.

@@ -43,14 +43,14 @@ suite('external references', () => {
 
         // Both files are titled Address: the first loaded, by `billing`, which sorts before `home`, keeps the name
         expectTypes(source, {
-            Schema: '{ home: Address2; work?: Address2; billing?: Address; name?: Name; email?: Email; tree?: Tree; money?: Money }',
-            Address: '{ line1: string }',
-            Address2: '{ city: string; country?: Country }',
+            Schema: '{ home: Address2; work?: Address2; billing?: Address; name?: Name; email?: Email; tree?: Tree; money?: Money; [key: string]: unknown }',
+            Address: '{ line1: string; [key: string]: unknown }',
+            Address2: '{ city: string; country?: Country; [key: string]: unknown }',
             Country: '"US" | "FR"',
             Name: 'string',
             Email: 'string',
-            Tree: '{ value: number; children: Tree[] }',
-            Money: '{ currency?: Currency2 }',
+            Tree: '{ value: number; children: Tree[]; [key: string]: unknown }',
+            Money: '{ currency?: Currency2; [key: string]: unknown }',
             Currency2: '"USD" | "EUR"',
         });
     });
@@ -65,8 +65,8 @@ suite('external references', () => {
         const source = await generateTo(data('no-defs.json'), ctx.resolve('no-defs.ts'));
 
         expectTypes(source, {
-            Schema: '{ tree?: Tree }',
-            Tree: '{ value: number; children: Tree[] }',
+            Schema: '{ tree?: Tree; [key: string]: unknown }',
+            Tree: '{ value: number; children: Tree[]; [key: string]: unknown }',
         });
     });
 
@@ -74,8 +74,8 @@ suite('external references', () => {
         const source = await generateTo(data('cycle.json'), ctx.resolve('cycle.ts'));
 
         expectTypes(source, {
-            Schema: '{ child?: CycleChild }',
-            CycleChild: '{ parent?: Schema }',
+            Schema: '{ child?: CycleChild; [key: string]: unknown }',
+            CycleChild: '{ parent?: Schema; [key: string]: unknown }',
         });
     });
 
@@ -97,8 +97,8 @@ suite('external references', () => {
             });
 
             expectTypes(source, {
-                Input: '{ remote?: Remote; root?: Schema }',
-                Remote: '{ id?: Remote2 }',
+                Input: '{ remote?: Remote; root?: Schema; [key: string]: unknown }',
+                Remote: '{ id?: Remote2; [key: string]: unknown }',
                 Remote2: '`rem_${string}`',
                 Schema: 'boolean',
             });
@@ -112,9 +112,9 @@ suite('external references', () => {
 
         expectTypes(source, {
             User: 'Address',
-            Address: '{ city: string; country?: Country }',
+            Address: '{ city: string; country?: Country; [key: string]: unknown }',
             Country: '"US" | "FR"',
-            Tree: '{ value: number; children: Tree[] }',
+            Tree: '{ value: number; children: Tree[]; [key: string]: unknown }',
         });
     });
 
@@ -143,7 +143,7 @@ suite('external references', () => {
         });
         const source = await generateTo(ctx.resolve('api.json'), ctx.resolve('api.ts'));
 
-        expectTypes(source, { Tree: '{ value?: number }' });
+        expectTypes(source, { Tree: '{ value?: number; [key: string]: unknown }' });
     });
 
     withTmpDir.test('files referenced by the schemas of operations', async ctx => {
@@ -201,7 +201,7 @@ suite('external references', () => {
 
             expectTypes(source, {
                 User: 'Nullable',
-                Nullable: '{ nickname?: string | null; age?: number }',
+                Nullable: '{ nickname?: string | null; age?: number; [key: string]: unknown }',
             });
         }
     );
@@ -226,7 +226,7 @@ suite('external references', () => {
             });
 
             expectTypes(await ctx.read('assorted.ts'), {
-                Schema: '{ declared?: Declared; thing?: AnchorId; nothing?: Nothing; elsewhere?: Elsewhere; declaring?: Elsewhere; everything?: Everything }',
+                Schema: '{ declared?: Declared; thing?: AnchorId; nothing?: Nothing; elsewhere?: Elsewhere; declaring?: Elsewhere; everything?: Everything; [key: string]: unknown }',
                 Declared: 'string',
                 AnchorId: 'number',
                 Nothing: 'never',
@@ -258,8 +258,8 @@ suite('external references', () => {
             });
 
             expectTypes(await ctx.read('input.ts'), {
-                Schema: '{ legacy?: Legacy }',
-                Legacy: '{ item?: Item }',
+                Schema: '{ legacy?: Legacy; [key: string]: unknown }',
+                Legacy: '{ item?: Item; [key: string]: unknown }',
                 Item: 'string',
             });
         });
@@ -281,8 +281,8 @@ suite('external references', () => {
             });
 
             expectTypes(await ctx.read('input.ts'), {
-                Schema: '{ plain?: Plain }',
-                Plain: '{ b?: B }',
+                Schema: '{ plain?: Plain; [key: string]: unknown }',
+                Plain: '{ b?: B; [key: string]: unknown }',
                 B: 'number',
             });
         });
@@ -336,7 +336,7 @@ suite('external references', () => {
                 const fake = fakeFetch({ schemas: schemaAt(url) });
                 try {
                     expectTypes(await generateFor(ctx, url, hosts), {
-                        Schema: '{ a?: A }',
+                        Schema: '{ a?: A; [key: string]: unknown }',
                         A: 'string',
                     });
                 } finally {
@@ -379,7 +379,7 @@ suite('external references', () => {
                         'example.test',
                         '*.example.test',
                     ]),
-                    { Schema: '{ a?: A }', A: 'string' }
+                    { Schema: '{ a?: A; [key: string]: unknown }', A: 'string' }
                 );
                 expect(fake.cancelled).to.deep.equal(['https://example.test/a.json']);
             } finally {
@@ -398,7 +398,7 @@ suite('external references', () => {
             try {
                 expectTypes(
                     await generateFor(ctx, 'https://example.test/v1/a.json', ['example.test']),
-                    { Schema: '{ a?: A }', A: 'B', B: 'string' }
+                    { Schema: '{ a?: A; [key: string]: unknown }', A: 'B', B: 'string' }
                 );
             } finally {
                 fake.restore();
@@ -428,7 +428,7 @@ suite('external references', () => {
                 // A type for a.json, though it only refers to b.json, but not for moved.json, which only redirects to it
                 const source = await ctx.read('input.ts');
                 expectTypes(source, {
-                    Schema: '{ a?: A; moved?: B }',
+                    Schema: '{ a?: A; moved?: B; [key: string]: unknown }',
                     A: 'B',
                     B: 'string',
                 });

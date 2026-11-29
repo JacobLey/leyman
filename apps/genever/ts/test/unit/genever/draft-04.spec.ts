@@ -15,7 +15,7 @@ suite('draft-04', () => {
                 properties: { item: { $ref: 'https://example.test/item' } },
                 definitions: { Item: { id: 'https://example.test/item', type: 'string' } },
             },
-            { Schema: '{ item?: Item }', Item: 'string' }
+            { Schema: '{ item?: Item; [key: string]: unknown }', Item: 'string' }
         );
     });
 
@@ -28,7 +28,7 @@ suite('draft-04', () => {
                 properties: { a: { $ref: 'root.json#/definitions/A' } },
                 definitions: { A: { type: 'string' } },
             },
-            { Schema: '{ a?: A }', A: 'string' }
+            { Schema: '{ a?: A; [key: string]: unknown }', A: 'string' }
         );
     });
 
@@ -40,7 +40,7 @@ suite('draft-04', () => {
                 properties: { a: { $ref: '#thing' } },
                 definitions: { Thing: { id: '#thing', type: 'number' } },
             },
-            { Schema: '{ a?: Thing }', Thing: 'number' }
+            { Schema: '{ a?: Thing; [key: string]: unknown }', Thing: 'number' }
         );
     });
 
@@ -58,7 +58,7 @@ suite('draft-04', () => {
                     },
                 },
             },
-            { Schema: '{ item?: Item }', Item: 'string' }
+            { Schema: '{ item?: Item; [key: string]: unknown }', Item: 'string' }
         );
     });
 

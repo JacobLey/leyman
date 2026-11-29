@@ -29,7 +29,7 @@ suite('geneverFile', () => {
                     "import { expectTypeOf } from 'expect-type';",
                     "import type { Normalize } from './normalize.js';",
                     "import type { Schema } from './generated.js';",
-                    'expectTypeOf<Normalize<Schema>>().toEqualTypeOf<Normalize<{ name: string; tags?: string[] }>>();',
+                    'expectTypeOf<Normalize<Schema>>().toEqualTypeOf<Normalize<{ name: string; tags?: string[]; [key: string]: unknown }>>();',
                 ].join('\n'),
             })
         ).to.deep.equal([]);

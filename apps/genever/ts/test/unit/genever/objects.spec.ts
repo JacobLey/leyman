@@ -14,7 +14,7 @@ suite('objects', () => {
                 properties: { a: { type: 'string' }, b: { type: 'number' } },
                 required: ['a'],
             },
-            { Schema: '{ a: string; b?: number }' }
+            { Schema: '{ a: string; b?: number; [key: string]: unknown }' }
         );
     });
 
@@ -25,12 +25,15 @@ suite('objects', () => {
                 properties: { 'a-b': { type: 'string' }, '1': { type: 'number' } },
                 required: ['a-b'],
             },
-            { Schema: '{ "a-b": string; "1"?: number }' }
+            { Schema: '{ "a-b": string; "1"?: number; [key: string]: unknown }' }
         );
     });
 
     test('false property can not be set', () => {
-        expectGenerated({ type: 'object', properties: { a: false } }, { Schema: '{ a?: never }' });
+        expectGenerated(
+            { type: 'object', properties: { a: false } },
+            { Schema: '{ a?: never; [key: string]: unknown }' }
+        );
     });
 
     test('no properties is any object', () => {
@@ -67,6 +70,22 @@ suite('objects', () => {
             );
         });
 
+        test('absent, an object of only other keys is assignable', () => {
+            // Without an index signature, TypeScript's weak type check rejects an object that shares no property with
+            // a type of only optional properties
+            const generated = genever({ type: 'object', properties: { a: { type: 'string' } } });
+            expect(
+                typeCheck({
+                    'generated.ts': generated,
+                    'value.ts': [
+                        "import type { Schema } from './generated.js';",
+                        'const value = { b: 1 };',
+                        'export const schema: Schema = value;',
+                    ].join('\n'),
+                })
+            ).to.deep.equal([]);
+        });
+
         test('schema', () => {
             expectGenerated(
                 { type: 'object', additionalProperties: { type: 'number' } },
@@ -91,21 +110,32 @@ suite('objects', () => {
         test('prefix', () => {
             expectGenerated(
                 { type: 'object', patternProperties: { '^x-': { type: 'string' } } },
-                { Schema: 'Record<`x-${string}`, string>' }
+                { Schema: 'Record<string, unknown> & Record<`x-${string}`, string>' }
             );
         });
 
         test('any pattern', () => {
             expectGenerated(
                 { type: 'object', patternProperties: { '^[a-z]+$': { type: 'string' } } },
-                { Schema: 'Record<string, string>' }
+                { Schema: 'Record<string, unknown>' }
+            );
+        });
+
+        test('any pattern with an additionalProperties schema', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    patternProperties: { '^[a-z]+$': { type: 'string' } },
+                    additionalProperties: { type: 'number' },
+                },
+                { Schema: 'Record<string, number | string>' }
             );
         });
 
         test('exact key is a property', () => {
             expectGenerated(
                 { type: 'object', patternProperties: { '^abc$': { type: 'string' } } },
-                { Schema: '{ abc?: string }' }
+                { Schema: '{ abc?: string; [key: string]: unknown }' }
             );
         });
 
@@ -206,10 +236,10 @@ suite('objects', () => {
             );
         });
 
-        test('without additionalProperties', () => {
+        test('without additionalProperties, name the other keys', () => {
             expectGenerated(
                 { type: 'object', properties: { a: true }, propertyNames: { pattern: '^a' } },
-                { Schema: '{ a?: unknown }' }
+                { Schema: '{ a?: unknown; [key: `a${string}`]: unknown }' }
             );
         });
     });
@@ -222,14 +252,14 @@ suite('objects', () => {
                     properties: { a: { type: 'string' } },
                     allOf: [{ required: ['a'] }],
                 },
-                { Schema: '{ a: string }' }
+                { Schema: '{ a: string; [key: string]: unknown }' }
             );
         });
 
         test('required without a property is unknown', () => {
             expectGenerated(
                 { type: 'object', required: ['a'] },
-                { Schema: '{ a: unknown }' },
+                { Schema: '{ a: unknown; [key: string]: unknown }' },
                 { strict: false }
             );
         });
@@ -243,7 +273,9 @@ suite('objects', () => {
                     properties: { a: { type: 'string' }, b: { type: 'number' } },
                     dependentRequired: { a: ['b'] },
                 },
-                { Schema: '{ a?: string; b?: number } & ({ a?: never } | { b: number })' }
+                {
+                    Schema: '{ a?: string; b?: number; [key: string]: unknown } & ({ a?: never } | { b: number })',
+                }
             );
         });
 
@@ -254,7 +286,9 @@ suite('objects', () => {
                     properties: { a: { type: 'string' } },
                     dependentRequired: { a: ['b'] },
                 },
-                { Schema: '{ a?: string } & ({ a?: never } | { b: unknown })' }
+                {
+                    Schema: '{ a?: string; [key: string]: unknown } & ({ a?: never } | { b: unknown })',
+                }
             );
         });
 
@@ -272,7 +306,9 @@ suite('objects', () => {
                     properties: { a: { type: 'string' }, b: { type: 'number' } },
                     dependentSchemas: { a: { required: ['b'] } },
                 },
-                { Schema: '{ a?: string; b?: number } & ({ a?: never } | { b: number })' }
+                {
+                    Schema: '{ a?: string; b?: number; [key: string]: unknown } & ({ a?: never } | { b: number; [key: string]: unknown })',
+                }
             );
         });
 
@@ -288,7 +324,7 @@ suite('objects', () => {
                     dependencies: { a: ['b'], c: { required: ['a'] } },
                 },
                 {
-                    Schema: '{ a?: string; b?: number; c?: boolean } & ({ a?: never } | { b: number }) & ({ c?: never } | { a: string })',
+                    Schema: '{ a?: string; b?: number; c?: boolean; [key: string]: unknown } & ({ a?: never } | { b: number }) & ({ c?: never } | { a: string; [key: string]: unknown })',
                 }
             );
         });

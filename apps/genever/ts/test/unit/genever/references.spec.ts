@@ -18,7 +18,10 @@ suite('references', () => {
                     },
                 },
             },
-            { Schema: '{ home?: Address }', Address: '{ city: string }' }
+            {
+                Schema: '{ home?: Address; [key: string]: unknown }',
+                Address: '{ city: string; [key: string]: unknown }',
+            }
         );
     });
 
@@ -40,7 +43,7 @@ suite('references', () => {
                 properties: { group: { $ref: '#/$defs/Group' } },
                 $defs: { Group: { $defs: {} } },
             },
-            { Schema: '{ group?: Group }', Group: 'unknown' }
+            { Schema: '{ group?: Group; [key: string]: unknown }', Group: 'unknown' }
         );
     });
 
@@ -65,7 +68,7 @@ suite('references', () => {
                     },
                 },
             },
-            { Schema: 'Tree', Tree: '{ children: Tree[] }' }
+            { Schema: 'Tree', Tree: '{ children: Tree[]; [key: string]: unknown }' }
         );
     });
 
@@ -75,7 +78,7 @@ suite('references', () => {
                 type: 'object',
                 properties: { parent: { anyOf: [{ $ref: '#' }, { type: 'null' }] } },
             },
-            { Schema: '{ parent?: Schema | null }' }
+            { Schema: '{ parent?: Schema | null; [key: string]: unknown }' }
         );
     });
 
@@ -88,7 +91,10 @@ suite('references', () => {
                     b: { $ref: '#/properties/a' },
                 },
             },
-            { Schema: '{ a?: string; b?: PropertiesA }', PropertiesA: 'string' }
+            {
+                Schema: '{ a?: string; b?: PropertiesA; [key: string]: unknown }',
+                PropertiesA: 'string',
+            }
         );
     });
 
@@ -102,7 +108,7 @@ suite('references', () => {
                 },
                 $defs: { 'a/b~c': { type: 'string' } },
             },
-            { Schema: '{ a?: ABC; b?: ABC }', ABC: 'string' }
+            { Schema: '{ a?: ABC; b?: ABC; [key: string]: unknown }', ABC: 'string' }
         );
     });
 
@@ -113,7 +119,7 @@ suite('references', () => {
                 properties: { a: { $ref: '#/$defs/A', description: 'An A', nullable: true } },
                 $defs: { A: { type: 'string' } },
             },
-            { Schema: '{ a?: A | null }', A: 'string' },
+            { Schema: '{ a?: A | null; [key: string]: unknown }', A: 'string' },
             { openApi30: true }
         );
     });
@@ -221,7 +227,7 @@ suite('references', () => {
                 },
                 {
                     Currency: 'number',
-                    Money: '{ currency?: Currency2 }',
+                    Money: '{ currency?: Currency2; [key: string]: unknown }',
                     Currency2: '"USD" | "EUR"',
                 }
             );
@@ -239,7 +245,7 @@ suite('references', () => {
                         },
                     },
                 },
-                { Tree: '{ children: Tree[] }' }
+                { Tree: '{ children: Tree[]; [key: string]: unknown }' }
             );
         });
 
@@ -258,8 +264,8 @@ suite('references', () => {
                     },
                 },
                 {
-                    Schema: '{ home?: CommonAddressJson }',
-                    CommonAddressJson: '{ country?: CommonCountryJson }',
+                    Schema: '{ home?: CommonAddressJson; [key: string]: unknown }',
+                    CommonAddressJson: '{ country?: CommonCountryJson; [key: string]: unknown }',
                     CommonCountryJson: '"US" | "FR"',
                 }
             );
@@ -278,7 +284,10 @@ suite('references', () => {
                         },
                     },
                 },
-                { Schema: '{ home?: Address; self?: Schema }', Address: 'string' }
+                {
+                    Schema: '{ home?: Address; self?: Schema; [key: string]: unknown }',
+                    Address: 'string',
+                }
             );
         });
 
@@ -292,7 +301,7 @@ suite('references', () => {
                         Real: { $id: 'real.json', type: 'string' },
                     },
                 },
-                { Schema: '{ a?: Alias }', Alias: 'Real', Real: 'string' }
+                { Schema: '{ a?: Alias; [key: string]: unknown }', Alias: 'Real', Real: 'string' }
             );
         });
 
@@ -316,7 +325,7 @@ suite('references', () => {
                     properties: { email: { $ref: '#email' } },
                     $defs: { Email: { $anchor: 'email', type: 'string' } },
                 },
-                { Schema: '{ email?: Email }', Email: 'string' }
+                { Schema: '{ email?: Email; [key: string]: unknown }', Email: 'string' }
             );
         });
 
@@ -338,7 +347,11 @@ suite('references', () => {
                         },
                     },
                 },
-                { Schema: '{ code?: Code; amount?: Amount }', Code: 'string', Amount: 'number' }
+                {
+                    Schema: '{ code?: Code; amount?: Amount; [key: string]: unknown }',
+                    Code: 'string',
+                    Amount: 'number',
+                }
             );
         });
 
@@ -349,7 +362,7 @@ suite('references', () => {
                     properties: { email: { $ref: '#email' } },
                     definitions: { Email: { $id: '#email', type: 'string' } },
                 },
-                { Schema: '{ email?: Email }', Email: 'string' }
+                { Schema: '{ email?: Email; [key: string]: unknown }', Email: 'string' }
             );
         });
 
@@ -360,7 +373,7 @@ suite('references', () => {
                     properties: { node: { $ref: '#node' } },
                     $defs: { Node: { $dynamicAnchor: 'node', type: 'string' } },
                 },
-                { Schema: '{ node?: Node }', Node: 'string' }
+                { Schema: '{ node?: Node; [key: string]: unknown }', Node: 'string' }
             );
         });
 
@@ -371,7 +384,10 @@ suite('references', () => {
                     properties: { a: { $ref: '#/allOf/0' } },
                     allOf: [{ type: 'object' }],
                 },
-                { Schema: '{ a?: AllOf0 }', AllOf0: 'Record<string, unknown>' }
+                {
+                    Schema: '{ a?: AllOf0; [key: string]: unknown }',
+                    AllOf0: 'Record<string, unknown>',
+                }
             );
         });
 
@@ -383,7 +399,7 @@ suite('references', () => {
                     'x-shared': { $ref: '#/$defs/A' },
                     $defs: { A: { type: 'string' } },
                 },
-                { Schema: '{ a?: XShared }', XShared: 'A', A: 'string' }
+                { Schema: '{ a?: XShared; [key: string]: unknown }', XShared: 'A', A: 'string' }
             );
         });
     });

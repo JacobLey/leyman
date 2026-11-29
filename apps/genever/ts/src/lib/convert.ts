@@ -294,6 +294,9 @@ const compareNames = (a: NamedType, b: NamedType): number =>
 const isApplicable = (family: string, type: JsonType): boolean =>
     type === family || (type === 'integer' && family === 'number');
 
+const isStringKeyword = (type: TsType): boolean =>
+    type.kind === 'keyword' && type.keyword === 'string';
+
 const isExcludable = (type: TsType): boolean =>
     type.kind === 'literal' || (type.kind === 'keyword' && type.keyword === 'null');
 
@@ -1291,7 +1294,13 @@ export class Converter {
         }
 
         const index = this.#patternProperties(schema, pointer, properties);
-        const { additionalProperties } = schema;
+        // Absent, it allows any other key, as JSON Schema's default does: so a type that declares keys has an index
+        // signature for the rest, and a valid value always type-checks, where a type of only optional properties would
+        // reject a value holding none of them (TypeScript's weak type check). One that declares none is
+        // `Record<string, unknown>` below
+        const additionalProperties =
+            schema.additionalProperties ??
+            (properties.length > 0 || index.length > 0 ? true : undefined);
         const nameKeys = this.#propertyNameKeys(schema, pointer);
         if (additionalProperties !== undefined && additionalProperties !== false) {
             const value = this.#convert(
@@ -1307,6 +1316,15 @@ export class Converter {
                 ...properties.map(property => property.type),
                 ...index.map(signature => signature.value),
             ]);
+            // A pattern that isn't a template is keyed by any string, so TypeScript would apply it to every key, where
+            // other keys have `additionalProperties`. An index for any other key already allows its values
+            if (nameKeys.some(key => isStringKeyword(key))) {
+                index.splice(
+                    0,
+                    index.length,
+                    ...index.filter(signature => !isStringKeyword(signature.key))
+                );
+            }
             for (const key of nameKeys) {
                 if (key.kind !== 'literal') {
                     index.push({ key, value: indexValue });

@@ -12,7 +12,7 @@ suite('composition', () => {
                         { type: 'object', properties: { b: { type: 'number' } } },
                     ],
                 },
-                { Schema: '{ a: string; b?: number }' }
+                { Schema: '{ a: string; b?: number; [key: string]: unknown }' }
             );
         });
 
@@ -28,7 +28,7 @@ suite('composition', () => {
                         },
                     ],
                 },
-                { Schema: '{ a: string }' }
+                { Schema: '{ a: string; [key: string]: unknown }' }
             );
         });
 
@@ -130,7 +130,9 @@ suite('composition', () => {
                         },
                     ],
                 },
-                { Schema: '{ kind: "a" } | { kind: "b" }' }
+                {
+                    Schema: '{ kind: "a"; [key: string]: unknown } | { kind: "b"; [key: string]: unknown }',
+                }
             );
         });
 
@@ -151,7 +153,9 @@ suite('composition', () => {
                     ],
                     discriminator: { propertyName: 'kind' },
                 },
-                { Schema: '{ kind: "a" } | { kind: "b" }' }
+                {
+                    Schema: '{ kind: "a"; [key: string]: unknown } | { kind: "b"; [key: string]: unknown }',
+                }
             );
         });
 
@@ -164,7 +168,9 @@ suite('composition', () => {
                         { properties: { kind: { const: 'b' } }, required: ['kind'] },
                     ],
                 },
-                { Schema: '{ kind: "a" } | { kind: "b" }' }
+                {
+                    Schema: '{ kind: "a"; [key: string]: unknown } | { kind: "b"; [key: string]: unknown }',
+                }
             );
         });
 
@@ -205,7 +211,7 @@ suite('composition', () => {
                     else: { properties: { a: false } },
                 },
                 {
-                    Schema: '{ kind: "a"; a: number } | { kind?: string; a?: never }',
+                    Schema: '{ kind: "a"; a: number; [key: string]: unknown } | { kind?: string; a?: never; [key: string]: unknown }',
                 }
             );
         });

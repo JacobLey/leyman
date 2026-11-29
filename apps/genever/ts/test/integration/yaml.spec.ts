@@ -27,10 +27,10 @@ suite('YAML', () => {
         await geneverFile(data('root.yaml'), { output: ctx.resolve('root.ts') });
 
         expectTypes(await ctx.read('root.ts'), {
-            Schema: '{ home: Address; work?: Address; item?: Item }',
-            Address: '{ city: string; country?: Country }',
+            Schema: '{ home: Address; work?: Address; item?: Item; [key: string]: unknown }',
+            Address: '{ city: string; country?: Country; [key: string]: unknown }',
             Country: '"US" | "FR"',
-            Item: '{ name?: string; count?: number }',
+            Item: '{ name?: string; count?: number; [key: string]: unknown }',
         });
     });
 
@@ -38,8 +38,8 @@ suite('YAML', () => {
         await geneverFile(data('openapi.yaml'), { output: ctx.resolve('openapi.ts') });
 
         expectTypes(await ctx.read('openapi.ts'), {
-            User: '{ nickname?: string | null; item?: Item }',
-            Item: '{ name?: string; count?: number }',
+            User: '{ nickname?: string | null; item?: Item; [key: string]: unknown }',
+            Item: '{ name?: string; count?: number; [key: string]: unknown }',
         });
     });
 
@@ -69,7 +69,7 @@ suite('YAML', () => {
                 await geneverFile(ctx.resolve('input.yaml'), { output: ctx.resolve('input.ts') });
 
                 expectTypes(await ctx.read('input.ts'), {
-                    Schema: '{ switch?: Remote3 }',
+                    Schema: '{ switch?: Remote3; [key: string]: unknown }',
                     Remote3: '"on" | "off"',
                 });
             } finally {
@@ -109,7 +109,7 @@ suite('YAML', () => {
             ].join('\n')
         );
 
-        expectTypes(source, { Schema: '{ a?: string; b?: "x" | "y" }' });
+        expectTypes(source, { Schema: '{ a?: string; b?: "x" | "y"; [key: string]: unknown }' });
     });
 
     suite('a recursive alias is a reference', () => {
@@ -119,7 +119,7 @@ suite('YAML', () => {
                 '&node\ntype: object\nproperties:\n  children: { type: array, items: *node }'
             );
 
-            expectTypes(source, { Schema: '{ children?: Schema[] }' });
+            expectTypes(source, { Schema: '{ children?: Schema[]; [key: string]: unknown }' });
         });
 
         withTmpDir.test('to a definition, through keys a pointer escapes', async ctx => {
@@ -137,7 +137,10 @@ suite('YAML', () => {
                 ].join('\n')
             );
 
-            expectTypes(source, { Schema: '{ tree?: Tree }', Tree: '{ "a/b c%"?: Tree }' });
+            expectTypes(source, {
+                Schema: '{ tree?: Tree; [key: string]: unknown }',
+                Tree: '{ "a/b c%"?: Tree; [key: string]: unknown }',
+            });
         });
 
         withTmpDir.test('to a schema with its own $id', async ctx => {
@@ -154,8 +157,8 @@ suite('YAML', () => {
             );
 
             expectTypes(source, {
-                Schema: '{ node?: PropertiesNode }',
-                PropertiesNode: '{ next?: PropertiesNode }',
+                Schema: '{ node?: PropertiesNode; [key: string]: unknown }',
+                PropertiesNode: '{ next?: PropertiesNode; [key: string]: unknown }',
             });
         });
 
@@ -172,7 +175,7 @@ suite('YAML', () => {
                 ].join('\n')
             );
 
-            expectTypes(source, { Node: '{ next?: Node }' });
+            expectTypes(source, { Node: '{ next?: Node; [key: string]: unknown }' });
         });
 
         withTmpDir.test('which may refer back to the same value', async ctx => {

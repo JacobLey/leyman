@@ -44,11 +44,13 @@ genever reads any JSON or YAML file with an `openapi` version as a document:
 ```ts
 export type Address = {
     city?: string;
+    [key: string]: unknown;
 };
 
 export type User = {
     name: string | null;
     home?: Address;
+    [key: string]: unknown;
 };
 ```
 
@@ -108,4 +110,4 @@ Component schemas keep their names, so a component called `Paths` or `Operations
 
 ## With Juniper
 
-A spec built with [Juniper's `components()`](/packages/juniper/guides/openapi) generates the same types Juniper inferred, for 3.0 and 3.1 alike. So a service can publish its spec, and a client generate matching types from it, with neither depending on the other's code.
+A spec built with [Juniper's `components()`](/packages/juniper/guides/openapi) generates the same types Juniper inferred, for 3.0 and 3.1 alike, but for an [index signature](/packages/genever/guides/juniper-round-trip#differences) where a schema allows other keys. So a service can publish its spec, and a client generate matching types from it, with neither depending on the other's code.
