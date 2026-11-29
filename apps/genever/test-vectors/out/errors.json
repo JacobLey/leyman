@@ -942,6 +942,24 @@
       },
       "pointer": "#/$defs/B/$ref"
     },
+    "$ref to the root of an OpenAPI document": {
+      "schema": {
+        "openapi": "3.1.0",
+        "info": {
+          "title": "API",
+          "version": "1.0.0"
+        },
+        "paths": {},
+        "components": {
+          "schemas": {
+            "A": {
+              "$ref": "#"
+            }
+          }
+        }
+      },
+      "pointer": "#/components"
+    },
     "unknown keywords in code unit order": {
       "schema": {
         "type": "string",

@@ -325,6 +325,11 @@ export const strictSchemas: Readonly<Record<string, ErrorCase>> = {
         },
         pointer: '#/$defs/B/$ref',
     },
+    // The root of an OpenAPI document isn't a schema, so read as one, its members are unknown keywords
+    '$ref to the root of an OpenAPI document': {
+        schema: openApiDocument({}, { schemas: { A: { $ref: '#' } } }),
+        pointer: '#/components',
+    },
     'unknown keywords in code unit order': {
         schema: { type: 'string', foo: 1, bar: 1 },
         pointer: '#/bar',
