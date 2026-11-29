@@ -57,6 +57,72 @@ suite('NumberSchema', () => {
                 type: 'number',
             });
         });
+
+        suite('Rejects a value the schema cannot hold', () => {
+            const schema = numberSchema();
+
+            for (const value of [
+                Number.NaN,
+                Number.POSITIVE_INFINITY,
+                Number.NEGATIVE_INFINITY,
+                0,
+                -2,
+            ]) {
+                test(`multipleOf ${value}`, () => {
+                    const message = `multipleOf must be a finite number above 0, got ${value}`;
+                    expect(() => schema.multipleOf(value)).to.throw(RangeError, message);
+                    expect(() => numberSchema({ multipleOf: [2, value] })).to.throw(
+                        RangeError,
+                        message
+                    );
+                });
+            }
+
+            for (const value of [Number.NaN, Number.NEGATIVE_INFINITY]) {
+                test(`maximum ${value}`, () => {
+                    expect(() => schema.maximum(value)).to.throw(
+                        RangeError,
+                        `maximum must be a finite number, or Infinity for no limit, got ${value}`
+                    );
+                    expect(() => numberSchema({ maximum: value })).to.throw(RangeError, 'maximum');
+                    expect(() => schema.exclusiveMaximum(value)).to.throw(
+                        RangeError,
+                        `exclusiveMaximum must be a finite number, or Infinity for no limit, got ${value}`
+                    );
+                    expect(() => numberSchema({ maximum: { value, exclusive: true } })).to.throw(
+                        RangeError,
+                        'exclusiveMaximum'
+                    );
+                });
+            }
+
+            for (const value of [Number.NaN, Number.POSITIVE_INFINITY]) {
+                test(`minimum ${value}`, () => {
+                    expect(() => schema.minimum(value)).to.throw(
+                        RangeError,
+                        `minimum must be a finite number, or -Infinity for no limit, got ${value}`
+                    );
+                    expect(() => numberSchema({ minimum: value })).to.throw(RangeError, 'minimum');
+                    expect(() => schema.exclusiveMinimum(value)).to.throw(
+                        RangeError,
+                        `exclusiveMinimum must be a finite number, or -Infinity for no limit, got ${value}`
+                    );
+                    expect(() => numberSchema({ minimum: { value, exclusive: true } })).to.throw(
+                        RangeError,
+                        'exclusiveMinimum'
+                    );
+                });
+            }
+
+            test('An exclusive limit of the infinity that sets none is left out', () => {
+                expect(
+                    schema
+                        .exclusiveMaximum(Number.POSITIVE_INFINITY)
+                        .exclusiveMinimum(Number.NEGATIVE_INFINITY)
+                        .toJSON()
+                ).to.deep.equal({ type: 'number' });
+            });
+        });
     });
 
     suite('multipleOf', () => {

@@ -618,6 +618,8 @@ The following methods are available on every schema. All methods return a new (c
 
 Individual schemas may not expose every method when the result would be nonsensical or forbidden (e.g. `EnumSchema` cannot be `nullable`).
 
+A numeric keyword takes only the values JSON Schema allows, as a method or a constructor parameter, and throws a `RangeError` naming the keyword for any other: `multipleOf` takes a finite number above 0, `minimum`, `maximum` and their exclusive forms a finite number, and the counts (`minLength`, `maxItems`, `minContains`, `maxProperties` and the rest) a non-negative integer. A maximum of `Infinity`, or a minimum of `-Infinity`, sets no limit, so unsets the keyword.
+
 `not(schema)` rejects everything `schema` accepts, including `null` when `schema` is nullable. To make a nullable schema non-nullable, pass `nullSchema()`:
 
 ```ts

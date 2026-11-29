@@ -18,6 +18,7 @@ import type {
 import type { NullSchema } from './null.js';
 import { maxInt } from '#internal/lib/constants.js';
 import { AbstractSchema } from '#internal/lib/schema.js';
+import { checkCount } from '#internal/lib/utils.js';
 import { NeverSchema } from './never.js';
 
 const containsSym = Symbol('contains');
@@ -282,6 +283,10 @@ export class ArraySchema<
     ) {
         const options = items instanceof AbstractSchema ? { items } : items;
         super(options);
+        checkCount('maxContains', options.maxContains, true);
+        checkCount('maxItems', options.maxItems, true);
+        checkCount('minContains', options.minContains, false);
+        checkCount('minItems', options.minItems, false);
         this.#items = options.items ?? null;
         this.#maxContains = options.maxContains ?? Number.POSITIVE_INFINITY;
         this.#maxItems = options.maxItems ?? Number.POSITIVE_INFINITY;
@@ -370,6 +375,7 @@ export class ArraySchema<
      * @param this - this instance
      * @param maxItems - max items property
      * @returns cloned schema
+     * @throws {RangeError} if it is neither a non-negative integer nor `Infinity`
      */
     public maxItems(this: this, maxItems: number): this {
         return this.clone({ maxItems });
@@ -388,6 +394,7 @@ export class ArraySchema<
      * @param this - this instance
      * @param minItems - min items property
      * @returns cloned schema
+     * @throws {RangeError} if it is not a non-negative integer
      */
     public minItems<I2 extends number>(this: this, minItems: I2): ArraySchema<T, P, C, M, N, I2> {
         return (this as unknown as ArraySchema<T, P, C, M, N, I2>).clone({ minItems });
@@ -452,6 +459,7 @@ export class ArraySchema<
      * @param this - this instance
      * @param maxContains - max contains property
      * @returns cloned schema
+     * @throws {RangeError} if it is neither a non-negative integer nor `Infinity`
      */
     public maxContains(this: this, maxContains: number): this {
         return this.clone({ maxContains });
@@ -469,6 +477,7 @@ export class ArraySchema<
      * @param this - this instance
      * @param minContains - min contains property
      * @returns cloned schema
+     * @throws {RangeError} if it is not a non-negative integer
      */
     public minContains(this: this, minContains: number): this {
         return this.clone({ minContains });

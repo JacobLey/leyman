@@ -20,6 +20,7 @@ description: Every schema class, its JSON Schema and TypeScript equivalents, and
 
 - There is no `any` schema. Use `MergeSchema` for `unknown`. If `any` is truly required, use `CustomSchema`, whose default output is an always-valid empty schema.
 - In the tables below, **Constructor parameter** means the keyword can be passed to the constructor as well as set with its method. **Can be unset** means the method accepts `undefined` to remove it. **Changes types** means it narrows the inferred TypeScript type.
+- A numeric keyword throws a `RangeError` naming it for a value JSON Schema doesn't allow: `multipleOf` takes a finite number above 0, `minimum`, `maximum` and their exclusive forms a finite number, and the counts (`minLength`, `maxItems`, `maxProperties` and the rest) a non-negative integer. A maximum of `Infinity`, or a minimum of `-Infinity`, sets no limit.
 
 ## Generic schema methods
 

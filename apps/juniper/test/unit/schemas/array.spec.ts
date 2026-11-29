@@ -225,6 +225,48 @@ suite('ArraySchema', () => {
             expect(oaValidator([['ab']])).to.equal(false);
         });
 
+        suite('Rejects a count the schema cannot hold', () => {
+            const schema = arraySchema();
+
+            for (const value of [Number.NaN, Number.NEGATIVE_INFINITY, -1, 1.5]) {
+                test(`maxItems and maxContains ${value}`, () => {
+                    const limit = `must be a non-negative integer, or Infinity for no limit, got ${value}`;
+                    expect(() => schema.maxItems(value)).to.throw(RangeError, `maxItems ${limit}`);
+                    expect(() => arraySchema({ maxItems: value })).to.throw(
+                        RangeError,
+                        `maxItems ${limit}`
+                    );
+                    expect(() => schema.maxContains(value)).to.throw(
+                        RangeError,
+                        `maxContains ${limit}`
+                    );
+                    expect(() => arraySchema({ maxContains: value })).to.throw(
+                        RangeError,
+                        `maxContains ${limit}`
+                    );
+                });
+            }
+
+            for (const value of [Number.NaN, Number.POSITIVE_INFINITY, -1, 1.5]) {
+                test(`minItems and minContains ${value}`, () => {
+                    const limit = `must be a non-negative integer, got ${value}`;
+                    expect(() => schema.minItems(value)).to.throw(RangeError, `minItems ${limit}`);
+                    expect(() => arraySchema({ minItems: value })).to.throw(
+                        RangeError,
+                        `minItems ${limit}`
+                    );
+                    expect(() => schema.minContains(value)).to.throw(
+                        RangeError,
+                        `minContains ${limit}`
+                    );
+                    expect(() => arraySchema({ minContains: value })).to.throw(
+                        RangeError,
+                        `minContains ${limit}`
+                    );
+                });
+            }
+        });
+
         test('Unset options', () => {
             const schema = arraySchema({
                 minItems: 4,

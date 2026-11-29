@@ -177,3 +177,64 @@ export const definitionRef = (path: string, name: string): string =>
         fragmentEscapes,
         kept => decodeURIComponent(kept)
     );
+
+/**
+ * Checks the value of a count keyword (`minLength`, `maxItems`, `minProperties`...): a non-negative integer, as JSON
+ * Schema requires (https://json-schema.org/draft/2020-12/json-schema-validation#section-6.3.1), or `Infinity` for a
+ * maximum, which sets no limit, so is left out of the schema. Anything else would be written as an invalid schema
+ * (`Infinity` and `NaN` serialize as `null`), or silently left out of it.
+ *
+ * @param keyword - name of the keyword, for the error
+ * @param value - its value, if given
+ * @param isMaximum - whether `Infinity` is allowed, as no limit
+ * @throws {RangeError} when the value is not allowed
+ */
+export const checkCount = (
+    keyword: string,
+    value: number | undefined,
+    isMaximum: boolean
+): void => {
+    if (
+        value === undefined ||
+        (Number.isSafeInteger(value) && value >= 0) ||
+        (isMaximum && value === Number.POSITIVE_INFINITY)
+    ) {
+        return;
+    }
+    throw new RangeError(
+        `${keyword} must be a non-negative integer${isMaximum ? ', or Infinity for no limit' : ''}, got ${value}`
+    );
+};
+
+/**
+ * Checks the value of `minimum`, `maximum` or their exclusive forms: a number, or the infinity on the side that sets
+ * no limit (`-Infinity` for a minimum, `Infinity` for a maximum), which is left out of the schema. `NaN` would be
+ * silently left out, and the other infinity written as `null`, an invalid schema.
+ *
+ * @param keyword - name of the keyword, for the error
+ * @param value - its value
+ * @param noLimit - the infinity that sets no limit
+ * @throws {RangeError} when the value is not allowed
+ */
+export const checkLimit = (keyword: string, value: number, noLimit: number): void => {
+    if (value === noLimit || Number.isFinite(value)) {
+        return;
+    }
+    throw new RangeError(
+        `${keyword} must be a finite number, or ${noLimit} for no limit, got ${value}`
+    );
+};
+
+/**
+ * Checks the value of `multipleOf`: a finite number above 0, as JSON Schema requires
+ * (https://json-schema.org/draft/2020-12/json-schema-validation#section-6.2.1).
+ *
+ * @param value - its value
+ * @throws {RangeError} when the value is not allowed
+ */
+export const checkMultipleOf = (value: number): void => {
+    if (Number.isFinite(value) && value > 0) {
+        return;
+    }
+    throw new RangeError(`multipleOf must be a finite number above 0, got ${value}`);
+};

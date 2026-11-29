@@ -16,7 +16,7 @@ import type { NullSchema } from './null.js';
 import escapeStringRegexp from 'escape-string-regexp';
 import { maxInt } from '#internal/lib/constants.js';
 import { AbstractSchema } from '#internal/lib/schema.js';
-import { mergeAllOf } from '#internal/lib/utils.js';
+import { checkCount, mergeAllOf } from '#internal/lib/utils.js';
 
 /**
  * String `format`s defined by JSON Schema 2020-12 and OpenAPI 3.0.
@@ -151,6 +151,8 @@ export class StringSchema<
      */
     public constructor(options: StringParams<T, N> = {}) {
         super(options);
+        checkCount('maxLength', options.maxLength, true);
+        checkCount('minLength', options.minLength, false);
         this.#contentEncoding = options.contentEncoding ?? null;
         this.#contentMediaType = options.contentMediaType ?? null;
         this.#format = options.format ?? null;
@@ -217,6 +219,7 @@ export class StringSchema<
      * @param this - this instance
      * @param maxLength - max length property
      * @returns cloned schema
+     * @throws {RangeError} if it is neither a non-negative integer nor `Infinity`
      */
     public maxLength(this: this, maxLength: number): this {
         return this.clone({ maxLength });
@@ -234,6 +237,7 @@ export class StringSchema<
      * @param this - this instance
      * @param minLength - min length property
      * @returns cloned schema
+     * @throws {RangeError} if it is not a non-negative integer
      */
     public minLength(this: this, minLength: number): this {
         return this.clone({ minLength });

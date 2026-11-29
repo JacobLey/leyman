@@ -21,7 +21,7 @@ import type {
 import type { NullSchema } from './null.js';
 import { maxInt } from '#internal/lib/constants.js';
 import { AbstractSchema } from '#internal/lib/schema.js';
-import { mergeAllOf } from '#internal/lib/utils.js';
+import { checkCount, mergeAllOf } from '#internal/lib/utils.js';
 import { MergeSchema } from './merge.js';
 import { NeverSchema } from './never.js';
 
@@ -381,6 +381,8 @@ export class ObjectSchema<
      */
     public constructor(options: ObjectParams<P, R, A, X, M, N> = {}) {
         super(options);
+        checkCount('maxProperties', options.maxProperties, true);
+        checkCount('minProperties', options.minProperties, false);
         this.#additionalProperties = options.additionalProperties ?? null;
         this.#maxProperties = options.maxProperties ?? Number.POSITIVE_INFINITY;
         this.#minProperties = options.minProperties ?? 0;
@@ -479,6 +481,7 @@ export class ObjectSchema<
      * @param this - this instance
      * @param maxProperties - maxProperties property
      * @returns cloned object schema
+     * @throws {RangeError} if it is neither a non-negative integer nor `Infinity`
      */
     public maxProperties(this: this, maxProperties: number): this {
         return this.clone({ maxProperties });
@@ -496,6 +499,7 @@ export class ObjectSchema<
      * @param this - this instance
      * @param minProperties - minProperties property
      * @returns cloned object schema
+     * @throws {RangeError} if it is not a non-negative integer
      */
     public minProperties(this: this, minProperties: number): this {
         return this.clone({ minProperties });

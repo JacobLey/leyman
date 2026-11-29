@@ -14,7 +14,7 @@ import type {
 } from '#internal/lib/types.js';
 import type { NullSchema } from './null.js';
 import { AbstractSchema } from '#internal/lib/schema.js';
-import { mergeAllOf } from '#internal/lib/utils.js';
+import { checkLimit, checkMultipleOf, mergeAllOf } from '#internal/lib/utils.js';
 
 interface LimitWithExclusive {
     value: number;
@@ -154,6 +154,19 @@ export class NumberSchema<
         this.#maximum = numToExclusive(options.maximum ?? Number.POSITIVE_INFINITY);
         this.#minimum = numToExclusive(options.minimum ?? Number.NEGATIVE_INFINITY);
         this.#multipleOfs = [options.multipleOf ?? []].flat();
+        checkLimit(
+            this.#maximum.exclusive ? 'exclusiveMaximum' : 'maximum',
+            this.#maximum.value,
+            Number.POSITIVE_INFINITY
+        );
+        checkLimit(
+            this.#minimum.exclusive ? 'exclusiveMinimum' : 'minimum',
+            this.#minimum.value,
+            Number.NEGATIVE_INFINITY
+        );
+        for (const multipleOf of this.#multipleOfs) {
+            checkMultipleOf(multipleOf);
+        }
     }
 
     /**
@@ -202,6 +215,7 @@ export class NumberSchema<
      * @param this - this instance
      * @param multipleOf - multiple of property
      * @returns cloned schema
+     * @throws {RangeError} if it is not a finite number above 0
      */
     public multipleOf(this: this, multipleOf: number): this {
         return this.clone({
@@ -222,6 +236,7 @@ export class NumberSchema<
      * @param this - this instance
      * @param maximum - maximum property
      * @returns cloned schema
+     * @throws {RangeError} if it is `NaN` or `-Infinity`
      */
     public maximum(this: this, maximum: number | LimitWithExclusive): this {
         return this.clone({
@@ -241,6 +256,7 @@ export class NumberSchema<
      * @param this - this instance
      * @param exclusiveMaximum - exclusive maximum property
      * @returns cloned schema
+     * @throws {RangeError} if it is `NaN` or `-Infinity`
      */
     public exclusiveMaximum(this: this, exclusiveMaximum: number): this {
         return this.maximum({ value: exclusiveMaximum, exclusive: true });
@@ -259,6 +275,7 @@ export class NumberSchema<
      * @param this - this instance
      * @param minimum - minimum property
      * @returns cloned schema
+     * @throws {RangeError} if it is `NaN` or `Infinity`
      */
     public minimum(this: this, minimum: number | LimitWithExclusive): this {
         return this.clone({
@@ -278,6 +295,7 @@ export class NumberSchema<
      * @param this - this instance
      * @param exclusiveMinimum - exclusive minimum property
      * @returns cloned schema
+     * @throws {RangeError} if it is `NaN` or `Infinity`
      */
     public exclusiveMinimum(this: this, exclusiveMinimum: number): this {
         return this.minimum({ value: exclusiveMinimum, exclusive: true });

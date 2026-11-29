@@ -316,6 +316,32 @@ suite('ObjectSchema', () => {
                     additionalProperties: false,
                 });
             });
+
+            suite('Rejects a count the schema cannot hold', () => {
+                const schema = objectSchema();
+
+                for (const value of [Number.NaN, Number.NEGATIVE_INFINITY, -1, 1.5]) {
+                    test(`maxProperties ${value}`, () => {
+                        const message = `maxProperties must be a non-negative integer, or Infinity for no limit, got ${value}`;
+                        expect(() => schema.maxProperties(value)).to.throw(RangeError, message);
+                        expect(() => objectSchema({ maxProperties: value })).to.throw(
+                            RangeError,
+                            message
+                        );
+                    });
+                }
+
+                for (const value of [Number.NaN, Number.POSITIVE_INFINITY, -1, 1.5]) {
+                    test(`minProperties ${value}`, () => {
+                        const message = `minProperties must be a non-negative integer, got ${value}`;
+                        expect(() => schema.minProperties(value)).to.throw(RangeError, message);
+                        expect(() => objectSchema({ minProperties: value })).to.throw(
+                            RangeError,
+                            message
+                        );
+                    });
+                }
+            });
         });
     });
 

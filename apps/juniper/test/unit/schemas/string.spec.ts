@@ -152,6 +152,26 @@ suite('StringSchema', () => {
                 type: 'string',
             });
         });
+
+        suite('Rejects a length the schema cannot hold', () => {
+            const schema = stringSchema();
+
+            for (const value of [Number.NaN, Number.NEGATIVE_INFINITY, -1, 1.5]) {
+                test(`maxLength ${value}`, () => {
+                    const message = `maxLength must be a non-negative integer, or Infinity for no limit, got ${value}`;
+                    expect(() => schema.maxLength(value)).to.throw(RangeError, message);
+                    expect(() => stringSchema({ maxLength: value })).to.throw(RangeError, message);
+                });
+            }
+
+            for (const value of [Number.NaN, Number.POSITIVE_INFINITY, -1, 1.5]) {
+                test(`minLength ${value}`, () => {
+                    const message = `minLength must be a non-negative integer, got ${value}`;
+                    expect(() => schema.minLength(value)).to.throw(RangeError, message);
+                    expect(() => stringSchema({ minLength: value })).to.throw(RangeError, message);
+                });
+            }
+        });
     });
 
     suite('if', () => {
