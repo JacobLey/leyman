@@ -173,21 +173,37 @@ func (g *generator) variantOf(member *model.Type, hint, marker string) variant {
 	if member.Kind == model.KindReference && g.aliases[member.Name] {
 		result.goType = g.wrap(g.names.reserve(hint), member.Name)
 	} else {
-		goType := g.goType(member, hint)
-		// A named type of the document that isn't an alias is defined, even if not declared yet
-		if !g.defined[goType] && g.named[goType] == nil {
-			wrapper := g.names.reserve(hint)
-			g.defined[wrapper] = true
-			g.decls = append(g.decls, fmt.Sprintf("type %s %s", wrapper, goType))
-			goType = wrapper
-		}
-
-		result.goType = goType
+		result.goType = g.variantType(g.goType(member, hint), hint)
 	}
 
 	g.markers[result.goType] = append(g.markers[result.goType], marker)
 
 	return result
+}
+
+// variantType is a type of the file that a union's marker method can be declared on, holding values of goType: a
+// named type of the document that isn't an alias (defined, even if not declared yet) is one, and other types are
+// defined from goType, or wrapped where that would lose its methods.
+func (g *generator) variantType(goType, hint string) string {
+	switch {
+	case g.defined[goType] || g.named[goType] != nil:
+		return goType
+	case hasJSONMethods(goType):
+		return g.wrap(g.names.reserve(hint), goType)
+	default:
+		wrapper := g.names.reserve(hint)
+		g.defined[wrapper] = true
+		g.decls = append(g.decls, fmt.Sprintf("type %s %s", wrapper, goType))
+
+		return wrapper
+	}
+}
+
+// hasJSONMethods reports whether a Go type reads and writes JSON with methods of its own, which a type defined from it
+// doesn't have (https://go.dev/ref/spec#Type_definitions): `type V Null` would read any object, as an empty struct.
+func hasJSONMethods(goType string) bool {
+	return goType == "json.RawMessage" || goType == helperNull || goType == helperNever ||
+		strings.HasPrefix(goType, helperOptional+"[")
 }
 
 // wrap declares a struct holding a value of a type that can't have the union's methods, such as an alias.

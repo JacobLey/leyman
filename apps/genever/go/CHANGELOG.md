@@ -10,6 +10,7 @@
 - A `pattern` or `patternProperties` key that sets flags in a way ECMAScript can't, which JSON Schema patterns are written in, is an invalid regular expression, as in the TypeScript genever: flags for the rest of the pattern, `(?i)a`, the flag `U`, or one flag twice. A modifier group, `(?i:a)`, is still read.
 - A `not` narrows a type only by a schema the type is exact for, as in the TypeScript genever. A `not` of a schema it only approximates, such as `oneOf` (read as `anyOf`), a `$ref`, or `pattern` beside a string `const`, leaves the type as it is, where `{ "not": { "oneOf": [{}, {}] } }`, which accepts every value, was `Never`.
 - An optional property whose type is an intersection of members that each include null, such as a schema without a `type` beside an `anyOf`, is an `Optional`, so `null` comes back as `null` instead of being dropped as absent.
+- A union variant whose Go type reads and writes JSON with methods of its own (`json.RawMessage`, `Null`, `Never`, `Optional`) is a struct holding a value of it, instead of a type defined from it, which has none of those methods. So a variant of null, as of a `$ref` to a definition of any value beside other keywords, no longer reads an object as an empty struct and writes it back as `{}`.
 - The README says how an `integer` beyond an `int64` decodes: it fails, and is never rounded.
 
 ## 0.3.0

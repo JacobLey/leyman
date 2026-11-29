@@ -331,31 +331,14 @@ func untaggedCases() []testCase {
 
 func allCases() []testCase {
 	return slices.Concat(
-		[]testCase{objectCase(), namedCase()}, caseCases(), tupleCases(), unionCases(), untaggedCases(),
+		[]testCase{objectCase(), namedCase()}, caseCases(), valueCases(), tupleCases(), unionCases(), untaggedCases(),
 	)
 }
 
-// A key that differs from a field's only in case is another key, as JSON Schema reads it: an additional property, or
-// a field of its own, never the field's value. A key with no letter that has another case is read as encoding/json
-// reads it.
-func caseCases() []testCase {
+// Values a type can only hold by not being what it seems: an integer beyond an int64, null in an intersection, and a
+// variant whose Go type reads JSON with methods of its own.
+func valueCases() []testCase {
 	return []testCase{
-		{
-			name: "caseopen",
-			types: []convert.NamedType{named("Schema", openObject(model.NumberType,
-				prop("a", model.StringType, true), prop("k", model.StringType, true), prop("1", model.NullType, true),
-			))},
-			accept: []string{`{"a": "x", "A": 1}`, `{"A": 1, "a": "x"}`, `{"K": 2, "K": 3, "k": "y"}`, `{"1": null}`},
-			reject: []string{`{"A": "x"}`, `{"a": 1}`},
-		},
-		{
-			name: "caseclosed",
-			types: []convert.NamedType{named("Schema", object(
-				prop("a", model.StringType, true), prop("A", model.NumberType, true),
-			))},
-			accept: []string{`{"a": "x", "A": 1}`, `{"A": 1}`, `{}`},
-			reject: []string{`{"a": 1}`, `"a"`},
-		},
 		{
 			// An integer an int64 can't hold, or written with a fraction or exponent, fails to decode, never rounds
 			name:   "integers",
@@ -381,6 +364,44 @@ func caseCases() []testCase {
 			},
 			accept: []string{`{"a": 1}`, `{}`},
 			reject: nil,
+		},
+		{
+			// Variants of null and of any value, as of a $ref to an unknown type beside other keywords, keep their methods
+			name: "methodvariants",
+			types: []convert.NamedType{
+				named("Schema", model.Union(
+					model.Intersection(ref("B"), model.NullType),
+					model.Intersection(ref("B"), openObject(model.UnknownType)),
+					model.Intersection(ref("B"), model.StringType),
+				)),
+				named("B", model.UnknownType),
+			},
+			accept: []string{`{"a": 1}`, `null`, `"x"`},
+			reject: nil,
+		},
+	}
+}
+
+// A key that differs from a field's only in case is another key, as JSON Schema reads it: an additional property, or
+// a field of its own, never the field's value. A key with no letter that has another case is read as encoding/json
+// reads it.
+func caseCases() []testCase {
+	return []testCase{
+		{
+			name: "caseopen",
+			types: []convert.NamedType{named("Schema", openObject(model.NumberType,
+				prop("a", model.StringType, true), prop("k", model.StringType, true), prop("1", model.NullType, true),
+			))},
+			accept: []string{`{"a": "x", "A": 1}`, `{"A": 1, "a": "x"}`, `{"K": 2, "K": 3, "k": "y"}`, `{"1": null}`},
+			reject: []string{`{"A": "x"}`, `{"a": 1}`},
+		},
+		{
+			name: "caseclosed",
+			types: []convert.NamedType{named("Schema", object(
+				prop("a", model.StringType, true), prop("A", model.NumberType, true),
+			))},
+			accept: []string{`{"a": "x", "A": 1}`, `{"A": 1}`, `{}`},
+			reject: []string{`{"a": 1}`, `"a"`},
 		},
 		{
 			name:   "nocase",
