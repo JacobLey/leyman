@@ -522,21 +522,27 @@ func (c *converter) conditional(schema *jsonv.Object, pointer string, sub scope)
 	return model.Union(model.Intersection(branches[0], branches[1]), branches[2]), nil
 }
 
-// not narrows a type by `not`. Only exact matches can be removed: `not: {}` makes the type never, and a `not` of null
-// or literal values removes them from a union. Any other `not` is checked, but leaves the type as it is.
+// not narrows a type by `not`, which removes the values its schema accepts: all of them if it accepts every value
+// (`not: {}` makes the type never), or its null and literal values. As a type only approximates some schemas (`oneOf`,
+// `pattern`), a `not` narrows only by a schema its type is exact for, and leaves the type as it is otherwise: removing
+// more than that schema accepts would reject valid values.
 func (c *converter) not(converted *model.Type, value jsonv.Value, pointer string, sub scope) (*model.Type, error) {
 	notType, err := c.convert(value, pointer, sub)
 	if err != nil {
 		return nil, err
 	}
 
-	if notType.Is(model.Unknown) {
-		return model.NeverType, nil
-	}
-
 	excluded := []*model.Type{notType}
 	if notType.Kind == model.KindUnion {
 		excluded = notType.Members
+	}
+
+	if !isExact(value, excluded) {
+		return converted, nil
+	}
+
+	if notType.Is(model.Unknown) {
+		return model.NeverType, nil
 	}
 
 	for _, member := range excluded {
@@ -546,6 +552,46 @@ func (c *converter) not(converted *model.Type, value jsonv.Value, pointer string
 	}
 
 	return model.Exclude(converted, excluded), nil
+}
+
+// isExact reports whether the type of a schema, a union of members, is exactly the values it accepts. Its `type`,
+// `const`, `enum` and `nullable` are converted exactly and annotations accept every value, but compositions and
+// references, and the keywords of a type that a member has (`pattern` of a string), are only approximated.
+func isExact(value jsonv.Value, members []*model.Type) bool {
+	schema, ok := value.(*jsonv.Object)
+	if !ok {
+		return true
+	}
+
+	for _, keyword := range schema.SortedKeys() {
+		if approximateKeywords[keyword] {
+			return false
+		}
+
+		family, ok := typeKeywords[keyword]
+		if ok && slices.ContainsFunc(members, func(member *model.Type) bool { return isConstrained(family, member) }) {
+			return false
+		}
+	}
+
+	return true
+}
+
+// isConstrained reports whether the keywords of a type (e.g. `pattern` of strings) can reject some values of a member
+// of a type: of any member but null and the literals of other types.
+func isConstrained(family jsonType, member *model.Type) bool {
+	if member.Kind != model.KindLiteral {
+		return !member.Is(model.Null)
+	}
+
+	switch member.Literal.(type) {
+	case string:
+		return family == typeString
+	case float64:
+		return family == typeNumber
+	default:
+		return false
+	}
 }
 
 // nullable applies OpenAPI 3.0 `nullable`.

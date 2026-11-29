@@ -100,6 +100,15 @@ var genericKeywords = setOf(
 //nolint:gochecknoglobals // Never changed
 var unsupportedKeywords = setOf("$dynamicRef", "$recursiveRef")
 
+// approximateKeywords are the keywords whose effect a type only approximates: compositions (`oneOf` is converted as
+// `anyOf`) and references.
+//
+//nolint:gochecknoglobals // Never changed
+var approximateKeywords = setOf(
+	"$dynamicRef", "$recursiveRef", "$ref", keywordAllOf, keywordAnyOf, keywordElse, "if", "not", keywordOneOf,
+	keywordThen,
+)
+
 // openAPIKeywords are the keywords OpenAPI (3.0 and 3.1) adds to its schemas. None of them change the type.
 //
 //nolint:gochecknoglobals // Never changed
