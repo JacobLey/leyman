@@ -2,7 +2,7 @@
 
 set -e
 
-# CI's `test` and `floors` jobs, one after the other. Extra arguments (e.g. `--floor-suites`) go to `test`
+# CI's `test` and `floors` jobs, one after the other. Extra arguments (e.g. `--floor-suites` or `--lowest-suites`) go to `test`
 
 # `--uncached` runs every task, for a suspected missing Nx input or a last check before a release
 if [ "${1:-}" = "--uncached" ]; then

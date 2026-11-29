@@ -27,6 +27,7 @@
     "@tanstack/react-query": "catalog:",
     "@types/mocha": "catalog:",
     "@types/node": "catalog:",
+    "@types/semver": "catalog:",
     "@typescript/native": "catalog:",
     "aws-emulator-launch": "workspace:^",
     "barrelify": "workspace:^",
@@ -60,6 +61,7 @@
     "populate-files": "workspace:^",
     "punycode-esm": "workspace:^",
     "react": "catalog:",
+    "semver": "catalog:",
     "static-emitter": "workspace:^",
     "test-chain-core": "workspace:^",
     "turbo-lifecycle": "workspace:^",
@@ -69,6 +71,7 @@
     "vitest": "catalog:",
     "vitest-chain": "workspace:^",
     "weighted-rendezvous-hash": "workspace:^",
-    "xenever": "workspace:^"
+    "xenever": "workspace:^",
+    "yaml": "catalog:"
   }
 }

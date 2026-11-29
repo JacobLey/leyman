@@ -48,6 +48,18 @@
         "^tsc-test"
       ]
     },
+    "lowest-suites": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/lowest-suites.mjs",
+        "color": true,
+        "cwd": "{projectRoot}"
+      },
+      "cache": false,
+      "dependsOn": [
+        "^tsc-test"
+      ]
+    },
     "floor-types": {
       "executor": "nx:run-commands",
       "options": {

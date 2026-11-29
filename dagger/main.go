@@ -219,6 +219,11 @@ func (m *Ci) Test(
 	// allows (`floor-suites` in `e2e/published-entrypoints`), never cached. Nightly only, as it reruns every suite.
 	// +optional
 	floorSuites bool,
+	// After the tests, also run each published package's test suites with the lowest version of each third-party
+	// dependency and peer its ranges allow (`lowest-suites` in `e2e/published-entrypoints`), never cached. Nightly
+	// only, as it reinstalls from the registry and reruns suites.
+	// +optional
+	lowestSuites bool,
 ) error {
 	tested := m.built(nxCache).
 		WithServiceBinding("valkey", valkeyService()).
@@ -230,6 +235,12 @@ func (m *Ci) Test(
 		// Reuses the tests `test-ci` compiled, and its services. Nx and pnpm stay on the toolchain's Node.js
 		tested = withNodeFloors(tested).
 			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-suites"})
+	}
+	if lowestSuites {
+		// Also reuses the compiled tests and services. It reinstalls with overrides, from the registry, and restores
+		// the lockfile's install afterwards
+		tested = tested.
+			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:lowest-suites"})
 	}
 
 	_, err := tested.Sync(ctx)

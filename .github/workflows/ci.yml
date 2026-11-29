@@ -14,7 +14,8 @@ on:
   schedule:
     # Nightly `test` and `floors` of main: catches what changes outside the repository, and writes like a push, so the
     # hosted Nx cache stays warm through a week without pushes. `test` also runs published packages' suites on their
-    # oldest Node.js. Keep in sync with `test`'s args. The weekly run with no cache is `test-uncached.yml`
+    # oldest Node.js, and with the lowest versions their dependency ranges allow. Keep in sync with `test`'s args. The
+    # weekly run with no cache is `test-uncached.yml`
     - cron: '17 9 * * *'
 
 permissions:
@@ -113,7 +114,7 @@ jobs:
           # enable Dagger Cloud caching on it: that cache isn't scoped by branch, so a PR could write
           # results that main's runs then trust.
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
-          args: test --nx-cache=tcp://localhost:3000${{ github.event.schedule == '17 9 * * *' && ' --floor-suites' || '' }}
+          args: test --nx-cache=tcp://localhost:3000${{ github.event.schedule == '17 9 * * *' && ' --floor-suites --lowest-suites' || '' }}
 
       # Results read during the run are uploaded again in the background, which the job ending would cut off. One that
       # doesn't finish is uploaded on a later read, so running out of time is only a warning

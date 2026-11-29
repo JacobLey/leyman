@@ -16,7 +16,7 @@ import { availableParallelism } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import ts from 'typescript-floor';
-import { publishedPackages } from './floors.mjs';
+import { publishedPackages } from './packages.mjs';
 
 const execFileAsync = promisify(execFile);
 

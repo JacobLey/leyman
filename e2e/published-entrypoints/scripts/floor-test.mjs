@@ -4,7 +4,8 @@
 // Only mocha runs on the floor's Node.js: this script, Nx and pnpm stay on the toolchain's.
 
 import { spawnSync } from 'node:child_process';
-import { floorBinaries, publishedPackages } from './floors.mjs';
+import { floorBinaries } from './floors.mjs';
+import { publishedPackages } from './packages.mjs';
 
 const byFloor = Map.groupBy(
     publishedPackages().filter(pkg => {
