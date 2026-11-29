@@ -88,7 +88,16 @@ suite('createRendezvousHash', () => {
             2 / 8,
             3 / 8,
         ]);
-        expect(hash.share('unknown')).to.equal(0);
+    });
+
+    test('Shares are only for nodes given', () => {
+        const hash = createRendezvousHash([...nodes, { name: 'f', size: 0 }]);
+        // A node of size 0 is a node, and gets no keys
+        expect(hash.share('f')).to.equal(0);
+        expect(() => hash.share('unknown')).to.throw(
+            RangeError,
+            'share() takes the name of a node given to createRendezvousHash or update, received "unknown"'
+        );
     });
 
     test('Keys are spread by share', () => {

@@ -52,8 +52,9 @@ export interface RendezvousHash<Node extends WeightedNode> {
     /**
      * Fraction of keys assigned to a node: its size / total size.
      *
-     * @param name - node name
-     * @returns fraction between 0 and 1, 0 for an unknown node
+     * @param name - name of a node given, including one of size 0
+     * @returns fraction between 0 and 1, 0 for a node of size 0
+     * @throws {RangeError} when no node given has the name
      */
     share: (name: string) => number;
     /**
@@ -106,10 +107,12 @@ const details = new WeakMap<RendezvousHash<WeightedNode>, Details>();
  * apart.
  *
  * @param nodes - nodes as given
- * @returns nodes with a positive size, sorted by name
+ * @returns the name of every node, and nodes with a positive size, sorted by name
  * @throws {RangeError} when a name is repeated or not well-formed, a size is invalid, or no node has a positive size
  */
-const normalizeNodes = <Node extends WeightedNode>(nodes: Iterable<Node>): readonly Node[] => {
+const normalizeNodes = <Node extends WeightedNode>(
+    nodes: Iterable<Node>
+): { readonly names: ReadonlySet<string>; readonly sorted: readonly Node[] } => {
     const names = new Set<string>();
     const sized: Node[] = [];
     for (const node of nodes) {
@@ -135,8 +138,11 @@ const normalizeNodes = <Node extends WeightedNode>(nodes: Iterable<Node>): reado
     if (sized.length === 0) {
         throw new RangeError('at least one node must have a positive size');
     }
-    // eslint-disable-next-line unicorn/prefer-simple-sort-comparator -- Names are strings, which do not subtract
-    return sized.toSorted((a, b) => (a.name < b.name ? -1 : 1));
+    return {
+        names,
+        // eslint-disable-next-line unicorn/prefer-simple-sort-comparator -- Names are strings, which do not subtract
+        sorted: sized.toSorted((a, b) => (a.name < b.name ? -1 : 1)),
+    };
 };
 
 /**
@@ -230,7 +236,7 @@ export const createRendezvousHash = <Node extends WeightedNode>(
         throw new RangeError(`seed must be an integer between 0 and 2^32 - 1, received ${seed}`);
     }
 
-    const sorted = normalizeNodes(nodes);
+    const { names, sorted } = normalizeNodes(nodes);
     const sizes: ReadonlyMap<string, number> = new Map(sorted.map(node => [node.name, node.size]));
     const total = totalSize(sizes);
     const classes: readonly SizeClass<Node>[] = [...Map.groupBy(sorted, node => node.size)].map(
@@ -270,7 +276,15 @@ export const createRendezvousHash = <Node extends WeightedNode>(
             return best;
         },
         nodes: sorted,
-        share: name => (sizes.get(name) ?? 0) / total,
+        share: name => {
+            // A typo would otherwise read the same as a node of size 0
+            if (!names.has(name)) {
+                throw new RangeError(
+                    `share() takes the name of a node given to createRendezvousHash or update, received ${JSON.stringify(name)}`
+                );
+            }
+            return (sizes.get(name) ?? 0) / total;
+        },
         moved: next => {
             const other = details.get(next);
             if (!other) {

@@ -76,7 +76,7 @@ Builds an assignment of keys to nodes.
 | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `get(key)`      | The node for a key (hashed as UTF-8). The same object given in `nodes`.                                                                                                                        |
 | `nodes`         | Nodes with a positive size, sorted by name.                                                                                                                                                    |
-| `share(name)`   | Fraction of keys assigned to a node: its size / total size.                                                                                                                                    |
+| `share(name)`   | Fraction of keys assigned to a node: its size / total size, so `0` for a node of size `0`. Throws `RangeError` for a name no node given has.                                                   |
 | `moved(next)`   | Expected fraction of keys `next` assigns to a different node. `next` must come from `createRendezvousHash` (or `update`) of the same installed copy of this package, or it throws `TypeError`. |
 | `update(nodes)` | Builds the assignment for new nodes, with the same options.                                                                                                                                    |
 
