@@ -216,6 +216,24 @@ suite('createRendezvousHash', () => {
             ).to.throw(RangeError);
         });
 
+        test('Names must be well-formed Unicode', () => {
+            // A lone surrogate has the same UTF-8 as U+FFFD, so the same hash, and would draw the same as `'\u{FFFD}'`
+            for (const name of ['\u{D800}', 'a\u{DC00}', '\u{DC00}\u{D800}']) {
+                expect(() =>
+                    createRendezvousHash([
+                        { name, size: 1 },
+                        { name: '\u{FFFD}', size: 1 },
+                    ])
+                ).to.throw(
+                    RangeError,
+                    `node names must be well-formed Unicode, received ${JSON.stringify(name)}`
+                );
+                expect(() => createRendezvousHash([...nodes, { name, size: 0 }])).to.throw(
+                    RangeError
+                );
+            }
+        });
+
         test('Sizes must be non-negative integers', () => {
             for (const size of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
                 expect(() => createRendezvousHash([{ name: 'a', size }])).to.throw(RangeError);

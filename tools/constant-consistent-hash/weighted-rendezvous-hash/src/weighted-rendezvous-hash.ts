@@ -10,7 +10,7 @@ const MAX_SEED = 2 ** SEED_BITS - 1;
 export interface WeightedNode {
     /**
      * Identifies the node: keys follow names, not positions in the input.
-     * Must be unique.
+     * Must be unique, and well-formed Unicode (no lone surrogates).
      */
     readonly name: string;
     /**
@@ -100,9 +100,14 @@ const details = new WeakMap<RendezvousHash<WeightedNode>, Details>();
 /**
  * Validates nodes, and sorts the ones with a positive size by name.
  *
+ * Names must be well-formed Unicode because a name is hashed as UTF-8, where a lone surrogate is encoded as U+FFFD
+ * (https://encoding.spec.whatwg.org/#utf-8-encode). Two distinct names would then hash alike, and always draw alike,
+ * so one would get every key either would. A well-formed name has exactly one UTF-8 encoding, so distinct names hash
+ * apart.
+ *
  * @param nodes - nodes as given
  * @returns nodes with a positive size, sorted by name
- * @throws {RangeError} when a name is repeated, a size is invalid, or no node has a positive size
+ * @throws {RangeError} when a name is repeated or not well-formed, a size is invalid, or no node has a positive size
  */
 const normalizeNodes = <Node extends WeightedNode>(nodes: Iterable<Node>): readonly Node[] => {
     const names = new Set<string>();
@@ -112,6 +117,11 @@ const normalizeNodes = <Node extends WeightedNode>(nodes: Iterable<Node>): reado
             throw new RangeError(`node names must be unique, received ${node.name} twice`);
         }
         names.add(node.name);
+        if (!node.name.isWellFormed()) {
+            throw new RangeError(
+                `node names must be well-formed Unicode, received ${JSON.stringify(node.name)}`
+            );
+        }
         // eslint-disable-next-line unicorn/no-impossible-length-comparison -- `size` is a weight, not a collection size
         if (!Number.isSafeInteger(node.size) || node.size < 0) {
             throw new RangeError(

@@ -65,10 +65,10 @@ nodes.moved(next); // 0.25, the share 'ab' takes
 
 Builds an assignment of keys to nodes.
 
-| Parameter      | Type                                       | Default | Description                                                                                                                                                                                                                         |
-| -------------- | ------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `nodes`        | `Iterable<{ name: string; size: number }>` | —       | Required. Nodes in any order, with unique names. Sizes are non-negative safe integers (at most 2^53 - 1), and at least one must be positive. A node of size `0` receives no keys. Extra properties are kept, and returned by `get`. |
-| `options.seed` | `number`                                   | `0`     | Integer between 0 and 2^32 - 1 that selects an independent hash function.                                                                                                                                                           |
+| Parameter      | Type                                       | Default | Description                                                                                                                                                                                                                                                                                                                |
+| -------------- | ------------------------------------------ | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `nodes`        | `Iterable<{ name: string; size: number }>` | —       | Required. Nodes in any order, with unique names that are well-formed Unicode (no lone surrogates, which would hash the same as U+FFFD). Sizes are non-negative safe integers (at most 2^53 - 1), and at least one must be positive. A node of size `0` receives no keys. Extra properties are kept, and returned by `get`. |
+| `options.seed` | `number`                                   | `0`     | Integer between 0 and 2^32 - 1 that selects an independent hash function.                                                                                                                                                                                                                                                  |
 
 **Returns** `RendezvousHash`:
 
@@ -80,7 +80,7 @@ Builds an assignment of keys to nodes.
 | `moved(next)`   | Expected fraction of keys `next` assigns to a different node. `next` must come from `createRendezvousHash` (or `update`) of the same installed copy of this package, or it throws `TypeError`. |
 | `update(nodes)` | Builds the assignment for new nodes, with the same options.                                                                                                                                    |
 
-**Throws** `RangeError` — from `createRendezvousHash` and `update`, when names repeat, sizes or the seed are out of bounds, or no node has a positive size.
+**Throws** `RangeError` — from `createRendezvousHash` and `update`, when names repeat or aren't well-formed, sizes or the seed are out of bounds, or no node has a positive size.
 
 ## Compared to alternatives
 
