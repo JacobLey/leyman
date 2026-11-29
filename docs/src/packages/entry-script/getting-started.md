@@ -65,8 +65,28 @@ Run it with `node count-users.js json`, and `main` receives `['json']`, the argu
 When Node starts, entry-script imports the script Node was started with (`process.argv[1]`), and calls `main` on its default export, if that's an `EntryScript` instance or subclass. Importing the module from anywhere else does nothing.
 
 - The check is on the entry point's default export, wherever it was defined. A `bin.mjs` that only does `export { default } from './dist/cli.js';` runs the script it re-exports.
-- An error thrown by `main` is an unhandled rejection, so Node prints it and exits with code 1.
+- The script must be the module's `default` export. One exported only by name fails with a message saying so, but one not exported at all runs nothing, and the process exits with code 0.
 - Exactly one of `main` and `static main` must be implemented. Calling the other throws `MainNotImplementedError`.
+
+## Failing
+
+Throw an `ExpectedError` for a failure the user caused, such as a bad argument or a missing file. entry-script prints its message (and its `cause` chain), without a stack, and exits with code 1:
+
+```ts
+import { EntryScript, ExpectedError } from 'entry-script';
+
+export default class Greet extends EntryScript {
+    public static override async main([name]: string[]): Promise<void> {
+        if (name === undefined) {
+            // Prints `Pass a name to greet` and exits with code 1
+            throw new ExpectedError('Pass a name to greet');
+        }
+        console.log(`Hello, ${name}!`);
+    }
+}
+```
+
+Any other error is treated as a bug: it is an unhandled rejection, so Node prints it with its stack and exits with code 1.
 
 ## Test it
 

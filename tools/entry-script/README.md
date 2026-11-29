@@ -31,6 +31,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 - [API](#api)
   - [EntryScript](#entryscript)
   - [Main](#main)
+  - [ExpectedError](#expectederror)
   - [MainNotImplementedError](#mainnotimplementederror)
 - [Also See](#also-see)
 
@@ -101,11 +102,27 @@ The `default` export of a module using `entry-script` must be either:
 - An instance of an `EntryScript` subclass, in which case the instance `main(argv)` method is called.
 - The `EntryScript` subclass itself, in which case the static `main(argv)` method is called.
 
+**Without `export default`, the script does nothing.** `entry-script` only looks at the entry point's default export. A script that exports its class (or instance) by name, but not as the default, fails with a message saying so. A script that doesn't export it at all looks the same as a module that never used `entry-script` (JavaScript has no way to list a class's subclasses), so it exits with code 0 having run nothing.
+
 Exactly one of the static or instance `main` must be implemented.
 
 When Node starts, `entry-script` imports the script Node was started with (`process.argv[1]`) and calls `main` on its `default` export, once. The check is on the entry point's default export, wherever it was defined, so a `bin.mjs` containing only `export { default } from './dist/cli.js';` runs the script it re-exports. Importing the module from anywhere else does nothing.
 
-An error thrown by `main` is an unhandled rejection: Node prints it and exits with code 1.
+When `main` rejects with an [`ExpectedError`](#expectederror), its message and `cause` chain are printed, without a stack, and the process exits with code 1. Use it for failures the user caused, such as a bad flag, a missing file or a failed check. Any other error is a bug: it is an unhandled rejection, so Node prints it with its stack and exits with code 1.
+
+```ts
+import { EntryScript, ExpectedError } from 'entry-script';
+
+export default class Lint extends EntryScript {
+    public static override async main([file]: string[]): Promise<void> {
+        if (file === undefined) {
+            // Prints `Pass a file to lint` and exits with code 1
+            throw new ExpectedError('Pass a file to lint');
+        }
+        // ...
+    }
+}
+```
 
 ## API
 
@@ -148,9 +165,37 @@ Interface satisfied by any class with a `main(argv: string[]): Promise<void>` me
 import type { Main } from 'entry-script';
 ```
 
+### `ExpectedError`
+
+Extends `Error`, with `name` `'ExpectedError'`. A failure the user caused, rather than a bug. When `main` rejects with one, `entry-script` prints its message, then a `Caused by: <name>: <message>` line for each error in its `cause` chain, without stacks, and sets the exit code to 1. Wrap a library's error to print it this way, with a line saying what to do:
+
+```ts
+import { ExpectedError } from 'entry-script';
+import { checkFiles, CheckError } from './check-files.js';
+
+try {
+    await checkFiles();
+} catch (error) {
+    if (error instanceof CheckError) {
+        throw new ExpectedError('Files are out of date. Run without --ci to update them', { cause: error });
+    }
+    throw error;
+}
+```
+
+It is recognized by a `Symbol.for` brand rather than `instanceof`, so one thrown with another copy of `entry-script` (such as the one `haywire-launcher` depends on) is printed the same way.
+
+```ts
+import { ExpectedError } from 'entry-script';
+```
+
 ### `MainNotImplementedError`
 
-Extends `Error`, with `name` `'MainNotImplementedError'`. Rejected by the base class's `main` (instance or static) when a subclass did not override the one that was called.
+Extends `Error`, with `name` `'MainNotImplementedError'`. Rejected by the base class's `main` (instance or static) when a subclass did not override the one that was called. The message names the class, which `main` was called, and how to fix it:
+
+```text
+The static main() is not implemented on MyApp. Implement static main(argv), or, if it implements main(argv) on its instances, export an instance as the default: `export default new MyApp();`
+```
 
 ```ts
 import { MainNotImplementedError } from 'entry-script';

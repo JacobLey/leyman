@@ -34,6 +34,7 @@
   },
   "imports": {
     "#entry-script": "./dist/lib/entry-script.js",
+    "#expected-error": "./dist/lib/expected-error.js",
     "#not-implemented-error": "./dist/lib/not-implemented-error.js",
     "#process-argv": "./dist/lib/process-argv.js",
     "#test/*": "./dist-test/*"

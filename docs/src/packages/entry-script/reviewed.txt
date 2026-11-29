@@ -2,7 +2,8 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- entry-script`, never by hand.
-bcf77bee26beeee092441457baa4923bf4dbef8512f8d8a3dd58d4cf2658282f  tools/entry-script/README.md
-339ef48c44bfe47619b417259b5f8c897c9e21edd9ae24a0fb26b4baf6b71829  tools/entry-script/dist/index.d.ts
-039a053627e41a13ddb1c277b1e18b5d0e10121a08859b377ab34d968137d76a  tools/entry-script/dist/lib/entry-script.d.ts
-703558c5ebeabae7fa670c35c3e8b8afc0a4685e5f49a54d6a3581e0aa929bc5  tools/entry-script/dist/lib/not-implemented-error.d.ts
+faa5e24e6cec043a2ef16ac82f5673b157a5b15cbd34204807cfc325e6b7c035  tools/entry-script/README.md
+b0e19de58912641c26edab0b2690fde7b3f574d9673b2f2ae205e5fa92d2f080  tools/entry-script/dist/index.d.ts
+9cac4d00bdaa727ab5fad27d5f2a587f72dc3088e71dcc639af5031b37d8e6dc  tools/entry-script/dist/lib/entry-script.d.ts
+33e73f29a02be1c6daca4c5006d5b72cea0268d4b8c2e9a86a978a37059c4737  tools/entry-script/dist/lib/expected-error.d.ts
+01444f5992164d352b7cd38446aa4cd82647059f6e69a23f762c492d82387658  tools/entry-script/dist/lib/not-implemented-error.d.ts
