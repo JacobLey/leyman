@@ -51,7 +51,9 @@ error.name; // 'HttpError'
 
 Properties the new Error already has, own or inherited, aren't copied. That includes `__proto__`, so a JSON-parsed `"__proto__"` key can't replace the Error's prototype.
 
-Without a `stack` of its own, the rebuilt Error's stack points at the `toError` call.
+The `cause` is kept as it is, not converted, so a cause that came through JSON stays a plain object. [`walkErrors` and `formatError`](/packages/unknown-error/guides/cause-chains) convert each cause as they reach it.
+
+Without a `stack` of its own, the rebuilt Error's stack starts at the `toError` call, as a `NonError`'s does. Where the runtime has no `Error.captureStackTrace` (every current engine has it), it starts in `unknown-error`'s own frames instead.
 
 ## Everything else
 

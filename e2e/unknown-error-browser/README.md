@@ -7,6 +7,7 @@ Checks that [`unknown-error`](../../tools/unknown-error) runs in real browsers, 
 The tests check, in every browser and both modes, that:
 
 - thrown values, including Proxies that throw from every trap, are converted without throwing
+- a rebuilt error's stack starts at the caller, not in `unknown-error`'s own frames
 - Errors from another realm (an iframe) are recognized, and their codes matched
 - cause chains and `AggregateError` entries are walked and formatted, with the `Name: message` line that Firefox and Safari stacks leave out
 - very deep and circular cause chains end

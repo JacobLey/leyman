@@ -90,7 +90,9 @@ toError('boom');                                     // NonError: boom
 toError({ count: 1n });                              // NonError: {"count":"1n"}
 ```
 
-An error-like object without a `stack` gets a stack pointing at the `toError` call, since the original location is unknown. Properties the new Error already has, own or inherited, are not copied, so a JSON-parsed `"__proto__"` key can't replace its prototype.
+An error-like object's `cause` is kept as it is, not converted, so a cause that came through JSON stays a plain object. [`walkErrors`](#walkerrorsvalue-options) and [`formatError`](#formaterrorvalue-options) convert each cause as they reach it. Properties the new Error already has, own or inherited, are not copied, so a JSON-parsed `"__proto__"` key can't replace its prototype.
+
+An error-like object without a `stack`, and a `NonError`, get a stack starting at the `toError` call (or the `walkErrors` or `formatError` call that converted it), since the original location is unknown. Where the runtime has no `Error.captureStackTrace` (every current engine has it), the stack starts in `unknown-error`'s own frames instead.
 
 A [`NonError`](#nonerror) message describes the value as follows:
 

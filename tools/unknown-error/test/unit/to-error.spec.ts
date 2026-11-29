@@ -3,7 +3,14 @@ import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { afterEach, beforeEach, suite, test } from 'mocha-chain';
 import { getErrorMessage, hasCode, NonError, toError } from 'unknown-error';
-import { hostileProxy, removeIsError, restoreIsError } from './helpers.js';
+import {
+    hostileProxy,
+    packageFrames,
+    removeCaptureStackTrace,
+    removeIsError,
+    restoreCaptureStackTrace,
+    restoreIsError,
+} from './helpers.js';
 
 suite('to-error', () => {
     suite('NonError', () => {
@@ -123,6 +130,26 @@ suite('to-error', () => {
                 expect(toError({ message: 'outer' })).not.to.have.property('cause');
             });
 
+            test('Without a stack get one starting at the toError call', () => {
+                const { stack } = toError({ message: 'm' });
+                expect(stack).to.include('to-error.spec');
+                expect(packageFrames(stack)).to.deep.equal([]);
+            });
+
+            suite('Without Error.captureStackTrace', () => {
+                beforeEach(() => {
+                    removeCaptureStackTrace();
+                });
+
+                afterEach(() => {
+                    restoreCaptureStackTrace();
+                });
+
+                test('Keep the stack they were created with', () => {
+                    expect(toError({ message: 'm' }).stack).to.include('to-error.spec');
+                });
+            });
+
             test('Ignore a name or stack that is not a string', () => {
                 const error = toError({ message: 'm', name: 1, stack: 2 });
                 expect(error.name).to.equal('Error');
@@ -168,6 +195,12 @@ suite('to-error', () => {
                 const error = toError({ message: 42 });
                 expect(error).to.be.instanceOf(NonError);
                 expect(error.message).to.equal('{"message":42}');
+            });
+
+            test('Get a stack starting at the toError call', () => {
+                const { stack } = toError('boom');
+                expect(stack).to.include('to-error.spec');
+                expect(packageFrames(stack)).to.deep.equal([]);
             });
 
             test('Keep the original value', () => {

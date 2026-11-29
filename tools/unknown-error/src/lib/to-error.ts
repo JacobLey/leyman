@@ -32,14 +32,42 @@ export class NonError extends Error {
 }
 
 /**
+ * A function of this package that the caller called, so a stack can start where it was called.
+ */
+export type StackEntry = (...args: never[]) => unknown;
+
+/**
+ * Restarts the stack of an Error this package created at the call to `entry`, so it shows where the
+ * caller called the package rather than the package's own frames.
+ *
+ * `entry` must be on the call stack: V8 leaves an empty stack when it isn't. Where the runtime has no
+ * `Error.captureStackTrace`, the stack is left as the Error was created with.
+ *
+ * @see https://v8.dev/docs/stack-trace-api#stack-trace-collection-for-custom-exceptions
+ *
+ * @param error - an Error this package just created
+ * @param entry - the public function the caller called
+ */
+const captureStack = (error: Error, entry: StackEntry): void => {
+    // Read on each call, like `Error.isError`, so a polyfill loaded later is still used
+    const errorClass = Error as {
+        captureStackTrace?: (target: object, constructorOpt?: StackEntry) => void;
+    };
+    if (typeof errorClass.captureStackTrace === 'function') {
+        errorClass.captureStackTrace(error, entry);
+    }
+};
+
+/**
  * Rebuilds a real Error from an object with a string `message`, such as an error that went through
  * JSON, `postMessage` or an RPC boundary.
  *
  * @param value - object shaped like an error
  * @param message - its message, already read
+ * @param entry - the public function the caller called, where a new stack starts
  * @returns a new Error with the object's name, stack, cause and other own properties
  */
-const fromErrorLike = (value: object, message: string): Error => {
+const fromErrorLike = (value: object, message: string, entry: StackEntry): Error => {
     const error = hasProperty(value, 'cause')
         ? new Error(message, { cause: safeGet(value, 'cause') })
         : new Error(message);
@@ -51,6 +79,9 @@ const fromErrorLike = (value: object, message: string): Error => {
     const stack = safeGet(value, 'stack');
     if (typeof stack === 'string') {
         error.stack = stack;
+    } else {
+        // After the name is set, since V8 writes the `name: message` line when it captures
+        captureStack(error, entry);
     }
 
     for (const key of safeKeys(value)) {
@@ -69,28 +100,41 @@ const fromErrorLike = (value: object, message: string): Error => {
 };
 
 /**
- * Converts any caught value to an Error. Never throws.
- *
- * - Errors, including those from another realm (`vm`, iframes), are returned as-is.
- * - Objects with a string `message` are rebuilt as an Error, keeping their name, stack, cause and
- *   other properties such as `code`.
- * - Anything else is wrapped in a {@link NonError}.
+ * `toError`, with a new Error's stack starting at the call to `entry`.
  *
  * @param value - a caught value
+ * @param entry - the public function the caller called
  * @returns `value` when it is already an Error, otherwise a new Error describing it
  */
-export const toError = (value: unknown): Error => {
+export const convertError = (value: unknown, entry: StackEntry): Error => {
     if (isError(value)) {
         return value;
     }
     if (isObject(value)) {
         const message = safeGet(value, 'message');
         if (typeof message === 'string') {
-            return fromErrorLike(value, message);
+            return fromErrorLike(value, message, entry);
         }
     }
-    return new NonError(value);
+    const error = new NonError(value);
+    captureStack(error, entry);
+    return error;
 };
+
+/**
+ * Converts any caught value to an Error. Never throws.
+ *
+ * - Errors, including those from another realm (`vm`, iframes), are returned as-is.
+ * - Objects with a string `message` are rebuilt as an Error, keeping their name, stack, cause and
+ *   other properties such as `code`. The cause is kept as it is, not converted.
+ * - Anything else is wrapped in a {@link NonError}.
+ *
+ * A new Error's stack starts at the `toError` call, since where the value was thrown is unknown.
+ *
+ * @param value - a caught value
+ * @returns `value` when it is already an Error, otherwise a new Error describing it
+ */
+export const toError = (value: unknown): Error => convertError(value, toError);
 
 const UNREADABLE_MESSAGE = '[unreadable message]';
 
@@ -113,7 +157,7 @@ export const getErrorMessage = (value: unknown): string => {
         }
     }
     try {
-        const { message } = toError(value);
+        const { message } = convertError(value, getErrorMessage);
         return typeof message === 'string' ? message : safeStringify(message);
     } catch {
         return UNREADABLE_MESSAGE;

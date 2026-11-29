@@ -1,5 +1,6 @@
+import type { StackEntry } from '#to-error';
 import { hasProperty, isObject, safeGet, safeStringify } from '#safe';
-import { getErrorMessage, toError } from '#to-error';
+import { convertError, getErrorMessage } from '#to-error';
 
 /**
  * How an error relates to the one above it in the tree.
@@ -88,6 +89,44 @@ const childrenOf = (error: Error, depth: number): Pending[] => {
 };
 
 /**
+ * `walkErrors`, with the stack of each Error it creates starting at the call to `entry`.
+ *
+ * @param value - a caught value
+ * @param options - {@link WalkOptions}
+ * @param entry - the public function the caller called, which must be on the stack while iterating
+ * @yields {ErrorNode} each error in the tree, starting with `value` itself
+ */
+const walk = function* (
+    value: unknown,
+    options: WalkOptions,
+    entry: StackEntry
+): Generator<ErrorNode, void, undefined> {
+    const { maxDepth = DEFAULT_MAX_DEPTH } = options;
+    const seen = new WeakSet<object>();
+    // A stack rather than recursion, so a very deep chain can't overflow the call stack
+    const pending: Pending[] = [{ depth: 0, relation: 'root', value }];
+
+    for (let next = pending.pop(); next; next = pending.pop()) {
+        if (isObject(next.value)) {
+            if (seen.has(next.value)) {
+                continue;
+            }
+            seen.add(next.value);
+        }
+        const error = convertError(next.value, entry);
+        const children = childrenOf(error, next.depth + 1);
+        const isTruncated = next.depth >= maxDepth && children.length > 0;
+
+        yield { error, depth: next.depth, relation: next.relation, truncated: isTruncated };
+
+        if (!isTruncated) {
+            // Reversed, so the first child is popped first
+            pending.push(...children.toReversed());
+        }
+    }
+};
+
+/**
  * Visits an error, its `cause` chain and the `errors` of any `AggregateError`, depth first. Never
  * throws.
  *
@@ -102,29 +141,8 @@ export const walkErrors = function* (
     value: unknown,
     options: WalkOptions = {}
 ): Generator<ErrorNode, void, undefined> {
-    const { maxDepth = DEFAULT_MAX_DEPTH } = options;
-    const seen = new WeakSet<object>();
-    // A stack rather than recursion, so a very deep chain can't overflow the call stack
-    const pending: Pending[] = [{ depth: 0, relation: 'root', value }];
-
-    for (let next = pending.pop(); next; next = pending.pop()) {
-        if (isObject(next.value)) {
-            if (seen.has(next.value)) {
-                continue;
-            }
-            seen.add(next.value);
-        }
-        const error = toError(next.value);
-        const children = childrenOf(error, next.depth + 1);
-        const isTruncated = next.depth >= maxDepth && children.length > 0;
-
-        yield { error, depth: next.depth, relation: next.relation, truncated: isTruncated };
-
-        if (!isTruncated) {
-            // Reversed, so the first child is popped first
-            pending.push(...children.toReversed());
-        }
-    }
+    // Delegating keeps this generator on the stack while `walk` runs, so stacks can start at it
+    yield* walk(value, options, walkErrors);
 };
 
 const labels: Readonly<Record<ErrorRelation, string>> = {
@@ -168,7 +186,7 @@ const describe = (error: Error): string => {
  */
 export const formatError = (value: unknown, options: WalkOptions = {}): string => {
     const lines: string[] = [];
-    for (const { error, depth, relation, truncated } of walkErrors(value, options)) {
+    for (const { error, depth, relation, truncated } of walk(value, options, formatError)) {
         const indent = ' '.repeat(INDENT_WIDTH * Math.min(depth, MAX_INDENT_DEPTH));
         const [first = '', ...rest] = describe(error).split('\n');
         lines.push(`${indent}${labels[relation]}${first}`, ...rest.map(line => indent + line));

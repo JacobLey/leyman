@@ -53,6 +53,16 @@ export const revokedArray = (): unknown[] => {
 export const withStack = <E extends Error>(error: E, stack: string | undefined): E =>
     Object.defineProperty(error, 'stack', { value: stack });
 
+/**
+ * The frames of a stack that are in this package's own files, which a stack this package creates
+ * should start below. Matches both the compiled files and, with source maps, their sources.
+ *
+ * @param stack - a stack
+ * @returns its lines that name a file of the package
+ */
+export const packageFrames = (stack = ''): string[] =>
+    stack.split('\n').filter(line => /\blib\/(?:safe|to-error|walk)\.[jt]s\b/v.test(line));
+
 const originalDescriptor = Object.getOwnPropertyDescriptor(Error, 'isError');
 
 /**
@@ -75,5 +85,23 @@ export const restoreIsError = (): void => {
         Object.defineProperty(Error, 'isError', originalDescriptor);
     } else {
         Reflect.deleteProperty(Error, 'isError');
+    }
+};
+
+const captureStackTraceDescriptor = Object.getOwnPropertyDescriptor(Error, 'captureStackTrace');
+
+/**
+ * Removes `Error.captureStackTrace`, as in runtimes that lack it, until `restoreCaptureStackTrace` is called.
+ */
+export const removeCaptureStackTrace = (): void => {
+    Reflect.deleteProperty(Error, 'captureStackTrace');
+};
+
+/**
+ * Puts back the `Error.captureStackTrace` that `removeCaptureStackTrace` removed.
+ */
+export const restoreCaptureStackTrace = (): void => {
+    if (captureStackTraceDescriptor) {
+        Object.defineProperty(Error, 'captureStackTrace', captureStackTraceDescriptor);
     }
 };

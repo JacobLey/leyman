@@ -182,6 +182,26 @@ suite('unknown-error in the browser', () => {
                         });
                     });
 
+                    withPage.test(
+                        'Starts the stack of a rebuilt error at the caller',
+                        async ({ page }) => {
+                            const stacks = await page.evaluate(() => {
+                                const { formatError, toError } = globalThis.unknownError;
+                                return [
+                                    toError({ message: 'm' }).stack ?? '',
+                                    formatError({ message: 'm' }),
+                                ];
+                            });
+
+                            // The bundle isn't minified, so the package's own frames keep their names
+                            expect(
+                                stacks.filter(stack =>
+                                    /\b(?:convertError|fromErrorLike|walk)\b/v.test(stack)
+                                )
+                            ).to.deep.equal([]);
+                        }
+                    );
+
                     withPage.test('Recognizes Errors from an iframe', async ({ page }) => {
                         const result = await page.evaluate(() => {
                             const { getErrorMessage, hasCode, toError } = globalThis.unknownError;

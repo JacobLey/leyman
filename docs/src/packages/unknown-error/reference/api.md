@@ -16,7 +16,7 @@ Converts any caught value to an Error.
 | An object with a string `message`          | A new `Error` with the object's `message`, `name`, `stack` and `cause`, and its other own properties copied over |
 | Anything else                              | A new [`NonError`](#nonerror) describing it                                                                      |
 
-**Returns** `Error`. See [Converting caught values](/packages/unknown-error/guides/converting).
+**Returns** `Error`. An error-like object's `cause` is kept as it is, not converted. See [Converting caught values](/packages/unknown-error/guides/converting).
 
 ## `getErrorMessage(value)`
 

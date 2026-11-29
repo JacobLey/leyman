@@ -5,7 +5,7 @@ import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { formatError, NonError, walkErrors } from 'unknown-error';
-import { revokedArray, withStack } from './helpers.js';
+import { packageFrames, revokedArray, withStack } from './helpers.js';
 
 /**
  * Walks a value, keeping only what each test asserts on.
@@ -154,6 +154,12 @@ suite('walk', () => {
             const nodes = [...walkErrors(chain(50_000), { maxDepth: Number.POSITIVE_INFINITY })];
             expect(nodes).to.have.length(50_001);
         });
+
+        test('Starts the stack of a converted cause at the caller', () => {
+            const [, cause] = walkErrors({ message: 'outer', cause: { message: 'inner' } });
+            expect(cause?.error.stack).to.include('walk.spec');
+            expect(packageFrames(cause?.error.stack)).to.deep.equal([]);
+        });
     });
 
     suite('formatError', () => {
@@ -248,6 +254,12 @@ suite('walk', () => {
             // Each line holds at most the capped indent, a label and an `Error: e99999` header
             const longestLine = 4 * 32 + 'Caused by: Error: e99999'.length;
             expect(output.length).to.be.at.most((depth + 1) * (longestLine + 1));
+        });
+
+        test('Starts the stack of a converted value at the caller', () => {
+            const output = formatError({ message: 'outer' });
+            expect(output).to.include('walk.spec');
+            expect(packageFrames(output)).to.deep.equal([]);
         });
 
         test('Notes where maxDepth cut the chain', () => {
