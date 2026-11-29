@@ -12565,7 +12565,7 @@ packages:
     resolution: {directory: tools/test-chain/vitest-chain, type: directory}
     engines: {node: '>=22.12.0'}
     peerDependencies:
-      vitest: 'catalog:'
+      vitest: ^5.0.0
 
   vitest@5.0.5:
     resolution: {integrity: sha512-cPODOMF8YnkiiYtDdHo6n4wWmBrOBBbOIYH2d33M4l3CdNn72h+qMmO6uXffUN6A5AZFXNND/d+krS9mgkXRfg==}
