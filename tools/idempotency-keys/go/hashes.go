@@ -85,7 +85,7 @@ func ComputeIdentity(input IdentityInput) string {
 func ComputeFingerprint(input FingerprintInput) string {
 	names := make([]string, 0, len(input.Named))
 	for _, name := range input.Named {
-		names = append(names, strings.ToLower(name))
+		names = append(names, asciiLower(name))
 	}
 	// In byte order, as strings compare
 	slices.Sort(names)
@@ -103,7 +103,7 @@ func ComputeFingerprint(input FingerprintInput) string {
 		var values []string
 
 		for _, key := range keys {
-			if strings.ToLower(key) == name {
+			if asciiLower(key) == name {
 				values = append(values, input.Headers[key]...)
 			}
 		}
@@ -122,13 +122,43 @@ func ComputeFingerprint(input FingerprintInput) string {
 	return hash.hex()
 }
 
-// normalizeMethod upper-cases the methods fetch upper-cases in any case when it builds a Request. Other methods are
-// case-sensitive, as in HTTP. https://fetch.spec.whatwg.org/#concept-method-normalize
+// normalizeMethod upper-cases the methods fetch upper-cases in any case when it builds a Request: a byte-case-insensitive
+// match is byte-uppercased. Other methods are case-sensitive, as in HTTP.
+// https://fetch.spec.whatwg.org/#concept-method-normalize
 func normalizeMethod(method string) string {
-	switch upper := strings.ToUpper(method); upper {
+	switch upper := asciiUpper(method); upper {
 	case http.MethodDelete, http.MethodGet, http.MethodHead, http.MethodOptions, http.MethodPost, http.MethodPut:
 		return upper
 	default:
 		return method
 	}
+}
+
+// The distance from an ASCII upper-case letter to its lower case.
+const asciiCaseOffset = 'a' - 'A'
+
+// asciiLower lower-cases ASCII letters only, as fetch's byte-lowercase does for header names: strings.ToLower would also
+// map other letters (the Kelvin sign U+212A to k).
+func asciiLower(value string) string {
+	out := []byte(value)
+	for i, c := range out {
+		if c >= 'A' && c <= 'Z' {
+			out[i] = c + asciiCaseOffset
+		}
+	}
+
+	return string(out)
+}
+
+// asciiUpper upper-cases ASCII letters only, as fetch's byte-uppercase does: strings.ToUpper would also map other
+// letters (U+017F, the long s, to S), making "po\u017Ft" a POST.
+func asciiUpper(value string) string {
+	out := []byte(value)
+	for i, c := range out {
+		if c >= 'a' && c <= 'z' {
+			out[i] = c - asciiCaseOffset
+		}
+	}
+
+	return string(out)
 }

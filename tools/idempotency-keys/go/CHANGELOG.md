@@ -2,6 +2,7 @@
 
 ## 0.3.1
 
+- `ComputeFingerprint` (and so `Handle`) compares cases in ASCII letters only, as fetch does: a method upper-cases to one of the six normalized methods only by its ASCII letters (`poſt` stays `poſt`, where it was a `POST`), and a named header lower-cases only its ASCII letters (the Kelvin sign `K` no longer names the `k` header). Methods and header names a request can carry are ASCII, so only a server's own non-ASCII names hash differently.
 - `RequestTarget` decodes a raw target's bytes as UTF-8 before removing its tabs and newlines, as the URL parser does, so a tab or newline between the bytes of an invalid sequence no longer joins them into a character (`"/\xC2\t\xAC"` is `/%EF%BF%BD%EF%BF%BD`, not `/%C2%AC`), nor splits one invalid sequence into two `U+FFFD` (`"/\r\xE2\x82"` is `/%EF%BF%BD`). net/http's server refuses a raw tab or newline in the target, so only targets from other servers change.
 
 ## 0.3.0
