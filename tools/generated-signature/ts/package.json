@@ -36,7 +36,7 @@
     "!dist/tsconfig.tsbuildinfo"
   ],
   "peerDependencies": {
-    "eslint": "catalog:"
+    "eslint": "^10.0.0"
   },
   "peerDependenciesMeta": {
     "eslint": {
