@@ -178,6 +178,7 @@ const run = async (request: Request): Promise<Response> => {
 /**
  * Node's request as fetch's: the origin and the raw target concatenated, as the spec says, unless the target is in
  * absolute form (its scheme `http` or `https`, in any case, with or without slashes after it), which is parsed alone
+ * and whose authority is the `Host`, in place of the header received
  * (https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2).
  *
  * @param message - Node's request, with its raw target and headers
@@ -189,6 +190,12 @@ const toRequest = async (message: IncomingMessage): Promise<Request> => {
     const headers = new Headers();
     for (let i = 0; i < message.rawHeaders.length; i += 2) {
         headers.append(message.rawHeaders[i]!, message.rawHeaders[i + 1]!);
+    }
+    // The authority as received, without userinfo, as Go's Request.Host has it
+    const authority = /^https?:\/\/(?:[^#\/?\\]*@)?(?<host>[^#\/?@\\]+)/iv.exec(target)?.groups
+        ?.host;
+    if (authority !== undefined) {
+        headers.set('host', authority);
     }
     const chunks: Buffer[] = [];
     for await (const chunk of message) {

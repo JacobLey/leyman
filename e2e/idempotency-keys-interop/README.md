@@ -41,11 +41,9 @@ The cases above agree on the inputs someone thought of. [`differential.spec.ts`]
 - **Identities** and **fingerprints**: the public hash functions, with any methods and header names a server could pass.
 - **Requests**: whole requests, each read as its server reads it: written out as HTTP/1.1 and read back by net/http's `ReadRequest` for Go, and built as the interop server builds a `Request` for TypeScript, then handled on a store that records the claim.
 
-Seeds are fixed, so `test` always checks the same few thousand cases of each. A case one side never receives (net/http's parser refuses the request, `fetch` can't build it, or the URL Standard can't parse the target, where the spec has no target to hash) isn't compared. Neither are inputs the spec doesn't hash (a scope or method that isn't well-formed Unicode), nor these, where the implementations differ for reasons outside the libraries:
+Seeds are fixed, so `test` always checks the same few thousand cases of each, plus requests pinned from earlier hunts. A case one side never receives (net/http's parser refuses the request, `fetch` can't build it, or the URL Standard can't parse the target, where the spec has no target to hash) isn't compared. An input the spec doesn't hash (a scope or method that isn't well-formed Unicode) must be rejected by the TypeScript hash functions, while Go's return no error, so Go is left out of those (its `Begin` rejects such a part, and its server only hashes well-formed ones).
 
-- A `GET` or `HEAD` with a body: `fetch` can't build one, so the TypeScript server drops the body that Go hashes.
-- `QUERY` in any case but upper: Node.js's `fetch` upper-cases it, as the Fetch Standard only does for six other methods, so `handle()` never sees it as received.
-- A named `Host` header on a target with an authority (absolute form): Go's request takes its `Host` from the target, as RFC 9112 says, while `fetch` keeps the header received.
+Like the interop server, the TypeScript side builds a request as a server must: it drops a `GET` or `HEAD` body, which `fetch` can't carry (and the spec never hashes), and puts an absolute-form target's authority in the `Host` header, as RFC 9112 has a server take it. One difference is left out, as it's Node.js's rather than the libraries': `QUERY` in any case but upper, which Node.js's `fetch` upper-cases, as the Fetch Standard only does for six other methods, so `handle()` never sees it as received. A named `Host` on an absolute-form target is only compared when net/http and the URL Standard read its authority alike (`//`, then no backslash).
 
 ## Running
 

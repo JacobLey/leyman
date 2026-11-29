@@ -1,5 +1,5 @@
 import type { Context } from 'mocha';
-import type { Differences } from '#test/helpers/differential.js';
+import type { Differences, HandleCase } from '#test/helpers/differential.js';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
 import { before, suite } from 'mocha-chain';
@@ -20,6 +20,8 @@ import {
  */
 const seed = 20_261_129;
 
+const encoder = new TextEncoder();
+
 /**
  * Cases found by hunting, kept whatever the seeds generate.
  */
@@ -33,6 +35,30 @@ const regressions = {
         [0x2f, 0x0d, 0xe2, 0x82],
         [0x2f, 0xc2, 0x09, 0xac, 0xb6, 0x5b],
     ].map(bytes => Uint8Array.from(bytes)),
+    /**
+     * Requests the implementations hashed differently until the spec decided them: a GET or HEAD body (Go hashed it,
+     * where `fetch` can't carry one), and a named Host with an absolute-form target (Go took the target's authority,
+     * as RFC 9112 says, where the TypeScript server took the header received).
+     */
+    requests: [
+        { method: 'GET', target: '/notes', body: '{}', named: [] },
+        { method: 'head', target: '/notes', body: 'x', named: [] },
+        { method: 'PUT', target: 'http://user@host:8080/notes', body: '{}', named: ['host'] },
+        { method: 'POST', target: 'HTTP://[::1]?q', body: '', named: ['Host'] },
+    ].map(
+        ({ method, target, body, named }): HandleCase => ({
+            method,
+            target: encoder.encode(target),
+            headers: [
+                ['Host', encoder.encode('interop')],
+                ['Idempotency-Key', encoder.encode('k')],
+            ],
+            body: encoder.encode(body),
+            scope: 'scope',
+            operation: undefined,
+            named,
+        })
+    ),
 };
 
 const property = async <T>(
@@ -82,6 +108,9 @@ suite('TypeScript, Go and the spec give the same answers', () => {
 
     withGo.test('Requests, read as each server reads them', async function (this: Context, { go }) {
         this.timeout(60_000);
+        for (const input of regressions.requests) {
+            expect(await differences.handle(go, input), input.method).to.deep.equal({});
+        }
         await property(handleCase, async input => differences.handle(go, input), 3000);
     });
 });

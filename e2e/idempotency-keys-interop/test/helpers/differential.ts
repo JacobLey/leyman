@@ -100,6 +100,14 @@ export const asciiLower = (value: string): string =>
 const asciiUpper = (value: string): string =>
     value.replaceAll(/[a-z]+/gv, letters => letters.toUpperCase());
 
+/**
+ * Whether a method's request has no body in `fetch`: `GET` or `HEAD`, in any case, as `fetch` normalizes them.
+ *
+ * @param value - Method
+ * @returns Whether `fetch` can't give its request a body
+ */
+const hasNoBody = (value: string): boolean => ['GET', 'HEAD'].includes(asciiUpper(value));
+
 const joinValues = (values: readonly Uint8Array[]): Uint8Array =>
     concat(values.flatMap((value, i) => (i === 0 ? [value] : [utf8(', '), value])));
 
@@ -294,6 +302,21 @@ export const targetUrl = (raw: Uint8Array): string => {
     return isAbsoluteForm(text) ? text : `${origin}${text}`;
 };
 
+/**
+ * The authority of an absolute-form target, as received and without any userinfo, which a server takes as the
+ * request's host rather than the `Host` header (RFC 9112, section 3.2.2), as the spec says. Only for a target whose
+ * authority both net/http and the URL Standard read the same: `//`, then no backslash before the path.
+ *
+ * @param raw - Raw target bytes
+ * @returns Its authority, or `null` for an origin-form target, or one without a host
+ */
+export const absoluteFormHost = (raw: Uint8Array): Uint8Array | null => {
+    const match = /^https?:\/\/(?:[^#\/?\\]*@)?(?<host>[^#\/?@\\]+)(?:[#\/?]|$)/iv.exec(
+        fromLatin1(raw)
+    );
+    return match ? latin1(match.groups!.host!) : null;
+};
+
 const isOws = (byte: number | undefined): boolean => byte === 0x20 || byte === 0x09;
 
 /**
@@ -330,6 +353,21 @@ const wireHeaders = (input: HandleCase): (readonly [string, Uint8Array])[] => {
     return headers;
 };
 
+/**
+ * The headers of the request a server hands on: the headers received, with an absolute-form target's authority as the
+ * `Host`, which RFC 9112 has the server take instead of the header received.
+ *
+ * @param input - The request as received
+ * @returns Its headers, values as bytes
+ */
+const requestHeaders = (input: HandleCase): (readonly [string, Uint8Array])[] => {
+    const headers = wireHeaders(input);
+    const host = absoluteFormHost(input.target);
+    return host === null
+        ? headers
+        : [...headers.filter(([name]) => asciiLower(name) !== 'host'), ['Host', host]];
+};
+
 interface Claim {
     readonly identity: string;
     readonly fingerprint: string;
@@ -364,8 +402,12 @@ export const tsImplementation = {
         try {
             request = new Request(targetUrl(input.target), {
                 method: input.method,
-                headers: wireHeaders(input).map(([name, value]) => [name, fromLatin1(value)]),
-                body: input.body.byteLength === 0 ? null : new Uint8Array(input.body),
+                headers: requestHeaders(input).map(([name, value]) => [name, fromLatin1(value)]),
+                // `fetch` can't give a GET or HEAD request a body, so a server drops it
+                body:
+                    input.body.byteLength === 0 || hasNoBody(input.method)
+                        ? null
+                        : new Uint8Array(input.body),
             });
         } catch {
             return { outcome: 'request-rejected' };
@@ -564,13 +606,15 @@ export const model = {
         const method = normalizedMethods.has(upper) ? upper : input.method;
         const names = [...new Set(input.named.map(name => asciiLower(name)))].toSorted(byteOrder);
         const parts = [field(utf8(method)), field(utf8(input.target)), uint32(names.length)];
+        // Never a GET or HEAD request's body, which `fetch` can't give one
+        const body = hasNoBody(method) ? new Uint8Array() : input.body;
         for (const name of names) {
             const values = input.headers
                 .filter(([header]) => asciiLower(header) === name)
                 .map(([, value]) => value);
             parts.push(field(utf8(name)), field(values.length === 0 ? null : joinValues(values)));
         }
-        parts.push(field(input.body));
+        parts.push(field(body));
         return sha256(parts);
     },
     /**
@@ -580,7 +624,7 @@ export const model = {
      * @returns The outcome, or `target-failure` when the URL Standard can't parse its target
      */
     handle: (input: HandleCase): HandleOutcome => {
-        const headers = wireHeaders(input);
+        const headers = requestHeaders(input);
         const key = model.key(
             headers
                 .filter(([name]) => asciiLower(name) === 'idempotency-key')
@@ -636,6 +680,25 @@ const unreached = new Set<HandleOutcome['outcome']>([
  */
 export type Differences = Readonly<Record<string, unknown>>;
 
+/**
+ * What an implementation answers to a part the spec doesn't hash: `IdempotencyKeysOptionError`.
+ */
+const rejected = 'IdempotencyKeysOptionError';
+
+/**
+ * A hash, or the name of the error it rejects with.
+ *
+ * @param hash - The hash being computed
+ * @returns It, or its error's name
+ */
+const outcomeOf = async (hash: Promise<string>): Promise<string> => {
+    try {
+        return await hash;
+    } catch (error) {
+        return error instanceof IdempotencyKeysOptionError ? rejected : String(error);
+    }
+};
+
 const differing = (expected: unknown, answers: Readonly<Record<string, unknown>>): Differences => {
     const json = JSON.stringify(expected);
     return Object.fromEntries(
@@ -685,7 +748,8 @@ export const differences = {
             ts: tsImplementation.key(values),
         }),
     /**
-     * Only for a well-formed scope, operation and key, the only ones the spec hashes.
+     * A scope, operation or key that isn't well-formed must be rejected, which only the TypeScript implementation's
+     * hash can do: Go's `ComputeIdentity` returns no error (`Begin` rejects such a part), so Go is left out of those.
      *
      * @param go - The Go command, running
      * @param input - Scope, operation and key
@@ -694,7 +758,7 @@ export const differences = {
     identity: async (go: GoDifferential, input: IdentityCase): Promise<Differences> => {
         const expected = model.identity(input);
         if (expected === null) {
-            return {};
+            return differing(rejected, { ts: await outcomeOf(tsImplementation.identity(input)) });
         }
         return differing(expected, {
             go: await go.identity(input),
@@ -702,7 +766,8 @@ export const differences = {
         });
     },
     /**
-     * Only for a well-formed method, target and names, the only ones the spec hashes.
+     * A method, target or name that isn't well-formed must be rejected, which only the TypeScript implementation's
+     * hash can do: Go's `ComputeFingerprint` returns no error, and Go only hashes ones that are (see its doc).
      *
      * @param go - The Go command, running
      * @param input - What the hash reads
@@ -711,7 +776,9 @@ export const differences = {
     fingerprint: async (go: GoDifferential, input: FingerprintCase): Promise<Differences> => {
         const expected = model.fingerprint(input);
         if (expected === null) {
-            return {};
+            return differing(rejected, {
+                ts: await outcomeOf(tsImplementation.fingerprint(input)),
+            });
         }
         return differing(expected, {
             go: await go.fingerprint(input),
@@ -1016,8 +1083,9 @@ const headerValue: fc.Arbitrary<Uint8Array> = fc.uint8Array({ maxLength: 8 }).ma
 /**
  * Methods a server passes on: each of fetch's normalized methods in any case, and other tokens. Never `CONNECT`,
  * `TRACE` or `TRACK`, which `fetch` can't build a `Request` for, and `QUERY` only in upper case: Node.js's `fetch`
- * (undici 8) upper-cases it as it does the six methods the Fetch Standard names, so `handle()` never sees it as
- * received.
+ * (undici 8) upper-cases it as it does the six methods the Fetch Standard names
+ * (https://fetch.spec.whatwg.org/#concept-method-normalize), which it isn't, so `handle()` never sees it as received.
+ * A known runtime difference, which the spec and README state.
  */
 const method: fc.Arbitrary<string> = fc.oneof(
     fc.constantFrom('DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT', 'PATCH').chain(anyCase),
@@ -1026,8 +1094,6 @@ const method: fc.Arbitrary<string> = fc.oneof(
         .string({ unit: tokenChar, minLength: 1, maxLength: 7 })
         .filter(value => !['CONNECT', 'QUERY', 'TRACE', 'TRACK'].includes(asciiUpper(value)))
 );
-
-const hasNoBody = (value: string): boolean => ['GET', 'HEAD'].includes(asciiUpper(value));
 
 export const handleCase: fc.Arbitrary<HandleCase> = fc
     .record({
@@ -1067,13 +1133,10 @@ export const handleCase: fc.Arbitrary<HandleCase> = fc
     })
     .map(input => ({
         ...input,
-        // `fetch` can't give a GET or HEAD request a body
-        body: hasNoBody(input.method) ? new Uint8Array() : input.body,
-        // Go's request has its Host header in `Host`, from the target when it has an authority (absolute form, as RFC
-        // 9112 says), while `fetch`'s has the header received, so a named Host is only compared for an origin-form
-        // target
+        // A named Host is compared for an origin-form target, where it's the header, and an absolute-form one whose
+        // authority net/http and the URL Standard read alike (see `absoluteFormHost`)
         named:
-            input.target[0] === 0x2f
+            input.target[0] === 0x2f || absoluteFormHost(input.target) !== null
                 ? input.named
                 : input.named.filter(name => asciiLower(name) !== 'host'),
     }));
