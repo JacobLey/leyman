@@ -20,7 +20,9 @@ import (
 // [RFC 9112, section 3.2.2]: https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2
 // [URL Standard]: https://url.spec.whatwg.org/#concept-basic-url-parser
 func RequestTarget(raw string) string {
-	input := removeTabsAndNewlines(raw)
+	// Decoded first, as the URL parser's input is code points: a tab or newline it removes is still inside the bytes
+	// around it, so "\xC2\t\xAC" is three U+FFFD, not "\u00AC"
+	input := removeTabsAndNewlines(string(decodeUTF8(raw)))
 	// Only the end of the input is trimmed: the origin comes before an origin-form target, so its leading C0 controls
 	// and spaces fall inside the host, where they aren't trimmed. https://url.spec.whatwg.org/#concept-basic-url-parser
 	input = strings.TrimRightFunc(input, isC0ControlOrSpace)
@@ -193,7 +195,8 @@ func percentEncode(input string, encoded func(byte) bool) string {
 
 	var out strings.Builder
 
-	for _, r := range decodeUTF8(input) {
+	// The input is UTF-8, as RequestTarget decoded it
+	for _, r := range input {
 		var buf [utf8.UTFMax]byte
 		for _, octet := range buf[:utf8.EncodeRune(buf[:], r)] {
 			if encoded(octet) {

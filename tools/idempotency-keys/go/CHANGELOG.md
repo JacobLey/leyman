@@ -1,5 +1,9 @@
 # idempotency-keys-go
 
+## 0.3.1
+
+- `RequestTarget` decodes a raw target's bytes as UTF-8 before removing its tabs and newlines, as the URL parser does, so a tab or newline between the bytes of an invalid sequence no longer joins them into a character (`"/\xC2\t\xAC"` is `/%EF%BF%BD%EF%BF%BD`, not `/%C2%AC`), nor splits one invalid sequence into two `U+FFFD` (`"/\r\xE2\x82"` is `/%EF%BF%BD`). net/http's server refuses a raw tab or newline in the target, so only targets from other servers change.
+
 ## 0.3.0
 
 - The new `dynamodb` package is the spec's DynamoDB store, on the AWS SDK for Go v2: `NewStore` takes a `*dynamodb.Client` (or anything with its `PutItem`, `UpdateItem` and `DeleteItem`), and `CreateTableInput` and `UpdateTimeToLiveInput` give the requests that create its table and turn on Time to Live. It is strict, like the Postgres store, and uses the servers' clocks, so the lease has to cover clock drift between them. A response too big for a 400 KB item is an error when completing. It shares keys with the TypeScript package's `DynamoDbStore`.
