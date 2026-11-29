@@ -42,7 +42,7 @@
     ".": "./dist/index.js"
   },
   "peerDependencies": {
-    "@tanstack/react-query": "catalog:",
+    "@tanstack/react-query": "^5.104.3",
     "react": "^18 || ^19"
   },
   "devDependencies": {

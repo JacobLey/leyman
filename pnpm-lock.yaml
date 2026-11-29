@@ -11187,7 +11187,7 @@ packages:
     resolution: {directory: tools/normalized-react-query, type: directory}
     engines: {node: '>=22.12.0'}
     peerDependencies:
-      '@tanstack/react-query': 'catalog:'
+      '@tanstack/react-query': ^5.104.3
       react: ^18 || ^19
 
   npm-run-path@4.0.1:
