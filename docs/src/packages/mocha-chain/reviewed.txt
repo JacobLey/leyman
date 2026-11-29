@@ -2,13 +2,13 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- mocha-chain`, never by hand.
-d2544a7fa635744be1ad585aa723fa5f6c8b891c50944e90b2a3c3523e53e80e  tools/test-chain/mocha-chain/README.md
+7fa27ed1989837f58f42db4f6109f167127650e7fb0eb50eb5e988a8d05f84da  tools/test-chain/mocha-chain/README.md
 9e87007eab4b6a3e6126ee23113ddc212a11ffb3c20f0163c9560753ed9bdd00  tools/test-chain/mocha-chain/WHY-MOCHA-CHAIN.md
-2bfda166e283b2d15864f45490ffe25251b2f5eb07d2e33c11a2bb075ad51acc  tools/test-chain/mocha-chain/dist/index.d.ts
-7360c6f216c5e33e58696c08617c1fef15a264a24013cea37c34fd1340654a77  tools/test-chain/mocha-chain/dist/lib/types.d.ts
+e1ffba095a688553be9097e4be28715aa86b208fa2305bc0309275ab0d9fc398  tools/test-chain/mocha-chain/dist/index.d.ts
+074b8e11d51607244ab28650cf98071193098638fe28f24d49b556a9489039b6  tools/test-chain/mocha-chain/dist/lib/types.d.ts
 69a4f2c0906fd18c559e97d59db6b60454bab6bdc5f44ca80a5bf7c318d9b39d  tools/test-chain/test-chain-core/dist/index.d.ts
 05ae55043969f98769a3da0f43edcf340e35c0e2d7607a8e4bc36a684f348306  tools/test-chain/test-chain-core/dist/lib/chain.d.ts
-1fa5845e2ff4a1741d2ff4cecad4914d141dd72f3daa9ead7a83caf585c5cfc8  tools/test-chain/test-chain-core/dist/lib/errors.d.ts
+d0545fe1b794c3b77d398f867d43be5341638875faf6ba83d39125eff934995a  tools/test-chain/test-chain-core/dist/lib/errors.d.ts
 2df39bbc07f74692939dfb81d1098626f7e53322c2048b9b06e4aa4fe47b206f  tools/test-chain/test-chain-core/dist/lib/framework.d.ts
 5d6793eee63982ca0f059be1fe94b6b2c63be43f6080a62ac2e35cf3336b5331  tools/test-chain/test-chain-core/dist/lib/merge-context.d.ts
-d0f4a0b778e4b4c0fcfb6521852b10e694d0e3ea2d3e8972914de7c18b708be6  tools/test-chain/test-chain-core/dist/lib/wrappers.d.ts
+aa7134b425d6f1f2c9c0b919c83b17e4cac831ddd3ba5e50d69aa30dbd212223  tools/test-chain/test-chain-core/dist/lib/wrappers.d.ts

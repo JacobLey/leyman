@@ -12,7 +12,7 @@ import type { MochaMethods } from '#internal/lib/mocha-chain.js';
 import * as mocha from 'mocha';
 import { match, mock, stub, verifyAndRestore } from 'sinon';
 import { expect } from '@leyman/expect';
-import { after, afterEach, suite, test } from 'mocha-chain';
+import { after, afterEach, HookContextError, HookOrderError, suite, test } from 'mocha-chain';
 import { createMochaChain } from '#internal/lib/mocha-chain.js';
 
 suite('Failure cases', () => {
@@ -225,8 +225,7 @@ suite('Failure cases', () => {
 
                 const [first, second] = registered.afterEach;
 
-                const thrown: unknown = await expect(second!.call(fakeContext)).to.be.rejected;
-                expect(thrown).to.have.property('message').that.includes(message);
+                await expect(second!.call(fakeContext)).to.be.rejectedWith(HookOrderError, message);
                 await first!.call(fakeContext);
             });
 
@@ -236,10 +235,19 @@ suite('Failure cases', () => {
 
                 const [first, second] = registered.after;
 
-                const thrown: unknown = await expect(second!.call(fakeContext)).to.be.rejected;
-                expect(thrown).to.have.property('message').that.includes(message);
+                await expect(second!.call(fakeContext)).to.be.rejectedWith(HookOrderError, message);
                 await first!.call(fakeContext);
             });
+        });
+
+        mocha.test('Hook returns a class instance', async () => {
+            const { registered, chain } = createRecordingChain();
+            chain.beforeEach(() => new URL('https://example.com'));
+
+            await expect(registered.beforeEach[0]!.call(fakeContext)).to.be.rejectedWith(
+                HookContextError,
+                'Hook returned an instance of URL'
+            );
         });
 
         suite('Failed hooks still propagate existing context', () => {
