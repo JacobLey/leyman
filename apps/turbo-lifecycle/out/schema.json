@@ -1,0 +1,59 @@
+{
+  "type": "object",
+  "title": "turbo-lifecycle",
+  "description": "Lifecycle stages and the tasks bound to them, written into turbo.json by turbo-lifecycle",
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "type": "string",
+      "description": "Path or URL to the JSON schema for this file",
+      "examples": [
+        "https://raw.githubusercontent.com/JacobLey/leyman/refs/heads/main/apps/turbo-lifecycle/out/schema.json"
+      ],
+      "format": "uri-reference"
+    },
+    "stages": {
+      "type": "object",
+      "description": "Lifecycle stages by name",
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "dependsOn": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "description": "A Turborepo dependency: `task` in the same package, `^task` in the packages it depends on, `pkg#task` in one package, or `//#task` in the root",
+              "minLength": 1
+            }
+          },
+          "hooks": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": {
+              "type": "string",
+              "description": "Name of a hook, which becomes the `stage:hook` target",
+              "not": {
+                "description": "`_` is reserved for the stage anchor, `stage:_`",
+                "pattern": "^_$"
+              },
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "bindings": {
+      "type": "object",
+      "description": "Bind targets to hooks",
+      "additionalProperties": {
+        "type": "string",
+        "description": "Name of hook in `stage:hook` format"
+      }
+    }
+  },
+  "required": [
+    "stages",
+    "bindings"
+  ],
+  "$schema": "https://json-schema.org/draft/2020-12/schema"
+}

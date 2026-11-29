@@ -1,0 +1,164 @@
+import type { Context } from 'mocha';
+import type { Workspace } from '#test/helpers/workspace.js';
+import { mkdir, rm } from 'node:fs/promises';
+import Path from 'node:path';
+import { expect } from '@leyman/expect';
+import { beforeEach, suite } from 'mocha-chain';
+import { bindings, createWorkspace, stages } from '#test/helpers/workspace.js';
+
+/**
+ * Runs turbo-lifecycle where it must fail, and resolves with what it printed.
+ *
+ * @param workspace - workspace to run in
+ * @param args - command line arguments
+ * @returns stderr
+ */
+const failure = async (workspace: Workspace, args: readonly string[] = []): Promise<string> => {
+    const thrown = (await expect(workspace.lifecycle(args)).to.be.rejectedWith(Error)) as {
+        stderr: string;
+        code: number;
+    };
+    expect(thrown.code).to.equal(1);
+    return thrown.stderr;
+};
+
+suite('Errors and modes', () => {
+    const withWorkspace = beforeEach(async function (this: Context) {
+        this.timeout(10_000);
+        return { workspace: await createWorkspace() };
+    });
+
+    withWorkspace.afterEach(async ({ workspace }) => {
+        await workspace.remove();
+    });
+
+    suite('lifecycle.json', () => {
+        withWorkspace.test('Missing', async ({ workspace }) => {
+            expect(await failure(workspace, ['--config-file', 'stages.json'])).to.equal(
+                'stages.json not found. Create it with your stages and bindings, or pass its path with --config-file\n'
+            );
+        });
+
+        withWorkspace.test('Not JSON', async ({ workspace }) => {
+            await workspace.write('lifecycle.json', '{ "stages": ');
+
+            expect(await failure(workspace)).to.match(
+                /^lifecycle\.json is not a valid lifecycle config: /v
+            );
+        });
+
+        withWorkspace.test('Not a lifecycle config', async ({ workspace }) => {
+            await workspace.write('lifecycle.json', { stages: { build: { hooks: ['_'] } } });
+
+            expect(await failure(workspace)).to.contain(
+                "lifecycle.json is not a valid lifecycle config: Value does not match schema:\n  /bindings: must have required property 'bindings'"
+            );
+        });
+
+        withWorkspace.test(
+            'Stages and bindings that do not work together',
+            async ({ workspace }) => {
+                await workspace.write('lifecycle.json', { stages, bindings: { lint: 'check' } });
+
+                expect(await failure(workspace)).to.equal(
+                    'Invalid lifecycle.json: Target lint cannot be part of base hook check. Use format check:<hook>\n'
+                );
+            }
+        );
+
+        withWorkspace.test('A directory', async ({ workspace }) => {
+            await rm(Path.join(workspace.root, 'lifecycle.json'));
+            await mkdir(Path.join(workspace.root, 'lifecycle.json'));
+
+            expect(await failure(workspace)).to.contain('EISDIR');
+        });
+    });
+
+    suite('turbo.json', () => {
+        withWorkspace.test('Missing', async ({ workspace }) => {
+            await rm(Path.join(workspace.root, 'turbo.json'));
+
+            expect(await failure(workspace)).to.equal(
+                `No turbo.json in ${workspace.root}. Run turbo-lifecycle in the root of a Turborepo workspace, or pass it with --cwd\n`
+            );
+        });
+
+        withWorkspace.test('Next to turbo.jsonc', async ({ workspace }) => {
+            await workspace.write('turbo.jsonc', await workspace.read('turbo.json'));
+
+            expect(await failure(workspace)).to.equal(
+                `Found both turbo.json and turbo.jsonc in ${workspace.root}. Remove one of them\n`
+            );
+        });
+
+        withWorkspace.test('A stage depends on a stale task', async ({ workspace }) => {
+            await workspace.lifecycle();
+            await workspace.write('lifecycle.json', {
+                stages: { ...stages, check: {}, verify: { dependsOn: ['check:lint'] } },
+                bindings: { ...bindings, lint: 'check' },
+            });
+
+            expect(await failure(workspace)).to.equal(
+                'Lifecycle stage verify cannot depend on check:lint, which is a stale lifecycle target in turbo.json. Depend on a stage that lifecycle.json still has\n'
+            );
+        });
+
+        withWorkspace.test('Rejected by Turborepo', async ({ workspace }) => {
+            await workspace.write('turbo.json', { unknownKey: true, tasks: {} });
+
+            expect(await failure(workspace)).to.match(/^turbo ls failed in /v);
+        });
+    });
+
+    withWorkspace.test('turbo is not installed', async ({ workspace }) => {
+        await rm(Path.join(workspace.root, 'node_modules/turbo'));
+
+        expect(await failure(workspace)).to.equal(
+            `turbo is not installed in ${workspace.root}. Add it to the devDependencies of the workspace root\n`
+        );
+    });
+
+    withWorkspace.test('Reads a package turbo.jsonc', async ({ workspace }) => {
+        await workspace.write('packages/a/turbo.jsonc', {
+            extends: ['//'],
+            tasks: { compile: { dependsOn: ['^compile'] } },
+        });
+
+        const { stdout } = await workspace.lifecycle();
+
+        expect(stdout).to.equal('Updating turbo.json\nUpdating packages/a/turbo.jsonc\n');
+    });
+
+    suite('Modes', () => {
+        withWorkspace.test('--dry-run writes nothing', async ({ workspace }) => {
+            const before = await workspace.read('turbo.json');
+
+            const { stdout } = await workspace.lifecycle(['--dry-run']);
+
+            expect(stdout).to.equal('Would update turbo.json\n');
+            expect(await workspace.read('turbo.json')).to.equal(before);
+        });
+
+        withWorkspace.test('Checks by default in CI', async ({ workspace }) => {
+            const thrown: unknown = await expect(
+                workspace.lifecycle([], { ci: true })
+            ).to.be.rejectedWith(Error);
+
+            expect(thrown).to.have.property('stderr').that.contains('These files are out of date');
+        });
+
+        withWorkspace.test('--check prints nothing when up to date', async ({ workspace }) => {
+            await workspace.lifecycle();
+
+            expect(await workspace.lifecycle(['--ci'])).to.deep.equal({ stdout: '', stderr: '' });
+        });
+
+        withWorkspace.test('--cwd runs in another directory', async ({ workspace }) => {
+            const { stdout } = await workspace.lifecycle(['--cwd', '../..'], {
+                cwd: 'packages/a',
+            });
+
+            expect(stdout).to.equal('Updating turbo.json\n');
+        });
+    });
+});

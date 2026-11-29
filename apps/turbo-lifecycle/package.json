@@ -1,0 +1,90 @@
+{
+  "name": "turbo-lifecycle",
+  "version": "0.0.1",
+  "description": "Derives every dependsOn in a Turborepo turbo.json from declared lifecycle stages (build, test, \u2026) and the tasks bound to them.",
+  "engines": {
+    "node": ">=24"
+  },
+  "type": "module",
+  "author": "JacobLey",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JacobLey/leyman.git",
+    "directory": "apps/turbo-lifecycle"
+  },
+  "homepage": "https://jacobley.github.io/leyman/packages/turbo-lifecycle/",
+  "bugs": {
+    "url": "https://github.com/JacobLey/leyman/issues"
+  },
+  "keywords": [
+    "turborepo",
+    "turbo",
+    "monorepo",
+    "lifecycle",
+    "dependsOn",
+    "task-pipeline",
+    "turbo-json",
+    "build",
+    "test",
+    "cli"
+  ],
+  "sideEffects": false,
+  "exports": {
+    "./package.json": {
+      "default": "./package.json"
+    }
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/tsconfig.tsbuildinfo",
+    "!dist/file-content.*",
+    "bin.mjs",
+    "out",
+    "!out/.generated.json"
+  ],
+  "imports": {
+    "#internal/*": "./dist/*",
+    "#test/*": "./dist-test/*"
+  },
+  "bin": {
+    "turbo-lifecycle": "./bin.mjs"
+  },
+  "dependencies": {
+    "ci-info": "catalog:",
+    "entry-script": "workspace:^",
+    "format-file": "workspace:^",
+    "haywire": "workspace:^",
+    "haywire-launcher": "workspace:^",
+    "jsonc-parser": "catalog:",
+    "juniper": "workspace:^",
+    "juniper-validator": "workspace:^",
+    "lifecycle-planner": "workspace:^",
+    "parse-cwd": "workspace:^",
+    "unknown-error": "workspace:^",
+    "yargs": "catalog:"
+  },
+  "peerDependencies": {
+    "turbo": "^2.7.5"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@leyman/configs": "workspace:^",
+    "@leyman/eslint-config": "workspace:^",
+    "@leyman/expect": "workspace:^",
+    "@swc/cli": "catalog:",
+    "@swc/core": "catalog:",
+    "@types/mocha": "catalog:",
+    "@types/node": "catalog:node-24",
+    "@types/yargs": "catalog:",
+    "@typescript/native": "catalog:",
+    "c8": "catalog:",
+    "eslint": "catalog:",
+    "load-populate-files": "workspace:^",
+    "mocha": "catalog:",
+    "mocha-chain": "workspace:^",
+    "turbo": "catalog:",
+    "typescript": "catalog:"
+  }
+}

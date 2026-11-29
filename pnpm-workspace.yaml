@@ -220,6 +220,7 @@ catalog:
   ioredis: ^5.11.1
   iovalkey: ^0.4.0
   jose: ^6.2.14
+  jsonc-parser: ^3.3.1
   ky: ^2.2.0
   lru-cache: ^11.5.3
   mdast-util-from-markdown: ^2.1.0

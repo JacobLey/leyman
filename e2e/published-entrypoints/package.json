@@ -62,6 +62,7 @@
     "react": "catalog:",
     "static-emitter": "workspace:^",
     "test-chain-core": "workspace:^",
+    "turbo-lifecycle": "workspace:^",
     "typescript": "catalog:",
     "typescript-floor": "catalog:",
     "unknown-error": "workspace:^",

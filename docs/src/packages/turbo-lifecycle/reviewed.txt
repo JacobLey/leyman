@@ -1,0 +1,8 @@
+# Written by docs/scripts/docs-reviewed.mjs: the public surface of turbo-lifecycle that the pages
+# in this directory were last read against, each file with its SHA-256 (line endings normalized).
+# `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
+# rewrite this file with `nx run @leyman/docs:docs-reviewed -- turbo-lifecycle`, never by hand.
+52decaf4f17f7013275fd6d4448bb2f704b0d2e035b520fd3595100a93966ebb  apps/turbo-lifecycle/README.md
+09db4fe2945f6ca0a4119650073977975896189eb4ffe9421e62be311551dbcc  apps/turbo-lifecycle/out/schema.json
+ff5013878296fad4863c3483574f5715fbb075a901a3bc722af05cf8e3ee662a  apps/turbo-lifecycle/src/cli.ts
+ff049565ce9614cf439a4ca7e0e442b47d84749eb8147b1a61b0256d3540b4ed  apps/turbo-lifecycle/src/commands/lifecycle-command.ts

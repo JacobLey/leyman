@@ -71,6 +71,7 @@
     "redis": "catalog:",
     "reflect-metadata": "catalog:",
     "tsyringe": "catalog:",
+    "turbo-lifecycle": "workspace:^",
     "typescript": "catalog:",
     "unknown-error": "workspace:^",
     "vitepress": "catalog:",

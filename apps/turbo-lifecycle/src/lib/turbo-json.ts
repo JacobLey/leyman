@@ -1,0 +1,247 @@
+import type { DependencyFormat, LifecyclePlan, LifecycleTarget } from 'lifecycle-planner';
+import type { TurboTask } from './schema.js';
+import { isDeepStrictEqual } from 'node:util';
+import { getInternalTargets, rewriteDependsOn } from 'lifecycle-planner';
+import { TurboLifecycleError } from './errors.js';
+import { JsoncEditor, parseJsonc } from './jsonc.js';
+import { turboJsonValidator } from './schema.js';
+
+export type TurboPlan = LifecyclePlan<string>;
+
+/**
+ * Turborepo writes a dependency as `task`, `^task` for the packages a package depends on,
+ * and `pkg#task` for one package (`//#task` for the workspace root).
+ * Task keys in `turbo.json` use the same `pkg#task` form.
+ */
+export const turboDependencyFormat: DependencyFormat<string> = {
+    getTaskName: dependency => dependency.replace(/^\^/v, '').replace(/^[^#]*#/v, ''),
+    getLabel: dependency => dependency,
+};
+
+const { getTaskName } = turboDependencyFormat;
+
+/**
+ * Inherits the dependencies the root `turbo.json` gives the task, in a package `turbo.json`.
+ */
+const TURBO_EXTENDS = '$TURBO_EXTENDS$';
+
+/**
+ * Every task turbo-lifecycle writes has a `description` starting with this,
+ * the only field Turborepo accepts that doesn't change how the task runs.
+ * A task with it that the plan no longer has is stale, and removed.
+ */
+export const MARKER = 'turbo-lifecycle:';
+
+/**
+ * Where a lifecycle task comes from, for its marker and for error messages.
+ *
+ * @param target - lifecycle target
+ * @returns which stage and hook generate the target
+ */
+const describeTarget = (target: LifecycleTarget<string>): string => {
+    if (target.kind === 'anchor') {
+        return `anchor of stage ${target.stage}`;
+    }
+    if (target.kind === 'base') {
+        return `stage ${target.stage}`;
+    }
+    return `hook ${target.name.slice(target.stage.length + 1)} of stage ${target.stage}`;
+};
+
+const isGenerated = (task: TurboTask): boolean => task.description?.startsWith(MARKER) ?? false;
+
+/**
+ * A `turbo.json` or `turbo.jsonc`, as read.
+ */
+export interface TurboConfigFile {
+    /**
+     * File name relative to the workspace root, for messages.
+     */
+    readonly file: string;
+    readonly text: string;
+    readonly tasks: Readonly<Record<string, TurboTask>>;
+}
+
+/**
+ * Parses a `turbo.json`, checking only the fields turbo-lifecycle reads.
+ *
+ * @param file - file name relative to the workspace root, for messages
+ * @param text - file content
+ * @returns the file with its tasks
+ * @throws {TurboLifecycleError} if it isn't JSONC, or `tasks` isn't an object of tasks with lists of strings as `dependsOn`
+ */
+export const parseTurboJson = (file: string, text: string): TurboConfigFile => {
+    const data = parseJsonc(text, file);
+    try {
+        turboJsonValidator.assert(data);
+    } catch (err) {
+        throw new TurboLifecycleError(
+            `${file} is not a valid turbo.json: each task must be an object with a string description and a list of strings as dependsOn`,
+            { cause: err }
+        );
+    }
+    return { file, text, tasks: data.tasks ?? {} };
+};
+
+/**
+ * Tasks with the marker that the plan no longer generates, such as the hooks of a renamed stage.
+ *
+ * @param root - root `turbo.json`
+ * @param plan - lifecycle plan
+ * @returns task keys
+ */
+export const findStaleTasks = (root: TurboConfigFile, plan: TurboPlan): Set<string> =>
+    new Set(
+        Object.entries(root.tasks)
+            .filter(([key, task]) => isGenerated(task) && !plan.lifecycleTargets.has(key))
+            .map(([key]) => key)
+    );
+
+/**
+ * What turbo-lifecycle writes for a lifecycle target: its own dependencies, then every task bound to it,
+ * so it waits for them.
+ *
+ * @param plan - lifecycle plan
+ * @param target - lifecycle target
+ * @returns the task definition
+ */
+const generateTask = (
+    plan: TurboPlan,
+    target: LifecycleTarget<string>
+): { description: string; dependsOn: string[] } => ({
+    description: `${MARKER} ${describeTarget(target)}`,
+    dependsOn: [
+        ...target.dependsOn,
+        ...plan.boundTargets
+            .entries()
+            .filter(([, { name }]) => name === target.name)
+            .map(([boundTask]) => boundTask),
+    ],
+});
+
+/**
+ * Writes the lifecycle tasks into the root `turbo.json`, and rewrites the `dependsOn` of every other task.
+ *
+ * Generated tasks are updated where they are, and added at the end of `tasks`, after any bound task that had no entry.
+ * A bound task gets the hook before its own, including a `pkg#task` entry,
+ * since Turborepo uses it instead of the `task` entry for that package.
+ *
+ * @param params - required
+ * @param params.root - the `turbo.json` at the workspace root, as read
+ * @param params.plan - stages and bound tasks, from `planLifecycle`
+ * @param params.staleTasks - stale generated tasks, which are removed
+ * @returns new file content, the same text when nothing changed
+ * @throws {TurboLifecycleError} if a task of the user's has the name of a lifecycle task
+ */
+export const processRootTurboJson = ({
+    root,
+    plan,
+    staleTasks,
+}: {
+    readonly root: TurboConfigFile;
+    readonly plan: TurboPlan;
+    readonly staleTasks: ReadonlySet<string>;
+}): string => {
+    const editor = new JsoncEditor(root.text);
+
+    for (const [key, task] of Object.entries(root.tasks)) {
+        const taskName = getTaskName(key);
+        const lifecycleTarget = plan.lifecycleTargets.get(taskName);
+        if (staleTasks.has(key)) {
+            editor.set(['tasks', key], undefined);
+        } else if (lifecycleTarget) {
+            if (key !== taskName || !isGenerated(task)) {
+                throw new TurboLifecycleError(
+                    `Task ${key} in ${root.file} has the name of the ${describeTarget(lifecycleTarget)}, which turbo-lifecycle generates. Rename the task, or bind it to the stage instead`
+                );
+            }
+        } else {
+            const dependsOn = rewriteDependsOn(
+                {
+                    plan,
+                    staleTargets: staleTasks,
+                    target: taskName,
+                    dependsOn: task.dependsOn ?? [],
+                },
+                turboDependencyFormat
+            );
+            if (!task.dependsOn) {
+                // Only a bound task gains a dependsOn: an empty one would change the file for nothing
+                if (dependsOn.length > 0) {
+                    editor.set(['tasks', key, 'dependsOn'], dependsOn);
+                }
+            } else if (!isDeepStrictEqual(task.dependsOn, dependsOn)) {
+                editor.setList(['tasks', key, 'dependsOn'], task.dependsOn, dependsOn);
+            }
+        }
+    }
+
+    for (const [taskName, { previousHook }] of plan.boundTargets) {
+        // A stale entry was just removed, e.g. a stage that became a bound task
+        if (!Object.hasOwn(root.tasks, taskName) || staleTasks.has(taskName)) {
+            editor.set(['tasks', taskName], { dependsOn: [previousHook] });
+        }
+    }
+
+    for (const [taskName, target] of plan.lifecycleTargets) {
+        const generated = generateTask(plan, target);
+        if (!isDeepStrictEqual(root.tasks[taskName], generated)) {
+            editor.set(['tasks', taskName], generated);
+        }
+    }
+
+    return editor.text;
+};
+
+/**
+ * Rewrites the `dependsOn` of the tasks in a package `turbo.json`.
+ *
+ * A `dependsOn` there replaces the root's, so lifecycle and stale tasks are dropped from it,
+ * and a bound task gets the hook before its own.
+ * Not when it starts from the root's list with `$TURBO_EXTENDS$`, which already has the hook.
+ *
+ * @param params - required
+ * @param params.config - the `turbo.json` of a package, as read
+ * @param params.plan - stages and bound tasks, from `planLifecycle`
+ * @param params.staleTasks - generated tasks the plan no longer has
+ * @returns new file content, the same text when nothing changed
+ * @throws {TurboLifecycleError} if a task has the name of a lifecycle task
+ */
+export const processPackageTurboJson = ({
+    config,
+    plan,
+    staleTasks,
+}: {
+    readonly config: TurboConfigFile;
+    readonly plan: TurboPlan;
+    readonly staleTasks: ReadonlySet<string>;
+}): string => {
+    const editor = new JsoncEditor(config.text);
+    const internalTasks = getInternalTargets(plan);
+
+    for (const [taskName, task] of Object.entries(config.tasks)) {
+        const lifecycleTarget = plan.lifecycleTargets.get(taskName);
+        if (lifecycleTarget) {
+            throw new TurboLifecycleError(
+                `Task ${taskName} in ${config.file} would replace the ${describeTarget(lifecycleTarget)}, which turbo-lifecycle writes to the root turbo.json. Remove it, or bind a task of your own to the stage instead`
+            );
+        }
+        if (!task.dependsOn) {
+            continue;
+        }
+        const dependsOn = task.dependsOn.includes(TURBO_EXTENDS)
+            ? task.dependsOn.filter(dependency => {
+                  const dependencyName = getTaskName(dependency);
+                  return !internalTasks.has(dependencyName) && !staleTasks.has(dependencyName);
+              })
+            : rewriteDependsOn(
+                  { plan, staleTargets: staleTasks, target: taskName, dependsOn: task.dependsOn },
+                  turboDependencyFormat
+              );
+        if (!isDeepStrictEqual(task.dependsOn, dependsOn)) {
+            editor.setList(['tasks', taskName, 'dependsOn'], task.dependsOn, dependsOn);
+        }
+    }
+
+    return editor.text;
+};

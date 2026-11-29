@@ -406,6 +406,37 @@ export const packages: readonly Package[] = [
         ],
     },
     {
+        slug: 'turbo-lifecycle',
+        title: 'turbo-lifecycle',
+        category: 'Generated files and monorepo tooling',
+        pitch: 'Derives every dependsOn in a Turborepo turbo.json from declared lifecycle stages (build, test, …) and the tasks bound to them.',
+        sources: ['apps/turbo-lifecycle'],
+        surface: [
+            'apps/turbo-lifecycle/src/cli.ts',
+            'apps/turbo-lifecycle/src/commands/*-command.ts',
+            'apps/turbo-lifecycle/out/schema.json',
+        ],
+        related: ['nx-lifecycle'],
+        pages: [
+            { text: 'Overview', link: '' },
+            { text: 'Getting started', link: 'getting-started' },
+            {
+                text: 'Guides',
+                items: [
+                    { text: 'How turbo.json is written', link: 'guides/turbo-json' },
+                    { text: 'Caching', link: 'guides/caching' },
+                ],
+            },
+            {
+                text: 'Reference',
+                items: [
+                    { text: 'Configuration', link: 'reference/configuration' },
+                    { text: 'CLI', link: 'reference/cli' },
+                ],
+            },
+        ],
+    },
+    {
         slug: 'barrelify',
         title: 'Barrelify',
         category: 'Generated files and monorepo tooling',

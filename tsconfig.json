@@ -189,6 +189,9 @@
     },
     {
       "path": "./tools/lifecycle-planner"
+    },
+    {
+      "path": "./apps/turbo-lifecycle"
     }
   ]
 }

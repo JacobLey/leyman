@@ -1,0 +1,52 @@
+{
+  "extends": "@leyman/configs/tsconfig.node-24.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../tools/unknown-error"
+    },
+    {
+      "path": "../../tools/parse-cwd"
+    },
+    {
+      "path": "../../tools/lifecycle-planner"
+    },
+    {
+      "path": "../juniper-validator"
+    },
+    {
+      "path": "../juniper"
+    },
+    {
+      "path": "../../tools/haywire-launcher"
+    },
+    {
+      "path": "../../tools/haywire"
+    },
+    {
+      "path": "../../tools/format-file"
+    },
+    {
+      "path": "../../tools/entry-script"
+    },
+    {
+      "path": "../../tools/test-chain/mocha-chain"
+    },
+    {
+      "path": "../populate-files/load-populate-files"
+    },
+    {
+      "path": "../../leyman/expect"
+    },
+    {
+      "path": "../../leyman/eslint-config"
+    }
+  ]
+}

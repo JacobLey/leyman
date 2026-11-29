@@ -226,6 +226,9 @@ catalogs:
     json-schema-to-zod:
       specifier: ^2.8.1
       version: 2.8.1
+    jsonc-parser:
+      specifier: ^3.3.1
+      version: 3.3.1
     ky:
       specifier: ^2.2.0
       version: 2.2.0
@@ -328,6 +331,9 @@ catalogs:
     tsyringe:
       specifier: ^4.10.0
       version: 4.10.0
+    turbo:
+      specifier: ^2.11.13
+      version: 2.11.13
     typebox:
       specifier: ^1.4.3
       version: 1.4.3
@@ -1442,6 +1448,97 @@ importers:
       tmp-promise:
         specifier: 'catalog:'
         version: 3.0.3
+      typescript:
+        specifier: 'catalog:'
+        version: '@typescript/typescript6@6.0.2'
+
+  apps/turbo-lifecycle:
+    dependencies:
+      ci-info:
+        specifier: 'catalog:'
+        version: 4.4.0
+      entry-script:
+        specifier: workspace:^
+        version: file:tools/entry-script
+      format-file:
+        specifier: workspace:^
+        version: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+      haywire:
+        specifier: workspace:^
+        version: file:tools/haywire
+      haywire-launcher:
+        specifier: workspace:^
+        version: file:tools/haywire-launcher(entry-script@file:tools/entry-script)(haywire@file:tools/haywire)
+      jsonc-parser:
+        specifier: 'catalog:'
+        version: 3.3.1
+      juniper:
+        specifier: workspace:^
+        version: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
+      juniper-validator:
+        specifier: workspace:^
+        version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
+      lifecycle-planner:
+        specifier: workspace:^
+        version: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
+      parse-cwd:
+        specifier: workspace:^
+        version: file:tools/parse-cwd
+      unknown-error:
+        specifier: workspace:^
+        version: file:tools/unknown-error
+      yargs:
+        specifier: 'catalog:'
+        version: 18.2.0
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 'catalog:'
+        version: 2.6.4
+      '@leyman/configs':
+        specifier: workspace:^
+        version: file:leyman/configs
+      '@leyman/eslint-config':
+        specifier: workspace:^
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)
+      '@leyman/expect':
+        specifier: workspace:^
+        version: file:leyman/expect
+      '@swc/cli':
+        specifier: 'catalog:'
+        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+      '@swc/core':
+        specifier: 'catalog:'
+        version: 1.16.20(@swc/helpers@0.5.23)
+      '@types/mocha':
+        specifier: 'catalog:'
+        version: 10.0.10
+      '@types/node':
+        specifier: catalog:node-24
+        version: 24.19.2
+      '@types/yargs':
+        specifier: 'catalog:'
+        version: 17.0.35
+      '@typescript/native':
+        specifier: 'catalog:'
+        version: typescript@7.0.2
+      c8:
+        specifier: 'catalog:'
+        version: 12.0.0
+      eslint:
+        specifier: 'catalog:'
+        version: 10.14.0(supports-color@10.2.2)
+      load-populate-files:
+        specifier: workspace:^
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+      mocha:
+        specifier: 'catalog:'
+        version: 12.0.3
+      mocha-chain:
+        specifier: workspace:^
+        version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
+      turbo:
+        specifier: 'catalog:'
+        version: 2.11.13
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -2641,6 +2738,9 @@ importers:
       tsyringe:
         specifier: 'catalog:'
         version: 4.10.0
+      turbo-lifecycle:
+        specifier: workspace:^
+        version: file:apps/turbo-lifecycle(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)(turbo@2.11.13)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -3269,6 +3369,9 @@ importers:
       test-chain-core:
         specifier: workspace:^
         version: file:tools/test-chain/test-chain-core
+      turbo-lifecycle:
+        specifier: workspace:^
+        version: file:apps/turbo-lifecycle(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)(turbo@2.11.13)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -7876,6 +7979,36 @@ packages:
   '@ts-morph/common@0.29.0':
     resolution: {integrity: sha512-35oUmphHbJvQ/+UTwFNme/t2p3FoKiGJ5auTjjpNTop2dyREspirjMy82PLSC1pnDJ8ah1GU98hwpVt64YXQsg==}
 
+  '@turbo/darwin-64@2.11.13':
+    resolution: {integrity: sha512-5IT29i4j55E5O66+la7L8Y46ut7dFaNZqrgUIYYNtcpMt9Ql7aYnSQb/6tZ+prE2AfX1RBCAtRJE41txS2rG3w==}
+    cpu: [x64]
+    os: [darwin]
+
+  '@turbo/darwin-arm64@2.11.13':
+    resolution: {integrity: sha512-YFJPayVNlhSPRIZSeERiZYGKKqPs6N6qGhim8J3GtBdv5ZjUNF1ixfnAAyCVTqFEnMSkn1W7F0Y07kca8EjWsg==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@turbo/linux-64@2.11.13':
+    resolution: {integrity: sha512-R5RIQflV4ffBDNuUwjmtmzIr6Y2UeyeeHTtultYF7cnFn3tG1RZ4GRBlpjUhHB6JxuR7l1B450hlbzdtlD3ghg==}
+    cpu: [x64]
+    os: [android, linux]
+
+  '@turbo/linux-arm64@2.11.13':
+    resolution: {integrity: sha512-AwV8pVO/cH/lwx1B7SGfzUA/3e6vmPaygFp9NOSRESs6t3Wr63zrBuXlluDogAOIxIMlHDB2ZbBueDsBnQxh2Q==}
+    cpu: [arm64]
+    os: [android, linux]
+
+  '@turbo/windows-64@2.11.13':
+    resolution: {integrity: sha512-PGXYTaFaN3FZloe4RffNGJmfB+TIWlqQgKK1PVyKwPN+PUzxGa+byxHBWFHredMaVbnUc6L/F6/QR4iHyM/wug==}
+    cpu: [x64]
+    os: [win32]
+
+  '@turbo/windows-arm64@2.11.13':
+    resolution: {integrity: sha512-YdRHWstBUHWt/eChOEM4f9LT0dPiWK5SNgtV77bLCr3JNke9M5E7metqelNYj+tXe36dH0BZrk2CMnFlWqHKng==}
+    cpu: [arm64]
+    os: [win32]
+
   '@tybys/wasm-util@0.10.4':
     resolution: {integrity: sha512-W3c4gRigFS0T/Ma4qIYF3GDAc5AQdHb1yL5znJT1Zv1YaD9Kitx656wBjvr19qbiosmZT8lWDM5BEMynUqX65A==}
 
@@ -12112,6 +12245,17 @@ packages:
     resolution: {integrity: sha512-axr3IdNuVIxnaK5XGEUFTu3YmAQ6lllgrvqfEoR16g/HGnYY/6We4oWENtAnzK6/LpJ2ur9PAb80RBt7/U4ugw==}
     engines: {node: '>= 6.0.0'}
 
+  turbo-lifecycle@file:apps/turbo-lifecycle:
+    resolution: {directory: apps/turbo-lifecycle, type: directory}
+    engines: {node: '>=24'}
+    hasBin: true
+    peerDependencies:
+      turbo: ^2.7.5
+
+  turbo@2.11.13:
+    resolution: {integrity: sha512-2EZ8StW6tqaj71HGF60oUOmJrPQHidmZ5dcwv2VORofya9JthVrfZhxbzRMx/QxjPwYi754i2h5RFsZSDzpnaQ==}
+    hasBin: true
+
   twoslash-protocol@0.3.9:
     resolution: {integrity: sha512-9/iwp+CXOnjFMPQuPL5PkuRbZnDoNpBvtJCLs9t8kDYkL3YHujbvnHfZA1i5fApDftVEdBw+T/4F+dH5kIzpYQ==}
 
@@ -16083,6 +16227,24 @@ snapshots:
       minimatch: 11.0.3
       path-browserify: 1.0.1
       tinyglobby: 0.2.17
+
+  '@turbo/darwin-64@2.11.13':
+    optional: true
+
+  '@turbo/darwin-arm64@2.11.13':
+    optional: true
+
+  '@turbo/linux-64@2.11.13':
+    optional: true
+
+  '@turbo/linux-arm64@2.11.13':
+    optional: true
+
+  '@turbo/windows-64@2.11.13':
+    optional: true
+
+  '@turbo/windows-arm64@2.11.13':
+    optional: true
 
   '@tybys/wasm-util@0.10.4':
     dependencies:
@@ -21290,6 +21452,35 @@ snapshots:
   tsyringe@4.10.0:
     dependencies:
       tslib: 1.14.1
+
+  turbo-lifecycle@file:apps/turbo-lifecycle(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)(turbo@2.11.13):
+    dependencies:
+      ci-info: 4.4.0
+      entry-script: file:tools/entry-script
+      format-file: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+      haywire: file:tools/haywire
+      haywire-launcher: file:tools/haywire-launcher(entry-script@file:tools/entry-script)(haywire@file:tools/haywire)
+      jsonc-parser: 3.3.1
+      juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
+      juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+      lifecycle-planner: file:tools/lifecycle-planner(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+      parse-cwd: file:tools/parse-cwd
+      turbo: 2.11.13
+      unknown-error: file:tools/unknown-error
+      yargs: 18.2.0
+    transitivePeerDependencies:
+      - '@biomejs/biome'
+      - eslint
+      - prettier
+
+  turbo@2.11.13:
+    optionalDependencies:
+      '@turbo/darwin-64': 2.11.13
+      '@turbo/darwin-arm64': 2.11.13
+      '@turbo/linux-64': 2.11.13
+      '@turbo/linux-arm64': 2.11.13
+      '@turbo/windows-64': 2.11.13
+      '@turbo/windows-arm64': 2.11.13
 
   twoslash-protocol@0.3.9: {}
 
