@@ -8,19 +8,33 @@ Juniper schemas are meant to be built once, at module scope, and reused. The `ju
 
 ```js
 // eslint.config.js
-import juniper from 'juniper/eslint';
-
-export default [juniper.configs.recommended];
-```
-
-`configs.recommended` registers the plugin (as `juniper`) and turns on every rule as an error. To pick rules yourself, register it and configure them:
-
-```js
-// eslint.config.js
+import tsParser from '@typescript-eslint/parser';
 import juniper from 'juniper/eslint';
 
 export default [
     {
+        files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+        languageOptions: { parser: tsParser },
+        ...juniper.configs.recommended,
+    },
+];
+```
+
+`configs.recommended` registers the plugin (as `juniper`) and turns on every rule as an error. It names no files, so the config it's spread into says which to lint.
+
+ESLint only lints `.js`, `.mjs` and `.cjs` files unless a config's `files` says otherwise, and reads TypeScript only with a parser such as [typescript-eslint](https://typescript-eslint.io/)'s (`npm i --save-dev @typescript-eslint/parser`). Without both, it skips `.ts` files with nothing but a warning. That parser loads the TypeScript compiler API, which TypeScript 7.0 doesn't ship, so it needs TypeScript 6 installed as `typescript`.
+
+To pick rules yourself, register the plugin and configure them:
+
+```js
+// eslint.config.js
+import tsParser from '@typescript-eslint/parser';
+import juniper from 'juniper/eslint';
+
+export default [
+    {
+        files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+        languageOptions: { parser: tsParser },
         plugins: { juniper },
         rules: { 'juniper/top-level-schema': 'warn' },
     },
