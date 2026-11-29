@@ -298,6 +298,54 @@ const isExcludable = (type: TsType): boolean =>
     type.kind === 'literal' || (type.kind === 'keyword' && type.keyword === 'null');
 
 /**
+ * The keywords whose effect a type only approximates: compositions (`oneOf` is converted as `anyOf`) and references.
+ */
+const approximateKeywords: ReadonlySet<string> = new Set([
+    '$dynamicRef',
+    '$recursiveRef',
+    '$ref',
+    'allOf',
+    'anyOf',
+    'else',
+    'if',
+    'not',
+    'oneOf',
+    'then',
+]);
+
+/**
+ * Whether the keywords of a type (e.g. `pattern` of strings) can reject some values of a member of a type: of any
+ * member but `null` and the literals of other types.
+ *
+ * @param family - type the keywords apply to
+ * @param member - member of a type
+ * @returns true if they can
+ */
+const isConstrained = (family: string, member: TsType): boolean =>
+    member.kind === 'literal'
+        ? typeof member.value === family
+        : member.kind !== 'keyword' || member.keyword !== 'null';
+
+/**
+ * Whether the type of a schema, a union of members, is exactly the values it accepts. Its `type`, `const`, `enum` and
+ * `nullable` are converted exactly and annotations accept every value, but compositions and references, and the
+ * keywords of a type that a member has (`pattern` of a string), are only approximated.
+ *
+ * @param schema - schema, or a boolean schema, whose type is always exact
+ * @param members - members of its type
+ * @returns true if no keyword of it is approximated
+ */
+const isExact = (schema: unknown, members: readonly TsType[]): boolean =>
+    !isSchemaObject(schema) ||
+    Object.keys(schema).every(keyword => {
+        if (approximateKeywords.has(keyword)) {
+            return false;
+        }
+        const family = typeKeywords.get(keyword);
+        return family === undefined || members.every(member => !isConstrained(family, member));
+    });
+
+/**
  * `enum` and `const`.
  *
  * @param schema - schema with the keywords
@@ -987,11 +1035,10 @@ export class Converter {
     }
 
     /**
-     * Narrow a type by `not`.
-     *
-     * Only exact matches can be removed: `not: {}` makes the type `never`,
-     * and a `not` of `null` or literal values removes them from a union.
-     * Any other `not` is checked, but leaves the type as it is.
+     * Narrow a type by `not`, which removes the values its schema accepts: all of them if it accepts every value (`not:
+     * {}` makes the type `never`), or its `null` and literal values. As a type only approximates some schemas (`oneOf`,
+     * `pattern`), a `not` narrows only by a schema its type is exact for, and leaves the type as it is otherwise:
+     * removing more than that schema accepts would reject valid values.
      *
      * @param type - type to narrow
      * @param not - value of the `not` keyword
@@ -1001,10 +1048,13 @@ export class Converter {
      */
     #not(type: TsType, not: unknown, pointer: string, scope: Scope): TsType {
         const notType = this.#convert(not, pointer, scope);
+        const excluded = notType.kind === 'union' ? notType.members : [notType];
+        if (!isExact(not, excluded)) {
+            return type;
+        }
         if (notType.kind === 'keyword' && notType.keyword === 'unknown') {
             return neverType;
         }
-        const excluded = notType.kind === 'union' ? notType.members : [notType];
         return excluded.every(member => isExcludable(member)) ? exclude(type, excluded) : type;
     }
 

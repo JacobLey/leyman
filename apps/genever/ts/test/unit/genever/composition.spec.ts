@@ -251,5 +251,49 @@ suite('composition', () => {
         test('other schemas leave the type', () => {
             expectGenerated({ type: 'string', not: { pattern: '^a' } }, { Schema: 'string' });
         });
+
+        test('not of annotations is never', () => {
+            expectGenerated(
+                { not: { description: 'Anything', $comment: 'x' } },
+                { Schema: 'never' }
+            );
+        });
+
+        test('keywords of other types leave values', () => {
+            expectGenerated(
+                { enum: ['a', 1, null], not: { enum: ['a', null], minimum: 0 } },
+                { Schema: '1' },
+                { strict: false }
+            );
+        });
+
+        test('schemas a type approximates leave the type', () => {
+            for (const not of [
+                // Accepts nothing, as every value matches both
+                { oneOf: [{}, {}] },
+                // Accept everything but strings
+                { if: { type: 'string' }, then: false },
+                { allOf: [{ not: { type: 'string' } }] },
+                // Accepts numbers of at least 0, and everything else
+                { minimum: 0 },
+                { $ref: '#/$defs/anything' },
+            ]) {
+                expectGenerated(
+                    { not, $defs: { anything: {} } },
+                    { Schema: 'unknown', Anything: 'unknown' },
+                    { strict: false }
+                );
+            }
+            expectGenerated(
+                { enum: ['a', 'b'], not: { const: 'a', pattern: 'b' } },
+                { Schema: '"a" | "b"' },
+                { strict: false }
+            );
+            expectGenerated(
+                { enum: [1, 2], not: { enum: [1, 2], minimum: 2 } },
+                { Schema: '1 | 2' },
+                { strict: false }
+            );
+        });
     });
 });
