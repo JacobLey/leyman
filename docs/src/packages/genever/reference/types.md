@@ -36,6 +36,8 @@ Subschemas of `allOf`, `anyOf`, `oneOf`, `if`/`then`/`else` and `not` without a 
 
 Without `additionalProperties`, an object schema allows any other key, so its type has an index signature, `[key: string]: unknown`. That keeps every value the schema accepts assignable: TypeScript rejects an object that shares no property with a type of only optional properties, so `{ b: 1 }`, from a variable, isn't a `{ a?: string }`. Set `additionalProperties: false` for a type of only the declared properties.
 
+A property named after a member of `Object.prototype`, such as `toString` or `constructor`, keeps the type its schema gives it, though TypeScript checks every object's inherited member against it. So `{}`, which `{ "properties": { "toString": { "type": "string" } } }` accepts, isn't assignable to `{ toString?: string }`: tsc reports "Type '() => string' is not assignable to type 'string'". genever doesn't widen the type to allow the inherited member, as that would also allow a function where the schema allows a string.
+
 ## Not supported
 
 - `$dynamicRef` and `$recursiveRef` throw `GeneverUnsupportedError`. `genever()` only reads one document, so with it, a `$ref` to another file does too. The CLI and `geneverFile` load referenced files and URLs: see [References to other files](/packages/genever/guides/references). References may use `$id` and `$anchor`.
