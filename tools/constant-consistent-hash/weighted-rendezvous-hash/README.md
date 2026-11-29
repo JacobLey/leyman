@@ -13,7 +13,7 @@ Rendezvous hashing (also called highest random weight hashing) assigns a key to 
 
 `weighted-rendezvous-hash` gives each node a size, and a key goes to a node with probability size / total size, exactly. Only the proportions matter, so sizes of 1, 2 and 3 assign keys the same as 1000, 2000 and 3000. Nodes are identified by name, and can be given in any order.
 
-When the nodes change, a node that is added or grows only takes keys, and a node that is removed or shrinks only gives them up. Resizing several nodes at once moves less than twice the minimum number of keys, and `moved()` tells you exactly what share of keys to expect to move.
+When the nodes change, each key either stays on its node or moves to a node whose size grew by a larger factor than its own node's, where an added node grows by an infinite factor and a removed node by 0. So when one node changes at a time, a node that is added or grows only takes keys, and a node that is removed or shrinks only gives them up. When one `update()` changes several, a node that grows can still give keys to a node that grew by more or was added, and a node that shrinks can still take keys from one that shrank by more or was removed. Either way, an update moves less than twice the minimum number of keys, and `moved()` tells you exactly what share of keys to expect to move.
 
 The result only depends on the nodes you pass in, so there is no ring or table to build, and no history to keep in sync between clients.
 

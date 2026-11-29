@@ -214,8 +214,14 @@ const expectedMoved = (
  * Every key is assigned to a node with probability size / total size.
  * The result only depends on the set of nodes and their proportions, never their order or history,
  * so every client given the same nodes assigns keys the same way. When nodes are added, removed or resized,
- * few keys move: an added or grown node only takes keys, a removed or shrunk node only gives them up,
- * and resizing several nodes at once moves less than twice the minimum.
+ * few keys move: a key only moves to a node whose size grew by a larger factor than its own node's (infinite for an
+ * added node, 0 for a removed one), and any change moves less than twice the minimum. So changed one at a time, an
+ * added or grown node only takes keys, and a removed or shrunk node only gives them up. Changed together, a grown
+ * node can give keys to a node that grew more.
+ *
+ * Why: a node's score is an exponential draw divided by its size, and the lowest score wins. Growing a node's size
+ * by a factor divides its score by that factor, so a key's node can only lose it to a node whose score was divided by
+ * more.
  *
  * @example
  * const hash = createRendezvousHash([{ name: 'a', size: 1 }, { name: 'b', size: 2 }]);

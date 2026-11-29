@@ -142,6 +142,68 @@ suite('createRendezvousHash', () => {
         });
     });
 
+    suite('Changing several nodes in one update', () => {
+        /**
+         * Factor each node's size grew by, from `before` to `after`: infinite for an added node, 0 for a removed one.
+         *
+         * @param before - nodes before the change
+         * @param after - nodes after the change
+         * @returns factor by name
+         */
+        const growth = (
+            before: readonly WeightedNode[],
+            after: readonly WeightedNode[]
+        ): ReadonlyMap<string, number> => {
+            const sizeBefore = new Map(before.map(node => [node.name, node.size]));
+            const sizeAfter = new Map(after.map(node => [node.name, node.size]));
+            return new Map(
+                [...new Set([...sizeBefore.keys(), ...sizeAfter.keys()])].map(name => [
+                    name,
+                    (sizeAfter.get(name) ?? 0) / (sizeBefore.get(name) ?? 0),
+                ])
+            );
+        };
+
+        test('Moves keys only to nodes that grew by a larger factor', () => {
+            const next = [
+                // `a` is removed
+                { name: 'b', size: 1 },
+                { name: 'c', size: 3 },
+                { name: 'd', size: 1 },
+                { name: 'e', size: 6 },
+                { name: 'f', size: 2 },
+            ];
+            const factors = growth(nodes, next);
+            const moved = movedKeys(createRendezvousHash(nodes), createRendezvousHash(next));
+            expect(moved.length).to.be.greaterThan(0);
+            expect(moved.every(([from, to]) => factors.get(to)! > factors.get(from)!)).to.equal(
+                true
+            );
+        });
+
+        test('A node that grows can give keys to a node that grew more', () => {
+            const before = createRendezvousHash([
+                { name: 'a', size: 16 },
+                { name: 'b', size: 64 },
+            ]);
+            const after = before.update([
+                { name: 'a', size: 48 },
+                { name: 'b', size: 64 },
+                { name: 'c', size: 24 },
+            ]);
+            expect(after.share('a')).to.be.greaterThan(before.share('a'));
+            expect(movedKeys(before, after).some(([from]) => from === 'a')).to.equal(true);
+
+            // Only `b`'s share falls, from 64/80 to 64/136, so at least that difference must move
+            const minimum = 64 / 80 - 64 / 136;
+            expect(before.moved(after)).to.be.lessThan(2 * minimum);
+            expect(movedKeys(before, after).length / keys.length).to.be.closeTo(
+                before.moved(after),
+                0.02
+            );
+        });
+    });
+
     test('Resizing several nodes moves less than twice the minimum', () => {
         const before = createRendezvousHash([
             { name: 'a', size: 1 },
