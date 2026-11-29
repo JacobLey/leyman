@@ -20,6 +20,14 @@ suite('errors', () => {
         expect(Object.keys(error)).to.not.include('requestPath');
     });
 
+    test('A multi error lists each cause once', () => {
+        const first = new Error('<first>');
+        const second = new Error('<second>');
+        const nested = new errors.HaywireMultiError([first, second]);
+        const { causes } = new errors.HaywireMultiError([nested, second, first]);
+        expect(causes).to.have.ordered.members([first, second]);
+    });
+
     test('Values that cannot be stringified still produce a message', () => {
         class Foo {
             public readonly foo = true;

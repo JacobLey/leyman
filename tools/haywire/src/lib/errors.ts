@@ -449,9 +449,13 @@ export class HaywireMultiError extends HaywireInstanceValidationError {
     public readonly causes: unknown[];
 
     public constructor(errors: unknown[]) {
-        const causes = errors.flatMap(err =>
-            err instanceof HaywireMultiError ? err.causes : [err]
-        );
+        // A value shared by several dependents (e.g. a singleton) fails once but reaches each of them,
+        // so the same error is listed once.
+        const causes = [
+            ...new Set(
+                errors.flatMap(err => (err instanceof HaywireMultiError ? err.causes : [err]))
+            ),
+        ];
         super(`Multiple errors: [${causes.map(cause => describeCause(cause)).join(', ')}]`, {
             cause: causes[0],
         });
@@ -461,21 +465,24 @@ export class HaywireMultiError extends HaywireInstanceValidationError {
 }
 
 /**
- * Throw the error of the one rejected promise, or a {@link HaywireMultiError} of every rejection.
+ * Throw the error of the one failure, or a {@link HaywireMultiError} of every failure.
+ * Promises rejected with the same error (e.g. two dependencies on one failed singleton) are one failure.
  * Not exported from the package: it is not part of the error's API.
  *
  * @param settled - results of `Promise.allSettled()`
- * @throws {unknown} the rejection, or a `HaywireMultiError` of every rejection
+ * @throws {unknown} the failure, or a `HaywireMultiError` of every failure
  */
 export const validateAllSettled: <T>(
     settled: PromiseSettledResult<T>[]
 ) => asserts settled is PromiseFulfilledResult<T>[] = settled => {
-    const rejected = settled.filter(
-        (settle): settle is PromiseRejectedResult => settle.status === 'rejected'
-    );
-    if (rejected.length > 0) {
-        throw rejected.length === 1
-            ? rejected[0]!.reason
-            : new HaywireMultiError(rejected.map(err => err.reason as unknown));
+    const reasons = [
+        ...new Set(
+            settled
+                .filter((settle): settle is PromiseRejectedResult => settle.status === 'rejected')
+                .map(({ reason }) => reason as unknown)
+        ),
+    ];
+    if (reasons.length > 0) {
+        throw reasons.length === 1 ? reasons[0] : new HaywireMultiError(reasons);
     }
 };

@@ -1142,6 +1142,35 @@ suite('container', () => {
             expect(secondErrors[1]).to.not.equal(errors[1]);
         });
 
+        test('A failure shared by several dependents is reported once', async () => {
+            const container = createContainer(
+                createModule(
+                    bind(A).withDependencies([B, C]).withConstructorProvider().scoped(requestScope)
+                )
+                    .addBinding(
+                        bind(B)
+                            .withDependencies([D])
+                            .withAsyncProvider(async d => new B(d))
+                    )
+                    .addBinding(
+                        bind(C)
+                            .withDependencies([D])
+                            .withAsyncProvider(async d => new C(d))
+                    )
+                    .addBinding(
+                        bind(D)
+                            .withAsyncFactory(async () => {
+                                throw new Error('<ERROR>');
+                            })
+                            .scoped(singletonScope)
+                    )
+            );
+
+            const err = await catchThrown(async () => container.getAsync(A));
+            expect(err).to.be.an.instanceOf(HaywireProviderError);
+            expect((err as HaywireProviderError).cause).to.contain({ message: '<ERROR>' });
+        });
+
         suite('A cached failure is not an unhandled rejection', () => {
             // The requests creating or waiting for a cached value report its failure, so the
             // failure must not also crash the process when no other request waits for it.
