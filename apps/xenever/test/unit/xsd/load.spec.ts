@@ -4,8 +4,10 @@ import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import {
     parse,
+    XeneverError,
     XeneverInvalidSchemaError,
     XeneverLoadError,
+    XeneverOptionError,
     XeneverUnsupportedError,
 } from 'xenever';
 import { loadXsd } from 'xenever/xsd';
@@ -393,22 +395,39 @@ suite('loadXsd files', () => {
             const body = `<xs:simpleType name="S"><xs:restriction base="xs:string"/></xs:simpleType>
                 <xs:element name="named" type="S"/>
                 <xs:complexType name="Empty"/>`;
-            await expect(loadSchema(body, '', { ordered: ['missing'] })).to.be.rejectedWith(
-                TypeError,
-                '`ordered` names "missing", which is neither a type nor a global element'
+            const thrown: unknown = await expect(
+                loadSchema(body, '', { ordered: ['missing'] })
+            ).to.be.rejectedWith(
+                XeneverOptionError,
+                '`ordered` names "missing", which is neither a type nor a global element. Names use Clark notation, {namespace}local, or local alone for no namespace'
             );
+            expect(thrown).to.be.an.instanceOf(XeneverError);
+            expect(thrown).to.have.property('name', 'XeneverOptionError');
             await expect(loadSchema(body, '', { ordered: ['S'] })).to.be.rejectedWith(
-                TypeError,
-                '`ordered` names "S", a simple type'
+                XeneverOptionError,
+                '`ordered` names "S", a simple type; name a complex type instead'
             );
             await expect(loadSchema(body, '', { ordered: ['named'] })).to.be.rejectedWith(
-                TypeError,
+                XeneverOptionError,
                 '`ordered` names the element "named", whose type is not an anonymous complex type; name its type instead'
             );
             await expect(loadSchema(body, '', { ordered: ['Empty'] })).to.be.rejectedWith(
-                TypeError,
+                XeneverOptionError,
                 '`ordered` names "Empty", whose type has no child elements to order'
             );
+        });
+
+        test('Suggests the names with the local name of one that matches nothing', async () => {
+            const body = `<xs:complexType name="Body"><xs:sequence><xs:element name="p" type="xs:int"/></xs:sequence></xs:complexType>
+                <xs:element name="Body" type="t:Body"/>`;
+            const attributes = 'targetNamespace="urn:t" xmlns:t="urn:t"';
+            await expect(loadSchema(body, attributes, { ordered: ['Body'] })).to.be.rejectedWith(
+                XeneverOptionError,
+                '`ordered` names "Body", which is neither a type nor a global element. Names use Clark notation, {namespace}local, or local alone for no namespace: did you mean "{urn:t}Body"?'
+            );
+            await expect(
+                loadSchema(body, attributes, { ordered: ['{urn:other}Body'] })
+            ).to.be.rejectedWith(XeneverOptionError, /did you mean "\{urn:t\}Body"\?$/v);
         });
     });
 

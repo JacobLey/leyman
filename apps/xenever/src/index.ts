@@ -9,6 +9,7 @@ export {
     XeneverError,
     XeneverInvalidSchemaError,
     XeneverLoadError,
+    XeneverOptionError,
     XeneverSchemaError,
     XeneverUnsupportedError,
     XeneverValidationError,

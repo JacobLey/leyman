@@ -9,7 +9,7 @@ import { generate } from './generate.js';
 import { recordInputs } from './manifest-inputs.js';
 
 /**
- * @import { XeneverLoadError, XeneverSchemaError } from '#internal/lib/errors.js'
+ * @import { XeneverLoadError, XeneverOptionError, XeneverSchemaError } from '#internal/lib/errors.js'
  * @import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files'
  */
 
@@ -77,7 +77,7 @@ export interface XeneverFileOptions
  * @returns path of the output file, and whether it changed
  * @throws {XeneverSchemaError} if a schema is invalid, or uses a construct xenever doesn't support
  * @throws {XeneverLoadError} if a file can't be read, or a `schemaLocation` is a URL without a catalog entry
- * @throws {TypeError} if `ordered` names something other than a complex type with child elements
+ * @throws {XeneverOptionError} if `ordered` names something other than a complex type with child elements
  * @throws {PopulateFilesCheckError} with `check`, if the output file is not up to date
  * @throws {PopulateFilesOwnershipError} with `signed` or `manifest`, if the output file was edited or is not
  * signed or listed

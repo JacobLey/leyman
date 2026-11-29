@@ -2,11 +2,11 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- xenever`, never by hand.
-de79eb1de2a4a830a3e6652ab9a9f55c4aa53dcae3cafcc0cd9124a806ff6bc5  apps/xenever/README.md
-ae82b787b933cfc1d7662be3f40762b0b5c1a1daca870541e4c9b0f33d2b4f6c  apps/xenever/dist/index.d.ts
+585fb45ce2c7f894392533ce44773bc4f43513fa6bb13642f0644f3eae0ce88c  apps/xenever/README.md
+34486d08f09539ead9df9052643661f6f8a8eeb87f42ab194aa3f02465847ab9  apps/xenever/dist/index.d.ts
 8d13af918f1dc312fd44bcc2278e74871a0e724e5821721d78116bdd5b38aa15  apps/xenever/dist/lib/codegen/generate.d.ts
-9898646724d0cc25cbc662933bc66f4234045f423e997d77574aea1e966b3ed6  apps/xenever/dist/lib/codegen/xenever-file.d.ts
-f77f516188bd5e15b5e81c1dcffd35730bcbbbd16db49c80d6325f03dca28905  apps/xenever/dist/lib/errors.d.ts
+4d4b6ba82a246e0b3ce0eaeffb1a706138ac2d212acc941cc36af9f8613a924c  apps/xenever/dist/lib/codegen/xenever-file.d.ts
+9665ea24fe461b97639c77bc9d3837cbdc7c1cfa1ecadd7e87eaddc9c7e178e9  apps/xenever/dist/lib/errors.d.ts
 37a7a1ca353ddba093a67125709fc175c11cc54bde38b606bff763abfd0eebce  apps/xenever/dist/lib/parse.d.ts
 1ce72814ee2a82a46c27f389b5acf4987be82fa92364ec4fda1472bd1edb5419  apps/xenever/dist/lib/schema/builders.d.ts
 48e074826b5ce8d19657b664f9f548f18697d04839bebe7df340ef6d63655575  apps/xenever/dist/lib/schema/infer.d.ts
@@ -14,8 +14,8 @@ fa285c0f9ac13a97125b1057ea65f968369c9da142c9ab6629baa8d05478d9f4  apps/xenever/d
 ce921e4f0cd2158211351dcd4a6bdd7220c552f66725923b94be7f96d26f2299  apps/xenever/dist/lib/standard-schema.d.ts
 69cde1e5f71562e8ff103e167c319bd1c7204b277bf217d7fd1964497a2325a4  apps/xenever/dist/lib/x.d.ts
 1c73b4d10c563a076312c0258dad15a9bd8b833f185229cb9160fb8006e76eb1  apps/xenever/dist/lib/xml/nodes.d.ts
-22e3a33aa84ff5530b01954a172f2339824837c3be7b93fa658cc653ece1b586  apps/xenever/dist/lib/xsd/build.d.ts
-06a75489e2ef9f73f7181cff1526ac30d4698139b13921ba4ab1188bf09cb4b9  apps/xenever/dist/lib/xsd/load.d.ts
+7026e9713a4b50ad219c2b542dead76c4c953c67fb277418d83919d9b4caab22  apps/xenever/dist/lib/xsd/build.d.ts
+e52a188d203b203fb2a4eb18ffd6091550235c9ecdc1586e5861c6ff3ccfb385  apps/xenever/dist/lib/xsd/load.d.ts
 4bff37309c824aab784e8ee04c0c0c895cc1a3635776ea3715aaa815de3d7b37  apps/xenever/dist/lib/xsd/located.d.ts
 b60e69994e1ef50dd2b97c597e746dfa396db8d91debab219db9370e57d0683d  apps/xenever/dist/xsd.d.ts
 d3743de11b5619b1e6e89932bea71b9ac109c2adfa812b6c4aaa52e059e88029  apps/xenever/src/cli.ts

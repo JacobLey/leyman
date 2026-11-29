@@ -227,15 +227,31 @@ suite('cli', () => {
             }
         );
 
-        withTmpDir.test('prints the stack of an error it does not expect', async ctx => {
-            // `ordered` naming nothing is a `TypeError`, which isn't told apart from a bug
+        test('prints the stack of an error it does not expect', async () => {
+            // A missing directory is a plain `Error` from parse-cwd, which isn't told apart from a bug
             const { code, stderr } = await execFailure(
-                `./bin.mjs main.xsd --ordered '{}nope' --check=false --cwd ${ctx.tmpDir.path}`
+                './bin.mjs main.xsd --check=false --cwd ./missing-directory'
             );
 
             expect(code).to.equal(1);
-            expect(stderr).to.contain('TypeError: `ordered` names "{}nope"');
+            expect(stderr).to.contain('Error: Directory not found: ');
             expect(stderr).to.contain('    at ');
+        });
+
+        withTmpDir.test('fails on an --ordered that names nothing, without a stack', async ctx => {
+            expect(
+                await execFailure(
+                    `./bin.mjs main.xsd --ordered '{urn:x}order' --check=false --cwd ${ctx.tmpDir.path}`
+                )
+            ).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'Could not generate a schema for main.xsd',
+                    'Caused by: XeneverOptionError: `ordered` names "{urn:x}order", which is neither a type nor a global element. Names use Clark notation, {namespace}local, or local alone for no namespace: did you mean "order"?',
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
         });
 
         withTmpDir.test('fails on a missing input, without a stack', async ctx => {

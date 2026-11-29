@@ -195,6 +195,7 @@ Every error extends `XeneverError`:
 - `XeneverInvalidSchemaError`: the schema value or XSD breaks the XML Schema rules.
 - `XeneverUnsupportedError`: the XSD uses a construct xenever doesn't support, or the document an `xsi:type` where it doesn't (see [Limits](#limits)).
 - `XeneverLoadError`: an XSD file couldn't be read.
+- `XeneverOptionError`: an option names something the schema doesn't have, such as an `ordered` name that is no complex type.
 
 Document errors have `line`, `column`, `offset` and `path` (such as `/order/item[2]/quantity`), also repeated at the end of the message. `parse` throws the first problem it finds.
 
@@ -226,7 +227,7 @@ The options:
 - `onRead`: is called with each file read, for example to hash the inputs.
 - `catalog`: maps a location or namespace to a local path.
 - `bigint`: makes `xs:integer`, `xs:long` and the other big integer types `bigint`.
-- `ordered`: lists the complex types, or elements with an anonymous type, whose children keep their order. Names use Clark notation, `{namespace}local`.
+- `ordered`: lists the complex types, or elements with an anonymous type, whose children keep their order. Names use Clark notation, `{namespace}local`. A name that matches no such type throws `XeneverOptionError`.
 - `unsafeIgnoreDerivedTypes`: gives no element `types`, so values keep the shape they had in xenever 0.2.0, with no `type`, and an `xsi:type` may name only the element's own type. Named types keep their names, and substitution groups and abstract declarations load as without it.
 
 The loader is strict. A construct outside the supported subset throws `XeneverUnsupportedError`. Unsupported constructs include `xs:redefine`, notations, chameleon includes and XSD 1.1. A schema that breaks the XML Schema rules throws `XeneverInvalidSchemaError`. Both errors carry the `filePath`, `line`, `column` and `path` of the construct. Each wildcard keeps its `processContents`, with the schema set's global declarations as its `declarations`, so a lax or strict wildcard validates what it matches. An element declared without a type is `xs:anyType`, whose content is lax. Identity constraints keep the prefixes their paths use, from where they are written, in `namespaces`.

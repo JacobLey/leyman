@@ -245,6 +245,21 @@ export class XeneverLoadError extends XeneverError {
 }
 
 /**
+ * An option names something the schema doesn't have, or that can't take the option, such as an `ordered`
+ * name that is neither a complex type nor a global element with an anonymous one.
+ */
+export class XeneverOptionError extends XeneverError {
+    /**
+     * @param message - description of the problem
+     * @param options - the error's `cause`, if any
+     */
+    public constructor(message: string, options?: ErrorOptions) {
+        super(message, options);
+        this.name = 'XeneverOptionError';
+    }
+}
+
+/**
  * An error's message without the location its constructor appended, to rethrow it with another location.
  *
  * @param error - error about a document or schema

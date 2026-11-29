@@ -10,6 +10,7 @@ import {
     reasonOf,
     XeneverInvalidSchemaError,
     XeneverLoadError,
+    XeneverOptionError,
     XeneverXmlError,
 } from '#internal/lib/errors.js';
 import { InvalidValueError } from '#internal/lib/simple/builtins.js';
@@ -512,12 +513,33 @@ class Loader {
 }
 
 /**
+ * What an `ordered` name that matches nothing should look like: the names of types and global elements with
+ * its local name, in another namespace or none, since leaving out the namespace is the likely mistake.
+ *
+ * @param name - the name as given
+ * @param tables - global components of the schemas
+ * @returns a sentence saying how to name a type
+ */
+const namingHint = (name: string, tables: SymbolTables): string => {
+    const localName = name.slice(name.lastIndexOf('}') + 1);
+    const matches = new Set(
+        [...tables.types.keys(), ...tables.elements.keys()].filter(
+            known => known.slice(known.lastIndexOf('}') + 1) === localName
+        )
+    );
+    const syntax = 'Names use Clark notation, {namespace}local, or local alone for no namespace';
+    return matches.size === 0
+        ? syntax
+        : `${syntax}: did you mean ${[...matches].map(match => JSON.stringify(match)).join(' or ')}?`;
+};
+
+/**
  * Reads the `ordered` option.
  *
  * @param names - complex types and global elements, in Clark notation
  * @param tables - global components of the schemas
  * @returns the `xs:complexType` elements they name, with each name
- * @throws {TypeError} when a name is neither a complex type nor a global element with an anonymous one
+ * @throws {XeneverOptionError} when a name is neither a complex type nor a global element with an anonymous one
  */
 const orderedTypes = (
     names: readonly string[],
@@ -528,8 +550,8 @@ const orderedTypes = (
         const component = tables.types.get(name) ?? tables.elements.get(name);
         const described = JSON.stringify(name);
         if (!component) {
-            throw new TypeError(
-                `\`ordered\` names ${described}, which is neither a type nor a global element`
+            throw new XeneverOptionError(
+                `\`ordered\` names ${described}, which is neither a type nor a global element. ${namingHint(name, tables)}`
             );
         }
         let typeNode: XmlElementNode | undefined = component.node;
@@ -541,12 +563,14 @@ const orderedTypes = (
                     child.localName === 'complexType'
             );
             if (!typeNode) {
-                throw new TypeError(
+                throw new XeneverOptionError(
                     `\`ordered\` names the element ${described}, whose type is not an anonymous complex type; name its type instead`
                 );
             }
         } else if (component.node.localName === 'simpleType') {
-            throw new TypeError(`\`ordered\` names ${described}, a simple type`);
+            throw new XeneverOptionError(
+                `\`ordered\` names ${described}, a simple type; name a complex type instead`
+            );
         }
         ordered.set(typeNode, described);
     }
@@ -565,7 +589,7 @@ const orderedTypes = (
  * entry
  * @rejects {XeneverInvalidSchemaError} when a file isn't a valid XSD
  * @rejects {XeneverUnsupportedError} when a file uses a construct outside the supported subset
- * @rejects {TypeError} when `ordered` names something other than a complex type with child elements
+ * @rejects {XeneverOptionError} when `ordered` names something other than a complex type with child elements
  */
 export const loadXsd = async (
     path: string,

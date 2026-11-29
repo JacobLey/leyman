@@ -28,6 +28,7 @@ import type { Wildcard } from './wildcards.js';
 import {
     reasonOf,
     XeneverInvalidSchemaError,
+    XeneverOptionError,
     XeneverSchemaError,
     XeneverUnsupportedError,
 } from '#internal/lib/errors.js';
@@ -807,7 +808,7 @@ export class SchemaBuilder {
      * @returns the schema set
      * @throws {XeneverInvalidSchemaError} when a file breaks the XML Schema rules
      * @throws {XeneverUnsupportedError} when a file uses a construct outside the supported subset
-     * @throws {TypeError} when the `ordered` option names a type without child elements
+     * @throws {XeneverOptionError} when the `ordered` option names a type without child elements
      */
     public build(docs: readonly SchemaDocument[]): XsdSchemaSet {
         const elements = this.#elements;
@@ -831,7 +832,7 @@ export class SchemaBuilder {
         this.#assignValueNamespaces();
         for (const [node, name] of this.#options.ordered) {
             if (!this.#complexTypes.get(node)!.content) {
-                throw new TypeError(
+                throw new XeneverOptionError(
                     `\`ordered\` names ${name}, whose type has no child elements to order`
                 );
             }
