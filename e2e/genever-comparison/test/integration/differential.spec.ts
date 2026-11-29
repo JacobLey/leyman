@@ -178,6 +178,28 @@ suite('differential', () => {
                     accepted: [{ '%': true, b: true }],
                     rejected: [{}],
                 },
+                // The first variant's closed struct took every object, dropping its other keys
+                {
+                    schema: { enum: [[{}], [{ B: 'b' }]] },
+                    accepted: [[{}], [{ B: 'b' }]],
+                    rejected: [[{ C: 1 }]],
+                },
+                // The struct typed cvv as a number, though without card it may be anything
+                {
+                    schema: {
+                        type: 'object',
+                        properties: { card: { type: 'string' } },
+                        dependentSchemas: { card: { properties: { cvv: { type: 'number' } } } },
+                    },
+                    accepted: [{ cvv: 'x' }, { card: 'c', cvv: 1 }],
+                    rejected: [{ card: 'c', cvv: 'x' }],
+                },
+                // TypeScript rejected an object sharing no property with a type of only optional ones, from a variable
+                {
+                    schema: { type: 'object', properties: { a: { type: 'string' } } },
+                    accepted: [{ b: 1 }],
+                    rejected: [{ a: 1 }],
+                },
             ];
             const report = await checkValueCases(cases);
             expect(report.findings).to.deep.equal([]);

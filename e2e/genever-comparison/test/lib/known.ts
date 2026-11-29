@@ -53,9 +53,11 @@ const prototypeMember = new RegExp(
  * - `prototype member`: TypeScript gives an object literal the members of `Object.prototype`, so `{}` isn't a
  *   `{ constructor?: string }`, the type of `{ "properties": { "constructor": { "type": "string" } } }`.
  * - `pattern index`: the TypeScript genever types `patternProperties` as an index signature of every key (`string`,
- *   unless the pattern is a literal prefix), as Juniper does, though a key the pattern doesn't match may hold any
- *   value: `{ "patternProperties": { "^[a-z]+$": { "type": "string" } } }` is `Record<string, string>`, and `{ "A": 1 }`
- *   isn't one. Told apart only by the schema having `patternProperties`, so it may hide another finding there.
+ *   unless the pattern is a literal prefix), as Juniper does, which a declared property's value must match too, though
+ *   the pattern may not apply to its key: `{ "properties": { "A": { "type": "number" } }, "patternProperties":
+ *   { "^[a-z]+$": { "type": "string" } }, "additionalProperties": false }` is `{ A?: number } & Record<string, string>`,
+ *   and `{ "A": 1 }` isn't one. Told apart only by the schema having `patternProperties`, so it may hide another
+ *   finding there.
  *
  * @param finding - what a value-level batch found
  * @returns the known discrepancy's name, or `null`
