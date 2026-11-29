@@ -24,7 +24,7 @@ A package in this repo is never installed from npm, even as a dev dependency, as
 "devDependencies": { "@leyman/expect": "workspace:^" }
 ```
 
-External packages use `catalog:` and packages in this repo `workspace:^`, and a peer is listed in `devDependencies` too, so it is installed for the package's own build and tests. A published package's peer never takes `catalog:`: write out the lowest range the package works with, since its users must install a version in it, and the catalog's rises with every bump. For a package in this repo, `workspace:^<version>` publishes `^<version>`, where `workspace:^` publishes the version current at release.
+External packages use `catalog:` and packages in this repo `workspace:^`, and a peer is listed in `devDependencies` too, so it is installed for the package's own build and tests. A published package's peer never takes `catalog:` or a bare `workspace:^`: write out the lowest range the package works with, since its users must install a version in it, and the catalog's rises with every bump. For a package in this repo, `workspace:^<version>` publishes `^<version>`, where `workspace:^` publishes the version current at release.
 
 <!-- fork-manifest:repo-only -->
 `check-workspace-dependencies` fails otherwise.
