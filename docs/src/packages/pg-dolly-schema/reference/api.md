@@ -68,4 +68,4 @@ try {
 }
 ```
 
-The `SnapshotSchemaOptions` type is exported too.
+`PopulateFilesCheckError` is exported too (populate-files' own class), so `instanceof` works without installing populate-files. So is the `SnapshotSchemaOptions` type.

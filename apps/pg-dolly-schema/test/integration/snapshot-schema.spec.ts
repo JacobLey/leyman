@@ -6,6 +6,7 @@ import {
     PgDollySchemaEmptyError,
     PgDollySchemaError,
     PgDollySchemaMigrateError,
+    PopulateFilesCheckError,
     snapshotSchema,
 } from 'pg-dolly-schema';
 import {
@@ -93,7 +94,7 @@ suite('snapshotSchema', () => {
             await snapshot({ check: false });
             await writeFile(schema, '-- edited by hand\n');
 
-            await expect(snapshot({ check: true })).to.be.rejectedWith(Error);
+            await expect(snapshot({ check: true })).to.be.rejectedWith(PopulateFilesCheckError);
             expect(await readFile(schema, 'utf8')).to.equal('-- edited by hand\n');
         }
     );

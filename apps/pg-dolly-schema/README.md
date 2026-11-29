@@ -148,6 +148,6 @@ What the CLI runs. Options as above: `migrate` (required), `file`, `cwd`, `check
 | `PopulateFilesCheckError`, from [`populate-files`](https://www.npmjs.com/package/populate-files#errors) | With `check`, the file is not up to date.                                                                                                                                                                                        |
 | From [`pg-dolly`](https://www.npmjs.com/package/pg-dolly#errors)                                        | `PgDollyMissingUrlError` without `url` or `DATABASE_URL`, `PgDollyPrefixError` for an invalid prefix, and `PgDollyDumpError` when `pg_dump` fails (e.g. a `--data` table that doesn't exist, or `pg_dump` is not on the `PATH`). |
 
-`PgDollySchemaMigrateError` and `PgDollySchemaEmptyError` extend `PgDollySchemaError`. The `SnapshotSchemaOptions` type is exported too.
+`PgDollySchemaMigrateError` and `PgDollySchemaEmptyError` extend `PgDollySchemaError`. `PopulateFilesCheckError` is exported too (populate-files' own class), so `instanceof` works without installing populate-files. So is the `SnapshotSchemaOptions` type.
 
 To dump a database's schema yourself, use [`dumpSchema()`](https://www.npmjs.com/package/pg-dolly#dumpschemaurl-options) from `pg-dolly`.
