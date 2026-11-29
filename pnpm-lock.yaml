@@ -298,6 +298,9 @@ catalogs:
     publint:
       specifier: ^0.3.25
       version: 0.3.25
+    punycode.js:
+      specifier: 2.3.1
+      version: 2.3.1
     quicktype-core:
       specifier: ^26.0.0
       version: 26.0.0
@@ -5373,12 +5376,18 @@ importers:
       eslint:
         specifier: 'catalog:'
         version: 10.14.0(supports-color@8.1.1)
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.3
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
       mocha-chain:
         specifier: workspace:^
         version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
+      punycode.js:
+        specifier: 'catalog:'
+        version: 2.3.1
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'

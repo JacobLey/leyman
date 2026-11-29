@@ -48,8 +48,10 @@
     "@typescript/native": "catalog:",
     "c8": "catalog:",
     "eslint": "catalog:",
+    "fast-check": "catalog:",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
+    "punycode.js": "catalog:",
     "typescript": "catalog:"
   }
 }
