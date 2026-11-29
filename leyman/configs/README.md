@@ -30,7 +30,7 @@ Expect the configs to be strict, and to change between releases (see [Versioning
 npm i -D @leyman/configs
 ```
 
-The configs are written for TypeScript 6 or newer (the `ES2025` libs), Biome 2.6, c8 12, `@swc/core` 1.16 and Vitest 5. Install the tools you use; none is a dependency.
+The configs are written for TypeScript 6.0 or newer (the `ES2025` libs), Biome 2.6, c8 12, `@swc/core` 1.16 and Vitest 5. Install the tools you use; none is a dependency. For TypeScript, install the `typescript` package: `npm i -D typescript` installs TypeScript 7, whose `tsc` builds with every config, and `typescript@6` works too.
 
 ## Usage
 
@@ -77,24 +77,28 @@ Biome resolves the package from the directory of `biome.json`, so the package mu
 
 ### c8
 
-`.c8rc.json` extends it:
+`.c8rc.json` extends it by its path:
 
 ```json
 {
-  "extends": "@leyman/configs/c8rc.json"
+  "extends": "./node_modules/@leyman/configs/c8rc.json"
 }
 ```
 
-Or pass it to c8 directly: `c8 -c node_modules/@leyman/configs/c8rc.json`.
+c8 reads `extends` as a path from the directory it runs in, not as a package name, so run it from the package's directory.
+
+Or pass it to c8 directly: `c8 -c node_modules/@leyman/configs/c8rc.json`. Either way, c8 exits with 1 when coverage is below 100%.
 
 ### SWC and Vitest
 
 Neither extends a config from a package, so pass the installed file:
 
 ```sh
-swc src -d dist --config-file node_modules/@leyman/configs/swcrc.jsonc
+swc src -d dist --strip-leading-paths --config-file node_modules/@leyman/configs/swcrc.jsonc
 vitest run --config node_modules/@leyman/configs/vitest.config.js --root .
 ```
+
+`--strip-leading-paths` writes `src/index.ts` to `dist/index.js`, beside the `dist/index.d.ts` that TypeScript writes with the `tsconfig.json` above; without it, SWC keeps the `src/` and writes `dist/src/index.js`.
 
 ## Files
 
