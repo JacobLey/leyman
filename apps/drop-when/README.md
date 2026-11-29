@@ -109,11 +109,12 @@ Resolves each marker against GitHub's REST API, and prints a Markdown report.
 $ drop-when report --min-age 7d
 # drop-when report
 
-4 markers, at 2026-11-18T04:37Z, with a minimum release age of 7d.
+5 markers, at 2026-11-18T04:37Z, with a minimum release age of 7d.
 
 ## Due
 
 - `src/client.ts:40` https://github.com/owner/lib/pull/812: released in `v2.3.0` on 2026-11-02T10:15Z
+- `src/strings.ts:12` https://github.com/owner/lib/pull/830: released in `v2.2.4` on 2026-11-03T08:00Z, whose release notes link it
 
 ## Decide by hand
 
@@ -132,7 +133,9 @@ Sections come in that order, followed by failed lookups, and are left out when e
 
 ## How a marker is resolved
 
-A pull request is fixed by its merge commit. An issue is fixed by the commit named on the last time it was closed, which GitHub records when a commit closes it (`Fixes #123` in a commit message). A GitHub Release counts when it is neither a draft nor a prerelease and, when the marker has `tagged`, its tag matches the pattern. The first release containing the fix is the oldest release that counts, published after the fix, whose tag the fix is an ancestor of. The marker is due once that release is `--min-age` old.
+A pull request is fixed by its merge commit. An issue is fixed by the commit named on the last time it was closed, which GitHub records when a commit closes it (`Fixes #123` in a commit message). A GitHub Release counts when it is neither a draft nor a prerelease and, when the marker has `tagged`, its tag matches the pattern. The first release containing the fix is the oldest release that counts, published after the fix, that contains it: its tag has the fix as an ancestor or, for a pull request, its release notes link the pull request (`https://github.com/<owner>/<repo>/pull/<number>`, or `/issues/<number>` as release-please writes it). The marker is due once that release is `--min-age` old.
+
+The release notes find a fix cherry-picked onto a release branch, which is another commit, so no tag there has the merged one as an ancestor. A marker on an issue never reads release notes, since notes that mention an issue don't say its fix shipped. The report says when a release was found through its notes.
 
 A marker without `tagged` is only followed when every release that counts is tagged `<version>` or `v<version>`. Releases are read newest first, as far as the first one that counts published before the fix, and any other tag among them leaves the marker to decide by hand.
 
@@ -157,6 +160,7 @@ Each URL is requested once per run, so markers that share an issue, or a reposit
 - Only GitHub, and only issues and pull requests. Other forges, and conditions on a package version, aren't supported.
 - Only GitHub Releases tell when a fix ships. A fix in a repository that only pushes tags is listed under Decide by hand, and the report doesn't fall back to tags or commit dates.
 - A repository that releases several packages (a monorepo) needs `tagged`, naming the package's tags. A package that tags its releases with no version after a fixed prefix can't be followed.
+- A fix cherry-picked onto a release branch is found only through release notes that link the pull request. A marker on an issue in such a repository stays Waiting until a release whose tag contains the fixing commit.
 - Cross-references are never followed. If an issue was closed by a pull request, only a marker on the pull request can be resolved.
 
 ## Compared to alternatives

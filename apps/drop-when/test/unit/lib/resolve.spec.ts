@@ -99,6 +99,7 @@ suite('resolveMarker', () => {
                 release: {
                     tag: 'v1.1.0',
                     publishedAt: Temporal.Instant.from('2026-11-05T00:00:00Z'),
+                    foundBy: 'ancestor',
                 },
             });
         });
@@ -120,6 +121,7 @@ suite('resolveMarker', () => {
                 release: {
                     tag: 'v1.1.0',
                     publishedAt: Temporal.Instant.from('2026-11-15T00:00:00Z'),
+                    foundBy: 'ancestor',
                 },
             });
         });
@@ -259,6 +261,137 @@ suite('resolveMarker', () => {
                 );
                 expect(outcome).to.deep.equal({ sha, status: 'noReleases', tagPrefix: 'v' });
                 expect(fake.requests.map(({ url }) => url)).to.include(page2);
+            });
+        });
+
+        suite('Release notes', () => {
+            const mergedFix = {
+                [`${repo}/pulls/7566`]: ok(
+                    pullResponse({
+                        number: 7566,
+                        state: 'closed',
+                        mergedAt: '2026-11-17T22:17:27Z',
+                        sha,
+                    })
+                ),
+            };
+
+            test('Finds a fix cherry-picked onto a release branch by its notes', async () => {
+                const fake = fakeGitHub({
+                    ...mergedFix,
+                    [`${repo}/releases?per_page=100`]: ok([
+                        releaseResponse({
+                            tag: 'v4.11.0',
+                            publishedAt: '2026-11-26T09:00:00Z',
+                            body: '## Features\n\n- Add a thing',
+                        }),
+                        // A sibling package's release from main, which contains the merge commit
+                        releaseResponse({
+                            tag: 'jest/v3.0.0',
+                            publishedAt: '2026-11-25T09:00:00Z',
+                        }),
+                        releaseResponse({
+                            tag: 'v4.10.3',
+                            publishedAt: '2026-11-18T12:23:00Z',
+                            body: '## Fixes\n\n- Faster unmapping ([PR#7566](https://github.com/owner/repo/pull/7566))',
+                        }),
+                        releaseResponse({ tag: 'v4.10.2', publishedAt: '2026-11-10T00:00:00Z' }),
+                    ]),
+                    [`${repo}/compare/jest%2Fv3.0.0...${sha}?per_page=1`]: ok(
+                        compareResponse('behind')
+                    ),
+                });
+
+                const { outcome } = await resolveMarker(
+                    new GitHub({ fetch: fake.fetch }),
+                    { path: 'a.ts', line: 1, condition: released('pull', 7566, 'v') },
+                    timing
+                );
+                expect(outcome).to.deep.equal({
+                    status: 'waiting',
+                    dueAt: Temporal.Instant.from('2026-11-25T12:23:00Z'),
+                    release: {
+                        tag: 'v4.10.3',
+                        publishedAt: Temporal.Instant.from('2026-11-18T12:23:00Z'),
+                        foundBy: 'notes',
+                    },
+                });
+                expect(fake.requests.map(({ url }) => url)).to.deep.equal([
+                    `${repo}/pulls/7566`,
+                    `${repo}/releases?per_page=100`,
+                ]);
+            });
+
+            test('Reads a link through /issues/, in any case', async () => {
+                expect(
+                    await resolve(released('pull', 7566), {
+                        ...mergedFix,
+                        [`${repo}/releases?per_page=100`]: ok([
+                            releaseResponse({
+                                tag: 'v4.10.3',
+                                publishedAt: '2026-11-18T12:23:00Z',
+                                body: '* faster unmapping (HTTPS://GitHub.com/Owner/Repo/issues/7566)',
+                            }),
+                        ]),
+                    })
+                ).to.have.nested.property('release.foundBy', 'notes');
+            });
+
+            test('Does not read a longer number as the pull request', async () => {
+                expect(
+                    await resolve(released('pull', 7566), {
+                        ...mergedFix,
+                        [`${repo}/releases?per_page=100`]: ok([
+                            releaseResponse({
+                                tag: 'v4.10.3',
+                                publishedAt: '2026-11-18T12:23:00Z',
+                                body: 'https://github.com/owner/repo/pull/75660',
+                            }),
+                        ]),
+                        [`${repo}/compare/v4.10.3...${sha}?per_page=1`]: ok(
+                            compareResponse('diverged')
+                        ),
+                    })
+                ).to.deep.equal({ status: 'unreleased', sha });
+            });
+
+            test('Does not read the link of another repository', async () => {
+                expect(
+                    await resolve(released('pull', 7566), {
+                        ...mergedFix,
+                        [`${repo}/releases?per_page=100`]: ok([
+                            releaseResponse({
+                                tag: 'v4.10.3',
+                                publishedAt: '2026-11-18T12:23:00Z',
+                                body: 'https://github.com/owner/repository/pull/7566',
+                            }),
+                        ]),
+                        [`${repo}/compare/v4.10.3...${sha}?per_page=1`]: ok(
+                            compareResponse('diverged')
+                        ),
+                    })
+                ).to.deep.equal({ status: 'unreleased', sha });
+            });
+
+            test('Ignores notes linking an issue, for an issue', async () => {
+                expect(
+                    await resolve(released('issues', 3), {
+                        [`${repo}/issues/3`]: ok(issueResponse({ number: 3, state: 'closed' })),
+                        [`${repo}/issues/3/timeline?per_page=100`]: ok([
+                            closedEvent({ createdAt: '2026-11-01T00:00:00Z', sha }),
+                        ]),
+                        [`${repo}/releases?per_page=100`]: ok([
+                            releaseResponse({
+                                tag: 'v1.1.0',
+                                publishedAt: '2026-11-02T00:00:00Z',
+                                body: 'Fixes https://github.com/owner/repo/issues/3',
+                            }),
+                        ]),
+                        [`${repo}/compare/v1.1.0...${sha}?per_page=1`]: ok(
+                            compareResponse('diverged')
+                        ),
+                    })
+                ).to.deep.equal({ status: 'unreleased', sha });
             });
         });
 

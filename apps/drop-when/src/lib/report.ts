@@ -81,8 +81,10 @@ const shortShaLength = 7;
 const formatInstant = (instant: Temporal.Instant): string =>
     instant.toString({ smallestUnit: 'minute' });
 
-const formatRelease = ({ tag, publishedAt }: Release): string =>
-    `released in \`${tag}\` on ${formatInstant(publishedAt)}`;
+const formatRelease = ({ tag, publishedAt, foundBy }: Release): string => {
+    const released = `released in \`${tag}\` on ${formatInstant(publishedAt)}`;
+    return foundBy === 'notes' ? `${released}, whose release notes link it` : released;
+};
 
 const shortSha = (sha: string): string => `\`${sha.slice(0, shortShaLength)}\``;
 

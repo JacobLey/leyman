@@ -133,14 +133,17 @@ export const releaseResponse = ({
     publishedAt,
     draft = false,
     prerelease = false,
+    body = null,
 }: {
     readonly tag: string;
     readonly publishedAt: string | null;
     readonly draft?: boolean;
     readonly prerelease?: boolean;
+    readonly body?: string | null;
 }): object => ({
     draft,
     prerelease,
+    body,
     url: `${api}/repos/owner/repo/releases/313223190`,
     html_url: `https://github.com/owner/repo/releases/tag/${tag}`,
     id: 313_223_190,

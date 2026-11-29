@@ -2,11 +2,18 @@ import type { GitHub } from './github.js';
 import type { Marker, ReleasedCondition } from './marker.js';
 
 /**
- * The first release whose tag contains the fix.
+ * The first release containing the fix.
  */
 export interface Release {
     readonly tag: string;
     readonly publishedAt: Temporal.Instant;
+    /**
+     * How the release was found to contain the fix:
+     *
+     * - `ancestor`: the fix is an ancestor of its tag.
+     * - `notes`: its release notes link the pull request, as when the fix was cherry-picked onto a release branch.
+     */
+    readonly foundBy: 'ancestor' | 'notes';
 }
 
 /**
@@ -75,6 +82,10 @@ interface ReleaseResponse {
     readonly draft: boolean;
     readonly prerelease: boolean;
     readonly published_at: string | null;
+    /**
+     * The release notes, as Markdown: https://docs.github.com/en/rest/releases/releases
+     */
+    readonly body: string | null;
 }
 
 interface CompareResponse {
@@ -87,6 +98,11 @@ interface Fix {
      * When it was merged or closed the issue. No release before then can contain it.
      */
     readonly at: Temporal.Instant;
+    /**
+     * Whether it is a pull request's merge commit, rather than the commit that closed an issue. Only a pull request
+     * can be found through release notes.
+     */
+    readonly isMerge: boolean;
 }
 
 type FixOutcome =
@@ -101,6 +117,21 @@ type FixOutcome =
 const repoPath = ({ owner, repo }: ReleasedCondition): string => `/repos/${owner}/${repo}`;
 
 const maxExamples = 3;
+
+/**
+ * Whether release notes link a pull request. release-please links pull requests through `/issues/`, which GitHub
+ * redirects to the pull request, so both paths count. GitHub's URLs are case-insensitive, and a longer number
+ * (`/pull/75660` for 7566) is another pull request.
+ *
+ * @param body - a release's notes
+ * @param condition - the pull request
+ * @returns whether the notes link it
+ */
+const hasPullLink = (body: string | null, { owner, repo, number }: ReleasedCondition): boolean => {
+    const repoUrl = RegExp.escape(`https://github.com/${owner}/${repo}/`);
+    const link = new RegExp(String.raw`${repoUrl}(?:pull|issues)/${number}(?!\d)`, 'iv');
+    return link.test(body ?? '');
+};
 
 /**
  * Whether a tag is the prefix then a version: the prefix, then a digit. `tagged v*` matches `v4.10.3`, not
@@ -126,7 +157,11 @@ const resolvePull = async (github: GitHub, condition: ReleasedCondition): Promis
     if (pull.merged_at !== null) {
         return {
             status: 'fixed',
-            fix: { sha: pull.merge_commit_sha!, at: Temporal.Instant.from(pull.merged_at) },
+            fix: {
+                sha: pull.merge_commit_sha!,
+                at: Temporal.Instant.from(pull.merged_at),
+                isMerge: true,
+            },
         };
     }
     return { status: pull.state === 'open' ? 'open' : 'closedUnmerged' };
@@ -161,14 +196,21 @@ const resolveIssue = async (github: GitHub, condition: ReleasedCondition): Promi
     }
     return {
         status: 'fixed',
-        fix: { sha: closed.commit_id, at: Temporal.Instant.from(closed.created_at!) },
+        fix: {
+            sha: closed.commit_id,
+            at: Temporal.Instant.from(closed.created_at!),
+            isMerge: false,
+        },
     };
 };
 
 /**
  * Finds the first release containing the fix: of the releases that count published after it, oldest first, the first
- * whose tag the fix is an ancestor of. A release counts when it is neither a draft nor a prerelease and, when the
- * marker names a tag prefix, its tag matches it.
+ * whose notes link the pull request or whose tag the fix is an ancestor of. A release counts when it is neither a
+ * draft nor a prerelease and, when the marker names a tag prefix, its tag matches it.
+ *
+ * A fix cherry-picked onto a release branch is a different commit, so no tag there has the fix as an ancestor, and
+ * only the notes tell. Only a pull request's link counts: notes that mention an issue don't say its fix shipped.
  *
  * A marker without a prefix can only be followed in a repository whose releases are all plain, since otherwise the
  * first release containing the fix may be a sibling package's, released from the same branch.
@@ -226,6 +268,7 @@ const findRelease = async (
         .map(release => ({
             tag: release.tag_name,
             publishedAt: Temporal.Instant.from(release.published_at!),
+            body: release.body,
         }))
         .filter(({ publishedAt }) => Temporal.Instant.compare(publishedAt, fix.at) >= 0)
         .toSorted(
@@ -234,14 +277,17 @@ const findRelease = async (
                 Number(a.tag > b.tag) - Number(a.tag < b.tag)
         );
 
-    for (const candidate of candidates) {
-        // Oldest first, stopping at the first that contains the fix
+    for (const { tag, publishedAt, body } of candidates) {
+        // Oldest first, stopping at the first that contains the fix. The notes are read first, as they cost no request
+        if (fix.isMerge && hasPullLink(body, condition)) {
+            return { tag, publishedAt, foundBy: 'notes' };
+        }
         const { status } = await github.get<CompareResponse>(
-            `${repoPath(condition)}/compare/${encodeURIComponent(candidate.tag)}...${fix.sha}?per_page=1`
+            `${repoPath(condition)}/compare/${encodeURIComponent(tag)}...${fix.sha}?per_page=1`
         );
         // The fix is behind the tag (or is the tag's commit), so the tag contains it
         if (status === 'behind' || status === 'identical') {
-            return candidate;
+            return { tag, publishedAt, foundBy: 'ancestor' };
         }
     }
     return { status: 'unreleased', sha: fix.sha };

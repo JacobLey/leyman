@@ -9,7 +9,12 @@ import { api, fakeGitHub, ok, pullResponse } from '#test/helpers/github.js';
 const token = ['@drop', 'when'].join('-');
 const now = Temporal.Instant.from('2026-11-18T12:00:00Z');
 const sha = 'e8d2bdc501b3ba6f03922db5e595770d4763d9da';
-const release = { tag: 'v1.1.0', publishedAt: Temporal.Instant.from('2026-11-05T09:30:00Z') };
+const release = {
+    tag: 'v1.1.0',
+    publishedAt: Temporal.Instant.from('2026-11-05T09:30:00Z'),
+    foundBy: 'ancestor',
+} as const;
+const notesRelease = { ...release, foundBy: 'notes' } as const;
 
 const url = (number: number): Condition => ({
     kind: 'released',
@@ -36,7 +41,7 @@ suite('renderReport', () => {
             entry(4, url(4), {
                 status: 'waiting',
                 dueAt: Temporal.Instant.from('2026-11-22T00:00:00Z'),
-                release,
+                release: notesRelease,
             }),
             entry(
                 5,
@@ -58,18 +63,20 @@ suite('renderReport', () => {
                 examples: ['@a/b@1.0.0', 'jest/v3.0.0'],
             }),
             entry(13, url(13), { sha, status: 'noReleases', tagPrefix: 'jest/v' }),
+            entry(14, url(14), { status: 'due', release: notesRelease }),
         ];
 
         expect(renderReport(resolved, { now, minAge: '7d' })).to.equal(
             [
                 '# drop-when report',
                 '',
-                '13 markers, at 2026-11-18T12:00Z, with a minimum release age of 7d.',
+                '14 markers, at 2026-11-18T12:00Z, with a minimum release age of 7d.',
                 '',
                 '## Due',
                 '',
                 '- `a.ts:10` https://github.com/o/r/pull/10: released in `v1.1.0` on 2026-11-05T09:30Z',
                 '- `a.ts:11` 2026-11-01',
+                '- `a.ts:14` https://github.com/o/r/pull/14: released in `v1.1.0` on 2026-11-05T09:30Z, whose release notes link it',
                 '',
                 '## Decide by hand',
                 '',
@@ -83,7 +90,7 @@ suite('renderReport', () => {
                 '## Waiting',
                 '',
                 '- `a.ts:3` https://github.com/o/r/pull/3: fixed by `e8d2bdc`, in no release yet',
-                '- `a.ts:4` https://github.com/o/r/pull/4: released in `v1.1.0` on 2026-11-05T09:30Z, due on 2026-11-22T00:00Z',
+                '- `a.ts:4` https://github.com/o/r/pull/4: released in `v1.1.0` on 2026-11-05T09:30Z, whose release notes link it, due on 2026-11-22T00:00Z',
                 '- `a.ts:5` 2026-12-01: due on 2026-12-01T00:00Z',
                 '',
                 '## Open',
