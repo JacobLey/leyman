@@ -3,7 +3,15 @@ import type { EmptyObject, PatternProperties, SchemaType } from 'juniper';
 import type { Flatten } from '#test/types.js';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
-import { enumSchema, numberSchema, objectSchema, stringSchema } from 'juniper';
+import {
+    customSchema,
+    enumSchema,
+    mergeSchema,
+    nullSchema,
+    numberSchema,
+    objectSchema,
+    stringSchema,
+} from 'juniper';
 import { suite, test } from 'mocha-chain';
 import { compile } from '#test/ajv.js';
 
@@ -1105,6 +1113,74 @@ suite('ObjectSchema', () => {
             // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Only its type is asserted
             const neverSchema2 = stringSchema().nullable().oneOf([]);
             expectTypeOf<SchemaType<typeof neverSchema2>>().toEqualTypeOf<never>();
+        });
+
+        suite('Untyped parts that accept null keep the schema nullable', () => {
+            const foo = objectSchema({ properties: { foo: stringSchema() }, required: ['foo'] });
+
+            test('anyOf with nullSchema()', () => {
+                const schema = objectSchema().nullable().anyOf([foo, nullSchema()]);
+                expectTypeOf<SchemaType<typeof schema>>().toEqualTypeOf<{ foo: string } | null>();
+
+                const json = schema.toJSON();
+                expect(json).to.deep.equal({
+                    type: ['object', 'null'],
+                    anyOf: [
+                        {
+                            type: 'object',
+                            properties: { foo: { type: 'string' } },
+                            required: ['foo'],
+                        },
+                        { type: 'null' },
+                    ],
+                });
+                const validator = compile(json);
+                expect(validator(null)).to.equal(true);
+                expect(validator({ foo: 'abc' })).to.equal(true);
+                expect(validator({})).to.equal(false);
+            });
+
+            test('oneOf with nullSchema()', () => {
+                const json = objectSchema().nullable().oneOf([foo, nullSchema()]).toJSON();
+                expect(json.type).to.deep.equal(['object', 'null']);
+                const validator = compile(json);
+                expect(validator(null)).to.equal(true);
+                expect(validator({ foo: 'abc' })).to.equal(true);
+            });
+
+            test('allOf with a merge, enum or custom schema', () => {
+                for (const part of [
+                    mergeSchema().oneOf([objectSchema(), nullSchema()]),
+                    enumSchema({ enum: [null, { foo: 'abc' }] }),
+                    customSchema<Record<string, unknown> | null>({ minProperties: 1 }),
+                ]) {
+                    const json = objectSchema().nullable().allOf(part).toJSON();
+                    expect(json.type).to.deep.equal(['object', 'null']);
+                    expect(compile(json)(null)).to.equal(true);
+                }
+            });
+
+            test('Inverting an unknown schema keeps null', () => {
+                const json = objectSchema()
+                    .nullable()
+                    .allOf(
+                        mergeSchema()
+                            .not(customSchema({ const: 'abc' }))
+                            .cast<Record<string, unknown> | null>()
+                    )
+                    .toJSON();
+                expect(json.type).to.deep.equal(['object', 'null']);
+                expect(compile(json)(null)).to.equal(true);
+            });
+
+            test('Parts that reject null still drop it', () => {
+                const json = objectSchema()
+                    .nullable()
+                    .allOf(mergeSchema().anyOf([objectSchema({ minProperties: 1 })]))
+                    .toJSON();
+                expect(json.type).to.equal('object');
+                expect(compile(json)(null)).to.equal(false);
+            });
         });
     });
 

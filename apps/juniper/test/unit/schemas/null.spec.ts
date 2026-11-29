@@ -1,4 +1,4 @@
-import type { SchemaType } from 'juniper';
+import type { NullSchema, SchemaType } from 'juniper';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { nullSchema } from 'juniper';
@@ -29,6 +29,14 @@ suite('NullSchema', () => {
             });
             const validator = compile<SchemaType<typeof schema>>(schema);
             expect(validator(null)).to.equal(true);
+        });
+
+        test('nullable(), reachable without types, does not repeat null', () => {
+            const schema = (nullSchema() as unknown as { nullable: () => NullSchema }).nullable();
+
+            expect(schema.toJSON()).to.deep.equal({ type: 'null' });
+            expect(schema.toJSON({ openApi30: true })).to.deep.equal({ enum: [null] });
+            expect(compile(schema.toJSON())(null)).to.equal(true);
         });
     });
 

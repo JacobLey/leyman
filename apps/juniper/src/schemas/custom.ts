@@ -153,6 +153,15 @@ export class CustomSchema<T> extends AbstractSchema<SchemaGenerics<T>> {
     }
 
     /**
+     * Juniper doesn't interpret the given schema, so it can't tell.
+     *
+     * @override
+     */
+    protected override acceptsNull(): null {
+        return null;
+    }
+
+    /**
      * @override
      */
     protected override toSchema(): JsonSchema<SchemaType<this>> {

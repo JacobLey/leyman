@@ -795,6 +795,19 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
     }
 
     /**
+     * Whether the schema accepts `null` by itself, before its compositions (`allOf`, `not`, ...) apply:
+     * `true` or `false` when known, `null` when Juniper can't tell (a custom schema).
+     * A typed schema (e.g. `stringSchema()`) only accepts `null` once made `nullable()`.
+     *
+     * Child classes SHOULD override when they accept `null` without `nullable()`.
+     *
+     * @returns whether `null` is accepted, or `null` when unknown
+     */
+    protected acceptsNull(): boolean | null {
+        return this.#nullable;
+    }
+
+    /**
      * Instance method to call static method (using constructor for inheritance).
      *
      * @param this - this instance
@@ -889,11 +902,13 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
 
         const isNullable = this.#getNullable(params);
         const schemaType = this.#getSchemaType(params);
+        // `null` itself is already nullable, so `null` is not repeated in its `type`
+        const isNullAdded = isNullable && schemaType !== 'null';
 
         if (schemaType) {
             if (params.composition && !this.#ref) {
                 if (params.composition.type !== schemaType) {
-                    if (isNullable) {
+                    if (isNullAdded) {
                         if (params.openApi30) {
                             base.type = schemaType;
                             base.nullable = true;
@@ -906,7 +921,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
                 } else if (!isNullable && params.composition.nullable) {
                     base.type = schemaType;
                 }
-            } else if (isNullable) {
+            } else if (isNullAdded) {
                 if (params.openApi30) {
                     base.type = schemaType;
                     base.nullable = true;
@@ -1314,33 +1329,54 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * If a schema is declared nullable, but conditions require non-null,
      * do not flag it as nullable (easier to read + optimization).
      *
+     * A composition counts its parts that accept `null` (e.g. `nullSchema()` in an `anyOf`), whether or not they are
+     * typed. Keeping `null` in a schema's `type` never accepts more than its compositions allow, so when a part is
+     * unknown (see {@link acceptsNull}) the schema keeps `null`. `not` and `if` invert or branch on their schema, so
+     * those are asked the opposite question: whether they surely accept `null`.
+     *
      * @param params - serialization params
+     * @param [isPossible] - whether the schema may accept `null` (the default), or (`false`) surely does
      * @returns nullable
      */
-    #getNullable(params: SerializationParams): boolean {
+    #getNullable(params: SerializationParams, isPossible = true): boolean {
         if (typeof params.composition?.type === 'string' && !params.composition.nullable) {
             const refSchema = this.#ref?.schema ?? null;
             return (
                 refSchema !== null &&
-                refSchema.#getNullable({
-                    openApi30: params.openApi30,
-                })
+                refSchema.#getNullable(
+                    {
+                        openApi30: params.openApi30,
+                    },
+                    isPossible
+                )
             );
         }
+        const isPartNullable = (schema: AbstractSchema<SchemaGenerics<unknown>>): boolean =>
+            schema.#getNullable(params, isPossible);
         return (
-            this.#nullable &&
-            this.#conditionals.every(predicate =>
-                predicate.if.#getNullable(params)
-                    ? !predicate.then || predicate.then.#getNullable(params)
-                    : !predicate.else || predicate.else.#getNullable(params)
-            ) &&
+            (this.acceptsNull() ?? isPossible) &&
+            this.#conditionals.every(predicate => {
+                const isThenNullable = !predicate.then || isPartNullable(predicate.then);
+                const isElseNullable = !predicate.else || isPartNullable(predicate.else);
+                const isIfPossiblyNullable = predicate.if.#getNullable(params, true);
+                if (isIfPossiblyNullable === predicate.if.#getNullable(params, false)) {
+                    return isIfPossiblyNullable ? isThenNullable : isElseNullable;
+                }
+                // Unknown which branch `null` takes
+                return isPossible
+                    ? isThenNullable || isElseNullable
+                    : isThenNullable && isElseNullable;
+            }) &&
             // `not` of a nullable schema, or of `null` itself, rejects null
-            this.#nots.every(not => !not.#getNullable(params) && not.schemaType !== 'null') &&
-            this.#allOf.every(allOf => allOf.#getNullable(params)) &&
-            this.#anyOf.every(anyOf => anyOf.some(any => any.#getNullable(params))) &&
-            this.#oneOf.every(
-                ({ schemas }) => schemas.filter(one => one.#getNullable(params)).length === 1
-            )
+            this.#nots.every(not => !not.#getNullable(params, !isPossible)) &&
+            this.#allOf.every(allOf => isPartNullable(allOf)) &&
+            this.#anyOf.every(anyOf => anyOf.some(any => isPartNullable(any))) &&
+            this.#oneOf.every(({ schemas }) => {
+                // `null` must match exactly one schema
+                const surely = schemas.filter(one => one.#getNullable(params, false)).length;
+                const maybe = schemas.filter(one => one.#getNullable(params, true)).length;
+                return isPossible ? surely <= 1 && maybe >= 1 : surely === 1 && maybe === 1;
+            })
         );
     }
 

@@ -57,6 +57,13 @@ export class NullSchema extends AbstractSchema<SchemaGenerics<null>> {
     /**
      * @override
      */
+    protected override acceptsNull(): boolean {
+        return true;
+    }
+
+    /**
+     * @override
+     */
     protected override toSchema(params: SerializationParams): JsonSchema<SchemaType<this>> {
         const base = super.toSchema(params);
 

@@ -79,4 +79,13 @@ export class MergeSchema<T> extends AbstractSchema<SchemaGenerics<T>> {
     ): MergeSchema<unknown> {
         return new MergeSchema(options);
     }
+
+    /**
+     * Accepts anything, `null` included, until compositions are added.
+     *
+     * @override
+     */
+    protected override acceptsNull(): boolean {
+        return true;
+    }
 }

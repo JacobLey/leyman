@@ -118,6 +118,13 @@ export class EnumSchema<T = never> extends AbstractSchema<EnumGenerics<T>> {
     /**
      * @override
      */
+    protected override acceptsNull(): boolean {
+        return this.#enum.includes(null as T);
+    }
+
+    /**
+     * @override
+     */
     protected override toSchema(params: SerializationParams): JsonSchema<SchemaType<this>> {
         const base = super.toSchema(params);
 
