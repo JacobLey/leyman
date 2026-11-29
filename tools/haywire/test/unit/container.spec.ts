@@ -848,6 +848,86 @@ suite('container', () => {
                             'Binding has dependency on synchronous supplier that must be async: [output id: haywire-id(named: list, list), dependency supplier id: haywire-id(named: list, list, supplier(sync)), needed by: A, async: haywire-id(named: list, list)]',
                     });
             });
+
+            suite('Lists exactly the unsafe suppliers', () => {
+                const asyncId = identifier<number>().named('async');
+                const propagatingId = asyncId.supplier({ sync: true, propagateScope: true });
+                const continuedId = identifier<number>().named('continued');
+                const isolatedId = identifier<number>().named('isolated');
+                const newRequestId = identifier<number>().named('new-request');
+
+                test('Not a propagating supplier that continues the request', () => {
+                    const container = createContainer(
+                        createModule(
+                            bind(isolatedId)
+                                .withDependencies([propagatingId])
+                                .withProvider(supplier => supplier())
+                                .scoped(isolatedRequestScope)
+                        )
+                            .addBinding(
+                                bind(continuedId)
+                                    .withDependencies([propagatingId])
+                                    .withProvider(supplier => supplier())
+                            )
+                            .addBinding(
+                                bind(asyncId)
+                                    .withAsyncFactory(async () => 1)
+                                    .scoped(eagerRequestScope)
+                            )
+                    );
+
+                    // Only the isolated binding starts a request where `asyncId` isn't created yet
+                    expect(() => {
+                        container.check();
+                    })
+                        .to.throw(HaywireSyncSupplierError)
+                        .with.property('unsafeSupplierBindings')
+                        .that.deep.equals([
+                            {
+                                bindingOutputId: asyncId,
+                                supplierId: propagatingId,
+                                dependentOutputId: isolatedId,
+                                asyncChain: [asyncId],
+                            },
+                        ]);
+                });
+
+                test('Every supplier of an unsafe binding, whatever its kind', () => {
+                    const container = createContainer(
+                        createModule(
+                            bind(newRequestId)
+                                .withDependencies([asyncId.supplier()])
+                                .withProvider(supplier => supplier())
+                        )
+                            .addBinding(
+                                bind(continuedId)
+                                    .withDependencies([propagatingId])
+                                    .withProvider(supplier => supplier())
+                            )
+                            .addBinding(bind(asyncId).withAsyncFactory(async () => 1))
+                    );
+
+                    expect(() => {
+                        container.check();
+                    })
+                        .to.throw(HaywireSyncSupplierError)
+                        .with.property('unsafeSupplierBindings')
+                        .that.deep.equals([
+                            {
+                                bindingOutputId: asyncId,
+                                supplierId: propagatingId,
+                                dependentOutputId: continuedId,
+                                asyncChain: [asyncId],
+                            },
+                            {
+                                bindingOutputId: asyncId,
+                                supplierId: asyncId.supplier(),
+                                dependentOutputId: newRequestId,
+                                asyncChain: [asyncId],
+                            },
+                        ]);
+                });
+            });
         });
 
         suite('Response validation', () => {

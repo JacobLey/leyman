@@ -1508,82 +1508,49 @@ export class Container<Outputs extends [Extendable]> {
             return null;
         };
 
-        const syncSuppliers = [...this.#bindings]
-            .flatMap(binding => binding.dependencyIds.map(id => [binding, id] as const))
-            .filter(([, dependencyId]) => {
-                const { supplier } = dependencyId.annotations;
-                return typeof supplier === 'object' && supplier.sync;
-            });
+        // Only a supplier that propagates the request scope of its binding (one not isolated in a request of its own)
+        // continues the parent request, whose eager request bindings are already created. Every other supplier is the
+        // "entrypoint" of a new request, so can only rely on eager singletons.
+        const continuedRequest = {
+            eagerScopes: new Set<Scopes>([eagerRequestScope, eagerSingletonScope]),
+            asyncChains: new Map<GenericBinding, GenericOutputHaywireId[] | null>(),
+        };
+        const newRequest = {
+            eagerScopes: new Set<Scopes>([eagerSingletonScope]),
+            asyncChains: new Map<GenericBinding, GenericOutputHaywireId[] | null>(),
+        };
 
-        const safeBindings = new Set<GenericBinding>();
-        const unsafeBindings = new Set<GenericBinding>();
         const unsafeSupplierBindings: HaywireSyncSupplierError['unsafeSupplierBindings'] = [];
-        const addUnsafePair = (
-            dependencyBinding: GenericBinding,
-            shouldPropagateScope: boolean,
-            asyncChain: GenericOutputHaywireId[]
-        ): void => {
-            const dependencyBaseId = dependencyBinding.outputId.baseId();
-            for (const binding of this.#bindings) {
-                for (const depId of binding.dependencyIds) {
-                    if (depId.baseId() !== dependencyBaseId) {
-                        continue;
+        for (const dependentBinding of this.#bindings) {
+            for (const supplierId of dependentBinding.dependencyIds) {
+                const { supplier } = supplierId.annotations;
+                if (typeof supplier !== 'object' || !supplier.sync) {
+                    continue;
+                }
+                const request =
+                    supplier.propagateScope && dependentBinding.scope !== isolatedRequestScope
+                        ? continuedRequest
+                        : newRequest;
+                // A list supplier requests every element
+                for (const suppliedBinding of [this.#requestOf(supplierId)].flat()) {
+                    let asyncChain = request.asyncChains.get(suppliedBinding);
+                    if (asyncChain === undefined) {
+                        asyncChain = findAsyncChain(
+                            suppliedBinding,
+                            new Set(),
+                            new Set(),
+                            request.eagerScopes
+                        );
+                        request.asyncChains.set(suppliedBinding, asyncChain);
                     }
-
-                    const { supplier } = depId.annotations;
-                    if (
-                        typeof supplier === 'object' &&
-                        supplier.sync &&
-                        supplier.propagateScope === shouldPropagateScope
-                    ) {
+                    if (asyncChain) {
                         unsafeSupplierBindings.push({
-                            bindingOutputId: dependencyBinding.outputId,
-                            supplierId: depId,
-                            dependentOutputId: binding.outputId,
+                            bindingOutputId: suppliedBinding.outputId,
+                            dependentOutputId: dependentBinding.outputId,
+                            supplierId,
                             asyncChain,
                         });
                     }
-                }
-            }
-        };
-
-        for (const [propagateScope, isIsolatedRequestScope, eagerScopes] of [
-            // Suppliers that are the "entrypoint" for a request cannot rely on eager requests
-            // to pre-cache async dependencies.
-            [false, false, new Set([eagerSingletonScope] as const)],
-            [false, true, new Set([eagerSingletonScope] as const)],
-            // Suppliers that are _not_ the "entrypoint", but are not inheriting the original request scope cannot rely
-            // on eager requests to pre-cache async dependencies.
-            [true, true, new Set([eagerSingletonScope] as const)],
-            // Suppliers that are the propagating scope from a parent request _can_ rely on eager requests
-            // to pre-cache async dependencies.
-            [true, false, new Set([eagerRequestScope, eagerSingletonScope] as const)],
-        ] as const) {
-            const syncBindings = new Set(
-                syncSuppliers
-                    .filter(
-                        ([, id]) =>
-                            (
-                                id.annotations.supplier as {
-                                    propagateScope: boolean;
-                                }
-                            ).propagateScope === propagateScope
-                    )
-                    .filter(
-                        ([binding]) =>
-                            (binding.scope === isolatedRequestScope) === isIsolatedRequestScope
-                    )
-                    .flatMap(([, id]) => this.#requestOf(id))
-                    .filter(binding => !safeBindings.has(binding) && !unsafeBindings.has(binding))
-            );
-
-            for (const syncBinding of syncBindings) {
-                const asyncChain = findAsyncChain(syncBinding, new Set(), new Set(), eagerScopes);
-                if (asyncChain) {
-                    unsafeBindings.add(syncBinding);
-                    addUnsafePair(syncBinding, propagateScope, asyncChain);
-                } else {
-                    safeBindings.add(syncBinding);
                 }
             }
         }
