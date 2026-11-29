@@ -6,8 +6,11 @@ import * as fc from 'fast-check';
 import { defaultImport } from 'default-import';
 import {
     arraySchema,
+    components,
+    defineRecursive,
     enumSchema,
     mergeSchema,
+    nullSchema,
     numberSchema,
     objectSchema,
     stringSchema,
@@ -24,11 +27,25 @@ const pattern = '^x' as PatternProperties<`x${string}`>;
 
 const options = { numRuns: 100, seed: 42 };
 
+const point = objectSchema({
+    properties: { x: numberSchema(), y: numberSchema() },
+    required: ['x', 'y'],
+}).define('Point');
+
 const shared: Readonly<Record<string, Schema<unknown>>> = {
     string: stringSchema().minLength(1).maxLength(9).pattern('^a').format('uuid').nullable(),
     number: numberSchema().minimum(1).exclusiveMaximum(9).multipleOf(2),
     'exclusive minimum': numberSchema().exclusiveMinimum(0),
     enum: enumSchema({ enum: ['a', 1, null] }),
+    null: nullSchema(),
+    'enum or null': mergeSchema().anyOf([enumSchema({ enum: ['a', 'b'] }), nullSchema()]),
+    'nullable definition': objectSchema({
+        properties: { home: point.nullable().description('Home') },
+        required: ['home'],
+    }),
+    'nullable recursive definition': defineRecursive<object>('Node', self =>
+        objectSchema({ properties: { parent: self.nullable() }, required: ['parent'] })
+    ),
     object: objectSchema({
         properties: { a: stringSchema(), b: numberSchema().nullable() },
         required: ['a'],
@@ -88,9 +105,11 @@ suite('Targets accept every value the 2020-12 schema does', () => {
         };
         for (const [name, schema] of Object.entries(openApi30)) {
             test(name, () => {
-                const validate = addFormats(new Draft04({ logger: false, strict: false })).compile(
-                    schema.toJSON({ openApi30: true })
-                );
+                // `nullable` is read as OpenAPI 3.0.3 does: Ajv refuses it without a `type` beside it
+                const validate = addFormats(new Draft04({ logger: false, strict: false })).compile({
+                    ...schema.toJSON({ openApi30: true }),
+                    components: { schemas: components([schema], { openApi30: true }) },
+                });
                 acceptsAllValues(schema, value => validate(value));
             });
         }

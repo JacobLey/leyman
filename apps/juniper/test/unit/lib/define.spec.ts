@@ -171,11 +171,28 @@ suite('define', () => {
             expect(schema.toJSON({ openApi30: true })).to.deep.equal({
                 type: 'object',
                 properties: {
-                    home: { nullable: true, allOf: [{ $ref: '#/components/schemas/Address' }] },
+                    home: {
+                        anyOf: [{ $ref: '#/components/schemas/Address' }, { enum: [null] }],
+                    },
                 },
             });
 
             const validate = compile(schema.toJSON());
+            expect(validate({ home: null })).to.equal(true);
+            expect(validate({ home: { city: 'Paris' } })).to.equal(true);
+            expect(validate({ home: {} })).to.equal(false);
+        });
+
+        test('Nullable reference in OpenAPI 3.0 allows null where nullable has a type', () => {
+            const schema = objectSchema({ properties: { home: address.nullable() } });
+            // Not strict, for `components`. Ajv reads `nullable` as OpenAPI 3.0.3 does, and refuses it without `type`.
+            const validate = compile(
+                {
+                    ...schema.toJSON({ openApi30: true }),
+                    components: { schemas: components([schema], { openApi30: true }) },
+                },
+                { strict: false }
+            );
             expect(validate({ home: null })).to.equal(true);
             expect(validate({ home: { city: 'Paris' } })).to.equal(true);
             expect(validate({ home: {} })).to.equal(false);
@@ -387,8 +404,7 @@ suite('define', () => {
                     trees: {
                         type: 'array',
                         items: {
-                            nullable: true,
-                            allOf: [{ $ref: '#/components/schemas/TreeNode' }],
+                            anyOf: [{ $ref: '#/components/schemas/TreeNode' }, { enum: [null] }],
                         },
                     },
                 },
@@ -397,8 +413,7 @@ suite('define', () => {
                 'TreeNode.properties.parent',
                 {
                     description: 'Parent',
-                    nullable: true,
-                    allOf: [{ $ref: '#/components/schemas/TreeNode' }],
+                    anyOf: [{ $ref: '#/components/schemas/TreeNode' }, { enum: [null] }],
                 }
             );
             expect(() =>

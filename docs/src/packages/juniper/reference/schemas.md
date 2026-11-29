@@ -221,6 +221,8 @@ Exposes all [generic schema methods](#generic-schema-methods). Does not expose `
 
 Represents `type: 'null'`. TypeScript type: `null`.
 
+OpenAPI 3.0 has no `null` type, so there it is `{ enum: [null] }`, as a schema with no `type` allows `null`. A nullable reference becomes `anyOf` the reference and that schema, since `nullable` only adds `null` to a `type` in the same schema.
+
 Exposes all [generic schema methods](#generic-schema-methods).
 
 ## `NeverSchema`

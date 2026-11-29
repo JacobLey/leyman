@@ -53,10 +53,14 @@
               "$ref": "#/components/schemas/Address"
             },
             "work": {
-              "nullable": true,
-              "allOf": [
+              "anyOf": [
                 {
                   "$ref": "#/components/schemas/Address"
+                },
+                {
+                  "enum": [
+                    null
+                  ]
                 }
               ]
             },

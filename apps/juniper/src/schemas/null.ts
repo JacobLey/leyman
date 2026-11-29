@@ -1,5 +1,6 @@
 import type { SchemaGenerics, SchemaParams, SerializationParams } from '#internal/lib/schema.js';
 import type { JsonSchema, SchemaType } from '#internal/lib/types.js';
+import { openApi30Null } from '#internal/lib/constants.js';
 import { AbstractSchema } from '#internal/lib/schema.js';
 
 /**
@@ -61,7 +62,7 @@ export class NullSchema extends AbstractSchema<SchemaGenerics<null>> {
 
         if (params.openApi30) {
             delete base.type;
-            base.enum = [null];
+            Object.assign(base, openApi30Null());
         }
 
         return base;

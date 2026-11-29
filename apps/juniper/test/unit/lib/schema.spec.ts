@@ -1310,6 +1310,19 @@ suite('schema', () => {
             });
         });
 
+        test('Only made nullable, null is a branch beside the reference', () => {
+            const schema = numberSchema().ref('/path/to/ref').nullable().description('Count');
+
+            expect(schema.toJSON()).to.deep.equal({
+                description: 'Count',
+                anyOf: [{ $ref: '/path/to/ref' }, { type: 'null' }],
+            });
+            expect(schema.toJSON({ openApi30: true })).to.deep.equal({
+                description: 'Count',
+                anyOf: [{ $ref: '/path/to/ref' }, { enum: [null] }],
+            });
+        });
+
         suite('Handles inconsistencies', () => {
             test('Applies default values', () => {
                 const schema = numberSchema()
@@ -1442,8 +1455,7 @@ suite('schema', () => {
                     type: ['number', 'null'],
                     allOf: [
                         {
-                            $ref: '/path/to/allOf',
-                            type: ['number', 'null'],
+                            anyOf: [{ $ref: '/path/to/allOf' }, { type: 'null' }],
                         },
                     ],
                 });
@@ -1453,8 +1465,7 @@ suite('schema', () => {
                     nullable: true,
                     allOf: [
                         {
-                            $ref: '/path/to/allOf',
-                            nullable: true,
+                            anyOf: [{ $ref: '/path/to/allOf' }, { enum: [null] }],
                         },
                     ],
                 });
@@ -1539,8 +1550,7 @@ suite('schema', () => {
                     type: ['integer', 'null'],
                     allOf: [
                         {
-                            $ref: '/path/to/allOf',
-                            type: ['integer', 'null'],
+                            anyOf: [{ $ref: '/path/to/allOf' }, { type: 'null' }],
                         },
                     ],
                 });
@@ -1550,8 +1560,7 @@ suite('schema', () => {
                     nullable: true,
                     allOf: [
                         {
-                            $ref: '/path/to/allOf',
-                            nullable: true,
+                            anyOf: [{ $ref: '/path/to/allOf' }, { enum: [null] }],
                         },
                     ],
                 });

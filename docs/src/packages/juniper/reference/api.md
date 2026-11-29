@@ -114,7 +114,7 @@ const resourceSchema = objectSchema({
     required: ['id'],
 });
 
-const nullableResourceSchema = resourceSchema.ref('#/components/schemas/id').nullable();
+const nullableResourceSchema = resourceSchema.ref('#/components/schemas/resource').nullable();
 
 console.log({
     components: {
@@ -142,8 +142,10 @@ console.log({
  *          required: ['id'],
  *       },
  *       nullableResource: {
- *          $ref: '#/components/schemas/resource',
- *          nullable: true
+ *          anyOf: [
+ *            { $ref: '#/components/schemas/resource' },
+ *            { enum: [null] }
+ *          ]
  *       },
  *     }
  *   }
@@ -151,23 +153,7 @@ console.log({
  */
 ```
 
-Note: the `nullableResource` above merges `$ref` with additional properties (allowed in Draft 2020-12 and generally supported by resolvers, but not strictly compliant with OpenAPI). For full compliance, merge with a `NullSchema` explicitly:
-
-```ts
-import { objectSchema, stringSchema } from 'juniper';
-
-const resourceSchema = objectSchema({
-    properties: { id: stringSchema() },
-    required: ['id'],
-});
-// ---cut---
-import { mergeSchema, nullSchema } from 'juniper';
-
-const nullableResourceSchema = mergeSchema().oneOf([
-    resourceSchema,
-    nullSchema(),
-]);
-```
+Note: OpenAPI 3.0 ignores keywords beside a `$ref`, and `nullable` only adds `null` to a `type` in the same schema ([3.0.3](https://spec.openapis.org/oas/v3.0.3#schemaNullable)), so a reference that is only made nullable becomes `anyOf` the reference and `null`. Any other change, such as `.maximum()`, is emitted beside the `$ref`, which 3.0 tools may ignore.
 
 ## `.define(name)`
 

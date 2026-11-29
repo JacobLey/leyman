@@ -457,7 +457,7 @@ const resourceSchema = objectSchema({
     required: ['id'],
 });
 
-const nullableResourceSchema = resourceSchema.ref('#/components/schemas/id').nullable();
+const nullableResourceSchema = resourceSchema.ref('#/components/schemas/resource').nullable();
 
 console.log({
     components: {
@@ -485,8 +485,10 @@ console.log({
  *          required: ['id'],
  *       },
  *       nullableResource: {
- *          $ref: '#/components/schemas/resource',
- *          nullable: true
+ *          anyOf: [
+ *            { $ref: '#/components/schemas/resource' },
+ *            { enum: [null] }
+ *          ]
  *       },
  *     }
  *   }
@@ -494,14 +496,7 @@ console.log({
  */
 ```
 
-Note: the `nullableResource` above merges `$ref` with additional properties (allowed in Draft 2020-12 and generally supported by resolvers, but not strictly compliant with OpenAPI). For full compliance, merge with a `NullSchema` explicitly:
-
-```ts
-const nullableResourceSchema = mergeSchema().oneOf([
-    resourceSchema,
-    nullSchema
-]);
-```
+Note: OpenAPI 3.0 ignores keywords beside a `$ref`, and `nullable` only adds `null` to a `type` in the same schema ([3.0.3](https://spec.openapis.org/oas/v3.0.3#schemaNullable)), so a reference that is only made nullable becomes `anyOf` the reference and `null`. Any other change, such as `.maximum()`, is emitted beside the `$ref`, which 3.0 tools may ignore.
 
 ---
 
@@ -895,6 +890,8 @@ Exposes all [generic schema methods](#generic-schema-methods). Does not expose `
 ### `NullSchema`
 
 Represents `type: 'null'`. TypeScript type: `null`.
+
+OpenAPI 3.0 has no `null` type, so there it is `{ enum: [null] }`, as a schema with no `type` allows `null`. A nullable reference becomes `anyOf` the reference and that schema, since `nullable` only adds `null` to a `type` in the same schema.
 
 Exposes all [generic schema methods](#generic-schema-methods).
 

@@ -9,6 +9,7 @@ import type {
     ToJsonParams,
     typeCache,
 } from './types.js';
+import { openApi30Null } from './constants.js';
 import { toDraft07 } from './draft-07.js';
 import { reservedWords } from './types.js';
 import { copyJson, definitionRef, mergeAllOf, mergeRef } from './utils.js';
@@ -1179,24 +1180,15 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
         // From the schema's own class: `this` is not always a schema class (e.g. when called via `getSchema`)
         const defaultValues = (): Record<string, unknown> =>
             (schema.constructor as typeof AbstractSchema).getDefaultValues(params);
-        if (ref.name === null) {
-            return mergeRef<T2>({
-                baseSchema,
-                refSchema,
-                defaultValues: defaultValues(),
-                refPath: ref.path,
-            });
-        }
-
-        const definitions = params.definitions!;
-        const { name } = ref;
-        const refPath = definitionRef(definitions.path, name);
-        const { $ref, ...differences } = mergeRef<T2>({
+        const definitions = params.definitions;
+        const refPath = ref.name === null ? ref.path : definitionRef(definitions!.path, ref.name);
+        const merged = mergeRef<T2>({
             baseSchema,
             refSchema,
             refPath,
             defaultValues: defaultValues(),
         });
+        const { $ref, ...differences } = merged;
         const annotations: JsonSchema<T2> = {};
         const constraints: Record<string, unknown> = {};
         for (const [key, value] of Object.entries(differences)) {
@@ -1206,31 +1198,30 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
                 constraints[key] = value;
             }
         }
-
         const constraintKeys = Object.keys(constraints);
-        const definitionSchema = ref.schema;
-        const register = (): void => {
-            AbstractSchema.#registerDefinition(definitions, name, definitionSchema, refParams);
-        };
-        if (constraintKeys.length === 0) {
-            register();
-            return { ...annotations, $ref };
-        }
         // Only made nullable: `$ref` siblings must all match, so nullability wraps the reference instead.
-        if (params.openApi30) {
-            if (constraintKeys.length === 1 && constraints.nullable === true) {
-                register();
-                return AbstractSchema.#nullableRef(refPath, annotations, true);
-            }
-        } else if (
+        const isOnlyNullable =
             constraintKeys.length === 1 &&
-            Array.isArray(constraints.type) &&
-            constraints.type.length === 2 &&
-            constraints.type[0] === refSchema.type &&
-            constraints.type[1] === 'null'
-        ) {
-            register();
-            return AbstractSchema.#nullableRef(refPath, annotations, false);
+            (params.openApi30
+                ? constraints.nullable === true
+                : Array.isArray(constraints.type) &&
+                  constraints.type.length === 2 &&
+                  constraints.type[0] === refSchema.type &&
+                  constraints.type[1] === 'null');
+
+        if (ref.name === null) {
+            return isOnlyNullable
+                ? AbstractSchema.#nullableRef(refPath, annotations, params.openApi30)
+                : merged;
+        }
+
+        const { name } = ref;
+        const definitionSchema = ref.schema;
+        if (isOnlyNullable || constraintKeys.length === 0) {
+            AbstractSchema.#registerDefinition(definitions!, name, definitionSchema, refParams);
+            return isOnlyNullable
+                ? AbstractSchema.#nullableRef(refPath, annotations, params.openApi30)
+                : { ...annotations, $ref };
         }
         // Changed what the schema accepts, so it is no longer the definition.
         return baseSchema;
@@ -1300,7 +1291,8 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
     }
 
     /**
-     * A nullable reference. `$ref` siblings must all match, so nullability wraps the reference instead.
+     * A nullable reference: the reference, or `null`. Keywords beside a `$ref` can only narrow what it accepts, and
+     * OpenAPI 3.0 ignores them (as it does `nullable` with no `type` beside it), so `null` is a branch of its own.
      *
      * @param $ref - reference path
      * @param annotations - annotations to keep alongside
@@ -1312,9 +1304,10 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
         annotations: JsonSchema<T2>,
         isOpenApi30: boolean
     ): JsonSchema<T2> {
-        return isOpenApi30
-            ? { ...annotations, nullable: true, allOf: [{ $ref }] }
-            : { ...annotations, anyOf: [{ $ref }, { type: 'null' }] };
+        return {
+            ...annotations,
+            anyOf: [{ $ref }, isOpenApi30 ? openApi30Null() : { type: 'null' }],
+        };
     }
 
     /**
