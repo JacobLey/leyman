@@ -4776,8 +4776,8 @@ suite('container', () => {
                     '    b1["B<br/>transient, async"]',
                     '    b2["C<br/>transient"]',
                     '    b3["D<br/>transient"]',
-                    '    b4["#60;plugin#62;(list)<br/>eager-singleton"]',
-                    '    b5["#60;plugin#62;(list)<br/>transient"]',
+                    '    b4["#60;plugin#62;(list)<br/>binding 1 of 2, eager-singleton"]',
+                    '    b5["#60;plugin#62;(list)<br/>binding 2 of 2, transient"]',
                     '    b0 --> b1',
                     '    b0 -. supplier .-> b2',
                     '    b0 -. deferred .-> b3',
@@ -4787,6 +4787,23 @@ suite('container', () => {
                     '    b1 --> m0',
                     '    b3 -. async supplier .-> b2',
                     '    classDef missing stroke:#d33,stroke-dasharray:4',
+                ].join('\n')
+            );
+        });
+
+        test('Bindings of one list are numbered, whatever their shape', () => {
+            const formatterId = identifier<string>('formatter');
+            const listContainer = createContainer(
+                createModule(bind(formatterId.list()).withInstance('a'))
+                    .addBinding(bind(formatterId.list('multi')).withFactory(() => ['b', 'c']))
+                    .addBinding(bind(formatterId.list()).withFactory(() => 'd'))
+            );
+            expect(listContainer.toMermaid()).to.equal(
+                [
+                    'flowchart LR',
+                    '    b0["formatter(list)<br/>binding 1 of 3, eager-singleton"]',
+                    '    b1["formatter(list)<br/>binding 2 of 3, transient"]',
+                    '    b2["formatter(list)<br/>binding 3 of 3, transient"]',
                 ].join('\n')
             );
         });

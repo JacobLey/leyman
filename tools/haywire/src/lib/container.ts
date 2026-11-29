@@ -915,7 +915,8 @@ export class Container<Outputs extends [Extendable]> {
     /**
      * Render the dependency graph as a Mermaid flowchart, e.g. to paste in a Markdown file.
      *
-     * Each binding is a node labeled with its output id and scope (and `async`). An arrow points from a binding to each of
+     * Each binding is a node labeled with its output id and scope (and `async`), and a list's bindings with their position
+     * in the list, since they share an id. An arrow points from a binding to each of
      * its dependencies, dotted for suppliers and deferred dependencies (which are not created before the binding).
      * A dependency with no binding is drawn with a dashed red border. In a container factory's graph, an id still to be
      * bound with `bindInstance()` is drawn with a dashed border.
@@ -937,7 +938,16 @@ export class Container<Outputs extends [Extendable]> {
                 lines.push(`    ${nodeId}["${label}<br/>bindInstance()"]:::unbound`);
                 continue;
             }
-            const details = [binding.scope.description, binding.isAsync && 'async']
+            // The bindings of a list share its id, so each is numbered in list order to tell them apart
+            const listBindings = isListId(binding.outputId)
+                ? this.#bindingsOf(binding.outputId)
+                : [];
+            const details = [
+                listBindings.length > 1 &&
+                    `binding ${listBindings.indexOf(binding) + 1} of ${listBindings.length}`,
+                binding.scope.description,
+                binding.isAsync && 'async',
+            ]
                 .filter(Boolean)
                 .join(', ');
             lines.push(`    ${nodeId}["${label}<br/>${details}"]`);

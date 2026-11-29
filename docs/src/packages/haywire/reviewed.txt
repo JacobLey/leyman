@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- haywire`, never by hand.
-dc853cbddf2d7acd9f243a3e622925e4b8e4423627022b8a4e3fb714375be440  tools/haywire/README.md
+dd8e836a7793edc5a8eedaa27347bd4c710679048ef9afe2d3e23a93a5fc02e0  tools/haywire/README.md
 360da36a60a25049fb64236b1259684a46b45981c53bd2311df6ee2d3af6b62b  tools/haywire/WHY-HAYWIRE.md
 c7ab332f76945deb51a8356da3d7b974904a1cc9603527dcc5cc5161391b1304  tools/haywire/constructable.d.ts
 c50004e1dbe02e39c73540094ae34866a9a5808ad55f62297dff398e73dcbe77  tools/haywire/dist/binding.d.ts
@@ -13,7 +13,7 @@ be8a06503f49d08429116e96e94303012d97e55363098fd7c11e3de6d5802542  tools/haywire/
 cacfa7214cc65476939ed94aaa28919ea364bded1fbcbb6903b3ee5c35433b33  tools/haywire/dist/index.d.ts
 d7e48c10b4caa35ae0945f93d7577763c428ff5db2ed57c97611c25b6aa0ac04  tools/haywire/dist/lib/binding.d.ts
 8ab2d03879aa4bf4a912c2beaec1f585bcf8840197a4c47fac6d5b277b1e06ad  tools/haywire/dist/lib/container-factory.d.ts
-b0c68990576c9162475c642f520c4a396dc4953349cfcc7a1f05f8e200ee06aa  tools/haywire/dist/lib/container.d.ts
+4b7e2ad5661da030ab6bba1dfb8be28e50b6b6e4d2c46307bd21c16e150fb324  tools/haywire/dist/lib/container.d.ts
 aa1513a10ce34e36e35d9c6f542f6d7a8c1bc1b284132a86f7839d12a2f8b846  tools/haywire/dist/lib/errors.d.ts
 2de3a435b637b58c4826ff9745eb31eb1ca5455c93793c0566431ecb3981d70a  tools/haywire/dist/lib/identifier.d.ts
 cbcaba7e10bbda3431c85012ec853aa5bb4227c37cffd336ba655771d31ad48e  tools/haywire/dist/lib/module.d.ts
