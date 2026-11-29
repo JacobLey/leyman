@@ -54,15 +54,19 @@ headers     = for each named header, in byte order of its name: field(name) || f
 
 - `method` is as received, except that `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST` and `PUT` are upper-cased in any
   case, as `fetch` does when it builds a `Request` ([Fetch, normalize a method][normalize]). Other methods are
-  case-sensitive (`patch` is not `PATCH`), as HTTP says ([RFC 9110, section 9.1][methods]).
+  case-sensitive (`patch` is not `PATCH`), as HTTP says ([RFC 9110, section 9.1][methods]). Case is that of ASCII
+  letters only, as in `fetch`: `poſt` is not `POST`.
 - `target` is the path and query as a WHATWG URL serializes them ([URL Standard][url]): the request's origin and
   raw target concatenated (`http://host` + `//notes`, not `//notes` resolved as a relative URL) and parsed, then its path, plus `?` and its query when the query isn't empty, without the fragment. So `/notes?` is `/notes`,
   `/a/../notes` is `/notes`, `/café` is `/caf%C3%A9`, `/a b` is `/a%20b` and `/notes\sub` is `/notes/sub`, while a
   percent-encoding already there stays as it is (`/notes/%61` is not `/notes/a`). `fetch`'s `Request.url` is already
-  this; other servers parse the raw target with a WHATWG URL parser. An absolute-form target, whose scheme is `http`
+  this; other servers parse the raw target with a WHATWG URL parser, after decoding its bytes as UTF-8 with the
+  Encoding Standard's decoder (each invalid sequence one `U+FFFD`, as `TextDecoder` does), so a tab or newline the parser
+  removes never joins the bytes around it into a character. An absolute-form target, whose scheme is `http`
   or `https` in any case (`http://host/notes`, which a server must accept: [RFC 9112, section 3.2.2][absolute-form]), is
   parsed alone instead, so it hashes as its origin-form does, as `Request.url` holds it.
-- Header names are lower case. Each name is listed once, so `count` is the number of distinct names. A header sent more
+- Header names are lower case, in ASCII letters only, as `fetch` lower-cases them (the Kelvin sign `K` is not `k`),
+  and listed in byte order of their UTF-8. Each name is listed once, so `count` is the number of distinct names. A header sent more
   than once has its values joined by `, ` in the order received (as both `fetch`'s `Headers` and Go's `Header.Values`
   give them). A named header the request doesn't have is absent. A value is hashed as the bytes received; `fetch`'s
   `Headers` gives each byte as one character from `U+0000` to `U+00FF`, so it is encoded back one byte per character,

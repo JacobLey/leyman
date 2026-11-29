@@ -660,6 +660,52 @@
       "named": [],
       "body": "{\"title\":\"ñandú 🐦\",\"body\":\"\"}",
       "fingerprint": "487da5379f45fbcdfa324187b110dfdd710e3d459c1457c7ed38c01eecf1f834"
+    },
+    {
+      "description": "a method is upper-cased only when its ASCII letters match, so a long s keeps it apart from POST",
+      "method": "poſt",
+      "target": "/notes",
+      "headers": [],
+      "named": [],
+      "body": "",
+      "fingerprint": "3b54682b46382bcdd76646b2ffb9bc28ef20cf44a389b4e5fbf8b474cb4bb166"
+    },
+    {
+      "description": "a method is upper-cased only when its ASCII letters match, so a ligature keeps it apart from POST",
+      "method": "poﬆ",
+      "target": "/notes",
+      "headers": [],
+      "named": [],
+      "body": "",
+      "fingerprint": "f9b4efbb72f1c001093237bb85c09fd442f9fe30e07d6a6c816bd0777bcc3baa"
+    },
+    {
+      "description": "named headers are lower-cased in ASCII only (the Kelvin sign is not k), and listed in byte order of their UTF-8 (x before x-a, U+FFFD before an emoji)",
+      "method": "POST",
+      "target": "/notes",
+      "headers": [
+        [
+          "K",
+          "1"
+        ],
+        [
+          "X-A",
+          "2"
+        ],
+        [
+          "X",
+          "3"
+        ]
+      ],
+      "named": [
+        "😀",
+        "X-A",
+        "�",
+        "K",
+        "X"
+      ],
+      "body": "",
+      "fingerprint": "ce676ffe2565c0cfe154c09511e74d5b7dd3a7ad7a5e627e0e35a931a4f5589a"
     }
   ],
   "scenarios": [
