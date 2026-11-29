@@ -31,9 +31,9 @@ const dolly = await PgDolly.connect({ prefix: 'app_test', retainMs: 60 * 60_000 
 
 Gets the template for a schema, building it unless an earlier run already did. Calls with the same SQL share one template, and templates are built one at a time.
 
-| Parameter      | Type     | Description                                                                                                                                                       |
-| -------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sql`          | `string` | The schema, e.g. a committed `schema.sql`. An empty string gives an empty database, e.g. to run migrations in.                                                    |
+| Parameter      | Type     | Description                                                                                                                                                                                   |
+| -------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sql`          | `string` | The schema, e.g. a committed `schema.sql`. An empty string gives an empty database, e.g. to run migrations in.                                                                                |
 | `options.seed` | `string` | SQL run after the schema, on a connection of its own, for data every test starts from. Part of the hash. See [Data every test needs](/packages/pg-dolly/guides/schema#data-every-test-needs). |
 
 **Returns** `Promise<DollyTemplate>`:
@@ -87,12 +87,12 @@ Needs `pg_dump` on the `PATH`, at least the server's major version. The URL's pa
 
 Every error pg-dolly throws extends `PgDollyError`.
 
-| Error                    | When                                                            |
-| ------------------------ | --------------------------------------------------------------- |
-| `PgDollyMissingUrlError` | Neither `url` nor `DATABASE_URL` is set.                        |
-| `PgDollyPrefixError`     | The prefix can't start a database name. Has `prefix`.           |
-| `PgDollyRetainMsError`   | `retainMs` isn't a finite number of at least 0. Has `retainMs`. |
-| `PgDollyClosedError`     | Used after `close()`.                                           |
+| Error                    | When                                                                                                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PgDollyMissingUrlError` | Neither `url` nor `DATABASE_URL` is set.                                                                                                                                                                                             |
+| `PgDollyPrefixError`     | The prefix can't start a database name. Has `prefix`.                                                                                                                                                                                |
+| `PgDollyRetainMsError`   | `retainMs` isn't a finite number of at least 0. Has `retainMs`.                                                                                                                                                                      |
+| `PgDollyClosedError`     | Used after `close()`.                                                                                                                                                                                                                |
 | `PgDollyDumpError`       | `dumpSchema()` failed: `url` isn't a URL, `pg_dump` isn't on the `PATH`, or it failed (it can't connect, or a `data` table doesn't exist). The message has what `pg_dump` printed. Has `exitCode`, `null` when `pg_dump` didn't run. |
 
 ```ts
