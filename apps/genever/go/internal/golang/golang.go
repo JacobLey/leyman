@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"go/format"
 	"go/token"
+	"maps"
 	"slices"
 	"sort"
 	"strconv"
@@ -258,12 +259,32 @@ func (g *generator) resolve(typ *model.Type) *model.Type {
 	return typ
 }
 
-// includesNull reports whether a type's values include null, through references too.
+// includesNull reports whether a type's values include null, through references too. An intersection includes null
+// when each of its members does, such as a schema without a type (any value) beside an `anyOf`.
 func (g *generator) includesNull(typ *model.Type) bool {
-	resolved := g.resolve(typ)
-	_, nullable := splitNull(resolved)
+	return g.holdsNull(typ, map[string]bool{})
+}
 
-	return nullable || resolved.Is(model.Null) || resolved.Is(model.Unknown)
+// holdsNull is includesNull, but false for a reference within the named types it is already in, as a value that is
+// null there is not one of the type that refers to itself.
+func (g *generator) holdsNull(typ *model.Type, within map[string]bool) bool {
+	for typ.Kind == model.KindReference {
+		if within[typ.Name] {
+			return false
+		}
+
+		within = maps.Clone(within)
+		within[typ.Name] = true
+		typ = g.named[typ.Name]
+	}
+
+	if typ.Kind == model.KindIntersection {
+		return !slices.ContainsFunc(typ.Members, func(member *model.Type) bool { return !g.holdsNull(member, within) })
+	}
+
+	_, nullable := splitNull(typ)
+
+	return nullable || typ.Is(model.Null) || typ.Is(model.Unknown)
 }
 
 // declareNamed writes a named type of the document.

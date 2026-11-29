@@ -40,6 +40,13 @@ func object(properties ...model.Property) *model.Type {
 	return model.Object(properties, nil)
 }
 
+// everyValue is the members of a type of any value, with object for its objects.
+func everyValue(object *model.Type) []*model.Type {
+	return []*model.Type{
+		model.Array(model.UnknownType), model.BooleanType, model.NullType, model.NumberType, object, model.StringType,
+	}
+}
+
 func openObject(value *model.Type, properties ...model.Property) *model.Type {
 	return model.Object(properties, []model.Index{{Key: model.StringType, Value: value}})
 }
@@ -355,6 +362,25 @@ func caseCases() []testCase {
 			types:  []convert.NamedType{named("Schema", model.IntegerType)},
 			accept: []string{`9223372036854775807`, `-9223372036854775808`, `9007199254740993`},
 			reject: []string{`9223372036854775808`, `-9223372036854775809`, `1e20`, `1e2`, `1.0`, `1.5`},
+		},
+		{
+			// Each member of the intersection, too large to distribute, holds null, so the property does
+			name: "nullintersection",
+			types: []convert.NamedType{named("Schema", object(prop("a", model.Intersection(
+				model.Union(everyValue(openObject(model.UnknownType))...),
+				model.Union(everyValue(openObject(model.UnknownType, prop("b", model.NeverType, true)))...),
+			), true)))},
+			accept: []string{`{"a": null}`, `{"a": {"c": 1}}`, `{}`},
+			reject: nil,
+		},
+		{
+			name: "nullloop",
+			types: []convert.NamedType{
+				named("Schema", object(prop("a", ref("Loop"), true))),
+				named("Loop", model.Intersection(ref("Loop"), model.Union(model.NullType, model.NumberType))),
+			},
+			accept: []string{`{"a": 1}`, `{}`},
+			reject: nil,
 		},
 		{
 			name:   "nocase",

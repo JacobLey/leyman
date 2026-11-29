@@ -9,6 +9,7 @@
 - A struct with additional properties reads each field by its exact key, as JSON Schema and the TypeScript genever do, where `encoding/json` also read a key that differs only in case into the field. So with the property `a`, the key `A` is an additional property, instead of overwriting `a` or failing to decode as its type. A closed object's struct still reads with `encoding/json` alone, which prefers the field of the exact key, as a valid value has no other key.
 - A `pattern` or `patternProperties` key that sets flags in a way ECMAScript can't, which JSON Schema patterns are written in, is an invalid regular expression, as in the TypeScript genever: flags for the rest of the pattern, `(?i)a`, the flag `U`, or one flag twice. A modifier group, `(?i:a)`, is still read.
 - A `not` narrows a type only by a schema the type is exact for, as in the TypeScript genever. A `not` of a schema it only approximates, such as `oneOf` (read as `anyOf`), a `$ref`, or `pattern` beside a string `const`, leaves the type as it is, where `{ "not": { "oneOf": [{}, {}] } }`, which accepts every value, was `Never`.
+- An optional property whose type is an intersection of members that each include null, such as a schema without a `type` beside an `anyOf`, is an `Optional`, so `null` comes back as `null` instead of being dropped as absent.
 - The README says how an `integer` beyond an `int64` decodes: it fails, and is never rounded.
 
 ## 0.3.0
