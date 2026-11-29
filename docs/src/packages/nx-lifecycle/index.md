@@ -44,7 +44,7 @@ Then `nx run <project>:build` runs whatever building means for that project, in 
 
 ## Compared to
 
-With hand-written `dependsOn` in `targetDefaults` and each `project.json`, adding a step between two existing ones means editing every target that depended on the first, in every project that has it. With nx-lifecycle, it is one binding.
+With hand-written `dependsOn` in `targetDefaults` and each `project.json`, adding a step between two existing ones means editing every target that depended on the first, in every project that has it. With nx-lifecycle, it is one binding. For a Turborepo workspace, use [turbo-lifecycle](/packages/turbo-lifecycle/).
 
 ## Related
 

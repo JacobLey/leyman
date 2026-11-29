@@ -380,3 +380,5 @@ Stages and bindings come from the [plugin](#plugin) options in `nx.json`, or els
 ## Compared to alternatives
 
 Without nx-lifecycle, `dependsOn` is written by hand in `targetDefaults` and each `project.json`. Adding a step between two existing ones then means editing every target that depended on the first, in every project that has it.
+
+For a Turborepo workspace, use [turbo-lifecycle](https://www.npmjs.com/package/turbo-lifecycle), which writes the same stages into `turbo.json`.
