@@ -706,6 +706,42 @@
       ],
       "body": "",
       "fingerprint": "ce676ffe2565c0cfe154c09511e74d5b7dd3a7ad7a5e627e0e35a931a4f5589a"
+    },
+    {
+      "description": "a GET request's body is never hashed, as fetch can't give it one",
+      "method": "GET",
+      "target": "/notes",
+      "headers": [],
+      "named": [],
+      "body": "{\"title\":\"Hi\"}",
+      "fingerprint": "b3e156f12f2353507b69fab5525cc5ba4db40b41bd1ab69824ddd4b74443d82a"
+    },
+    {
+      "description": "a GET request without a body, which hashes as the one with a body does",
+      "method": "GET",
+      "target": "/notes",
+      "headers": [],
+      "named": [],
+      "body": "",
+      "fingerprint": "b3e156f12f2353507b69fab5525cc5ba4db40b41bd1ab69824ddd4b74443d82a"
+    },
+    {
+      "description": "a HEAD request's body is never hashed either, by its method once normalized",
+      "method": "head",
+      "target": "/notes",
+      "headers": [],
+      "named": [],
+      "body": "x",
+      "fingerprint": "b49f6a18d26220c1d4025907ff211a2a3ee74b98780ec5e2cd58ea076b58957f"
+    },
+    {
+      "description": "a HEAD request without a body",
+      "method": "HEAD",
+      "target": "/notes",
+      "headers": [],
+      "named": [],
+      "body": "",
+      "fingerprint": "b49f6a18d26220c1d4025907ff211a2a3ee74b98780ec5e2cd58ea076b58957f"
     }
   ],
   "scenarios": [
