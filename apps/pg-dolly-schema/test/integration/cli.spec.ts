@@ -87,7 +87,7 @@ suite('cli', () => {
         );
 
         withProject.test(
-            'Prints the stack trace of an unexpected error',
+            "Prints pg_dump's error, without the password or a stack trace",
             async ({ project, prefix }) => {
                 const thrown: unknown = await expect(
                     execAsync(
@@ -96,7 +96,35 @@ suite('cli', () => {
                     )
                 ).to.be.rejectedWith(Error);
 
-                expect(thrown).to.have.property('stderr').that.includes('    at ');
+                expect(thrown).to.have.property('code', 1);
+                // `DATABASE_URL` is `postgres://postgres:postgres@...`
+                expect(thrown)
+                    .to.have.property('stderr')
+                    .that.includes('no matching tables were found')
+                    .and.not.include(':postgres@')
+                    .and.not.include('    at ');
+            }
+        );
+
+        withProject.test(
+            'Prints the stack trace of an unexpected error',
+            async ({ project, prefix }) => {
+                const thrown: unknown = await expect(
+                    execAsync(`${bin} --no-check --prefix ${prefix} --migrate '${migrate}'`, {
+                        cwd: project.path,
+                        env: {
+                            // eslint-disable-next-line n/no-process-env -- Everything else as the test runs with
+                            ...process.env,
+                            // Nothing listens on port 1
+                            DATABASE_URL: 'postgres://postgres:postgres@127.0.0.1:1/postgres',
+                        },
+                    })
+                ).to.be.rejectedWith(Error);
+
+                expect(thrown)
+                    .to.have.property('stderr')
+                    .that.includes('ECONNREFUSED')
+                    .and.includes('    at ');
             }
         );
 

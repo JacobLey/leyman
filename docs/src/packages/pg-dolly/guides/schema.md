@@ -62,7 +62,7 @@ const sql = await dumpSchema('postgres://postgres:postgres@localhost:5432/app');
 const template = await dolly.template(sql);
 ```
 
-The result can be passed to `template()` as it is. `dumpSchema` needs `pg_dump` on the `PATH`, at least the server's major version.
+The result can be passed to `template()` as it is. `dumpSchema` needs `pg_dump` on the `PATH`, at least the server's major version. It passes the URL's password to `pg_dump` in `PGPASSWORD` rather than on its command line, where other users of the machine could see it, and when `pg_dump` fails it rejects with a `PgDollyDumpError` holding what `pg_dump` printed, never the password.
 
 ## Migrations, every run
 

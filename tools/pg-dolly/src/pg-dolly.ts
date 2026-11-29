@@ -1,6 +1,7 @@
 export { type DumpSchemaOptions, dumpSchema } from './lib/dump-schema.js';
 export {
     PgDollyClosedError,
+    PgDollyDumpError,
     PgDollyError,
     PgDollyMissingUrlError,
     PgDollyPrefixError,

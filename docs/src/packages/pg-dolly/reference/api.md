@@ -77,11 +77,11 @@ Dumps a database's schema with `pg_dump --schema-only`, normalized so the same s
 | `url`          | `string`   | Database to dump, as a `postgres://` URL.                                                                                                                                                                                              |
 | `options.data` | `string[]` | Tables to dump the rows of too, after the schema, as `pg_dump --table` patterns. As `INSERT`s, with the sequences they own set to match. For a migration tool's own table, so a database built from the dump knows its migrations ran. |
 
-Needs `pg_dump` on the `PATH`, at least the server's major version.
+Needs `pg_dump` on the `PATH`, at least the server's major version. The URL's password (or its `password` parameter) is passed to `pg_dump` in `PGPASSWORD`, never on its command line, and no error has it.
 
 **Returns** `Promise<string>`, which can be passed to `template()` as it is.
 
-**Rejects** if `pg_dump` fails.
+**Rejects** with [`PgDollyDumpError`](#errors) if `url` isn't a URL, or `pg_dump` fails.
 
 ## Errors
 
@@ -93,6 +93,7 @@ Every error pg-dolly throws extends `PgDollyError`.
 | `PgDollyPrefixError`     | The prefix can't start a database name. Has `prefix`.           |
 | `PgDollyRetainMsError`   | `retainMs` isn't a finite number of at least 0. Has `retainMs`. |
 | `PgDollyClosedError`     | Used after `close()`.                                           |
+| `PgDollyDumpError`       | `dumpSchema()` failed: `url` isn't a URL, `pg_dump` isn't on the `PATH`, or it failed (it can't connect, or a `data` table doesn't exist). The message has what `pg_dump` printed. Has `exitCode`, `null` when `pg_dump` didn't run. |
 
 ```ts
 import { PgDolly, PgDollyPrefixError } from 'pg-dolly';

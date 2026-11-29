@@ -1,5 +1,6 @@
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { PgDollyDumpError } from './errors.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -41,19 +42,87 @@ export interface DumpSchemaOptions {
 }
 
 /**
- * Runs `pg_dump`, leaving out what is specific to one server: owners, privileges and tablespaces.
+ * A database URL without its password, and the password.
+ */
+interface Connection {
+    readonly url: string;
+    readonly password: string | undefined;
+}
+
+/**
+ * Splits the password out of a database URL, for `pg_dump` to read from `PGPASSWORD`. A command line is visible to
+ * every user of the machine (`ps`), and is part of the error when the command fails, so it never holds the password.
+ *
+ * A `password` query parameter is the password too, and libpq takes the last one given, over the URL's own:
+ * https://www.postgresql.org/docs/current/libpq-connect.html#LIBPQ-CONNSTRING-URIS. The query is split by hand, as
+ * `URLSearchParams` writes the parameters it keeps back with `+` for a space, which libpq doesn't decode.
  *
  * @param url - As a `postgres://` URL
+ * @returns The URL without a password, and the password if it had one
+ * @throws {PgDollyDumpError} When it isn't a URL, without saying what it is, as it may hold a password
+ */
+const splitPassword = (url: string): Connection => {
+    const parsed = URL.parse(url);
+    if (!parsed) {
+        throw new PgDollyDumpError('the database must be a postgres:// URL');
+    }
+    let password = parsed.password === '' ? undefined : decodeURIComponent(parsed.password);
+    parsed.password = '';
+    const params: string[] = [];
+    for (const param of parsed.search.slice(1).split('&')) {
+        if (param.startsWith('password=')) {
+            password = decodeURIComponent(param.slice('password='.length));
+        } else if (param !== '') {
+            params.push(param);
+        }
+    }
+    parsed.search = params.join('&');
+    return { url: parsed.href, password };
+};
+
+/**
+ * Runs `pg_dump`, leaving out what is specific to one server: owners, privileges and tablespaces.
+ *
+ * @param connection - The database, and its password
  * @param args - What to dump
  * @returns What pg_dump wrote
+ * @rejects {PgDollyDumpError} When `pg_dump` can't run, or fails
  */
-const pgDump = async (url: string, args: readonly string[]): Promise<string> => {
-    const { stdout } = await execFileAsync(
-        'pg_dump',
-        [...args, '--no-owner', '--no-privileges', '--no-tablespaces', `--dbname=${url}`],
-        { encoding: 'utf8', maxBuffer: maxDumpBytes }
-    );
-    return stdout;
+const pgDump = async (connection: Connection, args: readonly string[]): Promise<string> => {
+    // The caller's environment, e.g. its own PGPASSWORD, reaches pg_dump
+    const { env } = process;
+    try {
+        const { stdout } = await execFileAsync(
+            'pg_dump',
+            [
+                ...args,
+                '--no-owner',
+                '--no-privileges',
+                '--no-tablespaces',
+                `--dbname=${connection.url}`,
+            ],
+            {
+                encoding: 'utf8',
+                maxBuffer: maxDumpBytes,
+                env:
+                    connection.password === undefined
+                        ? env
+                        : { ...env, PGPASSWORD: connection.password },
+            }
+        );
+        return stdout;
+    } catch (error) {
+        // `execFile` gives what the command printed, as the `encoding` given
+        const { code, message, stderr } = error as {
+            readonly code?: unknown;
+            readonly message: string;
+            readonly stderr: string;
+        };
+        // A number is pg_dump's exit code, and what it printed says why. Anything else says why it couldn't run.
+        throw typeof code === 'number'
+            ? new PgDollyDumpError(stderr.trim(), code)
+            : new PgDollyDumpError(message);
+    }
 };
 
 /**
@@ -63,18 +132,23 @@ const pgDump = async (url: string, args: readonly string[]): Promise<string> => 
  * Owners, privileges and tablespaces are left out: they name roles and tablespaces of one server, which another may
  * not have.
  *
+ * The password is passed to `pg_dump` in `PGPASSWORD`, never on its command line, so no other user of the machine
+ * sees it, and no error shows it.
+ *
  * @param url - Database to dump, as a `postgres://` URL
  * @param options - Tables whose rows to dump too
  * @returns The schema as SQL
- * @rejects When `pg_dump` fails: it is not on the `PATH`, or can't connect
+ * @rejects {PgDollyDumpError} When `url` isn't a URL, or `pg_dump` fails: it is not on the `PATH`, can't connect, or
+ * a `data` table doesn't exist
  */
 export const dumpSchema = async (url: string, options: DumpSchemaOptions = {}): Promise<string> => {
     const { data = [] } = options;
+    const connection = splitPassword(url);
     const [schema, rows] = await Promise.all([
-        pgDump(url, ['--schema-only']),
+        pgDump(connection, ['--schema-only']),
         data.length > 0
             ? // As `INSERT`s, which any client can run, rather than `COPY … FROM stdin`, which only psql can
-              pgDump(url, [
+              pgDump(connection, [
                   '--data-only',
                   '--column-inserts',
                   ...data.map(table => `--table=${table}`),

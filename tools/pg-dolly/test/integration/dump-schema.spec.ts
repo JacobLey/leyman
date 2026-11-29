@@ -1,6 +1,7 @@
+import { inspect } from 'node:util';
 import { expect } from '@leyman/expect';
-import { before, suite } from 'mocha-chain';
-import { dumpSchema, PgDolly } from 'pg-dolly';
+import { before, suite, test } from 'mocha-chain';
+import { dumpSchema, PgDolly, PgDollyDumpError } from 'pg-dolly';
 import { connect, Server, uniquePrefix } from '#test/helpers/server.js';
 
 /**
@@ -50,6 +51,33 @@ const migrate = async (url: string): Promise<void> => {
         await client.query(migration);
     } finally {
         await client.end();
+    }
+};
+
+/**
+ * Runs a function with environment variables set, as `pg_dump` sees them, then puts them back.
+ *
+ * @param variables - Values to set
+ * @param fn - Function to run
+ * @returns What the function returned
+ */
+const withEnvironment = async <T>(
+    variables: Readonly<Record<string, string>>,
+    fn: () => Promise<T>
+): Promise<T> => {
+    const { env } = process;
+    const previous = Object.keys(variables).map(name => [name, env[name]] as const);
+    Object.assign(env, variables);
+    try {
+        return await fn();
+    } finally {
+        for (const [name, value] of previous) {
+            if (value === undefined) {
+                Reflect.deleteProperty(env, name);
+            } else {
+                env[name] = value;
+            }
+        }
     }
 };
 
@@ -167,5 +195,114 @@ suite('dumpSchema', () => {
                 await dumpSchema(database.url, { data: ['tool.migrations'] })
             );
         });
+    });
+
+    suite('Failures', () => {
+        withMigrated.test(
+            "Rejects with pg_dump's error when a data table doesn't exist",
+            async ({ database }) => {
+                const error: unknown = await expect(
+                    dumpSchema(database.url, { data: ['public.missing'] })
+                ).to.be.rejectedWith(PgDollyDumpError);
+
+                expect(error).to.include({ exitCode: 1 });
+                expect(error)
+                    .to.have.property('message')
+                    .that.includes('pg_dump failed (exit code 1)')
+                    .and.includes('no matching tables were found');
+            }
+        );
+
+        test('Rejects what is not a URL, without repeating it', async () => {
+            const error: unknown = await expect(
+                dumpSchema('host=postgres password=secret_word')
+            ).to.be.rejectedWith(PgDollyDumpError, 'must be a postgres:// URL');
+
+            expect(error).to.include({ exitCode: null });
+            expect(inspect(error)).to.not.include('secret_word');
+        });
+
+        withMigrated.test('Rejects when pg_dump is not on the PATH', async ({ database }) => {
+            const error = await withEnvironment(
+                { PATH: '' },
+                async (): Promise<unknown> =>
+                    expect(dumpSchema(database.url)).to.be.rejectedWith(PgDollyDumpError, 'ENOENT')
+            );
+
+            expect(error).to.include({ exitCode: null });
+        });
+    });
+
+    suite('Passwords', () => {
+        /**
+         * A role whose password appears nowhere else, with a database of its own to dump.
+         */
+        const withRole = withDolly.before(async ({ prefix }) => {
+            const server = await Server.connect();
+            const role = `${prefix}_dumper`;
+            const password = `${prefix}_secret`;
+            const url = await server.createRole(role, password);
+            const roleDolly = await PgDolly.connect({ prefix: `${prefix}_r`, url });
+            const template = await roleDolly.template(migration);
+            return { server, role, password, roleDolly, roleDatabase: await template.clone() };
+        });
+        withRole.after(async ({ server, prefix, role, roleDolly }) => {
+            await roleDolly.close();
+            await server.dropAll(`${prefix}_r`);
+            await server.dropRole(role);
+            await server.close();
+        });
+
+        withRole.test(
+            'Leaves the password out of the error when pg_dump fails',
+            async ({ password, roleDatabase }) => {
+                const error: unknown = await expect(
+                    dumpSchema(roleDatabase.url, { data: ['public.missing'] })
+                ).to.be.rejectedWith(PgDollyDumpError, 'no matching tables were found');
+
+                expect(inspect(error)).to.not.include(password);
+            }
+        );
+
+        withRole.test(
+            'Takes the password from a password parameter',
+            async ({ password, roleDatabase }) => {
+                const url = new URL(roleDatabase.url);
+                url.password = 'wrong';
+                // The last one counts, as in libpq
+                url.search = `sslmode=disable&password=wrong&password=${password}`;
+
+                expect(await dumpSchema(url.href)).to.equal(await dumpSchema(roleDatabase.url));
+            }
+        );
+
+        withRole.test(
+            'Leaves a password parameter out of the error when pg_dump fails',
+            async ({ password, roleDatabase }) => {
+                const url = new URL(roleDatabase.url);
+                url.password = '';
+                url.search = `password=${password}`;
+
+                const error: unknown = await expect(
+                    dumpSchema(url.href, { data: ['public.missing'] })
+                ).to.be.rejectedWith(PgDollyDumpError, 'no matching tables were found');
+
+                expect(inspect(error)).to.not.include(password);
+            }
+        );
+
+        withRole.test(
+            "Uses the environment's PGPASSWORD when the URL has none",
+            async ({ password, roleDatabase }) => {
+                const url = new URL(roleDatabase.url);
+                url.password = '';
+
+                const dump = await withEnvironment({ PGPASSWORD: password }, async () =>
+                    dumpSchema(url.href)
+                );
+
+                expect(dump).to.equal(await dumpSchema(roleDatabase.url));
+            }
+        );
     });
 });

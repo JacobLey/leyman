@@ -21,6 +21,8 @@ pg-dolly-schema --migrate <command> [--file schema.sql] [--cwd .] [--check] [--d
 
 Every option can also be set as an environment variable: `PG_DOLLY_SCHEMA_` and the option in capitals (`PG_DOLLY_SCHEMA_MIGRATE`). The server is always `DATABASE_URL`.
 
+On a failed migration, a failed `pg_dump`, a missing `DATABASE_URL` or an outdated file (with `--check`), the CLI prints the error's message and exits with code 1. Other errors print their stack trace. No error has the password in `DATABASE_URL`: `pg_dump` gets it in `PGPASSWORD`, not on its command line.
+
 ## `snapshotSchema(options)`
 
 What the CLI runs.
@@ -50,7 +52,7 @@ await snapshotSchema({ migrate: 'drizzle-kit migrate', cwd: 'packages/app', chec
 | `PgDollySchemaMigrateError`                                                                     | The migrate command failed. Has `command`, `exitCode` (`null` if killed) and `database`, which is kept. |
 | `PgDollySchemaEmptyError`                                                                       | The migrate command succeeded but left the database empty. Has `command`.                               |
 | `PopulateFilesCheckError`, from [populate-files](/packages/populate-files/reference/api#errors) | With `check`, the file is not up to date.                                                               |
-| From [pg-dolly](/packages/pg-dolly/reference/api#errors)                                        | No `DATABASE_URL`, or an invalid prefix.                                                                |
+| From [pg-dolly](/packages/pg-dolly/reference/api#errors)                                        | No `DATABASE_URL`, an invalid prefix, or `pg_dump` failed (`PgDollyDumpError`, e.g. a `data` table that doesn't exist). |
 
 `PgDollySchemaMigrateError` and `PgDollySchemaEmptyError` extend `PgDollySchemaError`.
 

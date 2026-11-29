@@ -114,7 +114,7 @@ pg-dolly-schema --migrate <command> [--file schema.sql] [--cwd .] [--check] [--d
 
 Every option can also be set as an environment variable: `PG_DOLLY_SCHEMA_` and the option in capitals (`PG_DOLLY_SCHEMA_MIGRATE`). The server is always `DATABASE_URL`, since the CLI has no `--url`.
 
-On a failed migration, a missing `DATABASE_URL` or an outdated file (with `--check`), the CLI prints the error's message and exits with code 1. Other errors print their stack trace.
+On a failed migration, a failed `pg_dump`, a missing `DATABASE_URL` or an outdated file (with `--check`), the CLI prints the error's message and exits with code 1. Other errors print their stack trace. No error has the password in `DATABASE_URL`: `pg_dump` gets it in `PGPASSWORD`, not on its command line.
 
 ## API
 
@@ -126,13 +126,12 @@ What the CLI runs. Options as above: `migrate` (required), `file`, `cwd`, `check
 
 **Rejects**
 
-| Error                                                                                                   | When                                                                                                    |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `PgDollySchemaMigrateError`                                                                             | The migrate command failed. Has `command`, `exitCode` (`null` if killed) and `database`, which is kept. |
-| `PgDollySchemaEmptyError`                                                                               | The migrate command succeeded but left the database empty. Has `command`.                               |
-| `PopulateFilesCheckError`, from [`populate-files`](https://www.npmjs.com/package/populate-files#errors) | With `check`, the file is not up to date.                                                               |
-| From [`pg-dolly`](https://www.npmjs.com/package/pg-dolly#errors)                                        | `PgDollyMissingUrlError` without `url` or `DATABASE_URL`, `PgDollyPrefixError` for an invalid prefix.   |
-| An `Error`                                                                                              | `pg_dump` failed (e.g. a `--data` table that doesn't exist, or `pg_dump` is not on the `PATH`).         |
+| Error                                                                                                   | When                                                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PgDollySchemaMigrateError`                                                                             | The migrate command failed. Has `command`, `exitCode` (`null` if killed) and `database`, which is kept.                                                                                                                          |
+| `PgDollySchemaEmptyError`                                                                               | The migrate command succeeded but left the database empty. Has `command`.                                                                                                                                                        |
+| `PopulateFilesCheckError`, from [`populate-files`](https://www.npmjs.com/package/populate-files#errors) | With `check`, the file is not up to date.                                                                                                                                                                                        |
+| From [`pg-dolly`](https://www.npmjs.com/package/pg-dolly#errors)                                        | `PgDollyMissingUrlError` without `url` or `DATABASE_URL`, `PgDollyPrefixError` for an invalid prefix, and `PgDollyDumpError` when `pg_dump` fails (e.g. a `--data` table that doesn't exist, or `pg_dump` is not on the `PATH`). |
 
 `PgDollySchemaMigrateError` and `PgDollySchemaEmptyError` extend `PgDollySchemaError`. The `SnapshotSchemaOptions` type is exported too.
 

@@ -41,6 +41,24 @@ export class PgDollyRetainMsError extends PgDollyError {
 }
 
 /**
+ * `dumpSchema()` couldn't dump the database: its URL isn't a URL, `pg_dump` couldn't run (e.g. it isn't on the `PATH`),
+ * or `pg_dump` failed (e.g. it couldn't connect, or a `data` table doesn't exist). The message has what `pg_dump`
+ * printed, and never the password.
+ */
+export class PgDollyDumpError extends PgDollyError {
+    /**
+     * `pg_dump`'s exit code, or `null` when it didn't run, or was killed.
+     */
+    public readonly exitCode: number | null;
+    public constructor(reason: string, exitCode: number | null = null) {
+        const status = exitCode === null ? '' : ` (exit code ${exitCode})`;
+        super(`pg_dump failed${status}: ${reason}`);
+        this.name = 'PgDollyDumpError';
+        this.exitCode = exitCode;
+    }
+}
+
+/**
  * The `PgDolly` was used after `close()`.
  */
 export class PgDollyClosedError extends PgDollyError {

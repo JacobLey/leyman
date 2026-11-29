@@ -139,14 +139,15 @@ export class Server {
     /**
      * Creates a role that can create databases, but not drop those of others, as a shared server's users would be.
      *
-     * @param name - Also the role's password
+     * @param name - Letters, digits and underscores
+     * @param password - The same, by default the name
      * @returns The server's URL, as the role
      */
-    public async createRole(name: string): Promise<string> {
-        await this.#client.query(`CREATE ROLE ${name} LOGIN CREATEDB PASSWORD '${name}'`);
+    public async createRole(name: string, password = name): Promise<string> {
+        await this.#client.query(`CREATE ROLE ${name} LOGIN CREATEDB PASSWORD '${password}'`);
         const url = new URL(serverUrl);
         url.username = name;
-        url.password = name;
+        url.password = password;
         return url.href;
     }
 

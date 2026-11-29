@@ -281,11 +281,11 @@ Dumps a database's schema with `pg_dump --schema-only`, normalized so the same s
 
 `options.data` lists tables to dump the rows of too, after the schema, as `INSERT`s (any client can run them, unlike `COPY`), with the sequences they own set to match. It's for a migration tool's own table (`drizzle.__drizzle_migrations`), so a database built from the dump knows its migrations ran.
 
-Needs `pg_dump` on the `PATH`, at least the server's major version.
+Needs `pg_dump` on the `PATH`, at least the server's major version. The URL's password (or its `password` parameter) is passed to `pg_dump` in `PGPASSWORD`, never on its command line, where other users of the machine could see it, and no error has it.
 
 **Returns** `Promise<string>`
 
-**Rejects** if `pg_dump` fails (it is not on the `PATH`, or can't connect).
+**Rejects** with `PgDollyDumpError` if `url` isn't a URL, or `pg_dump` fails (it is not on the `PATH`, can't connect, or a `data` table doesn't exist).
 
 To keep a committed `schema.sql` up to date, and check it in CI, use [`pg-dolly-schema`](https://www.npmjs.com/package/pg-dolly-schema).
 
@@ -293,12 +293,13 @@ To keep a committed `schema.sql` up to date, and check it in CI, use [`pg-dolly-
 
 Every error `pg-dolly` throws extends `PgDollyError`. The types `PgDollyOptions`, `DollyTemplate`, `DollyDatabase`, `TemplateOptions`, `DatabaseSetting` and `DumpSchemaOptions` are exported too.
 
-| Error                    | When                                                            |
-| ------------------------ | --------------------------------------------------------------- |
-| `PgDollyMissingUrlError` | Neither `url` nor `DATABASE_URL` is set.                        |
-| `PgDollyPrefixError`     | The prefix can't start a database name. Has `prefix`.           |
-| `PgDollyRetainMsError`   | `retainMs` isn't a finite number of at least 0. Has `retainMs`. |
-| `PgDollyClosedError`     | Used after `close()`.                                           |
+| Error                    | When                                                                                                                                                                             |
+| ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `PgDollyMissingUrlError` | Neither `url` nor `DATABASE_URL` is set.                                                                                                                                         |
+| `PgDollyPrefixError`     | The prefix can't start a database name. Has `prefix`.                                                                                                                            |
+| `PgDollyRetainMsError`   | `retainMs` isn't a finite number of at least 0. Has `retainMs`.                                                                                                                  |
+| `PgDollyClosedError`     | Used after `close()`.                                                                                                                                                            |
+| `PgDollyDumpError`       | `dumpSchema()` failed: `url` isn't a URL, `pg_dump` isn't on the `PATH`, or it failed. The message has what `pg_dump` printed. Has `exitCode`, `null` when `pg_dump` didn't run. |
 
 ## Compared to alternatives
 
