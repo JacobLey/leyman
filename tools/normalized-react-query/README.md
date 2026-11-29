@@ -377,7 +377,7 @@ Wraps `useSuspenseInfiniteQuery` with `skipToken` support for prefetched infinit
 
 ### `Linked`
 
-A `Linked<TParams, TQueryKey, TData, TQueryable>` (not exported by name, see [Usage](#usage)) is a reference to a specific query that has been (or is being) prefetched. It is produced by `.prefetchQuery()`, `.prefetchInfiniteQuery()`, `.link()`, `useNormalizedPrefetchQuery()` and `useNormalizedPrefetchInfiniteQuery()`.
+A `Linked<TParams, TQueryKey, TData, TQueryable>` (exported as a type only, so not for `instanceof`: see [Usage](#usage)) is a reference to a specific query that has been (or is being) prefetched. It is produced by `.prefetchQuery()`, `.prefetchInfiniteQuery()`, `.link()`, `useNormalizedPrefetchQuery()` and `useNormalizedPrefetchInfiniteQuery()`.
 
 Pass `Linked` instances to the `useNormalizedPrefetched*` hooks to subscribe to their data.
 

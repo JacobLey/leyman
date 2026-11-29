@@ -101,7 +101,7 @@ Like TanStack's hooks, each hook stays on the query client it first renders with
 
 ## `Linked`
 
-A reference to a query that is loaded, or loading. Made by `link()`, `prefetchQuery()`, `prefetchInfiniteQuery()` and the `Prefetch` hooks, and read by the `Prefetched` hooks.
+A reference to a query that is loaded, or loading. Made by `link()`, `prefetchQuery()`, `prefetchInfiniteQuery()` and the `Prefetch` hooks, and read by the `Prefetched` hooks. It is exported as a type only, so not for `instanceof`.
 
 | Method             | Returns                         |
 | ------------------ | ------------------------------- |

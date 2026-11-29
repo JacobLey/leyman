@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- normalized-react-query`, never by hand.
-b52802e6bc460a4f2a658a8d71ad40d98fe173e8e5696ab422562d0e63eccd05  tools/normalized-react-query/README.md
+8c99ddf302d82d9b791091713718686278fd03cc6e047d1c60ec4205c61d7b2c  tools/normalized-react-query/README.md
 263cf367f2ad58f09fac2c9f543f14a7efcd0d07954c1543c59bed5ffb5eba8b  tools/normalized-react-query/WHY-NORMALIZED-REACT-QUERY.md
 bd21973386020ad37370673716103ab28c8cb55f91db9a8d7f676065a1b9919e  tools/normalized-react-query/dist/index.d.ts
 370ab034b4df3263c198be3243329ef2c5127736c3116f24f332d7ee4e1eb803  tools/normalized-react-query/dist/infinite.d.ts
