@@ -594,6 +594,61 @@ suite('checkPackage', () => {
             }
         );
 
+        suite('peerDependencyRules.allowedVersions', () => {
+            const outsidePlugin = (rules: string): Record<string, string> => ({
+                ...goodPackage({
+                    dependencies: { plugin: '^1' },
+                    peerDependencies: { host: '^1 || ^2' },
+                }),
+                'pnpm-workspace.yaml': `packages:\n  - pkg\npeerDependencyRules:\n  allowedVersions:\n${rules}`,
+                'node_modules/plugin/package.json': JSON.stringify({
+                    peerDependencies: { host: '^1' },
+                }),
+                'node_modules/host/package.json': JSON.stringify({}),
+            });
+
+            withWorkspace.test(
+                "Notes a range settled by the dependency's allowed versions",
+                async ({ cwd, writeFiles }) => {
+                    await writeFiles(outsidePlugin("    plugin>host: '2'\n"));
+
+                    expect(await checkPackage({ profile: 'esm-only', cwd, tsc })).to.deep.equal({
+                        problems: [],
+                        suggestions: [
+                            `peerDependencies: host is "^1 || ^2", outside plugin's "^1", but peerDependencyRules.allowedVersions allows "plugin>host": "2".`,
+                        ],
+                        filesOnly: false,
+                    });
+                }
+            );
+
+            withWorkspace.test(
+                'Reports a range the allowed versions only partly cover',
+                async ({ cwd, writeFiles }) => {
+                    await writeFiles(outsidePlugin("    plugin>host: '2.0'\n"));
+
+                    const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                    expect(problems).to.deep.equal([
+                        `peerDependencies: host is "^1 || ^2", which allows versions outside plugin's "^1". Narrow it to fit.`,
+                    ]);
+                }
+            );
+
+            withWorkspace.test(
+                'Ignores allowed versions not scoped to the dependency',
+                async ({ cwd, writeFiles }) => {
+                    await writeFiles(outsidePlugin("    host: '2'\n    other>host: '2'\n"));
+
+                    const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                    expect(problems).to.deep.equal([
+                        `peerDependencies: host is "^1 || ^2", which allows versions outside plugin's "^1". Narrow it to fit.`,
+                    ]);
+                }
+            );
+        });
+
         withWorkspace.test(
             "Reports a dependency's peer that is not a version range",
             async ({ cwd, writeFiles }) => {

@@ -66,7 +66,8 @@ export interface CheckPackageResult {
      */
     readonly problems: readonly string[];
     /**
-     * Publint's suggestions, which are worth reading but don't fail anything.
+     * Publint's suggestions, and each peer range exception `peerDependencyRules.allowedVersions` settled, which are
+     * worth reading but don't fail anything.
      */
     readonly suggestions: readonly string[];
     /**
@@ -117,7 +118,7 @@ const toPath = (path: string | URL): string =>
  * `engines.node` if it has one.
  *
  * @param options - the package, and how to check it
- * @returns the problems found, and publint's suggestions
+ * @returns the problems found, and publint's suggestions and the peer range exceptions
  * @throws {Error} a `CheckPackageError` when the check itself can't run: no workspace root or
  * package manager, or no `tsc` for a package that publishes declarations
  */
@@ -166,17 +167,17 @@ export const checkPackage = async (
                   }),
         ]);
         // Read from the tarball, where `workspace:` and `catalog:` versions are the ranges npm gets
-        const peers = await peerProblems(cwd, lint.packageJson);
+        const peers = await peerProblems({ cwd, packWith, packageJson: lint.packageJson });
         return {
             problems: [
                 ...floor,
-                ...peers,
+                ...peers.problems,
                 ...published,
                 ...lint.problems,
                 ...typesResolution,
                 ...declarations,
             ],
-            suggestions: lint.suggestions,
+            suggestions: [...lint.suggestions, ...peers.notes],
             filesOnly: isFilesOnly,
         };
     } finally {

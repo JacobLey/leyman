@@ -103,6 +103,50 @@ suite('cli', () => {
             }
         );
 
+        withWorkspace.test(
+            "Ignores pnpm's allowed peer versions when packing with npm",
+            async ({ cwd, resolve, writeFiles, writeScript }) => {
+                await writeFiles({
+                    ...goodPackage({
+                        dependencies: { plugin: '^1' },
+                        peerDependencies: { host: '^1 || ^2' },
+                    }),
+                    'package-lock.json': '{}',
+                    'pnpm-workspace.yaml':
+                        "packages:\n  - pkg\npeerDependencyRules:\n  allowedVersions:\n    plugin>host: '2'\n",
+                    'node_modules/plugin/package.json': JSON.stringify({
+                        peerDependencies: { host: '^1' },
+                    }),
+                    'node_modules/host/package.json': JSON.stringify({}),
+                });
+                await rm(resolve('pnpm-lock.yaml'));
+                // The same stand-in for npm as above
+                await writeScript(
+                    'bin/npm',
+                    '#!/bin/sh\nout=$(pnpm "$@") || exit $?\nprintf "[%s]" "$out"\n'
+                );
+
+                // eslint-disable-next-line n/no-process-env -- The CLI finds npm on PATH, so the stand-in goes first
+                const env = { ...process.env, PATH: `${resolve('bin')}:${process.env.PATH ?? ''}` };
+
+                const thrown: unknown = await expect(
+                    execFileAsync(
+                        './bin.mjs',
+                        ['--cwd', cwd, '--profile', 'esm-only', '--tsc', tsc],
+                        {
+                            env,
+                        }
+                    )
+                ).to.be.rejectedWith(Error);
+
+                expect(thrown)
+                    .to.have.property('stderr')
+                    .that.includes(
+                        `peerDependencies: host is "^1 || ^2", which allows versions outside plugin's "^1". Narrow it to fit.`
+                    );
+            }
+        );
+
         withWorkspace.test('Prints problems and fails', async ({ cwd, writeFiles }) => {
             await writeFiles({ ...goodPackage(), 'pkg/data/a.json': '{}' });
 
