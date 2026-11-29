@@ -28,9 +28,8 @@ const lifecycleConfigSchema = objectSchema({
             'https://raw.githubusercontent.com/JacobLey/leyman/refs/heads/main/apps/turbo-lifecycle/out/schema.json'
         ),
         // The planner's schemas are Standard JSON Schemas, wrapped as custom Juniper schemas to compose here.
-        // Juniper schemas don't declare Standard types, so the dependency type is given rather than inferred.
         stages: customSchema<GenericLifecycleConfig<string>['stages']>(
-            makeStagesSchema<string>(dependsOnSchema)['~standard'].jsonSchema.input({
+            makeStagesSchema(dependsOnSchema)['~standard'].jsonSchema.input({
                 target: 'draft-2020-12',
             })
         ),

@@ -138,7 +138,7 @@ export type StagesSchema<Dependency, OutputDependency = Dependency> = StandardJS
  * Stages by name, each with its hooks and the dependencies the task runner accepts.
  *
  * The type of a dependency is inferred from the Standard types the `dependsOn` schema declares.
- * A schema that doesn't declare them infers `unknown`, so pass the dependency type instead.
+ * A schema that doesn't declare them (the `types` property is optional) infers `unknown`, so pass the dependency type instead.
  *
  * @template Dependency - entry of the task runner's `dependsOn`
  * @template OutputDependency - the entry once validated, when the `dependsOn` schema transforms it

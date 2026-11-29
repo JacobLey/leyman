@@ -148,13 +148,13 @@ Schemas of a config file, so a backend's JSON schema describes stages and bindin
 
 The schemas support the `draft-2020-12`, `draft-07` and `openapi-3.0` targets, and render the same JSON Schema for each, as they only use keywords all three read the same way. Any other target throws.
 
-`dependsOnSchema` is any Standard JSON Schema of an array, such as a Juniper schema. The stages schema renders it with the same options it is given, so the target reaches it too. `Dependency` is inferred from the Standard types the schema declares. Juniper schemas don't declare them, so with one, pass the type yourself:
+`dependsOnSchema` is any Standard JSON Schema of an array, such as a Juniper schema. The stages schema renders it with the same options it is given, so the target reaches it too. `Dependency` is inferred from the Standard types the schema declares, as Juniper's do. For a schema that doesn't declare them, pass the type yourself: `makeStagesSchema<string>(schema)`.
 
 ```ts
 import { arraySchema, customSchema, objectSchema, stringSchema } from 'juniper';
 import { bindingsSchema, type LifecycleConfig, makeStagesSchema } from 'lifecycle-planner';
 
-const stagesSchema = makeStagesSchema<string>(arraySchema(stringSchema()));
+const stagesSchema = makeStagesSchema(arraySchema(stringSchema()));
 
 const configSchema = objectSchema({
     properties: {

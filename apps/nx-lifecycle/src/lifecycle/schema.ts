@@ -27,9 +27,8 @@ const checkAndDryRunSchema = objectSchema({
 type Dependency = DependsOn[number];
 
 // The planner's schemas are Standard JSON Schemas, wrapped as custom Juniper schemas to compose here.
-// Juniper schemas don't declare Standard types, so the dependency type is given rather than inferred.
 export const stagesSchema = customSchema<LifecycleConfig<Dependency>['stages']>(
-    makeStagesSchema<Dependency>(dependsOnSchema)['~standard'].jsonSchema.input({
+    makeStagesSchema(dependsOnSchema)['~standard'].jsonSchema.input({
         target: 'draft-2020-12',
     })
 );
