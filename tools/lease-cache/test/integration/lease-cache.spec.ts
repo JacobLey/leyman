@@ -37,10 +37,12 @@ suite('LeaseCache', () => {
 
         for (const option of ['ttlMs', 'leaseMs', 'pollMs'] as const) {
             test(`Rejects a ${option} that isn't above 0`, () => {
-                expect(() => new LeaseCache({ ...options, [option]: 0 })).to.throw(
-                    LeaseCacheDurationError,
-                    `Invalid ${option}: 0. It must be a finite number above 0.`
-                );
+                expect(() => new LeaseCache({ ...options, [option]: 0 }))
+                    .to.throw(
+                        LeaseCacheDurationError,
+                        `Invalid ${option}: 0. It must be a finite number above 0.`
+                    )
+                    .that.includes({ name: 'LeaseCacheDurationError', value: 0, option });
             });
         }
 
