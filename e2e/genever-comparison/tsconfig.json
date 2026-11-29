@@ -17,13 +17,19 @@
       "path": "../../tools/test-chain/mocha-chain"
     },
     {
+      "path": "../../apps/populate-files/load-populate-files"
+    },
+    {
+      "path": "../../apps/juniper-arbitrary"
+    },
+    {
+      "path": "../../apps/juniper"
+    },
+    {
       "path": "../../leyman/expect"
     },
     {
       "path": "../../leyman/eslint-config"
-    },
-    {
-      "path": "../../apps/populate-files/load-populate-files"
     }
   ]
 }

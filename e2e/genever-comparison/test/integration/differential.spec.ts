@@ -1,0 +1,150 @@
+import type { Context } from 'mocha';
+import type { GenerateCase } from '#test/lib/schema-arbitrary.js';
+import type { ValueCase } from '#test/lib/values.js';
+import * as fc from 'fast-check';
+import { expect } from '@leyman/expect';
+import { after, before, suite, test } from 'mocha-chain';
+import {
+    buildGoHelper,
+    generateDifference,
+    GoGenerator,
+    tsGenerate,
+} from '#test/lib/differential.js';
+import { classifyKnown, classifyKnownValue } from '#test/lib/known.js';
+import { generateCaseArbitrary } from '#test/lib/schema-arbitrary.js';
+import { checkValueCases, decodeBatch } from '#test/lib/values.js';
+
+/**
+ * The TypeScript genever and genever-go, on generated schemas: both reject the same schemas with the same kind of error
+ * at the same pointer, and the types of both accept every value a schema accepts. A long run of the same checks is
+ * `node dist-test/hunt.js`.
+ */
+suite('differential', () => {
+    const go = new GoGenerator();
+
+    before(async function (this: Context) {
+        this.timeout(120_000);
+        await buildGoHelper();
+    });
+
+    after(() => {
+        go.close();
+    });
+
+    const lax = (schema: GenerateCase['schema']): GenerateCase => ({
+        schema,
+        openApi30: false,
+        strict: false,
+    });
+
+    suite('generate', () => {
+        // Discrepancies found by generated schemas, each fixed
+        const pinned: Record<string, GenerateCase> = {
+            // Genever-go panicked naming a reference to the root of an OpenAPI document
+            '$ref to the root of an OpenAPI document': lax({
+                openapi: '3.1.0',
+                info: { title: 'a', version: '1' },
+                paths: {},
+                components: { schemas: { A: { $ref: '#' } } },
+            }),
+            // Genever-go declared the property's struct within itself, forever
+            '$ref to the root beside a type': lax({
+                type: 'object',
+                properties: { a: { type: 'object', $ref: '#' } },
+            }),
+            '$ref to the root in allOf, beside anyOf': lax({
+                type: 'object',
+                properties: {
+                    a: { allOf: [{ $ref: '#' }], anyOf: [{ type: 'object' }, { type: 'string' }] },
+                },
+            }),
+        };
+        for (const [name, item] of Object.entries(pinned)) {
+            test(name, async () => {
+                for (const isStrict of [false, true]) {
+                    const both = { ...item, strict: isStrict };
+                    expect(generateDifference(tsGenerate(both), await go.generate(both))).to.equal(
+                        null
+                    );
+                }
+            });
+        }
+
+        test('a pattern each reads in its own dialect', async () => {
+            const item = lax({ type: 'string', pattern: '(?i)a' });
+            const [ts, goResult] = [tsGenerate(item), await go.generate(item)];
+            expect([ts.kind, goResult.kind]).to.deep.equal(['invalid', 'ok']);
+            expect(classifyKnown(ts, goResult)).to.equal('pattern dialect');
+        });
+
+        for (const seed of [1, 2]) {
+            test(`generated schemas, seed ${seed}`, async function (this: Context) {
+                this.timeout(120_000);
+                await fc.assert(
+                    fc.asyncProperty(generateCaseArbitrary, async item => {
+                        const ts = tsGenerate(item);
+                        const goResult = await go.generate(item);
+                        const difference = generateDifference(ts, goResult);
+                        return difference === null || classifyKnown(ts, goResult) !== null;
+                    }),
+                    { seed, numRuns: 3000 }
+                );
+            });
+        }
+    });
+
+    suite('values', () => {
+        test('pinned', async function (this: Context) {
+            this.timeout(120_000);
+            const cases: ValueCase[] = [
+                // Genever-go's struct dropped the keys a dependent didn't name
+                {
+                    schema: { dependentSchemas: { '~': { not: true } } },
+                    accepted: [{ a: true }, {}, 1],
+                    rejected: [{ '~': 1 }],
+                },
+                {
+                    schema: { type: 'object', dependentRequired: { a: ['b'] } },
+                    accepted: [{ c: 1 }, { a: 1, b: 2, c: 3 }],
+                    rejected: [{ a: 1 }],
+                },
+                // Genever-go's empty tuple didn't build
+                { schema: { const: [] }, accepted: [[]], rejected: [[1], {}] },
+                // The TypeScript genever wrote the index signature of each twice
+                {
+                    schema: { patternProperties: { '^[a-z]+$': true }, additionalProperties: true },
+                    accepted: [{ a: 1, B: [] }],
+                    rejected: [],
+                },
+                // A part that holds itself
+                {
+                    schema: { type: 'object', properties: { a: { type: 'object', $ref: '#' } } },
+                    accepted: [{}, { a: { a: {}, b: 1 } }],
+                    rejected: [{ a: 1 }],
+                },
+                {
+                    schema: {
+                        type: 'object',
+                        properties: { a: { type: ['object', 'null'], $ref: '#' } },
+                    },
+                    accepted: [{}, { a: {} }, { a: { a: {} } }],
+                    rejected: [{ a: null }],
+                },
+            ];
+            const report = await checkValueCases(cases);
+            expect(report.findings).to.deep.equal([]);
+        });
+
+        for (const seed of [1, 2]) {
+            test(`generated schemas, seed ${seed}`, async function (this: Context) {
+                this.timeout(300_000);
+                const report = await decodeBatch(seed, 40);
+                expect(
+                    report.findings.filter(finding => classifyKnownValue(finding) === null)
+                ).to.deep.equal([]);
+                // Of the values a schema rejects, some are accepted: the matrix is recorded, never asserted
+                expect(report.schemas).to.equal(40);
+            });
+        }
+    });
+});

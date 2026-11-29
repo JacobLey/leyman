@@ -26,7 +26,8 @@
     ".": "./dist/index.js"
   },
   "imports": {
-    "#internal/*": "./dist/*"
+    "#internal/*": "./dist/*",
+    "#test/*": "./dist-test/*"
   },
   "dependencies": {
     "genever": "workspace:^",
@@ -49,8 +50,13 @@
     "@types/mocha": "catalog:",
     "@types/node": "catalog:",
     "@typescript/native": "catalog:",
+    "ajv": "catalog:",
+    "ajv-formats": "catalog:",
     "c8": "catalog:",
     "eslint": "catalog:",
+    "fast-check": "catalog:",
+    "juniper": "workspace:^",
+    "juniper-arbitrary": "workspace:^",
     "load-populate-files": "workspace:^",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^"

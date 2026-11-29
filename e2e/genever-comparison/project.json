@@ -8,7 +8,21 @@
     "tsc": {},
     "tsc-test": {},
     "populate-files": {},
-    "mocha-integration-test": {},
+    "mocha-integration-test": {
+      "inputs": [
+        "...",
+        {
+          "input": "goSource",
+          "projects": [
+            "@leyman/genever-go",
+            "@leyman/e2e-genever-go-comparison"
+          ]
+        },
+        {
+          "runtime": "go version"
+        }
+      ]
+    },
     "coverage-report": {},
     "comparison-report": {
       "executor": "nx:run-commands",
