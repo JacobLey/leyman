@@ -71,10 +71,23 @@ suite('differential', () => {
         }
 
         test('a pattern each reads in its own dialect', async () => {
-            const item = lax({ type: 'string', pattern: '(?i)a' });
+            // `\z` is the end of the text in Go, and no escape in ECMAScript
+            const item = lax({ type: 'string', pattern: String.raw`a\z` });
             const [ts, goResult] = [tsGenerate(item), await go.generate(item)];
             expect([ts.kind, goResult.kind]).to.deep.equal(['invalid', 'ok']);
             expect(classifyKnown(ts, goResult)).to.equal('pattern dialect');
+        });
+
+        test('flags only ECMAScript sets', async () => {
+            for (const [pattern, kind] of [
+                ['(?i)a', 'invalid'],
+                ['(?U:a)', 'invalid'],
+                ['(?i-m:a)', 'ok'],
+            ] as const) {
+                const item = lax({ type: 'string', pattern });
+                const [ts, goResult] = [tsGenerate(item), await go.generate(item)];
+                expect([ts.kind, goResult.kind]).to.deep.equal([kind, kind]);
+            }
         });
 
         for (const seed of [1, 2]) {
@@ -151,6 +164,19 @@ suite('differential', () => {
                     },
                     accepted: [{}, { a: {} }, { a: { a: {} } }],
                     rejected: [{ a: null }],
+                },
+                // Both narrowed by a `not` of a schema their type only approximates, each fixed on both sides
+                { schema: { not: { oneOf: [{}, {}] } }, accepted: [null, 1, {}], rejected: [] },
+                {
+                    schema: { enum: ['a', 'b'], not: { const: 'a', pattern: 'b' } },
+                    accepted: ['a', 'b'],
+                    rejected: ['c'],
+                },
+                // A literal checked as fresh rejected a key no member of the union declares
+                {
+                    schema: { type: 'object', required: ['%'], dependentRequired: { b: [] } },
+                    accepted: [{ '%': true, b: true }],
+                    rejected: [{}],
                 },
             ];
             const report = await checkValueCases(cases);

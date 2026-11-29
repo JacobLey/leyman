@@ -148,29 +148,6 @@ const caseVariant = (value: Json): Json => {
         : Object.fromEntries([...entries, [swapCase(swapped[0]), swapped[1]]]);
 };
 
-/**
- * The largest `minItems`, `minProperties`, `minLength` or `minContains` a schema of the test may have: juniper-arbitrary
- * builds a value of that size, so `"minProperties": 1e20` exhausts the heap.
- */
-const maxMinimum = 1000;
-
-/**
- * Whether a schema asks for a value too large to generate.
- *
- * @param schema - generated schema
- * @returns if a minimum count of it is above {@link maxMinimum}
- */
-const hasLargeMinimum = (schema: Json): boolean =>
-    typeof schema === 'object' &&
-    schema !== null &&
-    Object.entries(schema).some(
-        ([key, value]) =>
-            (/^min(?:Contains|Items|Length|Properties)$/v.test(key) &&
-                typeof value === 'number' &&
-                value > maxMinimum) ||
-            hasLargeMinimum(value)
-    );
-
 const isDraft2020 = (schema: Json): boolean =>
     typeof schema === 'object' &&
     schema !== null &&
@@ -188,7 +165,7 @@ const isDraft2020 = (schema: Json): boolean =>
  * @returns the schema, with values it accepts and rejects
  */
 export const valueCase = (schema: Json, seed: number, count: number): ValueCase | null => {
-    if (!isDraft2020(schema) || hasLargeMinimum(schema)) {
+    if (!isDraft2020(schema)) {
         return null;
     }
     try {
@@ -207,7 +184,7 @@ export const valueCase = (schema: Json, seed: number, count: number): ValueCase 
             numRuns: count,
         });
     } catch {
-        // Nothing (or nothing found in time) matches it
+        // Nothing (or nothing found in time) matches it, or a match is too large to generate
     }
     const candidates = fc.sample(
         fc.oneof(
@@ -246,8 +223,11 @@ const isAssignability = (message: string): boolean =>
     !message.includes("not assignable to type '() =>");
 
 /**
- * Whether the TypeScript genever's type of each case accepts each of its values, as `tsc` says of a literal of it
- * assigned to the type, in one program.
+ * Whether the TypeScript genever's type of each case accepts each of its values, in one program. A value is accepted
+ * when `tsc` accepts a literal of it assigned to the type, or a variable holding the literal: a literal keeps the
+ * types of its strings and numbers, but is checked for keys no member of a union declares (`{ "a": 1, "b": 1 }` isn't
+ * a `{ a: unknown } & ({ b?: never } | {})`, though a variable holding it is), and a variable's widened type accepts
+ * nothing the literal's doesn't.
  *
  * @param cases - schemas and values
  * @returns per case, the diagnostics of the generated source, and whether each value is accepted
@@ -258,12 +238,13 @@ export const tsAccepts = (
     const files: Record<string, string> = {};
     for (const [index, { schema, values }] of cases.entries()) {
         files[`g${index}.ts`] = genever(schema, { strict: false });
+        // Zero-based lines 1 + 2i and 2 + 2i assign value i
         files[`v${index}.ts`] = [
             `import type { Schema } from './g${index}.js';`,
-            ...values.map(
-                (value, valueIndex) =>
-                    `export const v${valueIndex}: Schema = ${JSON.stringify(value)};`
-            ),
+            ...values.flatMap((value, valueIndex) => [
+                `export const v${valueIndex}: Schema = ${JSON.stringify(value)};`,
+                `const w${valueIndex} = ${JSON.stringify(value)}; export const x${valueIndex}: Schema = w${valueIndex};`,
+            ]),
         ].join('\n');
     }
     const diagnostics = typeCheck(files);
@@ -271,11 +252,14 @@ export const tsAccepts = (
         const rejectedLines = new Set(
             (diagnostics[`v${index}.ts`] ?? [])
                 .filter(({ message }) => isAssignability(message))
-                .map(({ line }) => line - 1)
+                .map(({ line }) => line)
         );
         return {
             source: (diagnostics[`g${index}.ts`] ?? []).map(({ message }) => message),
-            accepted: values.map((_, valueIndex) => !rejectedLines.has(valueIndex)),
+            accepted: values.map(
+                (_, valueIndex) =>
+                    !rejectedLines.has(1 + 2 * valueIndex) || !rejectedLines.has(2 + 2 * valueIndex)
+            ),
         };
     });
 };
