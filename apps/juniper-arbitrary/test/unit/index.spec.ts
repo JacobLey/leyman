@@ -1023,6 +1023,43 @@ suite('makeArbitrary', () => {
             });
         }
 
+        const tooLarge: Readonly<Record<string, readonly [Schema<unknown>, string]>> = {
+            'more properties than the limit': [
+                customSchema({ type: 'object', minProperties: 1e20 }),
+                'An object of at least 100000000000000000000 is more than the 100000 a generated value holds (at #)',
+            ],
+            'more items than the limit': [
+                customSchema({ type: 'array', minItems: 100_001 }),
+                'An array of at least 100001 is more than the 100000 a generated value holds (at #)',
+            ],
+            'more contained items than the limit': [
+                customSchema({ type: 'array', contains: {}, minContains: 1e20 }),
+                'An array of at least 100000000000000000000 is more than the 100000 a generated value holds (at #)',
+            ],
+            'more characters than the limit': [
+                customSchema({ type: 'object', properties: { a: { minLength: 1e20 } } }),
+                'A string of at least 100000000000000000000 is more than the 100000 a generated value holds (at #/properties/a)',
+            ],
+        };
+        for (const [name, [schema, message]] of Object.entries(tooLarge)) {
+            test(`when building: ${name}`, () => {
+                expect(() => makeArbitrary(schema)).to.throw(UnsatisfiableSchemaError, message);
+            });
+        }
+
+        test('a value at the size limit', () => {
+            const arbitrary = makeArbitrary(stringSchema().minLength(100_000));
+            const [value] = fc.sample(arbitrary, { numRuns: 1, seed: 42 });
+            expect(value?.length).to.be.at.least(100_000);
+        });
+
+        test('a minimum of a type no value has', () => {
+            const arbitrary = makeArbitrary(
+                customSchema({ type: ['null', 'string'], minProperties: 1e20, minItems: 1e20 })
+            );
+            expect(fc.sample(arbitrary, { numRuns: 5, seed: 42 })).to.include(null);
+        });
+
         const rarelyMatches: Readonly<Record<string, Schema<unknown>>> = {
             'a pattern random strings miss': stringSchema().pattern('^a$').pattern('^b$'),
             'a backreference, which plain strings miss':

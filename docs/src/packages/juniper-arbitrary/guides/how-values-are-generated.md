@@ -26,3 +26,5 @@ Generators aim at each keyword, then a validator checks the result. How a keywor
 ## When generation gives up
 
 A value is rejected up to 1000 times in a row before generation throws [`UnsatisfiableSchemaError`](/packages/juniper-arbitrary/reference/api#errors). That only happens for a schema random values rarely satisfy, such as a backreference in a `pattern`. Use a simpler schema, or a hand-written arbitrary with `.chain()`, for that part.
+
+Building throws it too when a value of a type the schema allows must hold more than 100,000 items, characters or properties (`minItems`, `minContains`, `minLength`, `minProperties`): one value that large already takes seconds to generate, and much larger ones run out of memory.

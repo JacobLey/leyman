@@ -28,6 +28,29 @@ const anyValue: ValueArbitrary = fc
     .map(value => JSON.parse(JSON.stringify(value)) as unknown);
 
 /**
+ * The most items, characters or properties a value must hold for it to be generated (`minItems`, `minContains`,
+ * `minLength`, `minProperties`). One value of about this many already takes seconds, and many more run out of memory.
+ */
+const maxSize = 100_000;
+
+/**
+ * Throws when the values of a type must hold more than `maxSize` of something.
+ *
+ * @param least - fewest a value holds
+ * @param what - items, characters or properties, of which type
+ * @param path - JSON Pointer to the schema
+ * @throws {UnsatisfiableSchemaError} when that is more than `maxSize`
+ */
+const checkSize = (least: number, what: string, path: string): void => {
+    if (least > maxSize) {
+        throw new UnsatisfiableSchemaError(
+            `${what} of at least ${least} is more than the ${maxSize} a generated value holds`,
+            path
+        );
+    }
+};
+
+/**
  * How deep a recursive schema goes. Each level multiplies the size of a value by its branching,
  * so this is small: deeper values add little that a few levels haven't already exercised.
  */
@@ -305,6 +328,9 @@ export class Builder {
         if (type === 'object') {
             return this.#buildObject(branch, path);
         }
+        if (type === 'string' && branch.minLength <= branch.maxLength) {
+            checkSize(branch.minLength, 'A string', path);
+        }
         const result =
             type === 'string'
                 ? stringArbitrary(branch)
@@ -363,6 +389,7 @@ export class Builder {
         if (restMax < 0 && required > 0) {
             return { unmatchedAt: path };
         }
+        checkSize(minimumLength, 'An array', path);
 
         const arrayConstraints = {
             depthIdentifier: this.#depthIdentifier,
@@ -476,6 +503,7 @@ export class Builder {
         if (minProperties > maxProperties || required.size > maxProperties) {
             return { unmatchedAt: path };
         }
+        checkSize(minProperties, 'An object', path);
         const additional = branch.additionalProperties;
         const compiledPatterns = patternProperties
             .entries()
