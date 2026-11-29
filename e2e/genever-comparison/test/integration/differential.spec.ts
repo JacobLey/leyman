@@ -132,6 +132,12 @@ suite('differential', () => {
                     accepted: [{ a: 1, B: [] }],
                     rejected: [],
                 },
+                // The TypeScript genever wrote a property a dependent names twice twice
+                {
+                    schema: { dependentRequired: { a: ['b', 'b'] } },
+                    accepted: [{ c: 1 }, { a: 1, b: 2 }],
+                    rejected: [{ a: 1 }],
+                },
                 // A part that holds itself
                 {
                     schema: { type: 'object', properties: { a: { type: 'object', $ref: '#' } } },
