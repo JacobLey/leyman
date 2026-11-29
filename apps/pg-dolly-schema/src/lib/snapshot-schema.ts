@@ -35,7 +35,8 @@ export interface SnapshotSchemaOptions {
     /**
      * Tables to keep the rows of too, e.g. the migration tool's own (`drizzle.__drizzle_migrations`), so a database
      * built from the file knows its migrations ran, and migrating it does nothing. Each is a `pg_dump --table`
-     * pattern.
+     * pattern. The rows are dumped as they are, so they must be the same on every run (no time a migration ran), or
+     * the check always fails.
      */
     readonly data?: readonly string[] | undefined;
     /**

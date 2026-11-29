@@ -42,7 +42,9 @@ ESM only, for Node.js. Needs a Postgres server in `DATABASE_URL` (as a user that
 pg-dolly-schema --migrate 'drizzle-kit migrate'
 ```
 
-This clones an empty database on the server, runs the migrate command with `DATABASE_URL` set to it, dumps its schema and writes it to `schema.sql`. In CI (or with `--check`) it fails instead if `schema.sql` would change. The databases it made are dropped at the end, except the one a failed migrate command ran on, which is kept to inspect.
+This clones an empty database on the server, runs the migrate command with `DATABASE_URL` set to it, dumps its schema and writes it to `schema.sql`. In CI (or with `--check`) it fails instead if `schema.sql` would change.
+
+The clones it made are dropped at the end, except the one a failed migrate command ran on, which is kept to inspect. The templates they came from stay, as pg-dolly keeps every template: an empty one, and one for each distinct dump, named `<prefix>_t_<hash>`. Tests with the same prefix and no seed clone the dump's template rather than build it again. The first pg-dolly run with the prefix a day after a template was last used drops it, and [pg-dolly's README](https://www.npmjs.com/package/pg-dolly#how-it-works) says how to drop them sooner.
 
 ## Migrate commands
 
@@ -63,7 +65,20 @@ Migration tools add a table of their own to record what ran (Drizzle's `drizzle.
 pg-dolly-schema --migrate 'drizzle-kit migrate' --data drizzle.__drizzle_migrations
 ```
 
-Migrating a database built from that file then does nothing. The rows come from the migration files, so the file only changes when a migration does.
+Migrating a database built from that file then does nothing.
+
+`--data` dumps the rows as they are, so they must come out the same on every run, or `--check` fails every time. Drizzle's table works: each row is a migration's hash and the time written in its journal. A table that records when each migration ran doesn't, such as one with `applied_at timestamptz DEFAULT now()`, Prisma's `_prisma_migrations` (a random `id`, and `started_at`) or Kysely's `kysely_migration` (`timestamp`). With plain SQL files, record each migration by its name alone:
+
+```sql
+-- migrations/001_init.sql
+CREATE TABLE public.schema_migrations (name text PRIMARY KEY);
+INSERT INTO public.schema_migrations VALUES ('001_init');
+
+-- migrations/002_orders.sql
+INSERT INTO public.schema_migrations VALUES ('002_orders');
+```
+
+With `--data public.schema_migrations`, the file then only changes when a migration does.
 
 ## In CI
 

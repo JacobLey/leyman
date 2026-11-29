@@ -16,7 +16,7 @@ pg-dolly-schema --migrate <command> [--file schema.sql] [--cwd .] [--check] [--d
 | `--file`          | `schema.sql`              | File to write the schema to, relative to `--cwd`.                                                       |
 | `--cwd`           | `.`                       | Directory the command runs in, and `--file` is relative to.                                             |
 | `--check`, `--ci` | `true` in CI              | Fail if the file is not up to date, rather than writing it. `--no-check` writes even in CI.             |
-| `--data`          | —                         | Table to keep the rows of too, e.g. the migration tool's own. Repeat for several.                       |
+| `--data`          | —                         | Table to keep the rows of too, e.g. the migration tool's own. Repeat for several. Its rows must be the same on every run: see [Migrate commands](/packages/pg-dolly-schema/getting-started#migrate-commands). |
 | `--prefix`        | `pg_dolly`                | Prefix of the databases created, as in [`PgDolly.connect()`](/packages/pg-dolly/reference/api#options). |
 
 Every option can also be set as an environment variable: `PG_DOLLY_SCHEMA_` and the option in capitals (`PG_DOLLY_SCHEMA_MIGRATE`). The server is always `DATABASE_URL`.
