@@ -10688,7 +10688,7 @@ packages:
     resolution: {directory: apps/juniper, type: directory}
     engines: {node: '>=22.13.0'}
     peerDependencies:
-      eslint: 'catalog:'
+      eslint: ^10.0.0
     peerDependenciesMeta:
       eslint:
         optional: true
