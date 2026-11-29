@@ -1,8 +1,12 @@
 import { isCI } from 'ci-info';
+import { YAMLError } from 'yaml';
 import yargs from 'yargs';
-import { EntryScript } from 'entry-script';
+import { EntryScript, ExpectedError } from 'entry-script';
+import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
 import { geneverFile } from './genever-file.js';
-import { defaultTypedMinItems } from './lib/convert.js';
+import { defaultTypedMinItems, readTypedMinItems } from './lib/convert.js';
+import { GeneverError } from './lib/errors.js';
+import { hostFilter } from './lib/hosts.js';
 
 const yargsOutput = (e: Error | undefined, _argv: unknown, log: string): void => {
     if (e) {
@@ -13,6 +17,52 @@ const yargsOutput = (e: Error | undefined, _argv: unknown, log: string): void =>
     } else if (log) {
         console.log(log);
     }
+};
+
+/**
+ * Whether an error is from a system call, such as reading a file that doesn't exist.
+ *
+ * @param error - a caught value
+ * @returns true for a Node.js system error
+ */
+const isSystemError = (error: unknown): boolean =>
+    Error.isError(error) && typeof (error as { syscall?: unknown }).syscall === 'string';
+
+/**
+ * Wraps an error the user caused (in the input, its files, the output file or the environment) in an
+ * `ExpectedError` saying what to do, so it prints without a stack. Anything else is a bug, returned as is.
+ *
+ * @param error - what `geneverFile` threw
+ * @param input - the input, as given
+ * @returns the error to throw
+ */
+const toCliError = (error: unknown, input: string): unknown => {
+    if (error instanceof PopulateFilesCheckError) {
+        return new ExpectedError(
+            'The output file is out of date. Run genever without --ci to update it',
+            {
+                cause: error,
+            }
+        );
+    }
+    if (error instanceof PopulateFilesOwnershipError) {
+        return new ExpectedError(
+            'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it',
+            { cause: error }
+        );
+    }
+    const isExpected =
+        error instanceof GeneverError ||
+        error instanceof SyntaxError ||
+        error instanceof YAMLError ||
+        isSystemError(error);
+    // Only a bug in genever is not expected, which no test can cause
+    /* c8 ignore next 4 */
+    // eslint-disable-next-line unicorn/prefer-ternary -- a statement of its own, so coverage can skip it
+    if (!isExpected) {
+        return error;
+    }
+    return new ExpectedError(`Could not generate types for ${input}`, { cause: error });
 };
 
 /**
@@ -125,7 +175,7 @@ export default class Cli extends EntryScript {
                             },
                             force: {
                                 describe:
-                                    'With --signed, overwrite the output file even if it was edited',
+                                    'With --signed or --manifest, overwrite the output file even if it was edited',
                                 type: 'boolean',
                                 default: false,
                             },
@@ -141,29 +191,42 @@ export default class Cli extends EntryScript {
                     // `parseAsync` is given a callback: https://github.com/yargs/yargs/issues/1975
                     // @drop-when released https://github.com/yargs/yargs/issues/1975 tagged v*
                     if (!options.fetch && options.fetchHost !== undefined) {
-                        console.error('--fetch-host loads URLs, which --no-fetch disables');
-                        process.exitCode = 1;
-                        return;
+                        throw new ExpectedError(
+                            '--fetch-host loads URLs, which --no-fetch disables'
+                        );
+                    }
+                    try {
+                        hostFilter(options.fetchHost ?? true);
+                    } catch (error) {
+                        throw new ExpectedError('Invalid --fetch-host', { cause: error });
+                    }
+                    try {
+                        readTypedMinItems(options.typedMinItems);
+                    } catch (error) {
+                        throw new ExpectedError('Invalid --typed-min-items', { cause: error });
                     }
 
-                    const { output, updated } = await geneverFile(options.input, {
-                        check: options.ci,
-                        cwd: options.cwd,
-                        dryRun: options.dryRun,
-                        force: options.force,
-                        signed: options.signed,
-                        ...(options.manifest !== undefined && { manifest: options.manifest }),
-                        fetch: options.fetch ? (options.fetchHost ?? true) : false,
-                        name: options.name,
-                        openApi30: options.openApi30,
-                        ...(options.output !== undefined && { output: options.output }),
-                        parameterDefaults: options.parameterDefaults,
-                        strict: options.strict,
-                        typedMinItems: options.typedMinItems,
-                    });
-
-                    if (updated) {
-                        console.log(output);
+                    try {
+                        const { output, updated } = await geneverFile(options.input, {
+                            check: options.ci,
+                            cwd: options.cwd,
+                            dryRun: options.dryRun,
+                            force: options.force,
+                            signed: options.signed,
+                            ...(options.manifest !== undefined && { manifest: options.manifest }),
+                            fetch: options.fetch ? (options.fetchHost ?? true) : false,
+                            name: options.name,
+                            openApi30: options.openApi30,
+                            ...(options.output !== undefined && { output: options.output }),
+                            parameterDefaults: options.parameterDefaults,
+                            strict: options.strict,
+                            typedMinItems: options.typedMinItems,
+                        });
+                        if (updated) {
+                            console.log(output);
+                        }
+                    } catch (error) {
+                        throw toCliError(error, options.input);
                     }
                 }
             )

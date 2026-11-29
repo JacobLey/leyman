@@ -10,6 +10,20 @@ import { startSchemaServer } from './lib/server.js';
 
 const execAsync = promisify(exec);
 
+/**
+ * Runs a command that must fail.
+ *
+ * @param command - shell command, expected to exit with an error
+ * @returns its exit code and output
+ */
+const execFailure = async (
+    command: string
+): Promise<{ code: number; stderr: string; stdout: string }> => {
+    const thrown: unknown = await expect(execAsync(command)).to.be.rejectedWith(Error);
+    const { code, stderr, stdout } = thrown as { code: number; stderr: string; stdout: string };
+    return { code, stderr, stdout };
+};
+
 suite('cli', () => {
     test('--help', async () => {
         const result = await execAsync('./bin.mjs --help');
@@ -92,13 +106,73 @@ suite('cli', () => {
             expect(result.stderr).to.equal('');
         });
 
-        withTmpDir.test('--ci fails when out of date', async ctx => {
+        withTmpDir.test('--ci fails when out of date, without a stack', async ctx => {
             await ctx.writeJson('user.json', userSchema);
 
-            await expect(
-                execAsync(`./bin.mjs user.json --ci --cwd ${ctx.tmpDir.path}`)
-            ).to.be.rejectedWith(Error);
+            expect(
+                await execFailure(`./bin.mjs user.json --ci --cwd ${ctx.tmpDir.path}`)
+            ).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'The output file is out of date. Run genever without --ci to update it',
+                    `Caused by: PopulateFilesCheckError: File ${ctx.resolve('user.ts')} not up to date. Reason: file-not-exist`,
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
             await expect(access(ctx.resolve('user.ts'))).to.be.rejectedWith(Error);
+        });
+
+        withTmpDir.test(
+            '--manifest refuses to overwrite an edited file, unless --force',
+            async ctx => {
+                await ctx.writeJson('user.json', userSchema);
+                const command = `./bin.mjs user.json --manifest generated.json --ci=false --cwd ${ctx.tmpDir.path}`;
+                await execAsync(command);
+                await writeFile(ctx.resolve('user.ts'), 'handwritten\n');
+
+                expect(await execFailure(command)).to.deep.equal({
+                    code: 1,
+                    stderr: [
+                        'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it',
+                        `Caused by: PopulateFilesOwnershipError: File ${ctx.resolve('user.ts')} was edited since it was generated. Pass \`force\` to overwrite it.`,
+                        '',
+                    ].join('\n'),
+                    stdout: '',
+                });
+                expect(await ctx.read('user.ts')).to.equal('handwritten\n');
+
+                await execAsync(`${command} --force`);
+
+                expect(await ctx.read('user.ts')).to.contain('export type Schema');
+            }
+        );
+
+        withTmpDir.test('fails on a missing input, without a stack', async ctx => {
+            expect(
+                await execFailure(`./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`)
+            ).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'Could not generate types for user.json',
+                    `Caused by: Error: ENOENT: no such file or directory, open '${ctx.resolve('user.json')}'`,
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
+        });
+
+        withTmpDir.test('fails on input that is not JSON, without a stack', async ctx => {
+            await writeFile(ctx.resolve('user.json'), '{');
+
+            const { code, stderr } = await execFailure(
+                `./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`
+            );
+
+            expect(code).to.equal(1);
+            expect(stderr).to.match(
+                /^Could not generate types for user\.json\nCaused by: SyntaxError: [^\n]+\n$/v
+            );
         });
 
         withTmpDir.test('--dry-run does not write', async ctx => {
@@ -115,10 +189,17 @@ suite('cli', () => {
                 properties: { a: { type: 'foo' } },
             });
 
-            const thrown: unknown = await expect(
-                execAsync(`./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`)
-            ).to.be.rejectedWith(Error);
-            expect(thrown).to.have.property('stderr').that.includes('#/properties/a/type');
+            expect(
+                await execFailure(`./bin.mjs user.json --ci=false --cwd ${ctx.tmpDir.path}`)
+            ).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'Could not generate types for user.json',
+                    'Caused by: GeneverInvalidSchemaError: type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/properties/a/type)',
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
         });
 
         withTmpDir.test('OpenAPI document', async ctx => {
@@ -147,14 +228,15 @@ suite('cli', () => {
         withTmpDir.test('--typed-min-items that is not a count', async ctx => {
             await ctx.writeJson('user.json', { type: 'array', minItems: 1 });
 
-            const thrown: unknown = await expect(
-                execAsync(
+            expect(
+                await execFailure(
                     `./bin.mjs user.json --ci=false --typed-min-items -1 --cwd ${ctx.tmpDir.path}`
                 )
-            ).to.be.rejectedWith(Error);
-            expect(thrown)
-                .to.have.property('stderr')
-                .that.includes('typedMinItems must be a non-negative integer, got -1');
+            ).to.deep.equal({
+                code: 1,
+                stderr: 'Invalid --typed-min-items\nCaused by: TypeError: typedMinItems must be a non-negative integer, got -1\n',
+                stdout: '',
+            });
         });
 
         withTmpDir.test('--no-strict', async ctx => {
@@ -209,6 +291,20 @@ suite('cli', () => {
                     generateRemote(ctx, '--fetch-host example.test')
                 ).to.be.rejectedWith(Error);
                 expect(thrown).to.have.property('stderr').that.includes('not an allowed host');
+            });
+
+            withTmpDir.test('--fetch-host that is not a host', async ctx => {
+                await ctx.writeJson('user.json', userSchema);
+
+                expect(
+                    await execFailure(
+                        `./bin.mjs user.json --ci=false --fetch-host 'a b' --cwd ${ctx.tmpDir.path}`
+                    )
+                ).to.deep.equal({
+                    code: 1,
+                    stderr: 'Invalid --fetch-host\nCaused by: TypeError: Not a host: "a b"\n',
+                    stdout: '',
+                });
             });
 
             withTmpDir.test('--no-fetch', async ctx => {

@@ -54,7 +54,8 @@ export interface GeneverFileOptions extends Omit<GeneverOptions, 'baseUri'> {
      */
     dryRun?: boolean;
     /**
-     * With `signed`, overwrite the output file even if it was edited, or is not signed yet.
+     * With `signed` or `manifest`, overwrite the output file even if it was edited, or (with `signed`) is not
+     * signed yet.
      *
      * @default false
      */
@@ -91,7 +92,7 @@ export interface GeneverFileOptions extends Omit<GeneverOptions, 'baseUri'> {
  * @throws {GeneverError} if the schema is invalid, breaks a strict mode rule, or is not supported
  * @throws {GeneverLoadError} if a referenced file or URL can't be loaded
  * @throws {TypeError} if `fetch` lists something that is not a host, or `typedMinItems` is not a non-negative integer
- * @throws {PopulateFilesOwnershipError} with `signed`, if the output file was edited or is not signed
+ * @throws {PopulateFilesOwnershipError} with `signed` or `manifest`, if the output file was edited (or is not signed)
  * @throws {SyntaxError | YAMLError} if the input can't be parsed
  */
 export const geneverFile = async (
