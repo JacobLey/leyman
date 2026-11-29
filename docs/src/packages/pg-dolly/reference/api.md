@@ -34,7 +34,7 @@ Gets the template for a schema, building it unless an earlier run already did. C
 | Parameter      | Type     | Description                                                                                                                                                       |
 | -------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `sql`          | `string` | The schema, e.g. a committed `schema.sql`. An empty string gives an empty database, e.g. to run migrations in.                                                    |
-| `options.seed` | `string` | SQL run after the schema, for data every test starts from. Part of the hash. See [Data every test needs](/packages/pg-dolly/guides/schema#data-every-test-needs). |
+| `options.seed` | `string` | SQL run after the schema, on a connection of its own, for data every test starts from. Part of the hash. See [Data every test needs](/packages/pg-dolly/guides/schema#data-every-test-needs). |
 
 **Returns** `Promise<DollyTemplate>`:
 

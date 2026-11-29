@@ -66,6 +66,9 @@ export interface TemplateOptions {
     /**
      * SQL run after the schema, for data every test starts from (e.g. reference rows), so the schema can stay what
      * the migrations build. Part of the template's hash, like the schema: a changed seed builds a new template.
+     *
+     * It runs on a connection of its own, as a test's would, with the database's `settings` (e.g. its `search_path`),
+     * whatever the schema set for its own session: a dump empties the `search_path`.
      */
     readonly seed?: string | undefined;
 }
@@ -488,15 +491,12 @@ export class PgDolly {
                 kind: 'build',
                 run: this.#run,
             });
-            const client = new Client({ connectionString: this.#urlOf(building) });
-            await client.connect();
-            try {
-                await client.query(sql);
-                if (seed) {
-                    await client.query(seed);
-                }
-            } finally {
-                await client.end();
+            await this.#execute(building, sql);
+            if (seed) {
+                // On a connection of its own: the schema can change the session's settings, as a dump's
+                // `set_config('search_path', '', false)` does, and the seed runs as a test's connection would see
+                // the database, with its `settings`
+                await this.#execute(building, seed);
             }
             await this.#query(
                 `ALTER DATABASE ${this.#identifier(building)} WITH IS_TEMPLATE true ALLOW_CONNECTIONS false`
@@ -508,6 +508,22 @@ export class PgDolly {
         } catch (error) {
             await this.#drop(building, isTemplate);
             throw error;
+        }
+    }
+
+    /**
+     * Runs SQL on a new connection to a database.
+     *
+     * @param name - Database name
+     * @param sql - Statements to run
+     */
+    async #execute(name: string, sql: string): Promise<void> {
+        const client = new Client({ connectionString: this.#urlOf(name) });
+        await client.connect();
+        try {
+            await client.query(sql);
+        } finally {
+            await client.end();
         }
     }
 

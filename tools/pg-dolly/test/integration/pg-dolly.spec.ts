@@ -4,6 +4,7 @@ import { expect } from '@leyman/expect';
 import { before, suite, test } from 'mocha-chain';
 import {
     defaultSettings,
+    dumpSchema,
     PgDolly,
     PgDollyClosedError,
     PgDollyError,
@@ -269,6 +270,46 @@ suite('PgDolly', () => {
                 { id: 1, name: 'DOLLY' },
             ]);
         });
+
+        withPrefix.test(
+            "Seeds a dumped schema with the database's search_path",
+            async ({ open }) => {
+                const dolly = await open();
+                const source = await cloneSchema(dolly);
+                const dump = await dumpSchema(source.url);
+                // The dump empties the search_path for the rest of its session
+                expect(dump).to.include("set_config('search_path', '', false)");
+
+                const template = await dolly.template(dump, {
+                    seed: "INSERT INTO item (id, name) VALUES (1, 'dolly')",
+                });
+                const database = await template.clone();
+
+                expect(await query(database.url, 'SELECT id, name FROM item')).to.deep.equal([
+                    { id: 1, name: 'DOLLY' },
+                ]);
+            }
+        );
+
+        withPrefix.test(
+            'Seeds a dumped schema with the search_path in the settings',
+            async ({ open }) => {
+                const dolly = await open({ settings: { search_path: ['app'] } });
+                const app = await dolly.template(
+                    'CREATE SCHEMA app; CREATE TABLE app.thing (id integer);'
+                );
+                const source = await app.clone();
+
+                const template = await dolly.template(await dumpSchema(source.url), {
+                    seed: 'INSERT INTO thing VALUES (1)',
+                });
+                const database = await template.clone();
+
+                expect(await query(database.url, 'SELECT id FROM app.thing')).to.deep.equal([
+                    { id: 1 },
+                ]);
+            }
+        );
 
         withPrefix.test('Gives a different seed a different template', async ({ open }) => {
             const dolly = await open();

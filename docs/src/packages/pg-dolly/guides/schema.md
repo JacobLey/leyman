@@ -24,7 +24,7 @@ The [OpenAPI demo](/demos/openapi/) does this with Drizzle.
 
 ## Data every test needs
 
-Data most tests need (reference rows, a default account) doesn't belong in `schema.sql`, which holds what the migrations build. Pass it as a seed instead. The seed is SQL run once into the template, after the schema, so every clone starts with it.
+Data most tests need (reference rows, a default account) doesn't belong in `schema.sql`, which holds what the migrations build. Pass it as a seed instead. The seed is SQL run once into the template, after the schema, so every clone starts with it. It runs on a connection of its own, as a test's would, so unqualified names resolve with the database's `search_path` (from `settings`, or the server's default), even after a dumped schema empties it for its own session.
 
 ```ts
 // @filename: node.d.ts

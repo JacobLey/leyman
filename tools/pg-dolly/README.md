@@ -186,7 +186,7 @@ The docs site shows the same with [Mocha and Vitest](https://jacobley.github.io/
 
 ## Data every test needs
 
-Data most tests need (reference rows, a default account) shouldn't go in `schema.sql`, which holds what the migrations build. Pass it as a seed instead. It runs once, after the schema, and every clone starts with it:
+Data most tests need (reference rows, a default account) shouldn't go in `schema.sql`, which holds what the migrations build. Pass it as a seed instead. It runs once, after the schema, and every clone starts with it. It runs on a connection of its own, as a test's would, so unqualified names resolve with the database's `search_path`, even after a dumped schema empties it for its own session:
 
 ```ts
 const template = await dolly.template(await readFile('schema.sql', 'utf8'), {
@@ -248,10 +248,10 @@ Connects to the server, and drops what earlier runs left behind (see [How it wor
 
 Gets the template for a schema, building it unless an earlier run already did. Calls with the same SQL share one template, and templates are built one at a time.
 
-| Parameter      | Type     | Description                                                                                                     |
-| -------------- | -------- | --------------------------------------------------------------------------------------------------------------- |
-| `sql`          | `string` | The schema, e.g. a committed `schema.sql`. An empty string gives an empty database, e.g. to run migrations in.  |
-| `options.seed` | `string` | SQL run after the schema, for data every test starts from. See [Data every test needs](#data-every-test-needs). |
+| Parameter      | Type     | Description                                                                                                                                 |
+| -------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sql`          | `string` | The schema, e.g. a committed `schema.sql`. An empty string gives an empty database, e.g. to run migrations in.                              |
+| `options.seed` | `string` | SQL run after the schema, on a connection of its own, for data every test starts from. See [Data every test needs](#data-every-test-needs). |
 
 **Returns** `Promise<DollyTemplate>`: `{ name, hash, clone }`, where `hash` is the hash of the SQL (schema and seed), and `name` is `<prefix>_t_<hash>`.
 
