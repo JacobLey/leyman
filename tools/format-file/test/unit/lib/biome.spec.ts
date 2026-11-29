@@ -82,6 +82,33 @@ suite('Biome', function (this: Suite) {
         });
     });
 
+    suite('formatBiomeText', () => {
+        withTmpCwd.test('Returns the text unchanged when formatting is off for it', async ctx => {
+            await ctx.write(
+                'biome.json',
+                JSON.stringify({ json: { formatter: { enabled: false } } })
+            );
+
+            expect(
+                await createFormatters().biome.formatBiomeText('{"a":1}', ctx.resolve('file.json'))
+            ).to.equal('{"a":1}');
+        });
+
+        withTmpCwd.test('Still rejects a syntax error in text it formats', async ctx => {
+            await ctx.write(
+                'biome.json',
+                JSON.stringify({ json: { formatter: { enabled: false } } })
+            );
+
+            await expect(
+                createFormatters().biome.formatBiomeText(
+                    unformatted.invalid,
+                    ctx.resolve('file.js')
+                )
+            ).to.be.rejectedWith(Error);
+        });
+    });
+
     suite('formatBiomeFiles', () => {
         const withIgnored = withTmpCwd.beforeEach(async ctx => {
             await ctx.write(

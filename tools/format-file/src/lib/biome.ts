@@ -30,6 +30,34 @@ const existingFiles = async (files: readonly string[], cwd: string): Promise<rea
 };
 
 /**
+ * What Biome prints first to stderr when it doesn't format text from stdin because formatting is turned off for it
+ * (such as `json.formatter.enabled: false`).
+ *
+ * @see https://github.com/biomejs/biome/blob/56538746c00fcd8e3ef8bad0a9bc59f024dc422d/crates/biome_cli/src/runner/impls/process_file/format.rs#L191-L197
+ */
+const notFormattedNotice =
+    'The content was not formatted because the formatter is currently disabled.\n';
+
+/**
+ * Whether Biome failed only because formatting is turned off for the text. Biome then exits with 1 after echoing the
+ * text unchanged to stdout and printing `notFormattedNotice`, with no structured report for stdin, so all three are
+ * checked and any other failure still rejects.
+ *
+ * @param error - error from running Biome on the text
+ * @param text - text passed to Biome
+ * @returns true if the text was left unformatted because formatting is off
+ */
+const isNotFormatted = (error: unknown, text: string): boolean =>
+    Error.isError(error) &&
+    'code' in error &&
+    error.code === 1 &&
+    'stdout' in error &&
+    error.stdout === text &&
+    'stderr' in error &&
+    typeof error.stderr === 'string' &&
+    error.stderr.startsWith(notFormattedNotice);
+
+/**
  * Biome formatter.
  *
  * Biome is an optional peer dependency, so its path is injected to allow simulating it being uninstalled.
@@ -103,10 +131,17 @@ export class Biome {
     }
 
     async #formatBiomeText(text: string, filePath: string, cwd: string): Promise<string> {
-        return execWithInput(
-            this.#getBiomePath(),
-            ['format', '--vcs-enabled=false', `--stdin-file-path=${filePath}`],
-            { input: text, cwd }
-        );
+        try {
+            return await execWithInput(
+                this.#getBiomePath(),
+                ['format', '--vcs-enabled=false', '--colors=off', `--stdin-file-path=${filePath}`],
+                { input: text, cwd }
+            );
+        } catch (error) {
+            if (isNotFormatted(error, text)) {
+                return text;
+            }
+            throw error;
+        }
     }
 }

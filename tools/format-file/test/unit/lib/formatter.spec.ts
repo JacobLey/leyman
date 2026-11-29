@@ -452,6 +452,17 @@ suite('Formatter', function (this: Suite) {
             expect(thrown).to.have.property('formatter', 'biome');
         });
 
+        withTmpCwd.test('Returns the text when Biome has formatting off for it', async ctx => {
+            await ctx.write(
+                'biome.json',
+                JSON.stringify({ json: { formatter: { enabled: false } } })
+            );
+
+            expect(
+                await createFormatters().formatter.formatText('{"a":1}', { ext: '.json' })
+            ).to.equal('{"a":1}');
+        });
+
         withTmpCwd.test('Rejects when the specified formatter is not installed', async () => {
             const thrown: unknown = await expect(
                 createFormatters({ prettier: false }).formatter.formatText(unformatted.js, {
