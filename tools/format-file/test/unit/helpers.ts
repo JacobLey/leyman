@@ -1,5 +1,5 @@
 import type { DirectoryResult } from 'tmp-promise';
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { dir } from 'tmp-promise';
 import { bind, createContainer, createModule } from 'haywire';
@@ -34,10 +34,23 @@ const notInstalled = (): never => {
 };
 
 /**
+ * Choose how Biome is found.
+ *
+ * @param biome - whether Biome is installed, or the path of the executable to run as Biome
+ * @returns the binding's factory
+ */
+const biomePathFactory = (biome: boolean | string): (() => string) => {
+    if (typeof biome === 'string') {
+        return () => biome;
+    }
+    return biome ? biomePath : notInstalled;
+};
+
+/**
  * Build formatters with real tools, optionally simulating that some are not installed.
  *
  * @param [installed] - which formatters are installed (default both)
- * @param [installed.biome] - biome is installed
+ * @param [installed.biome] - biome is installed, or the path of an executable to run in its place
  * @param [installed.prettier] - prettier is installed
  * @returns formatter instances sharing a container
  */
@@ -45,14 +58,12 @@ export const createFormatters = ({
     biome = true,
     prettier = true,
 }: {
-    biome?: boolean;
+    biome?: boolean | string;
     prettier?: boolean;
 } = {}): { biome: Biome; prettier: Prettier; formatter: Formatter } => {
     const container = createContainer(
         formatterModule.mergeModule(
-            createModule(
-                bind(biomePathId).withFactory(biome ? biomePath : notInstalled)
-            ).addBinding(
+            createModule(bind(biomePathId).withFactory(biomePathFactory(biome))).addBinding(
                 bind(prettierImportId).withFactory(prettier ? prettierImport : notInstalled)
             )
         )
@@ -62,6 +73,35 @@ export const createFormatters = ({
         prettier: container.get(Prettier),
         formatter: container.get(Formatter),
     };
+};
+
+/**
+ * Write an executable that runs the installed Biome, but first exits with an error if any file passed is missing, as
+ * Biome 2.6.9 and later do even with `--no-errors-on-unmatched`.
+ *
+ * @param directory - where to write it
+ * @returns its path
+ */
+export const writeBiomeFailingOnMissingFiles = async (directory: string): Promise<string> => {
+    const path = Path.join(directory, 'biome-failing-on-missing-files.mjs');
+    await writeFile(
+        path,
+        [
+            '#!/usr/bin/env node',
+            "import { execFileSync } from 'node:child_process';",
+            "import { existsSync } from 'node:fs';",
+            'const args = process.argv.slice(2);',
+            "const files = args.slice(1).filter(arg => !arg.startsWith('-'));",
+            'if (files.some(file => !existsSync(file))) {',
+            "    console.error('fs/cantRead');",
+            '    process.exit(1);',
+            '}',
+            `execFileSync(${JSON.stringify(biomePath())}, args, { stdio: 'inherit' });`,
+            '',
+        ].join('\n')
+    );
+    await chmod(path, 0o755);
+    return path;
 };
 
 export interface TmpCwd {

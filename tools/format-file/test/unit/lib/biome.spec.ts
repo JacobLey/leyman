@@ -1,7 +1,13 @@
 import type { Suite } from 'mocha';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
-import { createFormatters, createTmpCwd, formatted, unformatted } from '#test/unit/helpers.js';
+import {
+    createFormatters,
+    createTmpCwd,
+    formatted,
+    unformatted,
+    writeBiomeFailingOnMissingFiles,
+} from '#test/unit/helpers.js';
 
 suite('Biome', function (this: Suite) {
     // Each test runs the real formatter's process: tens of milliseconds alone, but a full CI run shares a small runner
@@ -114,6 +120,57 @@ suite('Biome', function (this: Suite) {
 
             expect(await ctx.read('skip.js')).to.equal(unformatted.js);
             expect(await ctx.read('file.js')).to.equal(formatted.biome);
+        });
+
+        suite('Missing files', () => {
+            const withStrictBiome = withTmpCwd.beforeEach(async ctx => ({
+                strictBiome: await writeBiomeFailingOnMissingFiles(ctx.tmpDir.path),
+            }));
+
+            withStrictBiome.test('Skips a missing file with skipUnmatched', async ctx => {
+                await ctx.write('file.js', unformatted.js);
+
+                await createFormatters({ biome: ctx.strictBiome }).biome.formatBiomeFiles(
+                    [ctx.resolve('missing.js'), ctx.resolve('file.js')],
+                    { skipUnmatched: true }
+                );
+
+                expect(await ctx.read('file.js')).to.equal(formatted.biome);
+            });
+
+            withStrictBiome.test(
+                'Formats nothing when every file is missing with skipUnmatched',
+                async ctx => {
+                    await ctx.write('other.js', unformatted.js);
+
+                    await createFormatters({ biome: ctx.strictBiome }).biome.formatBiomeFiles(
+                        [ctx.resolve('missing.js')],
+                        { skipUnmatched: true }
+                    );
+
+                    expect(await ctx.read('other.js')).to.equal(unformatted.js);
+                }
+            );
+
+            withStrictBiome.test('Passes on a path that cannot be checked', async ctx => {
+                await ctx.write('file.js', unformatted.js);
+
+                await expect(
+                    createFormatters({ biome: ctx.strictBiome }).biome.formatBiomeFiles(
+                        [ctx.resolve('file.js/child.js')],
+                        { skipUnmatched: true }
+                    )
+                ).to.be.rejectedWith(Error);
+            });
+
+            withStrictBiome.test('Passes a missing file on without skipUnmatched', async ctx => {
+                await expect(
+                    createFormatters({ biome: ctx.strictBiome }).biome.formatBiomeFiles(
+                        [ctx.resolve('missing.js')],
+                        { skipUnmatched: false }
+                    )
+                ).to.be.rejectedWith(Error);
+            });
         });
 
         withTmpCwd.test('Skips an unsupported file with skipUnmatched', async ctx => {

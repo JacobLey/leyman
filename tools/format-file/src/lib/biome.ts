@@ -1,7 +1,33 @@
 import type { Supplier } from 'haywire';
 import type { CanUseFormatter, FormatterFilesOptions } from '#types';
+import { lstat } from 'node:fs/promises';
+import Path from 'node:path';
 import { findUp } from 'find-up';
 import { execFileAsync, execWithInput } from './exec.js';
+
+/**
+ * Files that exist (or can't be checked, so Biome reports why). `--no-errors-on-unmatched` doesn't cover a missing
+ * file: Biome 2.6.9 and later exit with an error (`fs/cantRead`) for one.
+ *
+ * @param files - files to check
+ * @param cwd - directory relative files are resolved from, as Biome does
+ * @returns files that aren't missing, in order
+ */
+const existingFiles = async (files: readonly string[], cwd: string): Promise<readonly string[]> => {
+    const checked = await Promise.all(
+        files.map(async file => {
+            try {
+                await lstat(Path.resolve(cwd, file));
+                return file;
+            } catch (error) {
+                const isMissing =
+                    Error.isError(error) && 'code' in error && error.code === 'ENOENT';
+                return isMissing ? null : file;
+            }
+        })
+    );
+    return checked.filter(file => file !== null);
+};
 
 /**
  * Biome formatter.
@@ -57,6 +83,11 @@ export class Biome {
         files: readonly string[],
         { skipUnmatched, cwd }: FormatterFilesOptions
     ): Promise<void> {
+        const formattable = skipUnmatched ? await existingFiles(files, cwd) : files;
+        if (formattable.length === 0) {
+            // Biome formats the working directory when given no files
+            return;
+        }
         // Biome finds its config from its working directory, and resolves relative paths from it
         await execFileAsync(
             this.#getBiomePath(),
@@ -65,7 +96,7 @@ export class Biome {
                 '--vcs-enabled=false',
                 ...(skipUnmatched ? ['--no-errors-on-unmatched'] : []),
                 '--write',
-                ...files,
+                ...formattable,
             ],
             { cwd }
         );

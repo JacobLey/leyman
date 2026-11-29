@@ -2,7 +2,13 @@ import type { Suite } from 'mocha';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import { FormatFileError } from '#lib';
-import { createFormatters, createTmpCwd, formatted, unformatted } from '#test/unit/helpers.js';
+import {
+    createFormatters,
+    createTmpCwd,
+    formatted,
+    unformatted,
+    writeBiomeFailingOnMissingFiles,
+} from '#test/unit/helpers.js';
 
 suite('Formatter', function (this: Suite) {
     // Each test runs the real formatter's process: tens of milliseconds alone, but a full CI run shares a small runner
@@ -176,6 +182,14 @@ suite('Formatter', function (this: Suite) {
             });
 
             expect(await ctx.read('file.js')).to.equal(formatted.prettier);
+        });
+
+        withTmpCwd.test('Leaves a missing file alone when Biome fails on one', async ctx => {
+            const strictBiome = await writeBiomeFailingOnMissingFiles(ctx.tmpDir.path);
+
+            await createFormatters({ biome: strictBiome }).formatter.formatFiles([
+                ctx.resolve('missing.js'),
+            ]);
         });
 
         withTmpCwd.test('Specified formatter does not fall back', async ctx => {
