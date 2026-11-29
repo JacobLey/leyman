@@ -26,17 +26,20 @@
     "@types/mocha": "catalog:",
     "@types/node": "catalog:",
     "@types/pg": "catalog:",
+    "@types/whatwg-url": "catalog:",
     "@typescript/native": "catalog:",
     "aws-emulator-launch": "workspace:^",
     "c8": "catalog:",
     "eslint": "catalog:",
+    "fast-check": "catalog:",
     "idempotency-keys": "workspace:^",
     "ioredis": "catalog:",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
     "pg": "catalog:",
     "pg-dolly": "workspace:^",
-    "typescript": "catalog:"
+    "typescript": "catalog:",
+    "whatwg-url": "catalog:"
   },
   "imports": {
     "#test/*": "./dist-test/*"
