@@ -1,5 +1,12 @@
 # genever-go
 
+## 0.3.1
+
+- A `$ref` to the root of an OpenAPI document (`#`) no longer panics. Read as a schema, the document's members are unknown keywords, as the TypeScript genever reads them: a strict mode error, and otherwise a type like any other.
+- A property that holds the type it is in, such as `{ "type": "object", "$ref": "#" }` of the root's `properties`, refers to its own struct, held by pointer where it is required, where `Generate` never returned, declaring the struct within itself.
+- An empty tuple, such as `"const": []`, builds: its `UnmarshalJSON` no longer declares the items it doesn't read.
+- An object with `dependentRequired`, `dependentSchemas` or `dependencies` and no `properties` keeps the keys its dependents don't name, in `AdditionalProperties`, instead of dropping them on decoding. So `{ "dependentSchemas": { "a": false } }` reads `{ "b": 1 }` and writes it back.
+
 ## 0.3.0
 
 - Each operation of an OpenAPI document also gets `<Id>Result`, what a handler answers with or a client gets back, as the TypeScript genever's `OperationResult`: a pointer field per documented response, in status order (each range after every code in it, `default` last), named after its status's reason phrase (`OK`, `NotFound`, `Status4XX`, `Default`) and tagged with its status, of which exactly one is set. A range's or default's field holds the status with the body. Its `Response()` method gives the status and body a server answers with, and `UnmarshalResponse(status, data)` reads the response a client got into the field OpenAPI picks for its status. Results are named after every other type, so no existing type's name changes.

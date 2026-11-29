@@ -41,6 +41,12 @@ type generator struct {
 	markers map[string][]string
 	// resolving guards against following a cycle of references.
 	resolving map[string]bool
+	// declaring are the types of the parts being declared, by key, and the names they are declared as, so a part that
+	// holds itself refers to its own name.
+	declaring map[string]string
+	// recursive are the parts declared for a part of a named type that hold themselves, which can be in a cycle as a
+	// named type can.
+	recursive map[string]bool
 	// aliasTargets are the types named types written as `type A = B` name.
 	aliasTargets map[string]string
 	// holds are the fields that hold a named type by value, written as placeholders until every type is declared.
@@ -77,6 +83,8 @@ func Generate(types []convert.NamedType, pkg string) (Output, error) {
 		defined:   map[string]bool{},
 		markers:   map[string][]string{},
 		resolving: map[string]bool{},
+		declaring: map[string]string{},
+		recursive: map[string]bool{},
 		// Filled as types are declared
 		aliasTargets:  map[string]string{},
 		holds:         nil,
@@ -365,10 +373,21 @@ func (g *generator) goType(typ *model.Type, hint string) string {
 	return g.classType(typ)
 }
 
-// declare declares a named type, with a unique name from hint, and returns the name.
+// declare declares a named type, with a unique name from hint, and returns the name. A type that holds itself, such as
+// a property's `{"$ref": "#", "type": "object"}`, whose struct merges the root's properties and so has the property
+// again, is the type already being declared, rather than declared again within itself, forever.
 func (g *generator) declare(hint string, typ *model.Type) string {
+	key := typ.Key()
+	if name, ok := g.declaring[key]; ok {
+		g.recursive[name] = true
+
+		return name
+	}
+
 	name := g.names.reserve(hint)
+	g.declaring[key] = name
 	g.declareDefined(name, nil, typ)
+	delete(g.declaring, key)
 
 	return name
 }
@@ -803,9 +822,10 @@ func holdMark(index int) string {
 }
 
 // breakCycles writes the type of each field hold placed, a pointer where the field's type is a named type of the
-// document that holds its struct by value, as Go can't size a struct that contains itself. A type declared for a
-// part of a named type is only held by that part's parent, so every cycle passes through a named type, and every
-// such field of a cycle is a pointer, whatever order the types were declared in.
+// document (or a part's type that holds itself) that holds its struct by value, as Go can't size a struct that
+// contains itself. Any other type declared for a part of a named type is only held by that part's parent, so every
+// cycle passes through one of those, and every such field of a cycle is a pointer, whatever order the types were
+// declared in.
 func (g *generator) breakCycles(body *strings.Builder) {
 	holds := map[string][]string{}
 	for _, field := range g.holds {
@@ -817,7 +837,7 @@ func (g *generator) breakCycles(body *strings.Builder) {
 
 	for index, field := range g.holds {
 		goType := field.goType
-		if g.named[goType] != nil && reaches(holds, g.unalias(goType), field.owner, map[string]bool{}) {
+		if (g.named[goType] != nil || g.recursive[goType]) && reaches(holds, g.unalias(goType), field.owner, map[string]bool{}) {
 			goType = "*" + goType
 		}
 
@@ -935,8 +955,14 @@ func (g *generator) tupleUnmarshal(name string, fields []field, restType string,
 	var body strings.Builder
 
 	fmt.Fprintf(&body, "// UnmarshalJSON reads the items of an array.\nfunc (s *%s) UnmarshalJSON(data []byte) error {\n", name)
-	fmt.Fprintf(&body, "\titems, err := %s(data, %d, %d)\n\tif err != nil {\n\t\treturn err\n\t}\n",
-		g.use(helperTuple), required, maxItems)
+	// An empty tuple (such as `"const": []`) reads no items, which Go rejects as a variable declared and not used
+	items := "items"
+	if len(fields) == 0 && restType == "" {
+		items = "_"
+	}
+
+	fmt.Fprintf(&body, "\t%s, err := %s(data, %d, %d)\n\tif err != nil {\n\t\treturn err\n\t}\n",
+		items, g.use(helperTuple), required, maxItems)
 	fmt.Fprintf(&body, "\t*s = %s{}\n", name)
 
 	for i, result := range fields {

@@ -107,10 +107,13 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 		return model.Intersection(append([]*model.Type{model.Object(properties, index)}, dependents...)...), nil
 	}
 
-	// `propertyNames: false` allows no keys, as `additionalProperties: false` does without properties
+	// `propertyNames: false` allows no keys, as `additionalProperties: false` does without properties. With dependents,
+	// which only name some keys, the object keeps every other key, as the object type would be dropped beside them
 	object := model.ObjectType
 	if additional == false || len(nameKeys) == 0 {
 		object = model.Object(nil, []model.Index{{Key: model.StringType, Value: model.NeverType}})
+	} else if len(dependents) > 0 {
+		object = model.Object(nil, []model.Index{{Key: model.StringType, Value: model.UnknownType}})
 	}
 
 	return model.Intersection(append([]*model.Type{object}, dependents...)...), nil

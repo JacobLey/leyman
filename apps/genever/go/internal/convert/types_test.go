@@ -147,7 +147,8 @@ func TestObjects(t *testing.T) {
 		"undeclared dependent": {model.Intersection(open(property("a", true, model.StringType)), model.Union(absent("a"), object(property("b", false, model.UnknownType)))), `{ "type": "object", "properties": { "a": { "type": "string" } }, "dependentRequired": { "a": ["b"] } }`},
 		"dependentSchemas":     {model.Intersection(open(property("a", true, model.StringType), property("b", true, model.NumberType)), model.Union(absent("a"), open(property("b", false, model.NumberType)))), `{ "type": "object", "properties": { "a": { "type": "string" }, "b": { "type": "number" } }, "dependentSchemas": { "a": { "required": ["b"] } } }`},
 		"dependencies":         {model.Intersection(open(property("a", true, model.StringType), property("c", true, model.BooleanType)), model.Union(absent("a"), object(property("c", false, model.BooleanType))), model.Union(absent("c"), open(property("a", false, model.StringType)))), `{ "type": "object", "properties": { "a": { "type": "string" }, "c": { "type": "boolean" } }, "dependencies": { "a": ["c"], "c": { "required": ["a"] } } }`},
-		"empty dependent":      {model.Intersection(model.ObjectType, model.Union(absent("a"), object())), `{ "type": "object", "dependentRequired": { "a": [] } }`},
+		"empty dependent":      {model.Intersection(open(), model.Union(absent("a"), object())), `{ "type": "object", "dependentRequired": { "a": [] } }`},
+		"dependent of nothing": {model.Intersection(open(), absent("a")), `{ "type": "object", "dependentSchemas": { "a": false } }`},
 		"escaped pointer":      {open(property("a/b~c", true, model.StringType)), `{ "type": "object", "properties": { "a/b~c": { "type": "string" } } }`},
 	}, lax())
 }

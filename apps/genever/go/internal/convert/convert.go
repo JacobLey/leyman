@@ -271,13 +271,14 @@ func (c *converter) contradiction(message, pointer string) (*model.Type, error) 
 }
 
 // referenceName is the name of the type of a referenced schema: a definition (in any `$defs` or `definitions`) is
-// named after its key, and anything else after its whole path.
+// named after its key, and anything else after its whole path. The root of an OpenAPI document (`#`), which isn't
+// named as a JSON Schema's root is, has an empty path.
 func referenceName(pointer string) string {
-	parent := pointer[:strings.LastIndex(pointer, "/")]
+	parent := pointer[:max(strings.LastIndex(pointer, "/"), 0)]
 	isDefinition := strings.HasSuffix(parent, "/$defs") || strings.HasSuffix(parent, "/definitions") ||
 		strings.HasSuffix(parent, "#/components/schemas")
 
-	start := strings.Index(pointer, "#") + len("#/")
+	start := min(strings.Index(pointer, "#")+len("#/"), len(pointer))
 	if isDefinition {
 		start = len(parent) + 1
 	}

@@ -126,6 +126,13 @@ func tupleCases() []testCase {
 			accept: []string{`[1]`, `[1, null]`, `[1, "a", {"x": 1}]`, `[1, "a", null]`},
 			reject: []string{`[1, "a", 2, 3]`, `[1, "a", 2, 3, 4]`},
 		},
+		{
+			// Such as `"const": []`
+			name:   "emptytuples",
+			types:  []convert.NamedType{named("Schema", model.Tuple(nil, nil))},
+			accept: []string{`[]`},
+			reject: []string{`[1]`, `{}`},
+		},
 	}
 }
 
@@ -604,6 +611,27 @@ func check[T any](name string, accept, reject []string) {
 func main() {
 {{calls}}}
 `
+
+// A part that holds itself, such as a property `{"$ref": "#", "type": "object"}`, whose struct merges the root's
+// properties and so has the property again, refers to its own type, held by pointer where it is required.
+func TestPartHoldingItself(t *testing.T) {
+	t.Parallel()
+
+	self := model.Intersection(object(), ref("Schema"))
+	pkg, _ := compile(t, []convert.NamedType{
+		named("Schema", object(prop("optional", self, true), prop("required", self, false))),
+	})
+
+	expectFields(t, fields(t, pkg, "Schema"), map[string]string{
+		"Optional": "*SchemaOptional", "Required": "SchemaRequired",
+	})
+	expectFields(t, fields(t, pkg, "SchemaOptional"), map[string]string{
+		"Optional": "*SchemaOptional", "Required": "*SchemaOptional",
+	})
+	expectFields(t, fields(t, pkg, "SchemaRequired"), map[string]string{
+		"Optional": "*SchemaRequired", "Required": "*SchemaRequired",
+	})
+}
 
 func TestGeneratedJSON(t *testing.T) {
 	t.Parallel()
