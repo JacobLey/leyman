@@ -35,7 +35,7 @@ It adds a few checks of its own:
 npm i -D @leyman/check-package
 ```
 
-The declarations check runs your own `tsc`, so `typescript` should be installed too.
+The declarations check runs your own `tsc`, so install `typescript` too: `npm i -D typescript` installs TypeScript 7, and TypeScript 6 works as well. The declarations are checked with that version, so to check them on the oldest TypeScript you support, pass its `tsc` (`--tsc`).
 
 ## Example
 
