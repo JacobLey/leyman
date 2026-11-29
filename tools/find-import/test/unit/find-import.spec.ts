@@ -105,6 +105,43 @@ suite('findImport', () => {
         });
     });
 
+    suite('JSON is read on each call', () => {
+        const withDir = before(async () => {
+            const dir = Path.join(dataDir, 'fresh-json');
+            await mkdir(dir, { recursive: true });
+            return { dir };
+        });
+        withDir.after(async ({ dir }) => rm(dir, { recursive: true, force: true }));
+
+        withDir.test('Sees an edit to the file', async ({ dir }) => {
+            const filePath = Path.join(dir, 'edited.json');
+            await writeFile(filePath, '{ "port": 3000 }');
+            await FindImport.findImport('edited.json', { cwd: dir });
+            await writeFile(filePath, '{ "port": 4000 }');
+
+            expect(await FindImport.findImport('edited.json', { cwd: dir })).to.deep.equal({
+                filePath,
+                content: { port: 4000 },
+            });
+        });
+
+        withDir.test('Gives each call its own object', async ({ dir }) => {
+            await writeFile(Path.join(dir, 'shared.json'), '{ "port": 3000 }');
+            const [first, second] = await Promise.all([
+                FindImport.findImport('shared.json', { cwd: dir }),
+                FindImport.findImport('shared.json', { cwd: dir }),
+            ]);
+            expect(first?.content).not.to.equal(second?.content);
+        });
+
+        withDir.test('Ignores a byte order mark', async ({ dir }) => {
+            await writeFile(Path.join(dir, 'bom.json'), '\u{FEFF}{ "port": 3000 }');
+            expect(await FindImport.findImport('bom.json', { cwd: dir }))
+                .to.have.property('content')
+                .that.deep.equals({ port: 3000 });
+        });
+    });
+
     test('A file that fails to load throws, rather than being skipped', async () => {
         const thrown: unknown = await expect(
             FindImport.findImport(['root.json', 'sub.json'], {

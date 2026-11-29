@@ -65,6 +65,8 @@ scoped.filePath; // /root/my-package/my-file.json
 
 Supports `.json`, `.cjs`, `.mjs`, and `.js` files. `content` is the parsed value for `.json`, and the module namespace object for the others, so a CommonJS `module.exports` is under `.default`.
 
+A `.json` file is read from disk and parsed on every call, so a later call sees an edit to it, and each call gets an object of its own. JS files are loaded with `import()`, which Node.js caches for the life of the process: a module is evaluated only once, a later call doesn't see an edit to it, and every call gets the same module namespace (and the same exported objects).
+
 ## API
 
 ### `findImport(fileNames, options?)`

@@ -1,5 +1,5 @@
 import type { Directory } from 'parse-cwd';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import Path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseCwd } from 'parse-cwd';
@@ -40,21 +40,37 @@ const isFile = async (filePath: string): Promise<boolean> => {
 };
 
 /**
- * Import a JS or JSON file.
+ * Reads and parses a JSON file.
+ *
+ * Read from disk rather than imported, since the module cache would keep the first read forever:
+ * a later call wouldn't see an edit, and every caller would share one mutable object. Like a JSON
+ * module, a leading byte order mark is ignored.
+ *
+ * @param filePath - absolute path to an existing file
+ * @returns the parsed JSON, a new object on every call
+ */
+const readJson = async (filePath: string): Promise<unknown> => {
+    const text = await readFile(filePath, 'utf8');
+    return JSON.parse(text.startsWith('\u{FEFF}') ? text.slice(1) : text);
+};
+
+/**
+ * Loads a JS or JSON file.
+ *
+ * JS goes through `import()`, so the ESM loader caches it: a module is evaluated once per process,
+ * and every call gets the same namespace.
  *
  * @param filePath - absolute path to an existing file
  * @returns module namespace, or the parsed JSON
  * @rejects {Error} if the file fails to load
  */
 const load = async (filePath: string): Promise<unknown> => {
-    // As a URL, since a path may contain characters that mean something else in one (e.g. `#`)
-    const url = pathToFileURL(filePath).href;
     try {
-        if (filePath.endsWith('.json')) {
-            const json = (await import(url, { with: { type: 'json' } })) as { default: unknown };
-            return json.default;
-        }
-        return await import(url);
+        // A JS file as a URL, since a path may contain characters that mean something else in one
+        // (e.g. `#`)
+        return await (filePath.endsWith('.json')
+            ? readJson(filePath)
+            : import(pathToFileURL(filePath).href));
     } catch (err) {
         throw new Error(`Failed to load ${filePath}`, { cause: err });
     }
