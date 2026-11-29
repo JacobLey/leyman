@@ -1,7 +1,6 @@
-import type { Options } from 'prettier';
 import type { Supplier } from 'haywire';
 import type { CanUseFormatter, FormatterFilesOptions } from '#types';
-import type { PrettierImport, PrettierModule } from './lib-path.js';
+import type { PrettierImport, PrettierModule, PrettierOptions } from './lib-path.js';
 import { lstat, readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { findUp } from 'find-up';
@@ -98,7 +97,10 @@ const isIgnored = async (prettier: PrettierModule, file: string, cwd: string): P
  * @param file - absolute path
  * @returns options, with the path to infer a parser from
  */
-const resolveOptions = async (prettier: PrettierModule, file: string): Promise<Options> => ({
+const resolveOptions = async (
+    prettier: PrettierModule,
+    file: string
+): Promise<PrettierOptions> => ({
     ...(await prettier.resolveConfig(file, { editorconfig: true })),
     filepath: file,
 });

@@ -1,12 +1,35 @@
-import type * as PrettierNamespace from 'prettier';
 import Path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { identifier } from 'haywire';
 
 /**
- * Prettier's module, as `import('prettier')` returns it.
+ * Prettier's formatting options. They are only passed from `resolveConfig` to `format`, so only the path is spelled out.
  */
-export type PrettierModule = typeof PrettierNamespace;
+export interface PrettierOptions {
+    readonly [option: string]: unknown;
+    readonly filepath?: string;
+}
+
+/**
+ * The part of Prettier's module that is used, as `import('prettier')` returns it.
+ *
+ * Declared here rather than imported from `prettier`: Prettier is an optional peer, so a published declaration that
+ * imports it fails to type-check (with `skipLibCheck: false`) in a project that only installed Biome.
+ * `importPrettier` checks that Prettier's module matches.
+ */
+export interface PrettierModule {
+    readonly clearConfigCache: () => Promise<void>;
+    readonly format: (source: string, options: PrettierOptions) => Promise<string>;
+    readonly getFileInfo: (
+        file: string,
+        options: { readonly ignorePath: string; readonly resolveConfig: boolean }
+    ) => Promise<{ readonly ignored: boolean }>;
+    readonly resolveConfig: (
+        file: string,
+        options: { readonly editorconfig: boolean }
+    ) => Promise<PrettierOptions | null>;
+    readonly resolveConfigFile: () => Promise<string | null>;
+}
 /**
  * Imports Prettier. Kept a function so that finding Prettier installed doesn't import it.
  */
