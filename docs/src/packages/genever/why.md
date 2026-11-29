@@ -4,7 +4,7 @@ description: Why genever generates types rather than inferring them, how it comp
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:8444b612f718838488c9cead55852b81 Generated from apps/genever/ts/WHY-GENEVER.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit apps/genever/ts/WHY-GENEVER.md instead, and the description only here. -->
+<!-- @generated-signature v1:15f3562e6d8e3b49fdf08ada8123f6cc Generated from apps/genever/ts/WHY-GENEVER.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit apps/genever/ts/WHY-GENEVER.md instead, and the description only here. -->
 
 # Why genever?
 
