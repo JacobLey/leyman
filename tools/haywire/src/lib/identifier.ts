@@ -559,6 +559,24 @@ export class HaywireId<
     }
 
     /**
+     * The name's part of an annotation key. Each kind of name has its own form, so a string never shares a key with a
+     * symbol (e.g. `'1'` with the first unique symbol, or `'sym:a'` with `Symbol.for('a')`) or with `null`: a string is
+     * quoted, a symbol starts with `@`, and `null` is bare.
+     *
+     * @param named - name attribute of id
+     * @returns key part for the name
+     */
+    static #nameKey(named: Names): string {
+        if (named === null) {
+            return 'null';
+        }
+        if (typeof named === 'symbol') {
+            return `@${this.#getSymRand(named)}`;
+        }
+        return `"${named}"`;
+    }
+
+    /**
      * Generate a key that uniquely representing the unique combination of annotation settings.
      * Can be used to look up previously generated instances of ids to ensure proper re-use and references.
      *
@@ -587,8 +605,7 @@ export class HaywireId<
         'async' | boolean,
         boolean
     >): string {
-        let name = typeof named === 'symbol' ? this.#getSymRand(named) : named;
-        name = name === null ? 'null' : `"${name}"`;
+        const name = this.#nameKey(named);
         const supply = supplier === false ? 'false' : `${supplier.propagateScope}:${supplier.sync}`;
         return `${name}|${list}|${nullable}|${undefinable}|${supply}|${deferred}`;
     }

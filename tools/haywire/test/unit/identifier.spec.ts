@@ -172,6 +172,23 @@ suite('annotations', () => {
         id.named<symbol>(sym);
     });
 
+    test('Names of different kinds never share an id', () => {
+        const forA: unique symbol = Symbol.for('a');
+        const forB: unique symbol = Symbol.for('b');
+        expect(id.named(forA)).to.not.equal(id.named('sym:a'));
+        expect(id.named(forA)).to.not.equal(id.named(forB));
+        expect(id.named('null')).to.not.equal(id);
+
+        // A unique symbol is told apart by a count of the symbols named so far (in base 36), far below 1000 here
+        const counted = Symbol('counted');
+        const symbolNamed = id.named(counted);
+        for (let i = 1; i <= 1000; ++i) {
+            const stringNamed = id.named(i.toString(36) as 'counted');
+            expect(stringNamed).to.not.equal(symbolNamed);
+            expect(stringNamed.annotations.named).to.equal(i.toString(36));
+        }
+    });
+
     test('list', () => {
         const listId = id.list();
         expectTypeOf<HaywireIdType<typeof listId>>().toEqualTypeOf<MultiList<Foo>>();
