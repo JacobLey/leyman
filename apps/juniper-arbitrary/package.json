@@ -43,7 +43,7 @@
   },
   "peerDependencies": {
     "fast-check": "^4.9.0",
-    "juniper": "workspace:^"
+    "juniper": "workspace:^2.6.0"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

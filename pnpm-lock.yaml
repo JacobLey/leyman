@@ -10736,7 +10736,7 @@ packages:
     engines: {node: '>=22.13.0'}
     peerDependencies:
       fast-check: ^4.9.0
-      juniper: workspace:^
+      juniper: workspace:^2.6.0
 
   juniper-validator@file:apps/juniper-validator:
     resolution: {directory: apps/juniper-validator, type: directory}
