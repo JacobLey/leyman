@@ -13,7 +13,7 @@ import type { LifecyclePluginOptions } from './schema.js';
 import Path from 'node:path';
 import { createNodesFromFiles, logger, readJsonFile } from '@nx/devkit';
 import { deepEqual } from 'fast-equals';
-import { NOOP_EXECUTOR } from '#internal/lifecycle/constants.js';
+import { NOOP_EXECUTOR, stageOutputs } from '#internal/lifecycle/constants.js';
 import { planLifecycle } from '#internal/lifecycle/processor.js';
 import { assertProjectJson } from '#schemas';
 import { assertLifecyclePluginOptions } from './schema.js';
@@ -145,6 +145,8 @@ const createProjectNode = (
     for (const [targetName, lifecycleTarget] of lifecycleTargets) {
         targets[targetName] = {
             executor: NOOP_EXECUTOR,
+            // See `stageOutputs`
+            outputs: [...stageOutputs],
             dependsOn: [
                 // The schema validates `params`, but types it as a plain string
                 ...(lifecycleTarget.dependsOn as NonNullable<TargetConfiguration['dependsOn']>),

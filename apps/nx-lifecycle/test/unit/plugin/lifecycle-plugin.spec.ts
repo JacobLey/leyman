@@ -74,6 +74,7 @@ suite('LifecyclePlugin', () => {
                                 targets: {
                                     'build:_': {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['^build'],
                                         metadata: {
                                             description:
@@ -82,6 +83,7 @@ suite('LifecyclePlugin', () => {
                                     },
                                     'build:run': {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['build:_', 'tsc'],
                                         metadata: {
                                             description: 'Runs the targets bound to build:run',
@@ -89,11 +91,13 @@ suite('LifecyclePlugin', () => {
                                     },
                                     build: {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['build:run'],
                                         metadata: { description: 'Runs the build stage' },
                                     },
                                     'lint:_': {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: [],
                                         metadata: {
                                             description:
@@ -102,6 +106,7 @@ suite('LifecyclePlugin', () => {
                                     },
                                     lint: {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['lint:_'],
                                         metadata: { description: 'Runs the lint stage' },
                                     },
@@ -121,6 +126,7 @@ suite('LifecyclePlugin', () => {
                                 targets: {
                                     'build:_': {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['^build'],
                                         metadata: {
                                             description:
@@ -129,6 +135,7 @@ suite('LifecyclePlugin', () => {
                                     },
                                     'build:run': {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['build:_'],
                                         metadata: {
                                             description: 'Runs the targets bound to build:run',
@@ -136,11 +143,13 @@ suite('LifecyclePlugin', () => {
                                     },
                                     build: {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['build:run'],
                                         metadata: { description: 'Runs the build stage' },
                                     },
                                     'lint:_': {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: [],
                                         metadata: {
                                             description:
@@ -149,6 +158,7 @@ suite('LifecyclePlugin', () => {
                                     },
                                     lint: {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['lint:_', 'eslint'],
                                         metadata: { description: 'Runs the lint stage' },
                                     },
@@ -168,6 +178,7 @@ suite('LifecyclePlugin', () => {
                                 targets: {
                                     'build:_': {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['^build'],
                                         metadata: {
                                             description:
@@ -176,6 +187,7 @@ suite('LifecyclePlugin', () => {
                                     },
                                     'build:run': {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['build:_'],
                                         metadata: {
                                             description: 'Runs the targets bound to build:run',
@@ -183,11 +195,13 @@ suite('LifecyclePlugin', () => {
                                     },
                                     build: {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['build:run'],
                                         metadata: { description: 'Runs the build stage' },
                                     },
                                     'lint:_': {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: [],
                                         metadata: {
                                             description:
@@ -196,6 +210,7 @@ suite('LifecyclePlugin', () => {
                                     },
                                     lint: {
                                         executor: 'nx:noop',
+                                        outputs: [],
                                         dependsOn: ['lint:_'],
                                         metadata: { description: 'Runs the lint stage' },
                                     },
@@ -284,6 +299,7 @@ suite('LifecyclePlugin', () => {
             targets: {
                 'build:_': {
                     executor: 'nx:noop',
+                    outputs: [],
                     dependsOn: [{ target: 'build', dependencies: true }],
                 },
                 'build:run': { executor: 'nx:noop', dependsOn: ['build:_', { target: 'tsc' }] },

@@ -130,6 +130,45 @@ suite('Nx workspace', () => {
         });
 
         withPlugin.test(
+            "Leaves a project's own output out of what its bound targets hash of their dependencies",
+            async function (this: Context, { root, nx }) {
+                this.timeout(60_000);
+                // Nx gives a `build` or `prepare` target without outputs `{projectRoot}/dist`
+                await writeJson(Path.join(root, 'nx.json'), {
+                    plugins: [
+                        {
+                            plugin: 'nx-lifecycle/plugin',
+                            options: {
+                                stages: {
+                                    prepare: {},
+                                    build: { hooks: ['run'], dependsOn: ['^build', 'prepare'] },
+                                },
+                                bindings,
+                            },
+                        },
+                    ],
+                });
+                await writeJson(Path.join(root, 'packages/b/project.json'), {
+                    name: 'b',
+                    targets: {
+                        compile: {
+                            command: 'echo compiled b',
+                            inputs: [{ dependentTasksOutputFiles: '**/*.js', transitive: true }],
+                            outputs: ['{projectRoot}/dist'],
+                        },
+                    },
+                });
+                await writeJson(Path.join(root, 'packages/b/dist/index.js'), {});
+
+                const { depOutputs } = JSON.parse(
+                    await nx(['show', 'target', 'inputs', 'b:compile', '--json'])
+                ) as { depOutputs?: string[] };
+
+                expect(depOutputs ?? []).to.not.include('packages/b/dist/index.js');
+            }
+        );
+
+        withPlugin.test(
             'Explains the stages of a project',
             async function (this: Context, { lifecycle }) {
                 this.timeout(60_000);

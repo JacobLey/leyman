@@ -57,7 +57,7 @@ Rerun it whenever stages or bindings change, or a project adds or removes a boun
 
 ## What it writes
 
-In `nx.json`, the executor adds each lifecycle target to `targetDefaults`, using the `nx:noop` executor and an empty `__lifecycle` configuration that marks it as generated. Each bound target's `targetDefaults` entry gets its lifecycle dependency appended to its `dependsOn`.
+In `nx.json`, the executor adds each lifecycle target to `targetDefaults`, using the `nx:noop` executor, no `outputs` and an empty `__lifecycle` configuration that marks it as generated. Each bound target's `targetDefaults` entry gets its lifecycle dependency appended to its `dependsOn`.
 
 In each `project.json`, it adds an empty entry for each lifecycle target (`"build:run": {}`), and appends the lifecycle dependency to the `dependsOn` of each bound target that has one. Projects without a `project.json` (for example, inferred from a `package.json` alone) are skipped, as with the plugin.
 

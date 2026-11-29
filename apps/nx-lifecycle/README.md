@@ -266,6 +266,7 @@ build:_ → build:pre → build:run → build:post → build
 - `build:_` is the stage's **anchor**. It carries the stage's `dependsOn`, so every hook waits for it. Nothing can be bound to it.
 - Each hook depends on the previous one, and a bound target depends on the hook before its own. Targets bound to the same hook run in parallel.
 - `build` is the stage's public entry point. Other stages and your own targets should depend on it, not on its hooks.
+- The targets declare no `outputs`. Nx would otherwise give a target named `build` or `prepare` the outputs `{projectRoot}/dist` and similar, so a bound target hashing its dependencies' outputs (`dependentTasksOutputFiles`) would hash its own project's last build.
 
 ### `bindings`
 

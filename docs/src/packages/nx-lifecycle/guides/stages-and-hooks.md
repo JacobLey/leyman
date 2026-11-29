@@ -29,6 +29,8 @@ Targets bound to the same hook run in parallel. A hook with nothing bound to it 
 
 Every project with a `project.json` gets every stage's targets, even if it declares nothing bound to them, so `nx run-many -t build` reaches every project.
 
+The generated targets declare no `outputs`. Nx otherwise gives a target named `build` or `prepare` the outputs `{projectRoot}/dist` and similar, so a bound target hashing its dependencies' outputs (`dependentTasksOutputFiles`) would hash its own project's last build, and every change would build twice.
+
 ## Stages without hooks
 
 A stage without `hooks` is a single step. Bind targets to the stage itself:

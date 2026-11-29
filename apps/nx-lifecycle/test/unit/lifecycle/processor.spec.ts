@@ -105,20 +105,24 @@ suite('Processor', () => {
                             },
                             'standalone:_': {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 configurations: { __lifecycle: {} },
                             },
                             standalone: {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['standalone:_', 'withStage', 'withStage2'],
                                 configurations: { __lifecycle: {} },
                             },
                             'second:_': {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['standalone'],
                                 configurations: { __lifecycle: {} },
                             },
                             second: {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['second:_'],
                                 configurations: { __lifecycle: {} },
                             },
@@ -192,6 +196,7 @@ suite('Processor', () => {
                             },
                             'firstStage:_': {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: [
                                     {
                                         dependencies: true,
@@ -202,31 +207,37 @@ suite('Processor', () => {
                             },
                             'firstStage:first': {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['firstStage:_', 'withStage1'],
                                 configurations: { __lifecycle: {} },
                             },
                             'firstStage:second': {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['firstStage:first', 'withStage2'],
                                 configurations: { __lifecycle: {} },
                             },
                             firstStage: {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['firstStage:second'],
                                 configurations: { __lifecycle: {} },
                             },
                             'secondStage:_': {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['firstStage'],
                                 configurations: { __lifecycle: {} },
                             },
                             'secondStage:only': {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['secondStage:_', 'withSecondStage1'],
                                 configurations: { __lifecycle: {} },
                             },
                             secondStage: {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['secondStage:only'],
                                 configurations: { __lifecycle: {} },
                             },
@@ -304,12 +315,14 @@ suite('Processor', () => {
                             },
                             'newStage:_': {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 configurations: {
                                     __lifecycle: {},
                                 },
                             },
                             'newStage:newHook': {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['newStage:_', 'myTarget'],
                                 configurations: {
                                     __lifecycle: {},
@@ -317,6 +330,7 @@ suite('Processor', () => {
                             },
                             newStage: {
                                 executor: 'nx:noop',
+                                outputs: [],
                                 dependsOn: ['newStage:newHook'],
                                 configurations: {
                                     __lifecycle: {},
@@ -403,10 +417,12 @@ suite('Processor', () => {
                                 myTarget: {},
                                 'standalone:_': {
                                     executor: 'nx:noop',
+                                    outputs: [],
                                     configurations: { __lifecycle: {} },
                                 },
                                 standalone: {
                                     executor: 'nx:noop',
+                                    outputs: [],
                                     dependsOn: ['standalone:_'],
                                     configurations: { __lifecycle: {} },
                                 },
@@ -524,12 +540,14 @@ suite('Processor', () => {
                                 },
                                 'standalone:_': {
                                     executor: 'nx:noop',
+                                    outputs: [],
                                     configurations: {
                                         __lifecycle: {},
                                     },
                                 },
                                 standalone: {
                                     executor: 'nx:noop',
+                                    outputs: [],
                                     dependsOn: ['standalone:_', 'withHook'],
                                     configurations: {
                                         __lifecycle: {},

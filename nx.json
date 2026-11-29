@@ -1112,6 +1112,7 @@
     },
     "install:_": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "^build"
       ],
@@ -1121,6 +1122,7 @@
     },
     "install": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "install:_"
       ],
@@ -1130,6 +1132,7 @@
     },
     "prepare:_": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "install"
       ],
@@ -1139,6 +1142,7 @@
     },
     "prepare:generate": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "prepare:_",
         "barrelify",
@@ -1156,6 +1160,7 @@
     },
     "prepare:format": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "prepare:generate",
         "biome",
@@ -1169,6 +1174,7 @@
     },
     "prepare": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "prepare:format"
       ],
@@ -1178,6 +1184,7 @@
     },
     "check:_": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "^build",
         "prepare",
@@ -1189,6 +1196,7 @@
     },
     "check:lint": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "check:_",
         "eslint",
@@ -1215,6 +1223,7 @@
     },
     "check": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "check:lint"
       ],
@@ -1224,6 +1233,7 @@
     },
     "build:_": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "^build",
         "prepare"
@@ -1234,6 +1244,7 @@
     },
     "build:run": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "build:_",
         "tsc",
@@ -1246,6 +1257,7 @@
     },
     "build:post": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "build:run",
         "populate-files"
@@ -1256,6 +1268,7 @@
     },
     "build:sync": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "build:post",
         "sync-injected"
@@ -1266,6 +1279,7 @@
     },
     "build": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "build:sync"
       ],
@@ -1275,6 +1289,7 @@
     },
     "test:_": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "build"
       ],
@@ -1284,6 +1299,7 @@
     },
     "test:compile": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "test:_",
         "tsc-test",
@@ -1296,6 +1312,7 @@
     },
     "test:run": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "test:compile",
         "mocha-unit-test",
@@ -1310,6 +1327,7 @@
     },
     "test:report": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "test:run",
         "coverage-report",
@@ -1322,6 +1340,7 @@
     },
     "test": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "test:report"
       ],
@@ -1331,6 +1350,7 @@
     },
     "verify:_": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "check",
         "test"
@@ -1341,6 +1361,7 @@
     },
     "verify": {
       "executor": "nx:noop",
+      "outputs": [],
       "dependsOn": [
         "verify:_"
       ],

@@ -11,7 +11,7 @@ import {
     validateStaleDependencies,
 } from 'lifecycle-planner';
 import { isEmpty } from '#schemas';
-import { NOOP_EXECUTOR } from './constants.js';
+import { NOOP_EXECUTOR, stageOutputs } from './constants.js';
 
 export type ProcessorOptions = Pick<NormalizedOptions, 'bindings' | 'stages'>;
 
@@ -88,6 +88,8 @@ const processNxJson = ({
     for (const [targetName, target] of lifecycleTargets) {
         lifecycles[targetName] = {
             executor: NOOP_EXECUTOR,
+            // See `stageOutputs`
+            outputs: [...stageOutputs],
             dependsOn: [
                 ...target.dependsOn,
                 ...boundTargets
