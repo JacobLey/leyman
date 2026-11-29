@@ -177,14 +177,15 @@ const run = async (request: Request): Promise<Response> => {
 
 /**
  * Node's request as fetch's: the origin and the raw target concatenated, as the spec says, unless the target is in
- * absolute form, which is parsed alone (https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2).
+ * absolute form (its scheme `http` or `https`, in any case, with or without slashes after it), which is parsed alone
+ * (https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2).
  *
  * @param message - Node's request, with its raw target and headers
  * @returns The request, with its body read
  */
 const toRequest = async (message: IncomingMessage): Promise<Request> => {
     const target = message.url ?? '/';
-    const url = /^https?:\/\//iv.test(target) ? target : `http://interop${target}`;
+    const url = /^https?:/iv.test(target) ? target : `http://interop${target}`;
     const headers = new Headers();
     for (let i = 0; i < message.rawHeaders.length; i += 2) {
         headers.append(message.rawHeaders[i]!, message.rawHeaders[i + 1]!);

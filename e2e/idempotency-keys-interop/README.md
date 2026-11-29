@@ -32,12 +32,27 @@ Each test gets a Postgres database of its own (from [`pg-dolly`](../../tools/pg-
 
 Requests go over a raw socket rather than `fetch`, which would normalize the target before sending it. Node's HTTP parser rejects a raw non-ASCII byte in the target with a `400` before the server sees it, while Go's accepts it. So the raw form of those targets only goes to the Go server, and the test checks that the TypeScript server answers `400`.
 
+## Differential tests
+
+The cases above agree on the inputs someone thought of. [`differential.spec.ts`](./test/integration/differential.spec.ts) generates them instead, with [fast-check](https://www.npmjs.com/package/fast-check), and runs each on three things that must give the same answer: the TypeScript implementation, the Go one (through the `differential` command of [`e2e/idempotency-keys-interop-go`](../idempotency-keys-interop-go/), one long-lived process reading a case per line), and a model of the spec written in [`test/helpers/differential.ts`](./test/helpers/differential.ts) from the spec alone. The model parses targets with [`whatwg-url`](https://www.npmjs.com/package/whatwg-url), the URL Standard's reference implementation, since the spec defines a target by the URL Standard rather than by Node's `URL`.
+
+- **Targets**: raw bytes, mostly the ones the URL Standard treats specially (dot segments in every encoding, backslashes, each percent-encode set, controls, malformed percent-encodings and UTF-8), against Go's `RequestTarget` and the fingerprint `handle()` hashes.
+- **Keys**: `Idempotency-Key` values, including Structured Field Strings, lengths around 255, repeated headers and bytes outside `0x20` to `0x7E`.
+- **Identities** and **fingerprints**: the public hash functions, with any methods and header names a server could pass.
+- **Requests**: whole requests, each read as its server reads it: written out as HTTP/1.1 and read back by net/http's `ReadRequest` for Go, and built as the interop server builds a `Request` for TypeScript, then handled on a store that records the claim.
+
+Seeds are fixed, so `test` always checks the same few thousand cases of each. A case one side never receives (net/http's parser refuses the request, `fetch` can't build it, or the URL Standard can't parse the target, where the spec has no target to hash) isn't compared. Neither are inputs the spec doesn't hash (a scope or method that isn't well-formed Unicode), nor these, where the implementations differ for reasons outside the libraries:
+
+- A `GET` or `HEAD` with a body: `fetch` can't build one, so the TypeScript server drops the body that Go hashes.
+- `QUERY` in any case but upper: Node.js's `fetch` upper-cases it, as the Fetch Standard only does for six other methods, so `handle()` never sees it as received.
+- A named `Host` header on a target with an authority (absolute form): Go's request takes its `Host` from the target, as RFC 9112 says, while `fetch` keeps the header received.
+
 ## Running
 
 ```sh
 nx run @leyman/e2e-idempotency-keys-interop:test
 ```
 
-It needs the `postgres` and `valkey` sidecars, `aws-emulator` on `PATH` (the devcontainer and Dagger's test container install it), and Go, as `test` builds the Go server first (`go build` into the gitignored `bin/`, in a root `before` hook). It runs in about a minute, most of it waiting on leases and waits.
+It needs the `postgres` and `valkey` sidecars, `aws-emulator` on `PATH` (the devcontainer and Dagger's test container install it), and Go, as `test` builds the Go server and the differential command first (`go build` into the gitignored `bin/`, in `before` hooks). It runs in about a minute, most of it waiting on leases and waits.
 
 It is not published, and has no source of its own, only tests and the server they run.
