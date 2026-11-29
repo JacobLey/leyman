@@ -42,7 +42,7 @@ Hover over any identifier in the examples on this site to see its inferred type.
 
 - A missing dependency, a duplicate binding, the wrong id passed to `container.get()`, or a nullable value injected into a parameter that isn't nullable all fail to build.
 - Classes take their dependencies through the constructor, with no decorators, `experimentalDecorators` or `reflect-metadata`. That works with private fields, and in plain JavaScript too.
-- Ids come from `identifier<T>()` rather than strings, so two `string` dependencies, such as a database URL and password, are told apart by their types.
+- Ids come from `identifier<T>()` rather than strings, and two dependencies of the same type, such as a database URL and password, are told apart by a name in the id's type, with `.named()`.
 - It has [singleton, request and transient scopes](/packages/haywire/guides/scopes), opt-in async initialization, explicit [circular dependencies](/packages/haywire/guides/circular-dependencies), [runtime values](/packages/haywire/guides/runtime-values) like an HTTP request supplied per call, and [`await using` disposal](/packages/haywire/guides/disposal) of what the container created.
 - Modules never change once created, and containers share no global registry, so [tests](/packages/haywire/guides/testing) can build their own and swap in fakes with a type-checked `replaceBinding()`.
 

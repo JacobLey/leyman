@@ -47,7 +47,7 @@ const dbUrlId = identifier<string>().named('dbUrl');
 const dbPasswordId = identifier<string>().named('dbPassword');
 ```
 
-`named()` tells apart ids of the same type. It takes a string literal, or a `unique symbol` when a string might collide.
+`named()` is what tells apart ids of the same type. It takes a string literal, or a `unique symbol` when a string might collide. The string `identifier()` takes, as in `identifier<string>('dbUrl')`, only labels the id in error messages: it isn't part of the type, so two such ids still count as the same id, and binding both fails as already bound.
 
 ::: warning Create each id once
 `identifier<T>()` returns a new id every time, but TypeScript can't tell two `identifier<number>()`

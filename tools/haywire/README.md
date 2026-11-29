@@ -13,7 +13,7 @@ With dependency injection, a class takes what it needs (a logger, a database cli
 
 `haywire` is a dependency injection library that tracks every binding and dependency in TypeScript's types. A missing dependency, a second binding for the same id, the wrong id passed to `container.get()`, or a nullable value passed to a parameter that isn't nullable all fail to compile, so a container that compiles has a binding for everything it needs.
 
-It is plain constructor injection, with no decorators, `experimentalDecorators` or `reflect-metadata`, so it works with private fields and in plain JavaScript too. Dependencies are identified by ids made with `identifier<T>()` rather than by strings, so two `string` dependencies (say a database URL and password) are told apart by their types.
+It is plain constructor injection, with no decorators, `experimentalDecorators` or `reflect-metadata`, so it works with private fields and in plain JavaScript too. Dependencies are identified by ids made with `identifier<T>()` rather than by strings, and two dependencies of the same type (say a database URL and password, both `string`) are told apart by a name that is part of the id's type, with `.named()`.
 
 It has:
 
@@ -247,6 +247,8 @@ const numberId = identifier<number>();
 // false (and not type safe!) so haywire will not be able to distinguish between the two at build time
 numberId === identifier<number>();
 ```
+
+The same goes for two ids that are meant to differ: to the types, `identifier<string>('dbUrl')` and `identifier<string>('dbPassword')` are the same id, because the string passed to `identifier()` only labels the id in error messages. Binding both in one module fails to compile as "already bound". Only `.named()` puts a name in the id's type, so give same-type ids different names: `identifier<string>().named('dbUrl')` and `identifier<string>().named('dbPassword')`.
 
 See the full api for `HaywireId` below.
 
@@ -963,6 +965,8 @@ Property 'error' is missing in type 'Binding<...>' but required in type
 '{ error: "Error: an output is already bound. Use replaceBinding() on a module to swap it."; }'.
 ```
 
+To the types, a second binding for the same id looks the same as a binding for another id of the same type and `.named()` name, so the message suggests `replaceBinding()` either way. When the two ids are meant to differ, give them different `.named()` names instead (see [Type tracking](#type-tracking)).
+
 The same applies to bindings that are laxer or stricter than what they connect to, `replaceBinding()` without an existing binding, `toContainer()`/`createContainer()` on a module with unbound dependencies, `get()`/`getAsync()` for an id the container doesn't bind, a `named()` name that isn't a literal, dependencies that don't match a provider, async providers of a `Promise`, and `withConstructorFactory()`/`withConstructorProvider()` on an identifier whose class doesn't fit.
 
 A few validations have no argument to attach a message to, like `identifier<unknown>()`. They instead attach a type-only parameter (does not exist at runtime) called `invalidInput` that when satisfied is spread as an empty array, but when not satisfied requires an impossible value, which fails with "Expected 1 arguments".
@@ -1099,7 +1103,7 @@ Returns a `HaywireId` to be used as a type tracker in all Haywire APIs.
 Method signatures:
 - `identifier<T>(name?: string)`
   - Returns an id for an arbitrary type `T`. It will produce a _new and unique_ id every time it is called, so it is critical to only instantiate once!
-  - Optionally provide a `name` to be included whenever the id is stringified in debug logs or errors. Default is `'haywire-id'`.
+  - Optionally provide a `name` to be included whenever the id is stringified in debug logs or errors. Default is `'haywire-id'`. It is only a label, not part of the id's type, so it doesn't tell ids of the same type apart: use `.named()` for that.
   - If the type is optionally `null` or `undefined`, will throw a type error. Those are special cases that should be handled via the `nullable()` and `undefinable()` methods respectively.
 - `identifier(Foo)`
   - Returns an id for the class `Foo`. It will return the _same_ id every time, and is generally interchangeable with providing the `Foo` class directly to APIs if necessary.

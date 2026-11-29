@@ -15,7 +15,7 @@ Returns a [`HaywireId`](#haywireid), which stands for a type in every other API.
 | Signature               | Returns                                                                                                                                                                        |
 | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `identifier(SomeClass)` | The id for the class. Always the same id, and interchangeable with passing the class itself.                                                                                   |
-| `identifier<T>(name?)`  | A new id for `T`. Create each one once: TypeScript can't tell two ids for the same `T` apart. `name` is used when the id is printed in errors, and defaults to `'haywire-id'`. |
+| `identifier<T>(name?)`  | A new id for `T`. Create each one once: TypeScript can't tell two ids for the same `T` apart. `name` is used when the id is printed in errors, and defaults to `'haywire-id'`. It isn't part of the type, so only `.named()` tells two ids for the same `T` apart. |
 | `identifier(id)`        | `id`, unchanged.                                                                                                                                                               |
 
 `T` can't include `null` or `undefined`. Use [`nullable()` and `undefinable()`](#haywireid) instead.
