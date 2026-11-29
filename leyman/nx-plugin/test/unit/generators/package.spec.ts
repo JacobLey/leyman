@@ -65,7 +65,7 @@ suite('packageGenerator', () => {
             private: true,
             type: 'module',
             sideEffects: false,
-            types: './dist/index.js',
+            types: './dist/index.d.ts',
             files: ['dist', '!dist/**/*.map', '!dist/tsconfig.tsbuildinfo'],
             exports: { '.': './dist/index.js' },
             devDependencies: {

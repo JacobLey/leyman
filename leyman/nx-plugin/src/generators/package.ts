@@ -249,7 +249,7 @@ const packageGenerator = async (
             options.repository !== undefined &&
             repositoryFields(options.repository, directory)),
         sideEffects: false,
-        types: './dist/index.js',
+        types: './dist/index.d.ts',
         files: ['dist', '!dist/**/*.map', '!dist/tsconfig.tsbuildinfo'],
         exports: { '.': './dist/index.js' },
         devDependencies: Object.fromEntries(

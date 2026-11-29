@@ -13,7 +13,7 @@ An Nx plugin can infer a project's targets from the files it has, instead of eac
 
 `@leyman/nx-plugin` does this for TypeScript ESM packages. A project with `src/` and `tsconfig.json` gets `tsc`, one with `test/unit` and Mocha installed gets `mocha-unit-test`, a public one gets `check-package`, and so on. The build compiles with SWC to the ES year of the oldest Node.js that `engines.node` allows, then `tsc` checks types and writes declarations. Each test target runs under c8, and `coverage-report` checks the coverage of all of them together. ESLint and Biome get targets too.
 
-Each target hashes only what its result depends on: its sources, the shared configs, and the built output of its dependencies (rather than their source). So editing a dependency's tests reruns nothing downstream.
+Each target hashes only what its result depends on: its sources, the shared configs, and the built output of its dependencies (rather than their source). So editing a dependency's tests reruns nothing downstream, once Nx reads dependencies from `package.json` alone (which `init` sets, see [Usage](#usage)).
 
 You can rename a target, turn it off, include or exclude projects, or override any part of a target in `project.json`. The `init` generator sets an Nx workspace up for the plugin (`nx add @leyman/nx-plugin` runs it), and `package` adds a package with the targets it gets already declared. A workspace that can't load the plugin (because it builds it, say) can write the same targets into `nx.json` and each `project.json` with the `targets` executor, which fails in CI when they drift.
 
@@ -76,6 +76,8 @@ The plugin infers targets for each project with a `project.json`. It says how ea
 Targets run from the project's directory. The defaults read the shared configs from the project's own `node_modules/@leyman/configs`, so each project installs [`@leyman/configs`](https://www.npmjs.com/package/@leyman/configs), as its `tsconfig.json` extends it anyway.
 
 Anything in `project.json` is merged over the inferred target, key by key, so a project can change one option of a target and keep the rest.
+
+Nx also finds dependencies by reading imports, unless `pluginsConfig["@nx/js"].analyzeSourceFiles` in `nx.json` is `false`, which `init` sets. With it on, a package whose tests import it by its own name depends on its injected copy (see `sync-injected` below), which Nx hashes over every file of the package. Editing its tests, or its README, then reruns every target of the package and of its dependents. Dependencies are declared in `package.json` anyway, which is all Nx reads with it off.
 
 ## Targets
 
@@ -141,8 +143,8 @@ nx g @leyman/nx-plugin:init
 
 Sets the workspace up for the plugin, leaving alone anything already set:
 
-- `nx.json`: the plugin, with `checkPackage.profile` `esm-only` for the packages the `package` generator writes, and [nx-lifecycle](https://www.npmjs.com/package/nx-lifecycle)'s plugin with the stages install, prepare (generate, format), check (lint), build (run, post, sync), test (compile, run, report) and verify, and each target bound to one, under the name the options give it. As every target is bound before any project has it, nx-lifecycle's `warnUnusedBindings` is off. `--lifecycle=false` leaves nx-lifecycle out.
-- `devDependencies` of the root `package.json`: the plugin, `@leyman/configs`, `@biomejs/biome`, `@leyman/check-package`, `@nx/js`, `@typescript/native` (TypeScript 7, the `tsc` the targets run) and `nx-lifecycle`.
+- `nx.json`: `pluginsConfig["@nx/js"].analyzeSourceFiles` `false` (see [Usage](#usage)), the plugin, with `checkPackage.profile` `esm-only` for the packages the `package` generator writes, and [nx-lifecycle](https://www.npmjs.com/package/nx-lifecycle)'s plugin with the stages install, prepare (generate, format), check (lint), build (run, post, sync), test (compile, run, report) and verify, and each target bound to one, under the name the options give it. As every target is bound before any project has it, nx-lifecycle's `warnUnusedBindings` is off. `--lifecycle=false` leaves nx-lifecycle out.
+- `devDependencies` of the root `package.json`: the plugin, `@leyman/configs`, `@biomejs/biome`, `@leyman/check-package`, `@nx/js`, `@typescript/native` (TypeScript 7, the `tsc` the targets run), `typescript` as TypeScript 6 (`npm:@typescript/typescript6`), and `nx-lifecycle`. TypeScript 7 has no compiler API yet, and Nx loads `typescript` as a library: without a TypeScript 6 at the root, pnpm gives Nx `@typescript/native` as its `typescript` peer, and every Nx command fails with `tsModule.readConfigFile is not a function`.
 - `biome.json`, extending `@leyman/configs/biome.base.json`.
 - `tsconfig.json`, with no files, for Nx's TypeScript sync generator to keep a reference to each package in.
 - `.gitignore`: `node_modules`, `dist`, `dist-test`, and what the targets and Nx write at the root (`.coverage`, `.package-surface`, `.nx/cache` and `.nx/workspace-data`). check-package reads it for the files a package doesn't publish.

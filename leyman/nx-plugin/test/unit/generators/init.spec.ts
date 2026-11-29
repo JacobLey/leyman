@@ -17,6 +17,7 @@ catalog:
   '@nx/js': ^23.0.0
   '@typescript/native': ^7.0.0
   nx-lifecycle: ^1.0.0
+  typescript: npm:@typescript/typescript6@^6.0.0
 `;
 
 // Compiled to `dist-test/unit/generators/`
@@ -52,6 +53,10 @@ suite('initGenerator', () => {
                 },
             },
         ]);
+        // A test importing its own package by name would otherwise depend on the package's injected copy
+        expect(readNxJson(tree)!.pluginsConfig).to.deep.equal({
+            '@nx/js': { analyzeSourceFiles: false },
+        });
         expect(readJson<RootPackageJson>(tree, 'package.json').devDependencies).to.deep.equal({
             '@leyman/nx-plugin': `^${version}`,
             '@biomejs/biome': 'catalog:',
@@ -60,6 +65,8 @@ suite('initGenerator', () => {
             '@nx/js': 'catalog:',
             '@typescript/native': 'catalog:',
             'nx-lifecycle': 'catalog:',
+            // Nx loads it as a library, which TypeScript 7 (`@typescript/native`) can't be yet
+            typescript: 'catalog:',
         });
         expect(readJson(tree, 'tsconfig.json')).to.deep.equal({ files: [], references: [] });
         expect(readJson(tree, 'biome.json')).to.deep.equal({
@@ -82,6 +89,7 @@ suite('initGenerator', () => {
 
     withTree.test('Leaves alone what is already set', async ({ tree }) => {
         updateNxJson(tree, {
+            pluginsConfig: { '@nx/js': { analyzeSourceFiles: true } },
             plugins: [
                 '@nx/js/typescript',
                 { plugin: '@leyman/nx-plugin', options: { checkPackage: { profile: 'strict' } } },
@@ -105,6 +113,9 @@ suite('initGenerator', () => {
             { plugin: '@leyman/nx-plugin', options: { checkPackage: { profile: 'strict' } } },
             { plugin: 'nx-lifecycle/plugin', options: { stages: {} } },
         ]);
+        expect(readNxJson(tree)!.pluginsConfig).to.deep.equal({
+            '@nx/js': { analyzeSourceFiles: true },
+        });
         expect(
             readJson<RootPackageJson>(tree, 'package.json').devDependencies['@biomejs/biome']
         ).to.equal('2.0.0');
@@ -134,6 +145,7 @@ suite('initGenerator', () => {
                     '@leyman/check-package': '^1.0.0',
                     '@leyman/configs': '^1.0.0',
                     '@typescript/native': '^7.0.0',
+                    typescript: '^6.0.0',
                 },
             });
             writeJson(tree, 'biome.json', {});
@@ -226,6 +238,7 @@ suite('initGenerator', () => {
                 '@nx/js': '*',
                 '@typescript/native': '*',
                 'nx-lifecycle': '*',
+                typescript: '*',
             },
         });
 
