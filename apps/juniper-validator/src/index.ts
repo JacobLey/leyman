@@ -1,5 +1,10 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { Options as AjvOptions, ErrorObject } from 'ajv/dist/2020.js';
+import type {
+    Options as AjvOptions,
+    AnySchema,
+    ErrorObject,
+    ValidateFunction,
+} from 'ajv/dist/2020.js';
 import type { JsonSchema, Schema } from 'juniper';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import ajvFormats from 'ajv-formats';
@@ -116,6 +121,50 @@ const formatPath = (path: readonly PropertyKey[]): string =>
         ? '(root)'
         : path.map(key => `/${String(key).replaceAll('~', '~0').replaceAll('/', '~1')}`).join('');
 
+/**
+ * What to change for each strict mode error left on: parts of a schema that can never apply, such as a branch whose
+ * type its parent never accepts. They are valid JSON Schema, but strict mode rejects them as likely mistakes.
+ */
+const strictModeHints: readonly (readonly [pattern: RegExp, hint: string])[] = [
+    [
+        /type ".*" not allowed by context/v,
+        'This subschema only accepts a type that its parent never does, so it can never match (or, under `not`, never fails). Remove it, or accept the type in the parent too (e.g. make the parent `.nullable()` for a `nullSchema()` branch).',
+    ],
+    [
+        /missing type ".*" for keyword/v,
+        'The keyword only applies to a type that its schema (or a parent) never accepts, so it has no effect. Remove it, or accept that type.',
+    ],
+    [
+        /"minContains" > "maxContains"/v,
+        'No array has both at least `minContains` and at most `maxContains` matching items. Lower `minContains` or raise `maxContains`.',
+    ],
+    [
+        /"minContains" == 0 without "maxContains"/v,
+        '`minContains(0)` without `maxContains` lets any array pass `contains`. Remove both, or set `maxContains`.',
+    ],
+];
+
+/**
+ * Compile a schema, explaining the strict mode errors that point at a part of the schema that never applies.
+ *
+ * @param ajv - Ajv instance
+ * @param json - JSON Schema
+ * @returns validator
+ * @throws {Error} when Ajv rejects the schema
+ */
+const compile = <T>(ajv: Ajv2020, json: AnySchema): ValidateFunction<T> => {
+    try {
+        return ajv.compile<T>(json);
+    } catch (error) {
+        const message = error instanceof Error ? error.message : '';
+        const hint = strictModeHints.find(([pattern]) => pattern.test(message));
+        if (hint) {
+            throw new Error(`${message}\n${hint[1]}`, { cause: error });
+        }
+        throw error;
+    }
+};
+
 export const makeValidator = <T>(
     schema: JsonSchema<T> | Schema<T>,
     options?: Omit<AjvOptions, 'jsPropertySyntax' | 'strict'>
@@ -124,16 +173,26 @@ export const makeValidator = <T>(
     // eslint-disable-next-line @typescript-eslint/no-deprecated, sonarjs/deprecation -- Dropped (even for untyped callers) so `instancePath`, which issue paths are parsed from, stays a JSON Pointer
     const { jsPropertySyntax, ...ajvOptions }: AjvOptions = { ...options };
     // Standard formats (`email`, `uuid`, `date-time`, ...), which strict mode otherwise rejects as unknown.
-    // `discriminator` is emitted by Juniper's discriminated `oneOf`.
-    // `strictTuples` rejects open tuples (`prefixItem()` on an array with no `maxItems`), which Juniper supports.
-    // `ownProperties`, as a JSON object has no inherited properties: without it, Ajv reads `properties`,
-    // `dependentRequired` and `dependentSchemas` from the prototype too, so `{}` has a `constructor` (a function) and
-    // a `valueOf`. https://ajv.js.org/options.html#ownproperties
     const ajv = addFormats(
         new Ajv2020({
+            // Emitted by Juniper's discriminated `oneOf`
             discriminator: true,
+            // A JSON object has no inherited properties: without this, Ajv reads `properties`, `dependentRequired` and
+            // `dependentSchemas` from the prototype too, so `{}` has a `constructor` (a function) and a `valueOf`.
+            // https://ajv.js.org/options.html#ownproperties
             ownProperties: true,
+            // Rejects open tuples (`prefixItem()` on an array with no `maxItems`), which Juniper supports:
+            // items after `prefixItems` are only constrained by `items`, if present.
+            // https://json-schema.org/draft/2020-12/json-schema-core#section-10.3.1.1
             strictTuples: false,
+            // Rejects a property named in `properties` that a `patternProperties` pattern also matches.
+            // Both keywords apply to such a property, so it must match both schemas.
+            // https://json-schema.org/draft/2020-12/json-schema-core#section-10.3.2.2
+            allowMatchingProperties: true,
+            // Rejects a `required` property that `properties` doesn't name. `required` only asks for the property to
+            // be present: `patternProperties` or `additionalProperties` may describe it, or nothing.
+            // https://json-schema.org/draft/2020-12/json-schema-validation#section-6.5.3
+            strictRequired: false,
             ...ajvOptions,
             strict: true,
         })
@@ -141,7 +200,7 @@ export const makeValidator = <T>(
     if (isSchema(schema)) {
         addMetadataKeywords(ajv, json);
     }
-    const validator = ajv.compile<T>(json);
+    const validator = compile<T>(ajv, json);
 
     /**
      * The issues of the last failed validation of `value`, as `validate` and `assert` report them.

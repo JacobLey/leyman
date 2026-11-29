@@ -5,8 +5,10 @@ import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import {
     arraySchema,
+    customSchema,
     enumSchema,
     mergeSchema,
+    nullSchema,
     numberSchema,
     objectSchema,
     stringSchema,
@@ -343,6 +345,83 @@ suite('juniper-validator', () => {
         expect(() =>
             makeValidator(arraySchema().prefixItem(stringSchema()), { strictTuples: true })
         ).to.throw('strict mode: "prefixItems" is 1-tuple');
+    });
+
+    suite('Strict mode', () => {
+        test('A property in both properties and patternProperties must match both', () => {
+            const matching = makeValidator(
+                objectSchema()
+                    .properties({ abc: stringSchema() })
+                    .patternProperties('^a', stringSchema().maxLength(2))
+            );
+            expect(matching.is({ abc: 'xy' })).to.equal(true);
+            expect(matching.is({ abc: 'xyz' })).to.equal(false);
+
+            // Still opt in to Ajv's check
+            expect(() =>
+                makeValidator(
+                    objectSchema()
+                        .properties({ abc: stringSchema() })
+                        .patternProperties('^a', stringSchema()),
+                    { allowMatchingProperties: false }
+                )
+            ).to.throw('strict mode: property abc matches pattern ^a');
+        });
+
+        test('A required property may be described by patternProperties', () => {
+            const required = makeValidator({
+                type: 'object',
+                patternProperties: { '^x-': { type: 'string' } },
+                required: ['x-id'],
+            });
+            expect(required.is({ 'x-id': 'a' })).to.equal(true);
+            expect(required.is({})).to.equal(false);
+        });
+
+        suite('A part of the schema that never applies is rejected with what to change', () => {
+            test('A branch of a type the parent never accepts', () => {
+                expect(() =>
+                    makeValidator(
+                        objectSchema().anyOf([
+                            objectSchema({ properties: { a: stringSchema() } }),
+                            nullSchema(),
+                        ])
+                    )
+                ).to.throw(
+                    [
+                        'strict mode: type "null" not allowed by context "object" at "#/anyOf/1" (strictTypes)',
+                        'This subschema only accepts a type that its parent never does',
+                    ].join('\n')
+                );
+            });
+
+            test('A keyword for a type the schema never accepts', () => {
+                expect(() =>
+                    makeValidator(
+                        objectSchema().allOf(
+                            customSchema<Record<string, unknown>>({ minLength: 1 })
+                        )
+                    )
+                ).to.throw('Remove it, or accept that type.');
+            });
+
+            test('Contradictory contains limits', () => {
+                expect(() =>
+                    makeValidator(
+                        arraySchema().contains(stringSchema()).minContains(2).maxContains(1)
+                    )
+                ).to.throw('Lower `minContains` or raise `maxContains`.');
+                expect(() =>
+                    makeValidator(arraySchema().contains(stringSchema()).minContains(0))
+                ).to.throw('Remove both, or set `maxContains`.');
+            });
+
+            test('Other errors are unchanged', () => {
+                expect(() => makeValidator({ type: 'object', unknownKeyword: 1 })).to.throw(
+                    /^strict mode: unknown keyword: "unknownKeyword"$/v
+                );
+            });
+        });
     });
 
     test('Validates discriminated oneOf', () => {
