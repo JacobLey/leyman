@@ -9,13 +9,14 @@ ESM and TypeScript port of the punycode.js library.
 
 </div>
 
-[punycode.js](https://github.com/mathiasbynens/punycode.js) by Mathias Bynens converts Unicode domain names to and from Punycode (`mañana.com` and `xn--maana-pta.com`). Native ESM projects and TypeScript with `moduleResolution: nodenext` can have trouble importing it, so `punycode-esm` is a port of it written in TypeScript and published as ESM. The logic is the same as punycode.js (currently in sync with v2.3.1), except for an email address with more than one `@` (see [Usage](#usage)).
+[punycode.js](https://github.com/mathiasbynens/punycode.js) by Mathias Bynens converts Unicode domain names to and from Punycode (`mañana.com` and `xn--maana-pta.com`). Native ESM projects and TypeScript with `moduleResolution: nodenext` can have trouble importing it, so `punycode-esm` is a port of it written in TypeScript and published as ESM. The logic is the same as punycode.js (currently in sync with v2.3.1), except for an email address with more than one `@` and which error is reported for several invalid labels (see [Migrating from punycode.js](#migrating-from-punycodejs)).
 
 ## Contents
 
 - [Install](#install)
 - [Example](#example)
 - [Usage](#usage)
+- [Migrating from punycode.js](#migrating-from-punycodejs)
 - [API](#api)
   - [encode](#encodestring)
   - [decode](#decodestring)
@@ -56,6 +57,26 @@ In an email address, everything up to the first `@` is the local part, left as i
 ```ts
 toASCII('a@b@c.ñ'); // 'a@b@c.xn--ida', where punycode.js returns 'a@b'
 ```
+
+## Migrating from punycode.js
+
+The functions are named exports, and there is no default export, so replace `punycode.toASCII(...)` with an `import { toASCII } from 'punycode-esm'`. The `ucs2` namespace and `version` change too:
+
+| punycode.js                    | punycode-esm           |
+| ------------------------------ | ---------------------- |
+| `punycode.ucs2.decode(string)` | `ucs2Decode(string)`   |
+| `punycode.ucs2.encode(codes)`  | `ucs2Encode(codes)`    |
+| `punycode.version`             | none (it ports v2.3.1) |
+
+The results are the same as punycode.js's, apart from these:
+
+- An email address with more than one `@` keeps everything after the first, as described in [Usage](#usage).
+- When several labels are invalid, the error is for the first one, where punycode.js reports the last (it maps labels from the end). Both throw a `RangeError`, so only the message can differ: `toUnicode('xn--\u0080-.xn--\u200D')` throws `Illegal input >= 0x80 (not a basic code point)`, and punycode.js `Invalid input`.
+
+Neither is a drop-in replacement for the [UTS 46](https://www.unicode.org/reports/tr46/) processing browsers and Node.js's [`url.domainToASCII`](https://nodejs.org/api/url.html#urldomaintoasciidomain) do:
+
+- No case folding or normalization: `toASCII('Ünïcode.COM')` is `'xn--ncode-1pa8k.COM'`, where `domainToASCII` gives `'xn--ncode-cta3g.com'`. If the result is a lookup key, map the domain first (or use `domainToASCII` where it's available), or two spellings of one domain get different keys.
+- A label whose Punycode starts with its delimiter, like `xn---ls8h`, is invalid: with no basic code points before it, the `-` is read as a digit, which it isn't ([RFC 3492, section 6.2](https://www.rfc-editor.org/rfc/rfc3492#section-6.2)). `toUnicode` throws `Invalid input`, as punycode.js does, where `url.domainToUnicode` decodes it to `💩` (whose Punycode is `xn--ls8h`).
 
 ## API
 
@@ -175,7 +196,7 @@ ucs2Encode([0x1D306]);          // '\uD834\uDF06'
 
 ## Credit
 
-This is a direct ESM/TypeScript port of [punycode.js](https://github.com/mathiasbynens/punycode.js) by [Mathias Bynens](https://mathiasbynens.be/). The logic is identical, but for email addresses with more than one `@` ([Usage](#usage)); this package exists for compatibility with TypeScript `moduleResolution: nodenext` and pure-ESM projects. Logic is in sync with `punycode` v2.3.1.
+This is a direct ESM/TypeScript port of [punycode.js](https://github.com/mathiasbynens/punycode.js) by [Mathias Bynens](https://mathiasbynens.be/). The logic is identical, but for the differences in [Migrating from punycode.js](#migrating-from-punycodejs); this package exists for compatibility with TypeScript `moduleResolution: nodenext` and pure-ESM projects. Logic is in sync with `punycode` v2.3.1.
 
 - Original npm package: [`punycode`](https://www.npmjs.com/package/punycode)
 - Original GitHub repository: [mathiasbynens/punycode.js](https://github.com/mathiasbynens/punycode.js)
