@@ -17,6 +17,13 @@ import (
 // It runs the steps of the [URL Standard]'s basic URL parser that apply to an http(s) URL's path and query, so it
 // needs no host and never fails. Input bytes that aren't UTF-8 are read as U+FFFD, as the parser decodes its input.
 //
+// So it gives a target for some raw targets the URL Standard fails to parse, where the spec defines none and a
+// TypeScript server can't build a Request: an absolute-form target whose host the URL Standard rejects
+// ("http://exa mple/notes"), or an origin-form one that doesn't start with "/", which the parser reads as part of the
+// host ("]", ":x"). net/http's server refuses most of these, as it does any origin-form target without a leading "/".
+// Telling them apart would take the URL Standard's host parser, IDNA (UTS #46) included, which the standard library
+// doesn't have.
+//
 // [RFC 9112, section 3.2.2]: https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2
 // [URL Standard]: https://url.spec.whatwg.org/#concept-basic-url-parser
 func RequestTarget(raw string) string {

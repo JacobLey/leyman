@@ -150,9 +150,9 @@ The module's [`example_test.go`](https://github.com/JacobLey/leyman/blob/main/to
 
 The two agree on every hash and every record. Where Go's HTTP types differ from `fetch`'s, the Go implementation makes up for it:
 
-- The request target is hashed as a WHATWG URL serializes it, as TypeScript gets it from `Request.url`. `RequestTarget` parses `r.RequestURI` with the URL Standard's rules, so `/a/../notes` and `/notes` are one request, `/café` is `/caf%C3%A9`, and an absolute-form target (`http://host/notes`) hashes as its path. A request whose `RequestURI` is empty (built for a handler, not read by a server) is hashed by `r.URL.RequestURI()`, which Go has already escaped its own way.
-- Go strings are bytes, so a header value is hashed and stored as the bytes received, where TypeScript reads each byte as one character.
-- Go moves `Host` out of the request's headers, so `Handle` takes it from `r.Host` when it is a fingerprint header.
+- The request target is hashed as a WHATWG URL serializes it, as TypeScript gets it from `Request.url`. `RequestTarget` parses `r.RequestURI` with the URL Standard's rules, so `/a/../notes` and `/notes` are one request, `/café` is `/caf%C3%A9`, and an absolute-form target (`http://host/notes`) hashes as its path. A request whose `RequestURI` is empty (built for a handler, not read by a server) is hashed by `r.URL.RequestURI()`, which Go has already escaped its own way. `RequestTarget` never fails, so it gives a target for some raw targets the URL Standard can't parse (an absolute-form target with a host it rejects), where a TypeScript server can't build a `Request`: matching it there would take the URL Standard's host parser, IDNA included.
+- Go strings are bytes, so a header value is hashed and stored as the bytes received, where TypeScript reads each byte as one character. `ComputeIdentity` and `ComputeFingerprint` return no error, so a direct caller must pass UTF-8, as the spec requires, where TypeScript's hash functions reject a string that isn't well-formed. `Begin` and `Handle` only hash checked ones.
+- Go moves `Host` out of the request's headers, so `Handle` takes it from `r.Host` when it is a fingerprint header: for an absolute-form target, the target's authority, as RFC 9112 says.
 - Go's `http.Header` is a map, so a response's headers are stored by name, in byte order of their lower-case names, each name's values in order.
 
 The [interop e2e](/packages/idempotency-keys/reference/specification#interop) runs a server in each language against the other on every store and notifier.

@@ -73,6 +73,10 @@ func (h fieldHash) hex() string {
 }
 
 // ComputeIdentity hashes a key's identity, as the spec's identity: 64 lower-case hex characters.
+//
+// The spec requires the scope, operation and key to be UTF-8, and a direct caller must pass only that: it hashes the
+// bytes it's given and returns no error, where the TypeScript computeIdentity rejects a string that isn't well-formed.
+// [Keys.Begin] checks them, so a server using it never hashes one that isn't.
 func ComputeIdentity(input IdentityInput) string {
 	hash := fieldHash{sha256.New()}
 	hash.field(input.Scope)
@@ -82,9 +86,12 @@ func ComputeIdentity(input IdentityInput) string {
 	return hash.hex()
 }
 
-// ComputeFingerprint hashes a request's fingerprint, as the spec's fingerprint: 64 lower-case hex characters. The
-// method, target and names are hashed as UTF-8, which the spec requires them to be: [New] checks the names, and
-// [Keys.Handle] only ever hashes a method net/http read (a token) and a target from [RequestTarget].
+// ComputeFingerprint hashes a request's fingerprint, as the spec's fingerprint: 64 lower-case hex characters.
+//
+// The spec requires the method, target and names to be UTF-8, and a direct caller must pass only that: it hashes the
+// bytes it's given and returns no error, where the TypeScript computeFingerprint rejects a string that isn't
+// well-formed. [New] checks the names, and [Keys.Handle] only ever hashes a method net/http read (a token) and a
+// target from [RequestTarget], which is always UTF-8.
 func ComputeFingerprint(input FingerprintInput) string {
 	names := make([]string, 0, len(input.Named))
 	for _, name := range input.Named {

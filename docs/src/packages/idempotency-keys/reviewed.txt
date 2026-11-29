@@ -3,7 +3,7 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- idempotency-keys`, never by hand.
 6268f6632ee3c1fe17f3895b66d5459efdafa264fdbada33eef20d8d3d831597  tools/idempotency-keys/SPEC.md
-749499208eb03e979c930c1e8fccacbf7b37e045e32fb8196ce0939acccd94c4  tools/idempotency-keys/go/README.md
+e50b5af2c7f15fcbfd87f3d12d2ad60e5f61616f838f6d18ebe20c7c8eac72e6  tools/idempotency-keys/go/README.md
 394999f1140ddba56be827d7aa22472e17f4d0823e0abdc9cfecd46fc7a29377  tools/idempotency-keys/ts/README.md
 af05cea4ad67a3025b7187e7427fd588bbf5e79124b1f31933a1160b757b4a97  tools/idempotency-keys/ts/dist/dynamodb.d.ts
 f9dfc12d8f5106bd49f4c94afc997b8132ca3a90f1a8b00210b970fa66bccd62  tools/idempotency-keys/ts/dist/idempotency-keys.d.ts

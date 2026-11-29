@@ -84,7 +84,7 @@ When `Handle` or `Middleware` turns a request away itself, it responds with an [
 
 To send something else, pass `WithProblem` and `WithErrorHandler`.
 
-The path and query are hashed the way a WHATWG URL serializes them, which is how the TypeScript implementation sees them through `Request.url`. `RequestTarget` parses `r.RequestURI` with the URL Standard's rules for an http(s) path and query. That means `/a/../notes` and `/notes` count as the same request, `/café` is hashed as `/caf%C3%A9`, and an absolute-form target (`http://host/notes`) is hashed as just its path. A `GET` or `HEAD` request's body is never hashed, since a `fetch` server never sees one.
+The path and query are hashed the way a WHATWG URL serializes them, which is how the TypeScript implementation sees them through `Request.url`. `RequestTarget` parses `r.RequestURI` with the URL Standard's rules for an http(s) path and query. That means `/a/../notes` and `/notes` count as the same request, `/café` is hashed as `/caf%C3%A9`, and an absolute-form target (`http://host/notes`) is hashed as just its path. A `GET` or `HEAD` request's body is never hashed, since a `fetch` server never sees one. `RequestTarget` never fails, so it gives a target for some raw targets the URL Standard can't parse at all (an absolute-form target with a host it rejects), where a TypeScript server can't build a `Request`: matching it there would take the URL Standard's host parser, IDNA included, which Go's standard library doesn't have.
 
 Keys expire after 24 hours by default (`WithTTL`). Postgres doesn't delete expired rows by itself. They do no harm, since the next request with the same key overwrites the row, but the table keeps growing, so call `DeleteExpired` from a scheduled job.
 
@@ -240,7 +240,7 @@ Errors can be matched with `errors.Is`. `ErrOption` is an `*OptionError` with it
 
 If a Postgres listening connection fails, or a Valkey subscription drops, the error is reported to `NotifierOptions.OnError`. Waiting requests then fall back to polling, so to get notifications back, listen again on a new connection.
 
-Go strings are bytes, so a header value is hashed and stored as the bytes received, while TypeScript reads each byte as one character. The spec makes both come out the same. Go also moves `Host` out of the request's headers, so when `Host` is a fingerprint header, `Handle` reads it from `r.Host`: for an absolute-form target, that is the target's authority, as [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) has a server take it, which a TypeScript server gets by putting it in the `Request`'s `Host` header.
+Go strings are bytes, so a header value is hashed and stored as the bytes received, while TypeScript reads each byte as one character. `ComputeIdentity` and `ComputeFingerprint` return no error, so a direct caller must pass UTF-8 scopes, operations, keys, methods, targets and names, as the spec requires: they hash any bytes, where TypeScript's `computeIdentity()` and `computeFingerprint()` reject a string that isn't well-formed. `Begin` and `Handle` only ever hash checked ones. The spec makes both come out the same. Go also moves `Host` out of the request's headers, so when `Host` is a fingerprint header, `Handle` reads it from `r.Host`: for an absolute-form target, that is the target's authority, as [RFC 9112](https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2) has a server take it, which a TypeScript server gets by putting it in the `Request`'s `Host` header.
 
 ## Limits
 
