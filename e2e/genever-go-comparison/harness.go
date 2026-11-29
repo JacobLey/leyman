@@ -6,9 +6,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -135,15 +137,22 @@ func score(printed []byte, probes []Probe) ([]bool, error) {
 	return passed, nil
 }
 
-// harnessDir makes a temporary directory holding the files, which the caller removes.
+// harnessDir makes a temporary directory holding the files, by slash-separated path, which the caller removes.
 func harnessDir(files map[string][]byte) (string, error) {
 	dir, err := os.MkdirTemp("", "genever-go-comparison")
 	if err != nil {
 		return "", fmt.Errorf("temporary directory: %w", err)
 	}
 
-	for name, content := range files {
-		if err := os.WriteFile(filepath.Join(dir, name), content, fileMode); err != nil {
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		path := filepath.Join(dir, filepath.FromSlash(name))
+		if err := os.MkdirAll(filepath.Dir(path), dirMode); err != nil {
+			_ = os.RemoveAll(dir)
+
+			return "", fmt.Errorf("write the harness: %w", err)
+		}
+
+		if err := os.WriteFile(path, files[name], fileMode); err != nil {
 			_ = os.RemoveAll(dir)
 
 			return "", fmt.Errorf("write the harness: %w", err)
