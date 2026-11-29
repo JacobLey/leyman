@@ -153,7 +153,7 @@ All mocha features are preserved: async callbacks, named hooks, `this` as the ho
 
 `mocha-chain` also enforces that tests and hooks are not nested inside other tests or hooks. Native mocha silently ignores such nesting, while `mocha-chain` throws immediately, so the enclosing test fails.
 
-A hook that runs before the hook it is chained from fails with `HookOrderError` (from [test-chain-core](https://www.npmjs.com/package/test-chain-core)) instead of receiving an incomplete context.
+A hook or test chained from a hook whose context isn't available to it fails with `HookOrderError` (from [test-chain-core](https://www.npmjs.com/package/test-chain-core)), instead of waiting for that context or receiving another suite's. That is a hook that runs before the one it is chained from, or a handle used outside the suite that declares its hook (and suites nested in it), such as in a sibling suite. The message names the hook, and the error's `cause` shows where it is declared.
 
 ## Chaining hooks
 

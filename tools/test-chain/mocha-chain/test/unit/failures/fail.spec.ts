@@ -217,7 +217,7 @@ suite('Failure cases', () => {
         };
 
         suite('Hooks executed out of order', () => {
-            const message = 'Chained hook executed before the hook it is chained from';
+            const message = 'hook has not run';
 
             mocha.test('afterEach', async () => {
                 const { registered, chain } = createRecordingChain();
@@ -280,7 +280,8 @@ suite('Failure cases', () => {
                 await first!.call(fakeContext);
                 const thrown: unknown = await expect(second!.call(fakeContext)).to.be.rejected;
                 expect(thrown).to.have.property('message').that.includes('<ERROR>');
-                await registered.after[0]!.call(fakeContext);
+                // After the internal hooks that mark the end of each `before` hook's suite
+                await registered.after.at(-1)!.call(fakeContext);
 
                 expect(teardownContext).to.deep.equal({ abc: 123 });
             });

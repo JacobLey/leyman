@@ -32,4 +32,4 @@ Each test, and each run of a per-test hook, gets a shallow copy of the context. 
 
 Declaring a suite, hook or test while a hook or test is running throws, failing it.
 
-If a hook runs before a hook it's chained to (e.g. hooks declared in an order the framework doesn't run them in), it fails with a `HookOrderError` rather than receiving an incomplete context.
+A hook or test chained from a hook whose context isn't available to it fails with a `HookOrderError`, rather than waiting for that context or receiving another suite's: when it runs before the hook it's chained to (e.g. hooks declared in an order the framework doesn't run them in), or when the handle is used outside the suite that declares its hook and suites nested in it (e.g. in a sibling suite, or in the parent of the suite that declares a `beforeEach`). The message names the hook, and the error's `cause` shows where it's declared.
