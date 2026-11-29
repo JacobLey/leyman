@@ -125,9 +125,18 @@ export const makeValidator = <T>(
     const { jsPropertySyntax, ...ajvOptions }: AjvOptions = { ...options };
     // Standard formats (`email`, `uuid`, `date-time`, ...), which strict mode otherwise rejects as unknown.
     // `discriminator` is emitted by Juniper's discriminated `oneOf`.
-    // `strictTuples` rejects open tuples (`prefixItem()` on an array with no `maxItems`), which Juniper supports
+    // `strictTuples` rejects open tuples (`prefixItem()` on an array with no `maxItems`), which Juniper supports.
+    // `ownProperties`, as a JSON object has no inherited properties: without it, Ajv reads `properties`,
+    // `dependentRequired` and `dependentSchemas` from the prototype too, so `{}` has a `constructor` (a function) and
+    // a `valueOf`. https://ajv.js.org/options.html#ownproperties
     const ajv = addFormats(
-        new Ajv2020({ discriminator: true, strictTuples: false, ...ajvOptions, strict: true })
+        new Ajv2020({
+            discriminator: true,
+            ownProperties: true,
+            strictTuples: false,
+            ...ajvOptions,
+            strict: true,
+        })
     );
     if (isSchema(schema)) {
         addMetadataKeywords(ajv, json);
