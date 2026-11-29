@@ -1,7 +1,9 @@
 import { isCI } from 'ci-info';
 import yargs from 'yargs';
-import { EntryScript } from 'entry-script';
+import { EntryScript, ExpectedError } from 'entry-script';
+import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
 import { xeneverFile } from './lib/codegen/xenever-file.js';
+import { XeneverError } from './lib/errors.js';
 
 const yargsOutput = (e: Error | undefined, _argv: unknown, log: string): void => {
     if (e) {
@@ -38,6 +40,33 @@ const readCatalog = (
         catalog[location] = path;
     }
     return { catalog };
+};
+
+/**
+ * Wraps an error the user caused (in the XSD, the files it reads or the output file) in an `ExpectedError`
+ * saying what to do, so it prints without a stack. Anything else is a bug, returned as is.
+ *
+ * @param error - what `xeneverFile` threw
+ * @param input - the input, as given
+ * @returns the error to throw
+ */
+const toCliError = (error: unknown, input: string): unknown => {
+    if (error instanceof PopulateFilesCheckError) {
+        return new ExpectedError(
+            'The output file is out of date. Run xenever without --ci to update it',
+            { cause: error }
+        );
+    }
+    if (error instanceof PopulateFilesOwnershipError) {
+        return new ExpectedError(
+            'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it',
+            { cause: error }
+        );
+    }
+    if (error instanceof XeneverError) {
+        return new ExpectedError(`Could not generate a schema for ${input}`, { cause: error });
+    }
+    return error;
 };
 
 /**
@@ -146,27 +175,28 @@ export default class Cli extends EntryScript {
                     // @drop-when released https://github.com/yargs/yargs/issues/1975 tagged v*
                     const read = readCatalog(options.catalog ?? []);
                     if ('error' in read) {
-                        console.error(read.error);
-                        process.exitCode = 1;
-                        return;
+                        throw new ExpectedError(read.error);
                     }
 
-                    const { output, updated } = await xeneverFile(options.input, {
-                        bigint: options.bigint,
-                        catalog: read.catalog,
-                        check: options.ci,
-                        cwd: options.cwd,
-                        dryRun: options.dryRun,
-                        force: options.force,
-                        ...(options.manifest !== undefined && { manifest: options.manifest }),
-                        ordered: options.ordered ?? [],
-                        ...(options.output !== undefined && { output: options.output }),
-                        signed: options.signed,
-                        unsafeIgnoreDerivedTypes: options.unsafeIgnoreDerivedTypes,
-                    });
-
-                    if (updated) {
-                        console.log(output);
+                    try {
+                        const { output, updated } = await xeneverFile(options.input, {
+                            bigint: options.bigint,
+                            catalog: read.catalog,
+                            check: options.ci,
+                            cwd: options.cwd,
+                            dryRun: options.dryRun,
+                            force: options.force,
+                            ...(options.manifest !== undefined && { manifest: options.manifest }),
+                            ordered: options.ordered ?? [],
+                            ...(options.output !== undefined && { output: options.output }),
+                            signed: options.signed,
+                            unsafeIgnoreDerivedTypes: options.unsafeIgnoreDerivedTypes,
+                        });
+                        if (updated) {
+                            console.log(output);
+                        }
+                    } catch (error) {
+                        throw toCliError(error, options.input);
                     }
                 }
             )

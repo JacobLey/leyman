@@ -10,6 +10,20 @@ import { createTmpDir } from './lib/fixtures.js';
 
 const execAsync = promisify(exec);
 
+/**
+ * Runs a command that must fail.
+ *
+ * @param command - shell command, expected to exit with an error
+ * @returns its exit code and output
+ */
+const execFailure = async (
+    command: string
+): Promise<{ code: number; stderr: string; stdout: string }> => {
+    const thrown: unknown = await expect(execAsync(command)).to.be.rejectedWith(Error);
+    const { code, stderr, stdout } = thrown as { code: number; stderr: string; stdout: string };
+    return { code, stderr, stdout };
+};
+
 suite('cli', () => {
     test('--help', async () => {
         const result = await execAsync('./bin.mjs --help');
@@ -111,14 +125,15 @@ suite('cli', () => {
         });
 
         withTmpDir.test('--catalog fails on an entry without a path', async ctx => {
-            const thrown: unknown = await expect(
-                execAsync(
+            expect(
+                await execFailure(
                     `./bin.mjs main.xsd --catalog urn:common --check=false --cwd ${ctx.tmpDir.path}`
                 )
-            ).to.be.rejectedWith(Error);
-            expect(thrown)
-                .to.have.property('stderr')
-                .that.includes('--catalog "urn:common" is not <location>=<path>');
+            ).to.deep.equal({
+                code: 1,
+                stderr: '--catalog "urn:common" is not <location>=<path>\n',
+                stdout: '',
+            });
             await expect(access(ctx.resolve('main.ts'))).to.be.rejectedWith(Error);
         });
 
@@ -179,10 +194,63 @@ suite('cli', () => {
         });
 
         withTmpDir.test('--check fails when out of date, without writing', async ctx => {
-            await expect(
-                execAsync(`./bin.mjs main.xsd --check --cwd ${ctx.tmpDir.path}`)
-            ).to.be.rejectedWith(Error);
+            expect(
+                await execFailure(`./bin.mjs main.xsd --check --cwd ${ctx.tmpDir.path}`)
+            ).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'The output file is out of date. Run xenever without --ci to update it',
+                    `Caused by: PopulateFilesCheckError: File ${ctx.resolve('main.ts')} not up to date. Reason: file-not-exist`,
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
             await expect(access(ctx.resolve('main.ts'))).to.be.rejectedWith(Error);
+        });
+
+        withTmpDir.test(
+            '--manifest refuses to overwrite an edited file, without a stack',
+            async ctx => {
+                const command = `./bin.mjs main.xsd --manifest manifest.json --check=false --cwd ${ctx.tmpDir.path}`;
+                await execAsync(command);
+                await writeFile(ctx.resolve('main.ts'), 'handwritten\n');
+
+                expect(await execFailure(command)).to.deep.equal({
+                    code: 1,
+                    stderr: [
+                        'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it',
+                        `Caused by: PopulateFilesOwnershipError: File ${ctx.resolve('main.ts')} was edited since it was generated. Pass \`force\` to overwrite it.`,
+                        '',
+                    ].join('\n'),
+                    stdout: '',
+                });
+            }
+        );
+
+        withTmpDir.test('prints the stack of an error it does not expect', async ctx => {
+            // `ordered` naming nothing is a `TypeError`, which isn't told apart from a bug
+            const { code, stderr } = await execFailure(
+                `./bin.mjs main.xsd --ordered '{}nope' --check=false --cwd ${ctx.tmpDir.path}`
+            );
+
+            expect(code).to.equal(1);
+            expect(stderr).to.contain('TypeError: `ordered` names "{}nope"');
+            expect(stderr).to.contain('    at ');
+        });
+
+        withTmpDir.test('fails on a missing input, without a stack', async ctx => {
+            expect(
+                await execFailure(`./bin.mjs missing.xsd --check=false --cwd ${ctx.tmpDir.path}`)
+            ).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'Could not generate a schema for missing.xsd',
+                    `Caused by: XeneverLoadError: Could not read the schema (at ${ctx.resolve('missing.xsd')})`,
+                    `Caused by: Error: ENOENT: no such file or directory, open '${ctx.resolve('missing.xsd')}'`,
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
         });
 
         withTmpDir.test('--ci, which --check aliases, passes when up to date', async ctx => {
@@ -203,12 +271,15 @@ suite('cli', () => {
         withTmpDir.test('fails on an invalid schema, saying where', async ctx => {
             await ctx.edit('common.xsd', 'xs:token', 'xs:nope');
 
-            const thrown: unknown = await expect(
-                execAsync(`./bin.mjs main.xsd --check=false --cwd ${ctx.tmpDir.path}`)
-            ).to.be.rejectedWith(Error);
-            expect(thrown)
-                .to.have.property('stderr')
-                .that.includes(`in ${ctx.resolve('common.xsd')}, line 2`);
+            const { code, stderr } = await execFailure(
+                `./bin.mjs main.xsd --check=false --cwd ${ctx.tmpDir.path}`
+            );
+
+            expect(code).to.equal(1);
+            expect(stderr).to.match(
+                /^Could not generate a schema for main\.xsd\nCaused by: XeneverInvalidSchemaError: [^\n]+\n$/v
+            );
+            expect(stderr).to.contain(`in ${ctx.resolve('common.xsd')}, line 2`);
         });
     });
 });
