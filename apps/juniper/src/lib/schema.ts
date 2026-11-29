@@ -280,7 +280,28 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      */
     declare public readonly [typeCache]: T;
 
-    public readonly '~standard' = {
+    /**
+     * Standard JSON Schema of the schema.
+     * `types` is declared for type inference only, so `StandardJSONSchemaV1.InferInput` is the schema's type.
+     * It is never defined at runtime, as the spec allows.
+     *
+     * @see https://github.com/standard-schema/standard-schema/blob/fddcc15431fcae2eccc97a2c9127d2a7f3152c10/packages/spec/src/index.ts
+     */
+    public readonly '~standard': {
+        readonly version: 1;
+        readonly vendor: 'juniper';
+        readonly types?: StandardJSONSchemaV1.Types<T['type']> | undefined;
+        readonly jsonSchema: {
+            readonly input: (
+                standard?: Partial<StandardJSONSchemaV1.Options>,
+                options?: Omit<ToJsonParams, 'openApi30'>
+            ) => JsonSchema<T['type']>;
+            readonly output: (
+                standard?: Partial<StandardJSONSchemaV1.Options>,
+                options?: Omit<ToJsonParams, 'openApi30'>
+            ) => JsonSchema<T['type']>;
+        };
+    } = {
         version: 1,
         vendor: 'juniper',
         jsonSchema: {
@@ -304,8 +325,8 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
                 standard?: Partial<StandardJSONSchemaV1.Options>,
                 options?: Omit<ToJsonParams, 'openApi30'>
             ): JsonSchema<T['type']> => this['~standard'].jsonSchema.input(standard, options),
-        } as const,
-    } as const;
+        },
+    };
 
     /**
      * Create instance of Schema. See `create` for convenient wrapper.

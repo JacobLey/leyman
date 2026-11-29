@@ -217,9 +217,20 @@ suite('Schemas', () => {
             >();
         });
 
+        test('Infers the dependency type of a Juniper schema', () => {
+            expectTypeOf(makeStagesSchema(dependsOnSchema)).toEqualTypeOf<StagesSchema<string>>();
+        });
+
         test('Take the dependency type of a schema without Standard types', () => {
-            expectTypeOf(makeStagesSchema(dependsOnSchema)).toEqualTypeOf<StagesSchema<unknown>>();
-            expectTypeOf(makeStagesSchema<string>(dependsOnSchema)).toEqualTypeOf<
+            const untypedSchema = {
+                '~standard': {
+                    version: 1,
+                    vendor: 'test',
+                    jsonSchema: dependsOnSchema['~standard'].jsonSchema,
+                },
+            } as const;
+            expectTypeOf(makeStagesSchema(untypedSchema)).toEqualTypeOf<StagesSchema<unknown>>();
+            expectTypeOf(makeStagesSchema<string>(untypedSchema)).toEqualTypeOf<
                 StagesSchema<string>
             >();
         });
@@ -227,7 +238,7 @@ suite('Schemas', () => {
 
     test('Plans any stages the schema allows', () => {
         const stagesSchema = customSchema<LifecycleConfig<string>['stages']>(
-            render(makeStagesSchema<string>(dependsOnSchema), 'draft-2020-12').input
+            render(makeStagesSchema(dependsOnSchema), 'draft-2020-12').input
         );
         fc.assert(
             fc.property(makeArbitrary(stagesSchema), stages => {

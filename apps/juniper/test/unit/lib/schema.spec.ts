@@ -1098,10 +1098,22 @@ suite('schema', () => {
     suite('~standard', () => {
         test('Calls toJSON under the hood', () => {
             const schema = numberSchema().exclusiveMinimum(13);
-            expectTypeOf(schema).toExtend<StandardJSONSchemaV1<boolean>>();
-            expectTypeOf(
-                mergeSchema().anyOf([schema, stringSchema().contains('foo').endsWith('bar')])
-            ).toExtend<StandardJSONSchemaV1<number>>();
+            expectTypeOf(schema).toExtend<StandardJSONSchemaV1<number>>();
+            expectTypeOf(schema).not.toExtend<StandardJSONSchemaV1<boolean>>();
+            expectTypeOf<StandardJSONSchemaV1.InferInput<typeof schema>>().toEqualTypeOf<number>();
+            expectTypeOf<StandardJSONSchemaV1.InferOutput<typeof schema>>().toEqualTypeOf<number>();
+            const merged = mergeSchema().anyOf([
+                schema,
+                stringSchema().contains('foo').endsWith('bar'),
+            ]);
+            expectTypeOf<StandardJSONSchemaV1.InferInput<typeof merged>>().toEqualTypeOf<
+                SchemaType<typeof merged>
+            >();
+            expectTypeOf<StandardJSONSchemaV1.InferInput<typeof merged>>().toEqualTypeOf<
+                number | (`${string}bar` & `${string}foo${string}`)
+            >();
+            expect(schema['~standard']).to.not.have.property('types');
+            expect(merged['~standard']).to.not.have.property('types');
 
             expect(schema['~standard'].jsonSchema.input()).to.deep.equal(
                 schema['~standard'].jsonSchema.output()

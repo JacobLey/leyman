@@ -422,6 +422,8 @@ schema['~standard'].jsonSchema.input({ target: 'openapi-3.0' });
 
 Other targets throw. `input` and `output` render the same schema, and accept the other `toJSON` options as a second argument.
 
+The schema's type is declared as its Standard `types`, so `StandardJSONSchemaV1.InferInput<typeof schema>` is the same as `SchemaType<typeof schema>`, and a library that accepts a Standard JSON Schema can infer the type of the value it describes. It exists only as a type, never at runtime.
+
 ---
 
 #### `.ref(path)`
