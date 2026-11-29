@@ -43,6 +43,15 @@ Tests usually share a server with a developer's own databases, and many runs sha
 
 Kept clones wait for `retainMs`, rather than the very next run, so another package's tests started right after don't drop a database someone is looking at.
 
+To drop a prefix's kept clones and templates now, connect with `retainMs: 0` and close again. That leaves only what a run still going is using:
+
+```ts
+import { PgDolly } from 'pg-dolly';
+
+const dolly = await PgDolly.connect({ prefix: 'pg_dolly', retainMs: 0 });
+await dolly.close();
+```
+
 ## Speed
 
 Measured on a laptop (Postgres 18.6 in Docker), for schemas where each table has a primary key, an index and a foreign key:

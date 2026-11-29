@@ -21,4 +21,4 @@ Keep a failed test's database with `keep()`. Its name is printed, and it is left
 psql "postgres://postgres:postgres@localhost:5432/pg_dolly_…"
 ```
 
-A later run drops it once `retainMs` has passed. To clear everything sooner, drop the databases starting with the prefix, or reset a server used only for tests.
+A later run drops it once `retainMs` has passed. To clear the prefix's kept clones and templates sooner, run `PgDolly.connect({ prefix, retainMs: 0 })` and `close()` it (see [Cleanup](/packages/pg-dolly/guides/how-it-works#cleanup)).

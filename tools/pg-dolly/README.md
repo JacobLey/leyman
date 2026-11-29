@@ -225,6 +225,13 @@ docker run -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:18 \
 - Each `PgDolly` holds an advisory lock on its own run id until it closes. A run that can take another run's lock knows that run is gone, and drops what it left. Each run also holds a shared lock on the templates it uses, so no other run drops them as unused.
 - `close()` drops the run's clones, except those kept. `connect()` drops the clones of runs that ended without closing, templates no run has used for `retainMs`, and kept clones that old.
 
+To drop a prefix's kept clones and templates now, rather than after `retainMs`, connect with `retainMs: 0` and close again. That leaves only what a run still going is using:
+
+```ts
+const dolly = await PgDolly.connect({ prefix: 'pg_dolly', retainMs: 0 });
+await dolly.close();
+```
+
 ## API
 
 ### `PgDolly.connect(options?)`
