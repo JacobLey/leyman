@@ -197,9 +197,9 @@ suite('dispose', () => {
         expect(log).to.deep.equal(['dispose created', 'dispose owned']);
     });
 
-    test('Disposes each list element, skipping null', async () => {
+    test('Disposes each list element, skipping null and undefined', async () => {
         const { log, createResource } = makeLog();
-        const id = identifier<Resource>().nullable().list();
+        const id = identifier<Resource>().nullable().undefinable().list();
 
         const container = createContainer(
             createModule(
@@ -217,6 +217,17 @@ suite('dispose', () => {
                 .addBinding(
                     bind(id)
                         .withDependencies([])
+                        .withProvider((): undefined => {
+                            log.push('provide undefined');
+                        })
+                        .scoped(singletonScope)
+                        .withDisposer(() => {
+                            log.push('custom undefined');
+                        })
+                )
+                .addBinding(
+                    bind(id)
+                        .withDependencies([])
                         .withProvider(() => createResource('c'))
                         .scoped(singletonScope)
                         .withDisposer(instance => {
@@ -227,7 +238,7 @@ suite('dispose', () => {
         container.get(id);
 
         await container.disposeAsync();
-        expect(log).to.deep.equal(['custom c', 'dispose a']);
+        expect(log).to.deep.equal(['provide undefined', 'custom c', 'dispose a']);
     });
 
     test('Waits for requests and preloads in progress', async () => {
@@ -277,6 +288,23 @@ suite('dispose', () => {
         const disposed2 = container2.disposeAsync();
         await Promise.all([request, disposed2]);
         expect(log).to.deep.equal(['dispose eager', 'dispose lazy']);
+    });
+
+    test('Leaves request instances of async providers to whoever requested them', async () => {
+        const { log, createResource } = makeLog();
+        const id = identifier<Resource>();
+        const container = createContainer(
+            createModule(
+                bind(id)
+                    .withDependencies([])
+                    .withAsyncProvider(async () => createResource('request'))
+                    .scoped(requestScope)
+            )
+        );
+        await container.getAsync(id);
+
+        await container.disposeAsync();
+        expect(log).to.deep.equal([]);
     });
 
     test('Is idempotent', async () => {

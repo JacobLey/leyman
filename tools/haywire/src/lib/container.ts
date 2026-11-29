@@ -496,7 +496,9 @@ export class Container<Outputs extends [Extendable]> {
     readonly #singletonMap: Map<GenericBinding, readonly GenericBinding[]>;
     /**
      * Map of binding to all bindings that directly depend on it. Only populated for singletons.
-     * Populated during wiring.
+     * Populated during wiring, so only for the bindings wired: an instance bound afterwards (see
+     * `addBoundInstances`) is sync with no dependencies, so dependents needn't create it first, and it is never a
+     * placeholder whose dependents need updating.
      *
      * Effectively inverse of `singletonMap`
      */
@@ -692,7 +694,6 @@ export class Container<Outputs extends [Extendable]> {
 
                             const upstreamDependents =
                                 cloned.#upstreamDependents.get(existingListBinding)!;
-                            cloned.#upstreamDependents.set(binding, upstreamDependents);
                             const replaceBinding = (
                                 arr: readonly GenericBinding[]
                             ): GenericBinding[] =>
@@ -706,18 +707,6 @@ export class Container<Outputs extends [Extendable]> {
                         }
 
                         cloned.#upstreamDependents.delete(existingListBinding);
-                    } else if (cloned.#wired) {
-                        // Append to existing list bindings
-                        const upstreamDependents =
-                            cloned.#upstreamDependents.get(existingListBinding)!;
-                        cloned.#upstreamDependents.set(binding, upstreamDependents);
-
-                        for (const dependent of upstreamDependents) {
-                            cloned.#singletonMap.set(dependent, [
-                                ...cloned.#singletonMap.get(dependent)!,
-                                binding,
-                            ]);
-                        }
                     }
 
                     const existingListBindings = cloned.#baseIdToListBindings.get(
@@ -733,9 +722,6 @@ export class Container<Outputs extends [Extendable]> {
                         binding,
                     ]);
                 } else {
-                    if (cloned.#wired) {
-                        cloned.#upstreamDependents.set(binding, new Set());
-                    }
                     cloned.#baseIdToListBindings.set(binding.outputId.baseId(), [binding]);
                 }
             } else {
@@ -750,7 +736,6 @@ export class Container<Outputs extends [Extendable]> {
 
                             const upstreamDependents =
                                 cloned.#upstreamDependents.get(existingBinding)!;
-                            cloned.#upstreamDependents.set(binding, upstreamDependents);
                             const replaceBinding = (
                                 arr: readonly GenericBinding[]
                             ): GenericBinding[] =>
@@ -767,8 +752,6 @@ export class Container<Outputs extends [Extendable]> {
                         // Non-list cannot have overlapping implementations
                         throw new HaywireDuplicateOutputError([binding.outputId.baseId()]);
                     }
-                } else if (cloned.#wired) {
-                    cloned.#upstreamDependents.set(binding, new Set());
                 }
 
                 cloned.#baseIdToBinding.set(binding.outputId.baseId(), binding);
@@ -844,11 +827,6 @@ export class Container<Outputs extends [Extendable]> {
 
         for (const binding of this.#bindings) {
             this.#upstreamDependents.set(binding, new Set());
-        }
-        for (const listGroup of this.#baseIdToListBindings.values()) {
-            for (const binding of listGroup) {
-                this.#upstreamDependents.set(binding, new Set());
-            }
         }
         this.#wireSingletons();
         this.#wireRequests();

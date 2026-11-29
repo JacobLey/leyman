@@ -301,9 +301,6 @@ export class HaywireId<
         named: Invalid<LiteralStringType<NewName>> & NewName
     ): HaywireId<T, Constructor, NewName, List, Nullable, Undefinable, Supply, Defer>;
     public named(named: string | symbol | null = null): GenericHaywireId {
-        if (this.annotations.named === named) {
-            return this;
-        }
         return this.#extend({
             ...this.annotations,
             named,
@@ -325,9 +322,6 @@ export class HaywireId<
         isNullable?: true
     ): HaywireId<T, Constructor, Named, List, true, Undefinable, Supply, Defer>;
     public nullable(isNullable = true): GenericHaywireId {
-        if (this.annotations.nullable === isNullable) {
-            return this;
-        }
         return this.#extend({
             ...this.annotations,
             nullable: isNullable,
@@ -349,9 +343,6 @@ export class HaywireId<
         isUndefinable?: true
     ): HaywireId<T, Constructor, Named, List, Nullable, true, Supply, Defer>;
     public undefinable(isUndefinable = true): GenericHaywireId {
-        if (this.annotations.undefinable === isUndefinable) {
-            return this;
-        }
         return this.#extend({
             ...this.annotations,
             undefinable: isUndefinable,
@@ -402,7 +393,11 @@ export class HaywireId<
         if (supplier === false) {
             supplierContext = false;
         } else if (typeof supplier === 'object') {
-            supplierContext = supplier;
+            // A copy: the caller's object could change later, while the id stays cached under its current key
+            supplierContext = {
+                sync: supplier.sync,
+                propagateScope: supplier.propagateScope,
+            };
         } else {
             supplierContext = {
                 sync: supplier === true,
@@ -410,18 +405,9 @@ export class HaywireId<
             };
         }
 
-        if (this.annotations.supplier === supplier) {
-            return this;
-        }
         return this.#extend({
             ...this.annotations,
-            supplier:
-                typeof supplierContext === 'object'
-                    ? {
-                          sync: supplierContext.sync,
-                          propagateScope: supplierContext.propagateScope,
-                      }
-                    : supplierContext,
+            supplier: supplierContext,
         });
     }
 
@@ -441,9 +427,6 @@ export class HaywireId<
         isDeferred?: true
     ): HaywireId<T, Constructor, Named, List, Nullable, Undefinable, Supply, true>;
     public deferred(isDeferred = true): GenericHaywireId {
-        if (this.annotations.deferred === isDeferred) {
-            return this;
-        }
         return this.#extend({
             ...this.annotations,
             deferred: isDeferred,
@@ -479,9 +462,6 @@ export class HaywireId<
         list: 'multi'
     ): HaywireId<T, Constructor, Named, 'multi', Nullable, Undefinable, Supply, Defer>;
     public list(list: 'multi' | boolean = true): GenericHaywireId {
-        if (this.annotations.list === list) {
-            return this;
-        }
         return this.#extend({
             ...this.annotations,
             list,

@@ -32,6 +32,8 @@ suite('Generate identifier', () => {
         expect(aliasedId.id).to.equal('<custom-name>');
         expect(id.construct).to.equal(null);
 
+        expect(identifier<string>('').id).to.equal('haywire-id');
+
         // @ts-expect-error
         identifier<Foo | null>();
         // @ts-expect-error
@@ -299,6 +301,15 @@ suite('annotations', () => {
         expectTypeOf(removed).toEqualTypeOf(id);
         expect(removed).to.equal(id);
         expect(asyncSupplier.supplier(false)).to.equal(id);
+
+        const context = { sync: true, propagateScope: true } as const;
+        const propagating = id.supplier(context);
+        (context as { propagateScope: boolean }).propagateScope = false;
+        expect(propagating.annotations.supplier).to.deep.equal({
+            sync: true,
+            propagateScope: true,
+        });
+        expect(id.supplier({ sync: true, propagateScope: true })).to.equal(propagating);
 
         // @ts-expect-error
         id.supplier(Math.random() < 0.5);

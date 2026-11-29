@@ -509,6 +509,28 @@ suite('container', () => {
                             'Circular dependencies detected in container: B(undefinable)->C->E(supplier(sync))',
                     });
             });
+
+            test('Through a later element of a list', () => {
+                const listId = identifier<number>().named('list').list();
+                const container = createContainer(
+                    createModule(bind(listId).withFactory(() => 1))
+                        .addBinding(
+                            bind(listId)
+                                .withDependencies([A])
+                                .withProvider(() => 2)
+                        )
+                        .addBinding(bind(A).withDependencies([listId]).withConstructorProvider())
+                );
+
+                expect(() => {
+                    container.check();
+                })
+                    .to.throw(HaywireCircularDependencyError)
+                    .that.contains({
+                        message:
+                            'Circular dependencies detected in container: A->haywire-id(named: list, list)',
+                    });
+            });
         });
 
         suite('Sync providers', () => {
@@ -613,6 +635,217 @@ suite('container', () => {
                                 '[output id: D, dependency supplier id: D(supplier(sync)), needed by: E, async: D]',
                             ].join(', '),
                         ].join(' '),
+                    });
+            });
+
+            test('A supplied binding may depend on async suppliers', () => {
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withDependencies([identifier(B).supplier()])
+                            .withConstructorProvider()
+                    )
+                        .addBinding(
+                            bind(B)
+                                .withDependencies([
+                                    identifier(C).supplier('async'),
+                                    identifier(C).supplier({ sync: false, propagateScope: true }),
+                                ])
+                                .withConstructorProvider()
+                        )
+                        .addBinding(
+                            bind(C)
+                                .withAsyncProvider(async () => new C())
+                                .withDependencies([])
+                        )
+                );
+
+                container.check();
+            });
+
+            test('A new request can not rely on an eager request reached through a propagating supplier', () => {
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withDependencies([identifier(B).supplier()])
+                            .withConstructorProvider()
+                    )
+                        .addBinding(
+                            bind(B)
+                                .withDependencies([
+                                    identifier(C).supplier({ sync: true, propagateScope: true }),
+                                ])
+                                .withConstructorProvider()
+                        )
+                        .addBinding(
+                            bind(C)
+                                .withAsyncProvider(async () => new C())
+                                .withDependencies([])
+                                .scoped(eagerRequestScope)
+                        )
+                );
+
+                expect(() => {
+                    container.check();
+                })
+                    .to.throw(HaywireSyncSupplierError)
+                    .that.contains({
+                        message:
+                            'Binding has dependency on synchronous supplier that must be async: [output id: B, dependency supplier id: B(supplier(sync)), needed by: A, async: B->C]',
+                    });
+            });
+
+            test('A propagating supplier of an async binding', () => {
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withDependencies([
+                                identifier(B).supplier({ sync: true, propagateScope: true }),
+                            ])
+                            .withConstructorProvider()
+                    ).addBinding(
+                        bind(B)
+                            .withAsyncProvider(async () => new B())
+                            .withDependencies([])
+                    )
+                );
+
+                expect(() => {
+                    container.check();
+                })
+                    .to.throw(HaywireSyncSupplierError)
+                    .that.contains({
+                        message:
+                            'Binding has dependency on synchronous supplier that must be async: [output id: B, dependency supplier id: B(supplier(sync, propagating)), needed by: A, async: B]',
+                    });
+            });
+
+            test('A propagating supplier can rely on eager requests', () => {
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withDependencies([
+                                identifier(B).supplier({ sync: true, propagateScope: true }),
+                            ])
+                            .withConstructorProvider()
+                    ).addBinding(
+                        bind(B)
+                            .withAsyncProvider(async () => new B())
+                            .withDependencies([])
+                            .scoped(eagerRequestScope)
+                    )
+                );
+
+                container.check();
+            });
+
+            test('A supplier scoped binding can not rely on eager requests', () => {
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withDependencies([
+                                identifier(B).supplier({ sync: true, propagateScope: true }),
+                            ])
+                            .withConstructorProvider()
+                            .scoped(isolatedRequestScope)
+                    ).addBinding(
+                        bind(B)
+                            .withAsyncProvider(async () => new B())
+                            .withDependencies([])
+                            .scoped(eagerRequestScope)
+                    )
+                );
+
+                expect(() => {
+                    container.check();
+                })
+                    .to.throw(HaywireSyncSupplierError)
+                    .that.contains({
+                        message:
+                            'Binding has dependency on synchronous supplier that must be async: [output id: B, dependency supplier id: B(supplier(sync, propagating)), needed by: A, async: B]',
+                    });
+            });
+
+            test('An async supplier of the same binding does not hide a sync one', () => {
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withDependencies([
+                                identifier(C).supplier({ sync: true, propagateScope: true }),
+                            ])
+                            .withConstructorProvider()
+                            .scoped(isolatedRequestScope)
+                    )
+                        .addBinding(
+                            bind(B)
+                                .withDependencies([
+                                    identifier(C).supplier('async'),
+                                    identifier(C).supplier({ sync: false, propagateScope: true }),
+                                ])
+                                .withConstructorProvider()
+                        )
+                        .addBinding(
+                            bind(C)
+                                .withAsyncProvider(async () => new C())
+                                .withDependencies([])
+                        )
+                );
+
+                expect(() => {
+                    container.check();
+                })
+                    .to.throw(HaywireSyncSupplierError)
+                    .that.contains({
+                        message:
+                            'Binding has dependency on synchronous supplier that must be async: [output id: C, dependency supplier id: C(supplier(sync, propagating)), needed by: A, async: C]',
+                    });
+            });
+
+            test('Every element of a list dependency is checked', () => {
+                const listId = identifier<number>().named('list').list();
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withDependencies([identifier(B).supplier()])
+                            .withConstructorProvider()
+                    )
+                        .addBinding(bind(B).withDependencies([listId]).withConstructorProvider())
+                        .addBinding(bind(listId).withFactory(() => 1))
+                        .addBinding(bind(listId).withAsyncFactory(async () => 2))
+                );
+
+                expect(() => {
+                    container.check();
+                })
+                    .to.throw(HaywireSyncSupplierError)
+                    .that.contains({
+                        message:
+                            'Binding has dependency on synchronous supplier that must be async: [output id: B, dependency supplier id: B(supplier(sync)), needed by: A, async: B->haywire-id(named: list, list)]',
+                    });
+            });
+
+            test('Reports the async element of a list that depends on itself, not its siblings', () => {
+                const listId = identifier<number>().named('list').list();
+                const container = createContainer(
+                    createModule(
+                        bind(A).withDependencies([listId.supplier()]).withConstructorProvider()
+                    )
+                        .addBinding(
+                            bind(listId)
+                                .withDependencies([listId.deferred()])
+                                .withProvider(() => 1)
+                                .scoped(singletonScope)
+                        )
+                        .addBinding(bind(listId).withAsyncFactory(async () => 2))
+                );
+
+                expect(() => {
+                    container.check();
+                })
+                    .to.throw(HaywireSyncSupplierError)
+                    .that.contains({
+                        message:
+                            'Binding has dependency on synchronous supplier that must be async: [output id: haywire-id(named: list, list), dependency supplier id: haywire-id(named: list, list, supplier(sync)), needed by: A, async: haywire-id(named: list, list)]',
                     });
             });
         });
@@ -1352,6 +1585,24 @@ suite('container', () => {
                     .that.does.not.equal(throwns[0]);
 
                 expect(container.get(B)).to.equal(b);
+            });
+
+            test('sync, rejecting the deferred dependency the provider was given', async () => {
+                let deferredC: Promise<C> | null = null;
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withDependencies([identifier(C).deferred()])
+                            .withProvider(c => {
+                                deferredC = c;
+                                return new A(c);
+                            })
+                            .scoped(singletonScope)
+                    ).addBinding(bind(C).withFactory(() => Object.create(null) as C))
+                );
+
+                expect(() => container.get(A)).to.throw(HaywireInstanceOfResponseError);
+                await expect(deferredC).to.be.rejectedWith(HaywireInstanceOfResponseError);
             });
 
             test('async', async () => {
@@ -2376,6 +2627,193 @@ suite('container', () => {
                     'A',
                 ]);
             });
+
+            test('Eager singletons needed by a sync supplier come first', () => {
+                const order: string[] = [];
+                const addToOrder = <T extends TrackParams>(x: T): T => {
+                    order.push(x.constructor.name);
+                    return x;
+                };
+
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withDependencies([
+                                identifier(B).supplier(),
+                                identifier(C).supplier('async'),
+                            ])
+                            .withProvider(() => addToOrder(new A()))
+                            .scoped(eagerSingletonScope)
+                    )
+                        .addBinding(
+                            bind(B)
+                                .withFactory(() => addToOrder(new B()))
+                                .scoped(eagerSingletonScope)
+                        )
+                        .addBinding(
+                            bind(C)
+                                .withFactory(() => addToOrder(new C()))
+                                .scoped(eagerSingletonScope)
+                        )
+                );
+
+                container.preload();
+
+                // An async supplier's binding is created in its turn, not first
+                expect(order).to.deep.equal(['B', 'A', 'C']);
+            });
+
+            test('A sync container preloads before preloadAsync returns', async () => {
+                const order: string[] = [];
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withFactory(() => {
+                                order.push('A');
+                                return new A();
+                            })
+                            .scoped(eagerSingletonScope)
+                    )
+                );
+
+                const preloaded = container.preloadAsync();
+                order.push('returned');
+                await preloaded;
+
+                expect(order).to.deep.equal(['A', 'returned']);
+            });
+
+            /**
+             * An eager request binding that only an eager singleton depends on, counting how often it is created.
+             *
+             * @returns module, and the count
+             */
+            const eagerRequestBehindSingleton = () => {
+                const counter = { created: 0 };
+                const module = createModule(
+                    bind(B)
+                        .withFactory(() => {
+                            counter.created++;
+                            return new B();
+                        })
+                        .scoped(eagerRequestScope)
+                ).addBinding(
+                    bind(C)
+                        .withDependencies([B])
+                        .withConstructorProvider()
+                        .scoped(eagerSingletonScope)
+                );
+                return { counter, module };
+            };
+
+            test('Eager request values behind an eager singleton are created once (sync)', () => {
+                const { counter, module } = eagerRequestBehindSingleton();
+                const container = createContainer(
+                    module.addBinding(bind(A).withDependencies([C]).withConstructorProvider())
+                );
+
+                container.get(A);
+                container.get(A);
+
+                expect(counter.created).to.equal(1);
+            });
+
+            test('Eager request values behind an eager singleton are created once (async)', async () => {
+                const { counter, module } = eagerRequestBehindSingleton();
+                const container = createContainer(
+                    module.addBinding(
+                        bind(A)
+                            .withDependencies([C])
+                            .withAsyncProvider(async (c: C) => new A(c))
+                    )
+                );
+
+                await container.getAsync(A);
+                await container.getAsync(A);
+
+                expect(counter.created).to.equal(1);
+            });
+
+            test('A failing eager singleton names its request path', async () => {
+                const module = createModule(
+                    bind(A)
+                        .withDependencies([B])
+                        .withConstructorProvider()
+                        .scoped(eagerSingletonScope)
+                );
+                const message =
+                    'Null value returned for non-nullable provider: B (requested via A -> B)';
+
+                expect(() => {
+                    createContainer(
+                        module.addBinding(bind(B).withFactory(() => null as unknown as B))
+                    ).preload();
+                }).to.throw(HaywireNullResponseError, message);
+                await expect(
+                    createContainer(
+                        module.addBinding(
+                            bind(B).withAsyncFactory(async () => null as unknown as B)
+                        )
+                    ).preloadAsync()
+                ).to.be.rejectedWith(HaywireNullResponseError, message);
+            });
+
+            test('A failing eager request binding names its request path', async () => {
+                const container = createContainer(
+                    createModule(
+                        bind(A)
+                            .withDependencies([B])
+                            .withAsyncProvider(async (b: B) => new A(b))
+                    )
+                        .addBinding(
+                            bind(B)
+                                .withDependencies([C])
+                                .withConstructorProvider()
+                                .scoped(eagerRequestScope)
+                        )
+                        .addBinding(bind(C).withAsyncFactory(async () => null as unknown as C))
+                );
+
+                await expect(container.getAsync(A)).to.be.rejectedWith(
+                    HaywireNullResponseError,
+                    'Null value returned for non-nullable provider: C (requested via B -> C)'
+                );
+            });
+        });
+
+        test('A sync supplier and a direct dependency share the request instance', async () => {
+            const container = createContainer(
+                createModule(
+                    bind(A)
+                        .withDependencies([B, C])
+                        .withAsyncProvider(async (b, c) => new A(b, c))
+                )
+                    .addBinding(
+                        bind(B)
+                            .withDependencies([
+                                identifier(C).supplier({ sync: true, propagateScope: true }),
+                            ])
+                            .withProvider(getC => new B(getC()))
+                    )
+                    .addBinding(
+                        // Sync once its eager value exists, and its async supplier is only a function
+                        bind(C)
+                            .withDependencies([D, identifier(E).supplier('async')])
+                            .withConstructorProvider()
+                            .scoped(requestScope)
+                    )
+                    .addBinding(
+                        bind(D)
+                            .withAsyncFactory(async () => new D())
+                            .scoped(eagerRequestScope)
+                    )
+                    .addBinding(bind(E).withAsyncFactory(async () => new E()))
+            );
+
+            const a = await container.getAsync(A);
+            const [b, c] = a.params as [B, C];
+            expect(b.params[0]).to.be.an.instanceOf(C);
+            expect(b.params[0]).to.equal(c);
         });
 
         suite('Eager values behind other bindings', () => {
@@ -2939,6 +3377,151 @@ suite('container', () => {
             }
         });
 
+        suite('A deferred supplier is still a supplier', () => {
+            const supplierIds = [
+                identifier(A).supplier('async').deferred(),
+                identifier(C).supplier('async').deferred(),
+            ] as const;
+            const aBinding = bind(A)
+                .withDependencies([identifier(B).deferred()])
+                .withConstructorProvider()
+                .scoped(singletonScope);
+            const cBinding = bind(C).withConstructorFactory();
+
+            /**
+             * Check the suppliers `B` was given: `A` was already created in this chain, which is no reason to pass it
+             * in place of its supplier, and an async supplier returns a promise.
+             *
+             * @param getA - requests `A`
+             */
+            const expectSuppliers = async (getA: () => Promise<A>): Promise<void> => {
+                const a = await getA();
+                const b = (await a.params[0]) as B;
+                const aSupplier = (await b.params[0]) as () => Promise<A>;
+                expect(aSupplier).to.be.a('function');
+                expect(await aSupplier()).to.equal(a);
+                const cSupplier = (await b.params[1]) as () => Promise<C>;
+                const c = cSupplier();
+                expect(c).to.be.an.instanceOf(Promise);
+                expect(await c).to.be.an.instanceOf(C);
+            };
+
+            test('Sync container', async () => {
+                const container = createContainer(
+                    createModule(aBinding)
+                        .addBinding(bind(B).withDependencies(supplierIds).withConstructorProvider())
+                        .addBinding(cBinding)
+                );
+
+                await expectSuppliers(async () => container.getAsync(A));
+            });
+
+            test('Async container', async () => {
+                const container = createContainer(
+                    createModule(aBinding)
+                        .addBinding(
+                            bind(B)
+                                .withDependencies(supplierIds)
+                                .withAsyncProvider(async (a, c) => new B(a, c))
+                        )
+                        .addBinding(cBinding)
+                );
+
+                await expectSuppliers(async () => container.getAsync(A));
+            });
+        });
+
+        suite('A deferred propagating supplier keeps the supplier scope of its binding', () => {
+            const aSupplierId = identifier<{ aSupplier: () => A | Promise<A> }>();
+            const cSupplierId = identifier<{ cSupplier: Promise<Supplier<C>> }>();
+            const sharedModule = createModule(
+                bind(cSupplierId)
+                    .withDependencies([
+                        identifier(C).supplier({ sync: true, propagateScope: true }).deferred(),
+                    ])
+                    .withProvider(cSupplier => ({ cSupplier }))
+                    .scoped(isolatedRequestScope)
+            )
+                .addBinding(bind(C).withConstructorFactory().scoped(requestScope))
+                .addBinding(bind(D).withAsyncFactory(async () => new D()));
+
+            /**
+             * Check the `C` supplied through `A`'s isolated binding: shared within its supplier scope, and not the
+             * `C` of the request `A` was created in.
+             *
+             * @param getASupplier - requests the propagating supplier of `A`
+             */
+            const expectSupplierScope = async (
+                getASupplier: () => Promise<HaywireIdType<typeof aSupplierId>>
+            ): Promise<void> => {
+                const { aSupplier } = await getASupplier();
+                const a = await aSupplier();
+                const { cSupplier } = a.params[1] as HaywireIdType<typeof cSupplierId>;
+                const getC = await cSupplier;
+                expect(getC()).to.equal(getC());
+                expect(getC()).to.not.equal(a.params[0]);
+            };
+
+            test('Sync component', async () => {
+                const container = createContainer(
+                    sharedModule
+                        .addBinding(
+                            bind(aSupplierId)
+                                .withDependencies([
+                                    identifier(A).supplier({ sync: true, propagateScope: true }),
+                                ])
+                                .withProvider(aSupplier => ({ aSupplier }))
+                        )
+                        .addBinding(
+                            bind(A).withDependencies([C, cSupplierId]).withConstructorProvider()
+                        )
+                );
+
+                await expectSupplierScope(async () => container.getAsync(aSupplierId));
+            });
+
+            test('Async component', async () => {
+                const container = createContainer(
+                    sharedModule
+                        .addBinding(
+                            bind(aSupplierId)
+                                .withDependencies([
+                                    identifier(A).supplier({ sync: false, propagateScope: true }),
+                                ])
+                                .withProvider(aSupplier => ({ aSupplier }))
+                        )
+                        .addBinding(
+                            bind(A)
+                                .withDependencies([C, cSupplierId, D])
+                                .withAsyncProvider(
+                                    async (c, cSupplier, d) => new A(c, cSupplier, d)
+                                )
+                        )
+                );
+
+                await expectSupplierScope(async () => container.getAsync(aSupplierId));
+            });
+        });
+
+        test('An eager request binding can be the deferred dependency of its own dependency', async () => {
+            const container = createContainer(
+                createModule(
+                    bind(A)
+                        .withDependencies([identifier(B).deferred()])
+                        .withConstructorProvider()
+                        .scoped(eagerRequestScope)
+                ).addBinding(
+                    bind(B)
+                        .withDependencies([A])
+                        .withAsyncProvider(async (a: A) => new B(a))
+                )
+            );
+
+            const a = await container.getAsync(A);
+            const b = (await a.params[0]) as B;
+            expect(b.params[0]).to.equal(a);
+        });
+
         suite('Dependency failures propagate to top request', () => {
             test('Sync container', async () => {
                 const supplierIdentifier = identifier<{
@@ -3341,7 +3924,10 @@ suite('container', () => {
                                 addBoundInstances(container, [
                                     new InstanceBinding(identifier(A), new A()),
                                 ]);
-                            }).to.throw(HaywireModuleValidationError);
+                            }).to.throw(
+                                HaywireModuleValidationError,
+                                'Duplicate output identifier for module: A'
+                            );
                         });
                     });
                 }
@@ -3441,6 +4027,54 @@ suite('container', () => {
                 });
             });
         }
+    });
+
+    suite('Instances bound to a wired factory', () => {
+        // The eager singleton depends on an async eager singleton, which must be created before it,
+        // as well as on the instance bound in place of a placeholder.
+        const asyncEager = bind(B)
+            .withAsyncFactory(async () => {
+                await setTimeout(1);
+                return new B();
+            })
+            .scoped(eagerSingletonScope);
+
+        test('Still wait for async eager singletons', async () => {
+            const factory = createContainerFactory(
+                createModule(
+                    bind(A)
+                        .withDependencies([B, C])
+                        .withConstructorProvider()
+                        .scoped(eagerSingletonScope)
+                ).addBinding(asyncEager)
+            );
+            factory.wire();
+
+            const container = factory.bindInstance(C, new C()).toContainer();
+
+            const a = await container.getAsync(A);
+            expect(a.params[0]).to.be.an.instanceOf(B);
+            expect(a.params[1]).to.be.an.instanceOf(C);
+        });
+
+        test('Still wait for async eager singletons, with a list', async () => {
+            const numId = identifier<number>().named('nums').list();
+            const factory = createContainerFactory(
+                createModule(
+                    bind(A)
+                        .withDependencies([B, numId])
+                        .withConstructorProvider()
+                        .scoped(eagerSingletonScope)
+                ).addBinding(asyncEager)
+            );
+            factory.wire();
+
+            const container = factory.bindInstance(numId, 1).bindInstance(numId, 2).toContainer();
+
+            const a = await container.getAsync(A);
+            expect(a.params[0]).to.be.an.instanceOf(B);
+            expect(a.params[1]).to.deep.equal([1, 2]);
+        });
     });
 
     suite('List bindings', () => {
@@ -3595,6 +4229,33 @@ suite('container', () => {
         });
 
         suite('Mix of sync and async providers', () => {
+            test('Sync elements stop at the first failure, as in a sync container', async () => {
+                const strListId = identifier<string>().list();
+
+                const container = createContainer(
+                    createModule(
+                        bind(strListId).withFactory((): string => {
+                            throw new Error('<first>');
+                        })
+                    )
+                        .addBinding(
+                            bind(strListId).withFactory((): string => {
+                                throw new Error('<second>');
+                            })
+                        )
+                        .addBinding(
+                            bind(A)
+                                .withAsyncProvider(async () => new A())
+                                .withDependencies([])
+                        )
+                );
+
+                await expect(container.getAsync(strListId)).to.be.rejectedWith(
+                    HaywireProviderError,
+                    'failed: <first>'
+                );
+            });
+
             test('Async list makes container async', async () => {
                 const strListId = identifier<string>().list();
 
@@ -4488,6 +5149,28 @@ suite('container', () => {
             });
         }
 
+        test('With other dependencies besides the deferred one', async () => {
+            const nameId = identifier<string>().named('name');
+            const container = createContainer(
+                createModule(
+                    bind(parentId)
+                        .withDependencies([childId.deferred(), nameId])
+                        .withProvider(child => ({ child }))
+                        .scoped(singletonScope)
+                )
+                    .addBinding(bind(nameId).withInstance('<name>'))
+                    .addBinding(
+                        bind(childId)
+                            .withDependencies([parentId.supplier('async')])
+                            .withAsyncProvider(async getParent => ({ parent: await getParent() }))
+                    )
+            );
+
+            const parent = await container.getAsync(parentId);
+            const child = await parent.child;
+            expect(child.parent).to.equal(parent);
+        });
+
         test('A separate request still waits for the deferred dependency', async () => {
             const { promise: childStarted, resolve: startChild } = Promise.withResolvers<void>();
             const { promise: childReleased, resolve: releaseChild } = Promise.withResolvers<void>();
@@ -4805,6 +5488,16 @@ suite('container', () => {
                     '    b1["formatter(list)<br/>binding 2 of 3, transient"]',
                     '    b2["formatter(list)<br/>binding 3 of 3, transient"]',
                 ].join('\n')
+            );
+        });
+
+        test('The only binding of a list is not numbered', () => {
+            const formatterId = identifier<string>('formatter');
+            const listContainer = createContainer(
+                createModule(bind(formatterId.list()).withFactory(() => 'a'))
+            );
+            expect(listContainer.toMermaid()).to.equal(
+                ['flowchart LR', '    b0["formatter(list)<br/>transient"]'].join('\n')
             );
         });
 

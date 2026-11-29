@@ -468,6 +468,7 @@ suite('bind', () => {
     suite('provider', () => {
         test('list(false)', () => {
             const fooProvider = fooBind.withProvider(() => new ExtendsFoo());
+            expect(fooProvider.withDependencies([]).isAsync).to.equal(false);
             expectTypeOf(fooProvider.withDependencies([])).toEqualTypeOf<
                 Binding<
                     HaywireId<Foo, AbstractPrivateClass, null, false, false, false, false, false>,
@@ -597,6 +598,7 @@ suite('bind', () => {
     suite('async provider', () => {
         test('list(false)', () => {
             const fooProvider = fooBind.withAsyncProvider(() => new ExtendsFoo());
+            expect(fooProvider.withDependencies([]).isAsync).to.equal(true);
             expectTypeOf(fooProvider.withDependencies([])).toEqualTypeOf<
                 Binding<
                     HaywireId<Foo, AbstractPrivateClass, null, false, false, false, false, false>,
@@ -681,6 +683,13 @@ suite('bind', () => {
             const thingBinding = thingProvider.withDependencies([]);
             expectTypeOf(await thingBinding.provider()).toEqualTypeOf<MultiList<Thing>>();
             expect(await thingBinding.provider()).to.deep.equal([thing]);
+            // The element is what the promise resolves to, not the promise
+            expect(
+                await listThingBind
+                    .withAsyncProvider(async () => thing)
+                    .withDependencies([])
+                    .provider()
+            ).to.deep.equal([thing]);
 
             listThingBind.withAsyncProvider(
                 // @ts-expect-error - array is not a single element
@@ -1077,6 +1086,7 @@ suite('binding', () => {
         expect(binding.scope).to.equal(transientScope);
         expect(binding.scoped(requestScope).scope).to.equal(requestScope);
         expect(binding.scoped(requestScope)).to.not.equal(binding);
+        expect(binding.scoped(transientScope)).to.equal(binding);
         expectTypeOf(binding.scoped(requestScope)).toEqualTypeOf(binding);
     });
 
@@ -1095,7 +1105,11 @@ suite('TempBinding', () => {
 
     expect(() => {
         binding.provider();
-    }).to.throw(HaywireContainerValidationError);
+    })
+        .to.throw(HaywireContainerValidationError)
+        .with.property('dependencyIds')
+        .that.deep.equals([id]);
+    expect(binding.isAsync).to.equal(false);
 });
 
 test('Modifiers keep scope and disposer', () => {

@@ -553,7 +553,10 @@ suite('module', () => {
             expect(() => {
                 // @ts-expect-error
                 appModule.replaceBinding(bind(missingId).withInstance(1));
-            }).to.throw(HaywireModuleValidationError);
+            })
+                .to.throw(HaywireModuleValidationError)
+                .with.property('outputIds')
+                .that.deep.equals([missingId]);
             expect(() => {
                 // @ts-expect-error
                 appModule.replaceBinding(bind(missingId.list()).withInstance(1));

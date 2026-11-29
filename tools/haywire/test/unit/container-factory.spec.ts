@@ -12,7 +12,11 @@ import {
     identifier,
 } from 'haywire';
 import { suite, test } from 'mocha-chain';
-import { HaywireDuplicateOutputError, HaywireProviderMissingError } from '#errors';
+import {
+    HaywireCircularDependencyError,
+    HaywireDuplicateOutputError,
+    HaywireProviderMissingError,
+} from '#errors';
 
 suite('factory', () => {
     class A {
@@ -91,6 +95,28 @@ suite('factory', () => {
             .toEqualTypeOf<Missing>();
     });
 
+    test('Checking and wiring validate the module', () => {
+        const aNumId = identifier<number>().named('a');
+        const bNumId = identifier<number>().named('b');
+        const circularModule = createModule(
+            bind(aNumId)
+                .withDependencies([bNumId])
+                .withProvider(b => b)
+        ).addBinding(
+            bind(bNumId)
+                .withDependencies([aNumId])
+                .withProvider(a => a)
+        );
+        const factory = createContainerFactory(circularModule);
+
+        expect(() => {
+            factory.check();
+        }).to.throw(HaywireCircularDependencyError);
+        expect(() => {
+            factory.wire();
+        }).to.throw(HaywireCircularDependencyError);
+    });
+
     suite('sync', () => {
         const factory = createContainerFactory(module);
         factory.check();
@@ -143,7 +169,10 @@ suite('factory', () => {
                 expect(() => {
                     // @ts-expect-error
                     factory.bindInstance(dId, new D()).bindInstance(dId, new D());
-                }).to.throw(HaywireDuplicateOutputError);
+                })
+                    .to.throw(HaywireDuplicateOutputError)
+                    .with.property('outputIds')
+                    .that.deep.equals([dId]);
             });
 
             test('Bound instances does not match type', () => {
@@ -159,7 +188,10 @@ suite('factory', () => {
                 expect(() => {
                     // @ts-expect-error
                     factory.bindInstance(eId.nullable(), new E());
-                }).to.throw(HaywireProviderMissingError);
+                })
+                    .to.throw(HaywireProviderMissingError)
+                    .with.property('dependencyIds')
+                    .that.deep.equals([eId]);
             });
         });
     });
@@ -323,7 +355,10 @@ suite('factory', () => {
             expect(() => {
                 // @ts-expect-error
                 factory.bindInstance(numListId.nullable(), null);
-            }).to.throw(HaywireProviderMissingError);
+            })
+                .to.throw(HaywireProviderMissingError)
+                .with.property('dependencyIds')
+                .that.deep.equals([numListId]);
 
             expect(() => {
                 // @ts-expect-error
@@ -356,6 +391,31 @@ suite('factory', () => {
                 // @ts-expect-error
                 laxContainer.get(otherListId);
             }).to.throw(HaywireProviderMissingError);
+        });
+
+        test('A missing id names elements that need it once', () => {
+            const pluginListId = identifier<number>('plugins').list();
+            const configId = identifier<string>('config');
+            const factory = createContainerFactory(
+                createModule(
+                    bind(pluginListId)
+                        .withDependencies([configId])
+                        .withProvider(() => 1)
+                ).addBinding(
+                    bind(pluginListId)
+                        .withDependencies([configId])
+                        .withProvider(() => 2)
+                )
+            );
+
+            expect(() => {
+                // @ts-expect-error
+                factory.toContainer();
+            })
+                .to.throw(HaywireProviderMissingError)
+                .that.contains({
+                    message: 'Providers missing for container: config (needed by plugins(list))',
+                });
         });
 
         test('Module list too lax for dependency cannot be satisfied', () => {
@@ -410,6 +470,10 @@ suite('factory', () => {
             );
             const factory = createContainerFactory(invalidModule);
 
+            expect(factory.describe().bindings[0]).to.include({
+                outputId: numId.nullable(),
+                unbound: false,
+            });
             expect(() => {
                 // @ts-expect-error
                 factory.toContainer();
@@ -458,6 +522,23 @@ suite('factory', () => {
                 { unbound: true, outputId: 'User(nullable)', providers: [] },
                 { unbound: true, outputId: 'plugin(list)', providers: [] },
             ]);
+        });
+
+        test('A placeholder is as lax as every dependency on it allows', () => {
+            const valueId = identifier<string>('Value');
+            const { bindings } = createContainerFactory(
+                createModule(
+                    bind(Handler)
+                        .withDependencies([valueId.undefinable(), valueId.nullable().undefinable()])
+                        .withProvider(() => new Handler())
+                )
+            ).describe();
+
+            expect(bindings[1]).to.include({
+                outputId: valueId.undefinable(),
+                async: false,
+                unbound: true,
+            });
         });
 
         test('Binding keeps the order', () => {

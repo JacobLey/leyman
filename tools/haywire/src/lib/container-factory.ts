@@ -119,9 +119,12 @@ export class ContainerFactory<
         readonly GenericOutputHaywireId[]
     >;
     /**
-     * Output ids that are satisfied by every list binding (from module and registered instances), keyed by base id.
+     * Output ids that are satisfied by every list binding of the module, keyed by base id.
      */
-    readonly #listOutputIdsByBaseId: Map<GenericBaseHaywireId, ReadonlySet<GenericOutputHaywireId>>;
+    readonly #listOutputIdsByBaseId: ReadonlyMap<
+        GenericBaseHaywireId,
+        ReadonlySet<GenericOutputHaywireId>
+    >;
     readonly #registeredBindings: readonly InstanceBinding<GenericHaywireId>[];
     /**
      * Output ids of the module bindings that depend on each dependency, to report who needs a missing instance.
@@ -147,7 +150,7 @@ export class ContainerFactory<
         this.#missingDependencyOutputsByBaseId = new Map(missingDependencyOutputsByBaseId);
         this.#existingOutputBaseIds = new Set(existingOutputBaseIds);
         this.#listDependencyOutputsByBaseId = listDependencyOutputsByBaseId;
-        this.#listOutputIdsByBaseId = new Map(listOutputIdsByBaseId);
+        this.#listOutputIdsByBaseId = listOutputIdsByBaseId;
         this.#registeredBindings = registeredBindings;
         this.#dependentIds = dependentIds;
     }
@@ -346,27 +349,24 @@ export class ContainerFactory<
             throw new HaywireDuplicateOutputError([outputId]);
         }
 
-        let listOutputIds: ReadonlySet<GenericOutputHaywireId> | null = null;
-        if (baseId.annotations.list) {
-            // Every list element (existing and new) must satisfy every list dependency.
-            listOutputIds = (
-                this.#listOutputIdsByBaseId.get(baseId) ?? expandOutputId(baseId)
-            ).intersection(expandOutputId(normalizedOutputId));
-            const listDependencyOutputs = new Set(this.#listDependencyOutputsByBaseId.get(baseId));
-            const stillMissing = listDependencyOutputs.difference(listOutputIds);
-            if (stillMissing.size > 0) {
-                throw new HaywireProviderMissingError([...stillMissing], this.#dependentIds);
-            }
-        } else {
-            const missingDependencyOutputs = this.#missingDependencyOutputsByBaseId.get(baseId);
-            if (missingDependencyOutputs) {
-                const actualOutputs = expandOutputId(normalizedOutputId);
-                const missingOutputs = new Set(missingDependencyOutputs);
-                const stillMissing = missingOutputs.difference(actualOutputs);
-                if (stillMissing.size > 0) {
-                    throw new HaywireProviderMissingError([...stillMissing], this.#dependentIds);
-                }
-            }
+        const isList = baseId.annotations.list;
+        const actualOutputs = expandOutputId(normalizedOutputId);
+        // Every list element (module, registered and new) must satisfy every list dependency.
+        // Registered elements were checked when they were bound, so only the module's and the new one are left.
+        const requiredOutputs = new Set(
+            isList
+                ? this.#listDependencyOutputsByBaseId.get(baseId)
+                : this.#missingDependencyOutputsByBaseId.get(baseId)
+        );
+        const stillMissing = requiredOutputs.difference(
+            isList
+                ? (this.#listOutputIdsByBaseId.get(baseId) ?? expandOutputId(baseId)).intersection(
+                      actualOutputs
+                  )
+                : actualOutputs
+        );
+        if (stillMissing.size > 0) {
+            throw new HaywireProviderMissingError([...stillMissing], this.#dependentIds);
         }
 
         const binding = new InstanceBinding(outputId, instance);
@@ -385,11 +385,8 @@ export class ContainerFactory<
             this.#dependentIds
         );
         factory.#missingDependencyOutputsByBaseId.delete(baseId);
-        if (listOutputIds) {
-            // List ids are acceptable to provide more than once.
-            factory.#listOutputIdsByBaseId.set(baseId, listOutputIds);
-        } else {
-            // Regular ids can only be provided once.
+        if (!isList) {
+            // Regular ids can only be provided once, while list ids are acceptable to provide more than once.
             factory.#existingOutputBaseIds.add(baseId);
         }
 
