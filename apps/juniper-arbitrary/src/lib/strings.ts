@@ -1,4 +1,6 @@
+import type { Format } from 'ajv';
 import type { Branch } from './flatten.js';
+import { fullFormats } from 'ajv-formats/dist/formats.js';
 import * as fc from 'fast-check';
 
 // The years `toISOString()` writes with four digits, in milliseconds since the epoch
@@ -457,6 +459,161 @@ const fromPatterns = (
     return null;
 };
 
+const isAnything = (): boolean => true;
+
+/**
+ * A check of one format, as `ajv-formats` (in its default, full mode) makes it. A format it doesn't know passes.
+ *
+ * @param name - name of the format, such as `email`
+ * @returns whether a string has the format
+ */
+const formatCheck = (name: string): ((value: string) => boolean) => {
+    const format = (fullFormats as Readonly<Record<string, Format | undefined>>)[name];
+    const validate =
+        typeof format === 'object' && !(format instanceof RegExp) ? format.validate : format;
+    if (validate instanceof RegExp) {
+        return value => validate.test(value);
+    }
+    if (typeof validate === 'function') {
+        return value => validate(value as never) === true;
+    }
+    return isAnything;
+};
+
+/**
+ * Whether a string satisfies the branch's string keywords, as the validator would decide.
+ *
+ * @param branch - constraints
+ * @returns check of a string
+ */
+const fitsBranch = ({
+    formats,
+    maxLength,
+    minLength,
+    patterns,
+}: Branch): ((value: string) => boolean) => {
+    const regExps = patterns.map(pattern => new RegExp(pattern, 'u'));
+    const formatChecks = formats.map(format => formatCheck(format));
+    return value => {
+        const length = codePoints(value);
+        return (
+            length >= minLength &&
+            length <= maxLength &&
+            regExps.every(regExp => regExp.test(value)) &&
+            formatChecks.every(check => check(value))
+        );
+    };
+};
+
+/**
+ * How many values of each candidate {@link mostFitting} checks, from a fixed seed, so the choice is the same every
+ * time.
+ */
+const fitProbes = 20;
+
+/**
+ * Candidates drawn by how many values of a fixed-seed sample satisfy the whole branch, so one that rarely or never
+ * does (`startsWith('C-')`'s strings, next to a pattern `^C-[A-Z]{3}$`) gives way to one that does (that pattern's).
+ * With none satisfying it, every candidate is drawn evenly, and the validator decides.
+ *
+ * @param candidates - generators each aiming at part of the branch
+ * @param isFitting - whether a value satisfies the branch
+ * @returns arbitrary
+ */
+const mostFitting = (
+    candidates: readonly fc.Arbitrary<string>[],
+    isFitting: (value: string) => boolean
+): fc.Arbitrary<string> => {
+    const [first, ...rest] = candidates;
+    if (rest.length === 0) {
+        return first!;
+    }
+    const weighted = candidates.map(arbitrary => ({
+        arbitrary,
+        weight: fc
+            .sample(arbitrary, { numRuns: fitProbes, seed: 0 })
+            .filter(value => isFitting(value)).length,
+    }));
+    const fitting = weighted.filter(({ weight }) => weight > 0);
+    return fitting.length > 0 ? fc.oneof(...fitting) : fc.oneof(...candidates);
+};
+
+/**
+ * The sets of patterns to aim at: all of them at once, and with several, each alone. Matches can't always be put
+ * one after another: two patterns anchored at the same end (`startsWith('C-')` and `^C-[A-Z]{3}$`) overlap rather
+ * than follow each other, and a match of one anchored at both ends is the whole string. One pattern's matches may
+ * still satisfy the rest, as `^C-[A-Z]{3}$`'s all start with `C-`.
+ *
+ * @param patterns - patterns a string must match
+ * @returns sets of patterns, each to combine with {@link combinePatterns}
+ */
+const patternSets = (patterns: readonly string[]): readonly (readonly string[])[] =>
+    patterns.length > 1 ? [patterns, ...patterns.map(pattern => [pattern])] : [patterns];
+
+/**
+ * A pattern source of only literal characters, escaped as `escape-string-regexp` writes them for `startsWith()` and
+ * `endsWith()`: a backslash before a syntax character, and `-` as `\x2d`.
+ */
+const literalSource = /^(?:\\x2d|\\[$\(\)*+.\/?\[\\\]^\{\|\}]|[^$\(\)*+.?\[\\\]^\{\|\}])*$/v;
+
+/**
+ * The text a literal pattern source matches.
+ *
+ * @param source - pattern source, without its anchor
+ * @returns its text, or null if it isn't only literal characters
+ */
+const literalText = (source: string): string | null =>
+    literalSource.test(source)
+        ? source.replaceAll(/\\x2d|\\./gv, (escaped: string) =>
+              escaped === String.raw`\x2d` ? '-' : escaped.slice(1)
+          )
+        : null;
+
+/**
+ * Text a string must start and end with, from patterns like `startsWith()` and `endsWith()` write.
+ */
+interface Affixes {
+    readonly start: string;
+    readonly end: string;
+}
+
+/**
+ * The longest text the patterns fix at either end of a string.
+ *
+ * @param patterns - patterns a string must match
+ * @returns the text at each end, empty where none is fixed
+ */
+const affixesOf = (patterns: readonly string[]): Affixes => {
+    let start = '';
+    let end = '';
+    for (const pattern of patterns) {
+        const head = pattern.startsWith('^') ? literalText(pattern.slice(1)) : null;
+        const tail = pattern.endsWith('$') ? literalText(pattern.slice(0, -1)) : null;
+        if (head !== null && head.length > start.length) {
+            start = head;
+        }
+        if (tail !== null && tail.length > end.length) {
+            end = tail;
+        }
+    }
+    return { start, end };
+};
+
+/**
+ * Values with the affixes written over their ends. Text fixed by `startsWith()` or `endsWith()` rarely turns up on
+ * its own in a format's values or another pattern's matches, but often keeps them valid in place of what was there
+ * (a date starting `20`, a code matching `^C-[A-Z]{3}[0-9]{2}$` ending `99`).
+ *
+ * @param arbitrary - values
+ * @param affixes - text to write over each end
+ * @returns values starting and ending with the affixes
+ */
+const overlay = (arbitrary: fc.Arbitrary<string>, { start, end }: Affixes): fc.Arbitrary<string> =>
+    arbitrary.map(value => {
+        const middle = value.slice(start.length, Math.max(start.length, value.length - end.length));
+        return `${start}${middle}${end}`;
+    });
+
 /**
  * Strings matching one pattern, for `patternProperties` keys.
  *
@@ -486,12 +643,19 @@ export const stringArbitrary = (branch: Branch): StringResult | null => {
     const makeFormat = format === undefined ? undefined : formatArbitraries[format];
     const isLengthBound = minLength > 0 || maxLength < Number.POSITIVE_INFINITY;
     const formatArbitrary = makeFormat?.(branch);
-    const aimedByPattern = patterns.length > 0 ? fromPatterns(patterns, branch) : null;
+    const aimed = [
+        formatArbitrary,
+        ...(patterns.length > 0 ? patternSets(patterns) : []).map(set => fromPatterns(set, branch)),
+    ].filter(candidate => candidate !== undefined && candidate !== null);
+    const affixes = affixesOf(patterns);
+    const candidates =
+        affixes.start || affixes.end
+            ? [...aimed, ...aimed.map(arbitrary => overlay(arbitrary, affixes))]
+            : aimed;
 
-    const aimed = formatArbitrary ?? aimedByPattern;
-    if (aimed) {
+    if (candidates.length > 0) {
         return {
-            arbitrary: aimed,
+            arbitrary: mostFitting(candidates, fitsBranch(branch)),
             exact:
                 !isLengthBound &&
                 formats.length <= 1 &&

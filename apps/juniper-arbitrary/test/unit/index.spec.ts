@@ -179,6 +179,35 @@ suite('makeArbitrary', () => {
             'format with both lengths': stringSchema().format('uri').minLength(30).maxLength(40),
             'pattern with a long minLength': stringSchema().pattern('^[a-z]+$').minLength(60),
             'format with pattern': stringSchema().format('uuid').pattern('^[0-9a-f-]+$'),
+            'startsWith and a pattern anchored the same way': stringSchema()
+                .startsWith('C-')
+                .pattern('^C-[A-Z]{3}[0-9]{2}$'),
+            'endsWith and a pattern anchored at both ends': stringSchema()
+                .endsWith('99')
+                .pattern('^C-[A-Z]{3}[0-9]{2}$'),
+            'contains and a pattern anchored at both ends': stringSchema()
+                .contains('X')
+                .pattern('^C-[A-Z]{3}[0-9]{2}$'),
+            'two endsWith': stringSchema().endsWith('ab').endsWith('b'),
+            'affixes of escaped characters': stringSchema()
+                .startsWith('a.b-(c')
+                .endsWith('$x')
+                .pattern(String.raw`^[a-z.(\-$]+$`),
+            'format with startsWith': stringSchema().format('ipv4').startsWith('10.'),
+            'format with endsWith': stringSchema().format('hostname').endsWith('.com'),
+            'format with endsWith and maxLength': stringSchema()
+                .format('email')
+                .endsWith('@company.example')
+                .maxLength(30),
+            'format with a pattern its values satisfy': stringSchema()
+                .format('date')
+                .pattern('^[0-9-]+$'),
+            'format checked by a function with a pattern': stringSchema()
+                .format('date-time')
+                .pattern('Z$'),
+            'format the validator does not know with a pattern': stringSchema()
+                .format('idn-hostname')
+                .endsWith('.com'),
             'unknown format': stringSchema().format('made-up'),
             number: numberSchema(),
             'number bounds': numberSchema().minimum(1).maximum(2),
