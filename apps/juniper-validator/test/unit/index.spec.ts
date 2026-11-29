@@ -421,6 +421,27 @@ suite('juniper-validator', () => {
                     /^strict mode: unknown keyword: "unknownKeyword"$/v
                 );
             });
+
+            test('A thrown value that is not an Error is unchanged', () => {
+                const thrown = Symbol('thrown');
+                expect(() =>
+                    makeValidator(
+                        { type: 'object', thrower: true },
+                        {
+                            keywords: [
+                                {
+                                    keyword: 'thrower',
+                                    compile: () => {
+                                        throw thrown;
+                                    },
+                                },
+                            ],
+                        }
+                    )
+                )
+                    .to.throw()
+                    .that.equals(thrown);
+            });
         });
     });
 
