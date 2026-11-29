@@ -44,6 +44,11 @@ const problemsOf = (report: AuditReport): Record<string, readonly string[]> =>
             .map(({ id, problems }) => [id, problems])
     );
 
+const skippedOf = (report: AuditReport): Record<string, string> =>
+    Object.fromEntries(
+        report.checks.flatMap(({ id, skipped }) => (skipped === undefined ? [] : [[id, skipped]]))
+    );
+
 suite('audit', () => {
     const removes: (() => Promise<void>)[] = [];
     const tracked = async (files: Files, base?: Files): Promise<string> => {
@@ -62,6 +67,7 @@ suite('audit', () => {
         const report = await auditRepo({});
 
         expect(problemsOf(report)).to.deep.equal({});
+        expect(skippedOf(report)).to.deep.equal({});
         expect(report.tier).to.equal(4);
         expect(report.checks.map(({ tier }) => tier)).to.deep.equal(
             report.checks.map(({ tier }) => tier).toSorted((a, b) => a - b)
@@ -96,6 +102,34 @@ suite('audit', () => {
                 'No skills in .agents/skills',
                 ".claude/skills isn't a link to ../.agents/skills, the only skills Claude Code reads",
             ],
+        });
+        expect(skippedOf(report)).to.deep.equal({
+            versions: 'no framework package is a dependency',
+            coverage: 'nothing runs c8',
+            'images-pinned': 'no .devcontainer',
+        });
+    });
+
+    test('Skips the TypeScript checks without a TypeScript package', async () => {
+        const report = await auditRepo({
+            'packages/pub/tsconfig.json': null,
+            'packages/private/tsconfig.json': null,
+        });
+
+        expect(problemsOf(report)).to.deep.equal({});
+        expect(skippedOf(report)).to.deep.equal({
+            'eslint-config': 'no package has a tsconfig.json',
+            'check-package': 'no public package has a tsconfig.json',
+            tsconfig: 'no package has a tsconfig.json',
+        });
+        expect(report.tier).to.equal(4);
+    });
+
+    test('Skips check-package without a public TypeScript package', async () => {
+        const report = await auditRepo({ 'packages/pub/tsconfig.json': null });
+
+        expect(skippedOf(report)).to.deep.equal({
+            'check-package': 'no public package has a tsconfig.json',
         });
     });
 
@@ -319,6 +353,18 @@ suite('audit', () => {
             return report.checks.find(({ id }) => id === 'versions');
         };
 
+        test('Skips when nothing is installed yet', async () => {
+            const report = await auditRepo({
+                'node_modules/@leyman/configs/package.json': null,
+                'packages/pub/node_modules/@leyman/configs/package.json': null,
+            });
+
+            expect(skippedOf(report)).to.deep.equal({
+                versions: 'nothing is installed: install the dependencies first',
+            });
+            expect(report.tier).to.equal(4);
+        });
+
         test('Skips offline', async () => {
             expect(await skipped(false)).to.include({ skipped: 'offline' });
         });
@@ -393,6 +439,33 @@ suite('audit', () => {
         });
     });
 
+    test('Holds coverage to 100% whatever runs c8', async () => {
+        const pub = (scripts: Readonly<Record<string, string>>): Files => ({
+            'nx.json': null,
+            'packages/private/.c8rc.json': null,
+            'packages/pub/package.json': {
+                name: 'pub',
+                engines: { node: '>=22' },
+                devDependencies: { '@leyman/configs': '^0.1.0' },
+                scripts,
+            },
+        });
+        const plugin = await auditRepo({
+            ...pub({}),
+            'packages/data/project.json': {
+                targets: { targets: { executor: '@leyman/nx-plugin:targets' } },
+            },
+        });
+        const script = await auditRepo(
+            pub({ test: 'c8 -c node_modules/@leyman/configs/c8rc.json mocha' })
+        );
+        const neither = await auditRepo(pub({ test: 'mocha', lint: 'check-package' }));
+
+        expect(skippedOf(plugin).coverage).to.equal(undefined);
+        expect(skippedOf(script).coverage).to.equal(undefined);
+        expect(skippedOf(neither).coverage).to.equal('nothing runs c8');
+    });
+
     test("Skips the floor of a package that doesn't name one", async () => {
         const report = await auditRepo({
             'packages/pub/package.json': {
@@ -452,6 +525,30 @@ suite('audit', () => {
                 '.devcontainer/docker-compose.yml: valkey:9',
                 '.devcontainer/docker-compose.yml: postgres:18',
             ],
+        });
+    });
+
+    test("Finds the devcontainer.json's own image without a digest", async () => {
+        const report = await auditRepo({
+            '.devcontainer/devcontainer.json': { image: 'mcr.microsoft.com/devcontainers/base' },
+            '.devcontainer/other/devcontainer.json': '{ // A build, not an image\n}',
+        });
+
+        expect(problemsOf(report)).to.deep.equal({
+            'images-pinned': [
+                '.devcontainer/devcontainer.json: mcr.microsoft.com/devcontainers/base',
+            ],
+        });
+    });
+
+    test('Skips the images of a devcontainer that names none', async () => {
+        const report = await auditRepo({
+            '.devcontainer/Dockerfile': 'FROM scratch\n',
+            '.devcontainer/docker-compose.yml': null,
+        });
+
+        expect(skippedOf(report)).to.deep.equal({
+            'images-pinned': 'no image in .devcontainer',
         });
     });
 

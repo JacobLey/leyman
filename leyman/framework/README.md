@@ -75,13 +75,13 @@ Without `--tier` it exits with 0 whatever it finds, so the report is for reading
 
 ## Checks
 
-A tier is met when every check of it, and of each tier before it, passes. A skipped check doesn't hold its tier back.
+A tier is met when every check of it, and of each tier before it, passes. A check that finds nothing of what it checks is skipped rather than passed, and the report shows why (`- <check> (skipped: <reason>)`): no package with a `tsconfig.json`, no framework package installed (as in a fresh clone), nothing that runs c8, or no image in `.devcontainer`. A skipped check doesn't hold its tier back. A repository with no workaround to note passes `workarounds`, since that is what it asks for.
 
 | Tier | Check           | Passes when                                                                                                                                                                                                                                   |
 | ---- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1    | `eslint-config` | Each package with a `tsconfig.json` has an `eslint.config.js`, its own or the root's, that uses `@leyman/eslint-config`.                                                                                                                      |
 | 1    | `check-package` | Each public package with a `tsconfig.json` runs `check-package`: a `check-package` target in its `project.json`, or a script.                                                                                                                 |
-| 1    | `versions`      | Each of the framework's packages installed, at the root or in a package, is no older than what `pnpm update --latest` would install today.                                                                                                    |
+| 1    | `versions`      | Each of the framework's packages installed, at the root or in a package, is no older than what `pnpm update --latest` would install today. Skipped when none is installed.                                                                    |
 | 2    | `tsconfig`      | Each package's `tsconfig.json` extends `@leyman/configs`, which the package installs. A published package with an `engines.node` floor extends that floor's `tsconfig.node-<major>.json`.                                                     |
 | 2    | `biome`         | The root `biome.json` extends `@leyman/configs/biome.base.json`.                                                                                                                                                                              |
 | 2    | `coverage`      | No `.c8rc`, `.c8rc.json`, `.nycrc`, `.nycrc.json` or `package.json` `c8` that c8 reads (at the root, in a package or between them), nor `@leyman/nx-plugin`'s `coverage` option, lowers a threshold below 100% or turns `check-coverage` off. |
@@ -90,7 +90,7 @@ A tier is met when every check of it, and of each tier before it, passes. A skip
 | 3    | `inject`        | `pnpm-workspace.yaml` sets `injectWorkspacePackages: true` and `dedupeInjectedDeps: false`.                                                                                                                                                   |
 | 3    | `project-json`  | Each package declares targets in its `project.json`.                                                                                                                                                                                          |
 | 4    | `devcontainer`  | `.devcontainer/devcontainer.json` exists.                                                                                                                                                                                                     |
-| 4    | `images-pinned` | Each image a `.devcontainer` Dockerfile or Compose file uses is pinned by `@sha256:` digest, after `ARG` defaults are substituted.                                                                                                            |
+| 4    | `images-pinned` | Each image a `.devcontainer` `devcontainer.json`, Dockerfile or Compose file uses is pinned by `@sha256:` digest, after `ARG` defaults are substituted.                                                                                       |
 | 4    | `ci`            | There is a Dagger module and a GitHub Actions workflow.                                                                                                                                                                                       |
 | 4    | `workarounds`   | Each patch, override, package extension and peer rule in `pnpm-workspace.yaml` has a comment, above it or above the run of entries it belongs to. None are in `package.json`, which can't hold one.                                           |
 | 4    | `agents`        | `AGENTS.md` exists, `CLAUDE.md` is a link to it, `.agents/skills` has a skill, and `.claude/skills` is a link to `../.agents/skills`.                                                                                                         |
@@ -116,7 +116,7 @@ if (report.tier < 2) {
 
 ### `audit(options?)`
 
-Runs every check, and resolves to an `AuditReport`: the `root` audited, the `tier` met (`0` to `4`), and `checks`, each with its `id`, `tier`, `title`, `fix`, `problems` (empty when it passes) and `skipped` (why it didn't run, if it didn't). Rejects when the root has no `package.json`.
+Runs every check, and resolves to an `AuditReport`: the `root` audited, the `tier` met (`0` to `4`), and `checks`, each with its `id`, `tier`, `title`, `fix`, `problems` (empty when it passes) and `skipped` (why it didn't run, or that it found nothing to check). Rejects when the root has no `package.json`.
 
 | Option      | Default         | Description                                                                                                                              |
 | ----------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |

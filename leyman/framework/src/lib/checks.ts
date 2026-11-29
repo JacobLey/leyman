@@ -39,7 +39,9 @@ export interface CheckContext {
 }
 
 /**
- * The outcome of a check: each problem found, empty when it passes, or why it was skipped.
+ * The outcome of a check: each problem found, empty when it passes, or why it was skipped. A check that finds nothing
+ * of what it checks (no package to lint, no image to inspect) is skipped, so the report never shows a pass for
+ * something that wasn't checked.
  */
 export type CheckOutcome = readonly string[] | { readonly skipped: string };
 
@@ -151,15 +153,20 @@ const floorOf = (range: string | undefined): number | undefined => {
 
 const msPerMinute = 60_000;
 
+const noTypescript = 'no package has a tsconfig.json';
+
 const eslintConfigCheck: Check = {
     id: 'eslint-config',
     tier: 1,
     title: 'Each TypeScript package lints with @leyman/eslint-config',
     fix: "Install @leyman/eslint-config and export its config from each package's eslint.config.js: see https://www.npmjs.com/package/@leyman/eslint-config",
     run: async workspace => {
+        const packages = await typescriptPackages(workspace);
+        if (packages.length === 0) {
+            return { skipped: noTypescript };
+        }
         const root = await firstExisting(workspace, eslintConfigs);
         const problems: string[] = [];
-        const packages = await typescriptPackages(workspace);
         for (const { dir } of packages) {
             const config =
                 (await firstExisting(
@@ -183,12 +190,14 @@ const checkPackageCheck: Check = {
     fix: 'Install @leyman/check-package and run it on each public package: a check-package target (the Nx plugin infers one) or a script. See https://www.npmjs.com/package/@leyman/check-package',
     run: async workspace => {
         const problems: string[] = [];
-        const packages = await typescriptPackages(workspace);
-        for (const workspacePackage of packages) {
-            if (!isPublic(workspacePackage, workspace)) {
-                continue;
-            }
-            const { dir, packageJson } = workspacePackage;
+        const typescript = await typescriptPackages(workspace);
+        const packages = typescript.filter(workspacePackage =>
+            isPublic(workspacePackage, workspace)
+        );
+        if (packages.length === 0) {
+            return { skipped: 'no public package has a tsconfig.json' };
+        }
+        for (const { dir, packageJson } of packages) {
             const project = await workspace.readJson<{ targets?: Record<string, unknown> }>(
                 join(dir, 'project.json')
             );
@@ -228,6 +237,17 @@ const versionsCheck: Check = {
                 versions.add(manifest.version);
                 installed.set(name, versions);
             }
+        }
+        if (installed.size === 0) {
+            const isDependency = [
+                workspace.packageJson,
+                ...workspace.packages.map(({ packageJson }) => packageJson),
+            ].some(packageJson => frameworkPackages.some(name => hasDependency(packageJson, name)));
+            return {
+                skipped: isDependency
+                    ? 'nothing is installed: install the dependencies first'
+                    : 'no framework package is a dependency',
+            };
         }
         const releaseAge = readReleaseAge(
             (workspace.pnpmWorkspace?.toJS() ?? {}) as Readonly<Record<string, unknown>>
@@ -282,8 +302,11 @@ const tsconfigCheck: Check = {
     title: "Each package's tsconfig.json extends @leyman/configs, at its support floor when published",
     fix: 'Install @leyman/configs in the package and extend @leyman/configs/tsconfig.node-<floor>.json when it is published (the major of engines.node), else @leyman/configs/tsconfig.build.json',
     run: async workspace => {
-        const problems: string[] = [];
         const packages = await typescriptPackages(workspace);
+        if (packages.length === 0) {
+            return { skipped: noTypescript };
+        }
+        const problems: string[] = [];
         for (const workspacePackage of packages) {
             const { dir, packageJson } = workspacePackage;
             const node = packageJson.engines?.node;
@@ -326,6 +349,42 @@ const biomeCheck: Check = {
             ? []
             : ["biome.json doesn't extend @leyman/configs/biome.base.json"];
     },
+};
+
+const pluginsOf = async (workspace: Workspace): Promise<readonly string[]> => {
+    const nxJson = await workspace.readJson<{
+        plugins?: readonly (string | { plugin: string })[];
+    }>('nx.json');
+    return (nxJson?.plugins ?? []).map(entry => (typeof entry === 'string' ? entry : entry.plugin));
+};
+
+const projectTargets = async (
+    workspace: Workspace,
+    dir: string
+): Promise<Readonly<Record<string, { executor?: string }>> | undefined> => {
+    const project = await workspace.readJson<{ targets?: Record<string, { executor?: string }> }>(
+        join(dir, 'project.json')
+    );
+    return project?.targets;
+};
+
+const hasNxPlugin = async (workspace: Workspace): Promise<boolean> => {
+    const plugins = await pluginsOf(workspace);
+    if (plugins.includes('@leyman/nx-plugin')) {
+        return true;
+    }
+    // A workspace that builds the plugin writes its targets out with the executor instead
+    for (const { dir } of workspace.packages) {
+        const targets = await projectTargets(workspace, dir);
+        if (
+            Object.values(targets ?? {}).some(
+                ({ executor }) => executor === '@leyman/nx-plugin:targets'
+            )
+        ) {
+            return true;
+        }
+    }
+    return false;
 };
 
 const thresholdKeys = ['branches', 'functions', 'lines', 'statements'] as const;
@@ -372,6 +431,8 @@ const c8Dirs = (workspace: Workspace): readonly string[] => {
     return [...dirs].toSorted((a, b) => a.localeCompare(b));
 };
 
+const runsC8 = /(?:^|\s)c8(?:\s|$)/v;
+
 const coverageCheck: Check = {
     id: 'coverage',
     tier: 2,
@@ -379,6 +440,8 @@ const coverageCheck: Check = {
     fix: "Cover the code instead, or exclude what can't run in a test (`/* c8 ignore next */` with its reason). The shared c8 config requires 100%.",
     run: async workspace => {
         const problems: string[] = [];
+        // Whether anything measures coverage: the Nx plugin's coverage-report target, a c8 config or a script
+        let isRun = await hasNxPlugin(workspace);
         const nxJson = await workspace.readJson<{
             plugins?: readonly (string | { plugin: string; options?: { coverage?: unknown } })[];
         }>('nx.json');
@@ -393,31 +456,19 @@ const coverageCheck: Check = {
         for (const dir of c8Dirs(workspace)) {
             const path = join(dir, 'package.json');
             const packageJson = await workspace.readJson<PackageJson>(path);
+            isRun ||=
+                packageJson?.c8 !== undefined ||
+                Object.values(packageJson?.scripts ?? {}).some(script => runsC8.test(script));
             problems.push(...lowered(`${path} c8`, packageJson?.c8));
             for (const file of c8Files) {
                 const configPath = join(dir, file);
-                problems.push(...lowered(configPath, await workspace.readJson(configPath)));
+                const config = await workspace.readJson(configPath);
+                isRun ||= config !== undefined;
+                problems.push(...lowered(configPath, config));
             }
         }
-        return problems;
+        return isRun ? problems : { skipped: 'nothing runs c8' };
     },
-};
-
-const pluginsOf = async (workspace: Workspace): Promise<readonly string[]> => {
-    const nxJson = await workspace.readJson<{
-        plugins?: readonly (string | { plugin: string })[];
-    }>('nx.json');
-    return (nxJson?.plugins ?? []).map(entry => (typeof entry === 'string' ? entry : entry.plugin));
-};
-
-const projectTargets = async (
-    workspace: Workspace,
-    dir: string
-): Promise<Readonly<Record<string, { executor?: string }>> | undefined> => {
-    const project = await workspace.readJson<{ targets?: Record<string, { executor?: string }> }>(
-        join(dir, 'project.json')
-    );
-    return project?.targets;
 };
 
 const nxPluginCheck: Check = {
@@ -425,24 +476,8 @@ const nxPluginCheck: Check = {
     tier: 3,
     title: "@leyman/nx-plugin infers the packages' targets",
     fix: 'Run `nx add @leyman/nx-plugin`, which adds it to nx.json: see https://jacobley.github.io/leyman/framework/getting-started',
-    run: async workspace => {
-        const plugins = await pluginsOf(workspace);
-        if (plugins.includes('@leyman/nx-plugin')) {
-            return [];
-        }
-        // A workspace that builds the plugin writes its targets out with the executor instead
-        for (const { dir } of workspace.packages) {
-            const targets = await projectTargets(workspace, dir);
-            if (
-                Object.values(targets ?? {}).some(
-                    ({ executor }) => executor === '@leyman/nx-plugin:targets'
-                )
-            ) {
-                return [];
-            }
-        }
-        return ['nx.json has no @leyman/nx-plugin plugin'];
-    },
+    run: async workspace =>
+        (await hasNxPlugin(workspace)) ? [] : ['nx.json has no @leyman/nx-plugin plugin'],
 };
 
 const lifecycleCheck: Check = {
@@ -560,6 +595,14 @@ const imagesPinnedCheck: Check = {
     fix: 'Pin each image as name:tag@sha256:<digest>, so a rebuild gets the same image until you choose to update it',
     run: async workspace => {
         const images: [file: string, image: string][] = [];
+        const configs = await workspace.glob(['.devcontainer/**/devcontainer.json']);
+        for (const file of configs) {
+            const config = await workspace.readJson<{ image?: unknown }>(file);
+            const image = config!.image;
+            if (typeof image === 'string') {
+                images.push([file, image]);
+            }
+        }
         const dockerfiles = await workspace.glob(['.devcontainer/**/Dockerfile*']);
         for (const file of dockerfiles) {
             const text = await workspace.read(file);
@@ -576,6 +619,12 @@ const imagesPinnedCheck: Check = {
                     images.push([file, substitute(service.image, new Map())]);
                 }
             }
+        }
+        if (images.length === 0) {
+            const files = await workspace.glob(['.devcontainer/**']);
+            return {
+                skipped: files.length === 0 ? 'no .devcontainer' : 'no image in .devcontainer',
+            };
         }
         return images
             .filter(([, image]) => !image.includes('@sha256:'))
