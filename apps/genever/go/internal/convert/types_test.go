@@ -75,6 +75,7 @@ func TestPrimitives(t *testing.T) {
 		"lookahead":       {model.StringType, `{ "type": "string", "pattern": "^(?=a)" }`},
 		"backreference":   {model.StringType, `{ "type": "string", "pattern": "^(a)\\1" }`},
 		"named group":     {model.StringType, `{ "type": "string", "pattern": "^(?<a>b)" }`},
+		"modifier group":  {model.StringType, `{ "type": "string", "pattern": "^(?i:a)(?-m:b)(?s-i:c)(?i-:d)[(?U)]\\(?i" }`},
 		"enum":            {model.Union(model.Literal("a"), model.Literal(1.0), model.Literal(true), model.NullType), `{ "enum": ["a", 1, true, null] }`},
 		"object enum":     {model.Union(object(property("a", false, model.Tuple([]model.Element{element(false, model.Literal(1.0)), element(false, model.Literal("b"))}, nil))), model.Tuple(nil, nil)), `{ "enum": [{ "a": [1, "b"] }, []] }`},
 		"typed enum":      {model.Union(model.Tuple([]model.Element{element(false, model.Literal(1.0))}, nil), object(property("a", false, model.NullType)), model.Literal(false)), `{ "type": ["array", "object", "boolean"], "enum": [[1], { "a": null }, false] }`},

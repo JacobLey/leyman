@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/JacobLey/leyman/apps/genever/go/internal/gerr"
 	"github.com/JacobLey/leyman/apps/genever/go/internal/jsonv"
@@ -42,7 +43,55 @@ func readPattern(value jsonv.Value, pointer string) (string, error) {
 		}
 	}
 
+	if !ecmaFlags(pattern) {
+		return "", gerr.Invalid("Invalid regular expression "+quote(pattern), pointer)
+	}
+
 	return pattern, nil
+}
+
+// ecmaFlags reports whether each group of a pattern that sets flags is an ECMAScript modifier group (ECMA-262
+// RegExp modifiers, https://tc39.es/ecma262/#prod-Atom): `(?ims-ims:...)`, of the flags i, m and s, each at most once,
+// and some flag. Go also reads flags for the rest of the pattern, `(?i)`, and the flag U, which ECMAScript has
+// neither of.
+func ecmaFlags(pattern string) bool {
+	inClass := false
+
+	for offset := 0; offset < len(pattern); offset++ {
+		switch {
+		case pattern[offset] == '\\':
+			offset++
+		case inClass:
+			inClass = pattern[offset] != ']'
+		case pattern[offset] == '[':
+			inClass = true
+		case strings.HasPrefix(pattern[offset:], "(?"):
+			flags := pattern[offset+len("(?"):]
+			end := strings.IndexFunc(flags, func(char rune) bool { return char != '-' && !unicode.IsLetter(char) })
+
+			if end > 0 && !modifierGroup(flags[:end], flags[end]) {
+				return false
+			}
+		}
+	}
+
+	return true
+}
+
+// modifierGroup reports whether flags, the letters and hyphen after `(?` up to next, are an ECMAScript modifier group.
+func modifierGroup(flags string, next byte) bool {
+	add, remove, _ := strings.Cut(flags, "-")
+	seen := map[rune]bool{}
+
+	for _, flag := range add + remove {
+		if !strings.ContainsRune("ims", flag) || seen[flag] {
+			return false
+		}
+
+		seen[flag] = true
+	}
+
+	return next == ':' && len(seen) > 0 && strings.Count(flags, "-") <= 1
 }
 
 // parseLiteral reads a pattern of only literal characters (and escaped special characters), or reports false.
