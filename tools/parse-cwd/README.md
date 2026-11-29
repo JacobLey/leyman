@@ -51,7 +51,7 @@ await parseCwd('does/not/exist'); // Error: Directory not found: /path/to/cwd/do
 
 ### `parseCwd(cwd?)`
 
-Resolves a path or URL to an absolute directory path and validates that it exists. When the path is an existing file, returns the file's parent directory. A path that does not exist is rejected, even if it looks like a file name and its parent directory exists. Strings starting with `file://` are treated as URLs. Accepts an options object with a `cwd` key for convenient pass-through of higher-level options objects.
+Resolves a path or URL to an absolute directory path and validates that it exists. When the path is an existing file, returns the file's parent directory. A path that does not exist is rejected, even if it looks like a file name and its parent directory exists. The result has no trailing slash (except for the root), whichever form the path was given in, so `'foo/'`, `'foo'` and a `file:` URL of `foo/` give the same string. A `URL` must use the `file:` scheme (any other rejects with the `TypeError` from Node.js' `fileURLToPath`). Strings starting with `file://` are treated as URLs, and any other string is a path: `'https://example.com/x'` is a relative path (a directory named `https:`), because that is a valid one. Accepts an options object with a `cwd` key for convenient pass-through of higher-level options objects.
 
 **Parameters**
 

@@ -46,6 +46,29 @@ suite('parseCwd', () => {
             });
         });
 
+        suite('Gives one path whatever the form', () => {
+            test('Directory URL', async () => {
+                const cwd = await ParseCwd.parseCwd(new URL('./', import.meta.url));
+                expect(cwd).to.equal(import.meta.dirname);
+            });
+
+            test('Directory URL as string', async () => {
+                const { href } = new URL('./', import.meta.url);
+                const cwd = await ParseCwd.parseCwd(href);
+                expect(cwd).to.equal(import.meta.dirname);
+            });
+
+            test('Directory path with a trailing slash', async () => {
+                const cwd = await ParseCwd.parseCwd(`${import.meta.dirname}${Path.sep}`);
+                expect(cwd).to.equal(import.meta.dirname);
+            });
+
+            test('Keeps the slash of the root', async () => {
+                const cwd = await ParseCwd.parseCwd(new URL('file:///'));
+                expect(cwd).to.equal(Path.resolve('/'));
+            });
+        });
+
         test('Allows null', async () => {
             const cwd = await ParseCwd.parseCwd(null);
             expect(cwd).to.equal(process.cwd());

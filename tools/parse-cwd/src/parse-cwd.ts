@@ -32,10 +32,12 @@ export const parseCwd: ParseCwd = async (
         return process.cwd();
     }
 
-    const directory =
-        rawCwd instanceof URL || rawCwd.startsWith('file://')
-            ? fileURLToPath(rawCwd)
-            : Path.resolve(rawCwd);
+    // Through `Path.resolve` either way, so every form of one directory gives one string: a
+    // directory URL ends in a slash, which `fileURLToPath` keeps and `Path.resolve` drops (except at
+    // the root)
+    const directory = Path.resolve(
+        rawCwd instanceof URL || rawCwd.startsWith('file://') ? fileURLToPath(rawCwd) : rawCwd
+    );
 
     try {
         const stats = await stat(directory);
