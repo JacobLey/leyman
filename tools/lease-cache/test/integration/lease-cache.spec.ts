@@ -38,7 +38,8 @@ suite('LeaseCache', () => {
         for (const option of ['ttlMs', 'leaseMs', 'pollMs'] as const) {
             test(`Rejects a ${option} that isn't above 0`, () => {
                 expect(() => new LeaseCache({ ...options, [option]: 0 })).to.throw(
-                    LeaseCacheDurationError
+                    LeaseCacheDurationError,
+                    `Invalid ${option}: 0. It must be a finite number above 0.`
                 );
             });
         }
@@ -46,14 +47,16 @@ suite('LeaseCache', () => {
         for (const option of ['waitMs', 'staleMs'] as const) {
             test(`Rejects a negative ${option}`, () => {
                 expect(() => new LeaseCache({ ...options, [option]: -1 })).to.throw(
-                    LeaseCacheDurationError
+                    LeaseCacheDurationError,
+                    `Invalid ${option}: -1. It must be a finite number of at least 0.`
                 );
             });
         }
 
         test('Rejects a duration that is not a number', () => {
-            expect(() => new LeaseCache({ ...options, ttlMs: Number.NaN })).to.throw(
-                LeaseCacheDurationError
+            expect(() => new LeaseCache({ ...options, pollMs: Number.NaN })).to.throw(
+                LeaseCacheDurationError,
+                'Invalid pollMs: NaN. It must be a finite number above 0.'
             );
         });
 

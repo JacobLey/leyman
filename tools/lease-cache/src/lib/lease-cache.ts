@@ -144,7 +144,7 @@ export interface ReadResult<T> {
 const duration = (option: string, value: number, minimum: 0 | 1): number => {
     const rounded = Math.ceil(value);
     if (!Number.isFinite(rounded) || rounded < minimum) {
-        throw new LeaseCacheDurationError(option, value);
+        throw new LeaseCacheDurationError(option, value, minimum);
     }
     return rounded;
 };

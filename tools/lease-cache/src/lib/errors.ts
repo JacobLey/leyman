@@ -9,8 +9,14 @@ export abstract class LeaseCacheError extends Error {}
 export class LeaseCacheDurationError extends LeaseCacheError {
     public readonly option: string;
     public readonly value: number;
-    public constructor(option: string, value: number) {
-        super(`Invalid ${option}: ${value}`);
+    /**
+     * @param option - Name of the duration
+     * @param value - What it was given
+     * @param minimum - Lowest valid value, after rounding up: `1`, or `0` where it means "off"
+     */
+    public constructor(option: string, value: number, minimum: 0 | 1 = 1) {
+        const rule = minimum === 0 ? 'of at least 0' : 'above 0';
+        super(`Invalid ${option}: ${value}. It must be a finite number ${rule}.`);
         this.name = 'LeaseCacheDurationError';
         this.option = option;
         this.value = value;

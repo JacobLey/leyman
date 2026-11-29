@@ -5,5 +5,5 @@
 37acf67816ccdecc0dadb8dd020760826a64d1586ff247fb227773e979aef4e1  tools/lease-cache/README.md
 87113eb9e321d01b8e09c021c9aedc6ff914ce92238bd542e494083f32087339  tools/lease-cache/WHY-LEASE-CACHE.md
 abbd905fc09129681cdefa6074aa7ec3ef97bd6fd3f8f0e9c9403e2fca886f18  tools/lease-cache/dist/lease-cache.d.ts
-876f87a642dcc745ca0824e3ed7c8287de128bc71a13eb063f015bad2751a57c  tools/lease-cache/dist/lib/errors.d.ts
+09fe8f8d0287b3cbf24ebc3eea8b10c2042c3829e8badd7afd84e716e2c397b8  tools/lease-cache/dist/lib/errors.d.ts
 7f2ec223872ef5fd8a01fa6214760d0daadbce692b600e0ad5f2aabcdb67a142  tools/lease-cache/dist/lib/lease-cache.d.ts
