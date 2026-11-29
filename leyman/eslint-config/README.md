@@ -50,7 +50,7 @@ Then run `eslint .` from the package directory.
 
 ## Usage
 
-The package is ESM only. The config returned is a flat config array, so you change it by appending your own entries, as with any flat config.
+The package is ESM only, and runs on Node.js 24.15.0 or later (its `engines`), whatever the floor of the package it lints. The config returned is a flat config array, so you change it by appending your own entries, as with any flat config.
 
 It expects this layout, per package:
 
@@ -67,6 +67,34 @@ It expects this layout, per package:
 Tests are also held to the config's own rule, `leyman/no-conditional-in-test`: a test's body has no `if`, `switch`, `?:` or `catch`, since a test that branches runs one of its paths without saying which. Functions defined inside a test, such as a fake, may branch.
 
 A disable comment needs a description (`// eslint-disable-next-line rule -- why`), and one that no longer suppresses anything is reported.
+
+### Importing the code under test
+
+Tests import the package by its own name, as its users do: `import { slugify } from 'my-package'` resolves through the package's `exports` to its built files. Code that isn't exported is imported through a subpath import declared in `package.json`, pointing at the built files too:
+
+```json
+{
+  "imports": { "#internal/*": "./dist/*" }
+}
+```
+
+Then a test imports `#internal/lib/parse.js`. A relative import of the sources (`../src/index.ts`) fails `import-x/no-relative-parent-imports`, since it would load a second copy of the module and skip the published types.
+
+### A command line interface
+
+Only the file `bin` in `package.json` names has the shebang (`n/hashbang` reports one anywhere else), so it goes in a small `bin.mjs` at the package root, listed in `bin` and `files`, that loads the built CLI. Re-export its default export:
+
+```js
+#!/usr/bin/env node
+
+export { default } from './dist/cli.js';
+```
+
+where `src/cli.ts` default-exports something that runs the CLI when the file is the process's entry point, such as a class extending [entry-script](https://www.npmjs.com/package/entry-script)'s `EntryScript`. Or import an exported function from it and call that. `export * from` fails `import-x/export` on a module without named exports, and a bare `import './dist/cli.js'` fails `import-x/no-unassigned-import` unless disabled with a reason. `src/cli.ts` and `src/commands/**` may use `console`.
+
+### Published files
+
+eslint-plugin-n holds published files to stricter rules (`n/no-top-level-await`, `n/no-unpublished-import`...), and decides which files are published from `files` in `package.json`, as npm does. Without `files`, every file counts as published, tests included, so list what the package publishes (`"files": ["dist", "bin.mjs"]`).
 
 ## API
 
