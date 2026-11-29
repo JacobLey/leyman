@@ -42,9 +42,11 @@ unless the server requires a key for that operation: then it is a `400`.
 ### Encoding
 
 Both hashes are SHA-256 over a sequence of fields. A field is its length in bytes as a 32-bit big-endian unsigned
-integer, then its bytes. Strings are UTF-8, and `scope`, `operation` and `key` must be well-formed Unicode (no lone
-surrogates). An absent value is the length `0xFFFFFFFF` with no bytes, so it never
-equals an empty one.
+integer, then its bytes. Strings are UTF-8, and every string hashed as UTF-8 (`scope`, `operation`, `key`, `method`,
+`target` and header names) must be well-formed Unicode: no lone surrogates, or in a language whose strings are bytes,
+valid UTF-8. An implementation rejects any other with its usual error for a bad input, rather than hashing it (encoding
+a lone surrogate as `U+FFFD` would make it collide with a real `U+FFFD`). An absent value is the length `0xFFFFFFFF`
+with no bytes, so it never equals an empty one.
 
 ```
 identity    = SHA-256( field(scope) || field(operation, or absent) || field(key) )
@@ -55,7 +57,9 @@ headers     = for each named header, in byte order of its name: field(name) || f
 - `method` is as received, except that `DELETE`, `GET`, `HEAD`, `OPTIONS`, `POST` and `PUT` are upper-cased in any
   case, as `fetch` does when it builds a `Request` ([Fetch, normalize a method][normalize]). Other methods are
   case-sensitive (`patch` is not `PATCH`), as HTTP says ([RFC 9110, section 9.1][methods]). Case is that of ASCII
-  letters only, as in `fetch`: `poſt` is not `POST`.
+  letters only, as in `fetch`: `poſt` is not `POST`. Node.js's `fetch` (undici 8 and later) also upper-cases `query`,
+  which the Fetch Standard doesn't, so there `handle()` only ever sees `QUERY`: a known runtime difference, which no
+  implementation works around.
 - `target` is the path and query as a WHATWG URL serializes them ([URL Standard][url]): the request's origin and
   raw target concatenated (`http://host` + `//notes`, not `//notes` resolved as a relative URL) and parsed, then its path, plus `?` and its query when the query isn't empty, without the fragment. So `/notes?` is `/notes`,
   `/a/../notes` is `/notes`, `/café` is `/caf%C3%A9`, `/a b` is `/a%20b` and `/notes\sub` is `/notes/sub`, while a
@@ -71,11 +75,20 @@ headers     = for each named header, in byte order of its name: field(name) || f
   give them). A named header the request doesn't have is absent. A value is hashed as the bytes received; `fetch`'s
   `Headers` gives each byte as one character from `U+0000` to `U+00FF`, so it is encoded back one byte per character,
   not as UTF-8.
-- `body` is the raw bytes. A request without a body has an empty one.
+- A named `host` is the request's host as HTTP defines it: for an absolute-form target, the target's authority as
+  received, without any userinfo (`host:8080` for `http://user@host:8080/notes`), and never the `Host` header, which a
+  server must ignore then ([RFC 9112, section 3.2.2][absolute-form]); for any other target, the `Host` header. Go's
+  `net/http` gives it as `Request.Host`. A server that builds a `fetch` `Request` from an absolute-form request puts
+  the target's authority in its `Host` header, as `Request` has no other place for it. An absolute-form target without
+  a host isn't a valid `http` URI ([RFC 9110, section 4.2.1][http-uri]), and a server rejects it.
+- `body` is the raw bytes. A request without a body has an empty one, and so does a `GET` or `HEAD` request (by its
+  method once normalized), whose body is never hashed: `fetch` can't give such a `Request` one, so a server that reads
+  it would hash what a `fetch` server never sees.
 
 Written out, both are lower-case hex: 64 characters.
 
 [absolute-form]: https://www.rfc-editor.org/rfc/rfc9112#section-3.2.2
+[http-uri]: https://www.rfc-editor.org/rfc/rfc9110#section-4.2.1
 [normalize]: https://fetch.spec.whatwg.org/#concept-method-normalize
 [methods]: https://www.rfc-editor.org/rfc/rfc9110#section-9.1
 [url]: https://url.spec.whatwg.org/#concept-basic-url-parser
@@ -371,6 +384,11 @@ Adds the [DynamoDB](#dynamodb) store's layout, and renewing a lease: the stores'
 statement, Valkey script and DynamoDB update). A renewal only moves a running record's lease and expiry, which a 1.0
 server already reads, so 1.0 and 1.1 servers still share a Postgres or Valkey store (a 1.0 server has no DynamoDB
 store).
+
+Later clarified, without a version change, where the implementations disagreed on requests no `fetch` server can
+receive: a `GET` or `HEAD` request's body is never hashed; a named `host` follows an absolute-form target's authority;
+every string hashed as UTF-8 must be well-formed; method and header name case is ASCII only; and a raw target is
+decoded as UTF-8 before the URL parser removes tabs and newlines.
 
 ### 1.0
 
