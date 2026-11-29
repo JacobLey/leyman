@@ -206,4 +206,3 @@ Before 2.0, `clean` without a `manifest` removed every file in `targetDir` that 
 - [`generated-signature`](https://www.npmjs.com/package/generated-signature) — the signature and manual section format used by `signed` files
 - [`format-file`](https://www.npmjs.com/package/format-file) — used internally to pretty-print stringified file content
 - [`parse-cwd`](https://www.npmjs.com/package/parse-cwd) — used internally to interpret the `cwd` option
-  to interpret the `cwd` option
