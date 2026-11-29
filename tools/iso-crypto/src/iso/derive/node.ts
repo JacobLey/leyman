@@ -4,7 +4,8 @@ import { hkdf, pbkdf2 } from 'node:crypto';
 import { promisify } from 'node:util';
 import { decode } from '#encode';
 import { defaultHash } from '#internal/iso/lib/types.js';
-import { BITS_PER_BYTE, defaultIterations, defaultSize } from './defaults.js';
+import { BITS_PER_BYTE } from './defaults.js';
+import { keySize, pbkdf2Iterations } from './options.js';
 
 const hkdfAsync = promisify(hkdf);
 const pbkdf2Async = promisify(pbkdf2);
@@ -14,7 +15,7 @@ const hashAlgorithm = ({ algorithm, size }: HashAlgorithm): string =>
 
 export const deriveKey: (typeof Derive)['deriveKey'] = async ({ secret, salt }, options = {}) => {
     const digest = hashAlgorithm(options.hash ?? defaultHash);
-    const bytes = (options.size ?? defaultSize) / BITS_PER_BYTE;
+    const bytes = keySize(options.size) / BITS_PER_BYTE;
 
     if (options.algorithm === 'HKDF') {
         const key = await hkdfAsync(
@@ -30,7 +31,7 @@ export const deriveKey: (typeof Derive)['deriveKey'] = async ({ secret, salt }, 
     const key = await pbkdf2Async(
         decode(secret),
         decode(salt),
-        options.iterations ?? defaultIterations,
+        pbkdf2Iterations(options.iterations),
         bytes,
         digest
     );

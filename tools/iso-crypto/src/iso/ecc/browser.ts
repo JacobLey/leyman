@@ -28,10 +28,23 @@ export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = asyn
     return padBytes(decode({ text: key.d!, encoding: 'base64url' }), eccMeta(curve).bytes);
 };
 
+/**
+ * Public key point of a private key.
+ *
+ * @param privateKey - private key, a big-endian integer
+ * @param curve - curve the key is on
+ * @returns public key point
+ * @throws {RangeError} for a key outside `[1, n)`, which `node:crypto` refuses too. The ladder would return the
+ * point of `key mod n` instead, or no point at all.
+ */
 const getPublicKey = (privateKey: InputText, curve: Curve): Point => {
-    const hex = encode(decode(privateKey), 'hex');
-
-    return derivePublicKey(BigInt(`0x${hex}`), curves[curve]);
+    const key = BigInt(`0x${encode(decode(privateKey), 'hex') || '0'}`);
+    const curveSpec = curves[curve];
+    if (key < 1n || key >= curveSpec.n) {
+        // `node:crypto`'s message, so both builds throw the same error
+        throw new RangeError('Private key is not valid for specified curve.');
+    }
+    return derivePublicKey(key, curveSpec);
 };
 const bigIntToBase64Url = (x: bigint, bytes: number): string => {
     const decoded = decode({ text: x.toString(HEX_SIZE), encoding: 'hex' });

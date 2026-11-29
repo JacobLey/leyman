@@ -24,7 +24,7 @@ export interface Point {
  *
  * Defines a curve using equation `y^2 ≡ (x^3 + a*x + b) % p`.
  *
- * Values like `n` and `b` are ignored as they are not required for this specific use cases.
+ * `b` is ignored, as it is not required for this specific use case.
  */
 interface Curve {
     /**
@@ -46,11 +46,22 @@ interface Curve {
 }
 
 /**
+ * A curve whose order is known, so private keys can be checked against it.
+ */
+interface CurveWithOrder extends Curve {
+    /**
+     * Order of the base point. Private keys are in `[1, n)`.
+     */
+    readonly n: bigint;
+}
+
+/**
  * Curves as described by {@link https://www.secg.org/sec2-v2.pdf}
  */
-export const curves = {
+export const curves: Readonly<Record<'p256' | 'p384' | 'p521', CurveWithOrder>> = {
     p256: {
         p: 2n ** 224n * (2n ** 32n - 1n) + 2n ** 192n + 2n ** 96n - 1n,
+        n: 0xffffffff_00000000_ffffffff_ffffffff_bce6faad_a7179e84_f3b9cac2_fc632551n,
         a: 0xffffffff_00000001_00000000_00000000_00000000_ffffffff_ffffffff_fffffffcn,
         b: 0x5ac635d8_aa3a93e7_b3ebbd55_769886bc_651d06b0_cc53b0f6_3bce3c3e_27d2604bn,
         g: {
@@ -60,6 +71,7 @@ export const curves = {
     },
     p384: {
         p: 2n ** 384n - 2n ** 128n - 2n ** 96n + 2n ** 32n - 1n,
+        n: 0xffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_c7634d81_f4372ddf_581a0db2_48b0a77a_ecec196a_ccc52973n,
         a: 0xffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_fffffffe_ffffffff_00000000_00000000_fffffffcn,
         b: 0xb3312fa7_e23ee7e4_988e056b_e3f82d19_181d9c6e_fe814112_0314088f_5013875a_c656398d_8a2ed19d_2a85c8ed_d3ec2aefn,
         g: {
@@ -69,6 +81,7 @@ export const curves = {
     },
     p521: {
         p: 2n ** 521n - 1n,
+        n: 0x1ff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_fffffffa_51868783_bf2f966b_7fcc0148_f709a5d0_3bb5c9b8_899c47ae_bb6fb71e_91386409n,
         a: 0x1ff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_ffffffff_fffffffcn,
         b: 0x51_953eb961_8e1c9a1f_929a21a0_b68540ee_a2da725b_99b315f3_b8b48991_8ef109e1_56193951_ec7e937b_1652c0bd_3bb1bf07_3573df88_3d2c34f1_ef451fd4_6b503f00n,
         g: {

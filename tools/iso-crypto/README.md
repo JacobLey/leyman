@@ -492,9 +492,11 @@ Asynchronously derives a key of a fixed size from a secret. Use the result as th
 | ------------ | -------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `algorithm`  | `'PBKDF2' \| 'HKDF'` | `'PBKDF2'` | PBKDF2 is deliberately slow, for passwords. HKDF is fast, for secrets that are already random, such as an ECDH shared secret.                         |
 | `hash`       | `HashAlgorithm`      | SHA256     | Hash the derivation is built on: `{ algorithm: 'SHA1' }` or `{ algorithm: 'SHA2', size: 256 \| 384 \| 512 }`. Unlike `Hash`, `'raw'` is not accepted. |
-| `size`       | `number`             | `256`      | Size of the key in bits, a multiple of 8.                                                                                                             |
+| `size`       | `number`             | `256`      | Size of the key in bits, a positive multiple of 8.                                                                                                    |
 | `iterations` | `number`             | `600_000`  | PBKDF2 only. OWASP's recommendation for PBKDF2 with SHA256.                                                                                           |
 | `info`       | `InputText`          | `''`       | HKDF only. Context for the key, so one secret can derive several unrelated keys.                                                                      |
+
+Throws a `RangeError` for a `size` that isn't a positive multiple of 8, or `iterations` that aren't a positive integer.
 
 ### generateEccPrivateKey(curve?: Curve)
 
@@ -503,6 +505,8 @@ Asynchronously generates an ECC private key as a Uint8Array.
 ### generateEccPublicKey(privateKey: InputText, curve?: Curve)
 
 Generates the corresponding public key for the provided private key.
+
+Throws a `RangeError` for a private key outside the curve's range, from 1 up to (but not including) the order of the curve. `eccEncrypt` and `eccDecrypt` reject such a key the same way.
 
 ### compressEccPublicKey(publicKey: InputText, curve?: Curve)
 

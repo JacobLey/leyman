@@ -4932,6 +4932,9 @@ importers:
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
+      '@noble/hashes':
+        specifier: 'catalog:'
+        version: 2.4.0
       '@swc/cli':
         specifier: 'catalog:'
         version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
@@ -4959,6 +4962,9 @@ importers:
       expect-type:
         specifier: 'catalog:'
         version: 1.4.0
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.3
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
