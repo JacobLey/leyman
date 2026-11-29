@@ -417,6 +417,8 @@ Any public keys returned by this module will use the compressed form of a public
 
 Produces a promise of Uint8Array of length `size` filled with random bytes.
 
+`size` is from 0 to 2,147,483,647 (the most `node:crypto` returns), and a fraction is rounded down. Anything else, such as `NaN`, rejects with a `RangeError`.
+
 ### decode(input: InputText)
 
 Decodes any input as Uint8Array, given the provided encoding (see `InputText`).

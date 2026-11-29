@@ -27,16 +27,35 @@ suite('Random', () => {
             }
         };
 
+        const fractionTest = async ({ random }: { random: typeof NodeRandom }) => {
+            expect(await random.randomBytes(1.5)).to.have.length(1);
+        };
+
+        const outOfRangeTest = async ({ random }: { random: typeof NodeRandom }) => {
+            for (const size of [-1, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 31]) {
+                await expect(random.randomBytes(size)).to.be.rejectedWith(
+                    RangeError,
+                    `Random byte count must be from 0 to 2147483647, got ${size}`
+                );
+            }
+        };
+
         suite('browser', () => {
-            before(() => ({
+            const withRandom = before(() => ({
                 random: BrowserRandom,
-            })).test('success', randomTest);
+            }));
+            withRandom.test('success', randomTest);
+            withRandom.test('rounds a fraction down', fractionTest);
+            withRandom.test('rejects a size out of range', outOfRangeTest);
         });
 
         suite('node', () => {
-            before(() => ({
+            const withRandom = before(() => ({
                 random: NodeRandom,
-            })).test('success', randomTest);
+            }));
+            withRandom.test('success', randomTest);
+            withRandom.test('rounds a fraction down', fractionTest);
+            withRandom.test('rejects a size out of range', outOfRangeTest);
         });
     });
 });
