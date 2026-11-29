@@ -21,6 +21,25 @@ The exception is [`apps/trusted-tsc`](../../../apps/trusted-tsc/): a `tsc` pass-
 
 The logic the command calls lives in `src/lib/`, as the package's API does. `test/integration/cli.spec.ts` runs `./bin.mjs` as a subprocess.
 
+## Failures
+
+Both shapes run through `entry-script`, which tells a user's failure from a bug by its class, never its message. A failure the user caused (a bad flag value, a missing input, an invalid config or schema, an edited output, a failed `--ci` check) is thrown as entry-script's `ExpectedError`: it prints its message, then a `Caused by: <name>: <message>` line for each `cause`, without a stack, and exits with code 1. Anything else is a bug, so let it propagate: Node prints it with its stack.
+
+The handler decides which errors are expected. Validate options by throwing `ExpectedError` directly, and wrap the errors of the libraries it calls by their classes, with a message saying what to do:
+
+```ts
+try {
+    await populateFiles(files, { check: options.ci });
+} catch (error) {
+    if (error instanceof PopulateFilesCheckError) {
+        throw new ExpectedError('Files are out of date. Run my-cli without --ci to update them', { cause: error });
+    }
+    throw error;
+}
+```
+
+When a library reports a user's mistake as a plain `TypeError`, validate that input in the handler first (calling the library's own check), rather than treating every `TypeError` as expected. [`apps/genever`](../../../apps/genever/ts/src/cli.ts) wraps populate-files', genever's, parse and file system errors this way. `test/integration/cli.spec.ts` asserts the whole `stderr` and the exit code of each expected failure, so a stack can't creep back in.
+
 ## A list of commands
 
 The CLI never lists its commands. Each command adds itself to a [haywire list](../../../tools/haywire/README.md#lists), and the CLI receives the whole list. Adding a command touches the command's file and the container, never `cli.ts`.
@@ -77,7 +96,7 @@ export const myCliBinding = bind(MyCli).withDependencies([commandId]).withConstr
 
 haywire does not guarantee the order of list elements from separate bindings, so don't depend on command order (it only affects the order of `--help`).
 
-Don't validate options with `.check()`: while [yargs#1975](https://github.com/yargs/yargs/issues/1975) is open, a failing check still runs the handler whenever `parseAsync` is given a callback, as above. Validate in the handler instead: print the problem with `console.error`, set `process.exitCode = 1` and return. Validation yargs does itself (`demandOption`, `choices`, `.strict()`) is unaffected.
+Don't validate options with `.check()`: while [yargs#1975](https://github.com/yargs/yargs/issues/1975) is open, a failing check still runs the handler whenever `parseAsync` is given a callback, as above. Validate in the handler instead, and throw an [`ExpectedError`](#failures). Validation yargs does itself (`demandOption`, `choices`, `.strict()`) is unaffected.
 
 <!-- @drop-when released https://github.com/yargs/yargs/issues/1975 tagged v* -->
 
