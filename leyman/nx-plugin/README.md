@@ -79,6 +79,8 @@ Anything in `project.json` is merged over the inferred target, key by key, so a 
 
 Nx also finds dependencies by reading imports, unless `pluginsConfig["@nx/js"].analyzeSourceFiles` in `nx.json` is `false`, which `init` sets. With it on, a package whose tests import it by its own name depends on its injected copy (see `sync-injected` below), which Nx hashes over every file of the package. Editing its tests, or its README, then reruns every target of the package and of its dependents. Dependencies are declared in `package.json` anyway, which is all Nx reads with it off.
 
+When a package becomes a dependency of another in the workspace, it gets `sync-injected`. Declare it in the dependency's `project.json` (`"sync-injected": {}`) at the same time: until then nx-lifecycle fails the project graph with `sync-injected is bound to build:sync, but is not declared in project.json`.
+
 ## Targets
 
 | Target                   | Inferred when                                                   | Runs                                                                                                                         |
@@ -94,6 +96,8 @@ Nx also finds dependencies by reading imports, unless `pluginsConfig["@nx/js"].a
 | `vitest-unit-test`       | `test/unit/`, and `vitest` but not `mocha` in `devDependencies` | Vitest on the compiled tests, under c8, storing coverage like `mocha-unit-test`.                                             |
 | `coverage-report`        | `tsc` and a test target are                                     | Checks the coverage the test targets wrote, together, against the c8 config's thresholds.                                    |
 | `sync-injected`          | Another project's `package.json` depends on this one            | Mirrors the package into the copies pnpm injected into its dependents (`injectWorkspacePackages`), after a build.            |
+
+`biome` and `sync-injected` are never cached, so they run on every invocation (about 50 milliseconds each). `biome` rewrites the sources it reads rather than writing outputs, and a cache hit only restores outputs, so it couldn't replay the formatting. `sync-injected` writes into the dependents' injected copies in `node_modules`, which the cache doesn't restore either, so it runs after every build, including one restored from the cache.
 
 `tsc`, `tsc-test`, the test targets, `coverage-report`, `biome` and `sync-injected` run the package's scripts, as its bins:
 
@@ -131,7 +135,7 @@ All optional.
 | `scripts`                    | —                                                                       | A directory to run the scripts from instead of the bins, such as `${NX_WORKSPACE_ROOT}/tools/nx-plugin/scripts` for a copy in the workspace. |
 | `namedInputs.<name>`         | —                                                                       | Inputs added to the end of a named input, such as `{ "test-source": ["{projectRoot}/schema.sql"] }` for a file the tests read.               |
 
-The options are checked against [`out/schema.json`](https://github.com/JacobLey/leyman/blob/main/leyman/nx-plugin/out/schema.json); an invalid one fails with its path.
+The options are checked against [`out/schema.json`](https://github.com/JacobLey/leyman/blob/main/leyman/nx-plugin/out/schema.json); an invalid one fails with its path, and an unknown one with the options its object takes.
 
 ## Generators
 

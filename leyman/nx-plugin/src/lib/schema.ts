@@ -250,6 +250,39 @@ export const initGeneratorJsonSchema = initGeneratorSchema
 const optionsValidator = makeValidator(optionsJsonSchema);
 
 /**
+ * Ajv's message for a property its object's schema doesn't list
+ * (https://github.com/ajv-validator/ajv/blob/v8.17.1/lib/vocabularies/applicator/additionalProperties.ts#L25).
+ * Juniper-validator puts the issue at the property itself, so the message would read as if the property had extra ones.
+ */
+const additionalPropertyMessage = 'must NOT have additional properties';
+
+/**
+ * The options an object of the options takes, from the JSON schema.
+ *
+ * @param path - path of the object, from the root of the options, as validation against the schema gave it
+ * @returns the names of its properties
+ */
+const optionNames = (path: readonly string[]): string[] => {
+    // The schema of an object, or of a target, which is `false` or an object
+    type SchemaNode =
+        | {
+              readonly oneOf: readonly [
+                  unknown,
+                  { readonly properties: Readonly<Record<string, SchemaNode>> },
+              ];
+          }
+        | { readonly properties: Readonly<Record<string, SchemaNode>> };
+    const properties = (node: SchemaNode): Readonly<Record<string, SchemaNode>> =>
+        ('properties' in node ? node : node.oneOf[1]).properties;
+    let node = optionsJsonSchema as unknown as SchemaNode;
+    for (const key of path) {
+        // Validation found the path in this schema
+        node = properties(node)[key]!;
+    }
+    return Object.keys(properties(node)).filter(name => name !== '$schema');
+};
+
+/**
  * Asserts the plugin options are valid, with each problem in the error's message.
  *
  * @param options - the options, from `nx.json` or a file
@@ -269,7 +302,14 @@ export const assertOptions: (
             `Invalid @leyman/nx-plugin options in ${where}:`,
             ...issues.map(({ message, path = [] }) => {
                 // Juniper-validator gives each segment as the key itself, never as an object
-                const at = path.map(key => `/${String(key as PropertyKey)}`).join('');
+                const keys = path.map(key => String(key as PropertyKey));
+                const at = keys.map(key => `/${key}`).join('');
+                // The path ends at the unknown property
+                if (message === additionalPropertyMessage) {
+                    const parent = keys.slice(0, -1);
+                    const parentAt = parent.map(key => `/${key}`).join('');
+                    return `- options${at} is not an option. options${parentAt} takes: ${optionNames(parent).join(', ')}`;
+                }
                 return `- options${at} ${message}`;
             }),
         ].join('\n')
