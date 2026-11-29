@@ -12,8 +12,8 @@ Starts AWS Emulator on a free port (`-p 0`) of 127.0.0.1 (`-b 127.0.0.1`, the ad
 | ---------------- | -------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `binary`         | `string` | `'aws-emulator'` | The emulator's executable, a path or a name looked up on `PATH`.                                                                                                                                 |
 | `idleTimeoutMs`  | `number` | `600000`         | Milliseconds without an API call after which the emulator exits on its own (`--idle-timeout`). A positive multiple of 1000, since the emulator takes whole seconds, or `AwsEmulatorOptionError`. |
-| `startTimeoutMs` | `number` | `10000`          | How long to wait for the startup line before killing the emulator.                                                                                                                               |
-| `stopTimeoutMs`  | `number` | `10000`          | How long `stop()` waits for the emulator to exit after `SIGTERM` before killing it (`SIGKILL`).                                                                                                  |
+| `startTimeoutMs` | `number` | `10000`          | How long to wait for the startup line before killing the emulator. Above 0 and at most 2147483647 (`setTimeout`'s limit), or `AwsEmulatorOptionError`.                                                                                                                               |
+| `stopTimeoutMs`  | `number` | `10000`          | How long `stop()` waits for the emulator to exit after `SIGTERM` before killing it (`SIGKILL`). Above 0 and at most 2147483647, or `AwsEmulatorOptionError`.                                                                                                  |
 
 **Returns** `Promise<AwsEmulator>`. When it rejects after the emulator started running, it has stopped the emulator first.
 
@@ -65,9 +65,9 @@ Every error extends `AwsEmulatorError`.
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
 | `AwsEmulatorNotRunError`       | The binary couldn't be run, most often because it isn't installed or isn't on `PATH`. The message links AWS's install guide.                         | `binary`, and the spawn error as `cause` |
 | `AwsEmulatorExitError`         | The emulator exited before it started, for instance on an option it doesn't know.                                                                    | `code`, `signal`, `output`               |
-| `AwsEmulatorStartTimeoutError` | No startup line within `startTimeoutMs`, so the emulator was killed (`SIGKILL`). A release before 1.0.290 always ends here, and the message says so. | `timeoutMs`, `output`                    |
+| `AwsEmulatorStartTimeoutError` | No startup line within `startTimeoutMs`, so the emulator was killed (`SIGKILL`). Either it needs longer, or it is a release before 1.0.290, which always ends here: the message blames the one the installed version (`--version`) leaves, or names both when it can't tell. | `timeoutMs`, `output`, `version` (`null` when unknown)                    |
 | `AwsEmulatorFileError`         | A file the startup line names couldn't be read, or lacks the region or a key.                                                                        | `file`                                   |
-| `AwsEmulatorOptionError`       | An option it can't pass to the emulator: an `idleTimeoutMs` that isn't a positive whole number of seconds. The emulator isn't started.               |                                          |
+| `AwsEmulatorOptionError`       | An option it can't pass to the emulator: an `idleTimeoutMs` that isn't a positive whole number of seconds, or a `startTimeoutMs` or `stopTimeoutMs` that isn't above 0 and at most 2147483647. The emulator isn't started.               |                                          |
 
 `output` is what the emulator wrote to its standard output and error before it failed.
 

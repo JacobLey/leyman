@@ -175,6 +175,27 @@ suite('launchAwsEmulator with a fake emulator', () => {
         );
     }
 
+    for (const option of ['startTimeoutMs', 'stopTimeoutMs'] as const) {
+        for (const value of [0, -1, Number.NaN, Infinity, 2_147_483_648]) {
+            withFakes.test(
+                `Refuses a ${option} of ${value}, without starting it`,
+                async ({ fakes }) => {
+                    await expect(
+                        launchAwsEmulator({
+                            binary: path.join(fakes.dir, 'missing'),
+                            [option]: value,
+                        })
+                    )
+                        .to.be.rejectedWith(AwsEmulatorOptionError)
+                        .and.eventually.have.property(
+                            'message',
+                            `${option} must be a number of milliseconds above 0, at most 2147483647, got ${value}`
+                        );
+                }
+            );
+        }
+    }
+
     withFakes.test('Kills it when it ignores SIGTERM', async ({ fakes }) => {
         const line = await fakes.writeFiles('stubborn');
         const pidFile = path.join(fakes.dir, 'stubborn.pid');
@@ -299,23 +320,106 @@ suite('launchAwsEmulator with a fake emulator', () => {
         }
     );
 
-    withFakes.test(
-        'Kills it when the startup line never comes, naming the minimum version',
-        async ({ fakes }) => {
-            const { binary, pidFile } = await serving(fakes, 'silent', [
-                '{"fields":{"message":"listening on 9297"}}',
-            ]);
+    /**
+     * A fake emulator that never prints the startup line, and answers `--version` with what is given.
+     *
+     * @param fakes - Where to write it
+     * @param name - Its name
+     * @param version - What `--version` prints, and its exit code
+     * @returns Its path, and where it writes its process id
+     */
+    const silent = async (
+        fakes: FakeEmulators,
+        name: string,
+        version: { readonly text: string; readonly code: number }
+    ): Promise<{ binary: string; pidFile: string }> => {
+        const pidFile = path.join(fakes.dir, `${name}.pid`);
+        const binary = await fakes.write(
+            name,
+            [
+                `if [ "$1" = --version ]; then printf %s ${shellQuote(version.text)}; exit ${version.code}; fi`,
+                `echo $$ > ${shellQuote(pidFile)}`,
+                `echo ${shellQuote('{"fields":{"message":"listening on 9297"}}')}`,
+                'exec sleep 30',
+            ].join('\n')
+        );
+        return { binary, pidFile };
+    };
 
-            await expect(launchAwsEmulator({ binary, startTimeoutMs: 200 }))
-                .to.be.rejectedWith(AwsEmulatorStartTimeoutError, '1.0.290')
-                .and.eventually.include({
-                    name: 'AwsEmulatorStartTimeoutError',
-                    timeoutMs: 200,
-                    output: '{"fields":{"message":"listening on 9297"}}\n',
+    withFakes.test('Kills it when the startup line never comes', async ({ fakes }) => {
+        const { binary, pidFile } = await silent(fakes, 'silent', {
+            text: 'Version: 1.0.200\nRelease date: 2026.01.01\n',
+            code: 0,
+        });
+
+        await expect(launchAwsEmulator({ binary, startTimeoutMs: 200 }))
+            .to.be.rejectedWith(AwsEmulatorStartTimeoutError)
+            .and.eventually.include({
+                name: 'AwsEmulatorStartTimeoutError',
+                timeoutMs: 200,
+                output: '{"fields":{"message":"listening on 9297"}}\n',
+                version: '1.0.200',
+            });
+        expect(isRunning(Number(await readFile(pidFile, 'utf8')))).to.equal(false);
+    });
+
+    for (const version of ['1.0.200', '0.9.999']) {
+        withFakes.test(`Blames version ${version} for a start timeout`, async ({ fakes }) => {
+            const { binary } = await silent(fakes, `old-${version}`, {
+                text: `Version: ${version}\n`,
+                code: 0,
+            });
+
+            const error: unknown = await expect(
+                launchAwsEmulator({ binary, startTimeoutMs: 200 })
+            ).to.be.rejectedWith(
+                AwsEmulatorStartTimeoutError,
+                `Version ${version} is installed, but it needs version 1.0.290 or later`
+            );
+
+            expect(error).to.have.property('message').that.does.not.include('startTimeoutMs');
+        });
+    }
+
+    for (const version of ['1.0.290', '1.1.0', '2.0.0']) {
+        withFakes.test(
+            `Blames the timeout, not version ${version}, for a start timeout`,
+            async ({ fakes }) => {
+                const { binary } = await silent(fakes, `new-${version}`, {
+                    text: `Version: ${version}\n`,
+                    code: 0,
                 });
-            expect(isRunning(Number(await readFile(pidFile, 'utf8')))).to.equal(false);
-        }
-    );
+
+                await expect(launchAwsEmulator({ binary, startTimeoutMs: 200 })).to.be.rejectedWith(
+                    AwsEmulatorStartTimeoutError,
+                    `Version ${version} is installed, which prints it, so it needs longer than startTimeoutMs (200 ms) to start.`
+                );
+            }
+        );
+    }
+
+    for (const [name, version] of [
+        ['fails', { text: 'Version: 1.0.290\n', code: 1 }],
+        ['prints no version', { text: 'unknown option\n', code: 0 }],
+    ] as const) {
+        withFakes.test(
+            `Gives both causes of a start timeout when --version ${name}`,
+            async ({ fakes }) => {
+                const { binary } = await silent(
+                    fakes,
+                    `unknown-${name.replaceAll(' ', '-')}`,
+                    version
+                );
+
+                await expect(launchAwsEmulator({ binary, startTimeoutMs: 200 }))
+                    .to.be.rejectedWith(
+                        AwsEmulatorStartTimeoutError,
+                        'Either it needs longer than startTimeoutMs (200 ms) to start, or it needs version 1.0.290 or later'
+                    )
+                    .and.eventually.include({ version: null });
+            }
+        );
+    }
 
     withFakes.test('Stops it when a file the startup line names is missing', async ({ fakes }) => {
         const line = await fakes.writeFiles('unreadable');

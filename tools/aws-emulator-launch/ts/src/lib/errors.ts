@@ -46,19 +46,53 @@ export class AwsEmulatorExitError extends AwsEmulatorError {
 }
 
 /**
- * The emulator didn't print its startup line in time, so it was killed. Releases before 1.0.290 print a different
- * line, so they always end here.
+ * The first release that prints the startup line.
+ */
+const minimumVersion = '1.0.290';
+
+/**
+ * Whether a version is at least `minimumVersion`.
+ *
+ * @param version - `major.minor.patch`
+ * @returns `true` when it prints the startup line
+ */
+const isSupported = (version: string): boolean => {
+    const parts = version.split('.').map(Number);
+    const minimum = minimumVersion.split('.').map(Number);
+    const differs = minimum.findIndex((part, i) => parts[i] !== part);
+    return differs === -1 || parts[differs]! > minimum[differs]!;
+};
+
+/**
+ * The emulator didn't print its startup line in time, so it was killed. Either it needs longer than `startTimeoutMs`,
+ * or it is a release before 1.0.290, which prints a different line, so always ends here. The message blames only the
+ * cause the installed version (`aws-emulator --version`) leaves, or gives both when it can't be read.
  */
 export class AwsEmulatorStartTimeoutError extends AwsEmulatorError {
     public readonly timeoutMs: number;
     public readonly output: string;
-    public constructor(timeoutMs: number, output: string) {
+    /**
+     * The installed version, as `--version` printed it, or `null` when it printed none.
+     */
+    public readonly version: string | null;
+    public constructor(timeoutMs: number, output: string, version: string | null) {
+        const raise = `it needs longer than startTimeoutMs (${timeoutMs} ms) to start`;
+        const upgrade = `it needs version ${minimumVersion} or later (${installPage})`;
+        let cause: string;
+        if (version === null) {
+            cause = `Either ${raise}, or ${upgrade}.`;
+        } else if (isSupported(version)) {
+            cause = `Version ${version} is installed, which prints it, so ${raise}.`;
+        } else {
+            cause = `Version ${version} is installed, but ${upgrade}.`;
+        }
         super(
-            `AWS Emulator didn't print its startup line within ${timeoutMs} ms, so it was killed. It needs version 1.0.290 or later (${installPage}). Its output:\n${output}`
+            `AWS Emulator didn't print its startup line within ${timeoutMs} ms, so it was killed. ${cause} Its output:\n${output}`
         );
         this.name = 'AwsEmulatorStartTimeoutError';
         this.timeoutMs = timeoutMs;
         this.output = output;
+        this.version = version;
     }
 }
 

@@ -1,5 +1,5 @@
 import type { StartupLine } from '#internal/lib/startup.js';
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import {
@@ -41,13 +41,14 @@ export interface LaunchAwsEmulatorOptions {
      */
     readonly idleTimeoutMs?: number;
     /**
-     * Milliseconds to wait for the startup line, after which the emulator is killed.
+     * Milliseconds to wait for the startup line, after which the emulator is killed. Above 0, and at most 2147483647.
      *
      * @default 10000
      */
     readonly startTimeoutMs?: number;
     /**
-     * Milliseconds `stop()` waits for the emulator to exit after `SIGTERM`, after which it is killed.
+     * Milliseconds `stop()` waits for the emulator to exit after `SIGTERM`, after which it is killed. Above 0, and at most
+     * 2147483647.
      *
      * @default 10000
      */
@@ -104,6 +105,38 @@ const defaultStopTimeoutMs = 10_000;
  * could otherwise hold them open, and keep `stop()` waiting, as long as that process runs.
  */
 const waitDelayMs = 1000;
+/**
+ * The longest delay `setTimeout` takes. It turns a longer one, and one that isn't a number or is below 1, into 1 ms:
+ * https://nodejs.org/api/timers.html#settimeoutcallback-delay-args
+ */
+const maxTimeoutMs = 2_147_483_647;
+/**
+ * How long `--version` may take, when a start timed out, before the version counts as unknown.
+ */
+const versionTimeoutMs = 2000;
+
+/**
+ * Asks the binary its version (`aws-emulator --version` prints `Version: 1.0.290` first).
+ *
+ * @param binary - The emulator's executable
+ * @returns Its version, or `null` when it fails, or prints none
+ */
+const installedVersion = async (binary: string): Promise<string | null> =>
+    new Promise(resolve => {
+        execFile(
+            binary,
+            ['--version'],
+            { encoding: 'utf8', timeout: versionTimeoutMs },
+            (error, stdout) => {
+                resolve(
+                    error
+                        ? null
+                        : (/^Version: (?<version>\d+\.\d+\.\d+)$/mv.exec(stdout)?.groups?.version ??
+                              null)
+                );
+            }
+        );
+    });
 
 /**
  * Reads a file the startup line named.
@@ -147,7 +180,8 @@ const iniValue = (file: string, text: string, key: string): string => {
  * @rejects {AwsEmulatorExitError} When the emulator exits before it starts
  * @rejects {AwsEmulatorStartTimeoutError} When it doesn't start within `startTimeoutMs`
  * @rejects {AwsEmulatorFileError} When a file its startup line names can't be read
- * @rejects {AwsEmulatorOptionError} When `idleTimeoutMs` isn't a positive whole number of seconds
+ * @rejects {AwsEmulatorOptionError} When `idleTimeoutMs` isn't a positive whole number of seconds, or `startTimeoutMs` or
+ * `stopTimeoutMs` isn't a number above 0 and at most 2147483647 (`setTimeout`'s limit)
  */
 export const launchAwsEmulator = async (
     options: LaunchAwsEmulatorOptions = {}
@@ -162,6 +196,17 @@ export const launchAwsEmulator = async (
         throw new AwsEmulatorOptionError(
             `idleTimeoutMs must be a positive whole number of seconds, got ${idleTimeoutMs}`
         );
+    }
+    for (const [name, value] of [
+        ['startTimeoutMs', startTimeoutMs],
+        ['stopTimeoutMs', stopTimeoutMs],
+    ] as const) {
+        // Written so `NaN` fails too
+        if (!(value > 0 && value <= maxTimeoutMs)) {
+            throw new AwsEmulatorOptionError(
+                `${name} must be a number of milliseconds above 0, at most ${maxTimeoutMs}, got ${value}`
+            );
+        }
     }
     const child = spawn(
         binary,
@@ -233,11 +278,14 @@ export const launchAwsEmulator = async (
         });
         // Rejecting does nothing once it has started
         child.once('close', (code, signal) => {
-            reject(
-                hasTimedOut
-                    ? new AwsEmulatorStartTimeoutError(startTimeoutMs, output)
-                    : new AwsEmulatorExitError(code, signal, output)
-            );
+            if (hasTimedOut) {
+                // Only a timeout asks the version, to tell whether the timeout or the version is to blame
+                void installedVersion(binary).then(version => {
+                    reject(new AwsEmulatorStartTimeoutError(startTimeoutMs, output, version));
+                });
+            } else {
+                reject(new AwsEmulatorExitError(code, signal, output));
+            }
         });
     });
     child.stdout.on('data', keepOutput);
