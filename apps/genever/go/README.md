@@ -149,7 +149,7 @@ ok, err := result.UnmarshalResponse(response.StatusCode, data)
 
 Go can't express every type TypeScript can, so some types are wider:
 
-- A `pattern`, or a template of strings, is a `string`. Patterns are still checked for strict mode, by a lenient parser, as Go's regexp doesn't read ECMAScript's lookarounds and backreferences.
+- A `pattern`, or a template of strings, is a `string`. Patterns are still checked for strict mode, by a lenient parser, as Go's regexp doesn't read ECMAScript's lookarounds and backreferences. So a pattern of Go's own syntax, which ECMAScript (and genever) rejects, is still accepted: `\A` and `\z`, `\Q...\E`, POSIX classes such as `[[:alpha:]]`, `\pL` without braces, `\x{41}` and `\C`. JSON Schema patterns are ECMA-262 regular expressions, so write schemas in that dialect: a validator in another language reads these differently, or rejects them.
 - An enum's constants don't restrict its type.
 - `encoding/json` matches keys case-insensitively, so `{"A": 1}` fills the field for `"a"`.
 - A JSON string with an escaped lone surrogate, such as `"\ud800"`, fails with `ErrSyntax`, as a Go string can't hold one: `encoding/json` would read it as U+FFFD, merging keys that differ only there. genever reads it, though I-JSON ([RFC 7493 §2.1](https://www.rfc-editor.org/rfc/rfc7493#section-2.1)) forbids it.

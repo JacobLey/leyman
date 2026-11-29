@@ -12,6 +12,7 @@
 - An optional property whose type is an intersection of members that each include null, such as a schema without a `type` beside an `anyOf`, is an `Optional`, so `null` comes back as `null` instead of being dropped as absent.
 - A union variant whose Go type reads and writes JSON with methods of its own (`json.RawMessage`, `Null`, `Never`, `Optional`) is a struct holding a value of it, instead of a type defined from it, which has none of those methods. So a variant of null, as of a `$ref` to a definition of any value beside other keywords, no longer reads an object as an empty struct and writes it back as `{}`.
 - The README says how an `integer` beyond an `int64` decodes: it fails, and is never rounded.
+- The README lists the Go regular expression syntax a `pattern` may still use, which ECMAScript and the TypeScript genever reject, such as `\z`, `\Q...\E` and `[[:alpha:]]`, and says to write patterns in ECMA-262's dialect, as JSON Schema does.
 
 ## 0.3.0
 
