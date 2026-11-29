@@ -1,3 +1,5 @@
+import type { EventMap, NoEvents } from 'static-emitter';
+import { getEventListeners, on, once } from 'node:events';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
@@ -27,20 +29,77 @@ suite('StaticEmitter', () => {
          * @template Events additional events
          */
         // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- the generic is the extension point under test
-        class BaseEmitter<Events extends Record<string, unknown>> extends StaticEmitter<
+        class BaseEmitter<Events extends EventMap = NoEvents> extends StaticEmitter<
             Events & { base: string }
-        > {}
+        > {
+            public emitOwn(): void {
+                // The README's subclass pattern rests on this: while `Events` is open, a subclass could
+                // redeclare `base`, so the base class can't emit it through `this`.
+                // @ts-expect-error
+                this.emit('base', '<base>');
+            }
+        }
         /**
          * @override
          */
-        class ChildEmitter extends BaseEmitter<{ child: number }> {}
+        class ChildEmitter extends BaseEmitter<{ child: number }> {
+            public start(): void {
+                this.emit('base', '<base>');
+                this.emit('child', 1);
+            }
+        }
 
         const emitter = new ChildEmitter();
+        const received: unknown[] = [];
         emitter.on('base', detail => {
             expectTypeOf(detail).toEqualTypeOf<string>();
+            received.push(detail);
         });
         emitter.on('child', detail => {
             expectTypeOf(detail).toEqualTypeOf<number>();
+            received.push(detail);
+        });
+        emitter.start();
+        emitter.emitOwn();
+
+        expect(received).to.deep.equal(['<base>', 1, '<base>']);
+    });
+
+    suite('Node.js events helpers', () => {
+        // `events.once()` and `events.on()` call `.on`/`.once` when an object has an `on` method, and only fall
+        // back to `addEventListener` otherwise. They remove listeners with `removeListener`, which a
+        // `StaticEmitter` lacks, and the `removeEventListener` fallback can't find the wrapper `.on` registered:
+        // https://github.com/nodejs/node/blob/v22.12.0/lib/events.js#L1021-L1043
+        // `once()` also adds an `error` listener to anything with a `.once` method:
+        // https://github.com/nodejs/node/blob/v22.12.0/lib/events.js#L997-L1001
+        // These tests pin that behavior, which the README documents, so a change in Node.js is noticed.
+
+        test('`once()` resolves with the detail and event, and leaves an `error` listener', async () => {
+            const emitter = new CustomEmitter();
+
+            const result = once(emitter, 'foo');
+            emitter.emit('foo', 123);
+            const args: unknown[] = await result;
+            const [detail, event] = args;
+
+            expect(detail).to.equal(123);
+            expect(event).to.be.an.instanceOf(TypedCustomEvent);
+            expect(getEventListeners(emitter, 'foo')).to.have.length(0);
+            expect(getEventListeners(emitter, 'error')).to.have.length(1);
+        });
+
+        test('An aborted `on()` leaves its listener', async () => {
+            const emitter = new CustomEmitter();
+            const controller = new AbortController();
+
+            const iterator = on(emitter, 'foo', { signal: controller.signal });
+            controller.abort();
+
+            await expect(iterator.next()).to.be.rejected.and.eventually.have.property(
+                'name',
+                'AbortError'
+            );
+            expect(getEventListeners(emitter, 'foo')).to.have.length(1);
         });
     });
 

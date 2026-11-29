@@ -11,7 +11,7 @@ Statically typed event emitter.
 
 A plain `EventTarget` accepts any string as an event name and gives listeners a generic `Event`, so using an event's data means either checking it again or casting it.
 
-`static-emitter` lets you declare the events once, as a type that maps each event name to its detail (or to an `Event` subclass), and then checks event names, details, listeners and dispatched events against it. `StaticEmitter` is a thin subclass of `EventTarget`, so it has no dependencies, runs in Node.js, browsers, Deno and Bun, and works anywhere an `EventTarget` is accepted. It adds `on`, `once`, `next` and `emit` helpers that take and return plain detail values instead of `CustomEvent`s. Every subscription returns an unsubscribe function and accepts an `AbortSignal`.
+`static-emitter` lets you declare the events once, as a type that maps each event name to its detail (or to an `Event` subclass), and then checks event names, details, listeners and dispatched events against it. `StaticEmitter` is a thin subclass of `EventTarget`, so it has no dependencies, runs in Node.js, browsers, Deno and Bun, and works anywhere an `EventTarget` is accepted, except Node.js's `events.once()` and `events.on()` (see [Node.js events helpers](#nodejs-events-helpers)). It adds `on`, `once`, `next` and `emit` helpers that take and return plain detail values instead of `CustomEvent`s. Every subscription returns an unsubscribe function and accepts an `AbortSignal`.
 
 When you only want the typed `EventTarget` methods, without the helpers, use `StaticEventTarget`.
 
@@ -88,14 +88,29 @@ class BaseEmitter<Events extends EventMap = NoEvents> extends StaticEmitter<
     Events & { base: string }
 > {}
 
-class ChildEmitter extends BaseEmitter<{ child: number }> {}
+class ChildEmitter extends BaseEmitter<{ child: number }> {
+    public start(): void {
+        this.emit('base', 'started');
+        this.emit('child', 1);
+    }
+}
 ```
+
+Emit from a class whose events are all known, like `ChildEmitter`, or from outside it. Inside `BaseEmitter`, `this.emit('base', …)` and `this.dispatchEvent(…)` don't type-check: while `Events` is open, a subclass could declare `base` with another type, so TypeScript can't tell what `base` carries. A base method that has to emit can be `protected abstract` and implemented by each such subclass.
 
 ### Native semantics
 
 Both classes are real `EventTarget`s, so native behavior applies:
 - A listener that throws does not stop other listeners, and the error is not thrown by `emit()`/`dispatchEvent()`. It is reported instead (`uncaughtException` in Node.js, `window.onerror` in browsers).
 - `addEventListener` ignores a listener already registered for the same event. `on`/`once` wrap each listener, so every call registers it again.
+
+### Node.js events helpers
+
+Node.js's `events.once()` and `events.on()` call an object's `on` and `once` methods when it has them, so they treat a `StaticEmitter` as an `EventEmitter` rather than an `EventTarget`:
+- `events.once()` resolves with `[detail, event]` instead of `[event]`, and leaves an `error` listener behind.
+- An `events.on()` iterator that ends (by `break`, `return` or an aborted signal) leaves its listener behind.
+
+Use the emitter's own [`next()`](#nexttype-options) in place of `events.once()`, and [`on()`](#ontype-listener-options) with a signal in place of `events.on()`. A `StaticEventTarget` has no `on` method, so the Node.js helpers treat it as an `EventTarget`.
 
 ## API
 
@@ -134,6 +149,8 @@ Same as `.on()`, but the listener is removed after its first call.
 | `options.signal` | `AbortSignal`     | —       | Optional. Rejects with the signal's `reason` when aborted. |
 
 **Returns** `Promise<Detail>` — the detail of the next occurrence of the event.
+
+In Node.js, `AbortSignal.timeout()`'s timer doesn't keep the process alive, so awaiting `next(type, { signal: AbortSignal.timeout(ms) })` with nothing else pending exits early (code 13 at top level) instead of rejecting.
 
 #### `.emit(type, detail)`
 
