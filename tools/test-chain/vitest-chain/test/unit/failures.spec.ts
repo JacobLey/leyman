@@ -43,7 +43,7 @@ const fakeTestContext = (): vitest.TestContext =>
 
 describe('Failure cases', () => {
     describe('Hooks executed out of order', () => {
-        const message = 'Chained hook executed before the hook it is chained from';
+        const message = 'hook has not run';
 
         test('afterEach', async () => {
             const { registered, chain } = createFakeVitest();
@@ -104,7 +104,8 @@ describe('Failure cases', () => {
             const [first, second] = registered.beforeAll;
             await first!({});
             await expect(second!({})).rejects.toThrow('<ERROR>');
-            await registered.afterAll[0]!({});
+            // After the internal hooks that mark the end of each `beforeAll` hook's suite
+            await registered.afterAll.at(-1)!({});
 
             expect(teardownContext).toEqual({ abc: 123 });
         });

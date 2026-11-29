@@ -81,7 +81,7 @@ export default {
 };
 ```
 
-Hooks that execute out of order reject with `HookOrderError` instead of receiving an incomplete context.
+A hook or test chained from a hook whose context isn't available to it fails with `HookOrderError`, instead of waiting for that context or receiving another suite's. That is a hook that runs before the one it is chained from, or a handle used outside the suite that declares its hook (and suites nested in it), such as in a sibling suite. The message names the hook, and the error's `cause` shows where it is declared.
 
 ## API
 

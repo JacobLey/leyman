@@ -22,5 +22,6 @@ Callbacks that aren't chained receive Vitest's arguments. Chained ones receive t
 ## Requirements and errors
 
 - Vitest must run hooks in declaration order, so set `sequence.hooks: 'list'` in its config. A hook that runs before one it's chained to fails with `HookOrderError`.
+- A handle reaches only the suite that declares its hook, and suites nested in it. Used anywhere else, such as in a sibling suite, what's chained from it fails with `HookOrderError` rather than waiting for the context or receiving another suite's. The message names the hook, and the error's `cause` shows where it's declared.
 - Declaring a suite, hook or test while a hook or test is running throws.
 - If a hook fails, the `afterEach`/`afterAll` hooks chained to it still run, with the context produced before the failure.
