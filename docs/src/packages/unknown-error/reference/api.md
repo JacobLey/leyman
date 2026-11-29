@@ -22,7 +22,7 @@ Converts any caught value to an Error.
 
 The message of `toError(value)`.
 
-**Returns** `string`. A `message` that isn't a string is stringified, and one whose getter throws gives `'[unreadable message]'`.
+**Returns** `string`. A `message` that isn't a string is stringified, and one whose getter throws gives `'[unreadable message]'`, on an Error or an error-shaped object alike.
 
 ## `hasCode(value, code)`
 

@@ -92,19 +92,31 @@ export const toError = (value: unknown): Error => {
     return new NonError(value);
 };
 
+const UNREADABLE_MESSAGE = '[unreadable message]';
+
 /**
  * Reads the message of any caught value. Never throws.
  *
  * @param value - a caught value
- * @returns the message of `toError(value)`
+ * @returns the message of `toError(value)`, or `'[unreadable message]'` when reading `message`
+ * throws
  */
 export const getErrorMessage = (value: unknown): string => {
-    const error = toError(value);
+    // `toError` turns an error-shaped object whose `message` getter throws into a NonError describing
+    // the whole object, so check the value's own `message` first, for the same result as an Error's.
+    // `has` first, so a Proxy that throws from every trap is still described rather than unreadable.
+    if (isObject(value) && !isError(value) && hasProperty(value, 'message')) {
+        try {
+            Reflect.get(value, 'message');
+        } catch {
+            return UNREADABLE_MESSAGE;
+        }
+    }
     try {
-        const { message } = error;
+        const { message } = toError(value);
         return typeof message === 'string' ? message : safeStringify(message);
     } catch {
-        return '[unreadable message]';
+        return UNREADABLE_MESSAGE;
     }
 };
 

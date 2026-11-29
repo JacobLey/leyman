@@ -205,6 +205,20 @@ suite('to-error', () => {
             });
             expect(getErrorMessage(error)).to.equal('[unreadable message]');
         });
+
+        test('Survives a message getter that throws on an error-shaped object', () => {
+            const value = {
+                name: 'HttpError',
+                get message(): never {
+                    throw new Error('getter');
+                },
+            };
+            expect(getErrorMessage(value)).to.equal('[unreadable message]');
+        });
+
+        test('Describes a Proxy that throws from every trap', () => {
+            expect(getErrorMessage(hostileProxy())).to.equal('[unprintable value]');
+        });
     });
 
     suite('hasCode', () => {

@@ -108,7 +108,7 @@ When an object's JSON is empty (`toJSON` returns `undefined`) or throws, the mes
 
 The message of `toError(value)`.
 
-**Returns** `string`. A `message` that isn't a string is stringified, and one whose getter throws gives `'[unreadable message]'`.
+**Returns** `string`. A `message` that isn't a string is stringified, and one whose getter throws gives `'[unreadable message]'`, on an Error or an error-shaped object alike.
 
 ```ts
 getErrorMessage(new Error('boom')); // 'boom'
