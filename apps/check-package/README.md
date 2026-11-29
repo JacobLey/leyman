@@ -88,6 +88,8 @@ check-package [options]
 | `--floor-tsconfig` | —                                     | The config `tsconfig.json` must extend, with `{major}` for the floor: a package specifier, matched as written (`@leyman/configs/tsconfig.node-{major}.json`), or a path relative to the root starting with `./` or `../` (`./configs/tsconfig.node-{major}.json`). Not checked without it. |
 | `--tsc`            | the nearest `node_modules/.bin/tsc`   | Path of `tsc`.                                                                                                                                                                                                                                                                             |
 
+When every Node.js version `engines.node` allows can `require()` an ES module (`>=22.12.0`, or `^20.19.0`), CommonJS loads the package through `exports`, so no profile checks `node10`, or reports a `require` that resolves to ESM. The rest of `node16` CommonJS is still checked.
+
 ## API
 
 ### `checkPackage(options?)`

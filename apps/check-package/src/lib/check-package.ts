@@ -150,7 +150,13 @@ export const checkPackage = async (
             }),
             publishedFilesProblems({ cwd, files, notPublished, root }),
             lintProblems(tarballData),
-            isFilesOnly ? [] : typesResolutionProblems(tarballData, options.profile ?? 'strict'),
+            isFilesOnly
+                ? []
+                : typesResolutionProblems(
+                      tarballData,
+                      options.profile ?? 'strict',
+                      packageJson.engines?.node
+                  ),
             isFilesOnly
                 ? []
                 : declarationProblems({

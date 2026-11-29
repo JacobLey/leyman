@@ -47,6 +47,58 @@ suite('checkPackage', () => {
         expect(problems.some(problem => problem.includes('(node16-cjs)'))).to.equal(true);
     });
 
+    suite('On a floor that can require() ES modules', () => {
+        withWorkspace.test(
+            "Doesn't check node10, or require() resolving to ESM",
+            async ({ cwd, writeFiles }) => {
+                for (const node of ['>=22.12.0', '>=23', '>=24']) {
+                    await writeFiles(goodPackage({ engines: { node } }));
+
+                    expect(await checkPackage({ cwd, tsc })).to.deep.include({ problems: [] });
+                }
+            }
+        );
+
+        withWorkspace.test('Still checks the rest of CommonJS', async ({ cwd, writeFiles }) => {
+            await writeFiles({
+                ...goodPackage({
+                    engines: { node: '>=22.12.0' },
+                    exports: {
+                        '.': {
+                            require: {
+                                types: './dist/index.d.ts',
+                                default: './dist/index.cjs',
+                            },
+                            default: './dist/index.js',
+                        },
+                    },
+                }),
+                'pkg/dist/index.cjs': 'exports.answer = 42;\n',
+            });
+
+            const { problems } = await checkPackage({ cwd, tsc });
+
+            expect(problems).to.include(
+                'attw (node16-cjs): 👺 Import resolved to an ESM type declaration file, but a CommonJS JavaScript file. https://github.com/arethetypeswrong/arethetypeswrong.github.io/blob/main/docs/problems/FalseESM.md'
+            );
+        });
+
+        withWorkspace.test(
+            'Needs every version allowed to have it',
+            async ({ cwd, writeFiles }) => {
+                for (const node of ['>=22.11.0', '>=20.19.0', 'not a range']) {
+                    await writeFiles(goodPackage({ engines: { node } }));
+
+                    const { problems } = await checkPackage({ cwd, tsc });
+
+                    expect(problems.some(problem => problem.includes('(node16-cjs)'))).to.equal(
+                        true
+                    );
+                }
+            }
+        );
+    });
+
     withWorkspace.test(
         'Reports a problem in a file, outside any entry point',
         async ({ cwd, writeFiles }) => {
