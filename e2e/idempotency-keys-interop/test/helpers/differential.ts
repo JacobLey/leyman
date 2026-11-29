@@ -734,6 +734,9 @@ export const differences = {
     target: async (go: GoDifferential, raw: Uint8Array): Promise<Differences> => {
         const expected = model.target(raw);
         if (expected === null) {
+            // The spec defines no target, and fetch can't build a Request, while Go's RequestTarget never fails (it
+            // gives "/" for "]"): telling these apart would take the URL Standard's host parser, IDNA included, which
+            // Go's standard library lacks, so the Go implementation documents the difference instead
             return {};
         }
         const ts = await tsImplementation.handle(keyedRequest(raw));

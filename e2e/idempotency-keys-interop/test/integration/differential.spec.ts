@@ -43,11 +43,13 @@ const regressions = {
     requests: [
         { method: 'GET', target: '/notes', body: '{}', named: [] },
         { method: 'head', target: '/notes', body: 'x', named: [] },
+        // eslint-disable-next-line sonarjs/no-clear-text-protocols -- An absolute-form target, never fetched
         { method: 'PUT', target: 'http://user@host:8080/notes', body: '{}', named: ['host'] },
         { method: 'POST', target: 'HTTP://[::1]?q', body: '', named: ['Host'] },
     ].map(
         ({ method, target, body, named }): HandleCase => ({
             method,
+            named,
             target: encoder.encode(target),
             headers: [
                 ['Host', encoder.encode('interop')],
@@ -56,7 +58,6 @@ const regressions = {
             body: encoder.encode(body),
             scope: 'scope',
             operation: undefined,
-            named,
         })
     ),
 };
