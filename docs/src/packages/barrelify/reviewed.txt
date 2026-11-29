@@ -5,5 +5,5 @@
 1ef6aa0e634f98f899243970d11db64d75b84fd663a0c75445c145ab09df1146  apps/barrelify/README.md
 7f83320b504d6ae427402fb54bceb97daef4031a6ef54997d141caf687700220  apps/barrelify/dist/barrelify-api.d.ts
 98f999675617caf4bd18cf04499de4bd768bfa5759b8ad5bd3464db767c17099  apps/barrelify/dist/index.d.ts
-bb41b3764402397f7b39057585fdeebd09132314e833c3ffdd78b4d542d9b236  apps/barrelify/src/cli.ts
+6488cd16e8277234e386536f2376eb7a3981b09fc2e1ad8a676e83ecd106747c  apps/barrelify/src/cli.ts
 8d17041ec6439cc9090597cbf95bef1f22dd1965315fc165d6ec2a3db08c4c18  tools/parse-cwd/dist/parse-cwd.d.ts

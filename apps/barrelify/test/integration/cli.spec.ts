@@ -81,16 +81,19 @@ suite('cli', () => {
                     expect(await ctx.read('index.ts')).to.equal(barrel("export * from './a.js';"));
                 });
 
-                withTmpDir.test('--ci does not write', async ctx => {
+                withTmpDir.test('--ci does not write, and fails without a stack', async ctx => {
                     await ctx.writeFiles({ 'a.ts': '', 'index.ts': HEADER });
 
                     const thrown: unknown = await expect(
                         execAsync(`./bin.mjs --ci --cwd ${ctx.tmpDir.path}`)
                     ).to.be.rejectedWith(Error);
+                    expect(thrown).to.have.property('code', 1);
                     expect(thrown).to.have.property('stdout', `${ctx.resolve('index.ts')}\n`);
                     expect(thrown)
-                        .to.have.property('message')
-                        .that.includes('Barrel files are out of date');
+                        .to.have.property('stderr')
+                        .that.equals(
+                            'Barrel files are out of date. Run barrel without --ci to update them\n'
+                        );
                     expect(await ctx.read('index.ts')).to.equal(HEADER);
                 });
             });

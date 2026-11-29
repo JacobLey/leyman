@@ -1,6 +1,6 @@
 import { isCI } from 'ci-info';
 import yargs from 'yargs';
-import { EntryScript } from 'entry-script';
+import { EntryScript, ExpectedError } from 'entry-script';
 import { parseCwd } from 'parse-cwd';
 import { barrelFiles } from './lib/barrel.js';
 
@@ -78,7 +78,7 @@ export default class Cli extends EntryScript {
                     }
 
                     if (options.ci && changed.length > 0) {
-                        throw new Error(
+                        throw new ExpectedError(
                             'Barrel files are out of date. Run barrel without --ci to update them'
                         );
                     }
