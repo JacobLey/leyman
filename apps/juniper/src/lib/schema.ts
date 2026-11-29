@@ -543,7 +543,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
 
     /**
      * Append custom metadata to schema.
-     * Any JSON Schema reserved words are forbidden.
+     * JSON Schema keywords are forbidden (except `$comment`), as they would change what the schema accepts.
      *
      * Besides ensuring no overlap with reserved words, no content
      * validation or type inference occurs. All values are returned unaltered, regardless
@@ -566,25 +566,19 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
         ...meta: (K & ReservedWords extends never
             ? unknown[]
             : [
-                  `Error: "${K & ReservedWords}" is a JSON Schema keyword. Set it with its own method.`,
+                  `Error: "${K & ReservedWords}" is a JSON Schema keyword. Set it with its own method, or use another key.`,
               ]) &
             ([K, V] | [Record<K, V>])
     ): this {
         const metadata = { ...this.#metadata };
-        if (meta.length === 1) {
-            const keys = Object.keys(meta[0]);
-            for (const key of keys) {
-                if (reservedWords.has(key)) {
-                    throw new Error(`Illegal use of reserved word: ${key}`);
-                }
-            }
-            Object.assign(metadata, meta[0]);
-        } else {
-            const key = meta[0];
+        const entries = meta.length === 1 ? Object.entries(meta[0]) : [meta];
+        for (const [key, value] of entries) {
             if (reservedWords.has(key)) {
-                throw new Error(`Illegal use of reserved word: ${key}`);
+                throw new Error(
+                    `Illegal use of reserved word: "${key}" is a JSON Schema keyword, which metadata must not set. Set it with its own method, or use another key (e.g. "x-${key}").`
+                );
             }
-            metadata[key] = meta[1];
+            metadata[key] = value;
         }
         return this.clone({
             [metadataSym]: metadata,

@@ -221,17 +221,45 @@ export type ToBaseType<T> = T extends never
               ? Record<string, unknown>
               : T;
 
+/**
+ * Keywords `.metadata()` rejects: every keyword that changes what a schema accepts, resolves references, or is set by
+ * Juniper itself. A keyword used as metadata would otherwise reach the output and change validation.
+ * Only `$comment`, an annotation for schema authors with no effect on validation, may be set as metadata.
+ *
+ * The keywords are those of JSON Schema 2020-12's vocabularies:
+ * [core](https://json-schema.org/draft/2020-12/json-schema-core#section-8),
+ * [applicator](https://json-schema.org/draft/2020-12/json-schema-core#section-10),
+ * [unevaluated](https://json-schema.org/draft/2020-12/json-schema-core#section-11), and
+ * [validation, format, content and meta-data](https://json-schema.org/draft/2020-12/json-schema-validation#section-6).
+ */
 const reservedWordsArr = [
-    // Generic
-    '$schema',
+    // Core
+    '$anchor',
+    '$defs',
+    '$dynamicAnchor',
+    '$dynamicRef',
     '$id',
-    'default',
-    'description',
+    '$ref',
+    '$schema',
+    '$vocabulary',
+    // Earlier drafts, which `draft-07` output and validators of those drafts read
+    '$recursiveAnchor',
+    '$recursiveRef',
+    'additionalItems',
+    'definitions',
+    'dependencies',
+    // OpenAPI 3.0
+    'discriminator',
     'example',
-    'examples',
     'nullable',
+    // Meta-data
+    'default',
+    'deprecated',
+    'description',
+    'examples',
+    'readOnly',
     'title',
-    'type',
+    'writeOnly',
     // Composition
     'allOf',
     'anyOf',
@@ -240,23 +268,30 @@ const reservedWordsArr = [
     'not',
     'oneOf',
     'then',
-    // Enum
-    'enum',
+    // Any type
     'const',
+    'enum',
+    'type',
     // Object
-    'maxProperties',
-    'minProperties',
-    'properties',
-    'patternProperties',
-    'required',
+    'additionalProperties',
     'dependentRequired',
     'dependentSchemas',
+    'maxProperties',
+    'minProperties',
+    'patternProperties',
+    'properties',
+    'propertyNames',
+    'required',
     'unevaluatedProperties',
     // Array
+    'contains',
     'items',
+    'maxContains',
     'maxItems',
+    'minContains',
     'minItems',
     'prefixItems',
+    'unevaluatedItems',
     'uniqueItems',
     // Number
     'exclusiveMaximum',
@@ -267,6 +302,7 @@ const reservedWordsArr = [
     // String
     'contentEncoding',
     'contentMediaType',
+    'contentSchema',
     'format',
     'maxLength',
     'minLength',

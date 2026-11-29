@@ -1678,14 +1678,49 @@ suite('schema', () => {
                     'if',
                     {}
                 );
-            }).to.throw('Illegal use of reserved word: if');
+            }).to.throw('Illegal use of reserved word: "if" is a JSON Schema keyword');
 
             expect(() => {
                 schema.metadata(
                     // @ts-expect-error
                     { properties: 123 }
                 );
-            }).to.throw('Illegal use of reserved word: properties');
+            }).to.throw('Illegal use of reserved word: "properties" is a JSON Schema keyword');
+        });
+
+        test('Every keyword that changes validation is reserved', () => {
+            const schema = arraySchema();
+
+            expect(() => {
+                schema.metadata(
+                    // @ts-expect-error
+                    'contains',
+                    { const: 1 }
+                );
+            }).to.throw('Illegal use of reserved word: "contains" is a JSON Schema keyword');
+
+            for (const keyword of [
+                '$ref',
+                '$dynamicRef',
+                'additionalProperties',
+                'propertyNames',
+                'unevaluatedItems',
+                'minContains',
+                'discriminator',
+                'dependencies',
+            ]) {
+                expect(() =>
+                    // @ts-expect-error -- A computed key is typed `string`, which includes every keyword
+                    schema.metadata({ [keyword]: false })
+                ).to.throw(`Illegal use of reserved word: "${keyword}"`);
+            }
+        });
+
+        test('$comment is allowed', () => {
+            expect(numberSchema().metadata('$comment', 'For authors').toJSON()).to.deep.equal({
+                type: 'number',
+                $comment: 'For authors',
+            });
         });
     });
 });

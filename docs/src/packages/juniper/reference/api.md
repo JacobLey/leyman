@@ -234,3 +234,5 @@ Attaches custom data to a JSON Schema. Useful for extensions like [`x-` prefixes
 Alternatively, pass a single object `{ key1: val1, key2: val2 }` to set multiple metadata entries at once.
 
 `numberSchema().metadata('maximum', 5)` is forbidden — `maximum` is an existing keyword.
+
+Every JSON Schema 2020-12 keyword is reserved, as are `definitions`, `dependencies`, `additionalItems`, `$recursiveRef` and `$recursiveAnchor` from earlier drafts and OpenAPI's `nullable`, `example` and `discriminator`: as metadata, they would change what the schema accepts, or clash with what Juniper sets. A reserved key fails to compile and throws. `$comment`, which never affects validation, is allowed.
