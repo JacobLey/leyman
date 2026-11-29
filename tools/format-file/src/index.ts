@@ -1,6 +1,6 @@
 import { formatFileContainer, Formatter } from '#lib';
 
-export { FormatFileError } from '#lib';
+export { FormatFileError, FormatterNotInstalledError } from '#lib';
 
 export type {
     FileFormatter,

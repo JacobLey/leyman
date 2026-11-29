@@ -1,4 +1,4 @@
-import type { FormatFileError } from '#lib';
+import type { FormatFileError, FormatterNotInstalledError } from '#lib';
 
 export type Formatters = 'biome' | 'inherit' | 'prettier';
 export interface FileFormatterOptions {
@@ -10,13 +10,16 @@ export interface FileFormatterOptions {
     /**
      * Formatter to use.
      * Defaults to `inherit`, the most preferred installed formatter: one with a config file, then Biome before Prettier.
+     * When none is installed, `inherit` leaves the content unchanged, while a formatter named here that isn't installed
+     * rejects with a {@link FormatterNotInstalledError}.
      */
     formatter?: Formatters | null | undefined;
     /**
      * Unsafe: try the next formatter whenever one fails, and resolve even if they all fail.
      *
      * A formatter can write some files before it fails on another, and the next formatter then reformats them all in
-     * its own style. Biome also fails on files it ignores or doesn't support, so they reach Prettier.
+     * its own style. Biome also fails on files it ignores or doesn't support, so they reach Prettier. A `formatter`
+     * that isn't installed leaves the content unchanged rather than rejecting.
      */
     unsafeFallback?: boolean | undefined;
 }
@@ -25,10 +28,11 @@ export interface FileFormatterOptions {
  * Format files in place, relative paths resolve from `cwd` (default `process.cwd()`).
  *
  * Only the most preferred formatter runs. Files it ignores or doesn't support, missing files, and every file when no
- * formatter is installed are left unchanged without an error. If it fails, such as on a syntax error or an invalid
+ * formatter is installed (and none was named) are left unchanged without an error. If it fails, such as on a syntax error or an invalid
  * config, it rejects with a {@link FormatFileError}, and the files it formatted before failing stay formatted.
  *
  * @rejects {FormatFileError} if the formatter fails
+ * @rejects {FormatterNotInstalledError} if the `formatter` named isn't installed
  */
 export type FilesFormatter = (
     files: readonly string[],
@@ -38,6 +42,7 @@ export type FilesFormatter = (
  * Format a file in place, like {@link FilesFormatter}.
  *
  * @rejects {FormatFileError} if the formatter fails
+ * @rejects {FormatterNotInstalledError} if the `formatter` named isn't installed
  */
 export type FileFormatter = (file: string, options?: FileFormatterOptions) => Promise<void>;
 
@@ -53,9 +58,10 @@ export interface TextFormatterOptions extends FileFormatterOptions {
  * applies. Only by its extension: settings matched by path, such as Biome's `overrides` and `files.includes`, don't
  * apply, so the result depends only on the text, the extension and the configuration. Biome applies its ignore settings
  * to text only when a file exists at the path, so formatting text as its real destination would change the result once
- * the file is written. Returns the text unchanged if no formatter is installed.
+ * the file is written. Returns the text unchanged if no formatter is installed and none was named.
  *
  * @rejects {FormatFileError} if the formatter fails, such as on a syntax error or an invalid config
+ * @rejects {FormatterNotInstalledError} if the `formatter` named isn't installed
  */
 export type TextFormatter = (text: string, options?: TextFormatterOptions) => Promise<string>;
 

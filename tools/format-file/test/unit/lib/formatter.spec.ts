@@ -1,7 +1,7 @@
 import type { Suite } from 'mocha';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
-import { FormatFileError } from '#lib';
+import { FormatFileError, FormatterNotInstalledError } from '#lib';
 import {
     createFormatters,
     createTmpCwd,
@@ -182,6 +182,41 @@ suite('Formatter', function (this: Suite) {
             });
 
             expect(await ctx.read('file.js')).to.equal(formatted.prettier);
+        });
+
+        suite('Specified formatter that is not installed', () => {
+            withTmpCwd.test('Rejects naming the package to install', async ctx => {
+                await ctx.write('file.js', unformatted.js);
+
+                const thrown: unknown = await expect(
+                    createFormatters({ prettier: false }).formatter.formatFiles(
+                        [ctx.resolve('file.js')],
+                        { formatter: 'prettier' }
+                    )
+                ).to.be.rejectedWith(FormatterNotInstalledError, 'prettier is not installed');
+
+                expect(thrown).to.have.property('formatter', 'prettier');
+                expect(await ctx.read('file.js')).to.equal(unformatted.js);
+            });
+
+            withTmpCwd.test('Rejects without files', async () => {
+                await expect(
+                    createFormatters({ biome: false }).formatter.formatFiles([], {
+                        formatter: 'biome',
+                    })
+                ).to.be.rejectedWith(FormatterNotInstalledError, '@biomejs/biome is not installed');
+            });
+
+            withTmpCwd.test('Leaves files unchanged with unsafeFallback', async ctx => {
+                await ctx.write('file.js', unformatted.js);
+
+                await createFormatters({ prettier: false }).formatter.formatFiles(
+                    [ctx.resolve('file.js')],
+                    { formatter: 'prettier', unsafeFallback: true }
+                );
+
+                expect(await ctx.read('file.js')).to.equal(unformatted.js);
+            });
         });
 
         withTmpCwd.test('Leaves a missing file alone when Biome fails on one', async ctx => {
@@ -415,6 +450,16 @@ suite('Formatter', function (this: Suite) {
             ).to.be.rejectedWith(FormatFileError);
 
             expect(thrown).to.have.property('formatter', 'biome');
+        });
+
+        withTmpCwd.test('Rejects when the specified formatter is not installed', async () => {
+            const thrown: unknown = await expect(
+                createFormatters({ prettier: false }).formatter.formatText(unformatted.js, {
+                    formatter: 'prettier',
+                })
+            ).to.be.rejectedWith(FormatterNotInstalledError);
+
+            expect(thrown).to.have.property('packageName', 'prettier');
         });
 
         withTmpCwd.test('Returns the text when no formatter is installed', async () => {

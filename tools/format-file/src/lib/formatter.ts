@@ -10,7 +10,7 @@ import type {
 import type { Biome } from './biome.js';
 import type { Prettier } from './prettier.js';
 import Path from 'node:path';
-import { FormatFileError } from './errors.js';
+import { FormatFileError, FormatterNotInstalledError } from './errors.js';
 
 interface NamedFormatter {
     name: 'biome' | 'prettier';
@@ -169,10 +169,11 @@ export class Formatter {
      * @param cwd - absolute working directory, whose configs count
      * @param options - which formatter to use, if not every usable one
      * @returns formatters, most preferred first
+     * @rejects {FormatterNotInstalledError} if the requested formatter is not installed, unless `unsafeFallback`
      */
     async #getFormatters(
         cwd: string,
-        { formatter = 'inherit' }: FileFormatterOptions
+        { formatter = 'inherit', unsafeFallback = false }: FileFormatterOptions
     ): Promise<readonly NamedFormatter[]> {
         let usability = this.#usability.get(cwd);
         if (!usability) {
@@ -200,9 +201,14 @@ export class Formatter {
                 formatText: this.#prettier.formatPrettierText,
             },
         ];
-        return formatters
-            .filter(({ name }) => requested === 'inherit' || requested === name)
-            .filter(({ usable }) => usable > 0)
-            .toSorted((a, b) => b.usable - a.usable);
+        const candidates = formatters.filter(
+            ({ name }) => requested === 'inherit' || requested === name
+        );
+        const usable = candidates.filter(({ usable: canUse }) => canUse > 0);
+        // `unsafeFallback` resolves whatever fails, so it leaves the content unformatted instead
+        if (!unsafeFallback && requested !== 'inherit' && usable.length === 0) {
+            throw new FormatterNotInstalledError(requested);
+        }
+        return usable.toSorted((a, b) => b.usable - a.usable);
     }
 }
