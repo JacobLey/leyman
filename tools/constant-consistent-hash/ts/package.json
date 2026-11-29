@@ -35,6 +35,9 @@
     "dist",
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo",
+    "!dist/file-content.*",
+    "out",
+    "!out/.generated.json",
     "SPEC.md",
     "WHY-CONSTANT-CONSISTENT-HASH.md"
   ],
@@ -55,6 +58,7 @@
     "c8": "catalog:",
     "eslint": "catalog:",
     "expect-type": "catalog:",
+    "load-populate-files": "workspace:^",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
     "typescript": "catalog:"

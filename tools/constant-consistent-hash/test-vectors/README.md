@@ -22,7 +22,7 @@ The module is not published, so require it with a `replace` pointing at this dir
 let vectors: serde_json::Value = serde_json::from_str(testvectors::JSON)?;
 ```
 
-Depend on it by path (see the [Rust implementation](../rust/Cargo.toml)). Implementations in other languages can read [`data/test-vectors.json`](./data/test-vectors.json) directly.
+Depend on it by path (see the [Rust implementation](../rust/Cargo.toml)). Implementations in other languages can read [`data/test-vectors.json`](./data/test-vectors.json) directly. The published `constant-consistent-hash` package ships a copy as `out/test-vectors.json`, written by its build, so a port can be checked from the package alone.
 
 ## Format
 

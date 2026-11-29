@@ -14,6 +14,9 @@
       "path": "../../test-chain/mocha-chain"
     },
     {
+      "path": "../../../apps/populate-files/load-populate-files"
+    },
+    {
       "path": "../../../leyman/expect"
     },
     {

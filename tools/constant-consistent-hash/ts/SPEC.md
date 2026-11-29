@@ -119,7 +119,7 @@ In the first f64 step, the left side is rounded twice, after each multiplication
 
 ## Test vectors
 
-[`test-vectors.json`](https://github.com/JacobLey/leyman/blob/main/tools/constant-consistent-hash/test-vectors/data/test-vectors.json) lists `hashKey` and `consistentHash(key, range, { seed })` for keys covering every UTF-8 encoded length, seeds, and ranges up to 2^48. `hash` is `[a, b]`, and `buckets[i]` is the bucket for `ranges[i]`.
+[`out/test-vectors.json`](./out/test-vectors.json), which ships in the npm package with this file, lists `hashKey` and `consistentHash(key, range, { seed })` for keys covering every UTF-8 encoded length, seeds, and ranges up to 2^48. `hash` is `[a, b]`, and `buckets[i]` is the bucket for `ranges[i]`.
 
 This package, the [Go implementation](https://github.com/JacobLey/leyman/tree/main/tools/constant-consistent-hash/go) and the [Rust implementation](https://github.com/JacobLey/leyman/tree/main/tools/constant-consistent-hash/rust) are all tested against them.
 
