@@ -103,7 +103,7 @@ export const parseJsonc = (text: string): unknown =>
     JSON.parse(
         text
             .replaceAll(commentOrString, match => (match.startsWith('"') ? match : ''))
-            .replaceAll(/,(?<space>\s*)(?<close>[\]\}])/gv, '$<space>$<close>')
+            .replaceAll(/,(?=\s*[\]\}])/gv, '')
     );
 
 const isMissing = (error: unknown): boolean => (error as { code?: unknown }).code === 'ENOENT';
