@@ -166,6 +166,20 @@ suite('Integration test', () => {
             expect(data).to.not.deep.equal(content);
         });
 
+        withTmpFiles.test('Says where a changed file first differs during check', async ctx => {
+            await writeFile(ctx.tmpTxtFile.path, 'same\nold\n');
+
+            await expect(
+                populateFile(
+                    { filePath: ctx.tmpTxtFile.path, content: 'same\nnew\n' },
+                    { check: true }
+                )
+            ).to.be.rejectedWith(
+                PopulateFilesCheckError,
+                `File ${ctx.tmpTxtFile.path} not up to date. Reason: content-changed (line 2: expected "new", found "old")`
+            );
+        });
+
         withTmpFiles.test('Errors when file is created during check', async ctx => {
             const content = 'File will not exist';
             const txtPath = Path.join(ctx.tmpDir.path, 'new-txt-file.txt');
@@ -368,14 +382,18 @@ suite('Integration test', () => {
                 .to.have.property('message')
                 .that.includes(
                     [
-                        `File ${ctx.tmpJsonFile.path} not up to date. Reason: content-changed`,
+                        `File ${ctx.tmpJsonFile.path} not up to date. Reason: content-changed (line 1: expected "{", found "")`,
                         `File ${txtPath} not up to date. Reason: file-not-exist`,
                     ].join(', ')
                 );
             expect(thrown)
                 .to.have.property('files')
                 .that.deep.equals([
-                    { filePath: ctx.tmpJsonFile.path, reason: 'content-changed' },
+                    {
+                        filePath: ctx.tmpJsonFile.path,
+                        reason: 'content-changed',
+                        difference: 'line 1: expected "{", found ""',
+                    },
                     { filePath: txtPath, reason: 'file-not-exist' },
                 ]);
 

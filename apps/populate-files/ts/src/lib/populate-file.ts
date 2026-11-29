@@ -3,6 +3,7 @@ import type { NormalizedParams, PopulationResponse } from './lib/types.js';
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { areUint8ArraysEqual, stringToUint8Array, uint8ArrayToString } from 'uint8array-extras';
+import { describeDifference } from './difference.js';
 import { PopulateFilesCheckError } from './lib/errors.js';
 import { safeLoadFile } from './loader.js';
 import { assertOwnedByManifest } from './manifest.js';
@@ -18,6 +19,10 @@ import { signContent } from './sign-content.js';
 export interface PopulationPlan {
     readonly response: PopulationResponse;
     readonly content: Uint8Array | null;
+    /**
+     * Where an existing file first differs from `content`, for a `check` failure to say how it changed.
+     */
+    readonly difference?: string;
 }
 
 /**
@@ -60,7 +65,11 @@ export const planFile = async (
         assertOwnedByManifest({ filePath, existing: rawFile, entry: manifest.entry });
     }
 
-    return { response: { filePath, reason: 'content-changed', updated: true }, content };
+    return {
+        response: { filePath, reason: 'content-changed', updated: true },
+        difference: describeDifference(rawFile, content),
+        content,
+    };
 };
 
 /**
@@ -79,10 +88,15 @@ export const applyPlans = async (
     { check, dryRun, firstOnly }: { check: boolean; dryRun: boolean; firstOnly: boolean }
 ): Promise<void> => {
     if (check) {
-        const outdated = plans
-            .map(({ response }) => response)
-            .filter(response => response.updated)
-            .map(({ filePath, reason }) => ({ filePath, reason }));
+        const outdated = plans.flatMap(({ response, difference }) =>
+            response.updated
+                ? {
+                      filePath: response.filePath,
+                      reason: response.reason,
+                      ...(difference !== undefined && { difference }),
+                  }
+                : []
+        );
         if (outdated.length > 0) {
             throw new PopulateFilesCheckError(firstOnly ? outdated.slice(0, 1) : outdated);
         }

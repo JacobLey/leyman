@@ -89,7 +89,7 @@ Writes the provided content to the file at `params.filePath`.
 
 **Returns** `Promise<PopulationResponse>`: `{ filePath, updated: false }` if the file already had this content, else `{ filePath, updated: true, reason }` with `reason` `'file-not-exist'` or `'content-changed'`. `filePath` is absolute. With `dryRun`, what would have been written.
 
-**Throws** (rejects) a `PopulateFilesCheckError` with `check` when the file would be created or changed: `File <path> not up to date. Reason: <reason>`. A `PopulateFilesOwnershipError` for signed or manifest-tracked files (see [Errors](#errors)).
+**Throws** (rejects) a `PopulateFilesCheckError` with `check` when the file would be created or changed: `File <path> not up to date. Reason: <reason>`, followed for a changed file by its first differing line, as it would be written and as it is (`(line 3: expected "  \"b\": 2,", found "  \"b\": 3,")`). A `PopulateFilesOwnershipError` for signed or manifest-tracked files (see [Errors](#errors)).
 
 #### `params`
 
@@ -138,7 +138,7 @@ Every file is decided before any is written or removed, so a failure leaves the 
 
 Both errors are exported (`import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files'`) and extend the abstract `PopulateFilesError`.
 
-`PopulateFilesCheckError` is thrown with `check` when files are out of date. Its `files` property lists each one, with its `filePath` and a `reason`: `'file-not-exist'`, `'content-changed'` or `'stale-file'`.
+`PopulateFilesCheckError` is thrown with `check` when files are out of date. Its `files` property lists each one, with its `filePath` and a `reason`: `'file-not-exist'`, `'content-changed'` or `'stale-file'`. A changed file also has a `difference`: the number of the first line that differs, and that line as it would be written and as it is, each quoted as JSON (so whitespace shows) and cut to 60 characters.
 
 `PopulateFilesOwnershipError` is thrown when an existing `signed` file, or with a `manifest` an unsigned one, can't be overwritten (or, with `clean`, removed) without `force`. Its `filePath` property is the file, and `reason` is one of:
 

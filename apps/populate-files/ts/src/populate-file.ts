@@ -32,8 +32,8 @@ import { applyPlans, planFile } from './lib/populate-file.js';
  * Resolves to whether the file was (or, with `dryRun`, would be) written, with an absolute `filePath`. With a
  * manifest, the file and manifest are both decided before either is written.
  *
- * @rejects {PopulateFilesCheckError} `File <path> not up to date. Reason: <reason>` with `check`, when the file would be
- *   created or changed
+ * @rejects {PopulateFilesCheckError} `File <path> not up to date. Reason: <reason>` (and the first differing line, for
+ *   `content-changed`) with `check`, when the file would be created or changed
  * @rejects {PopulateFilesOwnershipError} if a signed or manifest-tracked file can't be overwritten without losing edits (unless `force`)
  * @rejects {TypeError} if `signed` content isn't a string
  */
@@ -49,8 +49,7 @@ export type PopulateFile = (
  * Every file is decided before any is written or removed, so a refusal (or, with `check`, the one `Error` listing
  * everything out of date) leaves the files as they were.
  *
- * @rejects {PopulateFilesCheckError} `File <path> not up to date. Reason: <reason>` with `check`, joined with `, ` per
- *   file
+ * @rejects {PopulateFilesCheckError} as for {@link PopulateFile}, joined with `, ` per file
  * @rejects {PopulateFilesOwnershipError} as for {@link PopulateFile}
  * @rejects {TypeError} if two files resolve to the same path, `signed` content isn't a string, or `clean` has no
  *   `manifest` (unless `unsafeCleanUnlisted`)

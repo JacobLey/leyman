@@ -53,7 +53,7 @@ Commit the generated files, like any other source file.
 Run the same script in CI. There it checks instead of writing, computing every file and failing if any would be created or changed:
 
 ```
-PopulateFilesCheckError: File /repo/generated/config.json not up to date. Reason: content-changed
+PopulateFilesCheckError: File /repo/generated/config.json not up to date. Reason: content-changed (line 3: expected "  \"port\": 8080", found "  \"port\": 3000")
 ```
 
 `check` is on by default when populate-files detects CI (with [ci-info](https://www.npmjs.com/package/ci-info)). Pass `check: true` or `check: false` to choose yourself.

@@ -3,10 +3,17 @@ import type { OwnershipReason, PopulationResponseUpdateReason } from './types.js
 interface OutdatedFile {
     readonly filePath: string;
     readonly reason: PopulationResponseUpdateReason;
+    /**
+     * With `content-changed`, where the file first differs from what would be written: the line, and that line in
+     * both (`line 3: expected "  \"b\": 2,", found "  \"b\": 3,"`).
+     */
+    readonly difference?: string;
 }
 
-const formatErrorMessage = ({ filePath, reason }: OutdatedFile): string =>
-    `File ${filePath} not up to date. Reason: ${reason}`;
+const formatErrorMessage = ({ filePath, reason, difference }: OutdatedFile): string => {
+    const suffix = difference === undefined ? '' : ` (${difference})`;
+    return `File ${filePath} not up to date. Reason: ${reason}${suffix}`;
+};
 
 const ownershipMessages = {
     edited: 'was edited since it was generated',

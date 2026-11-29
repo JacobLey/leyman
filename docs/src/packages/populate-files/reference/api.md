@@ -26,7 +26,7 @@ const result = await populateFile({ filePath: './out/config.json', content: { po
 | `true`    | `'content-changed'` | The file was overwritten.                               |
 | `true`    | `'stale-file'`      | The file was removed by `clean` (`populateFiles` only). |
 
-With `check`, any of the `updated` results throws a `PopulateFilesCheckError` instead: `File <path> not up to date. Reason: <reason>`. Its `files` lists each file and reason.
+With `check`, any of the `updated` results throws a `PopulateFilesCheckError` instead: `File <path> not up to date. Reason: <reason>`, and for `content-changed` the first line that differs, as it would be written and as it is (`(line 3: expected "  \"b\": 2,", found "  \"b\": 3,")`). Its `files` lists each file and reason, with that `difference` for a changed file.
 
 ### `params`
 
