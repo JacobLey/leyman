@@ -76,6 +76,7 @@ Some shapes are deliberately limited:
 - Objects get a few undeclared properties unless `additionalProperties` says otherwise, since a real payload can have them.
 - Recursion stops a few levels deep, as each level multiplies the size of a value.
 - Numbers mix doubles with integers, since doubles alone are nearly all huge or tiny.
+- Strings are mostly printable ASCII, mixed with control characters and any other Unicode character, since Unicode alone almost never gives the punctuation that parsing and escaping trip on.
 - A schema with a great many conditionals only reaches its first 64 combinations.
 
 A value is rejected up to 1000 times in a row before generation gives up, which only happens for a schema random values rarely satisfy, such as a backreference in a `pattern`. Use a simpler schema, or a hand-written arbitrary with `.chain()`, for that part.

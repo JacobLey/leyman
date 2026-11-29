@@ -49,6 +49,35 @@ const surrogateCount = 0x800;
 const maxCodePoint = 0x10ffff;
 
 /**
+ * The scalar value (any code point but a surrogate) at an index, counting past the surrogates.
+ *
+ * @param index - 0 to the number of scalar values, less one
+ * @returns the scalar value
+ */
+const scalarAt = (index: number): string =>
+    String.fromCodePoint(index < surrogateStart ? index : index + surrogateCount);
+
+/**
+ * The index {@link scalarAt} takes to a scalar value.
+ *
+ * @param value - a single scalar value
+ * @returns its index
+ * @throws {Error} for anything else
+ */
+const scalarIndexOf = (value: unknown): number => {
+    if (typeof value === 'string' && value.length > 0 && codePoints(value) === 1) {
+        const codePoint = value.codePointAt(0)!;
+        if (codePoint < surrogateStart) {
+            return codePoint;
+        }
+        if (codePoint >= surrogateStart + surrogateCount) {
+            return codePoint - surrogateCount;
+        }
+    }
+    throw new Error('Not a single Unicode scalar value');
+};
+
+/**
  * One Unicode scalar value (any code point but a surrogate), which is what lengths count. It generates and shrinks
  * exactly as fast-check's `binary` unit does: the index is the code point, shifted past the surrogates. Before 4.10.3
  * ([#7566](https://github.com/dubzzz/fast-check/pull/7566)), that unit's unmapper fills a `Map` with all 1.1 million
@@ -57,18 +86,52 @@ const maxCodePoint = 0x10ffff;
  * and the peer range starts at 4.0.0. Unmapping arithmetically costs nothing on any version.
  */
 export const scalarValue: fc.Arbitrary<string> = fc.nat({ max: maxCodePoint - surrogateCount }).map(
-    index => String.fromCodePoint(index < surrogateStart ? index : index + surrogateCount),
-    value => {
-        if (typeof value === 'string' && value.length > 0 && codePoints(value) === 1) {
-            const codePoint = value.codePointAt(0)!;
-            if (codePoint < surrogateStart) {
-                return codePoint;
-            }
-            if (codePoint >= surrogateStart + surrogateCount) {
-                return codePoint - surrogateCount;
-            }
+    index => scalarAt(index),
+    value => scalarIndexOf(value)
+);
+
+const scalarCount = maxCodePoint + 1 - surrogateCount;
+const printableStart = 0x20;
+const printableEnd = 0x7f;
+const printableCount = printableEnd - printableStart;
+const controlCount = printableStart;
+// How often `stringUnit` draws each kind of character
+const printableWeight = 6;
+const controlWeight = 1;
+const scalarWeight = 3;
+const indexesPerWeight = scalarCount / scalarWeight;
+const printableSpan = indexesPerWeight * printableWeight;
+const asciiSpan = printableSpan + indexesPerWeight * controlWeight;
+
+/**
+ * One character of a string with no other constraint. Six in ten are printable ASCII, which holds the punctuation
+ * and space that parsing, escaping and CSV or URL encoding trip on, and one in ten an ASCII control character (tab,
+ * new line, NUL). The rest are any scalar value, as {@link scalarValue} draws them, so the full range is still
+ * reached. Scalar values alone are nearly all outside the Basic Multilingual Plane, so would almost never give a
+ * comma or a quote.
+ *
+ * One index picks the character, from spans of indexes in that ratio, so a character costs no more to generate than
+ * a scalar value does. Indexes shrink towards 0, which is a space.
+ */
+export const stringUnit: fc.Arbitrary<string> = fc.nat({ max: asciiSpan + scalarCount - 1 }).map(
+    index => {
+        if (index < printableSpan) {
+            return String.fromCodePoint(printableStart + (index % printableCount));
         }
-        throw new Error('Not a single Unicode scalar value');
+        if (index < asciiSpan) {
+            return String.fromCodePoint((index - printableSpan) % controlCount);
+        }
+        return scalarAt(index - asciiSpan);
+    },
+    value => {
+        const index = scalarIndexOf(value);
+        if (index < controlCount) {
+            return printableSpan + index;
+        }
+        if (index < printableEnd) {
+            return index - printableStart;
+        }
+        return asciiSpan + index;
     }
 );
 
@@ -297,7 +360,7 @@ const lengthenPointer: Lengthen = (value, missing) =>
 
 const pointerSegment = (size: fc.Size | undefined): fc.Arbitrary<string> =>
     fc
-        .string({ unit: scalarValue, ...sized(size) })
+        .string({ unit: stringUnit, ...sized(size) })
         .map(segment => segment.replaceAll('~', '~0').replaceAll('/', '~1'));
 const jsonPointer = (size: fc.Size | undefined): fc.Arbitrary<string> =>
     fc
@@ -665,7 +728,7 @@ export const stringArbitrary = (branch: Branch): StringResult | null => {
     }
     return {
         arbitrary: fc.string({
-            unit: scalarValue,
+            unit: stringUnit,
             minLength,
             ...(maxLength < Number.POSITIVE_INFINITY && { maxLength }),
         }),

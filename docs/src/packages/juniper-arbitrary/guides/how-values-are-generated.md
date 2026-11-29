@@ -20,6 +20,7 @@ Generators aim at each keyword, then a validator checks the result. How a keywor
 - Objects get a few undeclared properties unless `additionalProperties` says otherwise, since a real payload can have them.
 - Recursion stops a few levels deep, as each level multiplies the size of a value.
 - Numbers mix doubles with integers, since doubles alone are nearly all huge or tiny.
+- Strings are mostly printable ASCII, mixed with control characters and any other Unicode character, since Unicode alone almost never gives the punctuation that parsing and escaping trip on.
 - A schema with a great many conditionals only reaches its first 64 combinations.
 
 ## When generation gives up

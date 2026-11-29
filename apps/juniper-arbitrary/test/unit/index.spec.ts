@@ -31,7 +31,7 @@ import { suite, test } from 'mocha-chain';
 import { Builder } from '#internal/lib/build.js';
 import { LazyArbitrary } from '#internal/lib/filtered-arbitrary.js';
 import { SchemaIndex } from '#internal/lib/refs.js';
-import { scalarValue } from '#internal/lib/strings.js';
+import { scalarValue, stringUnit } from '#internal/lib/strings.js';
 
 const sample = <T>(schema: Schema<T>): T[] =>
     fc.sample(makeArbitrary(schema), { numRuns: 200, seed: 42 });
@@ -1201,6 +1201,50 @@ suite('makeArbitrary', () => {
         test('do not unmap anything else', () => {
             for (const value of ['', 'ab', '\u{D800}', '\u{DFFF}', 1, undefined]) {
                 expect(scalarValue.canShrinkWithoutContext(value), String(value)).to.equal(false);
+            }
+        });
+    });
+
+    suite('Unconstrained strings', () => {
+        // The share of a fixed sample of strings matching a pattern
+        const share = (pattern: RegExp): number => {
+            const values = fc.sample(makeArbitrary(stringSchema()), { numRuns: 1000, seed: 42 });
+            return values.filter(value => pattern.test(value)).length / values.length;
+        };
+
+        test('often hold punctuation that escaping trips on', () => {
+            expect(share(/[",]/v)).to.be.greaterThan(0.03);
+        });
+
+        test('hold control characters', () => {
+            expect(share(/\p{Cc}/v)).to.be.greaterThan(0.1);
+        });
+
+        test('still reach past the Basic Multilingual Plane', () => {
+            expect(share(/[\u{10000}-\u{10FFFF}]/v)).to.be.greaterThan(0.3);
+        });
+
+        test('unmap every kind of character', () => {
+            const characters = [
+                ' ',
+                ',',
+                '~',
+                '\0',
+                '\t',
+                '\u{1F}',
+                '\u{7F}',
+                'é',
+                '\u{E000}',
+                '😀',
+            ];
+            for (const value of characters) {
+                expect(stringUnit.canShrinkWithoutContext(value), value).to.equal(true);
+            }
+        });
+
+        test('do not unmap anything else', () => {
+            for (const value of ['', 'ab', '\u{D800}', 1, undefined]) {
+                expect(stringUnit.canShrinkWithoutContext(value), String(value)).to.equal(false);
             }
         });
     });
