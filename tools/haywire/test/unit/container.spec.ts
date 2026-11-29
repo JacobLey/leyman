@@ -44,6 +44,35 @@ const catchThrown = async (fn: () => unknown): Promise<unknown> => {
     throw new Error('Did not throw');
 };
 
+/**
+ * Collect unhandled rejections for the duration of each test in the calling suite, in place of the
+ * existing listeners (restored afterwards). Node reports them once the microtask queue drains, so a
+ * test waits a macrotask (`setTimeout(0)`) before asserting none were collected.
+ *
+ * @returns chain whose tests receive the collected rejections
+ */
+const trackUnhandledRejections = () => {
+    const withUnhandled = beforeEach(() => {
+        const unhandled: unknown[] = [];
+        const onUnhandled = (reason: unknown): void => {
+            unhandled.push(reason);
+        };
+        const existingListeners = process.listeners('unhandledRejection');
+        process.removeAllListeners('unhandledRejection');
+        process.on('unhandledRejection', onUnhandled);
+        return { existingListeners, onUnhandled, unhandled };
+    });
+
+    withUnhandled.afterEach(({ existingListeners, onUnhandled }) => {
+        process.off('unhandledRejection', onUnhandled);
+        for (const listener of existingListeners) {
+            process.on('unhandledRejection', listener);
+        }
+    });
+
+    return withUnhandled;
+};
+
 suite('container', () => {
     class TrackParams {
         public readonly params: unknown[];
@@ -1111,6 +1140,133 @@ suite('container', () => {
             // A+C's failures were removed from cache
             expect(secondErrors[0]).to.not.equal(errors[0]);
             expect(secondErrors[1]).to.not.equal(errors[1]);
+        });
+
+        suite('A cached failure is not an unhandled rejection', () => {
+            // The requests creating or waiting for a cached value report its failure, so the
+            // failure must not also crash the process when no other request waits for it.
+            const withUnhandled = trackUnhandledRejections();
+
+            for (const scope of [
+                singletonScope,
+                eagerSingletonScope,
+                requestScope,
+                eagerRequestScope,
+                isolatedRequestScope,
+            ] as const) {
+                suite(scope.description!, () => {
+                    withUnhandled.test('Provider fails', async ({ unhandled }) => {
+                        const container = createContainer(
+                            createModule(
+                                bind(A)
+                                    .withAsyncFactory(async () => {
+                                        throw new Error('<ERROR>');
+                                    })
+                                    .scoped(scope)
+                            )
+                        );
+
+                        await expect(container.getAsync(A)).to.be.rejectedWith('<ERROR>');
+
+                        await setTimeout(0);
+                        expect(unhandled).to.deep.equal([]);
+                    });
+
+                    withUnhandled.test('Dependency fails', async ({ unhandled }) => {
+                        const container = createContainer(
+                            createModule(
+                                bind(A)
+                                    .withDependencies([B])
+                                    .withAsyncProvider(async b => new A(b))
+                                    .scoped(scope)
+                            ).addBinding(
+                                bind(B).withFactory(() => {
+                                    throw new Error('<ERROR>');
+                                })
+                            )
+                        );
+
+                        await expect(container.getAsync(A)).to.be.rejectedWith('<ERROR>');
+
+                        await setTimeout(0);
+                        expect(unhandled).to.deep.equal([]);
+                    });
+
+                    withUnhandled.test(
+                        'Concurrent requests share the failure',
+                        async ({ unhandled }) => {
+                            const container = createContainer(
+                                createModule(
+                                    bind(A)
+                                        .withDependencies([B, B])
+                                        .withAsyncProvider(async (...bs) => new A(...bs))
+                                ).addBinding(
+                                    bind(B)
+                                        .withAsyncFactory(async () => {
+                                            await setTimeout(1);
+                                            throw new Error('<ERROR>');
+                                        })
+                                        .scoped(scope)
+                                )
+                            );
+
+                            await Promise.all([
+                                expect(container.getAsync(A)).to.be.rejectedWith('<ERROR>'),
+                                expect(container.getAsync(B)).to.be.rejectedWith('<ERROR>'),
+                            ]);
+
+                            await setTimeout(0);
+                            expect(unhandled).to.deep.equal([]);
+                        }
+                    );
+                });
+            }
+
+            withUnhandled.test(
+                'A failed singleton is created again, and disposed once it succeeds',
+                async ({ unhandled }) => {
+                    let shouldFail = true;
+                    const disposed: string[] = [];
+                    const container = createContainer(
+                        createModule(
+                            bind(A)
+                                .withDependencies([B])
+                                .withAsyncProvider(async b => {
+                                    if (shouldFail) {
+                                        throw new Error('<ERROR>');
+                                    }
+                                    return Object.assign(new A(b), {
+                                        [Symbol.dispose]: () => {
+                                            disposed.push('A');
+                                        },
+                                    });
+                                })
+                                .scoped(singletonScope)
+                        ).addBinding(
+                            bind(B)
+                                .withFactory(() =>
+                                    Object.assign(new B(), {
+                                        [Symbol.dispose]: () => {
+                                            disposed.push('B');
+                                        },
+                                    })
+                                )
+                                .scoped(singletonScope)
+                        )
+                    );
+
+                    await expect(container.getAsync(A)).to.be.rejectedWith('<ERROR>');
+                    shouldFail = false;
+                    const a = await container.getAsync(A);
+                    expect(await container.getAsync(A)).to.equal(a);
+
+                    await container.disposeAsync();
+                    expect(disposed).to.deep.equal(['A', 'B']);
+
+                    await setTimeout(0);
+                    expect(unhandled).to.deep.equal([]);
+                }
+            );
         });
 
         suite('Deferred dependency failures will evict from cache', () => {
@@ -2921,23 +3077,7 @@ suite('container', () => {
             suite('Failed deferred dependency is not an unhandled rejection', () => {
                 // The failure is reported by the request, so a provider that only stores the
                 // deferred promise (or chains `.then()`) must not crash the process.
-                const withUnhandled = beforeEach(() => {
-                    const unhandled: unknown[] = [];
-                    const onUnhandled = (reason: unknown): void => {
-                        unhandled.push(reason);
-                    };
-                    const existingListeners = process.listeners('unhandledRejection');
-                    process.removeAllListeners('unhandledRejection');
-                    process.on('unhandledRejection', onUnhandled);
-                    return { existingListeners, onUnhandled, unhandled };
-                });
-
-                withUnhandled.afterEach(({ existingListeners, onUnhandled }) => {
-                    process.off('unhandledRejection', onUnhandled);
-                    for (const listener of existingListeners) {
-                        process.on('unhandledRejection', listener);
-                    }
-                });
+                const withUnhandled = trackUnhandledRejections();
 
                 withUnhandled.test('Sync provider', async ({ unhandled }) => {
                     const container = createContainer(

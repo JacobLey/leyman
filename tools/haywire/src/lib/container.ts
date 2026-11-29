@@ -1953,6 +1953,12 @@ export class Container<Outputs extends [Extendable]> {
                     throw err;
                 }
             })();
+            // `promise` only exists for the requests that find this value in cache, and each of them awaits it.
+            // A failure already reaches the request creating the value (through `outputPromise`, or the deferred
+            // requests it reports), so when no other request is waiting the cached promise must not also be an
+            // unhandled rejection. Mark it as handled: handlers of requests that do await it still run.
+            // eslint-disable-next-line unicorn/prefer-await -- Attaches a handler without waiting for the promise
+            cacheValue.promise.catch(() => {});
 
             relevantCache.set(binding, cacheValue);
         }
