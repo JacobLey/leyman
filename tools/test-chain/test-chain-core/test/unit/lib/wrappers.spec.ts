@@ -30,5 +30,12 @@ suite('wrappers', () => {
                 'Chained hook executed before the hook it is chained from'
             );
         });
+
+        test('Accepts a message and cause', () => {
+            const cause = new Error('<CAUSE>');
+            const error = new HookOrderError('<MESSAGE>', { cause });
+            expect(error.message).to.equal('<MESSAGE>');
+            expect(error.cause).to.equal(cause);
+        });
     });
 });

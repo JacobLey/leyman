@@ -1,3 +1,4 @@
+import type { Suite } from 'mocha';
 import type { Chain, ChainHook, ChainTest } from 'test-chain-core';
 import type { FakeKey } from '#test/fixtures/fake-framework.js';
 import { suite, test } from 'mocha';
@@ -27,7 +28,10 @@ suite('createChain', () => {
                 fake.registrations.map(({ method, title }) => ({ method, title }))
             ).to.deep.equal([
                 { method: 'before', title: 'before' },
+                // Marks the end of the hook's suite
+                { method: 'after', title: undefined },
                 { method: 'before', title: undefined },
+                { method: 'after', title: undefined },
                 { method: 'beforeEach', title: 'beforeEach' },
                 { method: 'test', title: 'test' },
                 { method: 'test.only', title: 'test.only' },
@@ -401,6 +405,221 @@ suite('createChain', () => {
             await expect(fake.run('second')).to.be.rejectedWith(HookOrderError);
             // Fails too, rather than waiting for the context of `second`
             await expect(fake.run('afterSecond')).to.be.rejectedWith(HookOrderError);
+        });
+    });
+
+    suite('Hook out of scope', function (this: Suite) {
+        // Out of scope fails rather than waiting for context that never resolves, so fail fast if it ever waits
+        this.timeout(100);
+
+        /**
+         * Expect the promise to reject with a `HookOrderError` that names the hook, with a cause created where the
+         * hook is declared.
+         *
+         * @param promise - result of running a hook or test
+         * @param label - label of the hook chained from
+         * @param problem - why its context is out of scope
+         */
+        const expectOutOfScope = async (
+            promise: unknown,
+            label: string,
+            problem: string
+        ): Promise<void> => {
+            const error: unknown = await expect(promise).to.be.rejectedWith(
+                HookOrderError,
+                `${label} ${problem}, so its context can't reach this hook or test.`
+            );
+            const { cause } = error as Error;
+            expect(cause).to.be.an.instanceOf(Error);
+            expect((cause as Error).message).to.equal(`${label} is declared here`);
+            expect((cause as Error).stack).to.contain('chain.spec');
+        };
+
+        test('Test chained from a per-test hook that has not run for it', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+
+            const inner = chain.beforeEach('inner', () => ({ a: 1 }));
+            testOf(inner, 'test')('test', () => {});
+
+            await fake.run('inner', { name: 'nested test' });
+            await expectOutOfScope(
+                fake.run('test', { name: 'parent test' }),
+                'beforeEach hook "inner"',
+                'has not run for this test'
+            );
+        });
+
+        test('Hooks and tests chained from a before hook whose suite has finished', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+
+            const root = chain.before('root', () => ({ a: 1 }));
+            testOf(root, 'test')('test', () => {});
+            hookOf(root, 'beforeEach')('beforeEach', () => {});
+            hookOf(root, 'afterEach')('afterEach', () => {});
+            hookOf(root, 'before')('before', () => {});
+
+            await fake.run('root');
+            const [endOfSuite] = fake.untitled('after');
+            await fake.run(endOfSuite!);
+
+            for (const title of ['test', 'beforeEach', 'afterEach', 'before']) {
+                await expectOutOfScope(
+                    fake.run(title),
+                    'before hook "root"',
+                    'belongs to a suite that has finished'
+                );
+            }
+        });
+
+        test('Test chained from a before hook that has not run', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+
+            const root = chain.before('root', () => ({ a: 1 }));
+            testOf(root, 'test')('test', () => {});
+
+            // The end of the suite does not mark a hook that never started as finished
+            const [endOfSuite] = fake.untitled('after');
+            await fake.run(endOfSuite!);
+            await expectOutOfScope(fake.run('test'), 'before hook "root"', 'has not run');
+        });
+
+        test('Hooks are named by the canonical name when the framework has none', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain({
+                ...fake.framework,
+                names: { ...fake.framework.names, before: [] },
+            });
+
+            const root = chain.before(() => ({ a: 1 }));
+            testOf(root, 'test')('test', () => {});
+
+            await expectOutOfScope(fake.run('test'), 'before hook', 'has not run');
+        });
+
+        suite('after chained from a before hook', () => {
+            test('In the same suite, after the end of the suite is marked', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+                let seen: unknown;
+
+                const root = chain.before('root', () => ({ a: 1 }));
+                hookOf(root, 'after')('after', (ctx: object) => {
+                    seen = ctx;
+                });
+                const [endOfSuite] = fake.untitled('after');
+                const [suiteStart] = fake.untitled('before');
+
+                await fake.run('root');
+                await fake.run(suiteStart!);
+                await fake.run(endOfSuite!);
+                await fake.run('after');
+
+                expect(seen).to.deep.equal({ a: 1 });
+            });
+
+            test('In a suite that started after its suite finished', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+
+                const root = chain.before('root', () => ({ a: 1 }));
+                hookOf(root, 'after')('after', () => {});
+                const [endOfSuite] = fake.untitled('after');
+                const [suiteStart] = fake.untitled('before');
+
+                await fake.run('root');
+                await fake.run(endOfSuite!);
+                await fake.run(suiteStart!);
+                await expectOutOfScope(
+                    fake.run('after'),
+                    'before hook "root"',
+                    'belongs to a suite that has finished'
+                );
+            });
+
+            test('In a suite that started before it ran', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+
+                const root = chain.before('root', () => ({ a: 1 }));
+                hookOf(root, 'after')('after', () => {});
+                const [suiteStart] = fake.untitled('before');
+
+                await fake.run(suiteStart!);
+                await fake.run('root');
+                await expectOutOfScope(
+                    fake.run('after'),
+                    'before hook "root"',
+                    'had not run when the suite of this hook started'
+                );
+            });
+
+            test('Hook that has not run', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+
+                const root = chain.before('root', () => ({ a: 1 }));
+                hookOf(root, 'after')('after', () => {});
+
+                await expectOutOfScope(fake.run('after'), 'before hook "root"', 'has not run');
+            });
+
+            test('Still runs when the suite stopped before recording its start', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+                let seen: unknown;
+
+                const root = chain.before('root', () => ({ a: 1 }));
+                hookOf(root, 'after')('after', (ctx: object) => {
+                    seen = ctx;
+                });
+                const [endOfSuite] = fake.untitled('after');
+
+                await fake.run('root');
+                await fake.run(endOfSuite!);
+                await fake.run('after');
+
+                expect(seen).to.deep.equal({ a: 1 });
+            });
+        });
+
+        suite('after chained from an after hook', () => {
+            test('Declared in the same suite', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+                let seen: unknown;
+
+                const root = chain.after('root', () => ({ a: 1 }));
+                hookOf(root, 'after')('second', (ctx: object) => {
+                    seen = ctx;
+                });
+                const [suiteStart] = fake.untitled('before');
+
+                await fake.run(suiteStart!);
+                await fake.run('root');
+                await fake.run('second');
+
+                expect(seen).to.deep.equal({ a: 1 });
+            });
+
+            test('In a suite that started after it ran', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+
+                const root = chain.after('root', () => ({ a: 1 }));
+                hookOf(root, 'after')('second', () => {});
+                const [suiteStart] = fake.untitled('before');
+
+                await fake.run('root');
+                await fake.run(suiteStart!);
+                await expectOutOfScope(
+                    fake.run('second'),
+                    'after hook "root"',
+                    'ran before the suite of this hook started'
+                );
+            });
         });
     });
 });

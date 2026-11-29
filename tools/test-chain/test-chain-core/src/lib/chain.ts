@@ -1,13 +1,22 @@
 import type { ChainFramework, ChainSuite } from './framework.js';
 import type {
-    ContextMap,
+    ContextSource,
     HookArgs,
     OneTimeContext,
     TestRegistrar,
     UserCallback,
 } from './wrappers.js';
 import { checkLock, createSuite, toHookRegistrar, toTestRegistrar } from './framework.js';
-import { withoutContext, wrapOneTimeHook, wrapPerTestHook, wrapTest } from './wrappers.js';
+import {
+    emptyContext,
+    emptySource,
+    sameForEveryTest,
+    withoutContext,
+    wrapAfterHook,
+    wrapBeforeHook,
+    wrapPerTestHook,
+    wrapTest,
+} from './wrappers.js';
 
 /**
  * Object of chained hooks/tests, keyed by the framework-specific names in `ChainNames`.
@@ -53,6 +62,8 @@ const entrypointTest =
     (title, cb) =>
         contextualTest(title, withoutContext(cb));
 
+const nameOf = (aliases: readonly string[], fallback: string): string => aliases[0] ?? fallback;
+
 /**
  * Implement context propagation, to create chain-able hooks.
  *
@@ -71,6 +82,13 @@ export const createChain = <Key extends object>(
     framework: ChainFramework<Key>
 ): ChainEntrypoints => {
     const { methods, names } = framework;
+    // Hooks are named in errors by the framework's first name for their kind (e.g. Vitest's `beforeAll`).
+    const hookName = {
+        before: nameOf(names.before, 'before'),
+        beforeEach: nameOf(names.beforeEach, 'beforeEach'),
+        afterEach: nameOf(names.afterEach, 'afterEach'),
+        after: nameOf(names.after, 'after'),
+    };
     const before = toHookRegistrar(framework, methods.before);
     const beforeEach = toHookRegistrar(framework, methods.beforeEach);
     const test = toTestRegistrar(framework, methods.test);
@@ -78,12 +96,13 @@ export const createChain = <Key extends object>(
     const testSkip = toTestRegistrar(framework, methods.test.skip);
     const afterEach = toHookRegistrar(framework, methods.afterEach);
     const after = toHookRegistrar(framework, methods.after);
+    const oneTimeRegistrars = { before, after };
 
-    const contextualTest = (map: ContextMap<Key>): ChainTest => {
+    const contextualTest = (source: ContextSource<Key>): ChainTest => {
         const withRegistrar =
             (registrar: TestRegistrar<Key>): TestFn =>
             (title, cb) =>
-                wrapTest(checkLock, registrar, map, title, cb);
+                wrapTest(checkLock, registrar, source, title, cb);
         return Object.assign(withRegistrar(test), {
             only: withRegistrar(testOnly),
             skip: withRegistrar(testSkip),
@@ -91,23 +110,29 @@ export const createChain = <Key extends object>(
     };
 
     const contextualAfterEach =
-        (map: ContextMap<Key>): ChainHook =>
+        (source: ContextSource<Key>): ChainHook =>
         (...args) => {
-            const merged = wrapPerTestHook(checkLock, afterEach, map, args);
+            const merged = wrapPerTestHook(checkLock, afterEach, hookName.afterEach, source, args);
             return toChain([[names.afterEach, contextualAfterEach(merged)]]);
         };
 
     const contextualAfter =
         (ctx: OneTimeContext): ChainHook =>
         (...args) => {
-            const merged = wrapOneTimeHook(checkLock, after, ctx, args);
+            const merged = wrapAfterHook(checkLock, oneTimeRegistrars, hookName.after, ctx, args);
             return toChain([[names.after, contextualAfter(merged)]]);
         };
 
     const contextualBeforeEach =
-        (map: ContextMap<Key>): ChainHook =>
+        (source: ContextSource<Key>): ChainHook =>
         (...args) => {
-            const merged = wrapPerTestHook(checkLock, beforeEach, map, args);
+            const merged = wrapPerTestHook(
+                checkLock,
+                beforeEach,
+                hookName.beforeEach,
+                source,
+                args
+            );
             const tests = contextualTest(merged);
             return toChain([
                 [names.beforeEach, contextualBeforeEach(merged)],
@@ -120,40 +145,30 @@ export const createChain = <Key extends object>(
     const contextualBefore =
         (ctx: OneTimeContext): ChainHook =>
         (...args) => {
-            const merged = wrapOneTimeHook(checkLock, before, ctx, args);
-            // Every test sees the same context from a one-time hook.
-            const sameForEveryTest: ContextMap<Key> = {
-                get: async () => merged.context,
-            };
-            const tests = contextualTest(sameForEveryTest);
+            const merged = wrapBeforeHook(checkLock, oneTimeRegistrars, hookName.before, ctx, args);
+            const forEveryTest = sameForEveryTest(merged);
+            const tests = contextualTest(forEveryTest);
             return toChain([
                 [names.before, contextualBefore(merged)],
-                [names.beforeEach, contextualBeforeEach(sameForEveryTest)],
+                [names.beforeEach, contextualBeforeEach(forEveryTest)],
                 [names.test, tests],
                 [names.skipTest, tests.skip],
-                [names.afterEach, contextualAfterEach(sameForEveryTest)],
+                [names.afterEach, contextualAfterEach(forEveryTest)],
                 [names.after, contextualAfter(merged)],
             ]);
         };
 
-    const emptyContext: OneTimeContext = {
-        started: true,
-        context: Promise.resolve({}),
-    };
-    const emptyMap: ContextMap<Key> = {
-        get: async () => ({}),
-    };
-    const tests = contextualTest(emptyMap);
+    const tests = contextualTest(emptySource);
 
     return {
         suite: createSuite(framework),
         before: entrypointHook(contextualBefore(emptyContext)),
-        beforeEach: entrypointHook(contextualBeforeEach(emptyMap)),
+        beforeEach: entrypointHook(contextualBeforeEach(emptySource)),
         test: Object.assign(entrypointTest(tests), {
             only: entrypointTest(tests.only),
             skip: entrypointTest(tests.skip),
         }),
-        afterEach: entrypointHook(contextualAfterEach(emptyMap)),
+        afterEach: entrypointHook(contextualAfterEach(emptySource)),
         after: entrypointHook(contextualAfter(emptyContext)),
     };
 };

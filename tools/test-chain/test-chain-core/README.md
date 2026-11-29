@@ -65,7 +65,14 @@ Declaring a hook, test, or suite while a hook/test is executing throws an error.
 
 ### `HookOrderError`
 
-Fails a chained hook or test that executes before the hook it is chained from. Context only flows forward, so the framework must run hooks in the order they were registered.
+Fails a chained hook or test that executes where the context of the hook it is chained from isn't available, rather than wait for context that never comes or hand over context from another suite:
+
+- before that hook has run. Context only flows forward, so the framework must run hooks in the order they were registered.
+- outside the suite that declares that hook (and suites nested in it), such as a sibling suite, or the parent of a suite whose `beforeEach` it is chained from.
+
+The message names the hook chained from, and the error's `cause` is created where that hook is declared, so its stack shows where.
+
+To tell whether a `before` hook's suite has finished, `createChain` registers an internal `after` hook alongside it. An `after` hook chained from another hook also registers an internal `before` hook, which records the state of that hook as its suite starts.
 
 ### `HookContextError`
 

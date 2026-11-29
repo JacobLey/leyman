@@ -21,9 +21,13 @@ export interface FakeFramework {
      */
     find: (title: string) => Registration;
     /**
-     * Execute a registered callback as the framework would, for the provided test.
+     * Registrations of the method without a title, in order, such as the hooks registered internally.
      */
-    run: (title: string, key?: FakeKey, ...args: unknown[]) => unknown;
+    untitled: (method: string) => Registration[];
+    /**
+     * Execute a registered callback (found by title) as the framework would, for the provided test.
+     */
+    run: (title: string | Registration, key?: FakeKey, ...args: unknown[]) => unknown;
     /**
      * Execute a registered `done`-style callback, resolving with whatever `done` was called with.
      */
@@ -106,8 +110,15 @@ export const createFakeFramework = ({
                 after: ['after', 'afterAll'],
             },
         },
+        untitled: method =>
+            registrations.filter(
+                registration => registration.method === method && registration.title === undefined
+            ),
         run: (title, key = defaultKey, ...args) =>
-            find(title).fn.call({ currentTest: key, test: key }, ...args),
+            (typeof title === 'string' ? find(title) : title).fn.call(
+                { currentTest: key, test: key },
+                ...args
+            ),
         runWithDone: async (title, key = defaultKey) =>
             new Promise(resolve => {
                 find(title).fn.call({ currentTest: key, test: key }, resolve);

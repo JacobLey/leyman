@@ -1,14 +1,18 @@
 /**
- * Thrown when a chained hook executes before the hook it is chained from.
+ * Thrown when a chained hook or test executes where the context of the hook it is chained from is not available:
+ * before that hook has run, or outside the suite that declares it.
  *
  * Context can only flow forward, so hooks must execute in the order they are registered.
  * Frameworks that reverse (or parallelize) hook execution cannot support chained context.
+ *
+ * The message names the hook chained from, and `cause` is an error created where it is declared.
  */
 export class HookOrderError extends Error {
-    public constructor() {
-        super(
-            'Chained hook executed before the hook it is chained from. Ensure the test framework runs hooks in the order they are registered.'
-        );
+    public constructor(
+        message = 'Chained hook executed before the hook it is chained from. Ensure the test framework runs hooks in the order they are registered.',
+        options?: ErrorOptions
+    ) {
+        super(message, options);
         this.name = 'HookOrderError';
     }
 }
