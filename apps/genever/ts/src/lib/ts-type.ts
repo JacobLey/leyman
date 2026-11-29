@@ -104,7 +104,13 @@ export const objectType: TsType = { kind: 'keyword', keyword: 'object' };
  */
 const maxDistributedMembers = 32;
 
-const typeKey = (type: TsType): string =>
+/**
+ * A key of a type's structure, the same for two types that are the same, whatever they were generated from.
+ *
+ * @param type - what to key, with or without the pointers of its properties
+ * @returns key of its structure
+ */
+export const typeKey = (type: TsType): string =>
     JSON.stringify(type, (key, value: unknown) => (key === 'pointer' ? undefined : value));
 
 const isKeyword = (type: TsType, keyword: TsType & { kind: 'keyword' }): boolean =>

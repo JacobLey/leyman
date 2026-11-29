@@ -1,4 +1,5 @@
 import type { TsDoc, TsIndex, TsType } from './ts-type.js';
+import { typeKey } from './ts-type.js';
 
 const indentWidth = 4;
 const indentUnit = ' '.repeat(indentWidth);
@@ -117,14 +118,20 @@ const escapeTemplateText = (text: string): string =>
  * @returns object types to intersect
  */
 const splitObject = (type: TsType & { kind: 'object' }): (TsType & { kind: 'object' })[] => {
-    const inline = type.index.filter(
+    const unknownIndex = type.index.filter(
         index => index.value.kind === 'keyword' && index.value.keyword === 'unknown'
     );
-    const separate = type.index.filter(index => !inline.includes(index));
-    if (
-        separate.length === 0 ||
-        (type.properties.length === 0 && separate.length === 1 && inline.length === 0)
-    ) {
+    // One of each key, as TypeScript rejects a duplicate index signature (`patternProperties` and an
+    // `additionalProperties` that both allow anything, under any key)
+    const inline = unknownIndex.filter(
+        (index, position) =>
+            unknownIndex.findIndex(other => typeKey(other.key) === typeKey(index.key)) === position
+    );
+    const separate = type.index.filter(index => !unknownIndex.includes(index));
+    if (separate.length === 0) {
+        return [{ kind: 'object', properties: type.properties, index: inline }];
+    }
+    if (type.properties.length === 0 && separate.length === 1 && inline.length === 0) {
         return [type];
     }
     return [

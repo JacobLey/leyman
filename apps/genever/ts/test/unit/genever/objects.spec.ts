@@ -120,6 +120,17 @@ suite('objects', () => {
             );
         });
 
+        test('of anything, with additionalProperties true', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    patternProperties: { '^[a-z]+$': true },
+                    additionalProperties: true,
+                },
+                { Schema: 'Record<string, unknown>' }
+            );
+        });
+
         test('with additionalProperties and no properties', () => {
             expectGenerated(
                 {
