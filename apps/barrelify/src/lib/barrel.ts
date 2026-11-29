@@ -3,7 +3,7 @@ import { readFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { populateFile } from 'populate-files';
 import { loadGitignore } from './gitignore.js';
-import { findFilesForIndex, findIndexFiles } from './glob.js';
+import { findExcludedFiles, findFilesForIndex, findIndexFiles } from './glob.js';
 
 const MARKER = '// AUTO-BARREL';
 const SUBDIRECTORIES_MARKER = `${MARKER} subdirectories`;
@@ -80,16 +80,19 @@ export const parseTypes = (file: string): Set<string> => {
  *
  * @param param - params
  * @param param.dryRun - if true, do not actually write file
+ * @param param.excluded - absolute paths of files to leave out of the barrel
  * @param param.filePath - fully resolved path to file
  * @param param.isGitignored - gitignore rules covering the file
  * @returns true if updated
  */
 const didUpdateBarrelFile = async ({
     dryRun,
+    excluded,
     filePath,
     isGitignored,
 }: {
     dryRun: boolean;
+    excluded: ReadonlySet<string>;
     filePath: string;
     isGitignored: IsGitignored;
 }): Promise<boolean> => {
@@ -103,6 +106,7 @@ const didUpdateBarrelFile = async ({
 
     const files = await findFilesForIndex(filePath, isGitignored, {
         subdirectories: isSubdirectories,
+        excluded,
     });
 
     const { updated } = await populateFile(
@@ -125,7 +129,7 @@ const didUpdateBarrelFile = async ({
 /**
  * Update all barrel files in current working directory.
  *
- * Optionally ignore some files, and skip writes ("dry run").
+ * Optionally ignore some index files, leave some files out of barrels, and skip writes ("dry run").
  *
  * Returns list of all files that got updated, in code-unit order.
  *
@@ -133,25 +137,31 @@ const didUpdateBarrelFile = async ({
  * @param param.cwd - directory to search/update index files
  * @param param.dryRun - if true, skip writes
  * @param param.ignore - list of files/blobs to ignore when searching for index files
+ * @param param.exclude - globs of files to leave out of every barrel's exports
  * @returns list of all files that got updated
  */
 export const barrelFiles = async ({
     cwd,
     dryRun,
     ignore,
+    exclude,
 }: {
     cwd: string;
     dryRun: boolean;
     ignore: readonly string[];
+    exclude: readonly string[];
 }): Promise<string[]> => {
     // Loaded once: every index file is inside `cwd`, so the same rules cover all of them
-    const isGitignored = await loadGitignore(cwd);
+    const [isGitignored, excluded] = await Promise.all([
+        loadGitignore(cwd),
+        findExcludedFiles({ dir: cwd, exclude }),
+    ]);
     const indexFiles = await findIndexFiles({ dir: cwd, ignore, isGitignored });
 
     const updated = await Promise.all(
         indexFiles.map(async file => {
             const filePath = Path.resolve(cwd, file);
-            return (await didUpdateBarrelFile({ dryRun, filePath, isGitignored }))
+            return (await didUpdateBarrelFile({ dryRun, excluded, filePath, isGitignored }))
                 ? filePath
                 : null;
         })

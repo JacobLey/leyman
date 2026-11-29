@@ -81,6 +81,16 @@ suite('cli', () => {
                     expect(await ctx.read('index.ts')).to.equal(barrel("export * from './a.js';"));
                 });
 
+                withTmpDir.test('--exclude leaves files out of barrels', async ctx => {
+                    await ctx.writeFiles({ 'a.ts': '', 'a.test.ts': '', 'index.ts': HEADER });
+
+                    await execAsync(
+                        `./bin.mjs --ci=false --cwd ${ctx.tmpDir.path} --exclude '**/*.test.ts'`
+                    );
+
+                    expect(await ctx.read('index.ts')).to.equal(barrel("export * from './a.js';"));
+                });
+
                 withTmpDir.test('--ci does not write, and fails without a stack', async ctx => {
                     await ctx.writeFiles({ 'a.ts': '', 'index.ts': HEADER });
 

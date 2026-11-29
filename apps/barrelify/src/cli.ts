@@ -37,7 +37,12 @@ export default class Cli extends EntryScript {
                     describe: 'Current working directory',
                 },
                 ignore: {
-                    describe: 'Glob to ignore',
+                    describe: 'Globs of index files to skip (not rewritten)',
+                    type: 'array',
+                    string: true,
+                },
+                exclude: {
+                    describe: 'Globs of files to leave out of barrels (not exported)',
                     type: 'array',
                     string: true,
                 },
@@ -71,6 +76,7 @@ export default class Cli extends EntryScript {
                         cwd: await parseCwd(options.cwd),
                         dryRun: options.ci || options.dryRun,
                         ignore: options.ignore ?? [],
+                        exclude: options.exclude ?? [],
                     });
 
                     for (const change of changed) {

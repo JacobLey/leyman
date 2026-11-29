@@ -508,4 +508,57 @@ suite('barrelify', () => {
             expect(await ctx.read('index.ts')).to.equal(barrel("export * from './a.js';"));
         });
     });
+
+    suite('Exclude', () => {
+        const withTmpDir = beforeEach(createTmpDir);
+        withTmpDir.afterEach(async ctx => {
+            await ctx.tmpDir.cleanup();
+        });
+
+        suite('Test files beside components', () => {
+            const withComponents = withTmpDir.beforeEach(async ctx => {
+                await ctx.writeFiles({
+                    'package.json': JSON.stringify({ type: 'module' }),
+                    'components/Button.tsx': '',
+                    'components/Button.test.tsx': '',
+                    'components/index.ts': HEADER,
+                });
+            });
+
+            withComponents.test('Leaves matched files out of barrels', async ctx => {
+                await barrelify({ cwd: ctx.tmpDir.path, exclude: ['**/*.test.tsx'] });
+
+                expect(await ctx.read('components/index.ts')).to.equal(
+                    barrel("export * from './Button.js';")
+                );
+            });
+
+            withComponents.test('Ignore does not leave files out of barrels', async ctx => {
+                await barrelify({ cwd: ctx.tmpDir.path, ignore: ['**/*.test.tsx'] });
+
+                expect(await ctx.read('components/index.ts')).to.equal(
+                    barrel("export * from './Button.js';", "export * from './Button.test.js';")
+                );
+            });
+        });
+
+        withTmpDir.test('A matched subdirectory index leaves the subdirectory out', async ctx => {
+            await ctx.writeFiles({
+                'a.ts': '',
+                'index.ts': '// AUTO-BARREL subdirectories',
+                'generated/index.ts': HEADER,
+                'generated/b.ts': '',
+            });
+
+            await barrelify({ cwd: ctx.tmpDir.path, exclude: ['generated/index.ts'] });
+
+            expect(await ctx.read('index.ts')).to.equal(
+                ['// AUTO-BARREL subdirectories', '', "export * from './a.js';", ''].join('\n')
+            );
+            // Still a barrel itself: only `ignore` skips index files
+            expect(await ctx.read('generated/index.ts')).to.equal(
+                barrel("export * from './b.js';")
+            );
+        });
+    });
 });

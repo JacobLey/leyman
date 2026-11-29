@@ -65,7 +65,7 @@ export * from './button.styles.js';
 
 - Only `.ts`, `.tsx`, `.cts` and `.mts` files are exported. Declaration files (`.d.ts`) are skipped.
 - Subdirectories are not exported, unless you [opt in](#subdirectories).
-- Files ignored by `.gitignore`, and everything in `node_modules`, are skipped.
+- Files ignored by `.gitignore`, and everything in `node_modules`, are skipped. To leave out other files, such as tests beside components, pass globs to `exclude` (`--exclude '**/*.test.tsx'`).
 - Which extensions are exported depends on the package's module system. See [Module systems](/packages/barrelify/guides/module-systems).
 
 The marker is kept, so the next run rewrites the file again. Anything else you write in a barrel is replaced, except for [type-only exports](#type-only-exports).

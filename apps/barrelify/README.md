@@ -100,6 +100,8 @@ To export a `.mts` file from a package that is CommonJS, rename the barrel to `i
 
 Always ignores `.gitignore`-d paths and `node_modules`. Barrel files should be checked into version control.
 
+Two options narrow what barrelify touches. `ignore` skips index files: a matched index file isn't rewritten, but a barrel above it with `subdirectories` still exports it. `exclude` leaves files out of barrels: a matched file isn't exported by the barrel beside it (for example test files, `exclude: ['**/*.test.tsx']`), and a matched subdirectory index file leaves that subdirectory out, while a matched index file is still rewritten itself.
+
 ## API
 
 ### `barrelify(options?)`
@@ -124,11 +126,12 @@ await barrelify({ cwd: './src', ignore: ['**/generated/**'] });
 
 #### Options
 
-| Option   | Type                | Default         | Description                                                                                                                                                            |
-| -------- | ------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cwd`    | `string \| URL`     | `process.cwd()` | Root directory to start searching for index files. Searches recursively. A relative path is resolved from `process.cwd()`, and a file path means its parent directory. |
-| `dryRun` | `boolean`           | `false`         | If `true`, computes barrel output but does not write any files.                                                                                                        |
-| `ignore` | `readonly string[]` | `[]`            | Glob patterns for index files to skip, relative to `cwd`.                                                                                                              |
+| Option    | Type                | Default         | Description                                                                                                                                                            |
+| --------- | ------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cwd`     | `string \| URL`     | `process.cwd()` | Root directory to start searching for index files. Searches recursively. A relative path is resolved from `process.cwd()`, and a file path means its parent directory. |
+| `dryRun`  | `boolean`           | `false`         | If `true`, computes barrel output but does not write any files.                                                                                                        |
+| `ignore`  | `readonly string[]` | `[]`            | Glob patterns for index files to skip (not rewritten), relative to `cwd`. Files they match are still exported.                                                         |
+| `exclude` | `readonly string[]` | `[]`            | Glob patterns for files to leave out of barrels (not exported), relative to `cwd`, such as `'**/*.test.tsx'`.                                                          |
 
 ## CLI
 
@@ -137,18 +140,20 @@ npx barrel [options]
 npx barrelify [options]
 ```
 
-| Flag                  | Description                                                                                                                                                                                                                                     |
-| --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `--ci`, `--check`     | Dry-run mode that prints the out-of-sync barrel files and exits with a non-zero code (error `Barrel files are out of date. Run barrel without --ci to update them`) if there are any. On by default in CI; pass `--no-ci` to write files there. |
-| `--cwd <path>`        | Root directory to search. Defaults to `process.cwd()`.                                                                                                                                                                                          |
-| `--dry-run`           | Compute barrel output without writing files. Prints the barrel files that would change.                                                                                                                                                         |
-| `--ignore <globs...>` | Glob patterns for index files to skip, relative to `--cwd`.                                                                                                                                                                                     |
+| Flag                   | Description                                                                                                                                                                                                                                     |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `--ci`, `--check`      | Dry-run mode that prints the out-of-sync barrel files and exits with a non-zero code (error `Barrel files are out of date. Run barrel without --ci to update them`) if there are any. On by default in CI; pass `--no-ci` to write files there. |
+| `--cwd <path>`         | Root directory to search. Defaults to `process.cwd()`.                                                                                                                                                                                          |
+| `--dry-run`            | Compute barrel output without writing files. Prints the barrel files that would change.                                                                                                                                                         |
+| `--ignore <globs...>`  | Glob patterns for index files to skip (not rewritten), relative to `--cwd`. Files they match are still exported.                                                                                                                                |
+| `--exclude <globs...>` | Glob patterns for files to leave out of barrels (not exported), relative to `--cwd`.                                                                                                                                                            |
 
 ```sh
 npx barrel --ci           # fail if any barrel file is stale
 npx barrel --cwd ./src    # limit search to ./src
 npx barrel --dry-run      # preview changes without writing
 npx barrel --ignore '**/generated/**'
+npx barrel --exclude '**/*.test.tsx'
 ```
 
 ## Compared to alternatives

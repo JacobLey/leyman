@@ -38,6 +38,37 @@ export const findIndexFiles = async ({
 };
 
 /**
+ * Files that `exclude` leaves out of every barrel: the files its globs match, relative to `dir`.
+ *
+ * @param param - params
+ * @param param.dir - directory the globs are relative to
+ * @param param.exclude - globs of files to leave out of barrels
+ * @returns absolute paths of the matched files
+ */
+export const findExcludedFiles = async ({
+    dir,
+    exclude,
+}: {
+    dir: string;
+    exclude: readonly string[];
+}): Promise<ReadonlySet<string>> => {
+    // Given no patterns, tinyglobby matches every file
+    if (exclude.length === 0) {
+        return new Set();
+    }
+    const files = await glob(
+        exclude.map(pattern => pattern.replaceAll(Path.win32.sep, '/')),
+        {
+            cwd: dir,
+            absolute: true,
+            expandDirectories: false,
+            ignore: ['**/node_modules/**'],
+        }
+    );
+    return new Set(files.map(file => Path.resolve(file)));
+};
+
+/**
  * Extensions an index file may re-export, based on its own extension and package type.
  *
  * @param filePath - path to index file
@@ -61,12 +92,16 @@ const getExtensions = async (filePath: string): Promise<string> => {
  * @param isGitignored - gitignore rules covering the index file
  * @param [options] - optional
  * @param [options.subdirectories] - also re-export subdirectories' index files
+ * @param [options.excluded] - absolute paths of files to leave out (see {@link findExcludedFiles})
  * @returns list of filenames, relative to the index file's directory
  */
 export const findFilesForIndex = async (
     filePath: string,
     isGitignored: IsGitignored,
-    { subdirectories = false }: { subdirectories?: boolean } = {}
+    {
+        subdirectories = false,
+        excluded = new Set(),
+    }: { subdirectories?: boolean; excluded?: ReadonlySet<string> } = {}
 ): Promise<string[]> => {
     const dir = Path.dirname(filePath);
     const extensions = await getExtensions(filePath);
@@ -78,5 +113,8 @@ export const findFilesForIndex = async (
             ignore: [INDEX, '*.d.@(ts|cts|mts)', 'node_modules/**'],
         }
     );
-    return files.filter(file => !isGitignored(Path.resolve(dir, file)));
+    return files.filter(file => {
+        const absolute = Path.resolve(dir, file);
+        return !isGitignored(absolute) && !excluded.has(absolute);
+    });
 };
