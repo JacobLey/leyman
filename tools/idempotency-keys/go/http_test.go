@@ -1,6 +1,7 @@
 package idempotencykeys_test
 
 import (
+	"bufio"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -265,6 +266,35 @@ func TestHandleFingerprintsTheHeadersItNamesHostIncludedAndNoOthers(t *testing.T
 
 	if recorder := serve(keys, request("t1", "a", "example.org"), handleOptions(), handler); recorder.Code != http.StatusUnprocessableEntity {
 		t.Fatalf("another host: got %d", recorder.Code)
+	}
+}
+
+func TestHandleFingerprintsAnAbsoluteFormTargetsAuthorityAsItsHost(t *testing.T) {
+	t.Parallel()
+
+	handler := &createNote{runs: atomic.Int32{}, status: 0}
+	keys := newKeys(t, testEnv.valkeyStore(), idempotencykeys.WithFingerprintHeaders("host"))
+
+	// As net/http's server reads it, so Host is the target's authority: the spec follows RFC 9112, section 3.2.2
+	read := func(requestLine, host string) *http.Request {
+		request, err := http.ReadRequest(bufio.NewReader(strings.NewReader(
+			requestLine + " HTTP/1.1\r\nHost: " + host + "\r\nIdempotency-Key: k1\r\nContent-Length: 2\r\n\r\n{}",
+		)))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		return request.WithContext(t.Context())
+	}
+
+	serve(keys, read("POST /notes", "example.com:8080"), handleOptions(), handler)
+
+	if recorder := serve(keys, read("POST http://user@example.com:8080/notes", "other"), handleOptions(), handler); recorder.Header().Get("Idempotent-Replayed") != "true" {
+		t.Fatalf("the same authority: got %d", recorder.Code)
+	}
+
+	if recorder := serve(keys, read("POST http://example.org/notes", "example.com:8080"), handleOptions(), handler); recorder.Code != http.StatusUnprocessableEntity {
+		t.Fatalf("another authority: got %d", recorder.Code)
 	}
 }
 

@@ -126,6 +126,8 @@ func TestNew(t *testing.T) {
 		"a lease of part of a ms":     {idempotencykeys.WithLease(1500 * time.Microsecond)},
 		"a wait of part of a ms":      {idempotencykeys.WithWait(time.Microsecond)},
 		"a lease above a shorter ttl": {idempotencykeys.WithTTL(time.Second), idempotencykeys.WithLease(time.Minute)},
+		// The spec hashes names as UTF-8
+		"a fingerprint header that isn't UTF-8": {idempotencykeys.WithFingerprintHeaders("x-a", "x-\xff")},
 	} {
 		t.Run("rejects "+name, func(t *testing.T) {
 			t.Parallel()

@@ -37,7 +37,8 @@ type FingerprintInput struct {
 	Target string
 	// Named are the names of the headers that are part of the fingerprint, in any case and order.
 	Named []string
-	// Body is the raw body, empty for a request without one.
+	// Body is the raw body, empty for a request without one. Never hashed for a GET or HEAD request, which fetch can't
+	// give a body, so a Go server hashes what a fetch server sees.
 	Body []byte
 }
 
@@ -81,7 +82,9 @@ func ComputeIdentity(input IdentityInput) string {
 	return hash.hex()
 }
 
-// ComputeFingerprint hashes a request's fingerprint, as the spec's fingerprint: 64 lower-case hex characters.
+// ComputeFingerprint hashes a request's fingerprint, as the spec's fingerprint: 64 lower-case hex characters. The
+// method, target and names are hashed as UTF-8, which the spec requires them to be: [New] checks the names, and
+// [Keys.Handle] only ever hashes a method net/http read (a token) and a target from [RequestTarget].
 func ComputeFingerprint(input FingerprintInput) string {
 	names := make([]string, 0, len(input.Named))
 	for _, name := range input.Named {
@@ -94,8 +97,10 @@ func ComputeFingerprint(input FingerprintInput) string {
 	// Keys are sorted, so a name given in two cases (only in a hand-built Header) joins its values the same every time
 	keys := slices.Sorted(maps.Keys(input.Headers))
 
+	method := normalizeMethod(input.Method)
+
 	hash := fieldHash{sha256.New()}
-	hash.field(normalizeMethod(input.Method))
+	hash.field(method)
 	hash.field(input.Target)
 	hash.uint32(uint32(len(names))) //nolint:gosec // Fewer names than memory holds
 
@@ -117,7 +122,11 @@ func ComputeFingerprint(input FingerprintInput) string {
 		}
 	}
 
-	hash.field(string(input.Body))
+	if method == http.MethodGet || method == http.MethodHead {
+		hash.field("")
+	} else {
+		hash.field(string(input.Body))
+	}
 
 	return hash.hex()
 }

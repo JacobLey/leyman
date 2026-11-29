@@ -156,7 +156,8 @@ func WithOnError(onError func(err error, identity string)) Option {
 }
 
 // New is Idempotency-Key handling over a store. The error is an [*OptionError] for a nil store, a duration that isn't
-// a whole number of milliseconds of at least 1 (the wait may be 0), or a lease not below the TTL.
+// a whole number of milliseconds of at least 1 (the wait may be 0), a lease not below the TTL, or a fingerprint header
+// name that isn't UTF-8, as the spec hashes it.
 func New(store Store, options ...Option) (*Keys, error) {
 	keys := &Keys{
 		store:              store,
@@ -199,6 +200,12 @@ func New(store Store, options ...Option) (*Keys, error) {
 
 	if keys.lease >= keys.ttl {
 		return nil, &OptionError{Value: keys.lease, Option: "lease", Reason: "must be less than the ttl"}
+	}
+
+	for _, name := range keys.fingerprintHeaders {
+		if !utf8.ValidString(name) {
+			return nil, &OptionError{Value: name, Option: "fingerprint headers", Reason: "must be UTF-8"}
+		}
 	}
 
 	return keys, nil
