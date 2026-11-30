@@ -68,7 +68,7 @@ Declaring a hook, test, or suite while a hook/test is executing throws an error.
 Fails a chained hook or test that executes where the context of the hook it is chained from isn't available, rather than wait for context that never comes or hand over context from another suite:
 
 - before that hook has run. Context only flows forward, so the framework must run hooks in the order they were registered.
-- outside the suite that declares that hook (and suites nested in it), such as a sibling suite, or the parent of a suite whose `beforeEach` it is chained from.
+- outside the suite that declares that hook (and suites nested in it), such as a sibling suite, or the parent of a suite whose `beforeEach` it is chained from. The one exception is an `after` hook chained from an `after` hook of a nested suite: a suite's `after` hooks run once its nested suites have finished, so that context is ready.
 
 The message names the hook chained from, and the error's `cause` is created where that hook is declared, so its stack shows where.
 
