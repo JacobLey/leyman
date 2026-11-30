@@ -23,7 +23,7 @@ yarn add haywire haywire-launcher entry-script
 :::
 
 ::: tip
-[haywire](/packages/haywire/) and [entry-script](/packages/entry-script/) are peer dependencies. All three are ESM only.
+[haywire](/packages/haywire/) (v2) and [entry-script](/packages/entry-script/) (v3 or v4) are peer dependencies. All three are ESM only.
 :::
 
 ## Launch a class from a container
