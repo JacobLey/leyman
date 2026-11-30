@@ -1,3 +1,4 @@
+import type { Context } from 'mocha';
 import type { Schema, SchemaType } from 'juniper';
 import type { SchemaNode } from '#internal/lib/flatten.js';
 import { Ajv2020 } from 'ajv/dist/2020.js';
@@ -1061,6 +1062,43 @@ suite('makeArbitrary', () => {
                 required: ['a'],
                 propertyNames: { pattern: '^k' },
             }),
+            // Where fast-check's `uniqueArray` retries forever, as it can't reach `minLength`
+            'more unique items than null has values': arraySchema(nullSchema())
+                .uniqueItems(true)
+                .minItems(2),
+            'more unique items than an enum has values': arraySchema(
+                enumSchema({ enum: ['a', 'b'] })
+            )
+                .uniqueItems(true)
+                .minItems(3),
+            'more unique items than an enum has different values': customSchema({
+                type: 'array',
+                items: { enum: [{ a: 1, b: 2 }, { b: 2, a: 1 }, 'c'] },
+                uniqueItems: true,
+                minItems: 3,
+            }),
+            'more unique items than integers in range': arraySchema(
+                numberSchema().type('integer').minimum(0).maximum(1)
+            )
+                .uniqueItems(true)
+                .minItems(3),
+            'more unique items than multiples in range': arraySchema(
+                numberSchema().multipleOf(0.5).exclusiveMinimum(0).exclusiveMaximum(2)
+            )
+                .uniqueItems(true)
+                .minItems(4),
+            'more unique items than a union of types has values': arraySchema(
+                customSchema({ type: ['null', 'boolean'] })
+            )
+                .uniqueItems(true)
+                .minItems(4),
+            'more unique items, after a prefix, than the rest have values': customSchema({
+                type: 'array',
+                prefixItems: [{ type: 'string' }],
+                items: { type: 'boolean' },
+                uniqueItems: true,
+                minItems: 4,
+            }),
         };
         for (const [name, schema] of Object.entries(nothingMatches)) {
             test(`when building: ${name}`, () => {
@@ -1124,19 +1162,17 @@ suite('makeArbitrary', () => {
                 objectSchema({ properties: { next: self }, required: ['next'] })
             ),
             // Where fast-check's `uniqueArray` retries forever, as it can't reach `minLength`
-            'more unique items than null has values': arraySchema(nullSchema())
-                .uniqueItems(true)
-                .minItems(2),
-            'more unique items than an enum has values': arraySchema(
-                enumSchema({ enum: ['a', 'b'] })
+            'more unique items than a pattern has matches': arraySchema(
+                stringSchema().pattern('^[ab]$')
             )
                 .uniqueItems(true)
                 .minItems(3),
-            'more unique items than integers in range': arraySchema(
-                numberSchema().type('integer').minimum(0).maximum(1)
-            )
-                .uniqueItems(true)
-                .minItems(3),
+            'more unique items than integers in range pass the validator': customSchema({
+                type: 'array',
+                items: { type: 'integer', minimum: 0, maximum: 3, not: { const: 1 } },
+                uniqueItems: true,
+                minItems: 4,
+            }),
         };
         for (const [name, schema] of Object.entries(rarelyMatches)) {
             test(`when generating: ${name}`, () => {
@@ -1262,12 +1298,78 @@ suite('makeArbitrary', () => {
                 properties: { a: arraySchema(booleanSchema()).uniqueItems(true).minItems(3) },
                 required: ['a'],
             });
+            expect(() => makeArbitrary(schema))
+                .to.throw(UnsatisfiableSchemaError)
+                .with.property('path', '#/properties/a/uniqueItems');
+        });
+
+        test('too few distinct items found says how many draws found them', () => {
+            const schema = objectSchema({
+                properties: {
+                    a: arraySchema(stringSchema().pattern('^[ab]$')).uniqueItems(true).minItems(3),
+                },
+                required: ['a'],
+            });
             expect(() => fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 }))
                 .to.throw(
                     UnsatisfiableSchemaError,
-                    'Found 2 distinct items in 1000 attempts, 3 needed'
+                    /^Found 2 distinct items in \d+ draws, 3 needed: the last 1000 found nothing new \(at #\/properties\/a\/uniqueItems\)$/v
                 )
                 .with.property('path', '#/properties/a/uniqueItems');
+        });
+
+        test('too few distinct items among many gives up after more draws', () => {
+            const schema = arraySchema(stringSchema().pattern('^[a-z]{2}$'))
+                .uniqueItems(true)
+                .minItems(677);
+            expect(() => fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 })).to.throw(
+                UnsatisfiableSchemaError,
+                // 16 times as many draws in a row as items found, plus one
+                /^Found 676 distinct items in \d+ draws, 677 needed: the last 10832 found nothing new/v
+            );
+        });
+
+        test('every value of a range as unique items, whatever the seed', function (this: Context) {
+            // 50 arrays of 1001 items
+            this.timeout(10_000);
+            // Finding the last few of 1001 values takes over 1000 draws for some seeds
+            const schema = arraySchema(numberSchema().type('integer').minimum(0).maximum(1000))
+                .uniqueItems(true)
+                .minItems(1001);
+            for (let seed = 1; seed <= 50; seed++) {
+                const [value] = fc.sample(makeArbitrary(schema), { numRuns: 1, seed });
+                const distinct = new Set(value);
+                expect(distinct.size, `seed ${seed}`).to.equal(1001);
+            }
+        });
+
+        test('as many unique items as a union of types has values', () => {
+            const schema = arraySchema(customSchema({ type: ['null', 'boolean'] }))
+                .uniqueItems(true)
+                .minItems(3);
+            for (const value of sample(schema)) {
+                expect(value).to.have.members([null, false, true]);
+            }
+        });
+
+        test('unique items of a branch with too few values come from another', () => {
+            const schema = mergeSchema().anyOf([
+                arraySchema(booleanSchema()).uniqueItems(true).minItems(3),
+                stringSchema(),
+            ]);
+            for (const value of sample(schema)) {
+                expect(value).to.be.a('string');
+            }
+        });
+
+        test('unique items with no static count of values', () => {
+            const schema = arraySchema(customSchema({ type: ['boolean', 'string'] }))
+                .uniqueItems(true)
+                .minItems(3);
+            for (const value of sample(schema)) {
+                const distinct = new Set(value);
+                expect(distinct.size).to.equal(value.length);
+            }
         });
 
         test('just enough distinct items', () => {

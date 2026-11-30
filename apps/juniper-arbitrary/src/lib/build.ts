@@ -63,7 +63,41 @@ interface Built {
      * At the depth limit fast-check takes the first choice, which must be one that does.
      */
     readonly recursive: boolean;
+    /**
+     * At most how many different values (by {@link canonicalJson}) match, when the schema alone
+     * bounds them: `null`, booleans, enums and integers between bounds. Unset when unbounded or
+     * unknown.
+     */
+    readonly distinct?: number;
 }
+
+/**
+ * At most how many different values the results match together.
+ *
+ * @param results - built parts
+ * @returns sum of their counts, or undefined when any is unknown
+ */
+const sumDistinct = (results: readonly Built[]): number | undefined => {
+    let sum = 0;
+    for (const { distinct } of results) {
+        if (distinct === undefined) {
+            return undefined;
+        }
+        sum += distinct;
+    }
+    return sum;
+};
+
+/**
+ * How many different values a list holds, as JSON Schema compares them.
+ *
+ * @param values - JSON values
+ * @returns count of distinct values
+ */
+const countDistinct = (values: readonly unknown[]): number => {
+    const distinct = new Set(values.map(value => canonicalJson(value)));
+    return distinct.size;
+};
 
 interface BuiltType extends Built {
     /**
@@ -249,6 +283,8 @@ export class Builder {
             : {
                   arbitrary: filtered(chosen.arbitrary, this.#lazyValidator(node, path), path),
                   recursive: chosen.recursive,
+                  // Filtering only removes values
+                  ...(chosen.distinct !== undefined && { distinct: chosen.distinct }),
               };
     }
 
@@ -274,6 +310,7 @@ export class Builder {
         // would always take its first choice there, so deep values would all be the same type, and
         // `uniqueItems` arrays of them couldn't fill `minItems`
         const isDepthLimited = rest.some(result => result.recursive);
+        const distinct = sumDistinct(results);
         return {
             arbitrary: fc.oneof(
                 {
@@ -284,6 +321,7 @@ export class Builder {
                 ...rest.map(result => result.arbitrary)
             ),
             recursive: first.recursive,
+            ...(distinct !== undefined && { distinct }),
         };
     }
 
@@ -312,6 +350,7 @@ export class Builder {
                     // Whatever else the branch says about these values is left to the validator
                     exact: false,
                     recursive: false,
+                    distinct: countDistinct(allowed),
                 },
             ];
         }
@@ -324,10 +363,10 @@ export class Builder {
 
     #buildType(branch: Branch, type: TypeName, path: string): BuiltType | Unmatched {
         if (type === 'null') {
-            return { arbitrary: fc.constant(null), exact: true, recursive: false };
+            return { arbitrary: fc.constant(null), exact: true, recursive: false, distinct: 1 };
         }
         if (type === 'boolean') {
-            return { arbitrary: fc.boolean(), exact: true, recursive: false };
+            return { arbitrary: fc.boolean(), exact: true, recursive: false, distinct: 2 };
         }
         if (type === 'array') {
             return this.#buildArray(branch, path);
@@ -397,6 +436,11 @@ export class Builder {
             return { unmatchedAt: path };
         }
         checkSize(minimumLength, 'An array', path);
+        // Items without enough different values for `minItems`, which `uniqueArray` would only
+        // find out by generating
+        if (uniqueItems && items?.distinct !== undefined && restMin > items.distinct) {
+            return { unmatchedAt: `${path}/uniqueItems` };
+        }
 
         const arrayConstraints = {
             depthIdentifier: this.#depthIdentifier,

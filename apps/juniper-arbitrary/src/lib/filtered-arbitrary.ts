@@ -100,6 +100,27 @@ export class LazyArbitrary<T> extends fc.Arbitrary<T> {
 }
 
 /**
+ * Draws in a row allowed per distinct item found, see {@link repeatBudget}.
+ */
+const repeatsPerItem = 16;
+
+/**
+ * How many draws in a row may turn up no new item before the items are taken to have no more
+ * distinct values, once `found` have turned up.
+ *
+ * A coupon collector: of `n` values drawn evenly, with `found` of them seen, a draw is new with
+ * probability `(n - found) / n`, so the last one takes `n` draws on average. Allowing `16` times
+ * that misses a value that exists with probability `e ** -16`, about 1e-7, however many values
+ * there are. At least 1000, for a few values drawn unevenly, as a union draws its types evenly
+ * before their values. Draws stay seeded by `random`, so whether it gives up is the same every run
+ * of a seed.
+ *
+ * @param found - distinct items seen so far
+ * @returns draws in a row without a new item before giving up
+ */
+const repeatBudget = (found: number): number => Math.max(maxAttempts, repeatsPerItem * (found + 1));
+
+/**
  * Constraints of `uniqueArray`: fast-check's, with the selector items are compared by.
  *
  * @template T type of the items
@@ -111,10 +132,11 @@ type UniqueArrayConstraints<T> = fc.UniqueArraySharedConstraints & {
 
 /**
  * `fc.uniqueArray` for items that may have fewer distinct values than `minLength`, such as
- * `{ items: { type: 'boolean' }, uniqueItems: true, minItems: 3 }`. fast-check retries forever
- * when an array comes up short, so first the items must reach `minLength` distinct values within
- * a budget of attempts, as in `filtered`. How many distinct values the items have is a property
- * of the schema, so only the first array checks.
+ * `{ items: { type: 'string', pattern: '^[ab]$' }, uniqueItems: true, minItems: 3 }`. fast-check
+ * retries forever when an array comes up short, so first the items must reach `minLength` distinct
+ * values, giving up once too many draws in a row turn up nothing new (see {@link repeatBudget}).
+ * How many distinct values the items have is a property of the schema, so only the first array
+ * checks.
  *
  * @template T type of the items
  */
@@ -156,22 +178,24 @@ class UniqueArrayArbitrary<T> extends fc.Arbitrary<T[]> {
     }
 
     /**
-     * Throw unless the items reach `minLength` distinct values, with no more than the budget of
-     * repeats in a row.
+     * Throw unless the items reach `minLength` distinct values before {@link repeatBudget} draws in
+     * a row repeat ones already seen.
      *
      * @param random - a copy of the random source, so the arrays generated stay the same
      * @throws {UnsatisfiableSchemaError} when the items repeat too often to fill `minLength`
      */
     #check(random: fc.Random): void {
         const seen = new Set<unknown>();
+        let draws = 0;
         let repeats = 0;
         while (seen.size < this.#minLength) {
             const { size } = seen;
             seen.add(this.#selector(this.#items.generate(random, undefined).value));
+            draws++;
             repeats = seen.size > size ? 0 : repeats + 1;
-            if (repeats === maxAttempts) {
+            if (repeats === repeatBudget(seen.size)) {
                 throw new UnsatisfiableSchemaError(
-                    `Found ${seen.size} distinct items in ${maxAttempts} attempts, ${this.#minLength} needed`,
+                    `Found ${seen.size} distinct items in ${draws} draws, ${this.#minLength} needed: the last ${repeats} found nothing new`,
                     this.#path
                 );
             }

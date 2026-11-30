@@ -27,4 +27,6 @@ Generators aim at each keyword, then a validator checks the result. How a keywor
 
 A value is rejected up to 1000 times in a row before generation throws [`UnsatisfiableSchemaError`](/packages/juniper-arbitrary/reference/api#errors). That only happens for a schema random values rarely satisfy, such as a backreference in a `pattern`. Use a simpler schema, or a hand-written arbitrary with `.chain()`, for that part.
 
+A `uniqueItems` array throws it too when its items have fewer distinct values than `minItems`. Where the schema alone counts them (`null`, booleans, enums, integers between bounds, and unions of these), building throws. Otherwise the first array draws items until it has enough, and throws once 16 draws per distinct item found (at least 1000) in a row turn up nothing new: by then a value still unseen is all but impossible, so items that need nearly every value, such as all 1001 integers from 0 to 1000, still generate.
+
 Building throws it too when a value of a type the schema allows must hold more than 100,000 items, characters or properties (`minItems`, `minContains`, `minLength`, `minProperties`): one value that large already takes seconds to generate, and much larger ones run out of memory.

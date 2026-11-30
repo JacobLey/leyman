@@ -4,6 +4,10 @@ import * as fc from 'fast-check';
 export interface NumberResult {
     readonly arbitrary: fc.Arbitrary<number>;
     readonly exact: boolean;
+    /**
+     * How many different values the arbitrary generates, when few enough to count. Unset otherwise.
+     */
+    readonly distinct?: number;
 }
 
 interface Bound {
@@ -43,6 +47,10 @@ interface Multiples {
      * Whether every value is exactly a multiple inside the bounds.
      */
     readonly exact: boolean;
+    /**
+     * How many multiples lie inside the bounds, when the arbitrary covers them all. Unset otherwise.
+     */
+    readonly distinct?: number;
 }
 
 /**
@@ -142,7 +150,13 @@ const multiples = (
     const safeMin = Math.max(min + Number(isMinExcluded), -safeLimit);
     const safeMax = Math.min(max - Number(isMaxExcluded), safeLimit);
     if (safeMin <= safeMax) {
-        return toMultiples(fc.integer({ min: safeMin, max: safeMax }), safeMin, safeMax, step);
+        const isEveryMultiple =
+            safeMin === min + Number(isMinExcluded) && safeMax === max - Number(isMaxExcluded);
+        return {
+            ...toMultiples(fc.integer({ min: safeMin, max: safeMax }), safeMin, safeMax, step),
+            // At most one multiple per multiplier, so this many at most
+            ...(isEveryMultiple && { distinct: safeMax - safeMin + 1 }),
+        };
     }
     if (min > max || (min === max && (isMinExcluded || isMaxExcluded))) {
         return null;
@@ -199,6 +213,7 @@ export const numberArbitrary = (branch: Branch, isInteger: boolean): NumberResul
                 arbitrary: result.arbitrary,
                 // Multiplying a fraction rounds, and may land off the multiple
                 exact: result.exact && branch.multipleOf.length <= 1 && isStepInteger,
+                ...(result.distinct !== undefined && { distinct: result.distinct }),
             }
         );
     }
