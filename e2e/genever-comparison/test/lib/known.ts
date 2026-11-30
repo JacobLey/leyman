@@ -4,21 +4,38 @@ import type { Finding } from '#test/lib/values.js';
 const invalidPattern = 'Invalid regular expression';
 
 /**
+ * The answers of an implementation that ran as it should: generating, or failing on a mistake in the schema.
+ */
+const schemaAnswers: ReadonlySet<string> = new Set([
+    'ok',
+    'invalid',
+    'strict',
+    'unsupported',
+    'load',
+]);
+
+/**
  * Names a discrepancy that is already known and left undecided, so a long run keeps looking for others:
  *
  * - `pattern dialect`: the TypeScript genever checks a `pattern` (or `patternProperties` key) is an ECMAScript regular
  *   expression with the `u` flag, as JSON Schema says it is, while genever-go parses it with RE2, rejecting only
  *   patterns no dialect reads. So `(?i)a` or `\A` is an invalid schema to one, and `[^]` to the other.
+ *   Only where the other generates, or fails on a mistake in the schema, so a crash, panic or hang beside it is still
+ *   found. That mistake may be another than the pattern, at another pointer: the first mistake one finds may be a
+ *   pattern only it rejects, before one both reject, as of `{ "patternProperties": { "\\Q.\\E": true, "^a": { "anyOf":
+ *   [] } } }`.
  *
  * @param ts - the TypeScript genever's answer
  * @param go - genever-go's
  * @returns the known discrepancy's name, or `null`
  */
-export const classifyKnown = (ts: GenerateResult, go: GenerateResult): string | null =>
-    ts.message?.startsWith(invalidPattern) === true ||
-    go.message?.startsWith(invalidPattern) === true
-        ? 'pattern dialect'
-        : null;
+export const classifyKnown = (ts: GenerateResult, go: GenerateResult): string | null => {
+    const isDialect = (side: GenerateResult, other: GenerateResult): boolean =>
+        side.kind === 'invalid' &&
+        side.message?.startsWith(invalidPattern) === true &&
+        schemaAnswers.has(other.kind);
+    return isDialect(ts, go) || isDialect(go, ts) ? 'pattern dialect' : null;
+};
 
 /**
  * Whether a value holds a number an int64 can't hold: every float64 that large is an integer.

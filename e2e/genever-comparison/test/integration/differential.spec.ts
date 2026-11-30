@@ -1,12 +1,15 @@
 import type { Context } from 'mocha';
-import type { GenerateCase } from '#test/lib/schema-arbitrary.js';
+import type { GenerateCase, Json } from '#test/lib/schema-arbitrary.js';
 import type { ValueCase } from '#test/lib/values.js';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
+import { genever } from 'genever';
 import { after, before, suite, test } from 'mocha-chain';
+import { typeCheck } from '#internal/type-check.js';
 import {
     buildGoHelper,
     generateDifference,
+    goDecode,
     GoGenerator,
     tsGenerate,
 } from '#test/lib/differential.js';
@@ -76,6 +79,33 @@ suite('differential', () => {
             const [ts, goResult] = [tsGenerate(item), await go.generate(item)];
             expect([ts.kind, goResult.kind]).to.deep.equal(['invalid', 'ok']);
             expect(classifyKnown(ts, goResult)).to.equal('pattern dialect');
+        });
+
+        test('a pattern dialect hides no other failure', () => {
+            const dialect = {
+                kind: 'invalid',
+                pointer: '#/pattern',
+                message: 'Invalid regular expression: /a\\z/v: Invalid escape',
+            };
+            expect(classifyKnown(dialect, { kind: 'ok' })).to.equal('pattern dialect');
+            expect(classifyKnown({ kind: 'ok' }, dialect)).to.equal('pattern dialect');
+            // The other may fail first on another mistake, which a pattern only one rejects came before
+            expect(
+                classifyKnown(dialect, {
+                    kind: 'invalid',
+                    pointer: '#/anyOf',
+                    message: 'anyOf must not be empty',
+                })
+            ).to.equal('pattern dialect');
+            for (const other of [
+                { kind: 'panic', message: 'runtime error' },
+                { kind: 'crash', message: 'TypeError' },
+                { kind: 'died', message: 'fatal error: stack overflow' },
+                { kind: 'hang' },
+            ]) {
+                expect(classifyKnown(dialect, other)).to.equal(null);
+                expect(classifyKnown(other, dialect)).to.equal(null);
+            }
         });
 
         test('flags only ECMAScript sets', async () => {
@@ -194,6 +224,47 @@ suite('differential', () => {
                     accepted: [{ cvv: 'x' }, { card: 'c', cvv: 1 }],
                     rejected: [{ card: 'c', cvv: 'x' }],
                 },
+                // The variant of the most keys failed to decode the value, which the next holds
+                {
+                    schema: {
+                        anyOf: [
+                            {
+                                type: 'object',
+                                properties: { a: { type: 'string' } },
+                                additionalProperties: false,
+                            },
+                            { type: 'object', properties: { b: { type: 'number' } } },
+                        ],
+                    },
+                    accepted: [{ a: 1 }, { a: 'x' }, { b: 1, a: true }],
+                    rejected: [{ b: 'y' }],
+                },
+                // Both kept an intersection open beside a closed member, each fixed on its side
+                {
+                    schema: {
+                        allOf: [
+                            { type: 'object', properties: { a: { type: 'string' } } },
+                            {
+                                type: 'object',
+                                additionalProperties: false,
+                                properties: { a: { type: 'string' }, b: { type: 'number' } },
+                            },
+                        ],
+                    },
+                    accepted: [{}, { a: 'x', b: 1 }],
+                    rejected: [{ a: 'x', c: 1 }],
+                },
+                // Both ignored `unevaluatedProperties: false`
+                {
+                    schema: {
+                        type: 'object',
+                        allOf: [{ properties: { a: { type: 'string' } } }],
+                        properties: { b: { type: 'number' } },
+                        unevaluatedProperties: false,
+                    },
+                    accepted: [{}, { a: 'x', b: 1 }],
+                    rejected: [{ c: 1 }, { A: 'x' }],
+                },
                 // TypeScript rejected an object sharing no property with a type of only optional ones, from a variable
                 {
                     schema: { type: 'object', properties: { a: { type: 'string' } } },
@@ -203,6 +274,80 @@ suite('differential', () => {
             ];
             const report = await checkValueCases(cases);
             expect(report.findings).to.deep.equal([]);
+        });
+
+        test('both close the same objects', async function (this: Context) {
+            this.timeout(120_000);
+            // Values each schema rejects only for a key it doesn't allow. The TypeScript type rejects such a key in a
+            // literal (assigned from a variable, no type does), and the Go struct fails to decode it, so the two agree
+            // on which objects are closed
+            const cases: { readonly schema: Json; readonly rejected: readonly Json[] }[] = [
+                // An intersection is closed when any member is
+                {
+                    schema: {
+                        allOf: [
+                            { type: 'object', properties: { a: { type: 'string' } } },
+                            {
+                                type: 'object',
+                                additionalProperties: false,
+                                properties: { a: { type: 'string' }, b: { type: 'number' } },
+                            },
+                        ],
+                    },
+                    rejected: [{ a: 'x', c: 1 }],
+                },
+                {
+                    schema: {
+                        type: 'object',
+                        properties: { a: { type: 'string' } },
+                        unevaluatedProperties: false,
+                    },
+                    rejected: [{ b: 1 }, { A: 'x' }],
+                },
+                {
+                    schema: {
+                        type: 'object',
+                        allOf: [{ properties: { a: { type: 'string' } } }],
+                        properties: { b: { type: 'number' } },
+                        unevaluatedProperties: false,
+                    },
+                    rejected: [{ a: 'x', c: 1 }],
+                },
+            ];
+            const valueCases = cases.map(({ schema, rejected }) => ({ schema, values: rejected }));
+            const diagnostics = typeCheck(
+                Object.fromEntries(
+                    valueCases.flatMap(({ schema, values }, index) => [
+                        [`g${index}.ts`, genever(schema, { strict: false })],
+                        [
+                            `v${index}.ts`,
+                            [
+                                `import type { Schema } from './g${index}.js';`,
+                                ...values.map(
+                                    (value, valueIndex) =>
+                                        `export const v${valueIndex}: Schema = ${JSON.stringify(value)};`
+                                ),
+                            ].join('\n'),
+                        ],
+                    ])
+                )
+            );
+            const goCases = await goDecode(valueCases);
+            expect(
+                valueCases.map(({ values }, index) => ({
+                    ts: values.map((_, valueIndex) =>
+                        (diagnostics[`v${index}.ts`] ?? []).some(
+                            ({ line }) => line === 1 + valueIndex
+                        )
+                    ),
+                    go: goCases[index]!.outcomes,
+                }))
+            ).to.deep.equal(
+                valueCases.map(({ values }) => ({
+                    ts: values.map(() => true),
+                    go: values.map(() => 'rejected'),
+                }))
+            );
         });
 
         test('values a schema with a key of Object.prototype accepts', () => {
