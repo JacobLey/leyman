@@ -71,7 +71,7 @@ suite('cli', () => {
                     code: 1,
                     stderr: [
                         'Files are out of date. Run load-populate-files without --ci to update them',
-                        `Caused by: PopulateFilesCheckError: File ${Path.join(import.meta.dirname, '../../test/data/out-of-sync.txt')} not up to date. Reason: content-changed`,
+                        String.raw`Caused by: PopulateFilesCheckError: File ${Path.join(import.meta.dirname, '../../test/data/out-of-sync.txt')} not up to date. Reason: content-changed (line 1: expected "\u0001\u0002\u0003\u0004", found "This file is out of sync")`,
                         '',
                     ].join('\n'),
                     stdout: '',
