@@ -45,7 +45,9 @@ suite('Handle used outside the suite of its hook', () => {
 
         const { passes, failures } = await runFixture();
 
+        // Failures would list the parent's `after` of "Nested after" if it didn't receive the nested suite's context
         expect(sortedTitles(passes)).to.deep.equal([
+            'Nested after inner inner runs',
             'Nested suite inner inner sees n',
             'Sibling suites A A sees port',
         ]);

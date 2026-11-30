@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- mocha-chain`, never by hand.
-7fa27ed1989837f58f42db4f6109f167127650e7fb0eb50eb5e988a8d05f84da  tools/test-chain/mocha-chain/README.md
+5ee10621432c8005bf8d566c2005aa023f63bc6d0877d9acf2b98535ab9af4ef  tools/test-chain/mocha-chain/README.md
 9e87007eab4b6a3e6126ee23113ddc212a11ffb3c20f0163c9560753ed9bdd00  tools/test-chain/mocha-chain/WHY-MOCHA-CHAIN.md
 e1ffba095a688553be9097e4be28715aa86b208fa2305bc0309275ab0d9fc398  tools/test-chain/mocha-chain/dist/index.d.ts
 074b8e11d51607244ab28650cf98071193098638fe28f24d49b556a9489039b6  tools/test-chain/mocha-chain/dist/lib/types.d.ts
