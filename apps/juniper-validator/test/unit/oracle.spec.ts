@@ -56,8 +56,8 @@ const compileDirectly = (
     ).compile(schema);
 
 /**
- * Formats ajv-formats checks. Juniper also knows `iri`, `iri-reference`, `idn-email` and `idn-hostname`, which strict
- * mode rejects as unknown.
+ * Formats ajv-formats checks. Juniper also knows `iri`, `iri-reference`, `idn-email` and `idn-hostname`, which
+ * juniper-validator checks itself: `compileDirectly` has only ajv-formats, so has no answer of its own to compare with.
  */
 const formats = [
     'binary',
