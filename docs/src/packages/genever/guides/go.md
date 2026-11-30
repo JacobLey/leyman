@@ -49,6 +49,8 @@ Every type holds every value the schema accepts, and can tell apart the values t
 
 The one value a type doesn't hold is an `integer` an `int64` can't: one outside its range, such as `1e20`, or written with a fraction or exponent, such as `1.0` or `1e2`. It fails to decode, rather than being rounded.
 
+Under `additionalProperties: false`, an object with a key its struct has no field for fails to decode. `unevaluatedProperties: false` closes a struct the same way when the keys other keywords evaluate are known from the schema alone: those of `properties` and `patternProperties`, in the schema, its `allOf` members and the schemas its `$ref`s refer to. Of a `oneOf` or `anyOf`, an object decodes into the variant that may hold its keys and declares the most of them, or else into the next of those that decodes it, in the order they are written. A `oneOf` is read as an `anyOf`, so a value two variants hold goes to the one picked first.
+
 Each operation gets `<Id>Input`, what a call sends (its JSON body, `<Id>Body`, and its path, query, header and cookie parameters), `<Id>Response<Status>`, each JSON response body, and `<Id>Result`, what a handler answers with or a client gets back. With `--parameter-defaults`, it also gets `<Id>Request`, what a handler gets once a validator filled in defaults. An operation without an `operationId` is named after its method and path: `post /users/{id}` is `PostUsersIdInput`.
 
 `<Id>Result` is the Go form of genever's `OperationResult`: a pointer field per documented response, of which exactly one is set, named after its status's reason phrase from RFC 9110 and tagged with the status. A range's or `default`'s field holds the status with the body, as it could be any of several:
@@ -68,7 +70,7 @@ Decoding fails only when a value's shape doesn't fit, such as the wrong JSON kin
 
 ## Compared to genever
 
-Go can't say everything TypeScript can, so some types are wider: a `pattern` is a `string`, an enum's constants don't restrict its type, and `encoding/json` matches keys case-insensitively. Without unions, a result is a struct of which one field is set, rather than a union of `{ status, body }`. The full list is in the [README](https://github.com/JacobLey/leyman/tree/main/apps/genever/go#compared-to-genever).
+Go can't say everything TypeScript can, so some types are wider: a `pattern` is a `string`, an enum's constants don't restrict its type, and the few structs `encoding/json` reads alone, such as an operation's parameters, match keys case-insensitively. Without unions, a result is a struct of which one field is set, rather than a union of `{ status, body }`. The full list is in the [README](https://github.com/JacobLey/leyman/tree/main/apps/genever/go#compared-to-genever).
 
 Its output is kept in sync the same way, through the Go implementations of [populate-files](/packages/populate-files/guides/go) and [generated-signature](/packages/generated-signature/guides/go). Manifests record it as `genever-go`, so the two genevers never take each other's output as up to date.
 
