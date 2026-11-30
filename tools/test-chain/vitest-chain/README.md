@@ -88,7 +88,7 @@ export default {
 };
 ```
 
-A hook or test chained from a hook whose context isn't available to it fails with `HookOrderError`, instead of waiting for that context or receiving another suite's. That is a hook that runs before the one it is chained from, or a handle used outside the suite that declares its hook (and suites nested in it), such as in a sibling suite. The message names the hook, and the error's `cause` shows where it is declared.
+A hook or test chained from a hook whose context isn't available to it fails with `HookOrderError`, instead of waiting for that context or receiving another suite's. That is a hook that runs before the one it is chained from, or a handle used outside the suite that declares its hook (and suites nested in it), such as in a sibling suite. The one exception is an `afterAll` chained from a nested suite's `afterAll`, in the parent suite: the parent's `afterAll` hooks run once the nested suite's have. The message names the hook, and the error's `cause` shows where it is declared.
 
 `HookOrderError` and `HookContextError` are exported from `vitest-chain`, for `instanceof` checks.
 

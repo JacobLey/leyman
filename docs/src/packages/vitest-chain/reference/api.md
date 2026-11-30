@@ -26,7 +26,7 @@ A test may return anything, as in Vitest, which awaits a promise and ignores any
 ## Requirements and errors
 
 - Vitest must run hooks in declaration order, so set `sequence.hooks: 'list'` in its config. A hook that runs before one it's chained to fails with `HookOrderError`. Under the default (`'stack'`), that only happens once an after hook is chained from another after hook, so a missing setting can go unnoticed until then.
-- A handle reaches only the suite that declares its hook, and suites nested in it. Used anywhere else, such as in a sibling suite, what's chained from it fails with `HookOrderError` rather than waiting for the context or receiving another suite's. The message names the hook, and the error's `cause` shows where it's declared.
+- A handle reaches only the suite that declares its hook, and suites nested in it, except that the parent suite's `afterAll` may chain from a nested suite's `afterAll`, which has run by then. Used anywhere else, such as in a sibling suite, what's chained from it fails with `HookOrderError` rather than waiting for the context or receiving another suite's. The message names the hook, and the error's `cause` shows where it's declared.
 - `HookOrderError` and `HookContextError` are exported from `vitest-chain`.
 - Declaring a suite, hook or test while a hook or test is running throws.
 - If a hook fails, the `afterEach`/`afterAll` hooks chained to it still run, with the context produced before the failure.
