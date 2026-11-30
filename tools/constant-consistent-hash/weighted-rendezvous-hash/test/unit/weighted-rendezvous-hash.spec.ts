@@ -302,6 +302,13 @@ suite('createRendezvousHash', () => {
                 expect(() => createRendezvousHash([...nodes, { name, size: 0 }])).to.throw(
                     RangeError
                 );
+                // Before uniqueness, so a repeated ill-formed name is reported as ill-formed
+                expect(() =>
+                    createRendezvousHash([
+                        { name, size: 1 },
+                        { name, size: 1 },
+                    ])
+                ).to.throw(RangeError, 'node names must be well-formed Unicode');
             }
         });
 

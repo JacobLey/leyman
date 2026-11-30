@@ -116,15 +116,15 @@ const normalizeNodes = <Node extends WeightedNode>(
     const names = new Set<string>();
     const sized: Node[] = [];
     for (const node of nodes) {
-        if (names.has(node.name)) {
-            throw new RangeError(`node names must be unique, received ${node.name} twice`);
-        }
-        names.add(node.name);
         if (!node.name.isWellFormed()) {
             throw new RangeError(
                 `node names must be well-formed Unicode, received ${JSON.stringify(node.name)}`
             );
         }
+        if (names.has(node.name)) {
+            throw new RangeError(`node names must be unique, received ${node.name} twice`);
+        }
+        names.add(node.name);
         // eslint-disable-next-line unicorn/no-impossible-length-comparison -- `size` is a weight, not a collection size
         if (!Number.isSafeInteger(node.size) || node.size < 0) {
             throw new RangeError(
