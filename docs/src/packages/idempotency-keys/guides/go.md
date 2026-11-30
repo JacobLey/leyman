@@ -157,4 +157,6 @@ The two agree on every hash and every record. Where Go's HTTP types differ from 
 
 The [interop e2e](/packages/idempotency-keys/reference/specification#interop) runs a server in each language against the other on every store and notifier.
 
+Version 0.3.1 follows the specification's later clarifications, on requests a `fetch` server can't receive but a `net/http` one can: a `GET` or `HEAD` body is no longer hashed, and method and header names change case only in their ASCII letters. Those requests get a different fingerprint than they did, so Go servers before and after 0.3.1 sharing a store disagree on them (a replay on one is a `422` on the other). Update them together. No other fingerprint changed.
+
 The full API is in the [README](https://github.com/JacobLey/leyman/tree/main/tools/idempotency-keys/go) and the package docs (`go doc`), and versions are in its [changelog](https://github.com/JacobLey/leyman/blob/main/tools/idempotency-keys/go/CHANGELOG.md).
