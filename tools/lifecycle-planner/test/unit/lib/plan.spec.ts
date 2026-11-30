@@ -107,13 +107,17 @@ suite('planLifecycle', () => {
         test('A binding named after a lifecycle target', () => {
             expect(() =>
                 plan({ stages: { overlap: {} }, bindings: { overlap: 'overlap' } })
-            ).to.throw('Overlap in lifecycle hook and target: overlap');
+            ).to.throw(
+                'Bound target overlap has the name of stage overlap, which the lifecycle generates. Rename the target, or remove its binding'
+            );
         });
 
         test('A binding to a hook that does not exist', () => {
             expect(() =>
                 plan({ stages: { myStage: {} }, bindings: { myTarget: 'doesNotExist' } })
-            ).to.throw('Hook for target myTarget not found: doesNotExist');
+            ).to.throw(
+                'Target myTarget is bound to doesNotExist, which is not a stage or hook. Bind it to an existing stage:hook (or a stage without hooks), or add doesNotExist to the stages'
+            );
         });
 
         test('A binding to an anchor', () => {

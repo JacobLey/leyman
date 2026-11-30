@@ -220,9 +220,8 @@ Prints an explanation as an indented outline: the package, then each numbered st
 
 Schemas of a config file, so a backend's JSON schema describes stages and bindings the same way. Each one is a [Standard JSON Schema](https://standardschema.dev/json-schema), so `schema['~standard'].jsonSchema.input({ target })` returns its JSON Schema, which you can pass to a validator or put in your own config schema. The type each one describes is the planner's own, so a validated config can go straight to `planLifecycle`.
 
-- `hooksSchema`: an array of unique, non-empty hook names other than `_`. Its type is `readonly string[]`.
 - `bindingsSchema`: an object of target names mapped to their hook, in `stage:hook` format. Its type is `Readonly<Record<string, string>>`.
-- `makeStagesSchema(dependsOnSchema)`: an object of stages by name, each with optional `hooks` and a `dependsOn` in the task runner's own schema. Its type is `StagesSchema<Dependency>`, which describes `LifecycleConfig<Dependency>['stages']`.
+- `makeStagesSchema(dependsOnSchema)`: an object of stages by name, each with optional `hooks` (unique, non-empty names other than `_`) and a `dependsOn` in the task runner's own schema. Its type is `StagesSchema<Dependency>`, which describes `LifecycleConfig<Dependency>['stages']`.
 
 The schemas support the `draft-2020-12`, `draft-07` and `openapi-3.0` targets, and render the same JSON Schema for each, as they only use keywords all three read the same way. Any other target throws.
 

@@ -7,7 +7,7 @@ import { expect } from '@leyman/expect';
 import { arraySchema, customSchema, stringSchema } from 'juniper';
 import { makeArbitrary } from 'juniper-arbitrary';
 import { makeValidator } from 'juniper-validator';
-import { bindingsSchema, hooksSchema, makeStagesSchema, planLifecycle } from 'lifecycle-planner';
+import { bindingsSchema, makeStagesSchema, planLifecycle } from 'lifecycle-planner';
 import { suite, test } from 'mocha-chain';
 import { turboFormat } from '#test/helpers/formats.js';
 
@@ -63,13 +63,6 @@ const render = (
 suite('Schemas', () => {
     for (const target of targets) {
         suite(target, () => {
-            test('Renders hooks', () => {
-                expect(render(hooksSchema, target)).to.deep.equal({
-                    input: hooksJson,
-                    output: hooksJson,
-                });
-            });
-
             test('Renders bindings', () => {
                 expect(render(bindingsSchema, target)).to.deep.equal({
                     input: bindingsJson,
@@ -99,7 +92,6 @@ suite('Schemas', () => {
 
     suite('Unsupported target', () => {
         for (const [name, schema] of [
-            ['hooks', hooksSchema],
             ['bindings', bindingsSchema],
             ['stages', makeStagesSchema(echoSchema)],
         ] as const) {
@@ -197,9 +189,6 @@ suite('Schemas', () => {
 
     suite('Types', () => {
         test('Describe the config the planner accepts', () => {
-            expectTypeOf<StandardJSONSchemaV1.InferInput<typeof hooksSchema>>().toEqualTypeOf<
-                readonly string[]
-            >();
             expectTypeOf<StandardJSONSchemaV1.InferInput<typeof bindingsSchema>>().toEqualTypeOf<
                 LifecycleConfig<string>['bindings']
             >();

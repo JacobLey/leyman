@@ -157,12 +157,17 @@ const bindTargets = <Dependency>(
 ): Map<string, BoundLifecycleTarget> => {
     const boundTargets = new Map<string, BoundLifecycleTarget>();
     for (const [targetName, hookName] of Object.entries(bindings)) {
-        if (lifecycleTargets.has(targetName)) {
-            throw new Error(`Overlap in lifecycle hook and target: ${targetName}`);
+        const overlap = lifecycleTargets.get(targetName);
+        if (overlap) {
+            throw new Error(
+                `Bound target ${targetName} has the name of ${describeTarget(overlap)}, which the lifecycle generates. Rename the target, or remove its binding`
+            );
         }
         const hook = lifecycleTargets.get(hookName);
         if (!hook) {
-            throw new Error(`Hook for target ${targetName} not found: ${hookName}`);
+            throw new Error(
+                `Target ${targetName} is bound to ${hookName}, which is not a stage or hook. Bind it to an existing stage:hook (or a stage without hooks), or add ${hookName} to the stages`
+            );
         }
         if (hook.kind === 'anchor') {
             throw new Error(`Target ${targetName} cannot be part of anchor hook ${hook.name}`);

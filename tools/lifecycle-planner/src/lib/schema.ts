@@ -75,14 +75,6 @@ const hooksJsonSchema = (): Record<string, unknown> => ({
 });
 
 /**
- * Hooks of a stage: unique, non-empty names other than `_`.
- */
-export const hooksSchema: StandardJSONSchemaV1<readonly string[]> = standardJsonSchema({
-    input: hooksJsonSchema,
-    output: hooksJsonSchema,
-});
-
-/**
  * Builds a new copy each call, like {@link hooksJsonSchema}.
  *
  * @returns JSON Schema of target names mapped to their hook
