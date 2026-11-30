@@ -236,6 +236,7 @@ func (m *Ci) Test(
 		tested = withNodeFloors(tested).
 			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-suites"})
 	}
+
 	if lowestSuites {
 		// Also reuses the compiled tests and services. It reinstalls with overrides, from the registry, and restores
 		// the lockfile's install afterwards
