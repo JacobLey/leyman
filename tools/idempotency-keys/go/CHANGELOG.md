@@ -2,6 +2,8 @@
 
 ## 0.3.1
 
+The `GET`/`HEAD` body and ASCII case changes below mean a 0.3.0 and a 0.3.1 server sharing a store disagree on those requests (a replay on one is a `422` on the other), so deploy them together. `SpecVersion` stays `"1.1"`: the spec records them as clarifications.
+
 - `ComputeFingerprint` (and so `Handle`) never hashes a `GET` or `HEAD` request's body, as the spec now says: `fetch` can't give such a request a body, so a TypeScript server hashed an empty one where Go hashed the bytes sent.
 - `New` rejects a `WithFingerprintHeaders` name that isn't UTF-8 with an `*OptionError`, as the spec hashes names as UTF-8.
 - `ComputeFingerprint` (and so `Handle`) compares cases in ASCII letters only, as fetch does: a method upper-cases to one of the six normalized methods only by its ASCII letters (`poſt` stays `poſt`, where it was a `POST`), and a named header lower-cases only its ASCII letters (the Kelvin sign `K` no longer names the `k` header). Methods and header names a request can carry are ASCII, so only a server's own non-ASCII names hash differently.

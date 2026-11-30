@@ -390,6 +390,11 @@ receive: a `GET` or `HEAD` request's body is never hashed; a named `host` follow
 every string hashed as UTF-8 must be well-formed; method and header name case is ASCII only; and a raw target is
 decoded as UTF-8 before the URL parser removes tabs and newlines.
 
+These clarifications (2026-11, idempotency-keys-go 0.3.1) change the fingerprint of such requests for the Go
+implementation, whose `net/http` server can receive them: a `GET` or `HEAD` body it used to hash, and a method or header
+name with non-ASCII letters it used to case-fold. Go servers before and after 0.3.1 sharing a store disagree on those
+requests only (a replay on one is a `422` on the other), so update them together. No other fingerprint changed.
+
 ### 1.0
 
 First versioned spec. The 0.1 releases of both packages followed an earlier, unversioned spec, which had no store
