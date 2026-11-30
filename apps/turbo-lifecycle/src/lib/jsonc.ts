@@ -77,27 +77,22 @@ export class JsoncEditor {
     }
 
     /**
-     * Turns one list of strings into another that keeps a subsequence of it in order and appends the rest,
-     * removing and appending elements rather than rewriting the list, so comments between kept elements stay.
+     * Turns one list of strings into another.
+     * When the new list only appends to the old one, the elements are appended, so comments in the list stay.
+     * Otherwise the list is replaced whole, and comments inside it are lost.
+     * Elements are never removed one at a time: in jsonc-parser 3.3.1, removing the last element of a list
+     * written on one line leaves invalid JSON (`["x", "y"]` becomes `["x""]`).
      *
      * @param path - path to the list
      * @param before - the list as it is
      * @param after - the list it becomes
      */
     public setList(path: JSONPath, before: readonly string[], after: readonly string[]): void {
-        let kept = 0;
-        const removed: number[] = [];
-        for (const [index, value] of before.entries()) {
-            if (after[kept] === value) {
-                kept++;
-            } else {
-                removed.push(index);
-            }
+        if (before.some((value, index) => after[index] !== value)) {
+            this.set(path, after);
+            return;
         }
-        for (const index of removed.toReversed()) {
-            this.set([...path, index], undefined);
-        }
-        for (const value of after.slice(kept)) {
+        for (const value of after.slice(before.length)) {
             this.set([...path, -1], value);
         }
     }

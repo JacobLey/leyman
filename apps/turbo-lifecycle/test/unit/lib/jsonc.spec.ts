@@ -49,15 +49,35 @@ suite('jsonc', () => {
         });
 
         suite('setList', () => {
-            test('Removes and appends elements, keeping the comments of kept ones', () => {
+            test('Appends elements, keeping the comments in the list', () => {
+                const editor = new JsoncEditor('{\n  "a": [\n    // x\n    "x"\n  ]\n}\n');
+                editor.setList(['a'], ['x'], ['x', 'y']);
+
+                expect(editor.text).to.equal('{\n  "a": [\n    // x\n    "x",\n    "y"\n  ]\n}\n');
+            });
+
+            test('Replaces a list that loses elements', () => {
                 const editor = new JsoncEditor(
                     '{\n  "a": [\n    // x\n    "x",\n    "y",\n    "z"\n  ]\n}\n'
                 );
                 editor.setList(['a'], ['x', 'y', 'z'], ['x', 'z', 'w']);
 
-                expect(editor.text).to.equal(
-                    '{\n  "a": [\n    // x\n    "x",\n    "z",\n    "w"\n  ]\n}\n'
-                );
+                expect(JSON.parse(editor.text)).to.deep.equal({ a: ['x', 'z', 'w'] });
+            });
+
+            test('Removes the last element of a list on one line', () => {
+                const editor = new JsoncEditor('{ "a": ["x", "y"], "b": 1 }\n');
+                editor.setList(['a'], ['x', 'y'], ['x']);
+
+                expect(JSON.parse(editor.text)).to.deep.equal({ a: ['x'], b: 1 });
+            });
+
+            test('Leaves an unchanged list as it is', () => {
+                const text = '{ "a": ["x", /* y */ "y"] }\n';
+                const editor = new JsoncEditor(text);
+                editor.setList(['a'], ['x', 'y'], ['x', 'y']);
+
+                expect(editor.text).to.equal(text);
             });
 
             test('Appends to an empty list', () => {

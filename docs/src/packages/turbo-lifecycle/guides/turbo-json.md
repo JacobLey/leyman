@@ -4,7 +4,7 @@ description: Which tasks turbo-lifecycle writes into turbo.json, how it rewrites
 
 # How turbo.json is written
 
-turbo-lifecycle edits the root `turbo.json` (or `turbo.jsonc`) and the `turbo.json` of each package. It edits one key at a time, so comments and the layout of everything it doesn't change stay as they were, then formats the files it changed with the workspace's Biome or Prettier, if there is one. The output depends only on the files and `lifecycle.json`, so a second run changes nothing.
+turbo-lifecycle edits the root `turbo.json` (or `turbo.jsonc`) and the `turbo.json` of each package. It edits one key at a time, so comments and the layout of everything it doesn't change stay as they were (except a `dependsOn` list that loses an entry, which is rewritten whole, dropping any comments inside it), then formats the files it changed with the workspace's Biome or Prettier, if there is one. The output depends only on the files and `lifecycle.json`, so a second run changes nothing.
 
 ## Generated tasks
 
