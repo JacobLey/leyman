@@ -108,6 +108,10 @@ export interface TurboConfigFile {
      */
     readonly file: string;
     readonly text: string;
+    /**
+     * Whether it has `extends`, which only a package's `turbo.json` has.
+     */
+    readonly extends: boolean;
     readonly tasks: Readonly<Record<string, TurboTask>>;
 }
 
@@ -125,11 +129,11 @@ export const parseTurboJson = (file: string, text: string): TurboConfigFile => {
         turboJsonValidator.assert(data);
     } catch (err) {
         throw new TurboLifecycleError(
-            `${file} is not a valid turbo.json: each task must be an object with a string description and a list of strings as dependsOn`,
+            `${file} is not a valid turbo.json: extends must be a list of strings, and each task an object with a string description and a list of strings as dependsOn`,
             { cause: err }
         );
     }
-    return { file, text, tasks: data.tasks ?? {} };
+    return { file, text, extends: data.extends !== undefined, tasks: data.tasks ?? {} };
 };
 
 /**

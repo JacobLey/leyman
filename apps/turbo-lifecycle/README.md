@@ -181,12 +181,12 @@ That matters for cheap checks with narrow `inputs`, such as a lint that only rea
 npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--check] [--dry-run]
 ```
 
-| Flag              | Type      | Default          | Description                                                     |
-| ----------------- | --------- | ---------------- | --------------------------------------------------------------- |
-| `--config-file`   | `string`  | `lifecycle.json` | Config file with `stages` and `bindings`, relative to `--cwd`.  |
-| `--cwd`           | `string`  | `.`              | The workspace root, where `turbo.json` is.                      |
-| `--check`, `--ci` | `boolean` | `true` in CI     | Write nothing, and fail listing the files that are out of date. |
-| `--dry-run`       | `boolean` | `false`          | Print which files would change, and write nothing.              |
+| Flag              | Type      | Default          | Description                                                                 |
+| ----------------- | --------- | ---------------- | --------------------------------------------------------------------------- |
+| `--config-file`   | `string`  | `lifecycle.json` | Config file with `stages` and `bindings`, relative to `--cwd`.              |
+| `--cwd`           | `string`  | `.`              | The workspace root, where `turbo.json` is. A package directory is an error. |
+| `--check`, `--ci` | `boolean` | `true` in CI     | Write nothing, and fail listing the files that are out of date.             |
+| `--dry-run`       | `boolean` | `false`          | Print which files would change, and write nothing.                          |
 
 It prints each file it updates. Every file is read and checked before any is written, and if writing or formatting one fails, every file written is restored, so an error leaves the workspace as it was.
 
@@ -233,8 +233,9 @@ turbo-lifecycle exits with code 1 and a message naming the file and what to chan
 - a stage, hook or binding has `#` or `^` in its name;
 - a task in the root `turbo.json` has the name of a stage or hook (`build`, `web#build:pre`), or a package `turbo.json` defines one;
 - a stage depends on a task that turbo-lifecycle generated before but no longer does;
-- there is no `turbo.json`, or both `turbo.json` and `turbo.jsonc`, in a directory;
-- `turbo` isn't installed in the workspace root, or `turbo ls` fails;
+- `--cwd` doesn't exist, or isn't the workspace root: its `turbo.json` has `extends`, so it is a package's;
+- there is no `turbo.json`, or both `turbo.json` and `turbo.jsonc`, in a directory, or one can't be read (a directory, or no permission);
+- `turbo` isn't installed in the workspace root, or `turbo ls` fails or prints output turbo-lifecycle doesn't recognize;
 - the formatter fails on a file it wrote, which prints the formatter's own message;
 - for `explain`, the package or stage doesn't exist, or the files are out of date with `lifecycle.json`.
 

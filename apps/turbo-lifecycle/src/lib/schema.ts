@@ -65,6 +65,7 @@ const turboTaskSchema = objectSchema({
  */
 const turboJsonSchema = objectSchema({
     properties: {
+        extends: arraySchema(stringSchema()),
         tasks: objectSchema({
             properties: {},
             additionalProperties: turboTaskSchema,

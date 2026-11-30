@@ -1,6 +1,6 @@
 import type { Context } from 'mocha';
 import type { Workspace } from '#test/helpers/workspace.js';
-import { mkdir, rm } from 'node:fs/promises';
+import { rm } from 'node:fs/promises';
 import Path from 'node:path';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
@@ -193,10 +193,11 @@ suite('explain', () => {
         });
 
         withWorkspace.test('With a stack trace on an unexpected error', async ({ workspace }) => {
-            await rm(Path.join(workspace.root, 'lifecycle.json'));
-            await mkdir(Path.join(workspace.root, 'lifecycle.json'));
+            // A broken install, which no message of turbo-lifecycle's could explain
+            await rm(Path.join(workspace.root, 'node_modules/turbo'));
+            await workspace.write('node_modules/turbo/package.json', { name: 'turbo' });
 
-            expect(await failure(workspace, ['explain', 'b'])).to.contain('EISDIR');
+            expect(await failure(workspace, ['explain', 'b'])).to.match(/TypeError.*\n\s+at /v);
         });
 
         withWorkspace.test('On a missing config file', async ({ workspace }) => {

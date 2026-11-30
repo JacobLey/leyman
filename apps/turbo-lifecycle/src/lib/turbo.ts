@@ -1,3 +1,4 @@
+import type { JuniperValidator } from 'juniper-validator';
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -39,13 +40,15 @@ const resolveTurboBin = async (root: string): Promise<string> => {
  *
  * @param root - workspace root
  * @param args - arguments, starting with the command, e.g. `['ls', '--output=json']`
+ * @param validator - what the output must look like, as far as turbo-lifecycle reads it
  * @returns parsed stdout
- * @rejects {TurboLifecycleError} if `turbo` isn't installed or the command fails
+ * @rejects {TurboLifecycleError} if `turbo` isn't installed, the command fails, or its output isn't what was expected
  */
-export const runTurboJson = async (
+export const runTurboJson = async <T>(
     root: string,
-    args: readonly [string, ...string[]]
-): Promise<unknown> => {
+    args: readonly [string, ...string[]],
+    validator: JuniperValidator<T>
+): Promise<T> => {
     const turboBin = await resolveTurboBin(root);
     let stdout: string;
     try {
@@ -61,5 +64,23 @@ export const runTurboJson = async (
             cause: err,
         });
     }
-    return JSON.parse(stdout);
+    const command = `turbo ${args.join(' ')}`;
+    let output: unknown;
+    try {
+        output = JSON.parse(stdout);
+    } catch (err) {
+        throw new TurboLifecycleError(
+            `${command} printed output that isn't JSON (${(err as Error).message}). Is turbo a supported version?`,
+            { cause: err }
+        );
+    }
+    try {
+        validator.assert(output);
+    } catch (err) {
+        throw new TurboLifecycleError(
+            `${command} printed JSON turbo-lifecycle doesn't recognize. Is turbo a supported version?\n${(err as Error).message}`,
+            { cause: err }
+        );
+    }
+    return output;
 };

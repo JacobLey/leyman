@@ -123,7 +123,9 @@ suite('Errors and modes', () => {
             await rm(Path.join(workspace.root, 'lifecycle.json'));
             await mkdir(Path.join(workspace.root, 'lifecycle.json'));
 
-            expect(await failure(workspace)).to.contain('EISDIR');
+            expect(await failure(workspace)).to.equal(
+                `${Path.join(workspace.root, 'lifecycle.json')} is not a readable file (EISDIR). Replace it with one\n`
+            );
         });
     });
 
@@ -133,6 +135,24 @@ suite('Errors and modes', () => {
 
             expect(await failure(workspace)).to.equal(
                 `No turbo.json in ${workspace.root}. Run turbo-lifecycle in the root of a Turborepo workspace, or pass it with --cwd\n`
+            );
+        });
+
+        withWorkspace.test('A directory', async ({ workspace }) => {
+            await rm(Path.join(workspace.root, 'turbo.json'));
+            await mkdir(Path.join(workspace.root, 'turbo.json'));
+
+            expect(await failure(workspace)).to.equal(
+                `${Path.join(workspace.root, 'turbo.json')} is not a readable file (EISDIR). Replace it with one\n`
+            );
+        });
+
+        withWorkspace.test("A package's, with extends", async ({ workspace }) => {
+            await workspace.write('packages/a/turbo.json', { extends: ['//'], tasks: {} });
+            await workspace.write('packages/a/lifecycle.json', { stages, bindings });
+
+            expect(await failure(workspace, ['--cwd', 'packages/a'])).to.equal(
+                `${Path.join(workspace.root, 'packages/a/turbo.json')} has "extends", so it is a package's config. Run turbo-lifecycle in the root of the Turborepo workspace, or pass it with --cwd\n`
             );
         });
 
@@ -204,6 +224,60 @@ suite('Errors and modes', () => {
                 expect(await workspace.read('turbo.json')).to.match(/^\{\n {3}"\$schema"/v);
             }
         );
+    });
+
+    withWorkspace.test('--cwd does not exist', async ({ workspace }) => {
+        expect(await failure(workspace, ['--cwd', 'missing'])).to.equal(
+            `Directory not found: ${Path.join(workspace.root, 'missing')}. Pass the workspace root, where turbo.json is, with --cwd\n`
+        );
+    });
+
+    suite('Unexpected turbo output', () => {
+        /**
+         * Replaces the workspace's turbo with a script that prints `output`.
+         *
+         * @param workspace - workspace to change
+         * @param output - what `turbo` prints on stdout
+         */
+        const fakeTurbo = async (workspace: Workspace, output: string): Promise<void> => {
+            await rm(Path.join(workspace.root, 'node_modules/turbo'));
+            await workspace.write('node_modules/turbo/package.json', {
+                name: 'turbo',
+                bin: { turbo: 'bin.js' },
+            });
+            await workspace.write(
+                'node_modules/turbo/bin.js',
+                `process.stdout.write(${JSON.stringify(output)});\n`
+            );
+        };
+
+        withWorkspace.test('Not JSON', async ({ workspace }) => {
+            await fakeTurbo(workspace, 'turbo 9.0.0\n');
+
+            const stderr = await failure(workspace);
+
+            expect(stderr).to.match(/^turbo ls --output=json printed output that isn't JSON \(/v);
+            expect(stderr).to.match(/\)\. Is turbo a supported version\?\n$/v);
+        });
+
+        withWorkspace.test('JSON of another shape', async ({ workspace }) => {
+            await fakeTurbo(workspace, '{"packages":[]}');
+
+            const stderr = await failure(workspace);
+
+            expect(stderr).to.match(
+                /^turbo ls --output=json printed JSON turbo-lifecycle doesn't recognize\. Is turbo a supported version\?\n/v
+            );
+            expect(stderr).to.contain('/packages: must be object');
+        });
+    });
+
+    withWorkspace.test('With a stack trace on an unexpected error', async ({ workspace }) => {
+        // A broken install, which no message of turbo-lifecycle's could explain
+        await rm(Path.join(workspace.root, 'node_modules/turbo'));
+        await workspace.write('node_modules/turbo/package.json', { name: 'turbo' });
+
+        expect(await failure(workspace)).to.match(/TypeError.*\n\s+at /v);
     });
 
     withWorkspace.test('turbo is not installed', async ({ workspace }) => {

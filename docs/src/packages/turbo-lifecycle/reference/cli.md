@@ -13,7 +13,7 @@ npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--check] [--dry-ru
 | Flag              | Type      | Default          | Description                                                                                |
 | ----------------- | --------- | ---------------- | ------------------------------------------------------------------------------------------ |
 | `--config-file`   | `string`  | `lifecycle.json` | Config file with `stages` and `bindings`, relative to `--cwd`.                             |
-| `--cwd`           | `string`  | `.`              | The workspace root, where `turbo.json` is.                                                 |
+| `--cwd`           | `string`  | `.`              | The workspace root, where `turbo.json` is. A package directory is an error.                |
 | `--check`, `--ci` | `boolean` | `true` in CI     | Write nothing, and fail listing the files that are out of date. `--no-check` writes in CI. |
 | `--dry-run`       | `boolean` | `false`          | Print which files would change, and write nothing.                                         |
 
@@ -79,8 +79,9 @@ turbo-lifecycle exits with code 1, and prints a message naming the file and what
 - a root task has the name of a stage or hook, as `build` or `web#build:pre`;
 - a package `turbo.json` defines a stage or hook task;
 - a stage depends on a stale task, one turbo-lifecycle generated before but no longer does;
-- there is no root `turbo.json`, or a directory has both `turbo.json` and `turbo.jsonc`;
-- `turbo` isn't installed in the workspace root, or `turbo ls` fails, which prints Turborepo's own error;
+- `--cwd` doesn't exist, or isn't the workspace root: its `turbo.json` has `extends`, so it is a package's;
+- there is no root `turbo.json`, a directory has both `turbo.json` and `turbo.jsonc`, or a file can't be read (a directory, or no permission);
+- `turbo` isn't installed in the workspace root, or `turbo ls` fails, which prints Turborepo's own error, or prints output turbo-lifecycle doesn't recognize;
 - the formatter fails on a file it wrote, which prints the formatter's own message.
 
 With `--check`, files out of date are an error too:

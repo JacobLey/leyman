@@ -18,10 +18,9 @@ export interface WorkspacePackage {
  *
  * @param root - workspace root
  * @returns packages, in the order Turborepo lists them
- * @rejects {Error} a `TurboLifecycleError` if `turbo` isn't installed or `turbo ls` fails
+ * @rejects {Error} a `TurboLifecycleError` if `turbo` isn't installed, or `turbo ls` fails or prints unexpected output
  */
 export const listPackages = async (root: string): Promise<WorkspacePackage[]> => {
-    const output = await runTurboJson(root, ['ls', '--output=json']);
-    turboLsValidator.assert(output);
+    const output = await runTurboJson(root, ['ls', '--output=json'], turboLsValidator);
     return output.packages.items.map(({ name, path }) => ({ name, path }));
 };

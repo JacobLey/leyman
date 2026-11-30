@@ -114,13 +114,16 @@ export const explainPackage = async (options: ExplainOptions): Promise<Lifecycle
         throw new TurboLifecycleError(`Package ${options.package} not found`);
     }
 
-    const dryRun = await runTurboJson(loaded.root, [
-        'run',
-        ...(options.stage === undefined ? stageNames : [options.stage]),
-        `--filter=${options.package}`,
-        '--dry=json',
-    ]);
-    turboDryRunValidator.assert(dryRun);
+    const dryRun = await runTurboJson(
+        loaded.root,
+        [
+            'run',
+            ...(options.stage === undefined ? stageNames : [options.stage]),
+            `--filter=${options.package}`,
+            '--dry=json',
+        ],
+        turboDryRunValidator
+    );
 
     const tasks = new Map(dryRun.tasks.map(task => [task.taskId, task]));
     return explainLifecycle({

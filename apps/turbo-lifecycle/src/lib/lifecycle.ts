@@ -44,7 +44,7 @@ export interface LifecycleOptions {
  *
  * @param path - absolute path
  * @returns file content, or `null` if there is no file
- * @rejects {Error} if the file exists but can't be read, e.g. it is a directory
+ * @rejects {TurboLifecycleError} if the file exists but can't be read, e.g. it is a directory
  */
 const readOptionalFile = async (path: string): Promise<string | null> => {
     try {
@@ -53,7 +53,10 @@ const readOptionalFile = async (path: string): Promise<string | null> => {
         if (hasCode(err, 'ENOENT')) {
             return null;
         }
-        throw err;
+        throw new TurboLifecycleError(
+            `${path} is not a readable file (${(err as { code: string }).code}). Replace it with one`,
+            { cause: err }
+        );
     }
 };
 
@@ -161,7 +164,15 @@ export const loadLifecycle = async ({
     cwd,
     configFile,
 }: Pick<LifecycleOptions, 'configFile' | 'cwd'>): Promise<LoadedLifecycle> => {
-    const root = await parseCwd(cwd);
+    let root: string;
+    try {
+        root = await parseCwd(cwd);
+    } catch (err) {
+        throw new TurboLifecycleError(
+            `${(err as Error).message}. Pass the workspace root, where turbo.json is, with --cwd`,
+            { cause: err }
+        );
+    }
     const configPath = Path.resolve(root, configFile);
     const relativePath = Path.relative(root, configPath);
     const config = await loadConfig(configPath, relativePath);
@@ -201,6 +212,11 @@ export const findOutdatedFiles = async ({
     if (!rootConfig) {
         throw new TurboLifecycleError(
             `No turbo.json in ${root}. Run turbo-lifecycle in the root of a Turborepo workspace, or pass it with --cwd`
+        );
+    }
+    if (rootConfig.extends) {
+        throw new TurboLifecycleError(
+            `${rootConfig.path} has "extends", so it is a package's config. Run turbo-lifecycle in the root of the Turborepo workspace, or pass it with --cwd`
         );
     }
     const staleTasks = findStaleTasks(rootConfig, lifecyclePlan);
