@@ -113,7 +113,7 @@ suite('turbo-json', () => {
         test('Updates a generated task in place', () => {
             const text = turboJson({
                 ...boundTasks,
-                build: { description: `${MARKER} old`, dependsOn: [], cache: false },
+                build: { description: `${MARKER} old`, dependsOn: [] },
                 lint: {},
             });
 
@@ -241,6 +241,21 @@ suite('turbo-json', () => {
             );
 
             expect(findStaleTasks(root, plan)).to.deep.equal(new Set(['lint:_']));
+        });
+
+        test('Rejects a task of the user with the marker', () => {
+            const root = parseTurboJson(
+                'turbo.json',
+                turboJson({
+                    lint: { description: `${MARKER} my linter`, outputs: [] },
+                    ...generated,
+                })
+            );
+
+            expect(() => findStaleTasks(root, plan)).to.throw(
+                TurboLifecycleError,
+                `Task lint in turbo.json has a description starting with "${MARKER}", which marks the tasks turbo-lifecycle generates, but has fields turbo-lifecycle doesn't write. Change its description`
+            );
         });
     });
 

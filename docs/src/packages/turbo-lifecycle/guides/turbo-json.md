@@ -4,7 +4,7 @@ description: Which tasks turbo-lifecycle writes into turbo.json, how it rewrites
 
 # How turbo.json is written
 
-turbo-lifecycle edits the root `turbo.json` (or `turbo.jsonc`) and the `turbo.json` of each package. It edits one key at a time, so comments and the layout of everything it doesn't change stay as they were (except a `dependsOn` list that loses an entry, which is rewritten whole, dropping any comments inside it), then formats the files it changed with the workspace's Biome or Prettier, if there is one, using the config found from the workspace root. If the formatter fails on a file (Biome rejects trailing commas, which Turborepo accepts), every file is restored and the error prints the formatter's message. The output depends only on the files and `lifecycle.json`, so a second run changes nothing.
+turbo-lifecycle edits the root `turbo.json` (or `turbo.jsonc`) and the `turbo.json` of each package. It edits one key at a time, so comments and the layout of everything it doesn't change stay as they were. A comment next to an entry that changes may move or go: removing a stale task can take the comment above it, appending to a `dependsOn` list moves a comment after its last entry to after the new one, and a `dependsOn` list that loses an entry is rewritten whole, dropping any comments inside it. The file stays valid either way. It then formats the files it changed with the workspace's Biome or Prettier, if there is one, using the config found from the workspace root. If the formatter fails on a file (Biome rejects trailing commas, which Turborepo accepts), every file is restored and the error prints the formatter's message. The output depends only on the files and `lifecycle.json`, so a second run changes nothing.
 
 ## Generated tasks
 
@@ -23,7 +23,7 @@ build:_ → build:pre → build:run → build
 
 A stage without hooks is `build:_ → build`, and its tasks are bound to `build` itself.
 
-Each generated task has a `description` starting with `turbo-lifecycle:`, such as `"turbo-lifecycle: hook run of stage build"`. Turborepo rejects unknown keys in `turbo.json`, so the marker goes in `description`, a field for documentation that doesn't change how the task runs. Generated tasks are updated where they are, and added at the end of `tasks` when new. The next run replaces any edit to them.
+Each generated task has a `description` starting with `turbo-lifecycle:`, such as `"turbo-lifecycle: hook run of stage build"`. Turborepo rejects unknown keys in `turbo.json`, so the marker goes in `description`, a field for documentation that doesn't change how the task runs. Generated tasks are updated where they are, and added at the end of `tasks` when new. The next run replaces any edit to their `description` or `dependsOn`. A task with the marker and any other field, such as `outputs`, is an error rather than a generated task, since replacing or removing it would lose that field: give a task of your own a description that doesn't start with `turbo-lifecycle:`.
 
 Turborepo runs a task with no script by running what it depends on, so `turbo run build` runs the whole chain in every package, and skips bound tasks a package has no script for.
 

@@ -15,7 +15,7 @@ Ideally you would declare the high-level stages once, like a `build` stage with 
 
 `turbo-lifecycle` is a command line tool that does this for Turborepo. It reads the stages and bindings from `lifecycle.json`, and writes them into `turbo.json` as ordinary tasks: one per stage and hook, each depending on the one before it and on the tasks bound to it. `turbo run build` then runs whatever building means for each package, in order. Adding a step is one new binding.
 
-The result is a plain `turbo.json` that you commit. Edits keep your comments and layout, and `--check` fails CI when the file is out of date. A package `turbo.json` that overrides a bound task's `dependsOn` gets its hook added too. If you stop using the tool, `turbo.json` keeps working as it is. `turbo-lifecycle explain <package>` prints the order Turborepo runs a package's stages and bound tasks in.
+The result is a plain `turbo.json` that you commit. Edits change only the entries they need to, so comments and layout elsewhere stay as they were, and `--check` fails CI when the file is out of date. A package `turbo.json` that overrides a bound task's `dependsOn` gets its hook added too. If you stop using the tool, `turbo.json` keeps working as it is. `turbo-lifecycle explain <package>` prints the order Turborepo runs a package's stages and bound tasks in.
 
 It is the Turborepo counterpart of [`nx-lifecycle`](https://www.npmjs.com/package/nx-lifecycle), and plans with the same [`lifecycle-planner`](https://www.npmjs.com/package/lifecycle-planner). For a worked example of the problem, see [WHY-NX-LIFECYCLE.md](https://github.com/JacobLey/leyman/blob/main/apps/nx-lifecycle/WHY-NX-LIFECYCLE.md). Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/turbo-lifecycle/).
 
@@ -143,10 +143,11 @@ For each stage and hook, a task with no script, whose `description` marks it as 
 }
 ```
 
-- Generated tasks are updated where they are, and added at the end of `tasks` otherwise. Don't edit them, since the next run replaces them.
+- Generated tasks are updated where they are, and added at the end of `tasks` otherwise. Don't edit them, since the next run replaces them. A task with the marker and any field but `description` and `dependsOn` is an error, since turbo-lifecycle would replace or remove a task of yours: give your own tasks another description.
 - A task with the marker that `lifecycle.json` no longer generates, such as the hook of a renamed stage, is removed, along with every dependency on it.
 - Every other task keeps its definition. Dependencies on anchors and hooks are dropped from its `dependsOn`, and a bound task gets the hook before its own. A task that isn't bound, and doesn't depend on an anchor or hook, is left as it was.
 - A root `pkg#task` entry replaces the whole `task` definition for that package, so a bound one gets the hook too.
+- A comment next to an entry that changes may move or go: removing a stale task can take the comment above it, and appending to a `dependsOn` list moves a comment after its last entry to after the new one. Comments elsewhere stay, and the file stays valid.
 - Your own `dependsOn` entries are kept, in order, before the hook. To make a bound task also wait for something else, add it to the task's `dependsOn`.
 
 The output depends only on `turbo.json` and `lifecycle.json`, so running it twice changes nothing. The files are formatted with the workspace's Biome or Prettier, if it has one, using the config found from the workspace root and its ignore settings (see [`format-file`](https://www.npmjs.com/package/format-file)). A file the formatter rejects, such as one with trailing commas that Turborepo accepts but Biome doesn't, is an error.
@@ -232,6 +233,7 @@ turbo-lifecycle exits with code 1 and a message naming the file and what to chan
 - `lifecycle.json` is missing or invalid, or its stages and bindings can't work together (a binding to a hook that doesn't exist, a hook listed twice, a stage that depends on another stage's hook...);
 - a stage, hook or binding has `#` or `^` in its name;
 - a task in the root `turbo.json` has the name of a stage or hook (`build`, `web#build:pre`), or a package `turbo.json` defines one;
+- a task of yours has a `description` starting with `turbo-lifecycle:`, the marker of generated tasks;
 - a stage depends on a task that turbo-lifecycle generated before but no longer does;
 - `--cwd` doesn't exist, or isn't the workspace root: its `turbo.json` has `extends`, so it is a package's;
 - there is no `turbo.json`, or both `turbo.json` and `turbo.jsonc`, in a directory, or one can't be read (a directory, or no permission);

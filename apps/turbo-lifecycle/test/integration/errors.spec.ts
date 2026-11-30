@@ -156,6 +156,30 @@ suite('Errors and modes', () => {
             );
         });
 
+        withWorkspace.test(
+            "A task of the user's whose description has the marker",
+            async ({ workspace }) => {
+                const turboJson = `${JSON.stringify(
+                    {
+                        tasks: {
+                            lint: { description: 'turbo-lifecycle: my linter', outputs: [] },
+                            codegen: {},
+                            compile: {},
+                            unit: {},
+                        },
+                    },
+                    null,
+                    2
+                )}\n`;
+                await workspace.write('turbo.json', turboJson);
+
+                expect(await failure(workspace)).to.equal(
+                    'Task lint in turbo.json has a description starting with "turbo-lifecycle:", which marks the tasks turbo-lifecycle generates, but has fields turbo-lifecycle doesn\'t write. Change its description\n'
+                );
+                expect(await workspace.read('turbo.json')).to.equal(turboJson);
+            }
+        );
+
         withWorkspace.test('Next to turbo.jsonc', async ({ workspace }) => {
             await workspace.write('turbo.jsonc', await workspace.read('turbo.json'));
 

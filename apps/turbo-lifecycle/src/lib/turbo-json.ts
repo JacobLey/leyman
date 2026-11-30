@@ -82,6 +82,11 @@ const TURBO_EXTENDS = '$TURBO_EXTENDS$';
 export const MARKER = 'turbo-lifecycle:';
 
 /**
+ * The only fields of a task turbo-lifecycle writes.
+ */
+const GENERATED_FIELDS: ReadonlySet<string> = new Set(['description', 'dependsOn']);
+
+/**
  * Where a lifecycle task comes from, for its marker and for error messages.
  *
  * @param target - lifecycle target
@@ -97,7 +102,17 @@ const describeTarget = (target: LifecycleTarget<string>): string => {
     return `hook ${target.name.slice(target.stage.length + 1)} of stage ${target.stage}`;
 };
 
-const isGenerated = (task: TurboTask): boolean => task.description?.startsWith(MARKER) ?? false;
+const hasMarker = (task: TurboTask): boolean => task.description?.startsWith(MARKER) ?? false;
+
+/**
+ * Whether turbo-lifecycle wrote the task: it has the marker, and no field turbo-lifecycle doesn't write,
+ * so removing or replacing it loses nothing of the user's.
+ *
+ * @param task - task definition
+ * @returns true if generated
+ */
+const isGenerated = (task: TurboTask): boolean =>
+    hasMarker(task) && Object.keys(task).every(field => GENERATED_FIELDS.has(field));
 
 /**
  * A `turbo.json` or `turbo.jsonc`, as read.
@@ -142,13 +157,22 @@ export const parseTurboJson = (file: string, text: string): TurboConfigFile => {
  * @param root - root `turbo.json`
  * @param plan - lifecycle plan
  * @returns task keys
+ * @throws {TurboLifecycleError} if a task of the user's has the marker, which would make it look generated
  */
-export const findStaleTasks = (root: TurboConfigFile, plan: TurboPlan): Set<string> =>
-    new Set(
+export const findStaleTasks = (root: TurboConfigFile, plan: TurboPlan): Set<string> => {
+    for (const [key, task] of Object.entries(root.tasks)) {
+        if (hasMarker(task) && !isGenerated(task)) {
+            throw new TurboLifecycleError(
+                `Task ${key} in ${root.file} has a description starting with "${MARKER}", which marks the tasks turbo-lifecycle generates, but has fields turbo-lifecycle doesn't write. Change its description`
+            );
+        }
+    }
+    return new Set(
         Object.entries(root.tasks)
             .filter(([key, task]) => isGenerated(task) && !plan.lifecycleTargets.has(key))
             .map(([key]) => key)
     );
+};
 
 /**
  * What turbo-lifecycle writes for a lifecycle target: its own dependencies, then every task bound to it,

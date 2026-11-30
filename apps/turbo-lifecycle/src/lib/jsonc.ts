@@ -39,6 +39,8 @@ const detectFormatting = (text: string): FormattingOptions => {
 
 /**
  * Edits a JSONC document one value at a time, keeping its comments and the layout of everything else.
+ * jsonc-parser may move or drop a comment next to the value that changes: removing a property takes the comment above
+ * it, and appending to an array moves a comment after its last element to after the new one.
  */
 export class JsoncEditor {
     #text: string;
@@ -78,7 +80,8 @@ export class JsoncEditor {
 
     /**
      * Turns one list of strings into another.
-     * When the new list only appends to the old one, the elements are appended, so comments in the list stay.
+     * When the new list only appends to the old one, the elements are appended, so comments in the list stay
+     * (one after the last element moves after the new ones).
      * Otherwise the list is replaced whole, and comments inside it are lost.
      * Elements are never removed one at a time: in jsonc-parser 3.3.1, removing the last element of a list
      * written on one line leaves invalid JSON (`["x", "y"]` becomes `["x""]`).
