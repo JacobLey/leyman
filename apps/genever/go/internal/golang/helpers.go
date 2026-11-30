@@ -236,9 +236,11 @@ type geneverVariant struct {
 	closed   bool
 }
 
-// geneverPick chooses the variant of a union of objects for an object's keys: of those with every key they require,
-// and every key of the object if closed, the one declaring the most of the keys. It returns -1 if none can hold it.
-func geneverPick[V any](keys map[string]V, variants ...geneverVariant) int {
+// geneverPick orders the variants of a union of objects that may hold an object's keys: those with every key they
+// require, and every key of the object if closed. The one declaring the most of the keys comes first (the first of
+// them on a tie), then the others in the order they are declared, to try in turn when one fails to decode.
+func geneverPick[V any](keys map[string]V, variants ...geneverVariant) []int {
+	var order []int
 	best, bestCount := -1, -1
 	for i, variant := range variants {
 		count := 0
@@ -256,11 +258,20 @@ func geneverPick[V any](keys map[string]V, variants ...geneverVariant) int {
 				hasRequired = false
 			}
 		}
-		if hasRequired && count > bestCount {
-			best, bestCount = i, count
+		if !hasRequired {
+			continue
 		}
+		if count > bestCount {
+			best, bestCount = len(order), count
+		}
+		order = append(order, i)
 	}
-	return best
+	if best > 0 {
+		first := order[best]
+		copy(order[1:best+1], order[:best])
+		order[0] = first
+	}
+	return order
 }`,
 	},
 	helperTuple: {

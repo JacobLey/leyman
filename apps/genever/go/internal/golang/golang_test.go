@@ -204,6 +204,17 @@ func objectUnionCases() []testCase {
 			reject: []string{`{"z": 1}`, `{"a": 1, "z": 1}`, `"s"`},
 		},
 		{
+			// A value the variant fitting its keys best fails to decode, as `{"a": 1}` of the closed first one, goes on to
+			// the next that may hold it, where the first one's error ended decoding
+			name: "fallback",
+			types: []convert.NamedType{named("Schema", model.Union(
+				object(prop("a", model.StringType, true)),
+				openObject(model.UnknownType, prop("b", model.NumberType, true)),
+			))},
+			accept: []string{`{"a": "x"}`, `{"a": 1}`, `{"b": 1, "a": true}`},
+			reject: []string{`{"a": "x", "b": "y"}`, `{"b": "y"}`},
+		},
+		{
 			name: "untagged",
 			types: []convert.NamedType{named("Schema", model.Union(
 				object(prop("k", lit("a"), false), prop("m", lit("c"), false)),

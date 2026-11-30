@@ -16,23 +16,25 @@ const (
 
 // The keywords more than one table or step names.
 const (
-	keywordAdditionalItems  = "additionalItems"
-	keywordOneOf            = "oneOf"
-	keywordAnyOf            = "anyOf"
-	keywordAllOf            = "allOf"
-	keywordDefs             = "$defs"
-	keywordDependencies     = "dependencies"
-	keywordDependentSchemas = "dependentSchemas"
-	keywordElse             = "else"
-	keywordExclusiveMaximum = "exclusiveMaximum"
-	keywordExclusiveMinimum = "exclusiveMinimum"
-	keywordItems            = "items"
-	keywordMaxItems         = "maxItems"
-	keywordMaximum          = "maximum"
-	keywordMinItems         = "minItems"
-	keywordMinimum          = "minimum"
-	keywordPrefixItems      = "prefixItems"
-	keywordThen             = "then"
+	keywordAdditionalItems       = "additionalItems"
+	keywordAdditionalProperties  = "additionalProperties"
+	keywordUnevaluatedProperties = "unevaluatedProperties"
+	keywordOneOf                 = "oneOf"
+	keywordAnyOf                 = "anyOf"
+	keywordAllOf                 = "allOf"
+	keywordDefs                  = "$defs"
+	keywordDependencies          = "dependencies"
+	keywordDependentSchemas      = "dependentSchemas"
+	keywordElse                  = "else"
+	keywordExclusiveMaximum      = "exclusiveMaximum"
+	keywordExclusiveMinimum      = "exclusiveMinimum"
+	keywordItems                 = "items"
+	keywordMaxItems              = "maxItems"
+	keywordMaximum               = "maximum"
+	keywordMinItems              = "minItems"
+	keywordMinimum               = "minimum"
+	keywordPrefixItems           = "prefixItems"
+	keywordThen                  = "then"
 )
 
 // jsonTypes lists every JSON type, in the order errors name them.
@@ -50,39 +52,39 @@ var everyType = []jsonType{typeArray, typeBoolean, typeNull, typeNumber, typeObj
 //
 //nolint:gochecknoglobals // Never changed
 var typeKeywords = map[string]jsonType{
-	"contentEncoding":       typeString,
-	"contentMediaType":      typeString,
-	"contentSchema":         typeString,
-	"format":                typeString,
-	"maxLength":             typeString,
-	"minLength":             typeString,
-	"pattern":               typeString,
-	keywordExclusiveMaximum: typeNumber,
-	keywordExclusiveMinimum: typeNumber,
-	keywordMaximum:          typeNumber,
-	keywordMinimum:          typeNumber,
-	"multipleOf":            typeNumber,
-	"additionalProperties":  typeObject,
-	keywordDependencies:     typeObject,
-	"dependentRequired":     typeObject,
-	keywordDependentSchemas: typeObject,
-	"maxProperties":         typeObject,
-	"minProperties":         typeObject,
-	"patternProperties":     typeObject,
-	"properties":            typeObject,
-	"propertyNames":         typeObject,
-	"required":              typeObject,
-	"unevaluatedProperties": typeObject,
-	keywordAdditionalItems:  typeArray,
-	"contains":              typeArray,
-	keywordItems:            typeArray,
-	"maxContains":           typeArray,
-	keywordMaxItems:         typeArray,
-	"minContains":           typeArray,
-	keywordMinItems:         typeArray,
-	keywordPrefixItems:      typeArray,
-	"unevaluatedItems":      typeArray,
-	"uniqueItems":           typeArray,
+	"contentEncoding":            typeString,
+	"contentMediaType":           typeString,
+	"contentSchema":              typeString,
+	"format":                     typeString,
+	"maxLength":                  typeString,
+	"minLength":                  typeString,
+	"pattern":                    typeString,
+	keywordExclusiveMaximum:      typeNumber,
+	keywordExclusiveMinimum:      typeNumber,
+	keywordMaximum:               typeNumber,
+	keywordMinimum:               typeNumber,
+	"multipleOf":                 typeNumber,
+	keywordAdditionalProperties:  typeObject,
+	keywordDependencies:          typeObject,
+	"dependentRequired":          typeObject,
+	keywordDependentSchemas:      typeObject,
+	"maxProperties":              typeObject,
+	"minProperties":              typeObject,
+	"patternProperties":          typeObject,
+	"properties":                 typeObject,
+	"propertyNames":              typeObject,
+	"required":                   typeObject,
+	keywordUnevaluatedProperties: typeObject,
+	keywordAdditionalItems:       typeArray,
+	"contains":                   typeArray,
+	keywordItems:                 typeArray,
+	"maxContains":                typeArray,
+	keywordMaxItems:              typeArray,
+	"minContains":                typeArray,
+	keywordMinItems:              typeArray,
+	keywordPrefixItems:           typeArray,
+	"unevaluatedItems":           typeArray,
+	"uniqueItems":                typeArray,
 }
 
 // genericKeywords are the keywords that apply to values of any type.

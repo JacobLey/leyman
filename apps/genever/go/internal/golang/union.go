@@ -415,7 +415,7 @@ func (g *generator) unionUnmarshal(name string, variants []variant) string {
 }
 
 // decodeCandidates reads a value of a class into one of the variants that may hold it. An object goes to the object
-// variant it fits, if any, before the variants of any class are tried in order.
+// variants it fits, if any, the best fit first, before the variants of any class are tried in order.
 func (g *generator) decodeCandidates(class model.Class, candidates []variant) string {
 	if len(candidates) == 1 {
 		return g.decodeInto(candidates[0].goType, true)
@@ -441,6 +441,10 @@ func (g *generator) decodeCandidates(class model.Class, candidates []variant) st
 
 	for _, item := range others {
 		body.WriteString(g.decodeInto(item.goType, false))
+	}
+
+	if len(objects) > 0 && objects[0].tags == nil {
+		body.WriteString("\t\tif pickErr != nil {\n\t\t\treturn pickErr\n\t\t}\n")
 	}
 
 	return body.String()
@@ -484,20 +488,26 @@ func (g *generator) decodeObject(candidates []variant) string {
 		return body.String()
 	}
 
-	fmt.Fprintf(&body, "\t\tswitch %s(keys", g.use(helperPick))
+	// Each variant that may hold the keys is tried in turn, as the value may be valid by another than the one that
+	// fits its keys best: of `{"anyOf": [{"properties": {"a": {"type": "string"}}, "additionalProperties": false},
+	// {"properties": {"b": {}}}]}`, `{"a": 1}` is valid by the second. If none decodes, the first one's error is
+	// returned, after any variant of every class
+	body.WriteString("\t\tvar pickErr error\n")
+	fmt.Fprintf(&body, "\t\tfor _, variant := range %s(keys", g.use(helperPick))
 
 	for _, item := range candidates {
 		fmt.Fprintf(&body, ", geneverVariant{required: %s, known: %s, closed: %t}",
 			stringSlice(item.required), stringSlice(item.known), item.closed)
 	}
 
-	body.WriteString(") {\n")
+	body.WriteString(") {\n\t\t\tvar err error\n\t\t\tswitch variant {\n")
 
 	for i, item := range candidates {
-		fmt.Fprintf(&body, "\t\tcase %d:\n%s", i, indent(g.decodeInto(item.goType, true)))
+		fmt.Fprintf(&body, "\t\t\tcase %d:\n\t\t\t\tvar value %s\n\t\t\t\tif err = %s.Unmarshal(data, &value); err == nil {\n"+
+			"\t\t\t\t\ts.Value = value\n\t\t\t\t\treturn nil\n\t\t\t\t}\n", i, item.goType, encoding)
 	}
 
-	body.WriteString("\t\t}\n")
+	body.WriteString("\t\t\t}\n\t\t\tif pickErr == nil {\n\t\t\t\tpickErr = err\n\t\t\t}\n\t\t}\n")
 
 	return body.String()
 }

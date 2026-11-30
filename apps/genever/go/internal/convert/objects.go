@@ -81,25 +81,24 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 		return nil, err
 	}
 
-	additional, hasAdditional := schema.Get("additionalProperties")
-	unevaluated, _ := schema.Get("unevaluatedProperties")
+	additional, hasAdditional := schema.Get(keywordAdditionalProperties)
+	unevaluated, _ := schema.Get(keywordUnevaluatedProperties)
+	// `unevaluatedProperties: false` closes the object as `additionalProperties: false` does, where the keys other
+	// keywords evaluate are known statically: the other parts of the intersection keep the properties they declare
+	closed := additional == false || (!hasAdditional && unevaluated == false && c.closesUnevaluated(schema, pointer))
 
 	switch {
 	case hasAdditional && additional != false:
-		value, err := c.convert(additional, childPointer(pointer, "additionalProperties"), emptyScope())
+		value, err := c.convert(additional, childPointer(pointer, keywordAdditionalProperties), emptyScope())
 		if err != nil {
 			return nil, err
 		}
 
 		index, properties = additionalKeys(value, nameKeys, index, properties)
-	case !hasAdditional && unevaluated != false && (len(properties) > 0 || len(index) > 0):
+	case !closed && (len(properties) > 0 || len(index) > 0):
 		// Keys no property declares are kept, as JSON Schema allows them unless additionalProperties is false. An
 		// object with no properties or patterns stays the plain object type, which keeps every key already
 		index, properties = additionalKeys(model.UnknownType, nameKeys, index, properties)
-	case !hasAdditional && unevaluated == false && len(index) == 0 && len(properties) > 0:
-		// `unevaluatedProperties: false` allows only keys some keyword evaluates, which may be another part's, beside
-		// this one in an intersection: so it types no other key, but doesn't close the parts it is with
-		index = untypedKeys
 	}
 
 	dependents, err := c.dependents(schema, pointer, sub)
@@ -114,13 +113,89 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 	// `propertyNames: false` allows no keys, as `additionalProperties: false` does without properties. With dependents,
 	// which only name some keys, the object keeps every other key, as the object type would be dropped beside them
 	object := model.ObjectType
-	if additional == false || len(nameKeys) == 0 {
+	if closed || len(nameKeys) == 0 {
 		object = model.Object(nil, nil)
 	} else if len(dependents) > 0 {
 		object = model.Object(nil, []model.Index{{Key: model.StringType, Value: model.UnknownType}})
 	}
 
 	return model.Intersection(append([]*model.Type{object}, dependents...)...), nil
+}
+
+// closesUnevaluated reports whether `unevaluatedProperties: false` closes a schema's objects as `additionalProperties:
+// false` does, because the keys it evaluates are known statically: those of the `properties` and `patternProperties` of
+// the schema, its `allOf` members and the schemas its `$ref`s refer to, at any depth. A keyword that evaluates keys only
+// for some values (`anyOf`, `oneOf`, `if`, `dependentSchemas` or a schema in `dependencies`) leaves it open, as does an
+// `additionalProperties` other than false or another `unevaluatedProperties` among them, which evaluates every key.
+func (c *converter) closesUnevaluated(schema *jsonv.Object, pointer string) bool {
+	return c.evaluatesStatically(schema, pointer, true, map[string]bool{})
+}
+
+// evaluatesStatically reports whether the keys a schema evaluates are known statically, as closesUnevaluated says.
+func (c *converter) evaluatesStatically(value jsonv.Value, pointer string, isRoot bool, visited map[string]bool) bool {
+	schema, isObject := value.(*jsonv.Object)
+	if !isObject || visited[pointer] {
+		return true
+	}
+
+	visited[pointer] = true
+
+	if evaluatesSome(schema) || (!isRoot && evaluatesAll(schema)) {
+		return false
+	}
+
+	allOf, _ := schema.Get(keywordAllOf)
+	members, _ := allOf.([]jsonv.Value)
+
+	for position, member := range members {
+		if !c.evaluatesStatically(member, indexPointer(childPointer(pointer, keywordAllOf), position), false, visited) {
+			return false
+		}
+	}
+
+	ref, ok := schema.Get("$ref")
+	if !ok {
+		return true
+	}
+
+	// An invalid reference is reported when the reference itself is converted
+	referenced, err := c.resolve(ref, childPointer(pointer, "$ref"))
+	if err != nil {
+		return false
+	}
+
+	return c.evaluatesStatically(referenced.schema, referenced.pointer, false, visited)
+}
+
+// evaluatesSome reports whether a schema has a keyword that evaluates keys only for some values: `anyOf`, `oneOf`, `if`,
+// `dependentSchemas`, or a schema in `dependencies`.
+func evaluatesSome(schema *jsonv.Object) bool {
+	for _, keyword := range []string{keywordAnyOf, keywordOneOf, "if", keywordDependentSchemas} {
+		if _, ok := schema.Get(keyword); ok {
+			return true
+		}
+	}
+
+	value, _ := schema.Get(keywordDependencies)
+	dependencies, isMap := value.(*jsonv.Object)
+
+	return isMap && slices.ContainsFunc(dependencies.Keys(), func(key string) bool {
+		dependent, _ := dependencies.Get(key)
+
+		return !isArray(dependent)
+	})
+}
+
+// evaluatesAll reports whether a schema evaluates every key, by an `additionalProperties` or `unevaluatedProperties`
+// other than false.
+func evaluatesAll(schema *jsonv.Object) bool {
+	for _, keyword := range []string{keywordAdditionalProperties, keywordUnevaluatedProperties} {
+		if other, ok := schema.Get(keyword); ok && other != false {
+			return true
+		}
+	}
+
+	return false
 }
 
 // properties lists an object's properties: those it declares, then those it requires that a parent declares.
@@ -191,7 +266,7 @@ func objectContradiction(schema *jsonv.Object, pointer string, required []string
 		return "Required property " + quote(name) + " is never valid", nil
 	}
 
-	additional, _ := schema.Get("additionalProperties")
+	additional, _ := schema.Get(keywordAdditionalProperties)
 	_, hasPatterns := schema.Get("patternProperties")
 
 	if additional == false && !hasPatterns && minProperties > float64(declaredProperties(schema).Len()) {

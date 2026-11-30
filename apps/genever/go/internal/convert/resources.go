@@ -17,8 +17,8 @@ import (
 //
 //nolint:gochecknoglobals // Never changed
 var schemaKeywords = []string{
-	keywordAdditionalItems, "additionalProperties", "contains", "contentSchema", keywordElse, "if", keywordItems, "not",
-	"propertyNames", keywordThen, "unevaluatedItems", "unevaluatedProperties",
+	keywordAdditionalItems, keywordAdditionalProperties, "contains", "contentSchema", keywordElse, "if", keywordItems, "not",
+	"propertyNames", keywordThen, "unevaluatedItems", keywordUnevaluatedProperties,
 }
 
 // schemaArrayKeywords are the keywords whose value is an array of schemas.
