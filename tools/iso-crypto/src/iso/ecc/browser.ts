@@ -4,7 +4,7 @@ import type * as Ecc from './types.js';
 import { decode, encode } from '#encode';
 import { decrypt, encrypt } from '#encrypt';
 import { fixBytes, padBytes } from '#internal/iso/lib/bytes-length.js';
-import { curves, derivePublicKey } from '#internal/iso/lib/math.js';
+import { curves, derivePublicKey, isOnCurve } from '#internal/iso/lib/math.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { decompressEccPublicKey } from './compression.js';
@@ -15,10 +15,39 @@ const HEX_SIZE = 16;
 
 const { crypto } = globalThis;
 
+const UNCOMPRESSED_KEY_PREFIX = 4;
+
 const curveToKeyParams = (curve: Curve): EcKeyGenParams => ({
     name: 'ECDH',
     namedCurve: curve.replace('p', 'P-'),
 });
+
+/**
+ * Refuses an uncompressed public key that isn't a point on the curve, before Web Crypto imports it.
+ *
+ * SEC 1 (3.2.2.1) requires the check, as ECDH with a point off the curve can leak bits of the private key (an invalid
+ * curve attack). The browser build checks it itself rather than rely on each engine's Web Crypto to.
+ *
+ * @see {@link https://www.secg.org/sec1-v2.pdf#page=26}
+ *
+ * @param publicKey - public key, as Web Crypto imports it
+ * @param curve - curve the key is for
+ * @throws {DOMException} a `DataError`, as Web Crypto throws for a key it refuses, if the key is off the curve
+ */
+const checkPublicKey = (publicKey: Uint8ArrayBuffer, curve: Curve): void => {
+    const { bytes } = eccMeta(curve);
+    if (publicKey.byteLength !== 2 * bytes + 1 || publicKey[0] !== UNCOMPRESSED_KEY_PREFIX) {
+        // Not uncompressed form, which Web Crypto refuses itself
+        return;
+    }
+    const point = {
+        x: BigInt(`0x${encode(publicKey.subarray(1, bytes + 1), 'hex')}`),
+        y: BigInt(`0x${encode(publicKey.subarray(bytes + 1), 'hex')}`),
+    };
+    if (!isOnCurve(point, curves[curve])) {
+        throw new DOMException('Public key is not a point on the curve', 'DataError');
+    }
+};
 
 export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = async (
     curve = defaultCurve
@@ -90,6 +119,8 @@ const eccSecret = async ({
     // Browsers require `d` to be exactly the curve's length, where `node:crypto` accepts a key with
     // leading zero bytes stripped or added
     const d = encode(fixBytes(bufferPrivateKey, bytes), 'base64url');
+    const bufferPublicKey = decompressEccPublicKey(publicKey, curve);
+    checkPublicKey(bufferPublicKey, curve);
 
     const [privateEc, publicEc] = await Promise.all([
         crypto.subtle.importKey(
@@ -104,13 +135,7 @@ const eccSecret = async ({
             true,
             ['deriveKey']
         ),
-        crypto.subtle.importKey(
-            'raw',
-            decompressEccPublicKey(publicKey, curve),
-            curveParams,
-            true,
-            []
-        ),
+        crypto.subtle.importKey('raw', bufferPublicKey, curveParams, true, []),
     ]);
 
     const derivedSecret = await crypto.subtle.deriveKey(

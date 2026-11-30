@@ -1,7 +1,7 @@
 import { createECDH } from 'node:crypto';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import { curves, derivePublicKey, deriveYCoordinate } from '#internal/iso/lib/math.js';
+import { curves, derivePublicKey, deriveYCoordinate, isOnCurve } from '#internal/iso/lib/math.js';
 
 const opensslCurves = { p256: 'prime256v1', p384: 'secp384r1', p521: 'secp521r1' } as const;
 
@@ -30,6 +30,15 @@ suite('Math', () => {
         expect(() => deriveYCoordinate(43n, false, curve)).to.throw(
             'Public key is not a point on the curve'
         );
+    });
+
+    test('isOnCurve', () => {
+        expect(isOnCurve(curve.g, curve)).to.equal(true);
+        expect(isOnCurve({ x: 2n, y: 23n }, curve)).to.equal(true);
+        expect(isOnCurve({ x: 2n, y: 21n }, curve)).to.equal(false);
+        // The same residues, but coordinates out of range
+        expect(isOnCurve({ x: 45n, y: 20n }, curve)).to.equal(false);
+        expect(isOnCurve({ x: 2n, y: 63n }, curve)).to.equal(false);
     });
 
     suite('derivePublicKey matches OpenSSL', () => {

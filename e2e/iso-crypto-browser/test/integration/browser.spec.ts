@@ -578,6 +578,47 @@ suite('iso-crypto in the browser', () => {
                 }
             );
 
+            withPage.test(
+                'ECDH refuses an uncompressed public key off the curve, as Node.js does',
+                async ({ page }) => {
+                    for (const curve of curves) {
+                        const x = NodeIsoCrypto.generateEccPublicKey(
+                            new Uint8Array([8]),
+                            curve
+                        ).subarray(1);
+                        // No point (x, 0) is on these curves: their order is odd, so no point is its own negation
+                        const offCurve = hex(
+                            new Uint8Array([4, ...x, ...new Uint8Array(x.length)])
+                        );
+                        const input = { curve, publicKey: offCurve };
+                        await expect(
+                            NodeIsoCrypto.eccEncrypt(
+                                {
+                                    data: 'data',
+                                    privateKey: new Uint8Array([7]),
+                                    publicKey: { text: offCurve, encoding: 'hex' },
+                                },
+                                { curve }
+                            )
+                        ).to.be.rejectedWith(Error);
+                        await expect(
+                            page.evaluate(
+                                async ({ curve: inputCurve, publicKey: inputKey }) =>
+                                    globalThis.isoCrypto.eccEncrypt(
+                                        {
+                                            data: 'data',
+                                            privateKey: new Uint8Array([7]),
+                                            publicKey: { text: inputKey, encoding: 'hex' },
+                                        },
+                                        { curve: inputCurve }
+                                    ),
+                                input
+                            )
+                        ).to.be.rejectedWith(/Public key is not a point on the curve/v);
+                    }
+                }
+            );
+
             withPage.test('Derives keys with Web Crypto, matching Node.js', async ({ page }) => {
                 for (const options of [
                     { iterations: 1000 },

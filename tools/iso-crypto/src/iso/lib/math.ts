@@ -296,3 +296,15 @@ export const deriveYCoordinate = (x: bigint, isOdd: boolean, curve: Curve): bigi
 
     return isRootOdd === isOdd ? y : curve.p - y;
 };
+
+/**
+ * Whether a point lies on the curve: both coordinates are below the prime, and `y^2 ≡ x^3 + a*x + b (mod p)`.
+ *
+ * @see {@link https://www.secg.org/sec1-v2.pdf#page=26} (SEC 1, 3.2.2.1, public key validation)
+ *
+ * @param point - affine coordinates of the point
+ * @param curve - curve specification
+ * @returns true when the point is on the curve
+ */
+export const isOnCurve = ({ x, y }: Point, { a, b, p }: Curve): boolean =>
+    x < p && y < p && (y * y) % p === positiveMod(x ** 3n + a * x + b, p);

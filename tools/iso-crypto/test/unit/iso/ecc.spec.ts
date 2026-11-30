@@ -48,6 +48,33 @@ suite('Ecc', () => {
         }
     });
 
+    test('An uncompressed public key off the curve is refused before ECDH', async () => {
+        const privateKey = new Uint8Array([7]);
+        const publicKey = IsoCrypto.generateEccPublicKey(new Uint8Array([8]));
+        const x = publicKey.subarray(1);
+        // No point (x, 0) is on these curves: their order is odd, so no point is its own negation
+        const offCurve = new Uint8Array([4, ...x, ...new Uint8Array(x.length)]);
+
+        await expect(
+            BrowserEcc.eccEncrypt({ privateKey, data: 'data', publicKey: offCurve })
+        ).to.be.rejectedWith(DOMException, 'Public key is not a point on the curve');
+        await expect(
+            BrowserEcc.eccDecrypt({
+                encrypted: new Uint8Array(32),
+                iv: new Uint8Array(12),
+                publicKey: offCurve,
+                privateKey,
+            })
+        ).to.be.rejectedWith(DOMException, 'Public key is not a point on the curve');
+        // A key of the uncompressed length with another prefix is left to Web Crypto
+        await expect(
+            BrowserEcc.eccEncrypt({ privateKey, data: 'data', publicKey: offCurve.with(0, 5) })
+        ).to.be.rejectedWith(DOMException);
+        expect(
+            await BrowserEcc.eccEncrypt({ privateKey, publicKey, data: 'data' })
+        ).to.have.property('encrypted');
+    });
+
     test('types', () => {
         expectTypeOf<typeof Ecc>().toEqualTypeOf(BrowserEcc);
         expectTypeOf<typeof Ecc>().toEqualTypeOf(NodeEcc);
