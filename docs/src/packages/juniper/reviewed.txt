@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- juniper`, never by hand.
-f40ad894b148ec2f5ebebcc947f27335fc63fdcb5c1b3511820c77fd1374d4ea  apps/juniper/README.md
+efd753716a797cff61681a9a4e28ce435064b7341b0468d46279b553df3d40c1  apps/juniper/README.md
 e9b830f5a12a0e3aba5755c876b5020553537f5ae478f293a8140d2baf7af8b0  apps/juniper/WHY-JUNIPER.md
 80882cfbddf5c0d1a5f88cd8ff4b5c524167b356e79b24b0bf0f58e1bc5287c7  apps/juniper/dist/eslint/plugin.d.ts
 965119f87e67496c11ea079dfdcd517ff9d135005d202da19ba8037f5ca3f7c0  apps/juniper/dist/eslint/rules/top-level-schema.d.ts
@@ -10,15 +10,15 @@ e9b830f5a12a0e3aba5755c876b5020553537f5ae478f293a8140d2baf7af8b0  apps/juniper/W
 3b5ae62671b5fdd4139c34db01dcf5450778bce4914745bb2645287206962f15  apps/juniper/dist/lib/schema.d.ts
 ca48c530fa8c68309f9e0c19429e0b09ddb116a1ef56a708d31a30659c6eab5a  apps/juniper/dist/lib/spec.d.ts
 682d2bf7a1c3ed76497a84adb946e7df2f08bde53ffa00c7ec09c59d3a0e7130  apps/juniper/dist/lib/types.d.ts
-f73e8f8b7740ebefe3a64839b7c63ba0653f7dc7f119d6fbbd44bc9c1745c090  apps/juniper/dist/schemas/array.d.ts
+839cfe6203ef04ba5dca305c3c08a384ccdf6c0fc0e291cdf5bc88631ca11788  apps/juniper/dist/schemas/array.d.ts
 8ab58d9f038af17a7ea14760707703a2e56e4ad9c17a08c2a3ac5247f0626b37  apps/juniper/dist/schemas/boolean.d.ts
 36def74313a178e2f95c146044ad43896efe2a7f09437a802a42b54ba24f4560  apps/juniper/dist/schemas/custom.d.ts
 44fb8c8d193235c8a1c8047bf3daf5ccdfe9a17375c1a09563f3cd610c3ed9b1  apps/juniper/dist/schemas/enum.d.ts
 af5f9b0afcf65ae9ac6f2ce47f97649bdeb767d3b6458de561b6bccd3c94b1e0  apps/juniper/dist/schemas/merge.d.ts
 102f6b0dac26803ef44c9b4004a0b67838b8f7b47c2818d88c25797c6aa884c8  apps/juniper/dist/schemas/never.d.ts
 1e298f14eec7893a4e70c50746d1310c4aa39277ba96718107072e78b9089ad4  apps/juniper/dist/schemas/null.d.ts
-2854dba7ddae2c9d826b812d7a0b92e3a6fb3bd6c855b4051735b7454e911c1f  apps/juniper/dist/schemas/number.d.ts
-db0aa8b8cd1601844b7e3f81692e54ba6fdb65cb05d7041bbac7d1d88ba1959d  apps/juniper/dist/schemas/object.d.ts
+46950b698b26b815ebffe65eb789f9784e30c54ce47b49bfa1b62e4b4eb91d51  apps/juniper/dist/schemas/number.d.ts
+9a6af7a32b933af01c1fe5fa8a06f1841202b95f0d452142f21ffdb39080a3e3  apps/juniper/dist/schemas/object.d.ts
 1e9472b8bfe25ed39a2ebe1c931c3ef4784824a293b579758a89bb7f641625cc  apps/juniper/dist/schemas/recursive.d.ts
-0e93977db1aaf010806a1c8349830c03379b67e92059f893ca979f02d855ffe4  apps/juniper/dist/schemas/string.d.ts
+488e00ccc36aea80a85b53b2d7e11eda7f6397e9ffaf14b2c3bcf45d13be9d0e  apps/juniper/dist/schemas/string.d.ts
 bb207a6190e13dd2eb3c0de6639ea49c78f520446b28c699859e756a9a858248  apps/juniper/dist/schemas/tuple.d.ts
