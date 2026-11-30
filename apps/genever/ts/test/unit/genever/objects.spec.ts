@@ -1,6 +1,6 @@
 /* eslint-disable no-template-curly-in-string -- expected types are TypeScript source, with template literal types */
 import { expect } from '@leyman/expect';
-import { genever } from 'genever';
+import { genever, GeneverInvalidSchemaError } from 'genever';
 import { suite, test } from 'mocha-chain';
 import { expectGenerated } from '#test/lib/expect-generated.js';
 import { jsDoc } from '#test/lib/js-doc.js';
@@ -334,6 +334,101 @@ suite('objects', () => {
                 { type: 'object', dependentRequired: { a: [] } },
                 { Schema: 'Record<string, unknown> & ({ a?: never } | {})' }
             );
+        });
+    });
+
+    suite('unevaluatedProperties false', () => {
+        test('closes the object, as additionalProperties false does', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    properties: { a: { type: 'string' } },
+                    unevaluatedProperties: false,
+                },
+                { Schema: '{ a?: string }' }
+            );
+        });
+
+        test('without properties, allows no key', () => {
+            expectGenerated(
+                { type: 'object', unevaluatedProperties: false },
+                { Schema: 'Record<string, never>' }
+            );
+        });
+
+        test('allows the keys of allOf members and references', () => {
+            expectGenerated(
+                {
+                    $defs: { C: { type: 'object', properties: { c: { type: 'boolean' } } } },
+                    type: 'object',
+                    allOf: [
+                        { properties: { a: { type: 'string' } } },
+                        true,
+                        { $ref: '#/$defs/C' },
+                        { $ref: '#/$defs/C' },
+                    ],
+                    properties: { b: { type: 'number' } },
+                    unevaluatedProperties: false,
+                },
+                {
+                    // `C` keeps its index signature, as it is its own type
+                    Schema: '{ a?: string; b?: number } & C',
+                    C: '{ c?: boolean; [key: string]: unknown }',
+                }
+            );
+        });
+
+        test('without properties of its own, allows the keys of allOf members', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    allOf: [{ properties: { a: { type: 'string' } } }],
+                    unevaluatedProperties: false,
+                },
+                { Schema: '{ a?: string }' }
+            );
+        });
+
+        const undecided = {
+            anyOf: { anyOf: [{ properties: { b: true } }, { required: [] }] },
+            oneOf: { oneOf: [{ properties: { b: true } }, { required: [] }] },
+            if: { if: { properties: { b: true } } },
+            dependentSchemas: { dependentSchemas: { b: { properties: { c: true } } } },
+            'a schema in dependencies': { dependencies: { b: { properties: { c: true } } } },
+            'additionalProperties of a member': { allOf: [{ additionalProperties: true }] },
+            'unevaluatedProperties of a member': { allOf: [{ unevaluatedProperties: true }] },
+            'anyOf of a referenced schema': { $ref: '#/$defs/D' },
+        };
+        for (const [name, keywords] of Object.entries(undecided)) {
+            test(`stays open beside ${name}, which evaluates keys only for some values`, () => {
+                const generated = genever(
+                    {
+                        $defs: { D: { anyOf: [{ properties: { b: true } }, { required: [] }] } },
+                        type: 'object',
+                        properties: { a: { type: 'string' } },
+                        unevaluatedProperties: false,
+                        ...keywords,
+                    },
+                    { strict: false }
+                );
+                expect(
+                    typeCheck({
+                        'generated.ts': generated,
+                        'value.ts': [
+                            "import type { Schema } from './generated.js';",
+                            // A literal, as TypeScript checks it for keys a type without an index signature lacks
+                            'export const schema: Schema = { a: "x", z: 1 };',
+                        ].join('\n'),
+                    }),
+                    generated
+                ).to.deep.equal([]);
+            });
+        }
+
+        test('a $ref it can not resolve fails as the $ref', () => {
+            expect(() =>
+                genever({ type: 'object', $ref: '#/$defs/Missing', unevaluatedProperties: false })
+            ).to.throw(GeneverInvalidSchemaError);
         });
     });
 

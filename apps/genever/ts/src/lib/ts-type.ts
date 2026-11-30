@@ -75,6 +75,13 @@ export type TsType =
     | { readonly kind: 'literal'; readonly value: boolean | number | string }
     | {
           readonly kind: 'object';
+          /**
+           * Whether it allows no key that none of its properties and index signatures names, as the object of a
+           * schema with `additionalProperties: false`, or a `const` object. Otherwise it constrains only the keys it
+           * names, as a dependent's required properties do. TypeScript has no closed object types: an intersection
+           * with a closed member keeps only the index signatures it allows, so another member's can't allow more keys.
+           */
+          readonly closed?: boolean;
           readonly index: readonly TsIndex[];
           readonly properties: readonly TsProperty[];
       }
@@ -205,6 +212,7 @@ export const union = (members: readonly TsType[]): TsType => {
 /**
  * Merge object types of an intersection into one object type.
  * A key in both is required if required in either, and its type is the intersection of both.
+ * It is closed when one of them is, keeping the index signatures {@link closeTo} left.
  *
  * @param objects - object types to merge
  * @returns single object type
@@ -233,9 +241,74 @@ const mergeObjects = (objects: readonly (TsType & { kind: 'object' })[]): TsType
     }
     return {
         kind: 'object',
+        ...(objects.some(object => object.closed === true) && { closed: true }),
         index: objects.flatMap(object => object.index),
         properties: properties.values().toArray(),
     };
+};
+
+/**
+ * The keys of the index signatures of a closed member of an intersection, which are all the keys it allows beyond its
+ * properties: of a closed object, or of a union of them, as of an `enum` of objects. `null` when it isn't closed.
+ *
+ * @param type - member of an intersection
+ * @returns keys of its index signatures, or `null`
+ */
+const closedKeys = (type: TsType): readonly TsType[] | null => {
+    if (type.kind === 'object') {
+        return type.closed === true ? type.index.map(signature => signature.key) : null;
+    }
+    if (type.kind !== 'union') {
+        return null;
+    }
+    const keys: TsType[] = [];
+    for (const member of type.members) {
+        const memberKeys = closedKeys(member);
+        if (memberKeys === null) {
+            return null;
+        }
+        keys.push(...memberKeys);
+    }
+    return keys;
+};
+
+/**
+ * Remove from a member of an intersection the index signatures a closed member doesn't allow. TypeScript applies every
+ * index signature a key matches, so a signature of keys the closed member also has one of (or one of every key) only
+ * narrows them, but any other would allow keys the closed member doesn't: `{ [key: string]: unknown } & { a?: string }`
+ * accepts `{ b: 1 }`, which the closed `{ a?: string }` doesn't. The intersection is closed when any member is, so
+ * `{ "allOf": [{ "properties": { "a": {} } }, { "properties": { "a": {} }, "additionalProperties": false }] }` allows
+ * only `a`. Properties stay: one the closed member lacks is still typed, as genever only approximates a closed
+ * object's keys of another member (see the README).
+ *
+ * @param type - member of the intersection
+ * @param closers - keys each closed member allows beyond its properties, as {@link closedKeys}, and the member itself
+ * @returns the member, without the index signatures some closed member (other than itself) doesn't allow
+ */
+const closeTo = (
+    type: TsType,
+    closers: readonly { readonly member: TsType; readonly keys: readonly TsType[] }[]
+): TsType => {
+    if (type.kind === 'object') {
+        const index = type.index.filter(signature =>
+            closers.every(
+                ({ member, keys }) =>
+                    member === type ||
+                    keys.some(
+                        key => isKeyword(key, stringType) || typeKey(key) === typeKey(signature.key)
+                    )
+            )
+        );
+        return index.length === type.index.length ? type : { ...type, index };
+    }
+    if (type.kind === 'union') {
+        const others = closers.filter(({ member }) => member !== type);
+        return union(type.members.map(member => closeTo(member, others)));
+    }
+    return type.kind === 'intersection'
+        ? // eslint-disable-next-line @typescript-eslint/no-use-before-define -- `intersection` and this function call each other
+          intersection(type.members.map(member => closeTo(member, closers)))
+        : type;
 };
 
 /**
@@ -289,14 +362,23 @@ const intersectFlat = (members: readonly TsType[]): TsType => {
     if (classes.size > 1) {
         return neverType;
     }
+    const closers: { readonly member: TsType; readonly keys: readonly TsType[] }[] = [];
+    for (const member of members) {
+        const keys = closedKeys(member);
+        if (keys !== null) {
+            closers.push({ member, keys });
+        }
+    }
+    const closedMembers =
+        closers.length === 0 ? members : members.map(member => closeTo(member, closers));
 
     const seen = new Set<string>();
     const others: TsType[] = [];
     const objects: (TsType & { kind: 'object' })[] = [];
     const literals: (TsType & { kind: 'literal' })[] = [];
-    for (const member of members) {
+    for (const member of closedMembers) {
         // A lone member can't be a duplicate, and keying a large object serializes all of it
-        const key = members.length > 1 ? typeKey(member) : '';
+        const key = closedMembers.length > 1 ? typeKey(member) : '';
         if (isKeyword(member, unknownType) || seen.has(key)) {
             continue;
         }

@@ -32,6 +32,111 @@ suite('composition', () => {
             );
         });
 
+        suite('a closed member closes the intersection', () => {
+            test('of objects', () => {
+                expectGenerated(
+                    {
+                        allOf: [
+                            { type: 'object', properties: { a: { type: 'string' } } },
+                            {
+                                type: 'object',
+                                additionalProperties: false,
+                                properties: { a: { type: 'string' }, b: { type: 'number' } },
+                            },
+                        ],
+                    },
+                    { Schema: '{ a?: string; b?: number }' }
+                );
+            });
+
+            test('keeping index signatures of the keys it allows', () => {
+                expectGenerated(
+                    {
+                        allOf: [
+                            {
+                                type: 'object',
+                                patternProperties: { '^x-': { type: 'string' }, '^y-': true },
+                            },
+                            {
+                                type: 'object',
+                                additionalProperties: false,
+                                patternProperties: { '^x-': true },
+                            },
+                        ],
+                    },
+                    { Schema: '{ [key: `x-${string}`]: string }' }
+                );
+            });
+
+            test('of the branches of anyOf', () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        additionalProperties: false,
+                        properties: { a: { type: 'string' }, b: { type: 'number' } },
+                        anyOf: [{ required: ['a'] }, { required: ['b'] }],
+                    },
+                    {
+                        Schema: '{ a?: string; b?: number } & ({ a: string } | { b: number })',
+                    }
+                );
+            });
+
+            test('of a branch beside a reference', () => {
+                expectGenerated(
+                    {
+                        $defs: { B: { type: 'object' } },
+                        type: 'object',
+                        additionalProperties: false,
+                        properties: { a: { type: 'string' } },
+                        anyOf: [{ $ref: '#/$defs/B', required: ['a'] }, { required: ['a'] }],
+                    },
+                    {
+                        Schema: '{ a?: string } & ({ a: string } & B | { a: string })',
+                        B: 'Record<string, unknown>',
+                    }
+                );
+            });
+
+            test('by an object enum', () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        properties: { a: { type: 'string' } },
+                        enum: [{ a: 'x' }, { a: 'y' }],
+                    },
+                    { Schema: '{ a?: string } & ({ a: "x" } | { a: "y" })' }
+                );
+            });
+
+            test('by a const object', () => {
+                expectGenerated(
+                    { type: 'object', properties: { a: { type: 'string' } }, const: { a: 'x' } },
+                    { Schema: '{ a: "x" }' }
+                );
+            });
+
+            test('but not by a reference, whose type keeps its index signature', () => {
+                expectGenerated(
+                    {
+                        $defs: { A: { type: 'object', properties: { a: { type: 'string' } } } },
+                        allOf: [
+                            { $ref: '#/$defs/A' },
+                            {
+                                type: 'object',
+                                additionalProperties: false,
+                                properties: { a: { type: 'string' } },
+                            },
+                        ],
+                    },
+                    {
+                        Schema: 'A & { a?: string }',
+                        A: '{ a?: string; [key: string]: unknown }',
+                    }
+                );
+            });
+        });
+
         test('inherits the parent type', () => {
             expectGenerated(
                 { type: ['string', 'null'], allOf: [{ pattern: '^a' }, { pattern: 'b$' }] },

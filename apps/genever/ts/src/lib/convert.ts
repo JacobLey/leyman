@@ -695,6 +695,66 @@ export class Converter {
     }
 
     /**
+     * Whether `unevaluatedProperties: false` closes a schema's objects as `additionalProperties: false` does, because the
+     * keys it evaluates are known statically: those of the `properties` and `patternProperties` of the schema, its
+     * `allOf` members and the schemas its `$ref`s refer to, at any depth. A keyword that evaluates keys only for some
+     * values (`anyOf`, `oneOf`, `if`, `dependentSchemas` or a schema in `dependencies`) leaves it open, as does an
+     * `additionalProperties` other than `false` or another `unevaluatedProperties` among them, which evaluates every
+     * key.
+     *
+     * @param schema - schema with `unevaluatedProperties: false` and no `additionalProperties`
+     * @param pointer - JSON Pointer to the schema
+     * @returns true if it closes the schema's objects
+     */
+    #closesUnevaluated(schema: SchemaObject, pointer: string): boolean {
+        const visited = new Set<string>();
+        const isStatic = (node: unknown, nodePointer: string, isRoot: boolean): boolean => {
+            if (!isSchemaObject(node) || visited.has(nodePointer)) {
+                return true;
+            }
+            visited.add(nodePointer);
+            const hasConditional =
+                ['anyOf', 'oneOf', 'if', 'dependentSchemas'].some(
+                    keyword => node[keyword] !== undefined
+                ) ||
+                (isSchemaObject(node.dependencies) &&
+                    Object.values(node.dependencies).some(value => !Array.isArray(value)));
+            const isEvaluatingAll =
+                !isRoot &&
+                ((node.additionalProperties !== undefined && node.additionalProperties !== false) ||
+                    (node.unevaluatedProperties !== undefined &&
+                        node.unevaluatedProperties !== false));
+            if (hasConditional || isEvaluatingAll) {
+                return false;
+            }
+            const members = Array.isArray(node.allOf) ? (node.allOf as unknown[]) : [];
+            if (
+                members.some(
+                    (member, i) =>
+                        !isStatic(
+                            member,
+                            childPointer(childPointer(nodePointer, 'allOf'), i),
+                            false
+                        )
+                )
+            ) {
+                return false;
+            }
+            if (node.$ref === undefined) {
+                return true;
+            }
+            try {
+                const target = this.#resolve(node.$ref, childPointer(nodePointer, '$ref'));
+                return isStatic(target.schema, target.pointer, false);
+            } catch {
+                // Thrown when the reference itself is converted
+                return false;
+            }
+        };
+        return isStatic(schema, pointer, true);
+    }
+
+    /**
      * The type of a `$ref`: usually the referenced schema's named type.
      *
      * A reference back to a schema it is part of, applying to the same value, is `never`: it can never be
@@ -1294,13 +1354,19 @@ export class Converter {
         }
 
         const index = this.#patternProperties(schema, pointer, properties);
+        // `unevaluatedProperties: false` closes it as `additionalProperties: false` does, where the keys other keywords
+        // evaluate are known statically: the other parts of the intersection keep the properties they declare
+        const isClosedUnevaluated =
+            schema.additionalProperties === undefined &&
+            schema.unevaluatedProperties === false &&
+            this.#closesUnevaluated(schema, pointer);
         // Absent, it allows any other key, as JSON Schema's default does: so a type that declares keys has an index
         // signature for the rest, and a valid value always type-checks, where a type of only optional properties would
         // reject a value holding none of them (TypeScript's weak type check). One that declares none is
         // `Record<string, unknown>` below
+        const absentAdditional = properties.length > 0 || index.length > 0 ? true : undefined;
         const additionalProperties =
-            schema.additionalProperties ??
-            (properties.length > 0 || index.length > 0 ? true : undefined);
+            schema.additionalProperties ?? (isClosedUnevaluated ? false : absentAdditional);
         const nameKeys = this.#propertyNameKeys(schema, pointer);
         if (additionalProperties !== undefined && additionalProperties !== false) {
             const value = this.#convert(
@@ -1342,10 +1408,22 @@ export class Converter {
 
         const dependents = this.#dependents(schema, pointer, scope);
         if (properties.length > 0 || index.length > 0) {
-            return intersection([{ kind: 'object', properties, index }, ...dependents]);
+            return intersection([
+                { kind: 'object', closed: true, properties, index },
+                ...dependents,
+            ]);
+        }
+        if (isClosedUnevaluated && (schema.allOf !== undefined || schema.$ref !== undefined)) {
+            // It allows the keys the other parts evaluate, which keep their properties beside it: as `{}`, it leaves
+            // their properties as they are, and only removes their index signatures
+            return intersection([
+                { kind: 'object', closed: true, properties: [], index: [] },
+                ...dependents,
+            ]);
         }
         const noProperties: TsType = {
             kind: 'object',
+            closed: true,
             properties: [],
             index: [{ key: stringType, value: neverType }],
         };
