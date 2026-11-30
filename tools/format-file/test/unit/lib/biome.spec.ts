@@ -14,27 +14,35 @@ suite('Biome', function (this: Suite) {
 
     suite('canUseBiome', () => {
         withTmpCwd.test('Not installed', async () => {
-            expect(await createFormatters({ biome: false }).biome.canUseBiome()).to.equal(0);
+            expect(
+                await createFormatters({ biome: false }).biome.canUseBiome(process.cwd())
+            ).to.equal(0);
         });
 
         withTmpCwd.test('Installed without config', async () => {
-            expect(await createFormatters().biome.canUseBiome()).to.equal(1);
+            expect(await createFormatters().biome.canUseBiome(process.cwd())).to.equal(1);
         });
 
         for (const config of ['biome.json', 'biome.jsonc']) {
             withTmpCwd.test(`Configured with ${config}`, async ctx => {
                 await ctx.write(config, '{}');
 
-                expect(await createFormatters().biome.canUseBiome()).to.equal(2);
+                expect(await createFormatters().biome.canUseBiome(process.cwd())).to.equal(2);
             });
         }
+
+        withTmpCwd.test('Configured in cwd, not the process working directory', async ctx => {
+            await ctx.write('project/biome.json', '{}');
+
+            expect(await createFormatters().biome.canUseBiome(ctx.resolve('project'))).to.equal(2);
+        });
 
         withTmpCwd.test('Configured in parent directory', async ctx => {
             await ctx.write('biome.json', '{}');
             await ctx.write('nested/file.js', '');
             process.chdir(ctx.resolve('nested'));
 
-            expect(await createFormatters().biome.canUseBiome()).to.equal(2);
+            expect(await createFormatters().biome.canUseBiome(process.cwd())).to.equal(2);
         });
     });
 
@@ -51,6 +59,7 @@ suite('Biome', function (this: Suite) {
         withIgnored.test('formatBiomeFiles', async ctx => {
             await createFormatters().biome.formatBiomeFiles([ctx.resolve('ignored/file.js')], {
                 skipUnmatched: false,
+                cwd: process.cwd(),
             });
 
             expect(await ctx.read('ignored/file.js')).to.equal(formatted.biome);
@@ -60,7 +69,8 @@ suite('Biome', function (this: Suite) {
             expect(
                 await createFormatters().biome.formatBiomeText(
                     unformatted.js,
-                    ctx.resolve('ignored/file.js')
+                    ctx.resolve('ignored/file.js'),
+                    process.cwd()
                 )
             ).to.equal(formatted.biome);
         });
@@ -80,6 +90,7 @@ suite('Biome', function (this: Suite) {
             await expect(
                 createFormatters().biome.formatBiomeFiles([ctx.resolve('skip.js')], {
                     skipUnmatched: false,
+                    cwd: process.cwd(),
                 })
             ).to.be.rejectedWith(Error);
 
@@ -89,6 +100,7 @@ suite('Biome', function (this: Suite) {
         withIgnored.test('Skips every ignored file with skipUnmatched', async ctx => {
             await createFormatters().biome.formatBiomeFiles([ctx.resolve('skip.js')], {
                 skipUnmatched: true,
+                cwd: process.cwd(),
             });
 
             expect(await ctx.read('skip.js')).to.equal(unformatted.js);
@@ -97,7 +109,7 @@ suite('Biome', function (this: Suite) {
         withIgnored.test('Skips an ignored file with skipUnmatched', async ctx => {
             await createFormatters().biome.formatBiomeFiles(
                 [ctx.resolve('skip.js'), ctx.resolve('file.js')],
-                { skipUnmatched: true }
+                { skipUnmatched: true, cwd: process.cwd() }
             );
 
             expect(await ctx.read('skip.js')).to.equal(unformatted.js);
@@ -109,6 +121,7 @@ suite('Biome', function (this: Suite) {
 
             await createFormatters().biome.formatBiomeFiles([ctx.resolve('file.less')], {
                 skipUnmatched: true,
+                cwd: process.cwd(),
             });
 
             expect(await ctx.read('file.less')).to.equal(unformatted.less);

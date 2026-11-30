@@ -15,7 +15,7 @@ import { FormatFileError } from './errors.js';
 interface NamedFormatter {
     name: 'biome' | 'prettier';
     formatFiles: (files: readonly string[], options: FormatterFilesOptions) => Promise<void>;
-    formatText: (text: string, filePath: string) => Promise<string>;
+    formatText: (text: string, filePath: string, cwd: string) => Promise<string>;
 }
 
 /**
@@ -42,18 +42,20 @@ const markdownFormatters = (formatters: readonly NamedFormatter[]): readonly Nam
  *
  * @param files - files to format
  * @param formatters - formatters, most preferred first
+ * @param cwd - working directory
  * @rejects {FormatFileError} if the formatter fails
  */
 const formatWithPreferred = async (
     files: readonly string[],
-    formatters: readonly NamedFormatter[]
+    formatters: readonly NamedFormatter[],
+    cwd: string
 ): Promise<void> => {
     const [preferred] = formatters;
     if (!preferred || files.length === 0) {
         return;
     }
     try {
-        await preferred.formatFiles(files, { skipUnmatched: true });
+        await preferred.formatFiles(files, { skipUnmatched: true, cwd });
     } catch (error) {
         throw new FormatFileError(preferred.name, { cause: error });
     }
@@ -64,10 +66,12 @@ const formatWithPreferred = async (
  *
  * @param files - files to format
  * @param formatters - formatters to try in order
+ * @param cwd - working directory
  */
 const tryFormatFiles = async (
     files: readonly string[],
-    formatters: readonly NamedFormatter[]
+    formatters: readonly NamedFormatter[],
+    cwd: string
 ): Promise<void> => {
     if (files.length === 0) {
         return;
@@ -75,7 +79,7 @@ const tryFormatFiles = async (
     for (const { formatFiles } of formatters) {
         try {
             // A formatter that fails on an ignored or unsupported file passes it on to the next
-            await formatFiles(files, { skipUnmatched: false });
+            await formatFiles(files, { skipUnmatched: false, cwd });
             return;
         } catch {
             // This formatter failed: try the next
@@ -91,10 +95,11 @@ export class Formatter {
     readonly #prettier: Prettier;
 
     /**
-     * Formatter availability is determined once and reused,
+     * Formatter availability is determined once per working directory and reused,
      * as installation/configuration is not expected to change during the process.
+     * Keyed by absolute directory, since each finds its own config.
      */
-    #usability: Promise<[CanUseFormatter, CanUseFormatter]> | null = null;
+    readonly #usability = new Map<string, Promise<[CanUseFormatter, CanUseFormatter]>>();
 
     public readonly formatFiles: FilesFormatter;
     public readonly formatFile: FileFormatter;
@@ -113,15 +118,18 @@ export class Formatter {
         files: readonly string[],
         options: FileFormatterOptions = {}
     ): Promise<void> {
-        const formatters = await this.#getFormatters(options);
+        const cwd = Path.resolve(options.cwd ?? '.');
+        const formatters = await this.#getFormatters(cwd, options);
         const format = options.unsafeFallback === true ? tryFormatFiles : formatWithPreferred;
         await format(
             files.filter(file => !isMarkdown(file)),
-            formatters
+            formatters,
+            cwd
         );
         await format(
             files.filter(file => isMarkdown(file)),
-            markdownFormatters(formatters)
+            markdownFormatters(formatters),
+            cwd
         );
     }
 
@@ -131,22 +139,23 @@ export class Formatter {
 
     async #formatText(text: string, options: TextFormatterOptions = {}): Promise<string> {
         // A path that doesn't exist, so the result doesn't depend on the disk (see `TextFormatter`)
-        const filePath = Path.resolve(`format-file${options.ext ?? '.js'}`);
-        const formatters = await this.#getFormatters(options);
+        const cwd = Path.resolve(options.cwd ?? '.');
+        const filePath = Path.join(cwd, `format-file${options.ext ?? '.js'}`);
+        const formatters = await this.#getFormatters(cwd, options);
         if (options.unsafeFallback !== true) {
             const [preferred] = formatters;
             if (!preferred) {
                 return text;
             }
             try {
-                return await preferred.formatText(text, filePath);
+                return await preferred.formatText(text, filePath, cwd);
             } catch (error) {
                 throw new FormatFileError(preferred.name, { cause: error });
             }
         }
         for (const { formatText } of formatters) {
             try {
-                return await formatText(text, filePath);
+                return await formatText(text, filePath, cwd);
             } catch {
                 // This formatter failed: try the next
             }
@@ -157,17 +166,23 @@ export class Formatter {
     /**
      * Usable formatters in order of preference: the requested one, or every usable one, configured first.
      *
+     * @param cwd - absolute working directory, whose configs count
      * @param options - which formatter to use, if not every usable one
      * @returns formatters, most preferred first
      */
-    async #getFormatters({
-        formatter = 'inherit',
-    }: FileFormatterOptions): Promise<readonly NamedFormatter[]> {
-        this.#usability ??= Promise.all([
-            this.#biome.canUseBiome(),
-            this.#prettier.canUsePrettier(),
-        ]);
-        const [biomeUsability, prettierUsability] = await this.#usability;
+    async #getFormatters(
+        cwd: string,
+        { formatter = 'inherit' }: FileFormatterOptions
+    ): Promise<readonly NamedFormatter[]> {
+        let usability = this.#usability.get(cwd);
+        if (!usability) {
+            usability = Promise.all([
+                this.#biome.canUseBiome(cwd),
+                this.#prettier.canUsePrettier(cwd),
+            ]);
+            this.#usability.set(cwd, usability);
+        }
+        const [biomeUsability, prettierUsability] = await usability;
         // `null` also inherits
         const requested = formatter ?? 'inherit';
 

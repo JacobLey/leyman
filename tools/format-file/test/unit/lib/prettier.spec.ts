@@ -12,19 +12,19 @@ suite('Prettier', () => {
 
     suite('canUsePrettier', () => {
         withTmpCwd.test('Not installed', async () => {
-            expect(await createFormatters({ prettier: false }).prettier.canUsePrettier()).to.equal(
-                0
-            );
+            expect(
+                await createFormatters({ prettier: false }).prettier.canUsePrettier(process.cwd())
+            ).to.equal(0);
         });
 
         withTmpCwd.test('Installed without config', async () => {
-            expect(await createFormatters().prettier.canUsePrettier()).to.equal(1);
+            expect(await createFormatters().prettier.canUsePrettier(process.cwd())).to.equal(1);
         });
 
         withTmpCwd.test('Configured in current directory', async ctx => {
             await ctx.write('.prettierrc', '{}');
 
-            expect(await createFormatters().prettier.canUsePrettier()).to.equal(2);
+            expect(await createFormatters().prettier.canUsePrettier(process.cwd())).to.equal(2);
         });
 
         withTmpCwd.test('Configured in parent directory', async ctx => {
@@ -32,12 +32,30 @@ suite('Prettier', () => {
             await ctx.write('nested/file.js', '');
             process.chdir(ctx.resolve('nested'));
 
-            expect(await createFormatters().prettier.canUsePrettier()).to.equal(2);
+            expect(await createFormatters().prettier.canUsePrettier(process.cwd())).to.equal(2);
+        });
+
+        withTmpCwd.test('Configured in cwd, not the process working directory', async ctx => {
+            await ctx.write('project/.prettierrc', '{}');
+
+            expect(
+                await createFormatters().prettier.canUsePrettier(ctx.resolve('project'))
+            ).to.equal(2);
+        });
+
+        withTmpCwd.test('package.yaml in cwd', async ctx => {
+            await ctx.write('project/package.yaml', 'prettier: {}\n');
+
+            expect(
+                await createFormatters().prettier.canUsePrettier(ctx.resolve('project'))
+            ).to.equal(2);
         });
 
         suite('Agrees with Prettier on what is a config', () => {
             const agrees = async (expected: 1 | 2): Promise<void> => {
-                expect(await createFormatters().prettier.canUsePrettier()).to.equal(expected);
+                expect(await createFormatters().prettier.canUsePrettier(process.cwd())).to.equal(
+                    expected
+                );
                 expect((await resolveConfigFile()) !== null).to.equal(expected === 2);
             };
 
@@ -118,7 +136,7 @@ suite('Prettier', () => {
         withIgnored.test('formatPrettierFiles', async ctx => {
             await createFormatters().prettier.formatPrettierFiles(
                 [ctx.resolve('ignored/file.js')],
-                { skipUnmatched: false }
+                { skipUnmatched: false, cwd: process.cwd() }
             );
 
             expect(await ctx.read('ignored/file.js')).to.equal(formatted.prettier);
@@ -128,7 +146,8 @@ suite('Prettier', () => {
             expect(
                 await createFormatters().prettier.formatPrettierText(
                     unformatted.js,
-                    ctx.resolve('ignored/file.js')
+                    ctx.resolve('ignored/file.js'),
+                    process.cwd()
                 )
             ).to.equal(formatted.prettier);
         });
@@ -138,10 +157,22 @@ suite('Prettier', () => {
 
             await createFormatters().prettier.formatPrettierFiles(
                 [ctx.resolve('ignored/file.js')],
-                { skipUnmatched: false }
+                { skipUnmatched: false, cwd: process.cwd() }
             );
 
             expect(await ctx.read('ignored/file.js')).to.equal(unformatted.js);
+        });
+
+        withIgnored.test('.prettierignore is read from cwd', async ctx => {
+            await ctx.write('project/.prettierignore', 'file.js\n');
+            await ctx.write('project/file.js', unformatted.js);
+
+            await createFormatters().prettier.formatPrettierFiles(['file.js'], {
+                skipUnmatched: false,
+                cwd: ctx.resolve('project'),
+            });
+
+            expect(await ctx.read('project/file.js')).to.equal(unformatted.js);
         });
 
         withIgnored.test('.prettierignore returns text unchanged', async ctx => {
@@ -150,7 +181,8 @@ suite('Prettier', () => {
             expect(
                 await createFormatters().prettier.formatPrettierText(
                     unformatted.invalid,
-                    ctx.resolve('ignored/file.js')
+                    ctx.resolve('ignored/file.js'),
+                    process.cwd()
                 )
             ).to.equal(unformatted.invalid);
         });
@@ -163,6 +195,7 @@ suite('Prettier', () => {
 
             await createFormatters().prettier.formatPrettierFiles([ctx.resolve('file.js')], {
                 skipUnmatched: false,
+                cwd: process.cwd(),
             });
 
             expect(await ctx.read('file.js')).to.equal(formatted.biome);
@@ -184,6 +217,7 @@ suite('Prettier', () => {
 
             await createFormatters().prettier.formatPrettierFiles([ctx.resolve('file.shout')], {
                 skipUnmatched: false,
+                cwd: process.cwd(),
             });
 
             expect(await ctx.read('file.shout')).to.equal('HELLO');
@@ -193,9 +227,15 @@ suite('Prettier', () => {
             await ctx.write('file.js', unformatted.js);
             const { prettier } = createFormatters();
 
-            await prettier.formatPrettierFiles([ctx.resolve('file.js')], { skipUnmatched: false });
+            await prettier.formatPrettierFiles([ctx.resolve('file.js')], {
+                skipUnmatched: false,
+                cwd: process.cwd(),
+            });
             await ctx.write('.prettierrc', '{ "useTabs": true }');
-            await prettier.formatPrettierFiles([ctx.resolve('file.js')], { skipUnmatched: false });
+            await prettier.formatPrettierFiles([ctx.resolve('file.js')], {
+                skipUnmatched: false,
+                cwd: process.cwd(),
+            });
 
             expect(await ctx.read('file.js')).to.equal(formatted.biome);
         });
@@ -208,7 +248,7 @@ suite('Prettier', () => {
             await expect(
                 createFormatters().prettier.formatPrettierFiles(
                     [ctx.resolve('first.js'), ctx.resolve('invalid.js'), ctx.resolve('second.js')],
-                    { skipUnmatched: false }
+                    { skipUnmatched: false, cwd: process.cwd() }
                 )
             ).to.be.rejectedWith(AggregateError);
 
@@ -221,6 +261,7 @@ suite('Prettier', () => {
             await expect(
                 createFormatters().prettier.formatPrettierFiles([ctx.resolve('missing.js')], {
                     skipUnmatched: false,
+                    cwd: process.cwd(),
                 })
             ).to.be.rejectedWith(AggregateError);
         });
@@ -231,6 +272,7 @@ suite('Prettier', () => {
             await expect(
                 createFormatters().prettier.formatPrettierFiles([ctx.resolve('file.unknown')], {
                     skipUnmatched: false,
+                    cwd: process.cwd(),
                 })
             ).to.be.rejectedWith(AggregateError);
         });
@@ -242,6 +284,7 @@ suite('Prettier', () => {
             await expect(
                 createFormatters().prettier.formatPrettierFiles([ctx.resolve('link.js')], {
                     skipUnmatched: false,
+                    cwd: process.cwd(),
                 })
             ).to.be.rejectedWith(AggregateError);
 
@@ -255,7 +298,7 @@ suite('Prettier', () => {
 
                 await createFormatters().prettier.formatPrettierFiles(
                     [ctx.resolve(`${directory}/file.js`), ctx.resolve('file.js')],
-                    { skipUnmatched: false }
+                    { skipUnmatched: false, cwd: process.cwd() }
                 );
 
                 expect(await ctx.read(`${directory}/file.js`)).to.equal(unformatted.js);
@@ -270,7 +313,7 @@ suite('Prettier', () => {
                     await expect(
                         createFormatters().prettier.formatPrettierFiles(
                             [ctx.resolve(`${directory}/file.js`)],
-                            { skipUnmatched: false }
+                            { skipUnmatched: false, cwd: process.cwd() }
                         )
                     ).to.be.rejectedWith(Error);
 
@@ -285,7 +328,7 @@ suite('Prettier', () => {
 
             await createFormatters().prettier.formatPrettierFiles(
                 [ctx.resolve('missing.js'), ctx.resolve('file.unknown'), ctx.resolve('file.js')],
-                { skipUnmatched: true }
+                { skipUnmatched: true, cwd: process.cwd() }
             );
 
             expect(await ctx.read('file.unknown')).to.equal(unformatted.js);
@@ -298,6 +341,7 @@ suite('Prettier', () => {
             await expect(
                 createFormatters().prettier.formatPrettierFiles([ctx.resolve('invalid.js')], {
                     skipUnmatched: true,
+                    cwd: process.cwd(),
                 })
             ).to.be.rejectedWith(AggregateError);
         });
@@ -309,7 +353,7 @@ suite('Prettier', () => {
 
                 await createFormatters().prettier.formatPrettierFiles(
                     [ctx.resolve('node_modules/file.js')],
-                    { skipUnmatched: true }
+                    { skipUnmatched: true, cwd: process.cwd() }
                 );
 
                 expect(await ctx.read('node_modules/file.js')).to.equal(unformatted.js);
@@ -321,6 +365,7 @@ suite('Prettier', () => {
 
             await createFormatters().prettier.formatPrettierFiles(['file.js', './file.js'], {
                 skipUnmatched: false,
+                cwd: process.cwd(),
             });
 
             expect(await ctx.read('file.js')).to.equal(formatted.prettier);
@@ -332,7 +377,8 @@ suite('Prettier', () => {
             await expect(
                 createFormatters().prettier.formatPrettierText(
                     unformatted.js,
-                    ctx.resolve('file.unknown')
+                    ctx.resolve('file.unknown'),
+                    process.cwd()
                 )
             ).to.be.rejectedWith(Error);
         });
@@ -343,7 +389,8 @@ suite('Prettier', () => {
             expect(
                 await createFormatters().prettier.formatPrettierText(
                     `\u{FEFF}${unformatted.js.replaceAll('\n', '\r\n')}`,
-                    ctx.resolve('file.js')
+                    ctx.resolve('file.js'),
+                    process.cwd()
                 )
             ).to.equal(`\u{FEFF}${formatted.prettier.replaceAll('\n', '\r\n')}`);
         });

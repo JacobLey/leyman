@@ -8,16 +8,18 @@ export const execFileAsync = promisify(execFile);
  *
  * @param command - formatter executable
  * @param args - formatter arguments
- * @param input - text to format
+ * @param options - what to run it on
+ * @param options.input - text to format
+ * @param options.cwd - directory to run the formatter in
  * @returns formatted text, printed to stdout
  */
 export const execWithInput = async (
     command: string,
-    args: string[],
-    input: string
+    args: readonly string[],
+    { input, cwd }: { readonly input: string; readonly cwd: string }
 ): Promise<string> => {
     // Formatted output is as large as the input, which may be larger than the default buffer
-    const output = execFileAsync(command, args, { maxBuffer: Number.POSITIVE_INFINITY });
+    const output = execFileAsync(command, args, { cwd, maxBuffer: Number.POSITIVE_INFINITY });
     output.child.stdin!.end(input);
     const { stdout } = await output;
     return stdout;

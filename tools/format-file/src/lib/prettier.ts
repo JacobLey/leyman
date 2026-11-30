@@ -63,10 +63,11 @@ const ignoredDirectories = new Set(['.git', '.sl', '.svn', '.hg', '.jj', 'node_m
  * @see https://github.com/prettier/prettier/blob/1172b82c295c4f889fd787dc6c78c3e194ebf353/src/cli/directory-ignorer.js#L24-L32
  *
  * @param file - absolute path
+ * @param cwd - working directory
  * @returns true if skipped
  */
-const isInIgnoredDirectory = (file: string): boolean =>
-    Path.relative(process.cwd(), file)
+const isInIgnoredDirectory = (file: string, cwd: string): boolean =>
+    Path.relative(cwd, file)
         .split(Path.sep)
         .some(name => ignoredDirectories.has(name));
 
@@ -76,12 +77,13 @@ const isInIgnoredDirectory = (file: string): boolean =>
  *
  * @param prettier - Prettier module
  * @param file - absolute path
+ * @param cwd - working directory
  * @returns true if ignored
  */
-const isIgnored = async (prettier: PrettierModule, file: string): Promise<boolean> => {
+const isIgnored = async (prettier: PrettierModule, file: string, cwd: string): Promise<boolean> => {
     // Only `ignored` is used: the parser is inferred again when formatting, with the config's plugins
     const { ignored } = await prettier.getFileInfo(file, {
-        ignorePath: '.prettierignore',
+        ignorePath: Path.join(cwd, '.prettierignore'),
         resolveConfig: false,
     });
     return ignored;
@@ -136,14 +138,14 @@ const isUnsupportedFile = (error: unknown): boolean =>
 const formatFile = async (
     prettier: PrettierModule,
     file: string,
-    { skipUnmatched }: FormatterFilesOptions
+    { skipUnmatched, cwd }: FormatterFilesOptions
 ): Promise<void> => {
     try {
         const stats = await lstat(file);
         if (!stats.isFile()) {
             throw new Error(`Not a regular file: ${file}`);
         }
-        if (await isIgnored(prettier, file)) {
+        if (await isIgnored(prettier, file, cwd)) {
             return;
         }
         const options = await resolveOptions(prettier, file);
@@ -172,12 +174,16 @@ export class Prettier {
     readonly #getPrettierImport: Supplier<PrettierImport>;
     #prettier: Promise<PrettierModule> | null = null;
 
-    public readonly canUsePrettier: () => Promise<CanUseFormatter>;
+    public readonly canUsePrettier: (cwd: string) => Promise<CanUseFormatter>;
     public readonly formatPrettierFiles: (
         files: readonly string[],
         options: FormatterFilesOptions
     ) => Promise<void>;
-    public readonly formatPrettierText: (text: string, filePath: string) => Promise<string>;
+    public readonly formatPrettierText: (
+        text: string,
+        filePath: string,
+        cwd: string
+    ) => Promise<string>;
 
     public constructor(getPrettierImport: Supplier<PrettierImport>) {
         this.#getPrettierImport = getPrettierImport;
@@ -187,7 +193,13 @@ export class Prettier {
         this.formatPrettierText = this.#formatPrettierText.bind(this);
     }
 
-    async #canUsePrettier(): Promise<CanUseFormatter> {
+    /**
+     * Whether Prettier is installed, and configured for `cwd`.
+     *
+     * @param cwd - directory a config is looked for from, upwards
+     * @returns usability
+     */
+    async #canUsePrettier(cwd: string): Promise<CanUseFormatter> {
         try {
             this.#getPrettierImport();
         } catch {
@@ -195,17 +207,19 @@ export class Prettier {
         }
 
         // Looked for without importing Prettier, so that Biome's users don't pay for the import
-        const config = (await findUp(configFiles)) ?? (await findUp(packageJsonConfig));
+        const config =
+            (await findUp(configFiles, { cwd })) ?? (await findUp(packageJsonConfig, { cwd }));
         if (config !== undefined) {
             return 2;
         }
-        if ((await findUp('package.yaml')) === undefined) {
+        if ((await findUp('package.yaml', { cwd })) === undefined) {
             return 1;
         }
 
-        // Only Prettier reads a `package.yaml`, which takes a YAML parser
+        // Only Prettier reads a `package.yaml`, which takes a YAML parser. It searches from the directory of the path
+        // given: https://github.com/prettier/prettier/blob/1172b82c295c4f889fd787dc6c78c3e194ebf353/src/config/resolve-config.js#L101-L107
         const { resolveConfigFile } = await this.#importPrettier();
-        return (await resolveConfigFile()) === null ? 1 : 2;
+        return (await resolveConfigFile(Path.join(cwd, 'package.yaml'))) === null ? 1 : 2;
     }
 
     /**
@@ -222,8 +236,10 @@ export class Prettier {
     ): Promise<void> {
         const prettier = await this.#loadPrettier();
         // Each file once, as the CLI does
-        const uniqueFiles = new Set(files.map(filePath => Path.resolve(filePath)));
-        const formattable = [...uniqueFiles].filter(file => !isInIgnoredDirectory(file));
+        const uniqueFiles = new Set(files.map(filePath => Path.resolve(options.cwd, filePath)));
+        const formattable = [...uniqueFiles].filter(
+            file => !isInIgnoredDirectory(file, options.cwd)
+        );
         if (formattable.length === 0 && !options.skipUnmatched) {
             // The CLI fails when every file passed is in a skipped directory, though it skips them among others
             // https://github.com/prettier/prettier/blob/1172b82c295c4f889fd787dc6c78c3e194ebf353/src/cli/expand-patterns.js#L38-L43
@@ -250,12 +266,13 @@ export class Prettier {
      *
      * @param text - text to format
      * @param filePath - path to format it as
+     * @param cwd - working directory, which relative paths and `.prettierignore` resolve from
      * @returns formatted text
      */
-    async #formatPrettierText(text: string, filePath: string): Promise<string> {
+    async #formatPrettierText(text: string, filePath: string, cwd: string): Promise<string> {
         const prettier = await this.#loadPrettier();
-        const file = Path.resolve(filePath);
-        return (await isIgnored(prettier, file))
+        const file = Path.resolve(cwd, filePath);
+        return (await isIgnored(prettier, file, cwd))
             ? text
             : prettier.format(text, await resolveOptions(prettier, file));
     }

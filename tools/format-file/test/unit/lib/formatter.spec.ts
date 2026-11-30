@@ -262,9 +262,86 @@ suite('Formatter', function (this: Suite) {
 
             expect(await ctx.read('second.js')).to.equal(formatted.biome);
         });
+        suite('cwd', () => {
+            withTmpCwd.test('Finds the config from cwd', async ctx => {
+                await ctx.write('project/.prettierrc', '{}');
+                await ctx.write('project/file.js', unformatted.js);
+
+                await createFormatters().formatter.formatFiles([ctx.resolve('project/file.js')], {
+                    cwd: ctx.resolve('project'),
+                });
+
+                expect(await ctx.read('project/file.js')).to.equal(formatted.prettier);
+            });
+
+            withTmpCwd.test('Runs Biome in cwd', async ctx => {
+                await ctx.write(
+                    'project/biome.json',
+                    '{ "formatter": { "indentStyle": "space", "indentWidth": 3 } }'
+                );
+                await ctx.write('project/file.js', unformatted.js);
+
+                await createFormatters().formatter.formatFiles([ctx.resolve('project/file.js')], {
+                    cwd: ctx.resolve('project'),
+                });
+
+                expect(await ctx.read('project/file.js')).to.equal(
+                    'function f() {\n   return 1;\n}\n'
+                );
+            });
+
+            for (const formatter of ['biome', 'prettier'] as const) {
+                withTmpCwd.test(`Resolves relative paths from cwd with ${formatter}`, async ctx => {
+                    await ctx.write('project/file.js', unformatted.js);
+
+                    await createFormatters().formatter.formatFiles(['file.js'], {
+                        cwd: ctx.resolve('project'),
+                        formatter,
+                    });
+
+                    expect(await ctx.read('project/file.js')).to.equal(formatted[formatter]);
+                });
+            }
+
+            withTmpCwd.test('Checks formatter availability once per cwd', async ctx => {
+                await ctx.write('project/.prettierrc', '{}');
+                await ctx.write('first.js', unformatted.js);
+                await ctx.write('project/second.js', unformatted.js);
+                const { formatter } = createFormatters();
+
+                await formatter.formatFiles([ctx.resolve('first.js')]);
+                await formatter.formatFiles([ctx.resolve('project/second.js')], {
+                    cwd: ctx.resolve('project'),
+                });
+
+                expect(await ctx.read('first.js')).to.equal(formatted.biome);
+                expect(await ctx.read('project/second.js')).to.equal(formatted.prettier);
+            });
+        });
     });
 
     suite('formatText', () => {
+        withTmpCwd.test('Uses the configuration found from cwd', async ctx => {
+            await ctx.write(
+                'project/biome.json',
+                '{ "formatter": { "indentStyle": "space", "indentWidth": 3 } }'
+            );
+
+            expect(
+                await createFormatters().formatter.formatText(unformatted.js, {
+                    cwd: ctx.resolve('project'),
+                })
+            ).to.equal('function f() {\n   return 1;\n}\n');
+        });
+
+        withTmpCwd.test('Formats JSONC', async () => {
+            expect(
+                await createFormatters().formatter.formatText('{"a":1,// note\n}', {
+                    ext: '.jsonc',
+                })
+            ).to.equal('{\n\t"a": 1 // note\n}\n');
+        });
+
         withTmpCwd.test('Uses the project configuration', async ctx => {
             await ctx.write('.prettierrc', '{ "tabWidth": 8, "singleQuote": true }');
 
