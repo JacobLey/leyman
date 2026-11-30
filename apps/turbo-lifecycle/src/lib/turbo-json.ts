@@ -1,4 +1,9 @@
-import type { DependencyFormat, LifecyclePlan, LifecycleTarget } from 'lifecycle-planner';
+import type {
+    DependencyFormat,
+    LifecycleConfig,
+    LifecyclePlan,
+    LifecycleTarget,
+} from 'lifecycle-planner';
 import type { TurboTask } from './schema.js';
 import { isDeepStrictEqual } from 'node:util';
 import { getInternalTargets, rewriteDependsOn } from 'lifecycle-planner';
@@ -19,6 +24,50 @@ export const turboDependencyFormat: DependencyFormat<string> = {
 };
 
 const { getTaskName } = turboDependencyFormat;
+
+/**
+ * `#` and `^` are Turborepo's syntax for a package (`pkg#task`) and for the packages a package depends on (`^task`).
+ * A stage or hook with one in its name generates a task key that Turborepo reads as that syntax,
+ * and a binding with one never matches the task name the root entries are keyed by.
+ */
+const TURBO_SYNTAX = /[#^]/v;
+
+/**
+ * Rejects stage, hook and binding names that Turborepo would read as package or dependency syntax.
+ * Checked here rather than by the planner, since other task runners name tasks by other rules.
+ *
+ * @param config - stages and bindings
+ * @param file - config file, for messages
+ * @throws {TurboLifecycleError} naming the first entry with `#` or `^`, and what to use instead
+ */
+export const validateTurboNames = (
+    { stages, bindings }: Pick<LifecycleConfig<string>, 'bindings' | 'stages'>,
+    file: string
+): void => {
+    for (const [stageName, { hooks = [] }] of Object.entries(stages)) {
+        if (TURBO_SYNTAX.test(stageName)) {
+            throw new TurboLifecycleError(
+                `Invalid ${file}: stage ${stageName} has # or ^ in its name, which Turborepo reads as a package or dependency. Rename the stage`
+            );
+        }
+        for (const hook of hooks) {
+            if (TURBO_SYNTAX.test(hook)) {
+                throw new TurboLifecycleError(
+                    `Invalid ${file}: hook ${hook} of stage ${stageName} has # or ^ in its name, which Turborepo reads as a package or dependency. Rename the hook`
+                );
+            }
+        }
+    }
+    for (const taskName of Object.keys(bindings)) {
+        if (TURBO_SYNTAX.test(taskName)) {
+            const plainName = getTaskName(taskName);
+            const entry = taskName.includes('#') ? taskName : `pkg#${plainName}`;
+            throw new TurboLifecycleError(
+                `Invalid ${file}: binding ${taskName} names a package or dependency, not a task. Bind the plain task name ${plainName}: a root ${entry} entry in turbo.json gets its hook automatically`
+            );
+        }
+    }
+};
 
 /**
  * Inherits the dependencies the root `turbo.json` gives the task, in a package `turbo.json`.

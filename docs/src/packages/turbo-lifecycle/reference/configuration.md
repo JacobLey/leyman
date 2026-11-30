@@ -23,7 +23,7 @@ Required. Stages by name.
 | `hooks`     | `string[]` | `[]`    | Steps of the stage, in order. Each becomes a `stage:hook` task, like `build:run`, so hooks are unique, non-empty and not `_`. Without hooks, tasks are bound to the stage itself. |
 | `dependsOn` | `string[]` | `[]`    | What the stage runs after, in Turborepo's format: `task`, `^task`, `pkg#task` or `//#task`. Can name a stage or any other task, but not another stage's anchor or hooks.          |
 
-A stage named like another stage's hook task is an error (a stage `build:run` beside `build`'s hook `run`), as is a stage that depends on another stage's hook. The error suggests depending on the stage instead, with the same prefix: `^build` for `^build:pre`.
+Stage and hook names can't contain `#` or `^`, which Turborepo reads as a package (`pkg#task`) or as the packages a package depends on (`^task`). A stage named like another stage's hook task is an error (a stage `build:run` beside `build`'s hook `run`), as is a stage that depends on another stage's hook. The error suggests depending on the stage instead, with the same prefix: `^build` for `^build:pre`.
 
 See [How turbo.json is written](/packages/turbo-lifecycle/guides/turbo-json) for the tasks each stage generates.
 
@@ -41,4 +41,4 @@ Required. Maps task names to the hook they run in, as `stage:hook`, or `stage` f
 }
 ```
 
-A binding is an error when it names a hook that doesn't exist, an anchor (`build:_`), or a stage that has hooks, or when the bound task is itself a stage or hook. Several tasks can share a hook, and run in parallel.
+A binding is an error when it names a hook that doesn't exist, an anchor (`build:_`), or a stage that has hooks, or when the bound task is itself a stage or hook. A bound task is a plain task name, without `#` or `^`: to bind a root `pkg#task` entry, bind `task`, and the entry gets the hook too. Several tasks can share a hook, and run in parallel.

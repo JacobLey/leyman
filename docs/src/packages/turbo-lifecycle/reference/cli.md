@@ -75,6 +75,7 @@ turbo-lifecycle exits with code 1, and prints a message naming the file and what
 
 - `lifecycle.json` is missing, isn't JSON, or doesn't match the [schema](/packages/turbo-lifecycle/reference/configuration);
 - its stages and bindings can't work together, such as a binding to a hook that doesn't exist;
+- a stage, hook or binding has `#` or `^` in its name, which Turborepo reads as a package or dependency;
 - a root task has the name of a stage or hook, as `build` or `web#build:pre`;
 - a package `turbo.json` defines a stage or hook task;
 - a stage depends on a stale task, one turbo-lifecycle generated before but no longer does;

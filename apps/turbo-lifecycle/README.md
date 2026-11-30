@@ -93,7 +93,7 @@ Install it in the workspace root, next to `turbo`. `turbo` is a peer dependency,
 
 ### `stages`
 
-Each key is a stage name.
+Each key is a stage name. Stage and hook names can't contain `#` or `^`, which Turborepo reads as a package (`pkg#task`) or a dependency (`^task`).
 
 | Field       | Type       | Description                                                                                                                                                                                                                                                                                                              |
 | ----------- | ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -110,7 +110,7 @@ build:_ → build:pre → build:run → build
 
 ### `bindings`
 
-Task names mapped to the hook they run in (`build:run`), or to a stage without hooks (`verify`). A stage with hooks only takes bindings to its hooks. Several tasks can share a hook, and they run in parallel.
+Task names mapped to the hook they run in (`build:run`), or to a stage without hooks (`verify`). A stage with hooks only takes bindings to its hooks. Bind the plain task name, without `#` or `^`: a root `pkg#task` entry gets the hook of `task`. Several tasks can share a hook, and they run in parallel.
 
 ## What it writes
 
@@ -230,6 +230,7 @@ It reports what Turborepo will run, because it reads Turborepo's own dry run of 
 turbo-lifecycle exits with code 1 and a message naming the file and what to change when:
 
 - `lifecycle.json` is missing or invalid, or its stages and bindings can't work together (a binding to a hook that doesn't exist, a hook listed twice, a stage that depends on another stage's hook...);
+- a stage, hook or binding has `#` or `^` in its name;
 - a task in the root `turbo.json` has the name of a stage or hook (`build`, `web#build:pre`), or a package `turbo.json` defines one;
 - a stage depends on a task that turbo-lifecycle generated before but no longer does;
 - there is no `turbo.json`, or both `turbo.json` and `turbo.jsonc`, in a directory;

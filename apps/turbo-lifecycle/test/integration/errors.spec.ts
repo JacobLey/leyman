@@ -66,6 +66,59 @@ suite('Errors and modes', () => {
             }
         );
 
+        suite('Turborepo syntax in a name', () => {
+            for (const [binding, task, entry] of [
+                ['//#fmt', 'fmt', '//#fmt'],
+                ['a#compile', 'compile', 'a#compile'],
+                ['^compile', 'compile', 'pkg#compile'],
+            ] as const) {
+                withWorkspace.test(`Binding ${binding}`, async ({ workspace }) => {
+                    await workspace.write('lifecycle.json', {
+                        stages,
+                        bindings: { ...bindings, [binding]: 'check:lint' },
+                    });
+
+                    expect(await failure(workspace)).to.equal(
+                        `Invalid lifecycle.json: binding ${binding} names a package or dependency, not a task. Bind the plain task name ${task}: a root ${entry} entry in turbo.json gets its hook automatically\n`
+                    );
+                });
+            }
+
+            withWorkspace.test('Stage', async ({ workspace }) => {
+                await workspace.write('lifecycle.json', {
+                    stages: { ...stages, 'web#build': {} },
+                    bindings,
+                });
+
+                expect(await failure(workspace)).to.equal(
+                    'Invalid lifecycle.json: stage web#build has # or ^ in its name, which Turborepo reads as a package or dependency. Rename the stage\n'
+                );
+            });
+
+            withWorkspace.test('Hook', async ({ workspace }) => {
+                await workspace.write('lifecycle.json', {
+                    stages: { ...stages, check: { hooks: ['^lint'] } },
+                    bindings: { ...bindings, lint: 'check:^lint' },
+                });
+
+                expect(await failure(workspace)).to.equal(
+                    'Invalid lifecycle.json: hook ^lint of stage check has # or ^ in its name, which Turborepo reads as a package or dependency. Rename the hook\n'
+                );
+            });
+
+            withWorkspace.test('Leaves turbo.json as it was', async ({ workspace }) => {
+                const before = await workspace.read('turbo.json');
+                await workspace.write('lifecycle.json', {
+                    stages,
+                    bindings: { ...bindings, '//#fmt': 'check:lint' },
+                });
+
+                await failure(workspace);
+
+                expect(await workspace.read('turbo.json')).to.equal(before);
+            });
+        });
+
         withWorkspace.test('A directory', async ({ workspace }) => {
             await rm(Path.join(workspace.root, 'lifecycle.json'));
             await mkdir(Path.join(workspace.root, 'lifecycle.json'));

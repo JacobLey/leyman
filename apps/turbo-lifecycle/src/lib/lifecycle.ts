@@ -16,6 +16,7 @@ import {
     processPackageTurboJson,
     processRootTurboJson,
     turboDependencyFormat,
+    validateTurboNames,
 } from './turbo-json.js';
 
 export interface LifecycleOptions {
@@ -91,9 +92,10 @@ const loadConfig = async (path: string, file: string): Promise<LifecycleConfig> 
  * @param config - stages and bindings
  * @param file - config file, for messages
  * @returns lifecycle plan
- * @throws {TurboLifecycleError} if the stages or bindings can't work together
+ * @throws {TurboLifecycleError} if the stages or bindings can't work together, or a name has Turborepo syntax
  */
 const plan = (config: LifecycleConfig, file: string): TurboPlan => {
+    validateTurboNames(config, file);
     try {
         return planLifecycle(config, turboDependencyFormat);
     } catch (err) {
