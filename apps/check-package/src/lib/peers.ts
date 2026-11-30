@@ -1,6 +1,7 @@
 import type { PackWith } from './root.js';
 import { execFile } from 'node:child_process';
-import { readFile } from 'node:fs/promises';
+import { readFile, realpath } from 'node:fs/promises';
+import Path from 'node:path';
 import { promisify } from 'node:util';
 import semver from 'semver';
 import { findInstalled } from './installed.js';
@@ -11,6 +12,7 @@ const execFileAsync = promisify(execFile);
  * The `package.json` fields the peer check reads, as published: with `workspace:` and `catalog:` versions resolved.
  */
 export interface PeersPackageJson {
+    version?: string;
     dependencies?: Record<string, string>;
     optionalDependencies?: Record<string, string>;
     peerDependencies?: Record<string, string>;
@@ -41,6 +43,54 @@ const allowedVersionsOf = async (
 };
 
 /**
+ * A dependency's peer range as it is published. A workspace package's installed `package.json` is its source, whose
+ * `workspace:` ranges pnpm replaces on publish
+ * ({@link https://pnpm.io/workspaces#publishing-workspace-packages}): `workspace:^1.2.3` becomes `^1.2.3`, and
+ * `workspace:^`, `workspace:~` and `workspace:*` become `^`, `~` or exactly the version of the peer package, as
+ * installed beside the dependency.
+ *
+ * @param params - the range and where the dependency is installed
+ * @param params.range - the range the dependency's installed `package.json` declares
+ * @param params.peer - the peer's package name
+ * @param params.directory - the dependency's real directory, which the peer package is resolved from
+ * @returns the published range, or `null` for a bare `workspace:` range whose peer package (or its version) isn't
+ * installed
+ */
+const publishedRange = async ({
+    range,
+    peer,
+    directory,
+}: {
+    range: string;
+    peer: string;
+    directory: string;
+}): Promise<string | null> => {
+    if (!range.startsWith('workspace:')) {
+        return range;
+    }
+    const specifier = range.slice('workspace:'.length);
+    const prefix = { '^': '^', '~': '~', '*': '' }[specifier];
+    if (prefix === undefined) {
+        return specifier;
+    }
+    const path = await findInstalled(directory, `${peer}/package.json`);
+    if (path === null) {
+        return null;
+    }
+    const { version } = JSON.parse(await readFile(path, 'utf8')) as PeersPackageJson;
+    return version === undefined ? null : `${prefix}${version}`;
+};
+
+/**
+ * A dependency's peer range: as its installed `package.json` declares it, and as it is published (`null` when that
+ * can't be resolved).
+ */
+interface DeclaredRange {
+    range: string;
+    published: string | null;
+}
+
+/**
  * Whether every version `range` allows is in `domain`.
  *
  * @param range - a valid range
@@ -49,6 +99,59 @@ const allowedVersionsOf = async (
  */
 const isWithin = (range: string, domain: string): boolean =>
     semver.validRange(domain) !== null && semver.subset(range, domain);
+
+/**
+ * Checks one peer range of the package against the range a dependency declares for the same peer.
+ *
+ * @param params - the peer, both ranges and what the workspace allows
+ * @param params.peer - the peer's package name
+ * @param params.range - the package's valid range
+ * @param params.name - the dependency's package name
+ * @param params.declared - the dependency's range, as declared and as published
+ * @param params.allowed - the range `peerDependencyRules.allowedVersions` adds for this dependency and peer, if any
+ * @returns a note when the allowed versions settle it, a problem when nothing does, or `null` when the range fits
+ */
+const checkAgainst = ({
+    peer,
+    range,
+    name,
+    declared,
+    allowed,
+}: {
+    peer: string;
+    range: string;
+    name: string;
+    declared: DeclaredRange;
+    allowed: string | undefined;
+}): { kind: 'note' | 'problem'; message: string } | null => {
+    const theirRange = declared.published;
+    if (theirRange === null) {
+        return {
+            kind: 'problem',
+            message: `peerDependencies: ${name} peers ${peer} at "${declared.range}", but ${peer} is not installed beside it with a version, so the range it publishes can't be resolved.`,
+        };
+    }
+    if (semver.validRange(theirRange) === null) {
+        return {
+            kind: 'problem',
+            message: `peerDependencies: ${name} peers ${peer} at "${declared.range}", which is not a version range, so "${range}" can't be checked against it.`,
+        };
+    }
+    if (semver.subset(range, theirRange)) {
+        return null;
+    }
+    const rule = `${name}>${peer}`;
+    if (allowed !== undefined && isWithin(range, `${theirRange} || ${allowed}`)) {
+        return {
+            kind: 'note',
+            message: `peerDependencies: ${peer} is "${range}", outside ${name}'s "${theirRange}", but peerDependencyRules.allowedVersions allows "${rule}": "${allowed}".`,
+        };
+    }
+    return {
+        kind: 'problem',
+        message: `peerDependencies: ${peer} is "${range}", which allows versions outside ${name}'s "${theirRange}". Narrow it to fit.`,
+    };
+};
 
 /**
  * Checks that each peer range of the package fits inside the range every runtime dependency (`dependencies`, peers,
@@ -95,11 +198,21 @@ export const peerProblems = async ({
     const installed = await Promise.all(
         runtimeDependencies.map(async name => {
             const path = await findInstalled(cwd, `${name}/package.json`);
-            const json =
-                path === null
-                    ? null
-                    : (JSON.parse(await readFile(path, 'utf8')) as PeersPackageJson);
-            return { name, peers: json && (json.peerDependencies ?? {}) };
+            if (path === null) {
+                return { name, peers: null };
+            }
+            const json = JSON.parse(await readFile(path, 'utf8')) as PeersPackageJson;
+            const directory = Path.dirname(await realpath(path));
+            const theirs = await Promise.all(
+                Object.entries(json.peerDependencies ?? {}).map(
+                    async ([peer, range]) =>
+                        [
+                            peer,
+                            { range, published: await publishedRange({ range, peer, directory }) },
+                        ] as const
+                )
+            );
+            return { name, peers: new Map(theirs) };
         })
     );
 
@@ -120,20 +233,18 @@ export const peerProblems = async ({
             continue;
         }
         for (const { name, peers: theirs } of installed) {
-            const theirRange = theirs?.[peer];
-            if (theirRange === undefined || isWithin(range, theirRange)) {
-                continue;
-            }
-            const rule = `${name}>${peer}`;
-            const allowed = allowedVersions[rule];
-            if (allowed !== undefined && isWithin(range, `${theirRange} || ${allowed}`)) {
-                notes.push(
-                    `peerDependencies: ${peer} is "${range}", outside ${name}'s "${theirRange}", but peerDependencyRules.allowedVersions allows "${rule}": "${allowed}".`
-                );
-            } else {
-                problems.push(
-                    `peerDependencies: ${peer} is "${range}", which allows versions outside ${name}'s "${theirRange}". Narrow it to fit.`
-                );
+            const declared = theirs?.get(peer);
+            const finding =
+                declared &&
+                checkAgainst({
+                    peer,
+                    range,
+                    name,
+                    declared,
+                    allowed: allowedVersions[`${name}>${peer}`],
+                });
+            if (finding) {
+                (finding.kind === 'note' ? notes : problems).push(finding.message);
             }
         }
     }

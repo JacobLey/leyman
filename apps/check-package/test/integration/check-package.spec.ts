@@ -1,4 +1,4 @@
-import { rm } from 'node:fs/promises';
+import { mkdir, rm, symlink } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import {
     checkPackage,
@@ -691,6 +691,91 @@ suite('checkPackage', () => {
             );
         });
 
+        suite('A workspace dependency', () => {
+            const workspacePlugin = (
+                theirRange: string,
+                hostVersion: string | null
+            ): Record<string, string> => ({
+                ...goodPackage({
+                    dependencies: { plugin: '^1' },
+                    peerDependencies: { host: '^1.2.0' },
+                }),
+                'plugin/package.json': JSON.stringify({
+                    name: 'plugin',
+                    peerDependencies: { host: theirRange },
+                }),
+                'node_modules/host/package.json': JSON.stringify({ version: '9.0.0' }),
+                ...(hostVersion !== null && {
+                    'plugin/node_modules/host/package.json': JSON.stringify({
+                        version: hostVersion,
+                    }),
+                }),
+            });
+            // Linked as pnpm links a workspace package, so its peer resolves from beside its source
+            const withPlugin = withWorkspace.beforeEach(async ({ resolve }) => {
+                await mkdir(resolve('node_modules'), { recursive: true });
+                await symlink(resolve('plugin'), resolve('node_modules/plugin'), 'dir');
+            });
+
+            withPlugin.test(
+                'Reads a workspace: range with a version as that version',
+                async ({ cwd, writeFiles }) => {
+                    await writeFiles(workspacePlugin('workspace:^1.2.0', null));
+                    expect(await checkPackage({ profile: 'esm-only', cwd, tsc })).to.deep.include({
+                        problems: [],
+                    });
+
+                    await writeFiles(workspacePlugin('workspace:^1.3.0', null));
+                    const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+                    expect(problems).to.deep.equal([
+                        `peerDependencies: host is "^1.2.0", which allows versions outside plugin's "^1.3.0". Narrow it to fit.`,
+                    ]);
+                }
+            );
+
+            withPlugin.test(
+                'Reads workspace:^, workspace:~ and workspace:* from the version of the peer installed beside it',
+                async ({ cwd, writeFiles }) => {
+                    await writeFiles(workspacePlugin('workspace:^', '1.2.0'));
+                    expect(await checkPackage({ profile: 'esm-only', cwd, tsc })).to.deep.include({
+                        problems: [],
+                    });
+
+                    const problems: string[] = [];
+                    for (const range of ['workspace:^', 'workspace:~', 'workspace:*']) {
+                        await writeFiles(workspacePlugin(range, '1.4.0'));
+                        const result = await checkPackage({ profile: 'esm-only', cwd, tsc });
+                        problems.push(...result.problems);
+                    }
+                    expect(problems).to.deep.equal([
+                        `peerDependencies: host is "^1.2.0", which allows versions outside plugin's "^1.4.0". Narrow it to fit.`,
+                        `peerDependencies: host is "^1.2.0", which allows versions outside plugin's "~1.4.0". Narrow it to fit.`,
+                        `peerDependencies: host is "^1.2.0", which allows versions outside plugin's "1.4.0". Narrow it to fit.`,
+                    ]);
+                }
+            );
+
+            withPlugin.test(
+                "Reports a bare workspace: range whose peer isn't installed with a version",
+                async ({ cwd, resolve, writeFiles }) => {
+                    const unresolved = `peerDependencies: plugin peers host at "workspace:^", but host is not installed beside it with a version, so the range it publishes can't be resolved.`;
+
+                    await writeFiles({
+                        ...workspacePlugin('workspace:^', null),
+                        'plugin/node_modules/host/package.json': '{}',
+                    });
+                    expect(await checkPackage({ profile: 'esm-only', cwd, tsc })).to.deep.include({
+                        problems: [unresolved],
+                    });
+
+                    await rm(resolve('plugin/node_modules'), { recursive: true });
+                    await rm(resolve('node_modules/host'), { recursive: true });
+                    const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+                    expect(problems).to.include(unresolved);
+                }
+            );
+        });
+
         withWorkspace.test(
             "Reports a dependency's peer that is not a version range",
             async ({ cwd, writeFiles }) => {
@@ -700,7 +785,7 @@ suite('checkPackage', () => {
                         peerDependencies: { host: '^1' },
                     }),
                     'node_modules/plugin/package.json': JSON.stringify({
-                        peerDependencies: { host: 'workspace:^' },
+                        peerDependencies: { host: 'npm:other-host@^1' },
                     }),
                     'node_modules/host/package.json': JSON.stringify({}),
                 });
@@ -708,7 +793,7 @@ suite('checkPackage', () => {
                 const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
 
                 expect(problems).to.deep.equal([
-                    `peerDependencies: host is "^1", which allows versions outside plugin's "workspace:^". Narrow it to fit.`,
+                    `peerDependencies: plugin peers host at "npm:other-host@^1", which is not a version range, so "^1" can't be checked against it.`,
                 ]);
             }
         );
