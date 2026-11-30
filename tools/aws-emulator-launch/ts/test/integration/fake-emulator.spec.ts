@@ -13,7 +13,7 @@ import {
     AwsEmulatorStartTimeoutError,
     launchAwsEmulator,
 } from 'aws-emulator-launch';
-import { before, suite } from 'mocha-chain';
+import { before, suite, test } from 'mocha-chain';
 import { ca, credentials, fakeEmulators, shellQuote } from '#test/helpers/fake-emulator.js';
 
 /**
@@ -420,6 +420,17 @@ suite('launchAwsEmulator with a fake emulator', () => {
             }
         );
     }
+
+    test('Treats a start timeout constructed without a version as unknown', () => {
+        expectTypeOf(AwsEmulatorStartTimeoutError).toBeConstructibleWith(200, 'output\n');
+
+        const error = new AwsEmulatorStartTimeoutError(200, 'output\n');
+
+        expect(error).to.include({ timeoutMs: 200, output: 'output\n', version: null });
+        expect(error.message).to.include(
+            'Either it needs longer than startTimeoutMs (200 ms) to start, or it needs version 1.0.290 or later'
+        );
+    });
 
     withFakes.test('Stops it when a file the startup line names is missing', async ({ fakes }) => {
         const line = await fakes.writeFiles('unreadable');

@@ -75,7 +75,12 @@ export class AwsEmulatorStartTimeoutError extends AwsEmulatorError {
      * The installed version, as `--version` printed it, or `null` when it printed none.
      */
     public readonly version: string | null;
-    public constructor(timeoutMs: number, output: string, version: string | null) {
+    /**
+     * @param timeoutMs - the `startTimeoutMs` it waited
+     * @param output - what the emulator printed
+     * @param version - the installed version, or `null` (the default) when unknown, which gives both causes
+     */
+    public constructor(timeoutMs: number, output: string, version: string | null = null) {
         const raise = `it needs longer than startTimeoutMs (${timeoutMs} ms) to start`;
         const upgrade = `it needs version ${minimumVersion} or later (${installPage})`;
         let cause: string;

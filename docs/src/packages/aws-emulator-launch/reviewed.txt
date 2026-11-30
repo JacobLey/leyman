@@ -6,4 +6,4 @@ ebc02ee8658bfeaf772cbf6ade3008d9f1a493613b1d45c9b6000264ad37ea7c  tools/aws-emul
 a6deda49dd83a5ee8431a7f5934e67c1b9095d95294ac7597cf31714c423fe60  tools/aws-emulator-launch/ts/README.md
 6fd7d56381e74c129bd363e44ad20235488f8b101499f760e29c6f8663c4a22e  tools/aws-emulator-launch/ts/dist/aws-emulator-launch.d.ts
 a005c2c879ad686d3307ba1ba647db209e8c0f947382e9ade23307f8e6afa731  tools/aws-emulator-launch/ts/dist/lib/client-config.d.ts
-d70f52b1146a52874cdec528dcf84a5d1b9b9c6474c44b701b2d9edbb19c8c87  tools/aws-emulator-launch/ts/dist/lib/errors.d.ts
+1df0956097d2056c4e78bde804b26224d6d9573f7d3baef4e0a961ddd7037d1f  tools/aws-emulator-launch/ts/dist/lib/errors.d.ts
