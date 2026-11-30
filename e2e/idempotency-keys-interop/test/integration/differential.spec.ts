@@ -38,7 +38,9 @@ const regressions = {
     /**
      * Requests the implementations hashed differently until the spec decided them: a GET or HEAD body (Go hashed it,
      * where `fetch` can't carry one), and a named Host with an absolute-form target (Go took the target's authority,
-     * as RFC 9112 says, where the TypeScript server took the header received).
+     * as RFC 9112 says, where the TypeScript server took the header received). The target with credentials is compared
+     * in Go only, as a `Request` can't be built from a URL with credentials, so the TypeScript server never gets one;
+     * the last case compares both.
      */
     requests: [
         { method: 'GET', target: '/notes', body: '{}', named: [] },
