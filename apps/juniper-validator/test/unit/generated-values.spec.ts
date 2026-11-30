@@ -1,3 +1,4 @@
+import type { Context } from 'mocha';
 import type { Schema } from 'juniper';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
@@ -70,6 +71,29 @@ suite('Generated values', () => {
                 fc.property(makeArbitrary(schema), value => validator.is(value)),
                 options
             );
+        });
+    }
+
+    // Juniper-arbitrary has no `idn-` checks of its own, so its generators alone keep these valid.
+    // Thousands of values, as about 1 in 1000 drawn by its plain `hostname` generator is invalid.
+    const idnFormats: Readonly<Record<string, readonly [Schema<string>, number]>> = {
+        'idn-hostname': [stringSchema().format('idn-hostname'), 5000],
+        'idn-hostname of 6 to 100 characters': [
+            stringSchema().format('idn-hostname').minLength(6).maxLength(100),
+            1000,
+        ],
+        'idn-email': [stringSchema().format('idn-email'), 5000],
+        'idn-email of 6 to 100 characters': [
+            stringSchema().format('idn-email').minLength(6).maxLength(100),
+            1000,
+        ],
+    };
+    for (const [name, [schema, numRuns]] of Object.entries(idnFormats)) {
+        test(`Accepts every value of ${name}, out of thousands`, function (this: Context) {
+            this.timeout(10_000);
+            const validator = makeValidator(schema);
+            const values = fc.sample(makeArbitrary(schema), { numRuns, seed: 7 });
+            expect(values.filter(value => !validator.is(value))).to.deep.equal([]);
         });
     }
 
