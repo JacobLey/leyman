@@ -222,6 +222,24 @@ suite('dumpSchema', () => {
             expect(inspect(error)).to.not.include('secret_word');
         });
 
+        for (const [where, url] of [
+            ['in the URL', 'postgres://user:secret_word%zz@127.0.0.1:1/db'],
+            [
+                'as a parameter',
+                'postgres://user@127.0.0.1:1/db?sslmode=disable&password=secret_word%zz',
+            ],
+        ] as const) {
+            test(`Rejects a password ${where} that isn't percent-encoding, without repeating it`, async () => {
+                const error: unknown = await expect(dumpSchema(url)).to.be.rejectedWith(
+                    PgDollyDumpError,
+                    "the database URL's password is not valid percent-encoding"
+                );
+
+                expect(error).to.include({ exitCode: null }).and.not.have.property('cause');
+                expect(inspect(error)).to.not.include('secret_word');
+            });
+        }
+
         withMigrated.test('Rejects when pg_dump is not on the PATH', async ({ database }) => {
             const error = await withEnvironment(
                 { PATH: '' },

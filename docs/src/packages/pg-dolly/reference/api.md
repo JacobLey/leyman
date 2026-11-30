@@ -81,7 +81,7 @@ Needs `pg_dump` on the `PATH`, at least the server's major version. The URL's pa
 
 **Returns** `Promise<string>`, which can be passed to `template()` as it is.
 
-**Rejects** with [`PgDollyDumpError`](#errors) if `url` isn't a URL, or `pg_dump` fails.
+**Rejects** with [`PgDollyDumpError`](#errors) if `url` isn't a URL, its password isn't valid percent-encoding, or `pg_dump` fails.
 
 ## Errors
 
@@ -93,7 +93,7 @@ Every error pg-dolly throws extends `PgDollyError`.
 | `PgDollyPrefixError`     | The prefix can't start a database name. Has `prefix`.                                                                                                                                                                                |
 | `PgDollyRetainMsError`   | `retainMs` isn't a finite number of at least 0. Has `retainMs`.                                                                                                                                                                      |
 | `PgDollyClosedError`     | Used after `close()`.                                                                                                                                                                                                                |
-| `PgDollyDumpError`       | `dumpSchema()` failed: `url` isn't a URL, `pg_dump` isn't on the `PATH`, or it failed (it can't connect, or a `data` table doesn't exist). The message has what `pg_dump` printed. Has `exitCode`, `null` when `pg_dump` didn't run. |
+| `PgDollyDumpError`       | `dumpSchema()` failed: `url` isn't a URL or its password isn't valid percent-encoding, `pg_dump` isn't on the `PATH`, or it failed (it can't connect, or a `data` table doesn't exist). The message has what `pg_dump` printed. Has `exitCode`, `null` when `pg_dump` didn't run. |
 
 ```ts
 import { PgDolly, PgDollyPrefixError } from 'pg-dolly';

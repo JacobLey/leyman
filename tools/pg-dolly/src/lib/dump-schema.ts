@@ -50,6 +50,24 @@ interface Connection {
 }
 
 /**
+ * Decodes a percent-encoded password.
+ *
+ * @param encoded - As the URL holds it
+ * @returns The decoded password
+ * @throws {PgDollyDumpError} When it isn't valid percent-encoding, without saying what it is, or the `URIError` as its
+ * cause, so the password reaches no message, cause or stack
+ */
+const decodePassword = (encoded: string): string => {
+    try {
+        return decodeURIComponent(encoded);
+    } catch {
+        throw new PgDollyDumpError(
+            "the database URL's password is not valid percent-encoding: encode each % as %25"
+        );
+    }
+};
+
+/**
  * Splits the password out of a database URL, for `pg_dump` to read from `PGPASSWORD`. A command line is visible to
  * every user of the machine (`ps`), and is part of the error when the command fails, so it never holds the password.
  *
@@ -59,19 +77,20 @@ interface Connection {
  *
  * @param url - As a `postgres://` URL
  * @returns The URL without a password, and the password if it had one
- * @throws {PgDollyDumpError} When it isn't a URL, without saying what it is, as it may hold a password
+ * @throws {PgDollyDumpError} When it isn't a URL, or its password isn't valid percent-encoding, without saying what it
+ * is, as it may hold a password
  */
 const splitPassword = (url: string): Connection => {
     const parsed = URL.parse(url);
     if (!parsed) {
         throw new PgDollyDumpError('the database must be a postgres:// URL');
     }
-    let password = parsed.password === '' ? undefined : decodeURIComponent(parsed.password);
+    let password = parsed.password === '' ? undefined : decodePassword(parsed.password);
     parsed.password = '';
     const params: string[] = [];
     for (const param of parsed.search.slice(1).split('&')) {
         if (param.startsWith('password=')) {
-            password = decodeURIComponent(param.slice('password='.length));
+            password = decodePassword(param.slice('password='.length));
         } else if (param !== '') {
             params.push(param);
         }
@@ -138,7 +157,7 @@ const pgDump = async (connection: Connection, args: readonly string[]): Promise<
  * @param url - Database to dump, as a `postgres://` URL
  * @param options - Tables whose rows to dump too
  * @returns The schema as SQL
- * @rejects {PgDollyDumpError} When `url` isn't a URL, or `pg_dump` fails: it is not on the `PATH`, can't connect, or
+ * @rejects {PgDollyDumpError} When `url` isn't a URL, its password isn't valid percent-encoding, or `pg_dump` fails: it is not on the `PATH`, can't connect, or
  * a `data` table doesn't exist
  */
 export const dumpSchema = async (url: string, options: DumpSchemaOptions = {}): Promise<string> => {
