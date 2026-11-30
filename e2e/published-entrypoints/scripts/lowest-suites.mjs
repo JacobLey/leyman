@@ -7,14 +7,17 @@
 // once, with scoped overrides (`"<package>>react": "18.0.0"`), reinstalling without the frozen lockfile, then runs the
 // suites of the packages it changed. It fails at the end naming each suite that failed, with the versions it ran on.
 //
-// It rewrites `pnpm-workspace.yaml` and `pnpm-lock.yaml`, then restores both and reinstalls, even when it fails.
+// It rewrites `pnpm-workspace.yaml` and `pnpm-lock.yaml`, then restores both and reinstalls, even when it fails or is
+// stopped by SIGINT or SIGTERM: the signal is passed on to the install or suite running, no further step starts, and
+// once restored it exits with 128 plus the signal's number (130 or 143).
 
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { constants } from 'node:os';
 import path from 'node:path';
 import semver from 'semver';
 import { parse, parseDocument } from 'yaml';
-import { didSuitePass, packageSuites, publishedPackages } from './packages.mjs';
+import { packageSuites, publishedPackages, suiteOptions } from './packages.mjs';
 
 const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
 const workspaceFile = path.join(workspaceRoot, 'pnpm-workspace.yaml');
@@ -170,24 +173,58 @@ const overridesOf = round => {
     return overrides;
 };
 
+// The signal that stopped the run, once one has (Node.js doesn't exit on it until the workspace is restored), and the
+// install or suite running, which a signal is passed on to
+const run = { stoppedBy: null, child: null };
+const stop = signal => {
+    run.stoppedBy ??= signal;
+    run.child?.kill(signal);
+};
+process.on('SIGINT', stop);
+process.on('SIGTERM', stop);
+
+/**
+ * Runs a command, printing its output, unless a signal already stopped the run.
+ *
+ * @param command - the executable
+ * @param args - its arguments
+ * @param options - `spawn`'s options
+ * @returns whether it exited with 0
+ */
+const didRun = async (command, args, options) => {
+    if (run.stoppedBy !== null) {
+        return false;
+    }
+    const child = spawn(command, args, options);
+    run.child = child;
+    const code = await new Promise(resolve => {
+        const settle = exitCode => {
+            run.child = null;
+            resolve(exitCode);
+        };
+        child.on('error', () => settle(null));
+        child.on('close', settle);
+    });
+    return code === 0;
+};
+
 /**
  * Installs with the overrides, without the frozen lockfile.
  *
  * @param overrides - `pnpm-workspace.yaml`'s overrides to add
  * @returns whether it installed
  */
-const didInstall = overrides => {
+const didInstall = async overrides => {
     const workspace = parseDocument(workspaceText);
     for (const [key, version] of Object.entries(overrides)) {
         workspace.setIn(['overrides', key], version);
     }
     writeFileSync(workspaceFile, workspace.toString());
-    // eslint-disable-next-line sonarjs/no-os-command-from-path -- pnpm comes from PATH, as it does for every Nx target
-    const { status } = spawnSync('pnpm', ['install', '--no-frozen-lockfile'], {
+    // The pnpm on PATH, as for every Nx target
+    return didRun('pnpm', ['install', '--no-frozen-lockfile'], {
         cwd: workspaceRoot,
         stdio: 'inherit',
     });
-    return status === 0;
 };
 
 /**
@@ -196,7 +233,7 @@ const didInstall = overrides => {
  * @param round - each package's dependencies and their versions
  * @returns each suite that failed, with the versions it ran on
  */
-const runRound = round => {
+const runRound = async round => {
     const failed = [];
     for (const [pkg, dependencies] of round) {
         const versions = dependencies.map(({ name, version }) => `${name}@${version}`).join(', ');
@@ -206,7 +243,7 @@ const runRound = round => {
         }
         for (const [target, args] of toRun) {
             console.log(`Running ${pkg.name}:${target} with ${versions}`);
-            if (!didSuitePass(process.execPath, pkg, args)) {
+            if (!(await didRun(process.execPath, args, suiteOptions(pkg)))) {
                 failed.push(`${pkg.name}:${target} with ${versions}`);
             }
         }
@@ -219,13 +256,16 @@ try {
     // A round no package has an alternative for is empty
     const toInstall = rounds.entries().filter(([, round]) => round !== undefined);
     for (const [index, round] of toInstall) {
+        if (run.stoppedBy !== null) {
+            break;
+        }
         const overrides = overridesOf(round);
         console.log(`Round ${index + 1} of ${rounds.length}, installing:`);
         for (const [key, version] of Object.entries(overrides)) {
             console.log(`  ${key}@${version}`);
         }
-        if (didInstall(overrides)) {
-            failed.push(...runRound(round));
+        if (await didInstall(overrides)) {
+            failed.push(...(await runRound(round)));
         } else {
             failed.push(`Round ${index + 1}: installing ${Object.keys(overrides).join(', ')}`);
         }
@@ -243,7 +283,12 @@ try {
     }
 }
 
-if (failed.length > 0) {
+if (run.stoppedBy !== null) {
+    // A shell reports a process a signal stopped as 128 plus the signal's number
+    const signalExitBase = 128;
+    console.error(`Stopped by ${run.stoppedBy}, with the workspace restored`);
+    process.exitCode = signalExitBase + constants.signals[run.stoppedBy];
+} else if (failed.length > 0) {
     console.error('Failed:');
     for (const name of failed) {
         console.error(`  ${name}`);

@@ -100,6 +100,18 @@ export const packageSuites = pkg => {
 };
 
 /**
+ * How a package's suite is spawned: from its directory, with source maps, printing its output.
+ *
+ * @param pkg - a package from {@link publishedPackages}
+ * @returns the options for `spawn` or `spawnSync`
+ */
+export const suiteOptions = pkg => ({
+    cwd: pkg.path,
+    env: { ...process.env, NODE_OPTIONS: '--enable-source-maps' },
+    stdio: 'inherit',
+});
+
+/**
  * Runs one suite of a package, from its compiled `dist-test`, printing its output.
  *
  * @param binary - the Node.js binary to run it with
@@ -108,10 +120,6 @@ export const packageSuites = pkg => {
  * @returns whether it passed
  */
 export const didSuitePass = (binary, pkg, args) => {
-    const { status } = spawnSync(binary, args, {
-        cwd: pkg.path,
-        env: { ...process.env, NODE_OPTIONS: '--enable-source-maps' },
-        stdio: 'inherit',
-    });
+    const { status } = spawnSync(binary, args, suiteOptions(pkg));
     return status === 0;
 };
