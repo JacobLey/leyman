@@ -4,7 +4,7 @@
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- nx-lifecycle`, never by hand.
 30a4babfcfda903b9448aea7a06e181dfb4c75dff5aae15871b3a85ab554a547  apps/nx-lifecycle/README.md
 abba5bf08749d2416e6d52a0f2a0f2a7d8889707f3d89acc25062cc9ec17bbce  apps/nx-lifecycle/WHY-NX-LIFECYCLE.md
-ba2bb94fa064222b33729d10f2214807f5278abf161e9e79e92e911701a862dc  apps/nx-lifecycle/dist/lifecycle/normalizer.d.ts
+8cbb30a1bec1dae01a97dce6030d53c5816041c077f63cdfcf3a2a83d4d5f0da  apps/nx-lifecycle/dist/lifecycle/normalizer.d.ts
 a2a7aac16f2b63578eac46187c2fefba920eb3561b2cd82b288fb97a38ae33a9  apps/nx-lifecycle/dist/lifecycle/processor.d.ts
 14f36ea5576a9d5f1c3ff16d1c2023876bc54ee40eda4c425c9cb61793c0ebf2  apps/nx-lifecycle/dist/lifecycle/schema.d.ts
 0ba63b4a9c0e09a0208f6cf4f1a8f7fd4cb08ef51d344720a33d3b558f3da641  apps/nx-lifecycle/dist/lifecycle/types.d.ts
@@ -25,6 +25,6 @@ c8e05c630b77194ba18f65305377fe825f313e9c05c4c6a18b2de0c332844ad3  apps/nx-lifecy
 9d0bc1e2b2c8d5a7cfd3173b8b9c4ad2ed487ec39287046f9c76822a559f61bd  tools/lifecycle-planner/dist/lib/dependencies.d.ts
 240d0483cd0c4b996e57b4a56234d0f3598c21f55055690d481dbc21f3fb5d29  tools/lifecycle-planner/dist/lib/explain.d.ts
 e3484044f125bc1e9e779232271951701a878e0fa81ade391f44591963cec2c4  tools/lifecycle-planner/dist/lib/plan.d.ts
-2cd6f406e4404f5423abb151d140ef4e34ab8fbe08b09a4751f4419611981a6d  tools/lifecycle-planner/dist/lib/schema.d.ts
+2ad64b11330b9ffc64e182ce29d35683b802676201d759233ca34a44ed736497  tools/lifecycle-planner/dist/lib/schema.d.ts
 1bf2be55ac1709f718739180b6047a94fb40bcb681cf396354a0e4e4328ac6af  tools/lifecycle-planner/dist/lib/types.d.ts
-1e050a6fdb5b04149dea5bc22b5a1e2d134b64c6cf2468810afe52f09c7547e1  tools/lifecycle-planner/dist/lifecycle-planner.d.ts
+2bbbb8d882e8a6db94aa7d6141861353fd9adb0f062761b300a7702553c370c9  tools/lifecycle-planner/dist/lifecycle-planner.d.ts
