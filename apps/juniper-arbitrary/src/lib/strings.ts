@@ -381,6 +381,41 @@ const hostname = lengthened(
     lengthenHostname,
     maxHostnameLength
 );
+
+/**
+ * A hostname without hyphens in a label's 3rd and 4th characters, which IDNA2008 reserves for
+ * A-labels (`xn--`) and keeps out of IDN hostnames (RFC 5891 §4.2.3.1:
+ * https://datatracker.ietf.org/doc/html/rfc5891#section-4.2.3.1). A plain `hostname` allows them
+ * (RFC 1123 §2.1). The 3rd character becomes a letter, which keeps the length, and the label still
+ * starts and ends as it did.
+ *
+ * @param value - hostname
+ * @returns IDN hostname
+ */
+const withoutReservedHyphens = (value: string): string =>
+    value.replaceAll(/(?<=^|\.)(?<start>[^.]{2})--/gv, '$<start>a-');
+
+/**
+ * IDN hostnames, all in ASCII: juniper-arbitrary's validator has no `idn-hostname` check, so the
+ * generator alone keeps them valid.
+ *
+ * @param bounds - length bounds
+ * @returns IDN hostnames
+ */
+const idnHostname: FormatArbitrary = bounds => hostname(bounds).map(withoutReservedHyphens);
+
+/**
+ * IDN email addresses, all in ASCII, with an IDN hostname for a domain (see {@link idnHostname}).
+ *
+ * @param bounds - length bounds
+ * @returns IDN email addresses
+ */
+const idnEmail: FormatArbitrary = bounds =>
+    email(bounds).map(value => {
+        const at = value.lastIndexOf('@');
+        return `${value.slice(0, at + 1)}${withoutReservedHyphens(value.slice(at + 1))}`;
+    });
+
 const url = lengthened(size => fc.webUrl({ ...sized(size) }), lengthenUri);
 const uriReference = lengthened(
     size => fc.oneof(fc.webUrl({ ...sized(size) }), fc.webPath({ ...sized(size) })),
@@ -413,7 +448,8 @@ const byte: FormatArbitrary = bounds => {
 /**
  * Generators for the formats a plain string would practically never satisfy.
  * Any other format (`password`, `binary`, or one a validator doesn't know) accepts plain strings.
- * `ajv-formats` doesn't know the `idn-` and `iri` ones either, so they get their ASCII form's.
+ * `ajv-formats` doesn't know the `idn-` and `iri` ones either, so they get their ASCII form's, kept to
+ * what IDNA2008 allows for the `idn-` ones.
  */
 const formatArbitraries: Readonly<Record<string, FormatArbitrary | undefined>> = {
     byte,
@@ -430,8 +466,8 @@ const formatArbitraries: Readonly<Record<string, FormatArbitrary | undefined>> =
             )
             .map(([days, hours, minutes]) => `P${days}DT${hours}H${minutes}M`)
     ),
-    'idn-email': email,
-    'idn-hostname': hostname,
+    'idn-email': idnEmail,
+    'idn-hostname': idnHostname,
     ipv4: fixedLength(fc.ipV4()),
     ipv6: fixedLength(fc.ipV6()),
     iri: url,

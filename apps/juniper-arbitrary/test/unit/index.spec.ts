@@ -586,6 +586,40 @@ suite('makeArbitrary', () => {
             expectAllValid(stringSchema().format('email').minLength(300));
         });
 
+        // A hyphen 3rd and 4th marks an A-label (`xn--`), which RFC 5891 §4.2.3.1 keeps out of
+        // IDN hostnames unless it is one. juniper-validator's tests check these values in full.
+        const domainsOf: readonly (readonly [string, (value: string) => string])[] = [
+            ['idn-hostname', value => value],
+            ['idn-email', value => value.slice(value.lastIndexOf('@') + 1)],
+        ];
+        for (const [format, domainOf] of domainsOf) {
+            test(`format ${format} without hyphens 3rd and 4th in a label`, function (this: Context) {
+                // Thousands of values, as about 1 in 1000 drawn has them
+                this.timeout(10_000);
+                const schema = stringSchema().format(format);
+                const values = fc.sample(makeArbitrary(schema), { numRuns: 5000, seed: 7 });
+                for (const value of values) {
+                    const labels = domainOf(value).split('.');
+                    expect(
+                        labels.filter(label => label.slice(2, 4) === '--'),
+                        value
+                    ).to.deep.equal([]);
+                }
+            });
+            test(`format ${format} lengthened without hyphens 3rd and 4th in a label`, function (this: Context) {
+                this.timeout(10_000);
+                const schema = stringSchema().format(format).minLength(6).maxLength(100);
+                const values = fc.sample(makeArbitrary(schema), { numRuns: 1000, seed: 7 });
+                for (const value of values) {
+                    const labels = domainOf(value).split('.');
+                    expect(
+                        labels.filter(label => label.slice(2, 4) === '--'),
+                        value
+                    ).to.deep.equal([]);
+                }
+            });
+        }
+
         test('numbers at any magnitude', () => {
             fc.assert(
                 fc.property(
