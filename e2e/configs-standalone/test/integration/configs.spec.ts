@@ -173,16 +173,21 @@ suite('@leyman/configs on its own', () => {
             async function (this: Context, { root }) {
                 // TypeScript 6 compiles in JavaScript, several times slower than 7
                 this.timeout(30_000);
-                const tsc = await run(root, process.execPath, [
+                const declarations = Path.join(root, 'dist/index.d.ts');
+                const tsc7 = await run(root, bin('tsc'), ['-b', '.']);
+                const fromTsc7 = await readFile(declarations, 'utf8');
+                // With its build info gone, TypeScript 6 builds everything again
+                await rm(Path.join(root, 'dist'), { recursive: true });
+                const tsc6 = await run(root, process.execPath, [
                     Path.resolve('node_modules/typescript-floor/bin/tsc'),
                     '-b',
                     '.',
                 ]);
 
-                expect(tsc).to.deep.equal({ code: 0, output: '' });
-                expect(await readFile(Path.join(root, 'dist/index.d.ts'), 'utf8')).to.include(
-                    'export declare const double'
-                );
+                expect(tsc7).to.deep.equal({ code: 0, output: '' });
+                expect(tsc6).to.deep.equal({ code: 0, output: '' });
+                expect(fromTsc7).to.include('export declare const double');
+                expect(await readFile(declarations, 'utf8')).to.equal(fromTsc7);
             }
         );
     });
