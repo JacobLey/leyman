@@ -104,6 +104,14 @@ Run a stage like any other task:
 npx turbo run verify
 ```
 
+To see what that runs in one package, and in which order, explain it (`web` here is the name of one of your packages):
+
+```sh
+npx turbo-lifecycle explain web
+```
+
+It prints each stage with its hooks and the tasks `web` runs in them, read from Turborepo's own dry run. See [`explain`](/packages/turbo-lifecycle/reference/cli#explain).
+
 ## Check it in CI
 
 Commit `lifecycle.json` and `turbo.json`. In CI, run the check, which writes nothing and fails listing the files that are out of date:

@@ -15,6 +15,13 @@ suite('cli', () => {
         expect(result.stderr).to.equal('');
     });
 
+    test('--help lists every command', async () => {
+        const result = await execAsync('./bin.mjs --help');
+
+        expect(result.stdout).to.contain('turbo-lifecycle lifecycle');
+        expect(result.stdout).to.contain('turbo-lifecycle explain <package>');
+    });
+
     test('--version', async () => {
         const result = await execAsync('./bin.mjs --version');
 

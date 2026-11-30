@@ -1,5 +1,5 @@
 ---
-description: The turbo-lifecycle command line, its flags, and the errors it reports.
+description: The turbo-lifecycle command line, its flags, the explain command, and the errors it reports.
 ---
 
 # CLI
@@ -20,6 +20,54 @@ npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--check] [--dry-ru
 CI is detected with [ci-info](https://www.npmjs.com/package/ci-info).
 
 It prints each file it updates (`Updating turbo.json`), or would update with `--dry-run`. Every file is read and checked before any is written, so an error leaves the workspace as it was.
+
+## `explain`
+
+Prints what runs, in which order, for the stages of a package: each stage after the stages it depends on, its hooks, and the bound tasks the package runs in each. A `^` dependency lists the upstream packages it runs, and `also after` lists a bound task's other dependencies (`task` in the same package, `pkg#task` in another).
+
+```sh
+npx turbo-lifecycle explain <package> [stage]
+```
+
+```sh
+npx turbo-lifecycle explain web       # every stage
+npx turbo-lifecycle explain web test  # test, and the stages it runs after
+```
+
+For a package `b` that depends on `a`, has no `codegen` script, and whose `turbo.json` makes `unit` also wait for `^compile`, with `lint` set to run after `codegen` in the root `turbo.json`:
+
+```
+b
+
+1. check
+   check:lint
+     lint (also after: codegen)
+
+2. build
+   after: ^build (a)
+   build:pre (nothing bound)
+   build:run
+     compile
+
+3. test
+   after: build
+   test:run
+     unit (also after: a#compile)
+
+4. verify
+   after: check; test
+```
+
+| Argument        | Description                                                         |
+| --------------- | ------------------------------------------------------------------- |
+| `package`       | Required. Name of the package, as `turbo ls` lists it.              |
+| `stage`         | Only this stage, and the stages it runs after.                      |
+| `--config-file` | Config file with `stages` and `bindings`. Default `lifecycle.json`. |
+| `--cwd`         | The workspace root. Default `.`.                                    |
+
+It reports what Turborepo will run, because it reads Turborepo's own dry run of the stages (`turbo run <stages> --filter=<package> --dry=json`), after every package `turbo.json` is merged. A bound task the package has no script for runs nothing, so it is left out, and a hook with no task left says `(nothing bound)`.
+
+`turbo.json` must be up to date with `lifecycle.json`, since Turborepo runs what the files say: otherwise `explain` fails with the same message as `--check`. An unknown package or stage fails too, with exit code 1.
 
 ## Errors
 

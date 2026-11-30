@@ -102,3 +102,29 @@ const turboLsSchema = objectSchema({
 
 export const turboLsValidator: JuniperValidator<SchemaType<typeof turboLsSchema>> =
     makeValidator(turboLsSchema);
+
+const dryRunTaskSchema = objectSchema({
+    properties: {
+        taskId: stringSchema(),
+        task: stringSchema(),
+        package: stringSchema(),
+        command: stringSchema(),
+        dependencies: arraySchema(stringSchema()),
+    },
+    required: ['taskId', 'task', 'package', 'command', 'dependencies'],
+});
+
+/**
+ * What `turbo run --dry=json` prints, as far as turbo-lifecycle reads it.
+ */
+const turboDryRunSchema = objectSchema({
+    properties: {
+        tasks: arraySchema(dryRunTaskSchema),
+    },
+    required: ['tasks'],
+});
+
+export type DryRunTask = SchemaType<typeof dryRunTaskSchema>;
+
+export const turboDryRunValidator: JuniperValidator<SchemaType<typeof turboDryRunSchema>> =
+    makeValidator(turboDryRunSchema);

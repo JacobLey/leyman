@@ -1,3 +1,4 @@
+import type { WorkspacePackage } from './packages.js';
 import type { LifecycleConfig } from './schema.js';
 import type { TurboConfigFile, TurboPlan } from './turbo-json.js';
 import { readFile, writeFile } from 'node:fs/promises';
@@ -129,20 +130,66 @@ const readTurboConfig = async (
 };
 
 /**
- * Reads `lifecycle.json`, writes the lifecycle tasks into the root `turbo.json`,
- * and rewrites the `dependsOn` of tasks there and in each package's `turbo.json`.
- *
- * Every file is checked before any is written, so an error leaves the workspace as it was.
- *
- * @param options - where the workspace is, and whether to write
- * @rejects {TurboLifecycleError} for a problem in the workspace's files, or files out of date with `check`
+ * The workspace's lifecycle config, as read and planned.
  */
-export const runLifecycle = async (options: LifecycleOptions): Promise<void> => {
-    const root = await parseCwd(options.cwd);
-    const configPath = Path.resolve(root, options.configFile);
-    const config = await loadConfig(configPath, Path.relative(root, configPath));
-    const lifecyclePlan = plan(config, Path.relative(root, configPath));
+export interface LoadedLifecycle {
+    /**
+     * Workspace root, as an absolute path.
+     */
+    readonly root: string;
+    /**
+     * Config file relative to the root, for messages.
+     */
+    readonly configFile: string;
+    readonly config: LifecycleConfig;
+    readonly plan: TurboPlan;
+}
 
+/**
+ * Reads and plans `lifecycle.json`.
+ *
+ * @param options - required
+ * @param options.cwd - workspace root
+ * @param options.configFile - config file, relative to `cwd`
+ * @returns the config and its plan
+ * @rejects {TurboLifecycleError} if the config is missing or invalid
+ */
+export const loadLifecycle = async ({
+    cwd,
+    configFile,
+}: Pick<LifecycleOptions, 'configFile' | 'cwd'>): Promise<LoadedLifecycle> => {
+    const root = await parseCwd(cwd);
+    const configPath = Path.resolve(root, configFile);
+    const relativePath = Path.relative(root, configPath);
+    const config = await loadConfig(configPath, relativePath);
+    return { root, config, configFile: relativePath, plan: plan(config, relativePath) };
+};
+
+/**
+ * A `turbo.json` and its content once the lifecycle is written.
+ */
+interface ProcessedFile {
+    readonly file: string;
+    readonly path: string;
+    readonly processed: string;
+}
+
+/**
+ * Finds the workspace's packages, and the `turbo.json` files that writing the lifecycle would change.
+ *
+ * @param loaded - config and plan
+ * @returns packages, as `turbo ls` lists them, and the files out of date
+ * @rejects {TurboLifecycleError} for a problem in the workspace's files
+ */
+export const findOutdatedFiles = async ({
+    root,
+    configFile,
+    config,
+    plan: lifecyclePlan,
+}: LoadedLifecycle): Promise<{
+    packages: WorkspacePackage[];
+    outdated: ProcessedFile[];
+}> => {
     const rootConfig = await readTurboConfig(root, '.');
     if (!rootConfig) {
         throw new TurboLifecycleError(
@@ -157,7 +204,7 @@ export const runLifecycle = async (options: LifecycleOptions): Promise<void> => 
         );
     } catch (err) {
         throw new TurboLifecycleError(
-            `${(err as Error).message}. Depend on a stage that ${Path.relative(root, configPath)} still has`,
+            `${(err as Error).message}. Depend on a stage that ${configFile} still has`,
             { cause: err }
         );
     }
@@ -183,16 +230,46 @@ export const runLifecycle = async (options: LifecycleOptions): Promise<void> => 
                 }),
             })),
     ];
-    const outdated = files.filter(({ text, processed }) => text !== processed);
+    return {
+        packages,
+        outdated: files.filter(({ text, processed }) => text !== processed),
+    };
+};
+
+/**
+ * The error for files out of date with the config, which names each one.
+ *
+ * @param configFile - config file, relative to the root
+ * @param outdated - files out of date
+ * @returns error to throw
+ */
+export const outdatedFilesError = (
+    configFile: string,
+    outdated: readonly ProcessedFile[]
+): TurboLifecycleError =>
+    new TurboLifecycleError(
+        [
+            `These files are out of date with ${configFile}. Run turbo-lifecycle to update them:`,
+            ...outdated.map(({ file }) => `  ${file}`),
+        ].join('\n')
+    );
+
+/**
+ * Reads `lifecycle.json`, writes the lifecycle tasks into the root `turbo.json`,
+ * and rewrites the `dependsOn` of tasks there and in each package's `turbo.json`.
+ *
+ * Every file is checked before any is written, so an error leaves the workspace as it was.
+ *
+ * @param options - where the workspace is, and whether to write
+ * @rejects {TurboLifecycleError} for a problem in the workspace's files, or files out of date with `check`
+ */
+export const runLifecycle = async (options: LifecycleOptions): Promise<void> => {
+    const loaded = await loadLifecycle(options);
+    const { outdated } = await findOutdatedFiles(loaded);
 
     if (options.check) {
         if (outdated.length > 0) {
-            throw new TurboLifecycleError(
-                [
-                    `These files are out of date with ${Path.relative(root, configPath)}. Run turbo-lifecycle to update them:`,
-                    ...outdated.map(({ file }) => `  ${file}`),
-                ].join('\n')
-            );
+            throw outdatedFilesError(loaded.configFile, outdated);
         }
         return;
     }

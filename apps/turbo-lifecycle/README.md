@@ -15,7 +15,7 @@ Ideally you would declare the high-level stages once, like a `build` stage with 
 
 `turbo-lifecycle` is a command line tool that does this for Turborepo. It reads the stages and bindings from `lifecycle.json`, and writes them into `turbo.json` as ordinary tasks: one per stage and hook, each depending on the one before it and on the tasks bound to it. `turbo run build` then runs whatever building means for each package, in order. Adding a step is one new binding.
 
-The result is a plain `turbo.json` that you commit. Edits keep your comments and layout, and `--check` fails CI when the file is out of date. A package `turbo.json` that overrides a bound task's `dependsOn` gets its hook added too. If you stop using the tool, `turbo.json` keeps working as it is.
+The result is a plain `turbo.json` that you commit. Edits keep your comments and layout, and `--check` fails CI when the file is out of date. A package `turbo.json` that overrides a bound task's `dependsOn` gets its hook added too. If you stop using the tool, `turbo.json` keeps working as it is. `turbo-lifecycle explain <package>` prints the order Turborepo runs a package's stages and bound tasks in.
 
 It is the Turborepo counterpart of [`nx-lifecycle`](https://www.npmjs.com/package/nx-lifecycle), and plans with the same [`lifecycle-planner`](https://www.npmjs.com/package/lifecycle-planner). For a worked example of the problem, see [WHY-NX-LIFECYCLE.md](https://github.com/JacobLey/leyman/blob/main/apps/nx-lifecycle/WHY-NX-LIFECYCLE.md). Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/turbo-lifecycle/).
 
@@ -30,6 +30,7 @@ It is the Turborepo counterpart of [`nx-lifecycle`](https://www.npmjs.com/packag
   - [Package turbo.json files](#package-turbojson-files)
 - [Caching](#caching)
 - [CLI](#cli)
+  - [explain](#explain)
 - [Errors](#errors)
 - [Compared to alternatives](#compared-to-alternatives)
 - [Also See](#also-see)
@@ -189,6 +190,41 @@ npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--check] [--dry-ru
 
 It prints each file it updates. Every file is read and checked before any is written, so an error leaves the workspace as it was.
 
+### `explain`
+
+Prints what runs, in which order, for the stages of a package: each stage after the stages it depends on, its hooks, and the bound tasks the package runs in each. A `^` dependency lists the upstream packages it runs, and `also after` lists a bound task's other dependencies (`task` in the same package, `pkg#task` in another).
+
+```sh
+npx turbo-lifecycle explain web       # every stage
+npx turbo-lifecycle explain web test  # test, and the stages it runs after
+```
+
+For a package `b` that depends on `a`, has no `codegen` script, and whose `turbo.json` makes `unit` also wait for `^compile`, with `lint` set to run after `codegen` in the root `turbo.json`:
+
+```
+b
+
+1. check
+   check:lint
+     lint (also after: codegen)
+
+2. build
+   after: ^build (a)
+   build:pre (nothing bound)
+   build:run
+     compile
+
+3. test
+   after: build
+   test:run
+     unit (also after: a#compile)
+
+4. verify
+   after: check; test
+```
+
+It reports what Turborepo will run, because it reads Turborepo's own dry run of the stages (`turbo run <stages> --filter=<package> --dry=json`), after every package `turbo.json` is merged. A bound task the package has no script for runs nothing, so it is left out, and a hook with no task left says `(nothing bound)`. The stages and bindings come from `--config-file` (default `lifecycle.json`), and `--cwd` is the workspace root, as for the main command. `turbo.json` must be up to date with `lifecycle.json`, or it fails as `--check` does, since Turborepo runs what the files say.
+
 ## Errors
 
 turbo-lifecycle exits with code 1 and a message naming the file and what to change when:
@@ -197,7 +233,8 @@ turbo-lifecycle exits with code 1 and a message naming the file and what to chan
 - a task in the root `turbo.json` has the name of a stage or hook (`build`, `web#build:pre`), or a package `turbo.json` defines one;
 - a stage depends on a task that turbo-lifecycle generated before but no longer does;
 - there is no `turbo.json`, or both `turbo.json` and `turbo.jsonc`, in a directory;
-- `turbo` isn't installed in the workspace root, or `turbo ls` fails.
+- `turbo` isn't installed in the workspace root, or `turbo ls` fails;
+- for `explain`, the package or stage doesn't exist, or the files are out of date with `lifecycle.json`.
 
 ## Compared to alternatives
 
