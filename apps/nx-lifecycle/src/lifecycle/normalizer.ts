@@ -9,6 +9,10 @@ import { isLifecycleOptions } from './schema.js';
 export interface NormalizedOptions {
     check: boolean;
     dryRun: boolean;
+    /**
+     * Workspace root, whose formatter config formats the files written.
+     */
+    workspaceRoot: string;
     nxJsonPath: string;
     packageJsonPaths: { name: string; path: string }[];
     stages: LifecycleOptions['stages'];
@@ -59,6 +63,7 @@ export const normalizeOptions = async (
     return {
         check: loadedOptions.check ?? isCI,
         dryRun: loadedOptions.dryRun ?? false,
+        workspaceRoot: context.root,
         nxJsonPath: Path.join(context.root, 'nx.json'),
         packageJsonPaths: context.projects.map(project => ({
             name: project.name,

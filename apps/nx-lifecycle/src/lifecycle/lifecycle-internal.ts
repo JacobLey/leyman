@@ -137,7 +137,10 @@ const saveJsonConfigs = async ({
             writeFile(path, JSON.stringify(processed), 'utf8')
         )
     );
-    await formatFiles(filesToUpdate.map(file => file.path));
+    await formatFiles(
+        filesToUpdate.map(file => file.path),
+        { cwd: options.workspaceRoot }
+    );
 };
 
 /**

@@ -87,6 +87,24 @@ suite('lifecycle executor', () => {
         });
 
         withWorkspace.test(
+            'Formats with the workspace root config',
+            async function (this: Context, ctx) {
+                this.timeout(10_000);
+                // The process runs elsewhere, so a config found from its working directory would not indent by 3
+                await writeFile(
+                    Path.join(ctx.root, 'biome.json'),
+                    JSON.stringify({ formatter: { indentStyle: 'space', indentWidth: 3 } })
+                );
+
+                await lifecycle({ stages, bindings, check: false }, ctx.context);
+
+                expect(await readFile(ctx.nxJsonPath, 'utf8')).to.match(
+                    /^\{\n {3}"targetDefaults"/v
+                );
+            }
+        );
+
+        withWorkspace.test(
             'Leaves up to date files untouched',
             async function (this: Context, ctx) {
                 this.timeout(10_000);
