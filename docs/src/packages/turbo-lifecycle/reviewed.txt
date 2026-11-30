@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- turbo-lifecycle`, never by hand.
-c9a950732017b7a29548eb5963d7b1cb2cad9633505858af5d4fc54021d7e3b9  apps/turbo-lifecycle/README.md
+c5eee0c8e3e7ac710124a912b11f5eb51e66461c1833cad56e080d19c737f7fa  apps/turbo-lifecycle/README.md
 09db4fe2945f6ca0a4119650073977975896189eb4ffe9421e62be311551dbcc  apps/turbo-lifecycle/out/schema.json
 ff5013878296fad4863c3483574f5715fbb075a901a3bc722af05cf8e3ee662a  apps/turbo-lifecycle/src/cli.ts
 d085d2a05fb2c627943b39276823e123f22c8b51609eac967c15d6fb7abd28fb  apps/turbo-lifecycle/src/commands/explain-command.ts

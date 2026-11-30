@@ -1,9 +1,10 @@
+import type { FormatFileError } from 'format-file';
 import type { WorkspacePackage } from './packages.js';
 import type { LifecycleConfig } from './schema.js';
 import type { TurboConfigFile, TurboPlan } from './turbo-json.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
-import { formatFiles } from 'format-file';
+import { formatFile } from 'format-file';
 import { planLifecycle, validateStaleDependencies } from 'lifecycle-planner';
 import { parseCwd } from 'parse-cwd';
 import { hasCode } from 'unknown-error';
@@ -173,6 +174,10 @@ export const loadLifecycle = async ({
 interface ProcessedFile {
     readonly file: string;
     readonly path: string;
+    /**
+     * Content as read.
+     */
+    readonly text: string;
     readonly processed: string;
 }
 
@@ -261,10 +266,50 @@ export const outdatedFilesError = (
     );
 
 /**
+ * What the formatter said, without format-file's own wrapper: the error of each file Prettier failed on,
+ * or Biome's diagnostics, which it prints on stderr naming the file and line.
+ *
+ * @param error - the formatter's failure
+ * @returns message to print
+ */
+const formatterMessage = ({ cause }: FormatFileError): string =>
+    cause instanceof AggregateError
+        ? cause.errors.map(inner => (inner as Error).message).join('\n')
+        : (cause as { stderr: string }).stderr.trim();
+
+/**
+ * Formats each file with the workspace's formatter, using the config found from the root.
+ * One file per call, so an error names the file the formatter failed on.
+ * Files are formatted in place, rather than formatting their text before writing it, so the formatter's ignore
+ * settings apply.
+ *
+ * @param root - workspace root
+ * @param files - files turbo-lifecycle just wrote
+ * @rejects {TurboLifecycleError} if the formatter fails on a file
+ */
+const formatWritten = async (root: string, files: readonly ProcessedFile[]): Promise<void> => {
+    const formatted = await Promise.allSettled(
+        files.map(async ({ path }) => formatFile(path, { cwd: root }))
+    );
+    const failed = formatted.findIndex(({ status }) => status === 'rejected');
+    if (failed === -1) {
+        return;
+    }
+    // The only error format-file rejects with
+    const reason = (formatted[failed] as PromiseRejectedResult).reason as FormatFileError;
+    const formatter = reason.formatter === 'biome' ? 'Biome' : 'Prettier';
+    throw new TurboLifecycleError(
+        `${formatter} failed to format ${files[failed]!.file}:\n${formatterMessage(reason)}\nEvery file was restored as it was.`,
+        { cause: reason }
+    );
+};
+
+/**
  * Reads `lifecycle.json`, writes the lifecycle tasks into the root `turbo.json`,
  * and rewrites the `dependsOn` of tasks there and in each package's `turbo.json`.
  *
- * Every file is checked before any is written, so an error leaves the workspace as it was.
+ * Every file is checked before any is written, and a failure to write or format one restores every file,
+ * so an error leaves the workspace as it was.
  *
  * @param options - where the workspace is, and whether to write
  * @rejects {TurboLifecycleError} for a problem in the workspace's files, or files out of date with `check`
@@ -287,8 +332,13 @@ export const runLifecycle = async (options: LifecycleOptions): Promise<void> => 
     if (options.dryRun) {
         return;
     }
-    await Promise.all(
-        outdated.map(async ({ path, processed }) => writeFile(path, processed, 'utf8'))
-    );
-    await formatFiles(outdated.map(({ path }) => path));
+    try {
+        await Promise.all(
+            outdated.map(async ({ path, processed }) => writeFile(path, processed, 'utf8'))
+        );
+        await formatWritten(loaded.root, outdated);
+    } catch (err) {
+        await Promise.all(outdated.map(async ({ path, text }) => writeFile(path, text, 'utf8')));
+        throw err;
+    }
 };

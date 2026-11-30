@@ -149,7 +149,7 @@ For each stage and hook, a task with no script, whose `description` marks it as 
 - A root `pkg#task` entry replaces the whole `task` definition for that package, so a bound one gets the hook too.
 - Your own `dependsOn` entries are kept, in order, before the hook. To make a bound task also wait for something else, add it to the task's `dependsOn`.
 
-The output depends only on `turbo.json` and `lifecycle.json`, so running it twice changes nothing. The files are formatted with the workspace's Biome or Prettier, if it has one (see [`format-file`](https://www.npmjs.com/package/format-file)).
+The output depends only on `turbo.json` and `lifecycle.json`, so running it twice changes nothing. The files are formatted with the workspace's Biome or Prettier, if it has one, using the config found from the workspace root and its ignore settings (see [`format-file`](https://www.npmjs.com/package/format-file)). A file the formatter rejects, such as one with trailing commas that Turborepo accepts but Biome doesn't, is an error.
 
 ### Package turbo.json files
 
@@ -188,7 +188,7 @@ npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--check] [--dry-ru
 | `--check`, `--ci` | `boolean` | `true` in CI     | Write nothing, and fail listing the files that are out of date. |
 | `--dry-run`       | `boolean` | `false`          | Print which files would change, and write nothing.              |
 
-It prints each file it updates. Every file is read and checked before any is written, so an error leaves the workspace as it was.
+It prints each file it updates. Every file is read and checked before any is written, and if writing or formatting one fails, every file written is restored, so an error leaves the workspace as it was.
 
 ### `explain`
 
@@ -235,6 +235,7 @@ turbo-lifecycle exits with code 1 and a message naming the file and what to chan
 - a stage depends on a task that turbo-lifecycle generated before but no longer does;
 - there is no `turbo.json`, or both `turbo.json` and `turbo.jsonc`, in a directory;
 - `turbo` isn't installed in the workspace root, or `turbo ls` fails;
+- the formatter fails on a file it wrote, which prints the formatter's own message;
 - for `explain`, the package or stage doesn't exist, or the files are out of date with `lifecycle.json`.
 
 ## Compared to alternatives

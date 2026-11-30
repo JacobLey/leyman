@@ -163,6 +163,49 @@ suite('Errors and modes', () => {
         });
     });
 
+    suite('Formatting', () => {
+        withWorkspace.test(
+            'A formatter failure restores the files and names the file',
+            async ({ workspace }) => {
+                // Trailing commas, which turbo-lifecycle and Turborepo accept but Biome rejects
+                const turboJson = '{"tasks":{"lint":{},"codegen":{},"compile":{},"unit":{},},}\n';
+                await workspace.write('turbo.json', turboJson);
+
+                const stderr = await failure(workspace);
+
+                expect(stderr).to.match(/^Biome failed to format turbo\.json:\n/v);
+                expect(stderr).to.contain('turbo.json:');
+                expect(stderr).to.match(/\nEvery file was restored as it was\.\n$/v);
+                expect(await workspace.read('turbo.json')).to.equal(turboJson);
+            }
+        );
+
+        withWorkspace.test("Prints Prettier's error", async ({ workspace }) => {
+            const before = await workspace.read('turbo.json');
+            // A config file makes Prettier the formatter, which then fails to read it
+            await workspace.write('.prettierrc', '{ invalid');
+
+            expect(await failure(workspace)).to.match(
+                /^Prettier failed to format turbo\.json:\n.*prettierrc/v
+            );
+            expect(await workspace.read('turbo.json')).to.equal(before);
+        });
+
+        withWorkspace.test(
+            'Formats with the config of the workspace root',
+            async ({ workspace }) => {
+                await workspace.write('biome.json', {
+                    formatter: { indentStyle: 'space', indentWidth: 3 },
+                });
+
+                // From outside the workspace, where a config found from the process's directory would not apply
+                await workspace.lifecycle(['--cwd', workspace.root], { cwd: '..' });
+
+                expect(await workspace.read('turbo.json')).to.match(/^\{\n {3}"\$schema"/v);
+            }
+        );
+    });
+
     withWorkspace.test('turbo is not installed', async ({ workspace }) => {
         await rm(Path.join(workspace.root, 'node_modules/turbo'));
 

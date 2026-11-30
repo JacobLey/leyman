@@ -19,7 +19,7 @@ npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--check] [--dry-ru
 
 CI is detected with [ci-info](https://www.npmjs.com/package/ci-info).
 
-It prints each file it updates (`Updating turbo.json`), or would update with `--dry-run`. Every file is read and checked before any is written, so an error leaves the workspace as it was.
+It prints each file it updates (`Updating turbo.json`), or would update with `--dry-run`. Every file is read and checked before any is written, and if writing or formatting one fails, every file written is restored, so an error leaves the workspace as it was.
 
 ## `explain`
 
@@ -80,7 +80,8 @@ turbo-lifecycle exits with code 1, and prints a message naming the file and what
 - a package `turbo.json` defines a stage or hook task;
 - a stage depends on a stale task, one turbo-lifecycle generated before but no longer does;
 - there is no root `turbo.json`, or a directory has both `turbo.json` and `turbo.jsonc`;
-- `turbo` isn't installed in the workspace root, or `turbo ls` fails, which prints Turborepo's own error.
+- `turbo` isn't installed in the workspace root, or `turbo ls` fails, which prints Turborepo's own error;
+- the formatter fails on a file it wrote, which prints the formatter's own message.
 
 With `--check`, files out of date are an error too:
 
