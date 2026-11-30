@@ -1,8 +1,10 @@
 import type { GeneratorCallback, PluginConfiguration, Tree } from '@nx/devkit';
 import type { TargetName } from '#internal/lib/options.js';
+import type { WorkspaceVersions } from '#internal/lib/versions.js';
 import { lstat, mkdir, symlink } from 'node:fs/promises';
 import Path from 'node:path';
 import { installPackagesTask, readJson, readNxJson, runTasksInSerial, writeJson } from '@nx/devkit';
+import semver from 'semver';
 import { parseDocument, stringify } from 'yaml';
 import { resolveOptions } from '#internal/lib/options.js';
 import { name as pluginName } from '#internal/lib/plugin.js';
@@ -84,6 +86,37 @@ const rootDependencies = [
     '@typescript/native',
     'typescript',
 ] as const;
+
+/**
+ * The packages that publish TypeScript 6 under a version of 6: `typescript` itself, and the alias package
+ * `@typescript/typescript6`.
+ */
+const typeScript6Packages = new Set(['typescript', '@typescript/typescript6']);
+
+/**
+ * Whether a `typescript` dependency installs only TypeScript 6: a range of 6.x (prereleases included), of `typescript`
+ * or as an `npm:` alias of one of {@link typeScript6Packages}. A `catalog:` range is read from that catalog. Anything
+ * else, such as `*`, which pnpm resolves to the newest TypeScript, doesn't.
+ *
+ * @param range - the root's `typescript` range
+ * @param versions - the workspace's catalogs
+ * @returns `true` when every version it allows is TypeScript 6
+ */
+const isTypeScript6 = (range: string, versions: WorkspaceVersions): boolean => {
+    const catalog = /^catalog:(?<name>.*)$/v.exec(range)?.groups?.name;
+    const declared =
+        catalog === undefined ? range : versions.catalogs[catalog || 'default']?.typescript;
+    if (declared === undefined) {
+        return false;
+    }
+    const alias = /^npm:(?<name>(?:@[^\/@]+\/)?[^@]+)@(?<version>.+)$/v.exec(declared)?.groups;
+    const [name, version] = alias ? [alias.name!, alias.version!] : ['typescript', declared];
+    return (
+        typeScript6Packages.has(name) &&
+        semver.validRange(version) !== null &&
+        semver.subset(version, '>=6.0.0-0 <7.0.0-0', { includePrerelease: true })
+    );
+};
 
 /**
  * Packages whose install scripts pnpm needs a decision on. Neither needs it: each installs its platform's native binary
@@ -241,7 +274,8 @@ const configurePnpm = (tree: Tree, shouldLinkSkills: boolean): void => {
  * @param tree - Nx's view of the files
  * @param options - what to set up
  * @returns the task installing dependencies, unless `skipInstall`
- * @rejects {Error} when the plugin's options in `nx.json` are invalid
+ * @rejects {Error} when the plugin's options in `nx.json` are invalid, or the root's `typescript` would be anything but
+ * TypeScript 6
  */
 const initGenerator = async (
     tree: Tree,
@@ -293,6 +327,15 @@ const initGenerator = async (
     const devDependencies = { ...packageJson.devDependencies };
     for (const dependency of [...rootDependencies, ...(lifecycle ? ['nx-lifecycle'] : [])]) {
         devDependencies[dependency] ??= resolveVersion(dependency, versions);
+    }
+    // The workspace's own `typescript` may be TypeScript 7, which Nx can't load. Rather than give the root a version
+    // the workspace doesn't use, or change one it set, init stops and says what to set.
+    const typescript = devDependencies.typescript!;
+    if (!isTypeScript6(typescript, versions)) {
+        const from = typescript.startsWith('catalog:') ? ' (from the pnpm catalog)' : '';
+        throw new Error(
+            `Nx loads typescript as a library, which TypeScript 7 can't be yet, so the workspace root needs TypeScript 6, but its typescript would be "${typescript}"${from}. Set devDependencies.typescript in the root package.json to TypeScript 6, such as "npm:@typescript/typescript6@^6.0.0", and run init again.`
+        );
     }
     writeJson(tree, 'package.json', { ...packageJson, devDependencies });
 

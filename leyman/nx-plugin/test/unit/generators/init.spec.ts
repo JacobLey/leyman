@@ -238,7 +238,7 @@ suite('initGenerator', () => {
                 '@nx/js': '*',
                 '@typescript/native': '*',
                 'nx-lifecycle': '*',
-                typescript: '*',
+                typescript: '^6.0.0',
             },
         });
 
@@ -246,6 +246,87 @@ suite('initGenerator', () => {
 
         expect(read(tree, 'pnpm-workspace.yaml')).to.match(/^# Install workspace/v);
         expect(readNxJson(tree)!.plugins).to.have.length(2);
+    });
+
+    suite('TypeScript 6 at the root', () => {
+        const rejection = (range: string, from = ''): string =>
+            `Nx loads typescript as a library, which TypeScript 7 can't be yet, so the workspace root needs TypeScript 6, but its typescript would be "${range}"${from}. Set devDependencies.typescript in the root package.json to TypeScript 6, such as "npm:@typescript/typescript6@^6.0.0", and run init again.`;
+        const typeScript7Catalog = catalogYaml.replace(
+            'typescript: npm:@typescript/typescript6@^6.0.0',
+            'typescript: ^7.0.0'
+        );
+
+        withTree.test("Stops on a catalog's TypeScript 7", async ({ tree }) => {
+            tree.write('pnpm-workspace.yaml', typeScript7Catalog);
+
+            await expect(initGenerator(tree, { skipInstall: true })).to.eventually.be.rejectedWith(
+                Error,
+                rejection('catalog:', ' (from the pnpm catalog)')
+            );
+            // Stops before writing the root's dependencies
+            expect(
+                readJson<RootPackageJson>(tree, 'package.json').devDependencies
+            ).to.not.have.property('@leyman/nx-plugin');
+        });
+
+        withTree.test("Stops on a workspace package's TypeScript 7", async ({ tree }) => {
+            tree.write(
+                'pnpm-workspace.yaml',
+                typeScript7Catalog.replace('  typescript: ^7.0.0\n', '')
+            );
+            writeJson(tree, 'packages/a/project.json', { name: 'a' });
+            writeJson(tree, 'packages/a/package.json', {
+                name: 'a',
+                devDependencies: { typescript: '^7.0.0' },
+            });
+
+            await expect(initGenerator(tree, { skipInstall: true })).to.eventually.be.rejectedWith(
+                Error,
+                rejection('^7.0.0')
+            );
+        });
+
+        const withCatalogs = withTree.beforeEach(({ tree }) => {
+            tree.write(
+                'pnpm-workspace.yaml',
+                `${typeScript7Catalog}catalogs:\n  ts6:\n    typescript: ^6.0.2\n`
+            );
+        });
+
+        for (const range of [
+            'npm:@typescript/typescript6@^6.0.2',
+            'npm:typescript@6.0.2',
+            '^6.0.0',
+            '6.0.0-beta',
+            'catalog:ts6',
+        ]) {
+            withCatalogs.test(`Keeps the root's own typescript "${range}"`, async ({ tree }) => {
+                writeJson(tree, 'package.json', { devDependencies: { typescript: range } });
+
+                await initGenerator(tree, { skipInstall: true });
+
+                expect(readJson<RootPackageJson>(tree, 'package.json').devDependencies).to.include({
+                    typescript: range,
+                });
+            });
+        }
+
+        for (const [range, from = ''] of [
+            ['^7.0.0'],
+            ['*'],
+            ['>=6.0.0'],
+            ['latest'],
+            ['npm:other@^6.0.0'],
+            ['catalog:missing', ' (from the pnpm catalog)'],
+        ] as const) {
+            withCatalogs.test(`Stops on the root's own typescript "${range}"`, async ({ tree }) => {
+                writeJson(tree, 'package.json', { devDependencies: { typescript: range } });
+
+                await expect(
+                    initGenerator(tree, { skipInstall: true })
+                ).to.eventually.be.rejectedWith(Error, rejection(range, from));
+            });
+        }
     });
 
     test("Matches this repository's lifecycle", async () => {

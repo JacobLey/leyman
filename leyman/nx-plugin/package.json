@@ -63,6 +63,7 @@
     "@nx/devkit": "catalog:",
     "juniper": "workspace:^",
     "juniper-validator": "workspace:^",
+    "semver": "catalog:",
     "yaml": "catalog:"
   },
   "devDependencies": {
@@ -76,6 +77,7 @@
     "@swc/core": "catalog:",
     "@types/mocha": "catalog:",
     "@types/node": "catalog:node-22",
+    "@types/semver": "catalog:",
     "@typescript/native": "catalog:",
     "c8": "catalog:",
     "eslint": "catalog:",

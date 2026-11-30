@@ -4069,6 +4069,9 @@ importers:
       juniper-validator:
         specifier: workspace:^
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
+      semver:
+        specifier: 'catalog:'
+        version: 7.8.5
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -4103,6 +4106,9 @@ importers:
       '@types/node':
         specifier: catalog:node-22
         version: 22.20.5
+      '@types/semver':
+        specifier: 'catalog:'
+        version: 7.8.0
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.0.2
@@ -15605,6 +15611,7 @@ snapshots:
       '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+      semver: 7.8.5
       yaml: 2.9.1
     transitivePeerDependencies:
       - eslint
