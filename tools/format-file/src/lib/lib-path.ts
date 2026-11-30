@@ -28,7 +28,7 @@ export interface PrettierModule {
         file: string,
         options: { readonly editorconfig: boolean }
     ) => Promise<PrettierOptions | null>;
-    readonly resolveConfigFile: () => Promise<string | null>;
+    readonly resolveConfigFile: (fileUrlOrPath?: string) => Promise<string | null>;
 }
 /**
  * Imports Prettier. Kept a function so that finding Prettier installed doesn't import it.

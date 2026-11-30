@@ -90,7 +90,11 @@ suite('Biome', function (this: Suite) {
             );
 
             expect(
-                await createFormatters().biome.formatBiomeText('{"a":1}', ctx.resolve('file.json'))
+                await createFormatters().biome.formatBiomeText(
+                    '{"a":1}',
+                    ctx.resolve('file.json'),
+                    process.cwd()
+                )
             ).to.equal('{"a":1}');
         });
 
@@ -103,7 +107,8 @@ suite('Biome', function (this: Suite) {
             await expect(
                 createFormatters().biome.formatBiomeText(
                     unformatted.invalid,
-                    ctx.resolve('file.js')
+                    ctx.resolve('file.js'),
+                    process.cwd()
                 )
             ).to.be.rejectedWith(Error);
         });
@@ -159,10 +164,24 @@ suite('Biome', function (this: Suite) {
 
                 await createFormatters({ biome: ctx.strictBiome }).biome.formatBiomeFiles(
                     [ctx.resolve('missing.js'), ctx.resolve('file.js')],
-                    { skipUnmatched: true }
+                    { skipUnmatched: true, cwd: process.cwd() }
                 );
 
                 expect(await ctx.read('file.js')).to.equal(formatted.biome);
+            });
+
+            withStrictBiome.test('Looks for a relative file from cwd', async ctx => {
+                await ctx.write('sub/file.js', unformatted.js);
+                // In the process's working directory, but not in `cwd`, where Biome resolves it
+                await ctx.write('missing.js', unformatted.js);
+
+                await createFormatters({ biome: ctx.strictBiome }).biome.formatBiomeFiles(
+                    ['missing.js', 'file.js'],
+                    { skipUnmatched: true, cwd: ctx.resolve('sub') }
+                );
+
+                expect(await ctx.read('sub/file.js')).to.equal(formatted.biome);
+                expect(await ctx.read('missing.js')).to.equal(unformatted.js);
             });
 
             withStrictBiome.test(
@@ -172,7 +191,7 @@ suite('Biome', function (this: Suite) {
 
                     await createFormatters({ biome: ctx.strictBiome }).biome.formatBiomeFiles(
                         [ctx.resolve('missing.js')],
-                        { skipUnmatched: true }
+                        { skipUnmatched: true, cwd: process.cwd() }
                     );
 
                     expect(await ctx.read('other.js')).to.equal(unformatted.js);
@@ -185,7 +204,7 @@ suite('Biome', function (this: Suite) {
                 await expect(
                     createFormatters({ biome: ctx.strictBiome }).biome.formatBiomeFiles(
                         [ctx.resolve('file.js/child.js')],
-                        { skipUnmatched: true }
+                        { skipUnmatched: true, cwd: process.cwd() }
                     )
                 ).to.be.rejectedWith(Error);
             });
@@ -194,7 +213,7 @@ suite('Biome', function (this: Suite) {
                 await expect(
                     createFormatters({ biome: ctx.strictBiome }).biome.formatBiomeFiles(
                         [ctx.resolve('missing.js')],
-                        { skipUnmatched: false }
+                        { skipUnmatched: false, cwd: process.cwd() }
                     )
                 ).to.be.rejectedWith(Error);
             });
