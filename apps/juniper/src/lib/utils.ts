@@ -179,9 +179,9 @@ export const definitionRef = (path: string, name: string): string =>
     );
 
 /**
- * Checks the value of a count keyword (`minLength`, `maxItems`, `minProperties`...): a non-negative integer, as JSON
- * Schema requires (https://json-schema.org/draft/2020-12/json-schema-validation#section-6.3.1), or `Infinity` for a
- * maximum, which sets no limit, so is left out of the schema. Anything else would be written as an invalid schema
+ * Checks the value of a count keyword (`minLength`, `maxItems`, `minProperties`...): a non-negative integer of any
+ * size, as JSON Schema requires (https://json-schema.org/draft/2020-12/json-schema-validation#section-6.3.1), or
+ * `Infinity` for a maximum, which sets no limit, so is left out of the schema. Anything else would be written as an invalid schema
  * (`Infinity` and `NaN` serialize as `null`), or silently left out of it.
  *
  * @param keyword - name of the keyword, for the error
@@ -196,7 +196,8 @@ export const checkCount = (
 ): void => {
     if (
         value === undefined ||
-        (Number.isSafeInteger(value) && value >= 0) ||
+        // eslint-disable-next-line unicorn/prefer-number-is-safe-integer -- JSON Schema's counts have no size limit
+        (Number.isInteger(value) && value >= 0) ||
         (isMaximum && value === Number.POSITIVE_INFINITY)
     ) {
         return;

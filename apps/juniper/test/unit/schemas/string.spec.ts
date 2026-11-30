@@ -153,6 +153,23 @@ suite('StringSchema', () => {
             });
         });
 
+        test('Lengths past the safe integers', () => {
+            expect(
+                stringSchema()
+                    .minLength(2 ** 53)
+                    .maxLength(1e20)
+                    .toJSON()
+            ).to.deep.equal({
+                type: 'string',
+                minLength: 2 ** 53,
+                maxLength: 1e20,
+            });
+            expect(stringSchema({ minLength: 1e20 }).toJSON()).to.deep.equal({
+                type: 'string',
+                minLength: 1e20,
+            });
+        });
+
         suite('Rejects a length the schema cannot hold', () => {
             const schema = stringSchema();
 

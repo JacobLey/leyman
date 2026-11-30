@@ -225,6 +225,25 @@ suite('ArraySchema', () => {
             expect(oaValidator([['ab']])).to.equal(false);
         });
 
+        test('Counts past the safe integers', () => {
+            expect(
+                arraySchema()
+                    .minItems(2 ** 53)
+                    .maxItems(1e20)
+                    .contains(arraySchema())
+                    .minContains(2 ** 53)
+                    .maxContains(1e20)
+                    .toJSON()
+            ).to.deep.equal({
+                type: 'array',
+                minItems: 2 ** 53,
+                maxItems: 1e20,
+                contains: { type: 'array' },
+                minContains: 2 ** 53,
+                maxContains: 1e20,
+            });
+        });
+
         suite('Rejects a count the schema cannot hold', () => {
             const schema = arraySchema();
 

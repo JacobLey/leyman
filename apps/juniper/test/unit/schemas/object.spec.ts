@@ -317,6 +317,19 @@ suite('ObjectSchema', () => {
                 });
             });
 
+            test('Counts past the safe integers', () => {
+                expect(
+                    objectSchema()
+                        .minProperties(2 ** 53)
+                        .maxProperties(1e20)
+                        .toJSON()
+                ).to.deep.equal({
+                    type: 'object',
+                    minProperties: 2 ** 53,
+                    maxProperties: 1e20,
+                });
+            });
+
             suite('Rejects a count the schema cannot hold', () => {
                 const schema = objectSchema();
 
