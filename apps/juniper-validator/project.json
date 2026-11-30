@@ -3,13 +3,33 @@
   "name": "juniper-validator",
   "targets": {
     "biome": {},
-    "eslint": {},
-    "check-package": {},
+    "eslint": {
+      "inputs": [
+        "...",
+        "{projectRoot}/scripts/**/*"
+      ]
+    },
+    "check-package": {
+      "options": {
+        "args": "--not-published scripts"
+      }
+    },
     "update-ts-references": {},
     "tsc": {},
     "tsc-test": {},
     "mocha-unit-test": {},
     "coverage-report": {},
+    "generate-idna-tables": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node scripts/generate-idna-tables.mjs",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false,
+      "dependsOn": [
+        "^build"
+      ]
+    },
     "sync-injected": {},
     "install:_": {},
     "install": {},

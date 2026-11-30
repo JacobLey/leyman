@@ -31,11 +31,16 @@
   "exports": {
     ".": "./dist/index.js"
   },
+  "imports": {
+    "#internal/*": "./dist/*",
+    "#test/*": "./dist-test/*"
+  },
   "dependencies": {
     "@standard-schema/spec": "catalog:",
     "ajv": "catalog:",
     "ajv-formats": "catalog:",
-    "default-import": "workspace:^"
+    "default-import": "workspace:^",
+    "punycode-esm": "workspace:^"
   },
   "peerDependencies": {
     "juniper": "workspace:^2.4.0"
@@ -54,6 +59,7 @@
     "eslint": "catalog:",
     "expect-type": "catalog:",
     "fast-check": "catalog:",
+    "generated-signature": "workspace:^",
     "juniper": "workspace:^",
     "juniper-arbitrary": "workspace:^",
     "mocha": "catalog:",

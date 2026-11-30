@@ -10,6 +10,8 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import ajvFormats from 'ajv-formats';
 import { defaultImport } from 'default-import';
 import { isSchema } from 'juniper';
+import { isIdnEmail } from './idn-email.js';
+import { isIdnHostname } from './idn-hostname.js';
 import { iriPattern, iriReferencePattern } from './iri.js';
 
 const addFormats = defaultImport(ajvFormats);
@@ -199,7 +201,9 @@ export const makeValidator = <T>(
         })
     )
         .addFormat('iri', iriPattern)
-        .addFormat('iri-reference', iriReferencePattern);
+        .addFormat('iri-reference', iriReferencePattern)
+        .addFormat('idn-hostname', isIdnHostname)
+        .addFormat('idn-email', isIdnEmail);
     if (isSchema(schema)) {
         addMetadataKeywords(ajv, json);
     }

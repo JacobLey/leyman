@@ -1011,6 +1011,9 @@ importers:
       default-import:
         specifier: workspace:^
         version: file:tools/default-import
+      punycode-esm:
+        specifier: workspace:^
+        version: file:tools/punycode-esm
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
@@ -1051,6 +1054,9 @@ importers:
       fast-check:
         specifier: 'catalog:'
         version: 4.10.3
+      generated-signature:
+        specifier: workspace:^
+        version: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@8.1.1))
       juniper:
         specifier: workspace:^
         version: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
@@ -19596,6 +19602,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       default-import: file:tools/default-import
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
+      punycode-esm: file:tools/punycode-esm
 
   juniper-validator@file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))):
     dependencies:
@@ -19604,6 +19611,7 @@ snapshots:
       ajv-formats: 3.0.1(ajv@8.20.0)
       default-import: file:tools/default-import
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
+      punycode-esm: file:tools/punycode-esm
 
   juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)):
     dependencies:

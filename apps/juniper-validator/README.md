@@ -11,7 +11,7 @@ StandardSchema-compliant validator for [Juniper](https://www.npmjs.com/package/j
 
 Juniper builds JSON Schemas and infers their TypeScript types, but it doesn't validate data. `juniper-validator` compiles a Juniper schema with [Ajv](https://ajv.js.org/) and returns a validator typed by that schema. `is()` and `assert()` narrow an `unknown` value to the schema's type, and `validate()` returns the issues when the value doesn't match.
 
-The validator implements [Standard Schema](https://standardschema.dev/), so libraries that accept standard validators (form libraries, OpenAPI tooling and so on) can use it directly. Ajv runs in strict mode, with the options Juniper's output needs already set. Standard formats like `email`, `uuid` and `date-time` are checked with [ajv-formats](https://www.npmjs.com/package/ajv-formats). `iri` and `iri-reference`, which ajv-formats lacks, are checked against RFC 3987's grammar. `idn-email` and `idn-hostname` aren't supported yet, so a schema using them is rejected. A plain JSON Schema object, such as one loaded from a file, works too.
+The validator implements [Standard Schema](https://standardschema.dev/), so libraries that accept standard validators (form libraries, OpenAPI tooling and so on) can use it directly. Ajv runs in strict mode, with the options Juniper's output needs already set. Standard formats like `email`, `uuid` and `date-time` are checked with [ajv-formats](https://www.npmjs.com/package/ajv-formats). The formats ajv-formats lacks are checked too: `iri` and `iri-reference` against RFC 3987's grammar, and `idn-hostname` and `idn-email` by IDNA2008 and RFC 6531, with Unicode 18.0 tables built into the package, so every runtime gives the same answer. A plain JSON Schema object, such as one loaded from a file, works too.
 
 Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/juniper-validator/).
 
@@ -32,7 +32,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 npm i juniper juniper-validator
 ```
 
-`juniper` is a required peer dependency (`^2.4.0`). Requires Node.js 22.13 or later. `ajv` and `ajv-formats` are installed with this package.
+`juniper` is a required peer dependency (`^2.4.0`). Requires Node.js 22.13 or later. `ajv`, `ajv-formats` and `punycode-esm` are installed with this package.
 
 ## Example
 

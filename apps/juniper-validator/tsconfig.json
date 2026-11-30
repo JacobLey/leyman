@@ -11,6 +11,9 @@
   ],
   "references": [
     {
+      "path": "../../tools/punycode-esm"
+    },
+    {
       "path": "../../tools/default-import"
     },
     {
@@ -18,6 +21,9 @@
     },
     {
       "path": "../juniper-arbitrary"
+    },
+    {
+      "path": "../../tools/generated-signature/ts"
     },
     {
       "path": "../../leyman/expect"
