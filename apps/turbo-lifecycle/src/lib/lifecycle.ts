@@ -213,7 +213,11 @@ export const findOutdatedFiles = async ({
 
     const packages = await listPackages(root);
     const packageConfigs = await Promise.all(
-        packages.map(async ({ path }) => readTurboConfig(root, path))
+        packages
+            // A workspace can list its root as a package (`.` in `pnpm-workspace.yaml`), which `turbo ls` lists
+            // with the path `""`. Its `turbo.json` is the root's, already processed as the root.
+            .filter(({ path }) => Path.resolve(root, path) !== root)
+            .map(async ({ path }) => readTurboConfig(root, path))
     );
 
     const files = [

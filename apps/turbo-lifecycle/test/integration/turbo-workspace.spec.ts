@@ -173,6 +173,21 @@ suite('Turborepo workspace', () => {
         );
     });
 
+    withWorkspace.test(
+        'A root listed as a package is processed as the root only',
+        async function (this: Context, { workspace, dependencies }) {
+            this.timeout(30_000);
+
+            await workspace.write('pnpm-workspace.yaml', "packages:\n  - packages/*\n  - '.'\n");
+            await workspace.lifecycle();
+
+            // Up to date, so the run wrote what a run without the root package writes
+            await workspace.lifecycle(['--check']);
+            const dependsOn = await dependencies('verify');
+            expect(dependsOn['b#compile']).to.deep.equal(['b#build:pre']);
+        }
+    );
+
     withWorkspace.test('Keeps comments', async function (this: Context, { workspace }) {
         this.timeout(30_000);
 
