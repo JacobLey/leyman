@@ -53,6 +53,7 @@
     "c8": "catalog:",
     "eslint": "catalog:",
     "expect-type": "catalog:",
+    "fast-check": "catalog:",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
     "typescript": "catalog:"
