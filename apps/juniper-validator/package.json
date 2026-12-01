@@ -29,7 +29,8 @@
     "!dist/tsconfig.tsbuildinfo"
   ],
   "exports": {
-    ".": "./dist/index.js"
+    ".": "./dist/index.js",
+    "./idn": "./dist/idn.js"
   },
   "imports": {
     "#internal/*": "./dist/*",

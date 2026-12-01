@@ -335,6 +335,22 @@ suite('juniper-validator', () => {
         expect(uuid.is('123')).to.equal(false);
     });
 
+    test('Leaves the idn- formats to juniper-validator/idn', () => {
+        for (const format of ['idn-hostname', 'idn-email']) {
+            expect(() => makeValidator(stringSchema().format(format))).to.throw(
+                Error,
+                [
+                    `unknown format "${format}" ignored in schema at path "#"`,
+                    "Pass the `idn-hostname` and `idn-email` formats from `juniper-validator/idn`: `import { idnFormats } from 'juniper-validator/idn'`, then `makeValidator(schema, { formats: idnFormats })`.",
+                ].join('\n')
+            );
+        }
+        // Formats Ajv doesn't know are still rejected, without the hint
+        expect(() => makeValidator({ type: 'string', format: 'idn-other' })).to.throw(
+            /^unknown format "idn-other" ignored in schema at path "#"$/v
+        );
+    });
+
     test('Validates open tuples', () => {
         const tuple = makeValidator(arraySchema().prefixItem(stringSchema()));
         expect(tuple.is(['a'])).to.equal(true);

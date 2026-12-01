@@ -1,6 +1,7 @@
 import { expect } from '@leyman/expect';
 import { stringSchema } from 'juniper';
 import { makeValidator } from 'juniper-validator';
+import { idnFormats } from 'juniper-validator/idn';
 import { suite, test } from 'mocha-chain';
 import { stringCases } from '#test/helpers/json-schema-test-suite.js';
 
@@ -103,7 +104,9 @@ const lengths: readonly [description: string, name: string, valid: boolean][] = 
 ];
 
 suite('idn-hostname format', () => {
-    const idnHostname = makeValidator(stringSchema().format('idn-hostname'));
+    const idnHostname = makeValidator(stringSchema().format('idn-hostname'), {
+        formats: idnFormats,
+    });
 
     suite('JSON Schema Test Suite', () => {
         for (const { description, data, valid } of testSuiteCases) {

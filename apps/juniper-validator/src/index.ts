@@ -10,8 +10,6 @@ import { Ajv2020 } from 'ajv/dist/2020.js';
 import ajvFormats from 'ajv-formats';
 import { defaultImport } from 'default-import';
 import { isSchema } from 'juniper';
-import { isIdnEmail } from './idn-email.js';
-import { isIdnHostname } from './idn-hostname.js';
 import { iriPattern, iriReferencePattern } from './iri.js';
 
 const addFormats = defaultImport(ajvFormats);
@@ -125,8 +123,11 @@ const formatPath = (path: readonly PropertyKey[]): string =>
         : path.map(key => `/${String(key).replaceAll('~', '~0').replaceAll('/', '~1')}`).join('');
 
 /**
- * What to change for each strict mode error left on: parts of a schema that can never apply, such as a branch whose
- * type its parent never accepts. They are valid JSON Schema, but strict mode rejects them as likely mistakes.
+ * What to change for some strict mode errors:
+ * - Each one left on that rejects a part of a schema that can never apply, such as a branch whose type its parent never
+ *   accepts. They are valid JSON Schema, but strict mode rejects them as likely mistakes.
+ * - An unknown `idn-hostname` or `idn-email` format, which `juniper-validator/idn` provides. They're kept out of this
+ *   entry point, which would otherwise load their Unicode tables for every validator.
  */
 const strictModeHints: readonly (readonly [pattern: RegExp, hint: string])[] = [
     [
@@ -145,10 +146,14 @@ const strictModeHints: readonly (readonly [pattern: RegExp, hint: string])[] = [
         /"minContains" == 0 without "maxContains"/v,
         '`minContains(0)` without `maxContains` lets any array pass `contains`. Remove both, or set `maxContains`.',
     ],
+    [
+        /^unknown format "idn-(?:email|hostname)"/v,
+        "Pass the `idn-hostname` and `idn-email` formats from `juniper-validator/idn`: `import { idnFormats } from 'juniper-validator/idn'`, then `makeValidator(schema, { formats: idnFormats })`.",
+    ],
 ];
 
 /**
- * Compile a schema, explaining the strict mode errors that point at a part of the schema that never applies.
+ * Compile a schema, explaining the strict mode errors in `strictModeHints`.
  *
  * @param ajv - Ajv instance
  * @param json - JSON Schema
@@ -201,9 +206,7 @@ export const makeValidator = <T>(
         })
     )
         .addFormat('iri', iriPattern)
-        .addFormat('iri-reference', iriReferencePattern)
-        .addFormat('idn-hostname', isIdnHostname)
-        .addFormat('idn-email', isIdnEmail);
+        .addFormat('iri-reference', iriReferencePattern);
     if (isSchema(schema)) {
         addMetadataKeywords(ajv, json);
     }

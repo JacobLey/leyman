@@ -11,7 +11,7 @@ StandardSchema-compliant validator for [Juniper](https://www.npmjs.com/package/j
 
 Juniper builds JSON Schemas and infers their TypeScript types, but it doesn't validate data. `juniper-validator` compiles a Juniper schema with [Ajv](https://ajv.js.org/) and returns a validator typed by that schema. `is()` and `assert()` narrow an `unknown` value to the schema's type, and `validate()` returns the issues when the value doesn't match.
 
-The validator implements [Standard Schema](https://standardschema.dev/), so libraries that accept standard validators (form libraries, OpenAPI tooling and so on) can use it directly. Ajv runs in strict mode, with the options Juniper's output needs already set. Standard formats like `email`, `uuid` and `date-time` are checked with [ajv-formats](https://www.npmjs.com/package/ajv-formats). The formats ajv-formats lacks are checked too: `iri` and `iri-reference` against RFC 3987's grammar, and `idn-hostname` and `idn-email` by IDNA2008 and RFC 6531, with Unicode 18.0 tables built into the package, so which characters a label may hold doesn't depend on the runtime. Only normalizing a hostname to NFC uses the runtime's own Unicode data (Unicode 16 on Node 22), so a hostname with characters newer than that may normalize, and so validate, differently from one runtime to the next. A plain JSON Schema object, such as one loaded from a file, works too.
+The validator implements [Standard Schema](https://standardschema.dev/), so libraries that accept standard validators (form libraries, OpenAPI tooling and so on) can use it directly. Ajv runs in strict mode, with the options Juniper's output needs already set. Standard formats like `email`, `uuid` and `date-time` are checked with [ajv-formats](https://www.npmjs.com/package/ajv-formats), and so are `iri` and `iri-reference`, which it lacks, against RFC 3987's grammar. `idn-hostname` and `idn-email` are opt-in, from [`juniper-validator/idn`](#idn-formats). A plain JSON Schema object, such as one loaded from a file, works too.
 
 Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/juniper-validator/).
 
@@ -24,6 +24,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
   - [makeValidator](#makevalidatorschema-options)
   - [JuniperValidator](#junipervalidatort)
   - [Utility Types](#utility-types)
+- [IDN formats](#idn-formats)
 - [Also See](#also-see)
 
 ## Install
@@ -32,7 +33,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 npm i juniper juniper-validator
 ```
 
-`juniper` is a required peer dependency (`^2.4.0`). Requires Node.js 22.13 or later. `ajv`, `ajv-formats` and `punycode-esm` are installed with this package.
+`juniper` is a required peer dependency (`^2.4.0`). Requires Node.js 22.13 or later. `ajv`, `ajv-formats` and `punycode-esm` are installed with this package. Only [`juniper-validator/idn`](#idn-formats) uses `punycode-esm`.
 
 ## Example
 
@@ -164,6 +165,22 @@ import type { AssertionType } from 'juniper-validator';
 
 const assert: AssertionType<typeof validator> = validator.assert;
 ```
+
+## IDN formats
+
+The `idn-hostname` and `idn-email` formats, which ajv-formats lacks, need about 14 kB (gzipped) of Unicode tables. So they come from their own entry point, `juniper-validator/idn`, and only a validator that passes them loads the tables. Pass its `idnFormats` as Ajv's `formats` option:
+
+```ts
+import { stringSchema } from 'juniper';
+import { makeValidator } from 'juniper-validator';
+import { idnFormats } from 'juniper-validator/idn';
+
+const hostname = makeValidator(stringSchema().format('idn-hostname'), { formats: idnFormats });
+```
+
+Without it, `makeValidator` rejects a schema using either format, as Ajv's strict mode rejects any unknown format, and the error says to pass `idnFormats`. To add formats of your own too, spread it: `{ formats: { ...idnFormats, sku: /^[A-Z]{3}-\d{4}$/v } }`.
+
+A hostname is checked by IDNA2008 and an email address by RFC 6531, with Unicode 18.0 tables built into the package, so which characters a label may hold doesn't depend on the runtime. Only normalizing a hostname to NFC uses the runtime's own Unicode data (Unicode 16 on Node 22), so a hostname with characters newer than that may normalize, and so validate, differently from one runtime to the next.
 
 ## Also See
 

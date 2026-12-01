@@ -14,6 +14,7 @@ import {
 } from 'juniper';
 import { makeArbitrary } from 'juniper-arbitrary';
 import { makeValidator } from 'juniper-validator';
+import { idnFormats } from 'juniper-validator/idn';
 import { suite, test } from 'mocha-chain';
 
 const options = { numRuns: 100, seed: 42 };
@@ -76,7 +77,7 @@ suite('Generated values', () => {
 
     // Juniper-arbitrary has no `idn-` checks of its own, so its generators alone keep these valid.
     // Thousands of values, as about 1 in 1000 drawn by its plain `hostname` generator is invalid.
-    const idnFormats: Readonly<Record<string, readonly [Schema<string>, number]>> = {
+    const idnSchemas: Readonly<Record<string, readonly [Schema<string>, number]>> = {
         'idn-hostname': [stringSchema().format('idn-hostname'), 5000],
         'idn-hostname of 6 to 100 characters': [
             stringSchema().format('idn-hostname').minLength(6).maxLength(100),
@@ -88,10 +89,10 @@ suite('Generated values', () => {
             1000,
         ],
     };
-    for (const [name, [schema, numRuns]] of Object.entries(idnFormats)) {
+    for (const [name, [schema, numRuns]] of Object.entries(idnSchemas)) {
         test(`Accepts every value of ${name}, out of thousands`, function (this: Context) {
             this.timeout(10_000);
-            const validator = makeValidator(schema);
+            const validator = makeValidator(schema, { formats: idnFormats });
             const values = fc.sample(makeArbitrary(schema), { numRuns, seed: 7 });
             expect(values.filter(value => !validator.is(value))).to.deep.equal([]);
         });

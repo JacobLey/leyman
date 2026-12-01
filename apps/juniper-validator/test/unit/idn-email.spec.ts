@@ -1,6 +1,7 @@
 import { expect } from '@leyman/expect';
 import { stringSchema } from 'juniper';
 import { makeValidator } from 'juniper-validator';
+import { idnFormats } from 'juniper-validator/idn';
 import { suite, test } from 'mocha-chain';
 import { stringCases } from '#test/helpers/json-schema-test-suite.js';
 
@@ -53,7 +54,7 @@ const invalidAddresses = [
 ];
 
 suite('idn-email format', () => {
-    const idnEmail = makeValidator(stringSchema().format('idn-email'));
+    const idnEmail = makeValidator(stringSchema().format('idn-email'), { formats: idnFormats });
 
     suite('JSON Schema Test Suite', () => {
         for (const { description, data, valid } of testSuiteCases) {
