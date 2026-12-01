@@ -3,7 +3,7 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- genever`, never by hand.
 64b37bceb6f9a7161f820e0edd5b5859c8c35589e1fd1782d82f87f448da60aa  apps/genever/go/README.md
-6d3bdfaee1898775ce13de7005088fb1d06b19f3505f84b37e494d58c6b7ebd2  apps/genever/ts/README.md
+55748709bc3fcc69061df737ee32af1d1843a2c386ea1a9203e1078a23c858f5  apps/genever/ts/README.md
 78345dd8a11a994e5d38f1d1f134b3032394d3a6b9b09948883df4fa4a93244f  apps/genever/ts/WHY-GENEVER.md
 bfa17005dc9bc087d51a96981d0e545397e7fb8e4381f07fd9b83105e96c9f87  apps/genever/ts/dist/genever-file.d.ts
 d9de47e8f50accd079e6c6f3435f2cb0bf132a81a6e28a53f109f71253c09e1a  apps/genever/ts/dist/genever.d.ts

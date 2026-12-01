@@ -397,6 +397,34 @@ suite('objects', () => {
             });
         }
 
+        suite('stays open beside patternProperties of a member, whose keys it allows', () => {
+            const schema = {
+                type: 'object',
+                properties: { a: { type: 'string' } },
+                allOf: [{ patternProperties: { '^x-': { type: 'number' } } }],
+                unevaluatedProperties: false,
+            };
+
+            test('keeping the pattern', () => {
+                expectGenerated(schema, {
+                    Schema: '{ a?: string } & Record<`x-${string}`, number>',
+                });
+            });
+
+            test('with openObjects, accepting a key of the pattern', () => {
+                expect(
+                    typeCheck({
+                        'generated.ts': genever(schema, { openObjects: true }),
+                        'value.ts': [
+                            "import type { Schema } from './generated.js';",
+                            'const value = { "x-b": 1 };',
+                            'export const schema: Schema = value;',
+                        ].join('\n'),
+                    })
+                ).to.deep.equal([]);
+            });
+        });
+
         test('a $ref it can not resolve fails as the $ref', () => {
             expect(() =>
                 genever({ type: 'object', $ref: '#/$defs/Missing', unevaluatedProperties: false })

@@ -701,11 +701,12 @@ export class Converter {
 
     /**
      * Whether `unevaluatedProperties: false` closes a schema's objects as `additionalProperties: false` does, because the
-     * keys it evaluates are known statically: those of the `properties` and `patternProperties` of the schema, its
-     * `allOf` members and the schemas its `$ref`s refer to, at any depth. A keyword that evaluates keys only for some
-     * values (`anyOf`, `oneOf`, `if`, `dependentSchemas` or a schema in `dependencies`) leaves it open, as does an
-     * `additionalProperties` other than `false` or another `unevaluatedProperties` among them, which evaluates every
-     * key.
+     * keys it evaluates are known statically: those of the `properties` of the schema, its `allOf` members and the
+     * schemas its `$ref`s refer to, at any depth, and of the schema's own `patternProperties`. A keyword that evaluates
+     * keys only for some values (`anyOf`, `oneOf`, `if`, `dependentSchemas` or a schema in `dependencies`) leaves it
+     * open, as does an `additionalProperties` other than `false` or another `unevaluatedProperties` among them, which
+     * evaluates every key, and the `patternProperties` of a member: the closed object would drop the member's index
+     * signature for those keys, as it has none of its own.
      *
      * @param schema - schema with `unevaluatedProperties: false` and no `additionalProperties`
      * @param pointer - JSON Pointer to the schema
@@ -724,12 +725,13 @@ export class Converter {
                 ) ||
                 (isSchemaObject(node.dependencies) &&
                     Object.values(node.dependencies).some(value => !Array.isArray(value)));
-            const isEvaluatingAll =
+            const isEvaluatingOthers =
                 !isRoot &&
                 ((node.additionalProperties !== undefined && node.additionalProperties !== false) ||
                     (node.unevaluatedProperties !== undefined &&
-                        node.unevaluatedProperties !== false));
-            if (hasConditional || isEvaluatingAll) {
+                        node.unevaluatedProperties !== false) ||
+                    node.patternProperties !== undefined);
+            if (hasConditional || isEvaluatingOthers) {
                 return false;
             }
             const members = Array.isArray(node.allOf) ? (node.allOf as unknown[]) : [];
