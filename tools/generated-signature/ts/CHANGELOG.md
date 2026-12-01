@@ -1,5 +1,11 @@
 # generated-signature
 
+## 0.3.4
+
+### Patch Changes
+
+- 4de8746: - Lower the optional `eslint` peer range to `^10.0.0`, the oldest ESLint 10 its rules are tested with.
+
 ## 0.3.3
 
 ### Patch Changes

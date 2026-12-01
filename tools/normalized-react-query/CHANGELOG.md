@@ -1,5 +1,11 @@
 # normalized-react-query
 
+## 2.4.4
+
+### Patch Changes
+
+- 4de8746: - Lower the `@tanstack/react-query` peer range to `^5.104.3`, as the README states.
+
 ## 2.4.3
 
 ### Patch Changes

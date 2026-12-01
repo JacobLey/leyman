@@ -1,5 +1,11 @@
 # constant-consistent-hash
 
+## 0.3.3
+
+### Patch Changes
+
+- 4de8746: - Ship the test vectors SPEC.md relies on as `out/test-vectors.json`, so a port of the specification can be checked from the package alone.
+
 ## 0.3.2
 
 ### Patch Changes

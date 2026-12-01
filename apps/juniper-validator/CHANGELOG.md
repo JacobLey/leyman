@@ -1,5 +1,21 @@
 # juniper-validator
 
+## 0.7.0
+
+### Minor Changes
+
+- 4de8746: - Validate the `iri` and `iri-reference` formats by RFC 3987. A schema using them was rejected as having an unknown format.
+  - Validate the `idn-hostname` and `idn-email` formats by IDNA2008 and RFC 6531. Their tables are about 14 kB gzipped, so they're opt-in: `makeValidator(schema, { formats: idnFormats })`, with `idnFormats` from `juniper-validator/idn`.
+
+### Patch Changes
+
+- 4de8746: - Check only an object's own properties (Ajv's `ownProperties` is on by default), so `{}` no longer fails `properties: { constructor: ... }`. Pass `ownProperties: false` for the old behaviour.
+  - Accept a property in `properties` that a `patternProperties` pattern also matches, and a `required` property `properties` doesn't name. Pass `allowMatchingProperties: false` or `strictRequired: true` to restore those checks.
+  - The strict mode errors still on now say what to change.
+  - Lower the `juniper` peer range to `^2.4.0`, the oldest Juniper it is tested with.
+- Updated dependencies [4de8746]
+  - default-import@3.1.3
+
 ## 0.6.2
 
 ### Patch Changes

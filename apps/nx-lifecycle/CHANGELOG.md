@@ -1,5 +1,35 @@
 # nx-lifecycle
 
+## 1.5.1
+
+### Patch Changes
+
+- 4de8746: - Stage, hook and anchor targets declare no `outputs`, so a bound target no longer hashes its own project's last build through them and builds every change twice.
+  - Files it writes are formatted with the workspace root's Biome or Prettier config, not the one found from the current directory.
+  - A binding named after a stage or hook, or to a hook that doesn't exist, fails saying what to change; the latter lists the hooks it can name. A stage with hooks is called a "stage", not a "base hook".
+  - The CLI's `--help` lists `--config-file` and `--dry-run` beside `--configFile` and `--dryRun`.
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+  - entry-script@4.3.0
+  - format-file@2.1.0
+  - haywire-launcher@1.1.4
+  - haywire@2.0.10
+  - juniper@2.9.0
+  - juniper-validator@0.7.0
+  - lifecycle-planner@0.1.0
+  - parse-cwd@2.1.4
+  - unknown-error@0.2.4
+
 ## 1.5.0
 
 ### Minor Changes

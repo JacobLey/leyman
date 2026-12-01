@@ -1,5 +1,19 @@
 # mocha-chain
 
+## 1.3.0
+
+### Minor Changes
+
+- 4de8746: - Export `HookOrderError` and `HookContextError`, which chained hooks and tests fail with, so they can be imported without depending on `test-chain-core`.
+
+### Patch Changes
+
+- 4de8746: - A hook or test chained from a handle used outside the suite that declares its hook (and suites nested in it) fails with `HookOrderError`, instead of getting the wrong context or timing out. A parent's `after` may chain from a nested suite's `after`.
+  - Lower the `mocha` peer range to `^12.0.0`, the oldest Mocha 12 it is tested with.
+  - Tests that don't declare `done` may return any value, as in Mocha, so `() => expect(x).to.equal(1)` compiles.
+- Updated dependencies [4de8746]
+  - test-chain-core@0.2.3
+
 ## 1.2.2
 
 ### Patch Changes

@@ -1,6 +1,6 @@
 {
   "name": "format-file",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Format files and text with Biome or Prettier, whichever the project uses.",
   "engines": {
     "node": ">=24"

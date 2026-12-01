@@ -1,6 +1,6 @@
 {
   "name": "turbo-lifecycle",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Derives every dependsOn in a Turborepo turbo.json from declared lifecycle stages (build, test, \u2026) and the tasks bound to them.",
   "engines": {
     "node": ">=24"

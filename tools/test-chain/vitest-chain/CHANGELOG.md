@@ -1,5 +1,19 @@
 # vitest-chain
 
+## 0.2.0
+
+### Minor Changes
+
+- 4de8746: - Export `HookOrderError` and `HookContextError`, which chained hooks and tests fail with, so they can be imported without depending on `test-chain-core`.
+
+### Patch Changes
+
+- 4de8746: - A hook or test chained from a handle used outside the suite that declares its hook (and suites nested in it) fails with `HookOrderError`, instead of getting the wrong context or timing out. A parent's `afterAll` may chain from a nested suite's `afterAll`.
+  - Lower the `vitest` peer range to `^5.0.0`, the oldest Vitest 5 it is tested with.
+  - Tests may return any value, as in Vitest, so `() => expect(x).toBe(1)` compiles.
+- Updated dependencies [4de8746]
+  - test-chain-core@0.2.3
+
 ## 0.1.1
 
 ### Patch Changes

@@ -1,5 +1,25 @@
 # juniper-arbitrary
 
+## 0.3.0
+
+### Minor Changes
+
+- 4de8746: - Strings with no other constraint are drawn mostly from printable ASCII, with control characters and any Unicode scalar value mixed in, so punctuation such as commas and quotes turns up. A seed replays different values than before this release.
+
+### Patch Changes
+
+- 4de8746: - Require `fast-check` 4.9.0 or later (was `^4.0.0`), so an arbitrary made from a `pattern` can shrink a value it didn't generate.
+  - Lower the `juniper` peer range to `^2.6.0`, the oldest Juniper it is tested with.
+  - Throw `UnsatisfiableSchemaError` while building when a value would need more than 100,000 items, characters or properties, instead of running out of memory or failing inside fast-check.
+  - An `UnsatisfiableSchemaError`'s `path` points at the part of the schema that rules out every value, e.g. `#/properties/a/properties/b/items`, rather than always at `#`.
+  - Generate strings for overlapping patterns, such as `startsWith('C-')` beside a `pattern`, and for `startsWith()` or `endsWith()` beside a `format`, which threw `UnsatisfiableSchemaError`.
+  - `uniqueItems` arrays that can't reach `minItems` throw `UnsatisfiableSchemaError` naming `uniqueItems` instead of hanging: at once when the schema alone counts the distinct values, otherwise once many draws in a row find nothing new.
+  - A union of types deep inside a collection no longer takes only its first type, so deep values vary in type and unique arrays of it don't hang.
+  - Values are checked against their own properties only, as juniper-validator now does.
+  - `idn-hostname` values, and `idn-email` domains, no longer have a label with hyphens as its 3rd and 4th characters, which IDNA2008 reserves and juniper-validator rejects.
+- Updated dependencies [4de8746]
+  - default-import@3.1.3
+
 ## 0.2.3
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # parse-cwd
 
+## 2.1.4
+
+### Patch Changes
+
+- 4de8746: - A directory given as a `file:` URL (a `URL` or a string) resolves without its trailing slash, the same as the path form.
+
 ## 2.1.3
 
 ### Patch Changes

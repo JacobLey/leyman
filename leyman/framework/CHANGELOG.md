@@ -1,5 +1,18 @@
 # @leyman/framework
 
+## 0.3.0
+
+### Minor Changes
+
+- 4de8746: - A check that finds nothing to check is reported as skipped, with the reason, rather than passing: `versions`, `eslint-config`, `check-package`, `tsconfig`, `coverage` and `images-pinned`. A skipped check still doesn't hold its tier back.
+  - `images-pinned` also reads the `image` of each `devcontainer.json`.
+
+### Patch Changes
+
+- 4de8746: - The `coverage` check reads every config c8 reads (`.c8rc`, `.c8rc.json`, `.nycrc`, `.nycrc.json` and `package.json`'s `c8` key), at the workspace root and each directory down to a package, so a root `.c8rc` lowering a threshold fails.
+- Updated dependencies [4de8746]
+  - entry-script@4.3.0
+
 ## 0.2.0
 
 ### Minor Changes

@@ -1,5 +1,19 @@
 # juniper
 
+## 2.9.0
+
+### Minor Changes
+
+- 4de8746: - Declare Standard Schema `types` on every schema's `['~standard']`, so `StandardJSONSchemaV1.InferInput` and `InferOutput` give the schema's type. A schema passed where one of a different type is expected now fails to compile.
+  - `.metadata()` rejects every JSON Schema keyword (2020-12, earlier drafts' `definitions`, `dependencies` and others, and OpenAPI's `discriminator`) at compile time and by throwing. Use a key that isn't a keyword, e.g. `x-contains`. `$comment` is still allowed.
+
+### Patch Changes
+
+- 4de8746: - Lower the optional `eslint` peer range to `^10.0.0`, the oldest ESLint 10 its rules are tested with.
+  - Numeric keywords throw a `RangeError` naming the keyword for a value JSON Schema disallows: `multipleOf` takes a finite number above 0, bounds a finite number, and length and count keywords a non-negative integer. `maximum(Infinity)` and `minimum(-Infinity)` still set no limit.
+  - A nullable schema stays nullable when parts of its `allOf`, `anyOf`, `oneOf`, `not` or `if` accept `null` untyped (`nullSchema()`, an `enumSchema()` with `null`, `mergeSchema()`, `customSchema()`). A nullable `nullSchema()` no longer repeats `null` in `type`.
+  - A nullable reference is emitted as `anyOf` the `$ref` and `null` in OpenAPI 3.0, rather than `nullable` beside `allOf`, and so is a `.ref(path)` that is only made nullable in JSON Schema 2020-12.
+
 ## 2.8.3
 
 ### Patch Changes
