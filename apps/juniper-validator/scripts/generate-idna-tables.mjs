@@ -370,16 +370,17 @@ const encodeMapping = text => {
 
 const quote = value => `'${value}'`;
 
-// A table of ranges as a TypeScript export
+// A table of ranges as a TypeScript export. Only `values` is `as const`, for the lookup's return type: the encoded
+// strings are typed `string`, so the declaration file doesn't repeat them as literal types.
 const rangesExport = ({ name, comment, values, ranges }) =>
     [
         '/**',
         ...comment.map(line => ` * ${line}`),
         ' */',
         `export const ${name} = {`,
-        `    values: [${values.map(value => quote(value)).join(', ')}],`,
+        `    values: [${values.map(value => quote(value)).join(', ')}] as const,`,
         `    ranges: '${ranges}',`,
-        '} as const;',
+        '};',
     ].join('\n');
 
 const files = await readSources(process.argv[2]);
@@ -494,7 +495,8 @@ ${tables.join('\n\n')}
 /**
  * UTS #46's mapping of \`mapped\` and \`ignored\` code points (see \`scripts/generate-idna-tables.mjs\` for its encoding).
  */
-export const mapping =
+// eslint-disable-next-line @typescript-eslint/no-inferrable-types -- Typed \`string\`, so the declaration file doesn't repeat the table as a literal type
+export const mapping: string =
     '${mapping}';
 `;
 
