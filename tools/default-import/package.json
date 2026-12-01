@@ -1,6 +1,6 @@
 {
   "name": "default-import",
-  "version": "3.1.2",
+  "version": "3.1.3",
   "description": "Properly handle CJS default imports in ESM.",
   "engines": {
     "node": ">=22.12.0"

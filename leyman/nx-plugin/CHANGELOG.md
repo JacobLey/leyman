@@ -1,5 +1,21 @@
 # @leyman/nx-plugin
 
+## 0.6.2
+
+### Patch Changes
+
+- 4de8746: - An unknown option fails naming it and the options its parent takes, e.g. `options/coverage/function is not an option. options/coverage takes: branches, functions, lines, statements`.
+  - `init` installs `typescript` at the root as TypeScript 6 (`npm:@typescript/typescript6`). With TypeScript 7, every Nx command failed with `tsModule.readConfigFile is not a function`.
+  - `init` fails, naming the range, when the workspace's `typescript` would install anything but TypeScript 6 at the root. Set the root's `devDependencies.typescript` to TypeScript 6.
+  - `init` sets `pluginsConfig["@nx/js"].analyzeSourceFiles` to `false` in `nx.json`, so Nx reads dependencies from `package.json` alone.
+  - The `package` generator points `types` at `./dist/index.d.ts`.
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+  - juniper@2.9.0
+  - juniper-validator@0.7.0
+
 ## 0.6.1
 
 ### Patch Changes

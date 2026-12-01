@@ -1,5 +1,11 @@
 # lease-cache
 
+## 0.4.4
+
+### Patch Changes
+
+- 4de8746: - A `LeaseCacheDurationError`'s message says what a duration must be, e.g. `Invalid pollMs: NaN. It must be a finite number above 0.`
+
 ## 0.4.3
 
 ### Patch Changes

@@ -1,5 +1,23 @@
 # barrelify
 
+## 2.4.0
+
+### Minor Changes
+
+- 4de8746: - Add `exclude` (`--exclude`): globs, relative to `cwd`, of files to leave out of barrels, such as `'**/*.test.tsx'`. A matched subdirectory index file leaves that subdirectory out of a `subdirectories` barrel. `ignore` is unchanged.
+
+### Patch Changes
+
+- 4de8746: - A failed `--ci` check prints `Barrel files are out of date. Run barrel without --ci to update them` without a stack trace, and exits with code 1.
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+  - entry-script@4.3.0
+  - parse-cwd@2.1.4
+  - populate-files@2.1.0
+  - unknown-error@0.2.4
+
 ## 2.3.1
 
 ### Patch Changes

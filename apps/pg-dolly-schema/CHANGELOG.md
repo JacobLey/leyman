@@ -1,5 +1,22 @@
 # pg-dolly-schema
 
+## 0.2.0
+
+### Minor Changes
+
+- 4de8746: - Export `PopulateFilesCheckError` (populate-files' class), which `snapshotSchema()` rejects with when the file is stale, so `instanceof` works without installing `populate-files`.
+
+### Patch Changes
+
+- 4de8746: - A failing `pg_dump` no longer prints the password in `DATABASE_URL`: the CLI prints `pg_dump`'s error without a stack trace and exits with code 1, and `snapshotSchema()` rejects with pg-dolly's `PgDollyDumpError`.
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+  - entry-script@4.3.0
+  - pg-dolly@0.5.0
+  - populate-files@2.1.0
+
 ## 0.1.6
 
 ### Patch Changes

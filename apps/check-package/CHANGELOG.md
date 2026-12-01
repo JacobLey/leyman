@@ -1,5 +1,22 @@
 # @leyman/check-package
 
+## 0.3.0
+
+### Minor Changes
+
+- 4de8746: - When every Node.js version `engines.node` allows can `require()` an ES module (`>=22.12.0` or `^20.19.0`), no profile checks the `node10` resolution or reports a `require` that resolves to ESM.
+  - Check each peer range against the ranges the package's runtime dependencies declare for the same peer. A peer range allowing versions outside them is reported with both ranges, e.g. `typescript: *` beside typescript-eslint's `>=4.8.4 <6.1.0`.
+  - Peer ranges are read from the packed `package.json`, with `workspace:` and `catalog:` versions resolved as pnpm publishes them.
+  - With pnpm, a matching `peerDependencyRules.allowedVersions` entry (`"<dependency>><peer>": "<range>"`) counts as declared, and is printed as a suggestion so the exception stays visible.
+
+### Patch Changes
+
+- 4de8746: - The published-files check no longer reports what npm and pnpm never pack (`.npmrc`, `node_modules`, lockfiles), and never publishes `.github` or `pnpm-workspace.yaml` by default. A package that is its own repository no longer needs `--not-published` for them.
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+  - entry-script@4.3.0
+  - parse-cwd@2.1.4
+
 ## 0.2.0
 
 ### Minor Changes

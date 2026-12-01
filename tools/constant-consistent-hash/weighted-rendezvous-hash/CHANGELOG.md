@@ -1,5 +1,17 @@
 # weighted-rendezvous-hash
 
+## 0.3.0
+
+### Minor Changes
+
+- 4de8746: - `share(name)` throws a `RangeError` for a name no node has, where it returned `0`. A node of size `0` still has a share of `0`.
+
+### Patch Changes
+
+- 4de8746: - Reject a node name that isn't well-formed Unicode (a lone surrogate) with a `RangeError` naming the node, since it could hash the same as another name.
+- Updated dependencies [4de8746]
+  - constant-consistent-hash@0.3.3
+
 ## 0.2.3
 
 ### Patch Changes

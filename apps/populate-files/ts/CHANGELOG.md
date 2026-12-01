@@ -1,5 +1,24 @@
 # populate-files
 
+## 2.1.0
+
+### Minor Changes
+
+- 4de8746: - A `check` failure for a changed file shows the first differing line, as expected and found, e.g. `Reason: content-changed (line 3: expected "  \"b\": 2,", found "  \"b\": 3,")`. `PopulateFilesCheckError`'s `files` carry it as `difference`.
+  - Object content is written as JSON indented by 2 spaces with a trailing newline, then formatted with Biome or Prettier if installed. Files written from objects without a formatter change once, and `check` reports them until rewritten.
+
+### Patch Changes
+
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+  - format-file@2.1.0
+  - generated-signature@0.3.4
+  - parse-cwd@2.1.4
+  - unknown-error@0.2.4
+
 ## 2.0.0
 
 ### Major Changes

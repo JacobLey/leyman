@@ -1,5 +1,11 @@
 # Change Log
 
+## 3.1.3
+
+### Patch Changes
+
+- 4de8746: - A module whose default export is `null` or `undefined` is unwrapped to that value, as the return type says, rather than returned as the whole module.
+
 ## 3.1.2
 
 ### Patch Changes

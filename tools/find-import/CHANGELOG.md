@@ -1,5 +1,13 @@
 # find-import
 
+## 2.2.4
+
+### Patch Changes
+
+- 4de8746: - A `.json` file is read and parsed on every call rather than imported through the module cache, so a later call sees edits and each call gets its own object. JS files are still cached by Node.js.
+- Updated dependencies [4de8746]
+  - parse-cwd@2.1.4
+
 ## 2.2.3
 
 ### Patch Changes

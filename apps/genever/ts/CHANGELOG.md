@@ -1,5 +1,32 @@
 # genever
 
+## 0.12.0
+
+### Minor Changes
+
+- 4de8746: - `unevaluatedProperties: false` closes an object like `additionalProperties: false` when the evaluated keys are known from the schema alone. Beside `anyOf`, `oneOf`, `if`, `dependentSchemas` or a schema in `dependencies`, the object stays open.
+  - Add the `openObjects` option (`--open-objects`), off by default: an object schema without `additionalProperties` gets an index signature, `[key: string]: unknown`, so every value the schema accepts type-checks.
+
+### Patch Changes
+
+- 4de8746: - An object of only its declared properties (`additionalProperties: false`, or a `const` or `enum` object) keeps an `allOf` or a neighbouring `anyOf` closed, so another member's `additionalProperties: true` no longer allows keys it rejects.
+  - A `dependentRequired` (or array `dependencies`) naming a property twice requires it once, instead of writing a duplicate property TypeScript rejects.
+  - A `not` narrows a type only by a schema genever types exactly (`type`, `const`, `enum`, `nullable`, annotations). A `not` of an approximated schema, such as `oneOf`, `if` or a `$ref`, leaves the type as it is.
+  - A `patternProperties` index signature keyed by any string gives way to the `additionalProperties` one, which TypeScript otherwise applied to every key, rejecting valid values.
+  - `patternProperties` and `additionalProperties` that both allow any value under any key give one `[key: string]: unknown` index signature, instead of a duplicate TypeScript rejects.
+  - The CLI prints a failure the user caused (an invalid schema, unreadable input, an edited output, a bad `--typed-min-items` or `--fetch-host`, a failed `--ci` check) without a stack trace, and exits with code 1.
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+  - entry-script@4.3.0
+  - format-file@2.1.0
+  - generated-signature@0.3.4
+  - parse-cwd@2.1.4
+  - populate-files@2.1.0
+
 ## 0.11.1
 
 ### Patch Changes

@@ -1,5 +1,32 @@
 # load-populate-files
 
+## 2.1.0
+
+### Minor Changes
+
+- 4de8746: - Add `LoadPopulateFilesError`, thrown when the config module is missing (`Config file not found: <path>`), has no default export, default-exports a function, or isn't a valid config.
+  - An invalid config names every invalid entry and its problem, e.g. `- [1].filePath: must have required property 'filePath'`.
+  - The CLI prints these errors, a failed `--ci` check and a file it won't overwrite without `--force` without a stack trace, and exits with code 1.
+
+### Patch Changes
+
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+- Updated dependencies [4de8746]
+  - default-import@3.1.3
+  - entry-script@4.3.0
+  - juniper@2.9.0
+  - juniper-validator@0.7.0
+  - parse-cwd@2.1.4
+  - populate-files@2.1.0
+  - unknown-error@0.2.4
+
 ## 2.0.0
 
 ### Major Changes

@@ -1,5 +1,11 @@
 # @leyman/configs
 
+## 0.4.0
+
+### Minor Changes
+
+- 4de8746: - `c8rc.json` sets `"check-coverage": true`, so c8 exits with 1 below its 100% thresholds without passing `--check-coverage`.
+
 ## 0.3.0
 
 ### Minor Changes

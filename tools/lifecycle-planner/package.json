@@ -1,6 +1,6 @@
 {
   "name": "lifecycle-planner",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Plans lifecycle stages, hooks and the tasks bound to them as a task dependency graph, for any monorepo task runner.",
   "engines": {
     "node": ">=22.13.0"

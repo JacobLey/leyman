@@ -1,5 +1,22 @@
 # format-file
 
+## 2.1.0
+
+### Minor Changes
+
+- 4de8746: - Naming a formatter that isn't installed (`formatter: 'biome'` or `'prettier'`) rejects with the new `FormatterNotInstalledError`, naming the package to install. The default `formatter: 'inherit'`, or `unsafeFallback: true`, still leaves content unchanged.
+  - Add a `cwd` option to `formatFile`, `formatFiles` and `formatText`: where the formatter's config is found from, Biome runs, and relative paths resolve from. It defaults to `process.cwd()`.
+  - `formatText` accepts `ext: '.jsonc'`.
+
+### Patch Changes
+
+- 4de8746: - `formatText` returns the text unchanged when Biome's config turns formatting off for its language (e.g. `json.formatter.enabled: false`), instead of rejecting with `Biome failed to format`.
+  - A missing file is left unchanged with Biome 2.6.9 and later too, as with Prettier, instead of rejecting with `Biome failed to format` (`fs/cantRead`).
+  - Lower the optional peer ranges to the oldest versions tested: `@biomejs/biome` `^2.6.2` and `prettier` `^3.5.0`.
+  - The published declarations no longer import Prettier's types, so a project with only Biome installed type-checks with `skipLibCheck: false`.
+- Updated dependencies [4de8746]
+  - haywire@2.0.10
+
 ## 2.0.0
 
 ### Major Changes

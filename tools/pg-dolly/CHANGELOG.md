@@ -1,5 +1,16 @@
 # pg-dolly
 
+## 0.5.0
+
+### Minor Changes
+
+- 4de8746: - `dumpSchema()` passes the URL's password (or a `password` query parameter) to `pg_dump` in `PGPASSWORD` rather than on its command line, so it no longer shows in process lists or errors.
+  - A failure rejects with the new `PgDollyDumpError`, which has `exitCode` and `pg_dump`'s output but not the URL. A `url` that isn't a URL, or has an invalid percent-encoded password, rejects with it too.
+
+### Patch Changes
+
+- 4de8746: - A template's `seed` runs on its own connection after the schema's, so it sees the database's `search_path`. A seed naming a table without its schema, after a `pg_dump` schema, no longer fails with `relation "…" does not exist`.
+
 ## 0.4.1
 
 ### Patch Changes

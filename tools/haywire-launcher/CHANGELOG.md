@@ -1,5 +1,12 @@
 # haywire-launcher
 
+## 1.1.4
+
+### Patch Changes
+
+- 4de8746: - Lower the peer ranges to the oldest versions tested: `haywire` `^2.0.0` and `entry-script` `^3.0.0 || ^4.0.0`.
+  - `getOriginal()` is typed as what the container builds for the launched id (the entry class's instance when launched with a class) rather than `Main`. `WrapperMain` takes that type as an optional type parameter.
+
 ## 1.1.3
 
 ### Patch Changes
