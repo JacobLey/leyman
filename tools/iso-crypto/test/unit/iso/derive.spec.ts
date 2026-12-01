@@ -74,7 +74,7 @@ suite('Derive', () => {
                     await expect(
                         source.deriveKey(params, { hash, algorithm: 'HKDF', size: maxBits + 8 })
                     ).to.be.rejectedWith(
-                        RangeError,
+                        IsoCrypto.IsoCryptoInputError,
                         `HKDF with ${hashName} derives at most ${maxBits} bits, got ${maxBits + 8}`
                     );
                 }
@@ -84,7 +84,7 @@ suite('Derive', () => {
                 await expect(
                     source.deriveKey({ secret: 'secret', salt: 'salt' }, { iterations: 2 ** 31 })
                 ).to.be.rejectedWith(
-                    RangeError,
+                    IsoCrypto.IsoCryptoInputError,
                     'PBKDF2 iterations must be at most 2147483647, got 2147483648'
                 );
             });

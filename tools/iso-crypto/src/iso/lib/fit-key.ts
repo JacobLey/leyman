@@ -1,5 +1,6 @@
 import type { Encryption, Hash, Uint8ArrayBuffer } from './types.js';
 import { fixBytes } from './bytes-length.js';
+import { IsoCryptoInputError, ownError } from './errors.js';
 import { encryptionMeta } from './size-meta.js';
 import { Algorithms } from './types.js';
 
@@ -16,7 +17,8 @@ import { Algorithms } from './types.js';
  * @param encryption - encryption algorithm
  * @param hash - hash algorithm applied to the secret
  * @returns key of the algorithm's size
- * @throws {RangeError} for GCM, when the secret does not fit the key size
+ * @throws {IsoCryptoInputError} for GCM, when a raw key is not the key size
+ * @throws {IsoCryptoInputError} for GCM, when the hash is shorter than the key size
  */
 export const fitKey = (
     secret: Uint8ArrayBuffer,
@@ -27,15 +29,19 @@ export const fitKey = (
 
     if (encryption.mode === 'GCM') {
         if (hash === Algorithms.RAW && secret.byteLength !== bytes) {
-            throw new RangeError(
+            throw ownError(
+                IsoCryptoInputError,
                 `AES-${encryption.size}-GCM needs a ${bytes} byte key, got ${secret.byteLength}. ` +
-                    'Derive one with `deriveKey`, or hash the secret.'
+                    'Derive one with `deriveKey`, or hash the secret.',
+                message => new RangeError(message)
             );
         }
         if (secret.byteLength < bytes) {
-            throw new RangeError(
+            throw ownError(
+                IsoCryptoInputError,
                 `AES-${encryption.size}-GCM needs a ${bytes} byte key, ` +
-                    `but the hash is only ${secret.byteLength} bytes. Use a longer hash.`
+                    `but the hash is only ${secret.byteLength} bytes. Use a longer hash.`,
+                message => new RangeError(message)
             );
         }
     }

@@ -5,6 +5,7 @@ import { createCipheriv, createDecipheriv } from 'node:crypto';
 import { decode } from '#encode';
 import { hash } from '#hash';
 import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
+import { checkTagLength, decryptionError } from '#internal/iso/lib/decrypt-errors.js';
 import { fitKey } from '#internal/iso/lib/fit-key.js';
 import { encryptionMeta, GCM_TAG_BYTES } from '#internal/iso/lib/size-meta.js';
 import { defaultEncryption, defaultHash } from '#internal/iso/lib/types.js';
@@ -72,30 +73,32 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (
 ) => {
     const aad = decodeAdditionalData(encryption, additionalData);
     const hashedSecret = await hash(secret, hashAlgorithm);
+    const key = fitKey(hashedSecret, encryption, hashAlgorithm);
+    const decodedIv = decode(iv);
+    const content = decode(encrypted);
+    checkTagLength(encryption, content);
 
-    const decipher = createDecipheriv(
-        encryptionToCipher(encryption),
-        fitKey(hashedSecret, encryption, hashAlgorithm),
-        decode(iv),
-        gcmOptions(encryption)
-    );
+    try {
+        // Throws for an IV of the wrong size
+        const decipher = createDecipheriv(
+            encryptionToCipher(encryption),
+            key,
+            decodedIv,
+            gcmOptions(encryption)
+        );
 
-    let content = decode(encrypted);
-    if (encryption.mode === 'GCM') {
-        if (content.length < GCM_TAG_BYTES) {
-            // What Web Crypto rejects with, so both builds fail the same way
-            throw new DOMException(
-                `AES-GCM content is shorter than its ${GCM_TAG_BYTES} byte authentication tag`,
-                'OperationError'
-            );
+        let ciphertext = content;
+        if (encryption.mode === 'GCM') {
+            if (aad) {
+                (decipher as DecipherGCM).setAAD(aad);
+            }
+            (decipher as DecipherGCM).setAuthTag(content.subarray(-GCM_TAG_BYTES));
+            ciphertext = content.subarray(0, -GCM_TAG_BYTES);
         }
-        if (aad) {
-            (decipher as DecipherGCM).setAAD(aad);
-        }
-        (decipher as DecipherGCM).setAuthTag(content.subarray(-GCM_TAG_BYTES));
-        content = content.subarray(0, -GCM_TAG_BYTES);
+
+        // Throws for GCM if the content or tag was altered, and for CBC if the padding is invalid
+        return mergeUint8Array(decipher.update(ciphertext), decipher.final());
+    } catch (error) {
+        throw decryptionError(encryption, decodedIv, content, error);
     }
-
-    // Throws for GCM if the content or tag was altered
-    return mergeUint8Array(decipher.update(content), decipher.final());
 };

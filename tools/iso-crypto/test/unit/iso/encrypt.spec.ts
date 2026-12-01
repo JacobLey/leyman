@@ -212,13 +212,13 @@ suite('Encrypt', () => {
                 additionalData: 'account-1',
             } as const;
             await expect(source.encrypt({ data, secret }, options)).to.be.rejectedWith(
-                TypeError,
+                IsoCrypto.IsoCryptoInputError,
                 `AES-${mode} does not authenticate additional data, only GCM does`
             );
             await expect(
                 target.decrypt({ encrypted: '00', iv: '00', secret }, options)
             ).to.be.rejectedWith(
-                TypeError,
+                IsoCrypto.IsoCryptoInputError,
                 `AES-${mode} does not authenticate additional data, only GCM does`
             );
         }
@@ -250,9 +250,10 @@ suite('Encrypt', () => {
                     { ...empty, encrypted: empty.encrypted.slice(0, length), secret },
                     { encryption }
                 )
-            )
-                .to.be.rejectedWith(DOMException)
-                .and.eventually.have.property('name', 'OperationError');
+            ).to.be.rejectedWith(
+                IsoCrypto.IsoCryptoDecryptionError,
+                'shorter than its 16 byte authentication tag'
+            );
         }
     };
 
@@ -309,7 +310,7 @@ suite('Encrypt', () => {
             await expect(
                 source.encrypt({ data, secret }, { encryption: gcm256, hash: 'raw' })
             ).to.be.rejectedWith(
-                RangeError,
+                IsoCrypto.IsoCryptoInputError,
                 `AES-256-GCM needs a 32 byte key, got ${secret.length}`
             );
             await expect(
@@ -318,7 +319,7 @@ suite('Encrypt', () => {
                     { encryption: gcm256, hash: 'raw' }
                 )
             ).to.be.rejectedWith(
-                RangeError,
+                IsoCrypto.IsoCryptoInputError,
                 `AES-256-GCM needs a 32 byte key, got ${secret.length}`
             );
         }
@@ -329,7 +330,7 @@ suite('Encrypt', () => {
                 { data, secret: 'Short hash' },
                 { encryption: gcm256, hash: { algorithm: 'SHA1' } }
             )
-        ).to.be.rejectedWith(RangeError, 'the hash is only 20 bytes');
+        ).to.be.rejectedWith(IsoCrypto.IsoCryptoInputError, 'the hash is only 20 bytes');
         expect(
             await roundTrip('Long enough hash', {
                 encryption: { cipher: 'AES', size: 128, mode: 'GCM' },

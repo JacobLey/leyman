@@ -14,6 +14,8 @@
 // Given the single use case of this library, combined with built-in validations, this module only
 // implements the bare minimum logic. Validating inputs or handling special cases like Infinity are ignored.
 
+import { IsoCryptoInputError, ownError } from './errors.js';
+
 export interface Point {
     readonly x: bigint;
     readonly y: bigint;
@@ -261,6 +263,14 @@ const power = (x: bigint, y: bigint, p: bigint): bigint => {
 };
 
 /**
+ * Message for a public key that isn't a point on its curve.
+ */
+export const NOT_ON_CURVE = 'Public key is not a point on the curve';
+
+const notOnCurve = (): IsoCryptoInputError =>
+    ownError(IsoCryptoInputError, NOT_ON_CURVE, message => new Error(message));
+
+/**
  * Square root modulo `p`: solves y^2 = n % p for y.
  *
  * Every supported curve's prime is 3 mod 4, where the root is n^((p + 1) / 4).
@@ -268,12 +278,12 @@ const power = (x: bigint, y: bigint, p: bigint): bigint => {
  * @param n - value to take the root of, in `[0, p)`
  * @param p - prime modulus, 3 mod 4
  * @returns y
- * @throws {Error} if `n` has no square root, so no point has this x coordinate
+ * @throws {IsoCryptoInputError} if `n` has no square root, so no point has this x coordinate
  */
 const modSqrt = (n: bigint, p: bigint): bigint => {
     const root = power(n, (p + 1n) / 4n, p);
     if ((root * root) % p !== n) {
-        throw new Error('Public key is not a point on the curve');
+        throw notOnCurve();
     }
     return root;
 };
@@ -285,11 +295,11 @@ const modSqrt = (n: bigint, p: bigint): bigint => {
  * @param isOdd - whether y is odd
  * @param curve - curve the point is on
  * @returns y
- * @throws {Error} if no point on the curve has this x coordinate
+ * @throws {IsoCryptoInputError} if no point on the curve has this x coordinate
  */
 export const deriveYCoordinate = (x: bigint, isOdd: boolean, curve: Curve): bigint => {
     if (x >= curve.p) {
-        throw new Error('Public key is not a point on the curve');
+        throw notOnCurve();
     }
     const y = modSqrt(positiveMod(x ** 3n + curve.a * x + curve.b, curve.p), curve.p);
     const isRootOdd = !!(y & 1n);

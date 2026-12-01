@@ -1,3 +1,5 @@
+import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
+
 /**
  * Most bytes `node:crypto`'s `randomBytes` returns.
  */
@@ -13,12 +15,14 @@ const MAX_RANDOM_BYTES = 2_147_483_647;
  *
  * @param size - number of bytes
  * @returns number of bytes
- * @throws {RangeError} unless the size is from 0 to 2,147,483,647
+ * @throws {IsoCryptoInputError} unless the size is from 0 to 2,147,483,647
  */
 export const randomSize = (size: number): number => {
     if (!(size >= 0 && size <= MAX_RANDOM_BYTES)) {
-        throw new RangeError(
-            `Random byte count must be from 0 to ${MAX_RANDOM_BYTES}, got ${size}`
+        throw ownError(
+            IsoCryptoInputError,
+            `Random byte count must be from 0 to ${MAX_RANDOM_BYTES}, got ${size}`,
+            message => new RangeError(message)
         );
     }
     return Math.floor(size);

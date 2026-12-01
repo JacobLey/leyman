@@ -1,4 +1,5 @@
 import type { Encoding, InputText, Uint8ArrayBuffer } from './lib/types.js';
+import { IsoCryptoInputError, ownError, platformError } from './lib/errors.js';
 import { inputToEncoding } from './lib/input-to-encoding.js';
 import { defaultEncoding } from './lib/types.js';
 
@@ -56,9 +57,15 @@ const toBase64 = (buf: Uint8ArrayBuffer): string => base64url(btoa(toBinaryStrin
  *
  * @param str - base64 or base64url text
  * @returns decoded bytes
+ * @throws {IsoCryptoInputError} for text that isn't valid base64 or base64url
  */
 const fromBase64 = (str: string): Uint8ArrayBuffer => {
-    const binary = atob(base64standard(str));
+    let binary: string;
+    try {
+        binary = atob(base64standard(str));
+    } catch (error) {
+        throw platformError(IsoCryptoInputError, 'Text is not valid base64 or base64url', error);
+    }
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) {
         bytes[i] = binary.codePointAt(i)!;
@@ -70,7 +77,11 @@ const toHex = (buf: Uint8ArrayBuffer): string =>
     [...buf].map(x => x.toString(HEX_SIZE).padStart(2, '0')).join('');
 const fromHex = (str: string): Uint8ArrayBuffer => {
     if (!/^[\da-f]*$/iv.test(str)) {
-        throw new TypeError('Hex text contains characters other than 0-9 and a-f');
+        throw ownError(
+            IsoCryptoInputError,
+            'Hex text contains characters other than 0-9 and a-f',
+            message => new TypeError(message)
+        );
     }
     // Odd lengths imply a leading 0, e.g. from `bigint.toString(16)`
     const length = str.length % 2 ? str.length + 1 : str.length;
@@ -88,7 +99,8 @@ const fromHex = (str: string): Uint8ArrayBuffer => {
  *
  * @param input - text to decode
  * @returns decoded
- * @throws {TypeError} for hex text with characters other than 0-9 and a-f (in either case)
+ * @throws {IsoCryptoInputError} for hex text with characters other than 0-9 and a-f (in either case), or text that
+ * isn't valid base64 or base64url
  */
 export const decode = (input: InputText): Uint8ArrayBuffer => {
     const { encoding, text } = inputToEncoding(input);

@@ -1,4 +1,5 @@
 import type { HashAlgorithm } from '#internal/iso/lib/types.js';
+import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
 import { Sizes } from '#internal/iso/lib/types.js';
 import { BITS_PER_BYTE, defaultIterations, defaultSize } from './defaults.js';
 
@@ -24,11 +25,15 @@ const PBKDF2_MAX_ITERATIONS = 2_147_483_647;
  *
  * @param size - key size in bits, defaults to 256
  * @returns key size in bits
- * @throws {RangeError} unless the size is a positive multiple of 8
+ * @throws {IsoCryptoInputError} unless the size is a positive multiple of 8
  */
 export const keySize = (size: number | undefined = defaultSize): number => {
     if (!Number.isSafeInteger(size) || size <= 0 || size % BITS_PER_BYTE !== 0) {
-        throw new RangeError(`Key size must be a positive multiple of 8 bits, got ${size}`);
+        throw ownError(
+            IsoCryptoInputError,
+            `Key size must be a positive multiple of 8 bits, got ${size}`,
+            message => new RangeError(message)
+        );
     }
     return size;
 };
@@ -41,7 +46,7 @@ export const keySize = (size: number | undefined = defaultSize): number => {
  * @param size - key size in bits, defaults to 256
  * @param hash - hash HKDF is built on
  * @returns key size in bits
- * @throws {RangeError} unless the size is a positive multiple of 8, and at most 255 blocks of the hash
+ * @throws {IsoCryptoInputError} unless the size is a positive multiple of 8, and at most 255 blocks of the hash
  */
 export const hkdfKeySize = (size: number | undefined, hash: HashAlgorithm): number => {
     const bits = keySize(size);
@@ -51,7 +56,11 @@ export const hkdfKeySize = (size: number | undefined, hash: HashAlgorithm): numb
             : { hashBits: hash.size, hashName: `SHA${hash.size}` };
     const maxBits = HKDF_MAX_BLOCKS * hashBits;
     if (bits > maxBits) {
-        throw new RangeError(`HKDF with ${hashName} derives at most ${maxBits} bits, got ${bits}`);
+        throw ownError(
+            IsoCryptoInputError,
+            `HKDF with ${hashName} derives at most ${maxBits} bits, got ${bits}`,
+            message => new RangeError(message)
+        );
     }
     return bits;
 };
@@ -63,15 +72,21 @@ export const hkdfKeySize = (size: number | undefined, hash: HashAlgorithm): numb
  *
  * @param iterations - PBKDF2 iterations, defaults to 600,000
  * @returns PBKDF2 iterations
- * @throws {RangeError} unless the count is a positive integer, at most 2,147,483,647
+ * @throws {IsoCryptoInputError} unless the count is a positive integer, at most 2,147,483,647
  */
 export const pbkdf2Iterations = (iterations: number | undefined = defaultIterations): number => {
     if (!Number.isSafeInteger(iterations) || iterations <= 0) {
-        throw new RangeError(`PBKDF2 iterations must be a positive integer, got ${iterations}`);
+        throw ownError(
+            IsoCryptoInputError,
+            `PBKDF2 iterations must be a positive integer, got ${iterations}`,
+            message => new RangeError(message)
+        );
     }
     if (iterations > PBKDF2_MAX_ITERATIONS) {
-        throw new RangeError(
-            `PBKDF2 iterations must be at most ${PBKDF2_MAX_ITERATIONS}, got ${iterations}`
+        throw ownError(
+            IsoCryptoInputError,
+            `PBKDF2 iterations must be at most ${PBKDF2_MAX_ITERATIONS}, got ${iterations}`,
+            message => new RangeError(message)
         );
     }
     return iterations;

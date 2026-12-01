@@ -1,5 +1,6 @@
 import type { InputText, Uint8ArrayBuffer } from './types.js';
 import { decode } from '#encode';
+import { IsoCryptoInputError, ownError } from './errors.js';
 
 /**
  * Decode the secret of an HMAC.
@@ -11,12 +12,16 @@ import { decode } from '#encode';
  *
  * @param secret - key the caller passed to `hmac` or `verifyHmac`
  * @returns decoded secret
- * @throws {RangeError} when the secret is empty
+ * @throws {IsoCryptoInputError} when the secret is empty
  */
 export const decodeHmacSecret = (secret: InputText): Uint8ArrayBuffer => {
     const decoded = decode(secret);
     if (decoded.byteLength === 0) {
-        throw new RangeError('HMAC secret must not be empty');
+        throw ownError(
+            IsoCryptoInputError,
+            'HMAC secret must not be empty',
+            message => new RangeError(message)
+        );
     }
     return decoded;
 };

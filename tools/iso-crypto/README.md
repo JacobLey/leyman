@@ -40,6 +40,8 @@ Node.js and browsers both have cryptography built in, but with different APIs. N
   - [Authenticated encryption with a password](#authenticated-encryption-with-a-password)
   - [ECC](#ecc)
 - [Usage](#usage)
+- [Errors](#errors)
+- [Upgrading to 4.0](#upgrading-to-40)
 - [Upgrading to 3.0](#upgrading-to-30)
 - [Implementation Details](#implementation-details)
   - [Hashing](#hashing)
@@ -95,7 +97,7 @@ Node.js and browsers both have cryptography built in, but with different APIs. N
 - ✅ aes-128-gcm
 - ✅ aes-256-gcm
 
-192-bit keys are deprecated, because Chromium-based browsers (Chrome, Edge, …) do not support them, so `aes-192-*` rejects there. They still work on Node.js, Firefox and Safari, so existing data stays readable, but use 128 or 256 bits for anything new. GCM only accepts 128 or 256 bits.
+192-bit keys are deprecated, because Chromium-based browsers (Chrome, Edge, …) do not support them, so `aes-192-*` rejects there with an `IsoCryptoInputError`. They still work on Node.js, Firefox and Safari, so existing data stays readable, but use 128 or 256 bits for anything new. GCM only accepts 128 or 256 bits.
 
 ### Key Derivation
 
@@ -342,6 +344,64 @@ As such, if you intend to combine encryption with compression, it is important t
 
 Many methods in this module deal with "private" or "secret" values. Proper handling of those values are not explicitly covered by this module. Make sure you understand how to securely transfer and access these values before deploying encryption in production, as improper handling and data leaks can effectively render even the most secure encryption algorithms moot.
 
+## Errors
+
+Every failure throws, or rejects with, one of two classes. Node.js and every browser throw the same class with the same message:
+
+| Class                      | Thrown for                                                                                                                                                                                                                                                                                                                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IsoCryptoInputError`      | Input iso-crypto can't use: invalid hex or base64, an IV of the wrong size, additional data outside GCM, a key size, iteration count or byte count out of range, a hash shorter than a GCM key, AES-192 where the platform lacks it, a raw key of the wrong size, an empty HMAC secret, a private key outside the curve's range, or a public key that isn't a point on the curve |
+| `IsoCryptoDecryptionError` | Content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, or CBC content that isn't whole blocks or has invalid padding                                                                                                                                                                    |
+
+Both extend `IsoCryptoError`, which extends `Error`, so `instanceof IsoCryptoError` catches either. Messages say what was wrong without repeating the input, so they never contain a key or secret.
+
+When Node.js or Web Crypto refused the input, its error is the `cause`. It is there for debugging: its class and message differ between platforms, and between browsers, so don't branch on it. A failure iso-crypto finds itself has no `cause`.
+
+<!-- twoslash
+declare const encrypted: Uint8Array<ArrayBuffer>;
+declare const iv: Uint8Array<ArrayBuffer>;
+declare const secret: string;
+-->
+```ts
+import { decrypt, IsoCryptoDecryptionError } from 'iso-crypto';
+
+const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown) => {
+    if (error instanceof IsoCryptoDecryptionError) {
+        // Tampered with, or the wrong secret
+        return null;
+    }
+    throw error;
+});
+```
+
+`verifyHmac` resolves `false` for a signature that doesn't match, and only rejects for input it can't use. Options outside their types, such as an unknown hash name from untyped code, aren't checked, and throw whatever the platform throws.
+
+## Upgrading to 4.0
+
+- **Errors are iso-crypto's own classes** (see [Errors](#errors)). They used to be whatever Node.js or Web Crypto threw, which differed between the two, so code that checks an error's class or message needs updating. The platform's error, where there was one, is now the `cause`:
+
+  | Failure                                                                | iso-crypto 3                                                                                      | iso-crypto 4               |
+  | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | -------------------------- |
+  | Invalid hex, additional data outside GCM                               | `TypeError`                                                                                       | `IsoCryptoInputError`      |
+  | Invalid base64                                                         | `DOMException` `InvalidCharacterError`                                                            | `IsoCryptoInputError`      |
+  | Key size, iterations, HKDF size or `randomBytes` size out of range     | `RangeError`                                                                                      | `IsoCryptoInputError`      |
+  | A hash shorter than a GCM key                                          | `RangeError`                                                                                      | `IsoCryptoInputError`      |
+  | An IV of the wrong size                                                | Node.js `TypeError`, Web Crypto `OperationError`                                                  | `IsoCryptoInputError`      |
+  | AES-192 in Chromium                                                    | Chromium's `DOMException`                                                                         | `IsoCryptoInputError`      |
+  | Raw key of the wrong size, empty HMAC secret, private key out of range | `RangeError`                                                                                      | `IsoCryptoInputError`      |
+  | Public key off the curve                                               | `Error`, Node.js `Error`, or Web Crypto `DataError`                                               | `IsoCryptoInputError`      |
+  | GCM content that fails authentication                                  | Node.js `Error` ("Unsupported state or unable to authenticate data"), Web Crypto `OperationError` | `IsoCryptoDecryptionError` |
+  | GCM content shorter than its tag                                       | `DOMException` `OperationError`                                                                   | `IsoCryptoDecryptionError` |
+  | CBC content that isn't whole blocks, or has invalid padding            | Node.js `Error` (`ERR_OSSL_*`), Web Crypto `OperationError`                                       | `IsoCryptoDecryptionError` |
+
+  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser:
+
+  ```ts
+  import { decrypt, encrypt } from 'iso-crypto/unsafe-legacy-errors';
+  ```
+
+  It changes only the modules that import it, not another package's use of iso-crypto. It is `unsafe` because those errors differ between Node.js and browsers, so code that relies on them behaves differently on each. It is meant for migrating, not for new code.
+
 ## Upgrading to 3.0
 
 - **The default encryption is AES-256-GCM**, instead of AES-256-CTR. GCM detects tampering, so `decrypt` rejects altered content or the wrong secret. Data encrypted with the old default, by `encrypt` or `eccEncrypt` without an `encryption` option, no longer decrypts with the default: it rejects rather than returning garbage. Pass `unsafeLegacyEncryption`, the old default, to `decrypt` or `eccDecrypt` to read it:
@@ -358,7 +418,7 @@ Many methods in this module deal with "private" or "secret" values. Proper handl
   ```
 
   Data encrypted with an explicit `encryption` option is unaffected. Consider re-encrypting old data with the new default.
-- **`decode` rejects invalid hex.** Hex text with characters other than `0-9` and `a-f` throws a `TypeError`, where those characters used to decode as `0`. Valid hex decodes as before.
+- **`decode` rejects invalid hex.** Hex text with characters other than `0-9` and `a-f` throws, where those characters used to decode as `0`. Valid hex decodes as before.
 - **192-bit AES keys are deprecated**, as Chromium-based browsers do not support them. They still work for CBC and CTR where supported.
 
 ## Implementation Details
@@ -417,13 +477,13 @@ Any public keys returned by this module will use the compressed form of a public
 
 Produces a promise of Uint8Array of length `size` filled with random bytes.
 
-`size` is from 0 to 2,147,483,647 (the most `node:crypto` returns), and a fraction is rounded down. Anything else, such as `NaN`, rejects with a `RangeError`.
+`size` is from 0 to 2,147,483,647 (the most `node:crypto` returns), and a fraction is rounded down. Anything else, such as `NaN`, rejects with an `IsoCryptoInputError`.
 
 ### decode(input: InputText)
 
 Decodes any input as Uint8Array, given the provided encoding (see `InputText`).
 
-Throws a `TypeError` for hex text with characters other than `0-9` and `a-f` (in either case). Odd-length hex implies a leading `0`.
+Throws an `IsoCryptoInputError` for hex text with characters other than `0-9` and `a-f` (in either case), or text that isn't valid base64 or base64url. Odd-length hex implies a leading `0`.
 
 ### encode(input: InputText, outputEncoding?: 'hex' | 'base64' | 'base64url' | 'utf8')
 
@@ -480,7 +540,7 @@ Asynchronously decrypts the data using the provided algorithms. Make sure that t
 
 Both the `encrypted` + `iv` comes from the output of `encrypt`, alongside the original `secret`.
 
-With `GCM`, the last 16 bytes of `encrypted` are the authentication tag (the same layout as Web Crypto), and `decrypt` rejects if the content, IV or secret don't match what was encrypted. Content shorter than the tag rejects with an `OperationError` `DOMException`, as Web Crypto does, so a truncated tag never authenticates.
+With `GCM`, the last 16 bytes of `encrypted` are the authentication tag (the same layout as Web Crypto), and `decrypt` rejects with an `IsoCryptoDecryptionError` if the content, IV or secret don't match what was encrypted. Content shorter than the tag rejects the same way, so a truncated tag never authenticates. CBC content that isn't whole blocks or has invalid padding rejects with an `IsoCryptoDecryptionError` too, and an IV of the wrong size with an `IsoCryptoInputError`.
 
 #### Additional authenticated data
 
@@ -500,13 +560,13 @@ const encrypted = await encrypt({ data, secret }, { encryption, additionalData: 
 await decrypt({ ...encrypted, secret }, { encryption, additionalData: `user:${userId}` });
 ```
 
-Other modes don't authenticate anything, so they throw a `TypeError` rather than ignore it.
+Other modes don't authenticate anything, so they throw an `IsoCryptoInputError` rather than ignore it.
 
 ### hmac(params: { data: InputText; secret: InputText }, options?: { hash?: HashAlgorithm })
 
 Asynchronously signs `data` with an HMAC built on the given hash (defaults to `SHA256`), and returns the signature, which is as long as the hash's output.
 
-The secret can't be empty: WebCrypto refuses an empty HMAC key, so both platforms throw a `RangeError` for one. Secrets longer than the hash's block size are hashed first, as HMAC specifies.
+The secret can't be empty: WebCrypto refuses an empty HMAC key, so both platforms throw an `IsoCryptoInputError` for one. Secrets longer than the hash's block size are hashed first, as HMAC specifies.
 
 ### verifyHmac(params: { data: InputText; secret: InputText; signature: InputText }, options?: { hash?: HashAlgorithm })
 
@@ -514,7 +574,7 @@ Asynchronously checks that `signature` is the HMAC of `data`, and resolves `true
 
 The comparison takes the same time however much of the signature matches (`timingSafeEqual` on Node.js, `crypto.subtle.verify` in the browser), so it can't be guessed a byte at a time. A signature of the wrong length resolves `false` rather than throwing. That check can show in the timing, but the expected length is no secret: it's the hash's output size.
 
-The signature is decoded like any other `InputText`, so invalid hex still throws a `TypeError`. An empty secret throws a `RangeError`, as with `hmac`.
+The signature is decoded like any other `InputText`, so invalid hex still throws an `IsoCryptoInputError`. So does an empty secret, as with `hmac`.
 
 ### deriveKey(params: { secret: InputText; salt: InputText }, options?: Pbkdf2Options | HkdfOptions)
 
@@ -530,7 +590,7 @@ Asynchronously derives a key of a fixed size from a secret. Use the result as th
 | `iterations` | `number`             | `600_000`  | PBKDF2 only. OWASP's recommendation for PBKDF2 with SHA256.                                                                                           |
 | `info`       | `InputText`          | `''`       | HKDF only. Context for the key, so one secret can derive several unrelated keys.                                                                      |
 
-Throws a `RangeError` for a `size` that isn't a positive multiple of 8, or `iterations` that aren't a positive integer up to 2,147,483,647 (the most `node:crypto` runs). HKDF derives at most 255 blocks of its hash, e.g. 65,280 bits with SHA256, and throws a `RangeError` for a larger `size`.
+Throws an `IsoCryptoInputError` for a `size` that isn't a positive multiple of 8, or `iterations` that aren't a positive integer up to 2,147,483,647 (the most `node:crypto` runs). HKDF derives at most 255 blocks of its hash, e.g. 65,280 bits with SHA256, and throws an `IsoCryptoInputError` for a larger `size`.
 
 ### generateEccPrivateKey(curve?: Curve)
 
@@ -540,7 +600,7 @@ Asynchronously generates an ECC private key as a Uint8Array.
 
 Generates the corresponding public key for the provided private key.
 
-Throws a `RangeError` for a private key outside the curve's range, from 1 up to (but not including) the order of the curve. `eccEncrypt` and `eccDecrypt` reject such a key the same way.
+Throws an `IsoCryptoInputError` for a private key outside the curve's range, from 1 up to (but not including) the order of the curve. `eccEncrypt` and `eccDecrypt` reject such a key the same way.
 
 ### compressEccPublicKey(publicKey: InputText, curve?: Curve)
 
@@ -556,7 +616,7 @@ Calculate the corresponding uncompressed public key for the provided public key.
 
 NOOP if public key is already uncompressed (idempotent).
 
-Throws if a compressed key isn't a point on the curve (or isn't a compressed key at all). In the browser, `eccEncrypt` and `eccDecrypt` decompress the `publicKey` they're given, so they reject such keys the same way.
+Throws an `IsoCryptoInputError` if a compressed key isn't a point on the curve (or isn't a compressed key at all). In the browser, `eccEncrypt` and `eccDecrypt` decompress the `publicKey` they're given, so they reject such keys the same way.
 
 ### eccEncrypt(params: { data: InputText; privateKey: InputText; publicKey: InputText }, options?: { curve?: Curve; encryption?: Encryption })
 

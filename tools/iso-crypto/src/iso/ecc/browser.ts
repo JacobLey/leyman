@@ -4,18 +4,18 @@ import type * as Ecc from './types.js';
 import { decode, encode } from '#encode';
 import { decrypt, encrypt } from '#encrypt';
 import { fixBytes, padBytes } from '#internal/iso/lib/bytes-length.js';
-import { curves, derivePublicKey, isOnCurve } from '#internal/iso/lib/math.js';
+import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
+import { curves, derivePublicKey, isOnCurve, NOT_ON_CURVE } from '#internal/iso/lib/math.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { decompressEccPublicKey } from './compression.js';
 import { eccKey } from './key.js';
+import { invalidPrivateKey, isUncompressedForm, publicKeyError } from './validation.js';
 
 const BITS_PER_BYTE = 8;
 const HEX_SIZE = 16;
 
 const { crypto } = globalThis;
-
-const UNCOMPRESSED_KEY_PREFIX = 4;
 
 const curveToKeyParams = (curve: Curve): EcKeyGenParams => ({
     name: 'ECDH',
@@ -32,11 +32,11 @@ const curveToKeyParams = (curve: Curve): EcKeyGenParams => ({
  *
  * @param publicKey - public key, as Web Crypto imports it
  * @param curve - curve the key is for
- * @throws {DOMException} a `DataError`, as Web Crypto throws for a key it refuses, if the key is off the curve
+ * @throws {IsoCryptoInputError} if the key is off the curve
  */
 const checkPublicKey = (publicKey: Uint8ArrayBuffer, curve: Curve): void => {
     const { bytes } = eccMeta(curve);
-    if (publicKey.byteLength !== 2 * bytes + 1 || publicKey[0] !== UNCOMPRESSED_KEY_PREFIX) {
+    if (!isUncompressedForm(publicKey, bytes)) {
         // Not uncompressed form, which Web Crypto refuses itself
         return;
     }
@@ -45,7 +45,12 @@ const checkPublicKey = (publicKey: Uint8ArrayBuffer, curve: Curve): void => {
         y: BigInt(`0x${encode(publicKey.subarray(bytes + 1), 'hex')}`),
     };
     if (!isOnCurve(point, curves[curve])) {
-        throw new DOMException('Public key is not a point on the curve', 'DataError');
+        // The `DataError` iso-crypto 3 threw, as Chromium and Firefox do
+        throw ownError(
+            IsoCryptoInputError,
+            NOT_ON_CURVE,
+            message => new DOMException(message, 'DataError')
+        );
     }
 };
 
@@ -63,15 +68,14 @@ export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = asyn
  * @param privateKey - private key, a big-endian integer
  * @param curve - curve the key is on
  * @returns public key point
- * @throws {RangeError} for a key outside `[1, n)`, which `node:crypto` refuses too. The ladder would return the
- * point of `key mod n` instead, or no point at all.
+ * @throws {IsoCryptoInputError} for a key outside `[1, n)`, which `node:crypto` refuses too. The ladder would return
+ * the point of `key mod n` instead, or no point at all.
  */
 const getPublicKey = (privateKey: InputText, curve: Curve): Point => {
     const key = BigInt(`0x${encode(decode(privateKey), 'hex') || '0'}`);
     const curveSpec = curves[curve];
     if (key < 1n || key >= curveSpec.n) {
-        // `node:crypto`'s message, so both builds throw the same error
-        throw new RangeError('Private key is not valid for specified curve.');
+        throw invalidPrivateKey(curve);
     }
     return derivePublicKey(key, curveSpec);
 };
@@ -97,6 +101,22 @@ export const generateEccPublicKey: (typeof Ecc)['generateEccPublicKey'] = (
     const decodedX = decode({ text: x.toString(HEX_SIZE), encoding: 'hex' });
 
     return new Uint8Array([2 + Number(y & 1n), ...padBytes(decodedX, bytes)]);
+};
+
+/**
+ * Import a public key into Web Crypto.
+ *
+ * @param publicKey - uncompressed public key
+ * @param curve - curve the key is on
+ * @returns key for ECDH
+ * @rejects {IsoCryptoInputError} for a key that isn't a point on the curve, which Web Crypto refuses
+ */
+const importPublicKey = async (publicKey: Uint8ArrayBuffer, curve: Curve): Promise<CryptoKey> => {
+    try {
+        return await crypto.subtle.importKey('raw', publicKey, curveToKeyParams(curve), true, []);
+    } catch (error) {
+        throw publicKeyError(publicKey, curve, error);
+    }
 };
 
 const eccSecret = async ({
@@ -135,7 +155,7 @@ const eccSecret = async ({
             true,
             ['deriveKey']
         ),
-        crypto.subtle.importKey('raw', bufferPublicKey, curveParams, true, []),
+        importPublicKey(bufferPublicKey, curve),
     ]);
 
     const derivedSecret = await crypto.subtle.deriveKey(

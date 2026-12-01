@@ -1,16 +1,56 @@
 import type { ECDH } from 'node:crypto';
-import type { Curve, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
+import type { Curve, InputText, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import type * as Ecc from './types.js';
 import { createECDH } from 'node:crypto';
 import { decode } from '#encode';
 import { decrypt, encrypt } from '#encrypt';
 import { padBytes } from '#internal/iso/lib/bytes-length.js';
+import { IsoCryptoInputError, platformError } from '#internal/iso/lib/errors.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { eccKey } from './key.js';
+import { invalidPrivateKeyMessage, publicKeyError } from './validation.js';
 
 const getECDH = (curve: Curve): ECDH =>
     createECDH(curve === 'p256' ? 'prime256v1' : `sec${curve}r1`);
+
+/**
+ * ECDH with a private key set.
+ *
+ * @param privateKey - key to set
+ * @param curve - curve the key is on
+ * @returns ECDH holding the key
+ * @throws {IsoCryptoInputError} for a key outside the curve's range, which `node:crypto` refuses
+ */
+const withPrivateKey = (privateKey: InputText, curve: Curve): ECDH => {
+    const ecdh = getECDH(curve);
+    // Decoded first, as its errors are no key's
+    const decoded = decode(privateKey);
+    try {
+        ecdh.setPrivateKey(decoded);
+    } catch (error) {
+        throw platformError(IsoCryptoInputError, invalidPrivateKeyMessage(curve), error);
+    }
+    return ecdh;
+};
+
+/**
+ * Shared secret of a private key and a public key.
+ *
+ * @param ecdh - ECDH with the private key set
+ * @param publicKey - the other party's public key
+ * @param curve - curve the keys are on
+ * @returns secret both parties compute
+ * @throws {IsoCryptoInputError} for a public key that isn't a point on the curve, which `node:crypto` refuses
+ */
+const computeSecret = (ecdh: ECDH, publicKey: InputText, curve: Curve): Uint8ArrayBuffer => {
+    const decoded = decode(publicKey);
+    try {
+        return ecdh.computeSecret(decoded);
+    } catch (error) {
+        throw publicKeyError(decoded, curve, error);
+    }
+};
 
 export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = async (
     curve = defaultCurve
@@ -23,20 +63,14 @@ export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = asyn
 export const generateEccPublicKey: (typeof Ecc)['generateEccPublicKey'] = (
     privateKey,
     curve = defaultCurve
-) => {
-    const ecdh = getECDH(curve);
-    ecdh.setPrivateKey(new Uint8Array(decode(privateKey)));
-    return ecdh.getPublicKey(null, 'compressed');
-};
+) => withPrivateKey(privateKey, curve).getPublicKey(null, 'compressed');
 
 export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (
     { data, publicKey, privateKey },
     { curve = defaultCurve, encryption = defaultEncryption, additionalData } = {}
 ) => {
-    const ecdh = getECDH(curve);
-    ecdh.setPrivateKey(decode(privateKey));
-
-    const sharedSecret = ecdh.computeSecret(decode(publicKey));
+    const ecdh = withPrivateKey(privateKey, curve);
+    const sharedSecret = computeSecret(ecdh, publicKey, curve);
     const encrypted = await encrypt(
         {
             data,
@@ -54,10 +88,8 @@ export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (
     { encrypted, iv, publicKey, privateKey },
     { curve = defaultCurve, encryption = defaultEncryption, additionalData } = {}
 ) => {
-    const ecdh = getECDH(curve);
-    ecdh.setPrivateKey(decode(privateKey));
-
-    const sharedSecret = ecdh.computeSecret(decode(publicKey));
+    const ecdh = withPrivateKey(privateKey, curve);
+    const sharedSecret = computeSecret(ecdh, publicKey, curve);
     return decrypt(
         {
             encrypted,

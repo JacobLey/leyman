@@ -44,7 +44,8 @@
     "!dist/tsconfig.tsbuildinfo"
   ],
   "exports": {
-    ".": "./dist/index.js"
+    ".": "./dist/index.js",
+    "./unsafe-legacy-errors": "./dist/unsafe-legacy-errors/index.js"
   },
   "imports": {
     "#ecc": {
@@ -90,6 +91,7 @@
     "@swc/core": "catalog:",
     "@types/mocha": "catalog:",
     "@types/node": "catalog:node-22",
+    "@types/sinon": "catalog:",
     "@typescript/native": "catalog:",
     "barrelify": "workspace:^",
     "c8": "catalog:",
@@ -98,6 +100,7 @@
     "fast-check": "catalog:",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
+    "sinon": "catalog:",
     "typescript": "catalog:"
   }
 }

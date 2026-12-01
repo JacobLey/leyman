@@ -109,7 +109,7 @@ suite('Encode', () => {
 
             for (const input of ['abcg', '0x12', 'ab cd', 'zz']) {
                 expect(() => Encode.decode({ text: input, encoding: 'hex' })).to.throw(
-                    TypeError,
+                    IsoCrypto.IsoCryptoInputError,
                     'Hex text contains characters other than 0-9 and a-f'
                 );
             }

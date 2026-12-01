@@ -1,8 +1,10 @@
-import type { Encryption } from '#internal/iso/lib/types.js';
+import type { Encryption, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import type * as Encrypt from './types.js';
 import { decode } from '#encode';
 import { hash } from '#hash';
 import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
+import { checkTagLength, decryptionError } from '#internal/iso/lib/decrypt-errors.js';
+import { IsoCryptoInputError, platformError } from '#internal/iso/lib/errors.js';
 import { fitKey } from '#internal/iso/lib/fit-key.js';
 import { encryptionMeta } from '#internal/iso/lib/size-meta.js';
 import { defaultEncryption, defaultHash } from '#internal/iso/lib/types.js';
@@ -22,6 +24,38 @@ const encryptionToAlgorithm = (encryption: Encryption): { name: string; length: 
     length: CTR_COUNTER_BITS,
 });
 
+/**
+ * Import an AES key.
+ *
+ * @param key - key of the algorithm's size
+ * @param encryption - encryption algorithm
+ * @param usage - what the key is for
+ * @returns key for Web Crypto
+ * @rejects {IsoCryptoInputError} for a key size the platform doesn't support, as Chromium-based browsers don't support
+ * 192-bit keys
+ */
+const importKey = async (
+    key: Uint8ArrayBuffer,
+    encryption: Encryption,
+    usage: KeyUsage
+): Promise<CryptoKey> => {
+    try {
+        return await crypto.subtle.importKey(
+            'raw',
+            key,
+            encryptionToAlgorithm(encryption).name,
+            false,
+            [usage]
+        );
+    } catch (error) {
+        throw platformError(
+            IsoCryptoInputError,
+            `AES-${encryption.size}-${encryption.mode} is not supported by this platform's Web Crypto`,
+            error
+        );
+    }
+};
+
 export const encrypt: (typeof Encrypt)['encrypt'] = async (
     { data, secret },
     { encryption = defaultEncryption, hash: hashAlgorithm = defaultHash, additionalData } = {}
@@ -35,12 +69,10 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (
         hash(secret, hashAlgorithm),
     ]);
 
-    const key = await crypto.subtle.importKey(
-        'raw',
+    const key = await importKey(
         fitKey(secretHash, encryption, hashAlgorithm),
-        algorithm.name,
-        false,
-        ['encrypt']
+        encryption,
+        'encrypt'
     );
 
     const encrypted = await crypto.subtle.encrypt(
@@ -68,26 +100,28 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (
 
     const hashedSecret = await hash(secret, hashAlgorithm);
 
-    const key = await crypto.subtle.importKey(
-        'raw',
+    const key = await importKey(
         fitKey(hashedSecret, encryption, hashAlgorithm),
-        algorithm.name,
-        false,
-        ['decrypt']
+        encryption,
+        'decrypt'
     );
-
     const decodedIv = decode(iv);
+    const content = decode(encrypted);
+    checkTagLength(encryption, content);
 
-    const decrypted = await crypto.subtle.decrypt(
-        {
-            ...algorithm,
-            counter: decodedIv,
-            iv: decodedIv,
-            ...(aad && { additionalData: aad }),
-        },
-        key,
-        decode(encrypted)
-    );
-
-    return new Uint8Array(decrypted);
+    try {
+        const decrypted = await crypto.subtle.decrypt(
+            {
+                ...algorithm,
+                counter: decodedIv,
+                iv: decodedIv,
+                ...(aad && { additionalData: aad }),
+            },
+            key,
+            content
+        );
+        return new Uint8Array(decrypted);
+    } catch (error) {
+        throw decryptionError(encryption, decodedIv, content, error);
+    }
 };

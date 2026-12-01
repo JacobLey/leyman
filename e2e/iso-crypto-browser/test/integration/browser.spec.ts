@@ -8,13 +8,19 @@ import { chromium, firefox, webkit } from 'playwright';
 import { build } from 'vite';
 import { expect } from '@leyman/expect';
 import * as NodeIsoCrypto from 'iso-crypto';
+import * as NodeLegacy from 'iso-crypto/unsafe-legacy-errors';
 import { before, suite } from 'mocha-chain';
+
+/**
+ * The iso-crypto API, and the same API throwing iso-crypto 3's errors.
+ */
+type IsoCrypto = typeof NodeIsoCrypto & { unsafeLegacyErrors: typeof NodeLegacy };
 
 declare global {
     /**
      * Browser build of iso-crypto, assigned by the bundle.
      */
-    var isoCrypto: typeof NodeIsoCrypto;
+    var isoCrypto: IsoCrypto;
     /**
      * Web Crypto methods called by the page, see {@link trackWebCrypto}.
      */
@@ -139,6 +145,274 @@ const aesSizes = (browserType: BrowserType): readonly (128 | 192 | 256)[] =>
     browserType === chromium ? [128, 256] : [128, 192, 256];
 const curves = ['p256', 'p384', 'p521'] as const;
 
+/**
+ * A failure, run in the browser and on Node.js. `run` is sent to the page as source, so it uses nothing but its
+ * argument.
+ */
+type Failure = {
+    name: string;
+    error: 'IsoCryptoDecryptionError' | 'IsoCryptoInputError';
+    run: (iso: typeof NodeIsoCrypto) => Promise<unknown>;
+} & (
+    | {
+          /**
+           * Found by iso-crypto itself, so there is no cause.
+           */
+          cause: null;
+          /**
+           * Name of the error iso-crypto 3 threw in the browser, which unsafe-legacy-errors throws.
+           */
+          legacy: string;
+      }
+    | {
+          /**
+           * Name of the browser's error, kept as the cause, which unsafe-legacy-errors throws.
+           */
+          cause: string;
+      }
+);
+
+const failures: readonly Failure[] = [
+    {
+        name: 'Invalid hex',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.hash({ text: 'zz', encoding: 'hex' }),
+    },
+    {
+        name: 'Invalid base64',
+        error: 'IsoCryptoInputError',
+        cause: 'InvalidCharacterError',
+        run: async iso => iso.hash({ text: 'a', encoding: 'base64' }),
+    },
+    {
+        name: 'Additional data outside GCM',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso =>
+            iso.encrypt(
+                { data: 'data', secret: 'secret' },
+                { encryption: { cipher: 'AES', size: 256, mode: 'CBC' }, additionalData: 'id' }
+            ),
+    },
+    {
+        name: 'A key size that is not a multiple of 8',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso => iso.deriveKey({ secret: 'secret', salt: 'salt' }, { size: 12 }),
+    },
+    {
+        name: 'An HKDF key longer than 255 blocks of its hash',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso =>
+            iso.deriveKey({ secret: 'secret', salt: 'salt' }, { algorithm: 'HKDF', size: 65_288 }),
+    },
+    {
+        name: 'More PBKDF2 iterations than node:crypto runs',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso =>
+            iso.deriveKey({ secret: 'secret', salt: 'salt' }, { iterations: 2_147_483_648 }),
+    },
+    {
+        name: 'A negative number of random bytes',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso => iso.randomBytes(-1),
+    },
+    {
+        name: 'A CBC IV of the wrong size',
+        error: 'IsoCryptoInputError',
+        cause: 'OperationError',
+        run: async iso =>
+            iso.decrypt(
+                { encrypted: new Uint8Array(16), iv: new Uint8Array(8), secret: 'secret' },
+                { encryption: { cipher: 'AES', size: 256, mode: 'CBC' } }
+            ),
+    },
+    {
+        name: 'A CTR IV of the wrong size',
+        error: 'IsoCryptoInputError',
+        cause: 'OperationError',
+        run: async iso =>
+            iso.decrypt(
+                { encrypted: new Uint8Array(16), iv: new Uint8Array(12), secret: 'secret' },
+                { encryption: { cipher: 'AES', size: 256, mode: 'CTR' } }
+            ),
+    },
+    {
+        name: 'An empty GCM IV',
+        error: 'IsoCryptoInputError',
+        cause: 'OperationError',
+        run: async iso =>
+            iso.decrypt({ encrypted: new Uint8Array(32), iv: new Uint8Array(0), secret: 'secret' }),
+    },
+    {
+        name: 'A raw GCM key of the wrong size',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso =>
+            iso.encrypt({ data: 'data', secret: new Uint8Array(16) }, { hash: 'raw' }),
+    },
+    {
+        name: 'An empty HMAC secret',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso => iso.hmac({ data: 'data', secret: '' }),
+    },
+    {
+        name: 'A private key of 0',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso => iso.generateEccPublicKey(new Uint8Array(32)),
+    },
+    {
+        name: 'A compressed public key off the curve',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'Error',
+        run: async iso =>
+            iso.eccEncrypt({
+                data: 'data',
+                privateKey: new Uint8Array([7]),
+                publicKey: { text: `02${'1'.padStart(64, '0')}`, encoding: 'hex' },
+            }),
+    },
+    {
+        name: 'An uncompressed public key off the curve',
+        error: 'IsoCryptoInputError',
+        // Checked by iso-crypto before Web Crypto sees the key
+        cause: null,
+        legacy: 'DataError',
+        run: async iso =>
+            iso.eccEncrypt({
+                data: 'data',
+                privateKey: new Uint8Array([7]),
+                publicKey: { text: `04${'1'.padStart(128, '0')}`, encoding: 'hex' },
+            }),
+    },
+    {
+        name: 'Tampered GCM content',
+        error: 'IsoCryptoDecryptionError',
+        cause: 'OperationError',
+        run: async iso => {
+            const { encrypted, iv } = await iso.encrypt({ data: 'data', secret: 'secret' });
+            encrypted[0] = encrypted[0] === 0 ? 1 : 0;
+            return iso.decrypt({ encrypted, iv, secret: 'secret' });
+        },
+    },
+    {
+        name: 'The wrong GCM secret',
+        error: 'IsoCryptoDecryptionError',
+        cause: 'OperationError',
+        run: async iso => {
+            const encrypted = await iso.encrypt({ data: 'data', secret: 'secret' });
+            return iso.decrypt({ ...encrypted, secret: 'wrong' });
+        },
+    },
+    {
+        name: 'The wrong ECDH key',
+        error: 'IsoCryptoDecryptionError',
+        cause: 'OperationError',
+        run: async iso => {
+            const privateKey = new Uint8Array([7]);
+            const encrypted = await iso.eccEncrypt({
+                privateKey,
+                data: 'data',
+                publicKey: iso.generateEccPublicKey(new Uint8Array([8])),
+            });
+            return iso.eccDecrypt({ ...encrypted, privateKey });
+        },
+    },
+    {
+        name: 'GCM content shorter than its tag',
+        error: 'IsoCryptoDecryptionError',
+        cause: null,
+        legacy: 'OperationError',
+        run: async iso =>
+            iso.decrypt({
+                encrypted: new Uint8Array(15),
+                iv: new Uint8Array(12),
+                secret: 'secret',
+            }),
+    },
+    {
+        name: 'CBC content with invalid padding',
+        error: 'IsoCryptoDecryptionError',
+        cause: 'OperationError',
+        run: async iso =>
+            iso.decrypt(
+                { encrypted: new Uint8Array(16), iv: new Uint8Array(16), secret: 'secret' },
+                { encryption: { cipher: 'AES', size: 256, mode: 'CBC' } }
+            ),
+    },
+    {
+        name: 'CBC content that is not whole blocks',
+        error: 'IsoCryptoDecryptionError',
+        cause: 'OperationError',
+        run: async iso =>
+            iso.decrypt(
+                { encrypted: new Uint8Array(17), iv: new Uint8Array(16), secret: 'secret' },
+                { encryption: { cipher: 'AES', size: 256, mode: 'CBC' } }
+            ),
+    },
+];
+
+/**
+ * What a failure throws, and what it throws with `iso-crypto/unsafe-legacy-errors`. Sent to the page as source, so it
+ * uses nothing but its arguments.
+ *
+ * @param iso - iso-crypto, of the browser or Node.js build
+ * @param run - runs the failing call against the API it is given
+ * @returns the error, its classes and cause, and the error iso-crypto 3 threw
+ */
+const describeFailure = async (iso: IsoCrypto, run: Failure['run']) => {
+    const caught = async (api: typeof NodeIsoCrypto): Promise<Error | null> => {
+        try {
+            await run(api);
+            return null;
+        } catch (error) {
+            return error as Error;
+        }
+    };
+    const [error, legacy] = await Promise.all([caught(iso), caught(iso.unsafeLegacyErrors)]);
+    const cause = error?.cause as Error | undefined;
+    return {
+        name: error?.name,
+        message: error?.message,
+        classes: [iso.IsoCryptoError, iso.IsoCryptoDecryptionError, iso.IsoCryptoInputError].map(
+            errorClass => error instanceof errorClass
+        ),
+        cause: cause && { name: cause.name, message: cause.message },
+        legacy: legacy && { name: legacy.name, message: legacy.message },
+    };
+};
+type FailureDescription = Awaited<ReturnType<typeof describeFailure>>;
+
+/**
+ * Describes a failure in the page, by sending both functions as source.
+ *
+ * @param page - page with the bundle loaded
+ * @param run - runs the failing call against the API it is given
+ * @returns what it throws in the browser
+ */
+const inPage = async (page: Page, run: Failure['run']): Promise<FailureDescription> =>
+    page.evaluate<FailureDescription>(
+        `(${describeFailure.toString()})(globalThis.isoCrypto, ${run.toString()})`
+    );
+
+const nodeIsoCrypto: IsoCrypto = { ...NodeIsoCrypto, unsafeLegacyErrors: NodeLegacy };
+
 suite('iso-crypto in the browser', () => {
     const withBundle = before(async function (this: Context) {
         this.timeout(30_000);
@@ -171,6 +445,45 @@ suite('iso-crypto in the browser', () => {
                 page: await openPage(browser, code),
             }));
             withPage.afterEach(async ({ page }) => page.close());
+
+            for (const failure of failures) {
+                const inBrowser = withPage.beforeEach(async ({ page }) => ({
+                    browserFailure: await inPage(page, failure.run),
+                    nodeFailure: await describeFailure(nodeIsoCrypto, failure.run),
+                }));
+
+                suite(failure.name, () => {
+                    inBrowser.test(
+                        `Throws ${failure.error}, as Node.js does`,
+                        ({ browserFailure, nodeFailure }) => {
+                            expect(browserFailure.name).to.equal(failure.error);
+                            expect(browserFailure.classes).to.deep.equal(nodeFailure.classes);
+                            expect([browserFailure.name, browserFailure.message]).to.deep.equal([
+                                nodeFailure.name,
+                                nodeFailure.message,
+                            ]);
+                        }
+                    );
+
+                    if (failure.cause === null) {
+                        inBrowser.test(
+                            "Has no cause, and iso-crypto 3's error with unsafe-legacy-errors",
+                            ({ browserFailure }) => {
+                                expect(browserFailure.cause).to.equal(undefined);
+                                expect(browserFailure.legacy?.name).to.equal(failure.legacy);
+                            }
+                        );
+                    } else {
+                        inBrowser.test(
+                            `Has the browser's ${failure.cause} as the cause, thrown by unsafe-legacy-errors`,
+                            ({ browserFailure }) => {
+                                expect(browserFailure.cause?.name).to.equal(failure.cause);
+                                expect(browserFailure.legacy).to.deep.equal(browserFailure.cause);
+                            }
+                        );
+                    }
+                });
+            }
 
             withPage.test('Random bytes come from Web Crypto', async ({ page }) => {
                 // Beyond the 65,536 byte limit of a single `getRandomValues` call
@@ -315,17 +628,18 @@ suite('iso-crypto in the browser', () => {
                 withPage.test(
                     'Rejects AES-192, which Chromium does not support',
                     async ({ page }) => {
-                        await expect(
-                            page.evaluate(async () =>
-                                globalThis.isoCrypto.encrypt(
-                                    {
-                                        data: 'This is my message',
-                                        secret: 'Super duper secret password',
-                                    },
-                                    { encryption: { cipher: 'AES', size: 192, mode: 'CBC' } }
-                                )
+                        const failure = await inPage(page, async iso =>
+                            iso.encrypt(
+                                { data: 'data', secret: 'secret' },
+                                { encryption: { cipher: 'AES', size: 192, mode: 'CBC' } }
                             )
-                        ).to.be.rejectedWith(/192-bit AES keys are not supported/v);
+                        );
+                        expect(failure).to.deep.include({
+                            name: 'IsoCryptoInputError',
+                            message: "AES-192-CBC is not supported by this platform's Web Crypto",
+                        });
+                        expect(failure.cause?.name).to.equal('OperationError');
+                        expect(failure.legacy).to.deep.equal(failure.cause);
                     }
                 );
             }

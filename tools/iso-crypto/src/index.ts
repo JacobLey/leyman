@@ -4,6 +4,7 @@ export * from './derive.js';
 export * from './ecc.js';
 export * from './encode.js';
 export * from './encrypt.js';
+export * from './errors.js';
 export * from './hash.js';
 export * from './hmac.js';
 export * from './random.js';

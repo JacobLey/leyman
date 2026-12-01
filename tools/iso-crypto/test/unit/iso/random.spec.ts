@@ -34,7 +34,7 @@ suite('Random', () => {
         const outOfRangeTest = async ({ random }: { random: typeof NodeRandom }) => {
             for (const size of [-1, Number.NaN, Number.POSITIVE_INFINITY, 2 ** 31]) {
                 await expect(random.randomBytes(size)).to.be.rejectedWith(
-                    RangeError,
+                    IsoCrypto.IsoCryptoInputError,
                     `Random byte count must be from 0 to 2147483647, got ${size}`
                 );
             }

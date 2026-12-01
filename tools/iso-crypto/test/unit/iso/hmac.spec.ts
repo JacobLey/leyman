@@ -188,12 +188,15 @@ suite('Hmac', () => {
 
             test('Empty secret', async () => {
                 await expect(source.hmac({ secret: '', data: 'data' })).to.be.rejectedWith(
-                    RangeError,
+                    IsoCrypto.IsoCryptoInputError,
                     'HMAC secret must not be empty'
                 );
                 await expect(
                     source.verifyHmac({ secret: new Uint8Array(0), data: 'data', signature: '' })
-                ).to.be.rejectedWith(RangeError, 'HMAC secret must not be empty');
+                ).to.be.rejectedWith(
+                    IsoCrypto.IsoCryptoInputError,
+                    'HMAC secret must not be empty'
+                );
             });
 
             test('Empty data', async () => {

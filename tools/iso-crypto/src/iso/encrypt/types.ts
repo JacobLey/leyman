@@ -1,6 +1,10 @@
 import type { Encryption, Hash, InputText, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 
 /**
+ * @import { IsoCryptoDecryptionError, IsoCryptoInputError } from '#internal/iso/lib/errors.js'
+ */
+
+/**
  * Encrypt the incoming content using the specified encryption and hashing algorithms.
  *
  * @param params - required parameters
@@ -62,7 +66,10 @@ export declare const encrypt: (
  * @param [options.hash] - hash algorithm to use to fit secret to the required key size.
  * Defaults to SHA256. Set to `'raw'` to avoid hashing.
  * @returns decrypted content
- * @throws {Error} for `GCM`, when the encrypted content, IV or secret do not match what was encrypted
+ * @rejects {IsoCryptoDecryptionError} when the content fails to decrypt: for `GCM`, the encrypted content, IV, secret
+ * or additional data differ from what was encrypted, and for `CBC`, the content isn't whole blocks or its padding is
+ * invalid
+ * @rejects {IsoCryptoInputError} for an IV of the wrong size
  */
 export declare const decrypt: (
     params: {

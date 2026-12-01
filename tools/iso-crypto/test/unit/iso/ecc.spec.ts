@@ -38,11 +38,13 @@ suite('Ecc', () => {
 
         for (const publicKey of [offCurve, outOfRange]) {
             expect(() => IsoCrypto.decompressEccPublicKey(publicKey)).to.throw(
+                IsoCrypto.IsoCryptoInputError,
                 'Public key is not a point on the curve'
             );
         }
         for (const publicKey of [wrongPrefix, wrongLength]) {
             expect(() => IsoCrypto.decompressEccPublicKey(publicKey)).to.throw(
+                IsoCrypto.IsoCryptoInputError,
                 'Public key is not a compressed or uncompressed key for the curve'
             );
         }
@@ -57,7 +59,10 @@ suite('Ecc', () => {
 
         await expect(
             BrowserEcc.eccEncrypt({ privateKey, data: 'data', publicKey: offCurve })
-        ).to.be.rejectedWith(DOMException, 'Public key is not a point on the curve');
+        ).to.be.rejectedWith(
+            IsoCrypto.IsoCryptoInputError,
+            'Public key is not a point on the curve'
+        );
         await expect(
             BrowserEcc.eccDecrypt({
                 encrypted: new Uint8Array(32),
@@ -65,11 +70,17 @@ suite('Ecc', () => {
                 publicKey: offCurve,
                 privateKey,
             })
-        ).to.be.rejectedWith(DOMException, 'Public key is not a point on the curve');
-        // A key of the uncompressed length with another prefix is left to Web Crypto
+        ).to.be.rejectedWith(
+            IsoCrypto.IsoCryptoInputError,
+            'Public key is not a point on the curve'
+        );
+        // A key of the uncompressed length with another prefix is left to Web Crypto, and isn't a key at all
         await expect(
             BrowserEcc.eccEncrypt({ privateKey, data: 'data', publicKey: offCurve.with(0, 5) })
-        ).to.be.rejectedWith(DOMException);
+        ).to.be.rejectedWith(
+            IsoCrypto.IsoCryptoInputError,
+            'Public key is not a compressed or uncompressed key for the curve'
+        );
         expect(
             await BrowserEcc.eccEncrypt({ privateKey, publicKey, data: 'data' })
         ).to.have.property('encrypted');

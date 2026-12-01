@@ -1,6 +1,10 @@
 import type { HashAlgorithm, InputText, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 
 /**
+ * @import { IsoCryptoInputError } from '#internal/iso/lib/errors.js'
+ */
+
+/**
  * Sign data with an HMAC, a keyed hash that only holders of the secret can produce or check.
  *
  * @param params - required parameters
@@ -9,7 +13,7 @@ import type { HashAlgorithm, InputText, Uint8ArrayBuffer } from '#internal/iso/l
  * @param [options] - optional
  * @param [options.hash] - hash algorithm the HMAC is built on, defaults to SHA256
  * @returns signature, as long as the hash's output
- * @throws {RangeError} when the secret is empty
+ * @rejects {IsoCryptoInputError} when the secret is empty
  */
 export declare const hmac: (
     params: {
@@ -43,7 +47,7 @@ export declare const hmac: (
  * @param [options] - optional
  * @param [options.hash] - hash algorithm the HMAC is built on, defaults to SHA256
  * @returns whether the signature matches
- * @throws {RangeError} when the secret is empty
+ * @rejects {IsoCryptoInputError} when the secret is empty
  */
 // eslint-disable-next-line unicorn/consistent-boolean-name -- Resolves a boolean, but named for the action, like WebCrypto's `verify`
 export declare const verifyHmac: (

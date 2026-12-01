@@ -23,7 +23,7 @@ import { pbkdf2 as noblePbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256, sha384, sha512 } from '@noble/hashes/sha2.js';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
-import { decode, encode } from 'iso-crypto';
+import { decode, encode, IsoCryptoInputError } from 'iso-crypto';
 import { suite, test } from 'mocha-chain';
 import * as BrowserDerive from '#internal/iso/derive/browser.js';
 import * as NodeDerive from '#internal/iso/derive/node.js';
@@ -360,7 +360,7 @@ suite('Oracle', () => {
                                 { algorithm, size, iterations: 1 }
                             )
                         ).to.be.rejectedWith(
-                            RangeError,
+                            IsoCryptoInputError,
                             `Key size must be a positive multiple of 8 bits, got ${size}`
                         );
                     }
@@ -372,7 +372,7 @@ suite('Oracle', () => {
                     await expect(
                         build.derive.deriveKey({ secret: 'secret', salt: 'salt' }, { iterations })
                     ).to.be.rejectedWith(
-                        RangeError,
+                        IsoCryptoInputError,
                         `PBKDF2 iterations must be a positive integer, got ${iterations}`
                     );
                 }
@@ -395,7 +395,7 @@ suite('Oracle', () => {
                                 // GCM refuses to pad a short hash
                                 await expect(
                                     build.encrypt.encrypt({ data, secret }, settings)
-                                ).to.be.rejectedWith(RangeError);
+                                ).to.be.rejectedWith(IsoCryptoInputError);
                                 return;
                             }
 
@@ -457,20 +457,23 @@ suite('Oracle', () => {
                     for (const key of [0n, order, order + 1n, 2n ** BigInt(length * 8) - 1n]) {
                         expect(() =>
                             build.ecc.generateEccPublicKey(keyBytes(key, curve), curve)
-                        ).to.throw(RangeError, 'Private key is not valid for specified curve.');
+                        ).to.throw(
+                            IsoCryptoInputError,
+                            `Private key is not valid for the ${curve} curve`
+                        );
                         await expect(
                             build.ecc.eccEncrypt(
                                 { data: 'data', privateKey: keyBytes(key, curve), publicKey: peer },
                                 { curve }
                             )
                         ).to.be.rejectedWith(
-                            RangeError,
-                            'Private key is not valid for specified curve.'
+                            IsoCryptoInputError,
+                            `Private key is not valid for the ${curve} curve`
                         );
                     }
                     expect(() => build.ecc.generateEccPublicKey(new Uint8Array(0), curve)).to.throw(
-                        RangeError,
-                        'Private key is not valid for specified curve.'
+                        IsoCryptoInputError,
+                        `Private key is not valid for the ${curve} curve`
                     );
                 }
             });
