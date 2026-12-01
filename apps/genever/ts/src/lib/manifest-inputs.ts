@@ -22,6 +22,7 @@ export interface GeneratorIdentity {
 export const generatorIdentity = async (options: {
     readonly name?: string | undefined;
     readonly openApi30?: boolean | undefined;
+    readonly openObjects?: boolean | undefined;
     readonly parameterDefaults?: boolean | undefined;
     readonly signed?: boolean | undefined;
     readonly strict?: boolean | undefined;
@@ -35,6 +36,7 @@ export const generatorIdentity = async (options: {
     const resolved = {
         name: options.name ?? 'Schema',
         openApi30: options.openApi30 ?? false,
+        openObjects: options.openObjects ?? false,
         parameterDefaults: options.parameterDefaults ?? false,
         signed: options.signed ?? false,
         strict: options.strict ?? true,

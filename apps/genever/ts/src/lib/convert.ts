@@ -94,6 +94,11 @@ export interface ConvertOptions {
      */
     readonly files: ReadonlyMap<string, OpenApiFile>;
     /**
+     * Give an object schema that allows other keys, by leaving out `additionalProperties`, an index signature for
+     * them, `[key: string]: unknown`.
+     */
+    readonly openObjects: boolean;
+    /**
      * Also generate `OperationRequest`, with parameters' defaults filled in, for an OpenAPI document.
      */
     readonly parameterDefaults: boolean;
@@ -1360,11 +1365,14 @@ export class Converter {
             schema.additionalProperties === undefined &&
             schema.unevaluatedProperties === false &&
             this.#closesUnevaluated(schema, pointer);
-        // Absent, it allows any other key, as JSON Schema's default does: so a type that declares keys has an index
-        // signature for the rest, and a valid value always type-checks, where a type of only optional properties would
-        // reject a value holding none of them (TypeScript's weak type check). One that declares none is
-        // `Record<string, unknown>` below
-        const absentAdditional = properties.length > 0 || index.length > 0 ? true : undefined;
+        // Absent, it allows any other key, as JSON Schema's default does. With `openObjects`, a type that declares keys
+        // has an index signature for the rest, so a valid value always type-checks, where a type of only optional
+        // properties would reject a value holding none of them (TypeScript's weak type check). Otherwise it has none,
+        // as Juniper infers. One that declares none is `Record<string, unknown>` below
+        const absentAdditional =
+            this.#options.openObjects && (properties.length > 0 || index.length > 0)
+                ? true
+                : undefined;
         const additionalProperties =
             schema.additionalProperties ?? (isClosedUnevaluated ? false : absentAdditional);
         const nameKeys = this.#propertyNameKeys(schema, pointer);
@@ -1408,8 +1416,15 @@ export class Converter {
 
         const dependents = this.#dependents(schema, pointer, scope);
         if (properties.length > 0 || index.length > 0) {
+            // Its index signatures name every key it allows beyond its properties only when `additionalProperties`
+            // is given (or `openObjects` gave it one). Without, it allows keys it has no signature for
             return intersection([
-                { kind: 'object', closed: true, properties, index },
+                {
+                    kind: 'object',
+                    ...(additionalProperties !== undefined && { closed: true }),
+                    properties,
+                    index,
+                },
                 ...dependents,
             ]);
         }

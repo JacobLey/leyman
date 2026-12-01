@@ -47,12 +47,10 @@ export type User = {
      */
     id: `usr_${string}`;
     home?: Address;
-    [key: string]: unknown;
 };
 
 export type Address = {
     city: string;
-    [key: string]: unknown;
 };
 ```
 

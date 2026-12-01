@@ -42,12 +42,10 @@ Loaded files are embedded with an absolute `$id`, following the bundling process
 export type User = {
     home: Address;
     work?: Address;
-    [key: string]: unknown;
 };
 
 export type Address = {
     city?: string;
-    [key: string]: unknown;
 };
 ```
 

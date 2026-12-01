@@ -13,6 +13,7 @@ suite('options', () => {
             parseOptions({
                 name: 'Root',
                 openApi30: true,
+                openObjects: true,
                 parameterDefaults: true,
                 strict: false,
                 typedMinItems: 0,
@@ -21,6 +22,7 @@ suite('options', () => {
             options: {
                 name: 'Root',
                 openApi30: true,
+                openObjects: true,
                 parameterDefaults: true,
                 strict: false,
                 typedMinItems: 0,

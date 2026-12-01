@@ -74,13 +74,14 @@ Options go in the `contentMappers` entry's `options`, and apply to every mapped 
 { "package": "genever-content-mapper", "extensions": [".schema.yaml"], "options": { "name": "Root", "strict": false } }
 ```
 
-| Option              | Type      | Default    | Description                                                                                                                            |
-| ------------------- | --------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`              | `string`  | `'Schema'` | Name of a JSON Schema's root type. Not used for an OpenAPI document.                                                                   |
-| `strict`            | `boolean` | `true`     | Fail on likely mistakes, such as unknown keywords.                                                                                     |
-| `openApi30`         | `boolean` | `false`    | Read a JSON Schema as an OpenAPI 3.0 schema, which allows `nullable` and `example`. An OpenAPI document's own version is used instead. |
-| `parameterDefaults` | `boolean` | `false`    | With an OpenAPI document, also generate `OperationRequest<Id>`, with parameters' defaults filled in.                                   |
-| `typedMinItems`     | `number`  | `3`        | Largest `minItems` typed as required items, e.g. `[T, ...T[]]`. `0` turns it off.                                                      |
+| Option              | Type      | Default    | Description                                                                                                                               |
+| ------------------- | --------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `name`              | `string`  | `'Schema'` | Name of a JSON Schema's root type. Not used for an OpenAPI document.                                                                      |
+| `strict`            | `boolean` | `true`     | Fail on likely mistakes, such as unknown keywords.                                                                                        |
+| `openApi30`         | `boolean` | `false`    | Read a JSON Schema as an OpenAPI 3.0 schema, which allows `nullable` and `example`. An OpenAPI document's own version is used instead.    |
+| `openObjects`       | `boolean` | `false`    | Give an object schema without `additionalProperties` an index signature, `[key: string]: unknown`, so every value it accepts type-checks. |
+| `parameterDefaults` | `boolean` | `false`    | With an OpenAPI document, also generate `OperationRequest<Id>`, with parameters' defaults filled in.                                      |
+| `typedMinItems`     | `number`  | `3`        | Largest `minItems` typed as required items, e.g. `[T, ...T[]]`. `0` turns it off.                                                         |
 
 An unknown or invalid option is an error at that option in `tsconfig.json` (`genever1`).
 

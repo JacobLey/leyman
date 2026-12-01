@@ -6,7 +6,7 @@ import type { GeneverOptions } from 'genever';
  */
 export type MapperOptions = Pick<
     GeneverOptions,
-    'name' | 'openApi30' | 'parameterDefaults' | 'strict' | 'typedMinItems'
+    'name' | 'openApi30' | 'openObjects' | 'parameterDefaults' | 'strict' | 'typedMinItems'
 >;
 
 /**
@@ -26,7 +26,7 @@ export interface OptionDiagnostic {
  */
 export const invalidOptionCode = 1;
 
-const booleanOptions = ['openApi30', 'parameterDefaults', 'strict'] as const;
+const booleanOptions = ['openApi30', 'openObjects', 'parameterDefaults', 'strict'] as const;
 
 /**
  * Read the options of a `contentMappers` entry.

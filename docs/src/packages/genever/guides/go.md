@@ -23,7 +23,7 @@ package api
 
 `go install …@latest` doesn't work: the module's `go.mod` points its dependencies at their copies in genever's repository, which `go install` refuses and `go get -tool` ignores.
 
-The command takes genever's flags, apart from the TypeScript-only `--typed-min-items`, plus `--package` for the Go package. As a library:
+The command takes genever's flags, apart from the TypeScript-only `--typed-min-items` and `--open-objects`, plus `--package` for the Go package. As a library:
 
 ```go
 import genever "github.com/JacobLey/leyman/apps/genever/go"

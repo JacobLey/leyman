@@ -16,19 +16,6 @@ import {
 } from '#test/lib/expect-generated.js';
 import { typeCheck } from '#test/lib/type-check.js';
 
-const closedImport = "import type { Closed } from './normalize.js';";
-
-/**
- * Lines asserting genever's type `actual` is equivalent to Juniper's `expected`, but for the index signature genever
- * gives an object schema without `additionalProperties`, which Juniper's type leaves out.
- *
- * @param actual - TypeScript source of genever's type
- * @param expected - TypeScript source of Juniper's type
- * @returns TypeScript source lines
- */
-const juniperAssertion = (actual: string, expected: string): string =>
-    equivalentAssertion(`Closed<${actual}>`, `Closed<${expected}>`);
-
 /**
  * Serialize a Juniper schema, genever it, and check the generated type is equivalent to Juniper's.
  *
@@ -47,11 +34,10 @@ const expectRoundTrip = (
     const source = genever(json, options);
     const assertion = [
         ...assertionImports,
-        closedImport,
         "import type { SchemaType } from 'juniper';",
         "import type { juniperSchemas as fixtures } from '@leyman/genever-test-vectors';",
         "import type { Schema } from './generated.js';",
-        juniperAssertion('Schema', `SchemaType<typeof fixtures.${name}>`),
+        equivalentAssertion('Schema', `SchemaType<typeof fixtures.${name}>`),
     ].join('\n');
 
     expect(
@@ -124,13 +110,12 @@ suite('round trip', () => {
                 const source = genever(JSON.parse(JSON.stringify(document)));
                 const assertion = [
                     ...assertionImports,
-                    closedImport,
                     "import type { SchemaType } from 'juniper';",
                     "import type { openApiSchemas as fixtures } from '@leyman/genever-test-vectors';",
                     "import type { Address, TreeNode, User } from './generated.js';",
-                    juniperAssertion('Address', 'SchemaType<typeof fixtures.address>'),
-                    juniperAssertion('User', 'SchemaType<typeof fixtures.user>'),
-                    juniperAssertion('TreeNode', 'SchemaType<typeof fixtures.tree>'),
+                    equivalentAssertion('Address', 'SchemaType<typeof fixtures.address>'),
+                    equivalentAssertion('User', 'SchemaType<typeof fixtures.user>'),
+                    equivalentAssertion('TreeNode', 'SchemaType<typeof fixtures.tree>'),
                 ].join('\n');
 
                 expect(
@@ -167,13 +152,7 @@ suite('round trip', () => {
             );
 
             expectGenerated(schema.toJSON(), {
-                Schema: '{ kind: "number"; value: number; [key: string]: unknown } | { kind?: string; value?: never; [key: string]: unknown }',
-            });
-        });
-
-        test('an object that allows other keys has an index signature', () => {
-            expectGenerated(objectSchema({ properties: { a: stringSchema() } }).toJSON(), {
-                Schema: '{ a?: string; [key: string]: unknown }',
+                Schema: '{ kind: "number"; value: number } | { kind?: string; value?: never }',
             });
         });
 

@@ -6,7 +6,7 @@
 
 The same is true of every schema library (zod, TypeBox, valibot): types live in the TypeScript that built the schema, not in the JSON it emits. Juniper's escape hatch, `customSchema<T>()`, takes a type you write by hand, which is the type you were trying not to maintain.
 
-genever reads the schema file and writes its types. For a schema built with Juniper, they are the types Juniper inferred, but for an index signature where the schema allows other keys, so you get them back after the schema has been serialized and read somewhere else.
+genever reads the schema file and writes its types. For a schema built with Juniper, they are the types Juniper inferred, so you get them back after the schema has been serialized and read somewhere else.
 
 ## Generating or inferring types
 

@@ -7,7 +7,7 @@ import { genever } from 'genever';
 import { customSchema } from 'juniper';
 import { makeArbitrary } from 'juniper-arbitrary';
 import { typeCheck } from '#internal/type-check.js';
-import { goDecode } from '#test/lib/differential.js';
+import { goDecode, tsOptions } from '#test/lib/differential.js';
 import { rootSchemaArbitrary, smallJson } from '#test/lib/schema-arbitrary.js';
 
 const addFormats = ajvFormats as unknown as (ajv: Ajv2020) => Ajv2020;
@@ -173,7 +173,7 @@ export const valueCase = (schema: Json, seed: number, count: number): ValueCase 
         return null;
     }
     try {
-        genever(schema, { strict: false });
+        genever(schema, tsOptions);
     } catch {
         return null;
     }
@@ -241,7 +241,7 @@ export const tsAccepts = (
 ): { readonly source: readonly string[]; readonly accepted: readonly boolean[] }[] => {
     const files: Record<string, string> = {};
     for (const [index, { schema, values }] of cases.entries()) {
-        files[`g${index}.ts`] = genever(schema, { strict: false });
+        files[`g${index}.ts`] = genever(schema, tsOptions);
         // Zero-based lines 1 + 2i and 2 + 2i assign value i
         files[`v${index}.ts`] = [
             `import type { Schema } from './g${index}.js';`,

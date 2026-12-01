@@ -35,6 +35,16 @@ export interface GeneverOptions {
      */
     openApi30?: boolean;
     /**
+     * Give an object schema that allows other keys, by leaving out `additionalProperties`, an index signature for
+     * them, `[key: string]: unknown`, so every value the schema accepts type-checks: TypeScript rejects an object
+     * sharing no property with a type of only optional properties, so `{ b: 1 }`, from a variable, isn't a
+     * `{ a?: string }`. Reading an undeclared key is then `unknown` rather than an error, and `keyof` is `string`.
+     * Off, the type is the one Juniper infers.
+     *
+     * @default false
+     */
+    openObjects?: boolean;
+    /**
      * With an OpenAPI document, also generate `OperationRequest<Id>`: what a server's handler gets once a
      * validator that fills in defaults (such as Ajv's `useDefaults`) has run, so parameters whose schema has a
      * `default` are always there. Only parameters: request bodies are as sent.
@@ -126,6 +136,7 @@ export const generate = (
         files,
         baseUri: options.baseUri ?? defaultBaseUri,
         dialect: documentDialect ?? (options.openApi30 === true ? 'openapi-3.0' : 'draft-2020-12'),
+        openObjects: options.openObjects ?? false,
         parameterDefaults: options.parameterDefaults ?? false,
         strict: options.strict ?? true,
         typedMinItems: readTypedMinItems(options.typedMinItems),
@@ -168,6 +179,7 @@ export const generate = (
  * @param [options.baseUri] - URI the schema was read from, which relative references resolve against
  * @param [options.name] - name of the root schema's type, defaults to `Schema`
  * @param [options.openApi30] - read the schema as an OpenAPI 3.0 schema
+ * @param [options.openObjects] - give an object schema that allows other keys an index signature for them
  * @param [options.parameterDefaults] - also generate `OperationRequest`, with parameters' defaults filled in
  * @param [options.strict] - fail on likely mistakes in the schema, defaults to `true`
  * @param [options.typedMinItems] - largest `minItems` typed as required items, defaults to `3`

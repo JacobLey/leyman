@@ -33,6 +33,13 @@ const errorKinds = [
 ] as const;
 
 /**
+ * Options the TypeScript genever runs with beside genever-go. With `openObjects`, its type of a schema accepts every
+ * value the schema does, from a literal or a variable, which is what the value checks assert: without, a type of only
+ * optional properties rejects a variable holding none of them (TypeScript's weak type check).
+ */
+export const tsOptions = { openObjects: true, strict: false } as const;
+
+/**
  * Runs the TypeScript genever on a case.
  *
  * @param item - schema and options
@@ -40,7 +47,7 @@ const errorKinds = [
  */
 export const tsGenerate = ({ schema, openApi30, strict }: GenerateCase): GenerateResult => {
     try {
-        genever(schema, { openApi30, strict });
+        genever(schema, { ...tsOptions, openApi30, strict });
         return { kind: 'ok' };
     } catch (error) {
         for (const [kind, errorClass] of errorKinds) {

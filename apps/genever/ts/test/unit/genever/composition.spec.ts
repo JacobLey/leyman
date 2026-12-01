@@ -12,7 +12,7 @@ suite('composition', () => {
                         { type: 'object', properties: { b: { type: 'number' } } },
                     ],
                 },
-                { Schema: '{ a: string; b?: number; [key: string]: unknown }' }
+                { Schema: '{ a: string; b?: number }' }
             );
         });
 
@@ -28,7 +28,7 @@ suite('composition', () => {
                         },
                     ],
                 },
-                { Schema: '{ a: string; [key: string]: unknown }' }
+                { Schema: '{ a: string }' }
             );
         });
 
@@ -37,7 +37,11 @@ suite('composition', () => {
                 expectGenerated(
                     {
                         allOf: [
-                            { type: 'object', properties: { a: { type: 'string' } } },
+                            {
+                                type: 'object',
+                                additionalProperties: true,
+                                properties: { a: { type: 'string' } },
+                            },
                             {
                                 type: 'object',
                                 additionalProperties: false,
@@ -74,7 +78,10 @@ suite('composition', () => {
                         type: 'object',
                         additionalProperties: false,
                         properties: { a: { type: 'string' }, b: { type: 'number' } },
-                        anyOf: [{ required: ['a'] }, { required: ['b'] }],
+                        anyOf: [
+                            { required: ['a'], additionalProperties: true },
+                            { required: ['b'] },
+                        ],
                     },
                     {
                         Schema: '{ a?: string; b?: number } & ({ a: string } | { b: number })',
@@ -119,7 +126,13 @@ suite('composition', () => {
             test('but not by a reference, whose type keeps its index signature', () => {
                 expectGenerated(
                     {
-                        $defs: { A: { type: 'object', properties: { a: { type: 'string' } } } },
+                        $defs: {
+                            A: {
+                                type: 'object',
+                                additionalProperties: true,
+                                properties: { a: { type: 'string' } },
+                            },
+                        },
                         allOf: [
                             { $ref: '#/$defs/A' },
                             {
@@ -235,9 +248,7 @@ suite('composition', () => {
                         },
                     ],
                 },
-                {
-                    Schema: '{ kind: "a"; [key: string]: unknown } | { kind: "b"; [key: string]: unknown }',
-                }
+                { Schema: '{ kind: "a" } | { kind: "b" }' }
             );
         });
 
@@ -258,9 +269,7 @@ suite('composition', () => {
                     ],
                     discriminator: { propertyName: 'kind' },
                 },
-                {
-                    Schema: '{ kind: "a"; [key: string]: unknown } | { kind: "b"; [key: string]: unknown }',
-                }
+                { Schema: '{ kind: "a" } | { kind: "b" }' }
             );
         });
 
@@ -273,9 +282,7 @@ suite('composition', () => {
                         { properties: { kind: { const: 'b' } }, required: ['kind'] },
                     ],
                 },
-                {
-                    Schema: '{ kind: "a"; [key: string]: unknown } | { kind: "b"; [key: string]: unknown }',
-                }
+                { Schema: '{ kind: "a" } | { kind: "b" }' }
             );
         });
 
@@ -316,7 +323,7 @@ suite('composition', () => {
                     else: { properties: { a: false } },
                 },
                 {
-                    Schema: '{ kind: "a"; a: number; [key: string]: unknown } | { kind?: string; a?: never; [key: string]: unknown }',
+                    Schema: '{ kind: "a"; a: number } | { kind?: string; a?: never }',
                 }
             );
         });

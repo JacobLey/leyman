@@ -21,18 +21,16 @@ const user = objectSchema({
 // export type User = {
 //     id: `usr_${string}`;
 //     tags?: [string, ...string[]];
-//     [key: string]: unknown;
 // };
 ```
 
-genever's tests build schemas covering every Juniper schema type and keyword, serialize them to JSON text, genever them, and check the generated type is equivalent to Juniper's `SchemaType`, but for the index signatures below, in both JSON Schema 2020-12 and OpenAPI 3.0. Juniper's own escape hatch, `customSchema<T>()`, takes a hand-written type, which is the type genever saves you from maintaining.
+genever's tests build schemas covering every Juniper schema type and keyword, serialize them to JSON text, genever them, and check the generated type is equivalent to Juniper's `SchemaType`, in both JSON Schema 2020-12 and OpenAPI 3.0. Juniper's own escape hatch, `customSchema<T>()`, takes a hand-written type, which is the type genever saves you from maintaining.
 
 ## Differences
 
 genever reads only the JSON. Where the JSON says more than Juniper's type does, or less, genever follows the JSON:
 
 - An object schema with no properties is `Record<string, unknown>`, not Juniper's empty object type.
-- An object schema without `additionalProperties` allows other keys, so its type has an index signature, `[key: string]: unknown`, where Juniper only adds one for `additionalProperties: true`. Set `additionalProperties: false` for the type of only the declared properties.
 - Prefix items beyond `minItems` are optional, as a validator accepts a shorter array. Juniper's `tupleSchema()` always sets `minItems`, so its tuples are identical.
 - In `if`/`then`/`else`, a property set to `false` in `else` is `?: never`.
 - A type that only exists in TypeScript, from `.cast<T>()` or `customSchema<T>()`, is read from the JSON the schema emits instead.

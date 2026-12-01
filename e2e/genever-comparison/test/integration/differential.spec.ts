@@ -12,6 +12,7 @@ import {
     goDecode,
     GoGenerator,
     tsGenerate,
+    tsOptions,
 } from '#test/lib/differential.js';
 import { classifyKnown, classifyKnownValue } from '#test/lib/known.js';
 import { generateCaseArbitrary } from '#test/lib/schema-arbitrary.js';
@@ -318,7 +319,7 @@ suite('differential', () => {
             const diagnostics = typeCheck(
                 Object.fromEntries(
                     valueCases.flatMap(({ schema, values }, index) => [
-                        [`g${index}.ts`, genever(schema, { strict: false })],
+                        [`g${index}.ts`, genever(schema, tsOptions)],
                         [
                             `v${index}.ts`,
                             [

@@ -1,5 +1,9 @@
+/* eslint-disable no-template-curly-in-string -- expected types are TypeScript source, with template literal types */
+import { expect } from '@leyman/expect';
+import { genever } from 'genever';
 import { suite, test } from 'mocha-chain';
 import { expectGenerated } from '#test/lib/expect-generated.js';
+import { typeCheck } from '#test/lib/type-check.js';
 
 suite('options', () => {
     suite('openApi30', () => {
@@ -36,13 +40,165 @@ suite('options', () => {
         });
     });
 
+    suite('openObjects', () => {
+        const openObjects = { openObjects: true };
+
+        test('an object that allows other keys has an index signature', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    properties: { a: { type: 'string' }, b: { type: 'number' } },
+                    required: ['a'],
+                },
+                { Schema: '{ a: string; b?: number; [key: string]: unknown }' },
+                openObjects
+            );
+        });
+
+        test('an object of only other keys is assignable', () => {
+            // Without an index signature, TypeScript's weak type check rejects an object that shares no property with
+            // a type of only optional properties
+            const generated = genever(
+                { type: 'object', properties: { a: { type: 'string' } } },
+                openObjects
+            );
+            expect(
+                typeCheck({
+                    'generated.ts': generated,
+                    'value.ts': [
+                        "import type { Schema } from './generated.js';",
+                        'const value = { b: 1 };',
+                        'export const schema: Schema = value;',
+                    ].join('\n'),
+                })
+            ).to.deep.equal([]);
+        });
+
+        test('additionalProperties false has no index signature', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    properties: { a: { type: 'string' } },
+                    additionalProperties: false,
+                },
+                { Schema: '{ a?: string }' },
+                openObjects
+            );
+        });
+
+        test('no properties is any object', () => {
+            expectGenerated({ type: 'object' }, { Schema: 'Record<string, unknown>' }, openObjects);
+        });
+
+        test('a prefix pattern keeps its index signature', () => {
+            expectGenerated(
+                { type: 'object', patternProperties: { '^x-': { type: 'string' } } },
+                { Schema: 'Record<string, unknown> & Record<`x-${string}`, string>' },
+                openObjects
+            );
+        });
+
+        test('any pattern gives way to the index signature of other keys', () => {
+            expectGenerated(
+                { type: 'object', patternProperties: { '^[a-z]+$': { type: 'string' } } },
+                { Schema: 'Record<string, unknown>' },
+                openObjects
+            );
+        });
+
+        test('propertyNames names the other keys', () => {
+            expectGenerated(
+                { type: 'object', properties: { a: true }, propertyNames: { pattern: '^a' } },
+                { Schema: '{ a?: unknown; [key: `a${string}`]: unknown }' },
+                openObjects
+            );
+        });
+
+        test('dependentSchemas', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    properties: { a: { type: 'string' }, b: { type: 'number' } },
+                    dependentSchemas: { a: { required: ['b'] } },
+                },
+                {
+                    Schema: '{ a?: string; b?: number; [key: string]: unknown } & ({ a?: never } | { b: number; [key: string]: unknown })',
+                },
+                openObjects
+            );
+        });
+
+        test('a closed member closes the intersection', () => {
+            expectGenerated(
+                {
+                    allOf: [
+                        { type: 'object', properties: { a: { type: 'string' } } },
+                        {
+                            type: 'object',
+                            additionalProperties: false,
+                            properties: { a: { type: 'string' }, b: { type: 'number' } },
+                        },
+                    ],
+                },
+                { Schema: '{ a?: string; b?: number }' },
+                openObjects
+            );
+        });
+
+        test('a reference keeps its index signature beside a closed member', () => {
+            expectGenerated(
+                {
+                    $defs: { A: { type: 'object', properties: { a: { type: 'string' } } } },
+                    allOf: [
+                        { $ref: '#/$defs/A' },
+                        {
+                            type: 'object',
+                            additionalProperties: false,
+                            properties: { a: { type: 'string' } },
+                        },
+                    ],
+                },
+                { Schema: 'A & { a?: string }', A: '{ a?: string; [key: string]: unknown }' },
+                openObjects
+            );
+        });
+
+        test('unevaluatedProperties false has no index signature', () => {
+            expectGenerated(
+                {
+                    $defs: { C: { type: 'object', properties: { c: { type: 'boolean' } } } },
+                    type: 'object',
+                    allOf: [{ properties: { a: { type: 'string' } } }, { $ref: '#/$defs/C' }],
+                    properties: { b: { type: 'number' } },
+                    unevaluatedProperties: false,
+                },
+                {
+                    // `C` keeps its index signature, as it is its own type
+                    Schema: '{ a?: string; b?: number } & C',
+                    C: '{ c?: boolean; [key: string]: unknown }',
+                },
+                openObjects
+            );
+        });
+
+        test('unevaluatedProperties false without properties of its own keeps those of allOf members', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    allOf: [{ properties: { a: { type: 'string' } } }],
+                    unevaluatedProperties: false,
+                },
+                { Schema: '{ a?: string }' },
+                openObjects
+            );
+        });
+    });
+
     suite('strict disabled', () => {
         test('a schema without a type accepts every type', () => {
             expectGenerated(
                 { properties: { a: { type: 'string' } }, required: ['a'] },
-                {
-                    Schema: '{ a: string; [key: string]: unknown } | string | number | boolean | null | unknown[]',
-                },
+                { Schema: '{ a: string } | string | number | boolean | null | unknown[]' },
                 { strict: false }
             );
         });

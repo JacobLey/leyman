@@ -95,9 +95,7 @@ suite('OpenAPI documents split across files', () => {
         const single = await generate(ctx, data('split-30/single.yaml'), 'single.ts');
 
         expectSameTypes(split, single, ['Paths', 'Operations', 'Owner']);
-        expectTypes(split, {
-            Owner: '{ name: string; nickname?: string | null; [key: string]: unknown }',
-        });
+        expectTypes(split, { Owner: '{ name: string; nickname?: string | null }' });
     });
 
     withTmpDir.test("another document's schemas are in its own dialect", async ctx => {
@@ -139,8 +137,8 @@ suite('OpenAPI documents split across files', () => {
         const source = await generate(ctx, ctx.resolve('api.json'), 'api.ts');
 
         expectTypes(source, {
-            User: '{ owner?: Owner; nickname?: ComponentsSchemasOwnerPropertiesNickname; [key: string]: unknown }',
-            Owner: '{ nickname?: string | null; age?: number; [key: string]: unknown }',
+            User: '{ owner?: Owner; nickname?: ComponentsSchemasOwnerPropertiesNickname }',
+            Owner: '{ nickname?: string | null; age?: number }',
             // Named after its whole path, as in the input
             ComponentsSchemasOwnerPropertiesNickname: 'string | null',
         });

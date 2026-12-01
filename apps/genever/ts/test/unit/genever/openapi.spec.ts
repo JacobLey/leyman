@@ -30,10 +30,7 @@ suite('OpenAPI documents', () => {
                 },
                 Address: { type: 'object', properties: { city: { type: 'string' } } },
             }),
-            {
-                User: '{ name: string | null; address?: Address; [key: string]: unknown }',
-                Address: '{ city?: string; [key: string]: unknown }',
-            }
+            { User: '{ name: string | null; address?: Address }', Address: '{ city?: string }' }
         );
     });
 
@@ -66,11 +63,7 @@ suite('OpenAPI documents', () => {
                 },
                 Dog: { type: 'object', properties: { kind: { const: 'dog' } }, required: ['kind'] },
             }),
-            {
-                Pet: 'Cat | Dog',
-                Cat: '{ kind: "cat"; [key: string]: unknown }',
-                Dog: '{ kind: "dog"; [key: string]: unknown }',
-            }
+            { Pet: 'Cat | Dog', Cat: '{ kind: "cat" }', Dog: '{ kind: "dog" }' }
         );
     });
 

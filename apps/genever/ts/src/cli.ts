@@ -128,6 +128,13 @@ export default class Cli extends EntryScript {
                                 type: 'boolean',
                                 default: false,
                             },
+                            openObjects: {
+                                alias: 'open-objects',
+                                describe:
+                                    'Give an object schema without additionalProperties an index signature, [key: string]: unknown, so every value it accepts type-checks',
+                                type: 'boolean',
+                                default: false,
+                            },
                             parameterDefaults: {
                                 alias: 'parameter-defaults',
                                 describe:
@@ -217,6 +224,7 @@ export default class Cli extends EntryScript {
                             fetch: options.fetch ? (options.fetchHost ?? true) : false,
                             name: options.name,
                             openApi30: options.openApi30,
+                            openObjects: options.openObjects,
                             ...(options.output !== undefined && { output: options.output }),
                             parameterDefaults: options.parameterDefaults,
                             strict: options.strict,

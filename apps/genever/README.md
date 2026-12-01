@@ -2,7 +2,7 @@
 
 Generate types from JSON Schema files and OpenAPI documents, with strict schema checks.
 
-genever reads a schema the way a validator does, and writes the narrowest types that still hold every value the schema accepts. Each implementation behaves the same way, whatever language it writes:
+genever reads a schema the way a validator does, and writes the narrowest types that still hold every value the schema accepts (in TypeScript, an object that allows other keys holds them only with `openObjects`). Each implementation behaves the same way, whatever language it writes:
 
 - Strict mode fails on schemas that are valid but most likely mistakes (an unknown keyword, `required` naming a property that isn't declared, `nullable` outside OpenAPI 3.0), at the JSON Pointer of the mistake. It can be turned off, and the types then follow what a validator accepts.
 - An invalid or unsupported schema fails with the same kind of error, at the same pointer, whichever implementation reads it.

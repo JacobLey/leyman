@@ -24,7 +24,7 @@ suite('parseYaml', () => {
             parseYaml(
                 '&node\ntype: object\nproperties:\n  children: { type: array, items: *node }\n'
             ),
-            { Schema: '{ children?: Schema[]; [key: string]: unknown }' }
+            { Schema: '{ children?: Schema[] }' }
         );
     });
 
