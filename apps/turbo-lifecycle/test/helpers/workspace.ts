@@ -151,7 +151,6 @@ export const createWorkspace = async (): Promise<Workspace> => {
     ]);
     await symlink(turboRoot, Path.join(root, 'node_modules/turbo'));
     await chmod(Path.join(root, 'bin/pnpm'), 0o755);
-    await execFileAsync('git', ['init', '--quiet'], { cwd: root });
 
     const env = {
         // Plain output to assert on, whatever the outer run asks for
