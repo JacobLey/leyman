@@ -1,6 +1,6 @@
 {
-  "commit": "55e8e8d9fb31bae97dc1d0c9fcf5cd117cb11d9e",
-  "generatedAt": "2026-11-30T23:39:17.997Z",
+  "commit": "ac26577e7989fefd82e4eb81f1d475a01d045d01",
+  "generatedAt": "2026-12-02T08:14:01.236Z",
   "probes": [
     {
       "feature": "One or many, from maxOccurs",
@@ -482,7 +482,7 @@
     {
       "name": "xenever",
       "packageName": "xenever",
-      "version": "0.4.0",
+      "version": "0.4.1",
       "errors": [],
       "probes": [
         {
@@ -774,7 +774,7 @@
         "nodeBuiltins": []
       },
       "parse": {
-        "ms": 12.113618000000088
+        "ms": 12.679611999999906
       }
     },
     {
@@ -1140,7 +1140,7 @@
         ]
       },
       "parse": {
-        "ms": 17.547720000000027
+        "ms": 17.63518699999986
       }
     },
     {
@@ -1496,7 +1496,7 @@
         ]
       },
       "parse": {
-        "ms": 12.252562000000125
+        "ms": 11.835923999999977
       }
     },
     {
@@ -1818,7 +1818,7 @@
         "nodeBuiltins": []
       },
       "parse": {
-        "ms": 9.697333000000071
+        "ms": 10.314343000000008
       }
     }
   ]
