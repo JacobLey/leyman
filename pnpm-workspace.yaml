@@ -98,6 +98,10 @@ peerDependencyRules:
     eslint-plugin-jsx-a11y>eslint: '10'
     # @drop-when released https://github.com/jsx-eslint/eslint-plugin-react/pull/4022
     eslint-plugin-react>eslint: '10'
+    # openapi-typescript declares TypeScript 5 at most, but genever-comparison's runs on 6. Remove once a release
+    # declares 6.
+    # @drop-when released https://github.com/openapi-ts/openapi-typescript/issues/2723 tagged openapi-typescript@*
+    openapi-typescript>typescript: '6'
 
 packageExtensions:
   # @nx/js imports typescript without declaring it, so pnpm's strict layout can't resolve it. As a peer, it resolves to
