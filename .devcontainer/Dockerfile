@@ -72,7 +72,7 @@ FROM base AS pnpm
 # fork-manifest:when dagger
 # The same version as `pnpmVersion` in `dagger/main.go`
 # fork-manifest:end
-ARG PNPM_VERSION=12.15.0
+ARG PNPM_VERSION=12.24.0
 ENV PNPM_HOME="$HOME/.local/share/pnpm"
 RUN curl -fsSL https://get.pnpm.io/install.sh | env PNPM_VERSION=$PNPM_VERSION SHELL=bash sh -
 

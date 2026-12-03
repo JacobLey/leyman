@@ -31,7 +31,7 @@ const (
 	// node:26.13.0-trixie-slim.
 	nodeImage = "node:26.13.0-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39"
 	// Outside the lockfile, so `minimumReleaseAge` can't check it: only bump to a release at least 7 days old.
-	pnpmVersion = "12.15.0"
+	pnpmVersion = "12.24.0"
 	// Keep in sync with `playwright` in `pnpm-workspace.yaml`: a client connects only to a server of its own version.
 	playwrightVersion = "1.64.1"
 	// mcr.microsoft.com/playwright:v1.64.1-noble, with every browser and its system libraries, for tests to connect to.
