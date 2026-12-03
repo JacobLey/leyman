@@ -244,11 +244,13 @@ suite('Oracle', () => {
                         const ascii = domainToASCII(domain);
                         const unicode = domainToUnicode(ascii);
                         // Not a valid domain, or one with a label UTS 46 leaves encoded, as what it decodes to is
-                        // invalid. Or an `xn---` label, see below
+                        // invalid. Or an `xn---` label, see below. Or not canonical, as converting it back gives
+                        // another domain: Node.js 22.12 decodes `xn--a-` to `a`, which converts to `a`
                         if (
                             ascii === '' ||
                             ascii.split('.').some(label => label.startsWith('xn---')) ||
-                            unicode.split('.').some(label => label.startsWith('xn--'))
+                            unicode.split('.').some(label => label.startsWith('xn--')) ||
+                            domainToASCII(unicode) !== ascii
                         ) {
                             continue;
                         }
