@@ -46,7 +46,10 @@ suite('Entry point', () => {
         const result = await runScript('entry-script-unexpected-error.js');
 
         expect(result.code).to.equal(1);
-        expect(result.stderr).to.contain('Error: A bug\n    at UnexpectedFailure.main');
+        // The frame of the static `main` that threw. Node.js 22.12, with source maps, names its class `Function`
+        expect(result.stderr).to.match(
+            /^Error: A bug\n {4}at (?:Function|UnexpectedFailure)\.main /mv
+        );
     });
 
     test('An EntryScript exported only by name fails, rather than doing nothing', async () => {
