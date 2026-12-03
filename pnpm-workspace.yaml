@@ -121,6 +121,9 @@ overrides:
   # miniflare 4 (7.28.0) and wrangler's miniflare 5 prerelease (7.29.1) pin undici exactly, below the advisory fixes
   # in 7.30.1. Remove once neither pins a version below that.
   undici@7: ^7.30.1
+  # Both pin ws exactly at 8.21.0 too, below the pong memory exhaustion fix in 8.23.0. Remove once neither pins a
+  # version below that.
+  ws@8: ^8.23.0
   # fork-manifest:repo-only
   # miniflare 4 pins sharp exactly at 0.35.2 (libheif and librsvg advisories fixed in 0.35.5), and its stable line
   # has had no release since. Remove once a miniflare 4 release depends on >=0.35.5.
