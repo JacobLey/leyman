@@ -512,6 +512,8 @@ suite('Oracle', () => {
     suite('Where Ajv departs from JSON Schema', () => {
         // Each fails once Ajv is fixed
 
+        // https://github.com/ajv-validator/ajv/issues/2698
+        // @drop-when released https://github.com/ajv-validator/ajv/pull/2701
         test('An empty array skips the keywords after prefixItems, unless allErrors is set', () => {
             // `contains` needs at least one matching item. In Ajv's `validateTuple`, the `valid` flag of an item the
             // array doesn't reach is never set, and what follows runs only when it is
@@ -522,6 +524,8 @@ suite('Oracle', () => {
             expect(makeValidator(schema, { allErrors: true }).is([])).to.equal(false);
         });
 
+        // https://github.com/ajv-validator/ajv/issues/2685
+        // @drop-when released https://github.com/ajv-validator/ajv/pull/2686
         test('unevaluatedProperties takes properties Object.prototype has as evaluated', () => {
             // Ajv records evaluated properties in a plain object, so `props.constructor` is always set
             const schema = objectSchema()
