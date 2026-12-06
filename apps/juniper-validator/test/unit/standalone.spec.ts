@@ -397,6 +397,53 @@ suite('standaloneModule', () => {
             ).to.throw('Schema "c" of Ajv\'s `schemas` option has a "__proto__" key');
         });
 
+        test('Leaves out the schema constants Ajv declares but never reads', () => {
+            const recursive = {
+                $ref: '#/$defs/node',
+                $defs: {
+                    node: {
+                        type: 'object',
+                        properties: { next: { $ref: '#/$defs/node' }, tag: { const: 'a' } },
+                    },
+                },
+            };
+            for (const ajv of [
+                {},
+                { inlineRefs: false },
+                { code: { es5: true, lines: true } },
+            ] as const) {
+                const { js } = standaloneModule({
+                    schemas: {
+                        recursive,
+                        named: objectSchema({
+                            properties: { id: numberSchema(), name: stringSchema().minLength(1) },
+                            required: ['id'],
+                        }),
+                    },
+                    ajv,
+                });
+                expect(js).not.to.match(/(?:const|var) schema\d+ = /v);
+            }
+        });
+
+        test('Keeps the schema constants Ajv reads, with the same issues as makeValidator', async () => {
+            const options = { verbose: true, allErrors: true };
+            const schema = {
+                type: 'object',
+                properties: { point: { const: { x: 1 } }, name: { type: 'string' } },
+            } as const;
+            const { js } = standaloneModule({ schemas: { schema }, ajv: options });
+            expect(js).to.match(/const schema\d+ = /v);
+            const { schema: prebuilt } = await importStandalone({
+                schemas: { schema },
+                ajv: options,
+            });
+            const runtime = makeValidator(schema, options);
+            for (const value of [{ point: { x: 2 }, name: 1 }, { point: { x: 1 } }]) {
+                expect(prebuilt!.validate(value)).to.deep.equal(runtime.validate(value));
+            }
+        });
+
         test('Strict mode errors keep their hints', () => {
             expect(() =>
                 standaloneModule({ schemas: { host: stringSchema().format('idn-hostname') } })

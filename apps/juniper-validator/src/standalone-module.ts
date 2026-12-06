@@ -12,6 +12,7 @@ import { defaultImport } from 'default-import';
 import { isSchema } from 'juniper';
 import { addMetadataKeywords, compile, createAjv } from './lib/ajv.js';
 import { idnFormatName } from './lib/idn-format.js';
+import { removeUnreadSchemas, schemaDeclarations } from './lib/schema-constants.js';
 
 const standaloneCode = defaultImport(standaloneCodeModule);
 
@@ -362,9 +363,14 @@ const validateCode = (
     }
     // Ajv writes `require("ajv/dist/runtime/...")` even with `code.esm` (ajv-validator/ajv#2209), and a project
     // depending on juniper-validator can't resolve `ajv` itself under pnpm, so each becomes an export of ours
-    const code = source
-        .slice(header.length)
-        .replaceAll(helperPattern, (match, module, property) => {
+    const declarations = schemaDeclarations(
+        validate,
+        ajv.opts.code.es5 === true ? 'var' : 'const',
+        newline
+    );
+    const code = removeUnreadSchemas(source.slice(header.length), declarations).replaceAll(
+        helperPattern,
+        (match, module, property) => {
             const helper = runtimeHelpers.get(`${module as string}.${property as string}`);
             if (helper === undefined) {
                 throw new Error(
@@ -372,7 +378,8 @@ const validateCode = (
                 );
             }
             return `${names.standalone}.${helper}`;
-        });
+        }
+    );
     return { code, name };
 };
 
