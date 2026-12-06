@@ -109,6 +109,7 @@ export const defineRecursive = <T>(
         schema: null,
     };
     const reference = RecursiveSchema.create<T>({ [refSym]: ref });
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Every `Schema` is an `AbstractSchema`: the interface is only its public type
     recursive.schema = build(reference) as AbstractSchema<SchemaGenerics<T>>;
     return reference;
 };

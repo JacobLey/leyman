@@ -84,7 +84,7 @@ suite('module', () => {
         createContainer(numberModule);
 
         // @ts-expect-error
-        createContainer(bazModule);
+        createContainer(bazModule); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
 
         test('The type error names the dependencies with no binding', () => {
             type Missing =
@@ -107,7 +107,7 @@ suite('module', () => {
             );
 
             // @ts-expect-error
-            createContainer(module);
+            createContainer(module); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
 
             const withBarModule = module.addBinding(barBinding);
             // @ts-expect-error
@@ -141,7 +141,7 @@ suite('module', () => {
                     .withProvider(() => '<val>')
             );
             // @ts-expect-error
-            createContainer(dependencyOnUnnamedFoo);
+            createContainer(dependencyOnUnnamedFoo); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
 
             test('Do not allow duplicate outputs', () => {
                 // @ts-expect-error
@@ -175,7 +175,7 @@ suite('module', () => {
                 expect(() => {
                     barModule.addBinding(
                         // @ts-expect-error
-                        bind(identifier(Bar).nullable().undefinable()).withInstance({} as Bar)
+                        bind(identifier(Bar).nullable().undefinable()).withInstance({} as Bar) // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
                     );
                 })
                     .to.throw(HaywireModuleValidationError)
@@ -190,7 +190,7 @@ suite('module', () => {
 
                 expect(() => {
                     // @ts-expect-error
-                    createContainer(invalidModule).check();
+                    createContainer(invalidModule).check(); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
                 })
                     .to.throw(HaywireContainerValidationError)
                     .contains({
@@ -206,7 +206,7 @@ suite('module', () => {
 
                 expect(() => {
                     // @ts-expect-error
-                    createContainer(invalidModule).check();
+                    createContainer(invalidModule).check(); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
                 })
                     .to.throw(HaywireContainerValidationError)
                     .contains({
@@ -249,7 +249,7 @@ suite('module', () => {
             );
 
             // @ts-expect-error
-            createContainer(dependencyOnUnnamedFoo);
+            createContainer(dependencyOnUnnamedFoo); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
 
             test('Do not allow duplicate outouts', () => {
                 // @ts-expect-error
@@ -303,7 +303,7 @@ suite('module', () => {
 
                 expect(() => {
                     // @ts-expect-error
-                    createContainer(invalidModule).check();
+                    createContainer(invalidModule).check(); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
                 })
                     .to.throw(HaywireContainerValidationError)
                     .contains({
@@ -319,7 +319,7 @@ suite('module', () => {
 
                 expect(() => {
                     // @ts-expect-error
-                    createContainer(invalidModule).check();
+                    createContainer(invalidModule).check(); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
                 })
                     .to.throw(HaywireContainerValidationError)
                     .contains({
@@ -413,7 +413,7 @@ suite('module', () => {
 
             expect(() => {
                 // @ts-expect-error
-                createContainer(listModule).check();
+                createContainer(listModule).check(); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
             })
                 .to.throw(HaywireContainerValidationError)
                 .contains({
@@ -433,7 +433,7 @@ suite('module', () => {
             const invalidModule = listModule.addBinding(bindingRequiresNonNull);
             expect(() => {
                 // @ts-expect-error
-                createContainer(invalidModule).check();
+                createContainer(invalidModule).check(); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
             })
                 .to.throw(HaywireContainerValidationError)
                 .contains({

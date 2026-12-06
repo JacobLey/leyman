@@ -221,7 +221,7 @@ suite('container', () => {
 
             const thrown = await catchThrown(() => {
                 // @ts-expect-error
-                createContainer(module).check();
+                createContainer(module).check(); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
             });
             expect(thrown).to.be.instanceOf(HaywireProviderMissingError).and.contains({
                 message:
@@ -5472,7 +5472,7 @@ suite('container', () => {
             .addBinding(bind(pluginId).withInstance('x'))
             .addBinding(bind(pluginId).withFactory(() => 'y'));
         // @ts-expect-error
-        const container = createContainer(describedModule);
+        const container = createContainer(describedModule); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
 
         test('describe', () => {
             const { bindings } = container.describe();
@@ -5582,12 +5582,11 @@ suite('container', () => {
         });
 
         test('Missing list dependency', () => {
-            const listContainer = createContainer(
-                // @ts-expect-error
-                createModule(
-                    bind(A).withDependencies([pluginId]).withConstructorProvider()
-                ).addBinding(bind(B).withDependencies([pluginId]).withConstructorProvider())
-            );
+            const listModule = createModule(
+                bind(A).withDependencies([pluginId]).withConstructorProvider()
+            ).addBinding(bind(B).withDependencies([pluginId]).withConstructorProvider());
+            // @ts-expect-error
+            const listContainer = createContainer(listModule); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
             expect(listContainer.describe().bindings[0]!.dependencies).to.deep.equal([
                 { id: pluginId, providers: [] },
             ]);

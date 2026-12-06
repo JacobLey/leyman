@@ -1443,6 +1443,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
                 openApi30,
                 definitionsPath: definitionsPath ?? COMPONENTS_PATH,
             });
+            // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Every `Schema` is an `AbstractSchema`: the interface is only its public type
             for (const schema of schemas as readonly AbstractSchema<SchemaGenerics<unknown>>[]) {
                 AbstractSchema.#getChildSchema.bind(schema.constructor as typeof AbstractSchema)(
                     schema,

@@ -139,7 +139,7 @@ suite('bind', () => {
 
             fooBinding
                 // @ts-expect-error - array is not a single element
-                .withInstance([foo]);
+                .withInstance([foo]); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
         });
 
         test('list(multi)', () => {
@@ -314,7 +314,7 @@ suite('bind', () => {
                 >
             >();
             // @ts-expect-error
-            fooBind.withFactory(() => new ExtendsBar());
+            fooBind.withFactory(() => new ExtendsBar()); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
 
             // @ts-expect-error
             extendsFooBind.withFactory(() => null);
@@ -337,7 +337,7 @@ suite('bind', () => {
 
             bind(identifier(Foo).list()).withFactory(
                 // @ts-expect-error - array is not a single element
-                () => [new ExtendsFoo()]
+                () => [new ExtendsFoo()] // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
             );
 
             const promisish = bind(promisishId.list().nullable())
@@ -480,7 +480,7 @@ suite('bind', () => {
             fooProvider.withDependencies([Foo]);
 
             // @ts-expect-error
-            extendsFooBind.withProvider(() => ({}) as Foo);
+            extendsFooBind.withProvider(() => ({}) as Foo); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
             // @ts-expect-error
             extendsFooBind.withProvider(async () => new ExtendsFoo());
 
@@ -576,7 +576,7 @@ suite('bind', () => {
 
             listFooBind.withProvider(
                 // @ts-expect-error - array is not a single element
-                () => [new ExtendsFoo()]
+                () => [new ExtendsFoo()] // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
             );
         });
 
@@ -610,7 +610,7 @@ suite('bind', () => {
             fooProvider.withDependencies([Foo]);
 
             // @ts-expect-error
-            extendsFooBind.withAsyncProvider(async () => ({}) as Foo);
+            extendsFooBind.withAsyncProvider(async () => ({}) as Foo); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
 
             const barProviderBinding = barBind.withAsyncProvider(async (bar: Bar) => bar);
             const extendsBarProviderBinding = barBind.withAsyncProvider(
@@ -873,7 +873,7 @@ suite('bind', () => {
 
                 listFooDeps.withProvider(
                     // @ts-expect-error - array is not a single element
-                    () => [new ExtendsFoo()]
+                    () => [new ExtendsFoo()] // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
                 );
             });
 

@@ -66,7 +66,7 @@ suite('factory', () => {
 
     test('Cannot create container', () => {
         // @ts-expect-error
-        createContainer(module);
+        createContainer(module); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
 
         const factory = createContainerFactory(module);
 
@@ -178,7 +178,7 @@ suite('factory', () => {
             test('Bound instances does not match type', () => {
                 // Not matching type
                 // @ts-expect-error
-                factory.bindInstance(dId, new E());
+                factory.bindInstance(dId, new E()); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
                 // @ts-expect-error
                 factory.bindInstance(F, null);
             });

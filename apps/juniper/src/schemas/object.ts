@@ -791,6 +791,7 @@ export class ObjectSchema<
         ).clone({
             [patternPropertiesSym]: {
                 ...this.#patternProperties,
+                // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Every `Schema` is an `AbstractSchema`: the interface is only its public type
                 [pattern]: patternSchema as AbstractSchema<
                     SchemaGenerics<SchemaType<StripBoolean<S>>>
                 >,
@@ -1009,6 +1010,7 @@ export class ObjectSchema<
         };
         const dependentSchemasEntries = Object.entries(this.#dependentSchemas).map(
             ([key, schema]) =>
+                // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Any schema, cast only to call its protected `getChildSchema`, which TypeScript allows here through `ObjectSchema` alone
                 [key, (schema as ObjectSchema).getChildSchema(compositionParams)] as const
         );
         if (params.openApi30) {

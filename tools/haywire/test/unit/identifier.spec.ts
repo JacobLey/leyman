@@ -108,7 +108,7 @@ suite('Generate identifier', () => {
 
         const unknownConstructor: new () => unknown = {} as new () => unknown;
         // @ts-expect-error
-        identifier(unknownConstructor);
+        identifier(unknownConstructor); // eslint-disable-line @typescript-eslint/no-unsafe-class-instance-assignment -- Only the type error is under test
     });
 
     test('From existing id', () => {

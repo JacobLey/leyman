@@ -105,6 +105,11 @@ peerDependencyRules:
     # declares 6.
     # @drop-when released https://github.com/openapi-ts/openapi-typescript/issues/2723 tagged openapi-typescript@*
     openapi-typescript>typescript: '6'
+    # typescript-estree's optional peer asks for TypeScript 7.1 (its experimental tsgo backend), but packages on the
+    # default catalog have 7.0 under the same name. It's only loaded when the backend is asked for, which checks the
+    # version itself, so 7.0 alongside the classic backend is fine.
+    # @drop-when released https://github.com/typescript-eslint/typescript-eslint/issues/13294 tagged v*
+    '@typescript-eslint/typescript-estree>@typescript/native': '7.0'
 
 packageExtensions:
   # @nx/js imports typescript without declaring it, so pnpm's strict layout can't resolve it. As a peer, it resolves to
@@ -305,9 +310,9 @@ catalogs:
     '@eslint-community/eslint-plugin-eslint-comments': ~4.8.1
     '@eslint/js': ~10.0.1
     '@stylistic/eslint-plugin': ~5.10.0
-    '@typescript-eslint/eslint-plugin': ~8.72.2
-    '@typescript-eslint/parser': ~8.72.2
-    '@typescript-eslint/utils': ~8.72.2
+    '@typescript-eslint/eslint-plugin': ~8.74.0
+    '@typescript-eslint/parser': ~8.74.0
+    '@typescript-eslint/utils': ~8.74.0
     eslint-plugin-import-x: ~4.18.0
     eslint-plugin-jsdoc: ~65.4.2
     'eslint-plugin-jsx-a11y': ~6.10.2
