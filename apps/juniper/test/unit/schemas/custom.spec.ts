@@ -38,6 +38,16 @@ suite('CustomSchema', () => {
         expectTypeOf<SchemaType<typeof schema>>().toEqualTypeOf<unknown>();
     });
 
+    test('Throws when a method that is not available is called anyway', () => {
+        const schema = customSchema({ type: 'string' }) as unknown as {
+            description: (description: string) => unknown;
+        };
+
+        expect(() => schema.description('text')).to.throw(
+            "A custom schema can't be changed: only toJSON(), cast() and ['~standard'] apply to it"
+        );
+    });
+
     suite('Invalid types', () => {
         test('Blocked methods', () => {
             // eslint-disable-next-line @typescript-eslint/no-unused-vars -- Only its type is asserted

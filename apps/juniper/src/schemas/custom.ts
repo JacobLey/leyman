@@ -162,6 +162,19 @@ export class CustomSchema<T> extends AbstractSchema<SchemaGenerics<T>> {
     }
 
     /**
+     * Every method that would return a changed copy is typed `never`, as the schema is emitted as it is. Called anyway
+     * (through a cast), it throws here rather than build a schema without the given JSON.
+     *
+     * @override
+     * @throws {Error} always
+     */
+    protected override getCloneParams(): never {
+        throw new Error(
+            "A custom schema can't be changed: only toJSON(), cast() and ['~standard'] apply to it"
+        );
+    }
+
+    /**
      * @override
      */
     protected override toSchema(): JsonSchema<SchemaType<this>> {
