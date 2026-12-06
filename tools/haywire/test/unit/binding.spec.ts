@@ -896,11 +896,12 @@ suite('bind', () => {
         suite('async provider', () => {
             test('list(false)', async () => {
                 expectTypeOf(
-                    fooDependencies.withAsyncProvider(() => ({}) as ExtendsFoo)
+                    fooDependencies.withAsyncProvider(() => new ExtendsFoo())
                 ).toEqualTypeOf(
                     fooDependencies.withAsyncProvider(async ignored => {
                         expectTypeOf(ignored).toEqualTypeOf<MultiList<'ignored'>>();
-                        return {} as Foo;
+                        const foo: Foo = new ExtendsFoo();
+                        return foo;
                     })
                 );
                 fooDependencies.withAsyncProvider(
@@ -924,7 +925,7 @@ suite('bind', () => {
                 );
 
                 eggDependencies.withAsyncProvider(lateEgg => new Egg(lateEgg));
-                chickenDependencies.withAsyncProvider(async () => new Chicken({} as Egg));
+                chickenDependencies.withAsyncProvider(async egg => new Chicken(egg));
 
                 thingDependencies.withAsyncProvider(async stuff => ({
                     other: true,
