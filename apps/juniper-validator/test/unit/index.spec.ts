@@ -330,7 +330,7 @@ suite('juniper-validator', () => {
             JSON.parse(json) as JsonSchema<unknown>;
         const proto = (json: string): unknown => JSON.parse(json);
 
-        test('Rejects one in a keyword whose keys Ajv skips, at any depth', () => {
+        test('Rejects one in a keyword whose keys Ajv skips, in any schema compiled along', () => {
             for (const keyword of ['dependencies', 'patternProperties', 'properties']) {
                 expect(() =>
                     makeValidator(
@@ -342,31 +342,80 @@ suite('juniper-validator', () => {
             }
         });
 
-        test('Rejects one in a schema a $ref reaches under any keyword', () => {
-            const options = { keywords: ['x-lib'], useDefaults: true };
+        test('Rejects one in a schema a $ref reaches, wherever it is, inlined or not', () => {
+            for (const isInlined of [true, false]) {
+                const options = { keywords: ['x-lib'], useDefaults: true, inlineRefs: isInlined };
+                expect(() =>
+                    makeValidator(
+                        parse(
+                            '{"$ref":"#/x-lib/default","x-lib":{"default":{"type":"object","properties":{"__proto__":{}}}}}'
+                        ),
+                        options
+                    )
+                ).to.throw('Schema "#/x-lib/default" has a "__proto__" key in "properties"');
+                expect(() =>
+                    makeValidator(
+                        parse(
+                            '{"$ref":"#/$defs/a","$defs":{"a":{"type":"object","properties":{"x":{"$ref":"#/$defs/b"}}},"b":{"type":"object","properties":{"y":{"default":{"__proto__":1}}}}}}'
+                        ),
+                        options
+                    )
+                ).to.throw('Schema "#/$defs/b" has a "__proto__" key in a "default"');
+            }
+        });
+
+        test("Rejects one in a schema of Ajv's schemas option that a $ref reaches", () => {
             expect(() =>
                 makeValidator(
-                    parse(
-                        '{"$ref":"#/x-lib/a","x-lib":{"a":{"type":"object","properties":{"__proto__":{}}}}}'
-                    ),
-                    options
+                    { $ref: 'https://example.com/a' },
+                    {
+                        schemas: {
+                            a: parse(
+                                '{"$id":"https://example.com/a","type":"object","properties":{"__proto__":{}}}'
+                            ),
+                        },
+                    }
                 )
-            ).to.throw('Schema has a "__proto__" key in "properties"');
+            ).to.throw('Schema "https://example.com/a" has a "__proto__" key in "properties"');
             expect(() =>
                 makeValidator(
-                    parse(
-                        '{"$ref":"#/x-lib/a","x-lib":{"a":{"type":"object","properties":{"x":{"default":{"__proto__":1}}}}}}'
-                    ),
-                    options
+                    { $ref: 'https://example.com/c' },
+                    {
+                        schemas: [
+                            { $id: 'https://example.com/c', $ref: 'https://example.com/d' },
+                            parse(
+                                '{"$id":"https://example.com/d","type":"object","properties":{"__proto__":{}}}'
+                            ),
+                        ],
+                        inlineRefs: false,
+                    }
                 )
-            ).to.throw('Schema has a "__proto__" key in a "default"');
+            ).to.throw('Schema "https://example.com/d" has a "__proto__" key in "properties"');
+        });
+
+        test('Accepts one in a schema nothing compiles: data, an annotation or an unreferenced definition', () => {
+            const annotated = makeValidator(
+                parse(
+                    '{"type":"object","x-example":{"properties":{"__proto__":1}},"$defs":{"unused":{"type":"object","properties":{"__proto__":{}}}}}'
+                ),
+                {
+                    keywords: ['x-example'],
+                    useDefaults: true,
+                    schemas: [
+                        parse(
+                            '{"$id":"https://example.com/unused","type":"object","properties":{"__proto__":{}}}'
+                        ),
+                    ],
+                }
+            );
+            expect(annotated.is({})).to.equal(true);
         });
 
         test('Checks a property named like a data keyword as the schema it is', () => {
             expect(() =>
                 makeValidator(
                     parse(
-                        '{"type":"object","properties":{"const":{"properties":{"__proto__":{}}}}}'
+                        '{"type":"object","properties":{"const":{"type":"object","properties":{"__proto__":{}}}}}'
                     )
                 )
             ).to.throw('Schema has a "__proto__" key in "properties"');
@@ -387,7 +436,7 @@ suite('juniper-validator', () => {
         test('Rejects one in a default that useDefaults inserts, and only with it', () => {
             for (const json of [
                 '{"type":"object","properties":{"x":{"default":[{"__proto__":{"a":1}}]}}}',
-                '{"not":{"type":"object","properties":{"x":{"default":{"__proto__":1}}}}}',
+                '{"allOf":[{"type":"object","properties":{"x":{"default":{"__proto__":1}}}}]}',
             ]) {
                 expect(() => makeValidator(parse(json), { useDefaults: true })).to.throw(
                     'Schema has a "__proto__" key in a "default", which `useDefaults` would insert as the prototype of the value rather than a property (ajv-validator/ajv#2679)'
@@ -406,28 +455,6 @@ suite('juniper-validator', () => {
             );
             expect(named.is(proto('{"default":{"__proto__":1}}'))).to.equal(true);
             expect(named.is({ default: {} })).to.equal(false);
-        });
-
-        test("Checks the schemas of Ajv's schemas option too", () => {
-            expect(() =>
-                makeValidator(
-                    { $ref: 'https://example.com/a' },
-                    {
-                        schemas: {
-                            a: parse(
-                                '{"$id":"https://example.com/a","properties":{"__proto__":{}}}'
-                            ),
-                        },
-                    }
-                )
-            ).to.throw(
-                'Schema "a" of Ajv\'s `schemas` option has a "__proto__" key in "properties"'
-            );
-            const name = makeValidator(
-                { $ref: 'https://example.com/b' },
-                { schemas: [{ $id: 'https://example.com/b', type: 'string' }] }
-            );
-            expect(name.is('b')).to.equal(true);
         });
 
         test('Accepts one in a const or an enum, whatever keys sit beside it', () => {

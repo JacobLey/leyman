@@ -15,25 +15,14 @@ export const makeValidator = <T>(
     options?: ValidatorOptions
 ): JuniperValidator<T> => {
     const json = isSchema(schema) ? schema.toJSON({ schema: true }) : schema;
-    const isUsingDefaults = Boolean(options?.useDefaults);
-    checkProtoKeys('Schema', json, isUsingDefaults);
-    // Ajv compiles the schemas of its `schemas` option that a `$ref` reaches too
-    if (options?.schemas) {
-        const added = Object.entries(options.schemas);
-        for (const [name, addedSchema] of added) {
-            checkProtoKeys(
-                `Schema ${JSON.stringify(name)} of Ajv's \`schemas\` option`,
-                addedSchema,
-                isUsingDefaults
-            );
-        }
-    }
     const ajv = createAjv(options);
     if (isSchema(schema)) {
         addMetadataKeywords(ajv, json);
     }
+    const validate = compile(ajv, json, '`makeValidator(schema, { formats: idnFormats })`');
+    checkProtoKeys(validate, Boolean(options?.useDefaults));
     return toJuniperValidator<T>(
-        compile(ajv, json, '`makeValidator(schema, { formats: idnFormats })`'),
+        validate,
         isSchema(schema) ? schema['~standard'].jsonSchema : draft2020Converter(schema)
     );
 };
