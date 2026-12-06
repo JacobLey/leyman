@@ -16,12 +16,10 @@ import { after, afterEach, HookContextError, HookOrderError, suite, test } from 
 import { createMochaChain } from '#internal/lib/mocha-chain.js';
 
 suite('Failure cases', () => {
-    const fakeCurrentTest = {};
-    const fakeContext = {
-        currentTest: fakeCurrentTest,
-    } as MochaContext;
+    const fakeCurrentTest = new mocha.Test('fake');
+    const fakeContext = Object.assign(new mocha.Context(), { currentTest: fakeCurrentTest });
     const defaultBaseSuite = (_title: string, cb: (this: Suite) => void) => {
-        const suiteContext = {} as Suite;
+        const suiteContext = new mocha.Suite('fake');
         cb.call(suiteContext);
         return suiteContext;
     };
@@ -32,15 +30,10 @@ suite('Failure cases', () => {
     const defaultHook: HookFunction<Hook> = (...args) => {
         const cb = [...args].pop() as Func;
         cb.call(fakeContext, () => {});
-        return {} as Hook;
+        return new mocha.Hook('fake', () => {});
     };
     const defaultBaseTest = (_title: string, cb: Func) => {
-        cb.call(
-            {
-                test: fakeCurrentTest,
-            } as MochaContext,
-            () => {}
-        );
+        cb.call(Object.assign(new mocha.Context(), { test: fakeCurrentTest }), () => {});
         return {};
     };
     const defaultTest = Object.assign(defaultBaseTest, {
@@ -129,7 +122,7 @@ suite('Failure cases', () => {
             const mockDone = mock();
             const fakeHook = (cb: Func) => {
                 cb.call(fakeContext, mockDone as Done);
-                return {} as Hook;
+                return new mocha.Hook('fake', () => {});
             };
 
             mockDone.withArgs(match(err => err instanceof Error)).callsFake(arg => {
