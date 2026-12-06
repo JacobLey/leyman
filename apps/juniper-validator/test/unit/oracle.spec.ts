@@ -554,6 +554,7 @@ suite('Oracle', () => {
             expect(isValidDraft07([1, 1])).to.equal(false);
         });
 
+        // @drop-when released https://github.com/ajv-validator/ajv/issues/2716
         test('A not and a contains in an if throw with allErrors', () => {
             // The generated code reads a variable for evaluated items it never declared
             const schema = mergeSchema().if(
