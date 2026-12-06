@@ -5,6 +5,7 @@
     "biome": {},
     "check-fork-manifest": {},
     "check-nx-targets": {},
+    "check-peers": {},
     "check-parity": {},
     "check-readme-links": {},
     "check-skills": {},

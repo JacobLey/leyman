@@ -333,6 +333,27 @@
         "check:_"
       ]
     },
+    "check-peers": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "pnpm peers check --lockfile-only"
+        ],
+        "color": true,
+        "cwd": "{workspaceRoot}"
+      },
+      "cache": true,
+      "inputs": [
+        "shared-globals",
+        "{workspaceRoot}/pnpm-lock.yaml",
+        "{workspaceRoot}/pnpm-workspace.yaml",
+        "{workspaceRoot}/**/package.json"
+      ],
+      "outputs": [],
+      "dependsOn": [
+        "check:_"
+      ]
+    },
     "check-readme-links": {
       "executor": "nx:run-commands",
       "options": {
@@ -1208,6 +1229,7 @@
         "check-workspace-dependencies",
         "check-readme-links",
         "check-nx-targets",
+        "check-peers",
         "drop-when-check",
         "drizzle-kit-check",
         "go-lint",

@@ -1218,6 +1218,9 @@ const rootRelativePaths = ({ options = {} }) =>
               .filter(word => /^[\w\-]+(?:\/[\w\-.]+)+\.\w+$/v.test(word))
         : [];
 
+// Files a fork has once it first installs, which the copied files can't show: it resolves its own lockfile
+const installedFiles = new Set(['pnpm-lock.yaml']);
+
 const targetFileProblems = ({ targetDefaults }, to) =>
     Object.entries(targetDefaults).flatMap(([name, target]) =>
         [
@@ -1231,7 +1234,7 @@ const targetFileProblems = ({ targetDefaults }, to) =>
             ),
             ...rootRelativePaths(target),
         ]
-            .filter(file => !existsSync(path.join(to, file)))
+            .filter(file => !installedFiles.has(file) && !existsSync(path.join(to, file)))
             .map(file => `nx.json ${name}: names ${file}, which the fork doesn't have`)
     );
 
