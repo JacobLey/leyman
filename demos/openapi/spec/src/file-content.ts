@@ -13,7 +13,10 @@ export default [
     {
         // The types `genever-content-mapper` gives `notes.openapi.yaml`, for tools that can't run content mappers
         // (typescript-eslint, TypeScript before 7.1), through `allowArbitraryExtensions`. TypeScript 7.1 running the
-        // mapper ignores it. With `OperationRequest`, which only the server uses
+        // mapper ignores it. With `OperationRequest`, which only the server uses.
+        // typescript-eslint's `EXPERIMENTAL_backend` runs on 7.1 but starts it without `runExternalCode`, so mappers
+        // don't run in lint until it can pass that on. Then the demos opt in and this file goes.
+        // @drop-when released https://github.com/typescript-eslint/typescript-eslint/pull/13174 tagged v*
         filePath: './notes.openapi.d.yaml.ts',
         content: await formatText(genever(parseYaml(yaml), { parameterDefaults: true }), {
             ext: '.ts',
