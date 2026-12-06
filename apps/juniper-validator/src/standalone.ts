@@ -16,7 +16,7 @@ import { fullFormats } from 'ajv-formats/dist/formats.js';
 import { defaultImport } from 'default-import';
 import { draft2020Converter, toJuniperValidator } from './lib/validator.js';
 
-export type { AjvError, AjvValidate, JuniperValidator } from './lib/validator.js';
+export type { AjvDataContext, AjvError, AjvValidate, JuniperValidator } from './lib/validator.js';
 
 /**
  * The type of the values a schema accepts, for a Juniper `Schema` or a typed `JsonSchema` (what generated declarations

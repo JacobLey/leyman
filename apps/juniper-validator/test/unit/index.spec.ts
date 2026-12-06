@@ -325,6 +325,68 @@ suite('juniper-validator', () => {
         );
     });
 
+    suite('Coercion', () => {
+        const coerceMessage =
+            "Value only matches schema once coerced (Ajv's `coerceTypes` option), which replaces the value itself: use `validate()`, which returns the coerced value";
+
+        test('validate returns the coerced root value', () => {
+            const count = makeValidator(numberSchema(), { coerceTypes: true });
+            expect(count.validate('10')).to.deep.equal({ value: 10 });
+            expect(count.validate(10)).to.deep.equal({ value: 10 });
+            expect(count.validate('ten')).to.have.property('issues').with.length(1);
+        });
+
+        test('validate returns a root wrapped in an array', () => {
+            const tags = makeValidator(arraySchema(stringSchema()), { coerceTypes: 'array' });
+            expect(tags.validate('a')).to.deep.equal({ value: ['a'] });
+        });
+
+        test('Issue paths follow the coerced value', () => {
+            const numbers: JuniperValidator<number[]> = makeValidator(arraySchema(numberSchema()), {
+                coerceTypes: 'array',
+            });
+            expect(numbers.validate('x'))
+                .to.have.nested.property('issues[0].path')
+                .that.deep.equals([0]);
+            expect(() => {
+                numbers.assert('x');
+            }).to.throw(Error, '  /0: must be number');
+        });
+
+        test('is and assert reject a root that only matches once coerced', () => {
+            const count: JuniperValidator<number> = makeValidator(numberSchema(), {
+                coerceTypes: true,
+            });
+            expect(count.is('10')).to.equal(false);
+            expect(() => {
+                count.assert('10');
+            }).to.throw(Error, coerceMessage);
+            expect(count.is(10)).to.equal(true);
+            count.assert(10);
+        });
+
+        test('Nested values are coerced in place, so is and assert accept them', () => {
+            const query: JuniperValidator<{ limit: number }> = makeValidator(
+                objectSchema({ properties: { limit: numberSchema() }, required: ['limit'] }),
+                { coerceTypes: true }
+            );
+            const value = { limit: '5' };
+            expect(query.is(value)).to.equal(true);
+            expect(value).to.deep.equal({ limit: 5 });
+            const other = { limit: '6' };
+            query.assert(other);
+            expect(other).to.deep.equal({ limit: 6 });
+            const third = { limit: '7' };
+            expect(query.validate(third)).to.have.property('value').that.equals(third);
+            expect(third).to.deep.equal({ limit: 7 });
+        });
+
+        test('An unchanged NaN is not taken for a coerced one', () => {
+            const nan = makeValidator(numberSchema(), { coerceTypes: true, strictNumbers: false });
+            expect(nan.is(Number.NaN)).to.equal(true);
+        });
+    });
+
     test('Validates standard formats', () => {
         const email = makeValidator(stringSchema({ format: 'email' }));
         expect(email.is('ann@example.com')).to.equal(true);

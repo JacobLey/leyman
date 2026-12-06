@@ -30,11 +30,31 @@ export interface AjvError {
 }
 
 /**
+ * The context Ajv's validate functions take as their second argument, which a nested call gets from its parent. With
+ * `coerceTypes`, Ajv replaces the value it validates (`'1'` with `1`) by setting `parentData[parentDataProperty]`, the
+ * root value included when a parent is passed.
+ *
+ * Every property is required, as Ajv's own type has it: with `code.es5`, Ajv's code reads each from the context
+ * without a default.
+ *
+ * @see https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/validate/dataType.ts#L138-L143
+ *
+ * @see https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/validate/index.ts#L66-L90
+ */
+export interface AjvDataContext {
+    readonly instancePath: string;
+    readonly parentData: Record<string, unknown>;
+    readonly parentDataProperty: string;
+    readonly rootData: Readonly<Record<string, unknown>> | readonly unknown[];
+    readonly dynamicAnchors: Readonly<Record<string, never>>;
+}
+
+/**
  * A validate function compiled by Ajv, at runtime or as standalone code: whether a value is valid, with the errors of
  * the last failed call on `errors`.
  */
 export interface AjvValidate {
-    (data: unknown): boolean;
+    (data: unknown, context?: AjvDataContext): boolean;
     readonly errors?: readonly AjvError[] | null;
 }
 
@@ -89,7 +109,7 @@ const formatPath = (path: readonly PropertyKey[]): string =>
  * The issues of the last failed validation of `value`, as `validate` and `assert` report them.
  *
  * @param validator - Ajv validate function whose last call failed
- * @param value - value that failed validation
+ * @param value - value that failed validation, as Ajv left it (coerced, where it was), whose paths the issues name
  * @returns issues with paths and messages
  */
 const toIssues = (
@@ -125,7 +145,34 @@ export const draft2020Converter = (
 };
 
 /**
+ * Validate a value, keeping the value Ajv leaves in its place. Options such as `useDefaults` change a nested value in
+ * place, but `coerceTypes` replaces the root value itself (`'1'` with `1`, or `'a'` with `['a']` for `'array'`), which
+ * only reaches the caller through a parent to set it on.
+ *
+ * @param validator - Ajv validate function
+ * @param value - value to validate
+ * @returns whether it is valid, and the value after validation: `value` itself unless the root was coerced
+ */
+const run = (validator: AjvValidate, value: unknown): { isValid: boolean; value: unknown } => {
+    const parentData = { value };
+    // Ajv's defaults for a root value, but for the parent. `dynamicAnchors` is written to, so it is new each call.
+    const isValid = validator(value, {
+        parentData,
+        instancePath: '',
+        parentDataProperty: 'value',
+        // Ajv's type leaves out scalars, which its code takes as any other value
+        rootData: value as Readonly<Record<string, unknown>>,
+        dynamicAnchors: {},
+    });
+    return { isValid, value: parentData.value };
+};
+
+/**
  * Wrap an Ajv validate function as a `JuniperValidator`.
+ *
+ * `validate` returns the value as validated, coerced if Ajv's `coerceTypes` replaced it. `is` and `assert` can only
+ * vouch for the value they are given, so a value that only matches once it is replaced fails them: `is` returns
+ * `false`, and `assert` throws pointing to `validate`.
  *
  * @param validator - Ajv validate function
  * @param jsonSchema - Standard JSON Schema of the schema it validates
@@ -136,24 +183,34 @@ export const toJuniperValidator = <T>(
     jsonSchema: StandardJSONSchemaV1.Converter
 ): JuniperValidator<T> => {
     const validate = (value: unknown): StandardSchemaV1.Result<T> => {
-        if (validator(value)) {
+        const result = run(validator, value);
+        if (result.isValid) {
             return {
-                value: value as T,
+                value: result.value as T,
             };
         }
-        return { issues: toIssues(validator, value) };
+        return { issues: toIssues(validator, result.value) };
     };
 
     return {
-        is: (x): x is T => validator(x),
+        is: (x): x is T => {
+            const result = run(validator, x);
+            return result.isValid && Object.is(result.value, x);
+        },
         assert: x => {
-            if (validator(x)) {
-                return;
+            const result = run(validator, x);
+            if (result.isValid) {
+                if (Object.is(result.value, x)) {
+                    return;
+                }
+                throw new Error(
+                    "Value only matches schema once coerced (Ajv's `coerceTypes` option), which replaces the value itself: use `validate()`, which returns the coerced value"
+                );
             }
             throw new Error(
                 [
                     'Value does not match schema:',
-                    ...toIssues(validator, x).map(
+                    ...toIssues(validator, result.value).map(
                         issue => `  ${formatPath(issue.path)}: ${issue.message}`
                     ),
                 ].join('\n'),

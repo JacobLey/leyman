@@ -534,6 +534,20 @@ suite('standaloneModule', () => {
         });
     });
 
+    test('Coerces the root value as makeValidator does', async () => {
+        const options = { coerceTypes: 'array' } as const;
+        const schemas = { count: numberSchema(), tags: arraySchema(stringSchema()) };
+        const { count, tags } = await importStandalone({ schemas, ajv: options });
+        expect(count!.validate('10')).to.deep.equal({ value: 10 });
+        expect(tags!.validate('a')).to.deep.equal({ value: ['a'] });
+        expect(count!.is('10')).to.equal(false);
+        const assert: JuniperValidator<unknown>['assert'] = count!.assert;
+        expect(() => {
+            assert('10');
+        }).to.throw(Error, 'Value only matches schema once coerced');
+        expect(makeValidator(schemas.count, options).validate('10')).to.deep.equal({ value: 10 });
+    });
+
     suite('Options', () => {
         for (const option of ['esm', 'formats', 'process', 'regExp', 'source'] as const) {
             test(`Rejects code.${option}`, () => {
