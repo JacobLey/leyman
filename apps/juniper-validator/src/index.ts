@@ -180,33 +180,32 @@ export const makeValidator = <T>(
     const json = isSchema(schema) ? schema.toJSON({ schema: true }) : schema;
     // eslint-disable-next-line @typescript-eslint/no-deprecated, sonarjs/deprecation -- Dropped (even for untyped callers) so `instancePath`, which issue paths are parsed from, stays a JSON Pointer
     const { jsPropertySyntax, ...ajvOptions }: AjvOptions = { ...options };
+    const ajv = new Ajv2020({
+        // Emitted by Juniper's discriminated `oneOf`
+        discriminator: true,
+        // A JSON object has no inherited properties: without this, Ajv reads `properties`, `dependentRequired` and
+        // `dependentSchemas` from the prototype too, so `{}` has a `constructor` (a function) and a `valueOf`.
+        // https://ajv.js.org/options.html#ownproperties
+        ownProperties: true,
+        // Rejects open tuples (`prefixItem()` on an array with no `maxItems`), which Juniper supports:
+        // items after `prefixItems` are only constrained by `items`, if present.
+        // https://json-schema.org/draft/2020-12/json-schema-core#section-10.3.1.1
+        strictTuples: false,
+        // Rejects a property named in `properties` that a `patternProperties` pattern also matches.
+        // Both keywords apply to such a property, so it must match both schemas.
+        // https://json-schema.org/draft/2020-12/json-schema-core#section-10.3.2.2
+        allowMatchingProperties: true,
+        // Rejects a `required` property that `properties` doesn't name. `required` only asks for the property to
+        // be present: `patternProperties` or `additionalProperties` may describe it, or nothing.
+        // https://json-schema.org/draft/2020-12/json-schema-validation#section-6.5.3
+        strictRequired: false,
+        ...ajvOptions,
+        strict: true,
+    });
     // Standard formats (`email`, `uuid`, `date-time`, ...), which strict mode otherwise rejects as unknown.
-    const ajv = addFormats(
-        new Ajv2020({
-            // Emitted by Juniper's discriminated `oneOf`
-            discriminator: true,
-            // A JSON object has no inherited properties: without this, Ajv reads `properties`, `dependentRequired` and
-            // `dependentSchemas` from the prototype too, so `{}` has a `constructor` (a function) and a `valueOf`.
-            // https://ajv.js.org/options.html#ownproperties
-            ownProperties: true,
-            // Rejects open tuples (`prefixItem()` on an array with no `maxItems`), which Juniper supports:
-            // items after `prefixItems` are only constrained by `items`, if present.
-            // https://json-schema.org/draft/2020-12/json-schema-core#section-10.3.1.1
-            strictTuples: false,
-            // Rejects a property named in `properties` that a `patternProperties` pattern also matches.
-            // Both keywords apply to such a property, so it must match both schemas.
-            // https://json-schema.org/draft/2020-12/json-schema-core#section-10.3.2.2
-            allowMatchingProperties: true,
-            // Rejects a `required` property that `properties` doesn't name. `required` only asks for the property to
-            // be present: `patternProperties` or `additionalProperties` may describe it, or nothing.
-            // https://json-schema.org/draft/2020-12/json-schema-validation#section-6.5.3
-            strictRequired: false,
-            ...ajvOptions,
-            strict: true,
-        })
-    )
-        .addFormat('iri', iriPattern)
-        .addFormat('iri-reference', iriReferencePattern);
+    // Both add to `ajv` in place and return it typed as Ajv's base class, so `ajv` is kept rather than their result.
+    addFormats(ajv);
+    ajv.addFormat('iri', iriPattern).addFormat('iri-reference', iriReferencePattern);
     if (isSchema(schema)) {
         addMetadataKeywords(ajv, json);
     }
