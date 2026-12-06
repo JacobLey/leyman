@@ -78,6 +78,7 @@
     "vitest": "catalog:",
     "vitest-chain": "workspace:^",
     "vue": "catalog:",
-    "xenever": "workspace:^"
+    "xenever": "workspace:^",
+    "zod": "catalog:"
   }
 }

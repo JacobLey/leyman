@@ -930,9 +930,15 @@ importers:
       mocha-chain:
         specifier: workspace:^
         version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
+      typebox:
+        specifier: 'catalog:'
+        version: 1.4.3
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   apps/juniper-arbitrary:
     dependencies:
@@ -1070,9 +1076,15 @@ importers:
       mocha-chain:
         specifier: workspace:^
         version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
+      typebox:
+        specifier: 'catalog:'
+        version: 1.4.3
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   apps/nx-lifecycle:
     dependencies:
@@ -2778,6 +2790,9 @@ importers:
       xenever:
         specifier: workspace:^
         version: file:apps/xenever(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+      zod:
+        specifier: 'catalog:'
+        version: 4.6.7
 
   e2e/configs-standalone:
     devDependencies:

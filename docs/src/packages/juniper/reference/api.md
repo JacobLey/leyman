@@ -31,6 +31,7 @@ Some keywords can only be set with a method, because TypeScript can't infer them
 | `OpenApi30JsonSchema` | `OpenApi30JsonSchema<number>`         | What `toJSON({ openApi30: true })` returns. See [OpenAPI](/packages/juniper/guides/openapi#typed-output).                                                                                    |
 | `EmptyObject`         | `EmptyObject`                         | An object with no properties. Mostly internal.                                                                                                                                               |
 | `PatternProperties`   | ``PatternProperties<`abc${string}`>`` | A string pattern type, for [`patternProperties`](/packages/juniper/reference/schemas#objectschema).                                                                                          |
+| `ImportedSchema`      | `ImportedSchema<T>`                   | What [`standardSchema`](#standardschema-source-name-options) and [`importedSchema`](#importedschema-t-document-name) return.                                                                 |
 | `KnownFormat`         | `KnownFormat`                         | String formats defined by JSON Schema and OpenAPI 3.0, for [`format`](/packages/juniper/reference/schemas#stringschema).                                                                     |
 
 `Schema` lets functions accept any schema that describes a type:
@@ -173,6 +174,36 @@ Defines a schema that references itself. See [Recursive schemas](/packages/junip
 | `build`   | `(self: RecursiveSchema<T>) => Schema<T>` | —       | Required. Builds the definition, given a reference to itself. Must produce `T`. |
 
 **Returns** `RecursiveSchema<T>` — a reference to the definition.
+
+## `standardSchema(source, name, options?)`
+
+Imports a schema from a library that implements [Standard JSON Schema](https://standardschema.dev/json-schema). See [Importing schemas](/packages/juniper/guides/importing-schemas).
+
+| Parameter                | Type                      | Default   | Description                                                                              |
+| ------------------------ | ------------------------- | --------- | ---------------------------------------------------------------------------------------- |
+| `source`                 | `StandardJSONSchemaV1`    | —         | Required. The other library's schema.                                                    |
+| `name`                   | `string`                  | —         | Required. Name of the definition, e.g. `User`. Schemas it references are named after it. |
+| `options.io`             | `'input' \| 'output'`     | `'input'` | Import what the source accepts, or what it produces (after defaults and transforms).     |
+| `options.libraryOptions` | `Record<string, unknown>` | —         | Passed to the source as is, e.g. Zod's `{ reused: 'ref' }`.                              |
+
+**Returns** `ImportedSchema<T>`, where `T` is the source's `StandardJSONSchemaV1.InferInput` (or `InferOutput` with `io: 'output'`). With `io` typed as either side, such as a variable of type `StandardSchemaOptions`, `T` is either type.
+
+The source is asked for `draft-2020-12` when this is called, and for `openapi-3.0` the first time the schema is serialized with `openApi30: true`, since a source may not serve that dialect. Each document is copied as soon as it is returned.
+
+**Throws** when called, if the source can't produce `draft-2020-12` (such as Zod for `z.date()`) or its document [can't be imported](/packages/juniper/guides/importing-schemas#what-is-rejected): among others, a reference that doesn't resolve, or a `$ref` inside a keyword whose schemas aren't followed, such as an extension keyword. The same holds for `openapi-3.0` when first serialized for OpenAPI 3.0.
+
+## `importedSchema<T>(document, name)`
+
+Imports a draft 2020-12 JSON Schema document, typed as `T`. See [Importing schemas](/packages/juniper/guides/importing-schemas#from-a-json-schema-document).
+
+| Parameter  | Type     | Default | Description                                                                              |
+| ---------- | -------- | ------- | ---------------------------------------------------------------------------------------- |
+| `document` | `object` | —       | Required. A plain object, copied so later changes to it don't reach the schema.          |
+| `name`     | `string` | —       | Required. Name of the definition, e.g. `Node`. Schemas it references are named after it. |
+
+**Returns** `ImportedSchema<T>`. Neither the type nor the document is validated, besides its references.
+
+**Throws** when called, if the document isn't a plain object (pointing to `standardSchema` when it has `~standard`), or it [can't be imported](/packages/juniper/guides/importing-schemas#what-is-rejected): among others, a reference that doesn't resolve, or a `$ref` inside a keyword whose schemas aren't followed. Only `const`, `default`, `enum`, `example` and `examples` count as data, where a `$ref` key is kept. Also throws from `toJSON({ openApi30: true })`.
 
 ## `components(schemas, options?)`
 

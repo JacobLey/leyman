@@ -336,6 +336,21 @@ suite('draft-07', () => {
             });
         });
 
+        test('References in contentSchema follow definitions', () => {
+            const schema = customSchema({
+                type: 'string',
+                contentMediaType: 'application/json',
+                contentSchema: { prefixItems: [{ $ref: '#/$defs/Item' }] },
+                $defs: { Item: { type: 'number' } },
+            });
+            expect(toDraft07(schema)).to.deep.equal({
+                type: 'string',
+                contentMediaType: 'application/json',
+                contentSchema: { items: [{ $ref: '#/definitions/Item' }] },
+                definitions: { Item: { type: 'number' } },
+            });
+        });
+
         test('Moves into allOf beside constraints', () => {
             const schema = customSchema({
                 $ref: '#/$defs/Name',

@@ -1,9 +1,10 @@
 import type { JsonSchema } from './types.js';
 
 // Draft 2020-12 keywords whose values hold subschemas, as one subschema, a list, or a map
-const subschemaKeywords = new Set([
+export const subschemaKeywords = new Set([
     'additionalProperties',
     'contains',
+    'contentSchema',
     'else',
     'if',
     'items',
@@ -13,8 +14,8 @@ const subschemaKeywords = new Set([
     'unevaluatedItems',
     'unevaluatedProperties',
 ]);
-const subschemaListKeywords = new Set(['allOf', 'anyOf', 'oneOf', 'prefixItems']);
-const subschemaMapKeywords = new Set([
+export const subschemaListKeywords = new Set(['allOf', 'anyOf', 'oneOf', 'prefixItems']);
+export const subschemaMapKeywords = new Set([
     '$defs',
     'dependentSchemas',
     'patternProperties',

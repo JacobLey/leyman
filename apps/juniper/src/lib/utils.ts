@@ -7,7 +7,7 @@ import type { JsonSchema } from './types.js';
  * @param b - second value to compare
  * @returns are deeply equal
  */
-const isDeepStrictEqual = (a: unknown, b: unknown): boolean => {
+export const isDeepStrictEqual = (a: unknown, b: unknown): boolean => {
     if (typeof a === 'object' && a !== null) {
         if (typeof b !== 'object' || b === null || Array.isArray(a) !== Array.isArray(b)) {
             return false;

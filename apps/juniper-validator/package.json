@@ -65,6 +65,8 @@
     "juniper-arbitrary": "workspace:^",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
-    "typescript": "catalog:"
+    "typebox": "catalog:",
+    "typescript": "catalog:",
+    "zod": "catalog:"
   }
 }

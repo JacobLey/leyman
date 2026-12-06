@@ -11,6 +11,13 @@ import { StringSchema } from './schemas/string.js';
 import { TupleSchema } from './schemas/tuple.js';
 
 export { components, type ComponentsParams, isSchema, type NestableSchema } from './lib/schema.js';
+export {
+    ImportedSchema,
+    type ImportedSchemaParams,
+    importedSchema,
+    standardSchema,
+    type StandardSchemaOptions,
+} from './schemas/imported.js';
 export { defineRecursive, RecursiveSchema } from './schemas/recursive.js';
 export { type SerializedSpec, type SerializedSpecValue, serializeSpec } from './lib/spec.js';
 

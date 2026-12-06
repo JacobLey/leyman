@@ -4,19 +4,20 @@ description: Every schema class, its JSON Schema and TypeScript equivalents, and
 
 # Schemas
 
-| Juniper class   | JSON Schema                           | TypeScript                                 |
-| --------------- | ------------------------------------- | ------------------------------------------ |
-| `ArraySchema`   | `type: 'array'`                       | `unknown[]`                                |
-| `BooleanSchema` | `type: 'boolean'`                     | `boolean`                                  |
-| `CustomSchema`  | Whatever is provided                  | Whatever is provided                       |
-| `EnumSchema`    | `enum: []`                            | Union of the provided literals             |
-| `MergeSchema`   | None (compositional)                  | `unknown`, then `\|` or `&` as appropriate |
-| `NeverSchema`   | `not: {}`                             | `never`                                    |
-| `NullSchema`    | `type: 'null'`                        | `null`                                     |
-| `NumberSchema`  | `type: 'number'` or `type: 'integer'` | `number`                                   |
-| `ObjectSchema`  | `type: 'object'`                      | `{}`                                       |
-| `StringSchema`  | `type: 'string'`                      | `string`                                   |
-| `TupleSchema`   | `type: 'array'`                       | `[unknown]`                                |
+| Juniper class    | JSON Schema                           | TypeScript                                 |
+| ---------------- | ------------------------------------- | ------------------------------------------ |
+| `ArraySchema`    | `type: 'array'`                       | `unknown[]`                                |
+| `BooleanSchema`  | `type: 'boolean'`                     | `boolean`                                  |
+| `CustomSchema`   | Whatever is provided                  | Whatever is provided                       |
+| `ImportedSchema` | A `$ref` to the imported document     | The source's type, or whatever is provided |
+| `EnumSchema`     | `enum: []`                            | Union of the provided literals             |
+| `MergeSchema`    | None (compositional)                  | `unknown`, then `\|` or `&` as appropriate |
+| `NeverSchema`    | `not: {}`                             | `never`                                    |
+| `NullSchema`     | `type: 'null'`                        | `null`                                     |
+| `NumberSchema`   | `type: 'number'` or `type: 'integer'` | `number`                                   |
+| `ObjectSchema`   | `type: 'object'`                      | `{}`                                       |
+| `StringSchema`   | `type: 'string'`                      | `string`                                   |
+| `TupleSchema`    | `type: 'array'`                       | `[unknown]`                                |
 
 - There is no `any` schema. Use `MergeSchema` for `unknown`. If `any` is truly required, use `CustomSchema`, whose default output is an always-valid empty schema.
 - In the tables below, **Constructor parameter** means the keyword can be passed to the constructor as well as set with its method. **Can be unset** means the method accepts `undefined` to remove it. **Changes types** means it narrows the inferred TypeScript type.
@@ -249,3 +250,17 @@ const mySchema = customSchema<{ foo: string }>({ foo: { type: 'string' } });
 ```
 
 Use `CustomSchema` when integrating with pre-existing JSON Schemas or adopting Juniper incrementally. Its use is discouraged in greenfield code.
+
+The JSON is inserted as it is, wherever the schema is used, so a `$ref` in it is resolved against the document it ends up in: `#` is that document's root, and `#/$defs/User` is one of Juniper's definitions. A document that references itself breaks when nested, so import it with `importedSchema` instead.
+
+Its methods besides `toJSON`, `cast` and `['~standard']` are typed `never`. Calling one anyway (through a cast) throws, rather than returning a schema that has lost the JSON.
+
+## `ImportedSchema`
+
+A schema from another library, or a JSON Schema document, made with [`standardSchema`](/packages/juniper/reference/api#standardschema-source-name-options) or [`importedSchema`](/packages/juniper/reference/api#importedschema-t-document-name). It is always emitted as a `$ref` to its definition. See [Importing schemas](/packages/juniper/guides/importing-schemas).
+
+Like `CustomSchema`, it has no methods besides `toJSON`, `cast` and `['~standard']`.
+
+`ImportedSchema.create({ name, document })` is what both functions are built on. `document(target)` returns the document for `'draft-2020-12'` or `'openapi-3.0'`. It is called for `'draft-2020-12'` when the schema is created, and for `'openapi-3.0'` the first time the schema is serialized with `openApi30: true`, and each document is copied as soon as it is returned. Use it for a source that has documents in both dialects but doesn't implement Standard JSON Schema.
+
+Calling a method it doesn't have anyway (through a cast) throws, as it does for `CustomSchema`.

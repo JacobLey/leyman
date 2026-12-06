@@ -682,6 +682,28 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
     }
 
     /**
+     * Add a definition a schema emits besides its own JSON, as {@link define} does for the schema itself.
+     * For schemas that bring their own definitions, such as an imported document's.
+     *
+     * @param definitions - definitions collector
+     * @param name - name to define it under
+     * @param schema - schema emitted under that name
+     * @param params - serialization params
+     * @throws {Error} when a different schema is already defined with `name`
+     */
+    protected static registerDefinition(
+        definitions: Definitions,
+        name: string,
+        schema: AbstractSchema<SchemaGenerics<any>>,
+        params: SerializationParams
+    ): void {
+        AbstractSchema.#registerDefinition(definitions, name, schema, {
+            openApi30: params.openApi30,
+            definitions,
+        });
+    }
+
+    /**
      * Append an `allOf` restriction on schema.
      *
      * @see {@link https://json-schema.org/understanding-json-schema/reference/combining.html#allof}

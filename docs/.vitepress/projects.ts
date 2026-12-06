@@ -142,6 +142,7 @@ export const packages: readonly Package[] = [
                     { text: 'Reusing schemas', link: 'guides/reusing-schemas' },
                     { text: 'Deriving object schemas', link: 'guides/deriving-object-schemas' },
                     { text: 'OpenAPI', link: 'guides/openapi' },
+                    { text: 'Importing schemas', link: 'guides/importing-schemas' },
                     { text: 'Recipes', link: 'guides/recipes' },
                     { text: 'ESLint', link: 'guides/eslint' },
                 ],

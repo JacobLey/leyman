@@ -203,4 +203,5 @@ multipleOfFive.toJSON(); // { type: 'integer', multipleOf: 5 }
 - [Reusing schemas](/packages/juniper/guides/reusing-schemas) with `define`, including recursive schemas.
 - [Deriving object schemas](/packages/juniper/guides/deriving-object-schemas) for create, update and response shapes.
 - [OpenAPI](/packages/juniper/guides/openapi) components and the 3.0 dialect.
+- [Importing schemas](/packages/juniper/guides/importing-schemas) from Zod, TypeBox or JSON Schema files.
 - The [schema reference](/packages/juniper/reference/schemas) lists every schema and keyword.

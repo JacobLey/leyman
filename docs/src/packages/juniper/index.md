@@ -37,6 +37,7 @@ Hover over any identifier in the examples on this site to see its inferred type.
 - One definition renders as JSON Schema 2020-12 (also used by OpenAPI 3.1) or as OpenAPI 3.0. Keywords 3.0 lacks are rewritten where possible, and dropped otherwise.
 - Every schema implements [Standard JSON Schema](https://standardschema.dev/), so tools that accept it can take Juniper schemas directly.
 - `.define('User')` emits a schema as a `$ref` and adds it to `$defs` or OpenAPI `components` for you.
+- Schemas from Zod, TypeBox or a JSON Schema file can be [imported](/packages/juniper/guides/importing-schemas) into Juniper schemas, so a codebase can move over one schema at a time.
 - Every method returns a new schema, so a shared base schema is safe to reuse, narrow with `pick`, `omit` and `partial`, or combine with `extend`.
 
 ## Compared to

@@ -18,6 +18,10 @@ import { copyJson } from '#internal/lib/utils.js';
  *
  * The provided schema is copied, both when created and in `toJSON()`, so changes to either don't reach the other.
  *
+ * The schema is inserted as is, wherever it is used. A `$ref` in it is therefore resolved against the document it ends
+ * up in: `#` is that document's root, and `#/$defs/User` one of Juniper's definitions (which may be what you want).
+ * To nest a document that references itself, use `standardSchema` or `importedSchema`, which rewrite its references.
+ *
  * @template T
  */
 export class CustomSchema<T> extends AbstractSchema<SchemaGenerics<T>> {

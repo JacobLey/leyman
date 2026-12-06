@@ -2,18 +2,19 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- juniper`, never by hand.
-efd753716a797cff61681a9a4e28ce435064b7341b0468d46279b553df3d40c1  apps/juniper/README.md
+d329e87b5c03988b599d161442bedd3a42cddec32f26e10e30113e638ffd3178  apps/juniper/README.md
 e9b830f5a12a0e3aba5755c876b5020553537f5ae478f293a8140d2baf7af8b0  apps/juniper/WHY-JUNIPER.md
 80882cfbddf5c0d1a5f88cd8ff4b5c524167b356e79b24b0bf0f58e1bc5287c7  apps/juniper/dist/eslint/plugin.d.ts
 965119f87e67496c11ea079dfdcd517ff9d135005d202da19ba8037f5ca3f7c0  apps/juniper/dist/eslint/rules/top-level-schema.d.ts
-89be3717401e3c17fc43d147bc8d0403a07c4c6c1af982d1f0b72c441ae20ce6  apps/juniper/dist/index.d.ts
-3b5ae62671b5fdd4139c34db01dcf5450778bce4914745bb2645287206962f15  apps/juniper/dist/lib/schema.d.ts
+2ba009fec7d7ebf3787f9f3aa42e1a837206057b4b6376136d2733e3752c1aa9  apps/juniper/dist/index.d.ts
+4b2ebf8bb59fccb890e6cb9b71cf8998e0b072ad9a7ac6f39ef661893e30136f  apps/juniper/dist/lib/schema.d.ts
 ca48c530fa8c68309f9e0c19429e0b09ddb116a1ef56a708d31a30659c6eab5a  apps/juniper/dist/lib/spec.d.ts
 682d2bf7a1c3ed76497a84adb946e7df2f08bde53ffa00c7ec09c59d3a0e7130  apps/juniper/dist/lib/types.d.ts
 839cfe6203ef04ba5dca305c3c08a384ccdf6c0fc0e291cdf5bc88631ca11788  apps/juniper/dist/schemas/array.d.ts
 8ab58d9f038af17a7ea14760707703a2e56e4ad9c17a08c2a3ac5247f0626b37  apps/juniper/dist/schemas/boolean.d.ts
-36def74313a178e2f95c146044ad43896efe2a7f09437a802a42b54ba24f4560  apps/juniper/dist/schemas/custom.d.ts
+dfbda34829a4d869608c5c86483a75458ecdd0531c01b314a4c310dc94442b61  apps/juniper/dist/schemas/custom.d.ts
 44fb8c8d193235c8a1c8047bf3daf5ccdfe9a17375c1a09563f3cd610c3ed9b1  apps/juniper/dist/schemas/enum.d.ts
+b6792163312f966757e26152081c15c176d5f3625d3e4f0ced7fe2bec45589c4  apps/juniper/dist/schemas/imported.d.ts
 af5f9b0afcf65ae9ac6f2ce47f97649bdeb767d3b6458de561b6bccd3c94b1e0  apps/juniper/dist/schemas/merge.d.ts
 102f6b0dac26803ef44c9b4004a0b67838b8f7b47c2818d88c25797c6aa884c8  apps/juniper/dist/schemas/never.d.ts
 1e298f14eec7893a4e70c50746d1310c4aa39277ba96718107072e78b9089ad4  apps/juniper/dist/schemas/null.d.ts

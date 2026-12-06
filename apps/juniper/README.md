@@ -37,6 +37,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 - [Usage](#usage)
 - [Schemas](#schemas)
 - [Reusing schemas with define](#reusing-schemas-with-define)
+- [Importing schemas from other libraries](#importing-schemas-from-other-libraries)
 - [API](#api)
 - [Recipes](#recipes)
 - [ESLint rules](#eslint-rules)
@@ -179,19 +180,20 @@ TypeScript's errors for these don't say what to change:
 
 Juniper exports the following schema classes with their JSON Schema and TypeScript equivalents:
 
-| Juniper Class   | JSON Schema                           | TypeScript                                 |
-| --------------- | ------------------------------------- | ------------------------------------------ |
-| `ArraySchema`   | `type: 'array'`                       | `unknown[]`                                |
-| `BooleanSchema` | `type: 'boolean'`                     | `boolean`                                  |
-| `CustomSchema`  | N/A (whatever is provided)            | N/A (whatever is provided)                 |
-| `EnumSchema`    | `enum: []`                            | Union `\|` of provided literals            |
-| `MergeSchema`   | N/A (compositional schema)            | `unknown`, then `\|` or `&` as appropriate |
-| `NeverSchema`   | `not: {}`                             | `never`                                    |
-| `NullSchema`    | `type: 'null'`                        | `null`                                     |
-| `NumberSchema`  | `type: 'number'` OR `type: 'integer'` | `number`                                   |
-| `ObjectSchema`  | `type: 'object'`                      | `{}`                                       |
-| `StringSchema`  | `type: 'string'`                      | `string`                                   |
-| `TupleSchema`   | `type: 'array'`                       | `[unknown]`                                |
+| Juniper Class    | JSON Schema                           | TypeScript                                 |
+| ---------------- | ------------------------------------- | ------------------------------------------ |
+| `ArraySchema`    | `type: 'array'`                       | `unknown[]`                                |
+| `BooleanSchema`  | `type: 'boolean'`                     | `boolean`                                  |
+| `CustomSchema`   | N/A (whatever is provided)            | N/A (whatever is provided)                 |
+| `ImportedSchema` | A `$ref` to the imported document     | The source's type, or whatever is provided |
+| `EnumSchema`     | `enum: []`                            | Union `\|` of provided literals            |
+| `MergeSchema`    | N/A (compositional schema)            | `unknown`, then `\|` or `&` as appropriate |
+| `NeverSchema`    | `not: {}`                             | `never`                                    |
+| `NullSchema`     | `type: 'null'`                        | `null`                                     |
+| `NumberSchema`   | `type: 'number'` OR `type: 'integer'` | `number`                                   |
+| `ObjectSchema`   | `type: 'object'`                      | `{}`                                       |
+| `StringSchema`   | `type: 'string'`                      | `string`                                   |
+| `TupleSchema`    | `type: 'array'`                       | `[unknown]`                                |
 
 Notes:
 
@@ -199,6 +201,7 @@ Notes:
 - `MergeSchema` without merging anything is a generic `unknown`. Methods like `allOf` and `anyOf` can produce unions such as `number | string`.
 - `TupleSchema` is a convenience wrapper around `ArraySchema` that enforces strict tuples. The same result can be achieved with `ArraySchema` directly.
 - `CustomSchema` is for breaking out of the Juniper environment. Its use is discouraged but may be the best option when integrating with existing JSON Schemas or for gradual adoption.
+- `ImportedSchema` holds a schema from another library, or a whole JSON Schema document. See [Importing schemas from other libraries](#importing-schemas-from-other-libraries).
 - There is no `any` schema. Use `MergeSchema` for `unknown`. If `any` is truly required, use `CustomSchema` (default output is an always-valid empty schema).
 
 ## Reusing schemas with define
@@ -339,6 +342,94 @@ const spec = serializeSpec({
 
 A complete users and posts API, built both ways, with [openapi3-ts](https://www.npmjs.com/package/openapi3-ts) and with `serializeSpec()`, and checked to be valid OpenAPI 3.0 and 3.1, is in [e2e/juniper-openapi](https://github.com/JacobLey/leyman/blob/main/e2e/juniper-openapi/test/data/api.ts).
 
+## Importing schemas from other libraries
+
+A codebase that already describes its data with Zod, TypeBox or plain JSON Schema documents rarely moves to Juniper in one change. Those schemas can be used inside Juniper schemas in the meantime, so each one is rewritten when it is convenient.
+
+The difficulty is references. A library writes each `$ref` against the root of its own document (`#/$defs/User`, or `#` for a schema that contains itself), so they point at the wrong place once the document is a property of another schema. `standardSchema` and `importedSchema` turn every schema the document references into a definition of its own, named after the import, and rewrite the references to those definitions.
+
+`standardSchema` takes a schema from any library that implements [Standard JSON Schema](https://standardschema.dev/json-schema), such as Zod, and infers its type:
+
+```ts
+import { arraySchema, objectSchema, type SchemaType, standardSchema, stringSchema } from 'juniper';
+import { z } from 'zod';
+
+const Category = z.object({
+    name: z.string(),
+    get children() {
+        return z.array(Category);
+    },
+});
+
+const product = objectSchema({
+    properties: {
+        title: stringSchema(),
+        categories: arraySchema(standardSchema(Category, 'Category')),
+    },
+    required: ['title'],
+});
+
+type Product = SchemaType<typeof product>;
+// { title: string; categories?: { name: string; children: ... }[] }
+
+product.toJSON();
+// {
+//     type: 'object',
+//     properties: {
+//         title: { type: 'string' },
+//         categories: { type: 'array', items: { $ref: '#/$defs/Category' } },
+//     },
+//     required: ['title'],
+//     $defs: {
+//         Category: {
+//             type: 'object',
+//             properties: {
+//                 name: { type: 'string' },
+//                 children: { type: 'array', items: { $ref: '#/$defs/Category' } },
+//             },
+//             required: ['name', 'children'],
+//         },
+//     },
+// }
+```
+
+Zod wrote that reference as `{ $ref: '#' }`. Left as it was, it would have pointed at the product.
+
+`importedSchema` takes a JSON Schema document, for a library without Standard JSON Schema or a schema kept in a file. Its type is given as the generic parameter:
+
+```ts
+import { importedSchema } from 'juniper';
+import { type Static, Type } from 'typebox';
+
+const Node = Type.Cyclic(
+    { Node: Type.Object({ value: Type.Number(), next: Type.Optional(Type.Ref('Node')) }) },
+    'Node'
+);
+
+importedSchema<Static<typeof Node>>(Node, 'Node').toJSON();
+// {
+//     $ref: '#/$defs/Node',
+//     $defs: {
+//         Node: { $ref: '#/$defs/Node.Node' },
+//         'Node.Node': {
+//             type: 'object',
+//             required: ['value'],
+//             properties: { value: { type: 'number' }, next: { $ref: '#/$defs/Node.Node' } },
+//         },
+//     },
+// }
+```
+
+An import behaves like a schema with [`define(name)`](#reusing-schemas-with-define): it is emitted as a `$ref` wherever it is used, its definitions are collected by `toJSON()`, `components()` and `serializeSpec()`, and the same import can be used any number of times. Some things differ from a schema built with Juniper:
+
+- Only what the library writes into its JSON Schema comes across. Zod leaves `.refine()`, and any other check JSON Schema can't express, out of its output, so a validator built from the Juniper schema doesn't run it.
+- A schema the document references is named after the import: `Category.User` for one in `$defs` (or `definitions`), and the import's name followed by the path for one anywhere else, such as `Category.properties.owner`. `$id`, `$anchor`, `$schema`, `$defs` and `definitions` are removed, since nothing refers to them afterwards.
+- The same document imported twice under one name is one definition. Different documents under one name throw when serialized, and so does an import that shares a name with a `define`. Two imports that use the same schema each keep a copy: Zod schemas `A` and `B` that both use one with the id `Address` emit `A.Address` and `B.Address`.
+- A reference that Juniper can't keep correct throws an error saying where it is. That covers a reference to another document, one that doesn't resolve, `$dynamicRef`, a `$schema` of another dialect, and a `$ref` inside a keyword whose schemas aren't followed, such as an extension keyword.
+- `standardSchema` asks the library for draft 2020-12 when it is called, and for OpenAPI 3.0 the first time the schema is serialized with `openApi30: true`. A document given to `importedSchema` is taken to be draft 2020-12, so it can't be serialized for OpenAPI 3.0.
+
+[`customSchema`](#customschema) doesn't do any of this. It inserts its JSON as it is, which is what you want for a fragment with no references of its own.
+
 ## API
 
 ### Helper Types
@@ -353,8 +444,9 @@ A complete users and posts API, built both ways, with [openapi3-ts](https://www.
 | `PatternProperties`   | ``PatternProperties<`abc${string}`>``      | Describes a string pattern type. See [`ObjectSchema.patternProperties`](#objectschema).                                                                                                                                                               |
 | `KnownFormat`         | `KnownFormat`                              | String formats defined by JSON Schema and OpenAPI 3.0. See [`StringSchema.format`](#stringschema).                                                                                                                                                    |
 | `RecursiveSchema`     | `RecursiveSchema<T>`                       | What [`defineRecursive`](#definerecursivetname-build) returns, and its `self` argument.                                                                                                                                                               |
+| `ImportedSchema`      | `ImportedSchema<T>`                        | What [`standardSchema`](#standardschemasource-name-options) and [`importedSchema`](#importedschematdocument-name) return.                                                                                                                             |
 
-`isSchema(value)` is a type guard for whether `value` is a Juniper schema (`value is Schema<T>`). `ComponentsParams`, `SerializedSpec`, `SerializedSpecValue`, `JsonSchemaType` and `EmptyIndex` are also exported, for typing the parameters and results of the functions above.
+`isSchema(value)` is a type guard for whether `value` is a Juniper schema (`value is Schema<T>`). `ComponentsParams`, `StandardSchemaOptions`, `ImportedSchemaParams`, `SerializedSpec`, `SerializedSpecValue`, `JsonSchemaType` and `EmptyIndex` are also exported, for typing the parameters and results of the functions above.
 
 ### Constructors
 
@@ -520,6 +612,57 @@ Defines a schema that references itself. See [Recursive schemas](#recursive-sche
 | `build`   | `(self: RecursiveSchema<T>) => Schema<T>` | —       | Required. Builds the definition, given a reference to itself. Must produce `T`. |
 
 **Returns** `RecursiveSchema<T>` — a reference to the definition.
+
+---
+
+#### `standardSchema(source, name, options?)`
+
+Imports a schema from a library that implements [Standard JSON Schema](https://standardschema.dev/json-schema). See [Importing schemas from other libraries](#importing-schemas-from-other-libraries).
+
+| Parameter                | Type                      | Default   | Description                                                                              |
+| ------------------------ | ------------------------- | --------- | ---------------------------------------------------------------------------------------- |
+| `source`                 | `StandardJSONSchemaV1`    | —         | Required. The other library's schema.                                                    |
+| `name`                   | `string`                  | —         | Required. Name of the definition, e.g. `User`. Schemas it references are named after it. |
+| `options.io`             | `'input' \| 'output'`     | `'input'` | Import what the source accepts, or what it produces (after defaults and transforms).     |
+| `options.libraryOptions` | `Record<string, unknown>` | —         | Passed to the source as is, e.g. Zod's `{ reused: 'ref' }`.                              |
+
+**Returns** `ImportedSchema<T>`, where `T` is the source's `StandardJSONSchemaV1.InferInput` (or `InferOutput` with `io: 'output'`).
+
+With `io` typed as either side (such as a variable of type `StandardSchemaOptions`), `T` is either type.
+
+The source is asked for `draft-2020-12` when `standardSchema` is called, so the result doesn't depend on when it is first serialized. It is asked for `openapi-3.0` the first time the schema is serialized with `openApi30: true`, since a source may not serve that dialect. Each document is copied as soon as the source returns it. Draft-07 (through [`['~standard']`](#standard)) is converted from the draft 2020-12 document, as for every schema.
+
+**Throws** when called, if the source can't produce `draft-2020-12` (such as Zod for `z.date()`), or its document can't be imported (see [`importedSchema`](#importedschematdocument-name)), or `name` is empty. When first serialized for OpenAPI 3.0, it throws the same for the `openapi-3.0` document, and when a definition would get a name with characters other than letters, digits, `.`, `-` and `_`, which `components.schemas` doesn't allow.
+
+---
+
+#### `importedSchema<T>(document, name)`
+
+Imports a draft 2020-12 JSON Schema document. See [Importing schemas from other libraries](#importing-schemas-from-other-libraries).
+
+| Parameter  | Type     | Default | Description                                                                              |
+| ---------- | -------- | ------- | ---------------------------------------------------------------------------------------- |
+| `document` | `object` | —       | Required. A plain object, copied so later changes to it don't reach the schema.          |
+| `name`     | `string` | —       | Required. Name of the definition, e.g. `Node`. Schemas it references are named after it. |
+
+**Returns** `ImportedSchema<T>`. Neither the type nor the document is validated, besides its references. A document without `$schema` is taken to be draft 2020-12.
+
+Every `$ref` is resolved the way a validator would: against the `$id` of the schema around it, then by JSON Pointer or `$anchor`. A pointer is read both as written and percent-decoded, and must find one schema, because Zod writes definition names into `$ref` unencoded (`#/$defs/50%`, or `#/$defs/a%20b` for the id `a%20b`).
+
+Only the subschemas of draft 2020-12 keywords (`contentSchema` included) and `definitions` are followed. Every other keyword is searched, extension keywords included, and a reference inside one throws rather than being left to break. Only `const`, `default`, `enum`, `example` and `examples` count as data, so a `$ref` key inside them is kept as it is.
+
+**Throws** when called if `document` isn't a plain object (pointing to `standardSchema` when it has `~standard`) or `name` is empty, and, naming the JSON Pointer of the problem, for:
+
+- a `$ref` that doesn't resolve to a schema in the document, such as a reference to another document or a TypeBox `Ref` to nothing
+- `$dynamicRef`, `$dynamicAnchor`, `$recursiveRef`, `$recursiveAnchor` or `$vocabulary`, which depend on where a schema is evaluated from
+- a `$schema` other than draft 2020-12's
+- an `$id` with a fragment, or the same `$id` or `$anchor` twice
+- a `$ref`, or one of the keywords above, inside a keyword whose schemas aren't followed: draft-07's `dependencies`, an extension keyword such as `x-meta`, or a `discriminator`'s `mapping`
+- a `$ref` whose pointer finds one schema as written and another percent-decoded
+- an `$id`, `$anchor` or `$ref` that isn't a string
+- two referenced schemas that would get the same name
+
+`toJSON({ openApi30: true })` throws as well, since the document only exists as draft 2020-12. Use `standardSchema` with a source that serves `openapi-3.0` for that.
 
 ---
 
@@ -928,6 +1071,20 @@ const mySchema = customSchema<{ foo: string }>({ foo: { type: 'string' } });
 ```
 
 Use `CustomSchema` when integrating with pre-existing JSON Schemas or adopting Juniper incrementally. Its use is discouraged in greenfield code.
+
+The JSON is inserted as it is, wherever the schema is used, so a `$ref` in it is resolved against the document it ends up in: `#` is that document's root, and `#/$defs/User` is one of Juniper's definitions. That is useful for pointing at a definition on purpose, but a document that references itself breaks when nested. Use [`standardSchema` or `importedSchema`](#importing-schemas-from-other-libraries) for those.
+
+Its methods besides `toJSON`, `cast` and `['~standard']` are typed `never`. Calling one anyway (through a cast) throws, rather than returning a schema that has lost the JSON.
+
+---
+
+### `ImportedSchema`
+
+A schema from another library, or a JSON Schema document, made with [`standardSchema`](#standardschemasource-name-options) or [`importedSchema`](#importedschematdocument-name). It is always emitted as a `$ref` to its definition. Like `CustomSchema`, it has no methods besides `toJSON`, `cast` and `['~standard']`.
+
+`ImportedSchema.create({ name, document })` is what both functions are built on: `document(target)` returns the document for `'draft-2020-12'` or `'openapi-3.0'`. It is called for `'draft-2020-12'` when the schema is created, and for `'openapi-3.0'` the first time the schema is serialized with `openApi30: true`, and each document is copied as soon as it is returned. Use it for a source that has documents in both dialects but doesn't implement Standard JSON Schema.
+
+Calling a method it doesn't have anyway (through a cast) throws, as it does for `CustomSchema`.
 
 ## Recipes
 
