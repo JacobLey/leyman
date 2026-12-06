@@ -313,7 +313,7 @@ catalogs:
     eslint-plugin-react: ~7.37.5
     eslint-plugin-react-hooks: ~7.1.1
     eslint-plugin-regexp: ~3.3.2
-    eslint-plugin-sonarjs: ~4.2.2
+    eslint-plugin-sonarjs: ~4.2.3
     eslint-plugin-unicorn: ~79.0.0
   # `@types/node` for published packages, one catalog per support floor: a package uses the one its `engines.node`
   # names (checked by `check-package`), so its source can't use an API newer than the oldest Node.js it supports.
