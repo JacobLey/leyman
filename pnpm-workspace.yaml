@@ -17,6 +17,9 @@ packages:
   - '!**/test/**'
 
 autoInstallPeers: false
+# Fail an install that resolves (any dependency change) on an unmet peer. A frozen install skips resolution, so this
+# guards lockfile changes as they are made, not a lockfile that arrives already written
+strictPeerDependencies: true
 disallowWorkspaceCycles: true
 # Install workspace dependencies as copies of their published files, with peers resolved from each dependent,
 # like a package from the registry. Builds keep the copies current (`sync-injected`).
