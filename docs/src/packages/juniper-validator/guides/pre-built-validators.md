@@ -98,9 +98,9 @@ The `makeValidator` variants also import the demo's spec package, as a real app 
 
 | Variant                                      | Median | 90th percentile | Files loaded |
 | -------------------------------------------- | ------ | --------------- | ------------ |
-| A process that does nothing                  | 12 ms  | 13 ms           |              |
-| `makeValidator`                              | 89 ms  | 95 ms           | 126 (430 kB) |
-| `makeValidator` with `validateSchema: false` | 55 ms  | 60 ms           | 126 (430 kB) |
+| A process that does nothing                  | 12 ms  | 14 ms           |              |
+| `makeValidator`                              | 92 ms  | 98 ms           | 127 (433 kB) |
+| `makeValidator` with `validateSchema: false` | 57 ms  | 63 ms           | 127 (433 kB) |
 | The generated module                         | 17 ms  | 19 ms           | 8 (40 kB)    |
 
 The generated module is 21 kB (2.5 kB gzipped). Once loaded, validating a note took the same time either way, about 0.5 µs for a valid note and 0.3 µs for an invalid one. That is a single sample (one run of 200,000 calls each), so take it as rough.

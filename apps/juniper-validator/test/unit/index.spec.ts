@@ -1,5 +1,5 @@
 import type { StandardJSONSchemaV1, StandardSchemaV1 } from '@standard-schema/spec';
-import type { SchemaType } from 'juniper';
+import type { JsonSchema, SchemaType } from 'juniper';
 import type { AssertionType, JuniperValidator, ValidatorType } from 'juniper-validator';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
@@ -323,6 +323,121 @@ suite('juniper-validator', () => {
             Error,
             ['Value does not match schema:', '  /a~1b/1: must be number'].join('\n')
         );
+    });
+
+    suite('__proto__ keys Ajv mishandles', () => {
+        const parse = (json: string): JsonSchema<unknown> =>
+            JSON.parse(json) as JsonSchema<unknown>;
+        const proto = (json: string): unknown => JSON.parse(json);
+
+        test('Rejects one in a keyword whose keys Ajv skips, at any depth', () => {
+            for (const keyword of ['dependencies', 'patternProperties', 'properties']) {
+                expect(() =>
+                    makeValidator(
+                        parse(`{"allOf":[{"type":"object","${keyword}":{"__proto__":{}}}]}`)
+                    )
+                ).to.throw(
+                    `Schema has a "__proto__" key in "${keyword}", which Ajv skips, so it would never be checked`
+                );
+            }
+        });
+
+        test('Rejects one in a schema a $ref reaches under any keyword', () => {
+            const options = { keywords: ['x-lib'], useDefaults: true };
+            expect(() =>
+                makeValidator(
+                    parse(
+                        '{"$ref":"#/x-lib/a","x-lib":{"a":{"type":"object","properties":{"__proto__":{}}}}}'
+                    ),
+                    options
+                )
+            ).to.throw('Schema has a "__proto__" key in "properties"');
+            expect(() =>
+                makeValidator(
+                    parse(
+                        '{"$ref":"#/x-lib/a","x-lib":{"a":{"type":"object","properties":{"x":{"default":{"__proto__":1}}}}}}'
+                    ),
+                    options
+                )
+            ).to.throw('Schema has a "__proto__" key in a "default"');
+        });
+
+        test('Checks a property named like a data keyword as the schema it is', () => {
+            expect(() =>
+                makeValidator(
+                    parse(
+                        '{"type":"object","properties":{"const":{"properties":{"__proto__":{}}}}}'
+                    )
+                )
+            ).to.throw('Schema has a "__proto__" key in "properties"');
+        });
+
+        test('Accepts one in dependentRequired and dependentSchemas, which Ajv checks', () => {
+            const required = makeValidator(
+                parse('{"type":"object","dependentRequired":{"__proto__":["a"]}}')
+            );
+            expect(required.is(proto('{"__proto__":1,"a":1}'))).to.equal(true);
+            expect(required.is(proto('{"__proto__":1}'))).to.equal(false);
+            const schemas = makeValidator(
+                parse('{"type":"object","dependentSchemas":{"__proto__":{"required":["a"]}}}')
+            );
+            expect(schemas.is(proto('{"__proto__":1}'))).to.equal(false);
+        });
+
+        test('Rejects one in a default that useDefaults inserts, and only with it', () => {
+            for (const json of [
+                '{"type":"object","properties":{"x":{"default":[{"__proto__":{"a":1}}]}}}',
+                '{"not":{"type":"object","properties":{"x":{"default":{"__proto__":1}}}}}',
+            ]) {
+                expect(() => makeValidator(parse(json), { useDefaults: true })).to.throw(
+                    'Schema has a "__proto__" key in a "default", which `useDefaults` would insert as the prototype of the value rather than a property (ajv-validator/ajv#2679)'
+                );
+                expect(() => makeValidator(parse(json), { useDefaults: 'empty' })).to.throw(
+                    'Schema has a "__proto__" key in a "default"'
+                );
+                expect(() => makeValidator(parse(json))).not.to.throw();
+            }
+        });
+
+        test('Accepts a property named default', () => {
+            const named = makeValidator(
+                parse('{"type":"object","properties":{"default":{"const":{"__proto__":1}}}}'),
+                { useDefaults: true }
+            );
+            expect(named.is(proto('{"default":{"__proto__":1}}'))).to.equal(true);
+            expect(named.is({ default: {} })).to.equal(false);
+        });
+
+        test("Checks the schemas of Ajv's schemas option too", () => {
+            expect(() =>
+                makeValidator(
+                    { $ref: 'https://example.com/a' },
+                    {
+                        schemas: {
+                            a: parse(
+                                '{"$id":"https://example.com/a","properties":{"__proto__":{}}}'
+                            ),
+                        },
+                    }
+                )
+            ).to.throw(
+                'Schema "a" of Ajv\'s `schemas` option has a "__proto__" key in "properties"'
+            );
+            const name = makeValidator(
+                { $ref: 'https://example.com/b' },
+                { schemas: [{ $id: 'https://example.com/b', type: 'string' }] }
+            );
+            expect(name.is('b')).to.equal(true);
+        });
+
+        test('Accepts one in a const or an enum, whatever keys sit beside it', () => {
+            const point = makeValidator(parse('{"const":{"properties":{"__proto__":1}}}'));
+            expect(point.is(proto('{"properties":{"__proto__":1}}'))).to.equal(true);
+            expect(point.is({ properties: {} })).to.equal(false);
+            const listed = makeValidator(parse('{"enum":[{"dependencies":{"__proto__":1}}]}'));
+            expect(listed.is(proto('{"dependencies":{"__proto__":1}}'))).to.equal(true);
+            expect(listed.is({ dependencies: {} })).to.equal(false);
+        });
     });
 
     suite('Coercion', () => {
