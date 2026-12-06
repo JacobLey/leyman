@@ -45,7 +45,7 @@ export type NormalizedParams = { inputs?: ManifestInputs } & (
 export interface PopulateOptions {
     check?: boolean | null | undefined;
     dryRun?: boolean | null | undefined;
-    cwd?: Directory | null | undefined;
+    cwd?: Directory;
     targetDir?: string | null | undefined;
     clean?: boolean | null | undefined;
     /**
