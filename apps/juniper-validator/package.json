@@ -30,7 +30,8 @@
   ],
   "exports": {
     ".": "./dist/index.js",
-    "./idn": "./dist/idn.js"
+    "./idn": "./dist/idn.js",
+    "./standalone": "./dist/standalone.js"
   },
   "imports": {
     "#internal/*": "./dist/*",

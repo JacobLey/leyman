@@ -15,10 +15,15 @@
     "url": "https://github.com/JacobLey/leyman/issues"
   },
   "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/tsconfig.tsbuildinfo",
+    "!dist/file-content.*",
     "out",
     "!out/.generated.json"
   ],
   "exports": {
+    ".": "./dist/spec.js",
     "./openapi.json": "./out/openapi.json",
     "./notes.openapi.yaml": "./out/notes.openapi.yaml"
   },

@@ -168,7 +168,10 @@ export const packages: readonly Package[] = [
             { text: 'Getting started', link: 'getting-started' },
             {
                 text: 'Guides',
-                items: [{ text: 'Standard Schema', link: 'guides/standard-schema' }],
+                items: [
+                    { text: 'Standard Schema', link: 'guides/standard-schema' },
+                    { text: 'Pre-built validators', link: 'guides/pre-built-validators' },
+                ],
             },
             { text: 'Reference', items: [{ text: 'API', link: 'reference/api' }] },
         ],

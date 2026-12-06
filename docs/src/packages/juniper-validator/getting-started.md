@@ -159,4 +159,5 @@ const fromFile = makeValidator(JSON.parse('{ "type": "string" }'));
 ## Next steps
 
 - [Standard Schema](/packages/juniper-validator/guides/standard-schema): use a validator with any library that accepts Standard Schema.
+- [Pre-built validators](/packages/juniper-validator/guides/pre-built-validators): generate validators when the project is built, so processes start faster.
 - [API reference](/packages/juniper-validator/reference/api): Ajv options, formats and utility types.

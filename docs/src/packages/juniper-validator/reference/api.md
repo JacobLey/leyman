@@ -1,5 +1,5 @@
 ---
-description: makeValidator, JuniperValidator and the utility types of juniper-validator.
+description: makeValidator, standaloneModule, JuniperValidator, the juniper-validator/standalone entry point and the utility types of juniper-validator.
 ---
 
 # API
@@ -8,10 +8,10 @@ description: makeValidator, JuniperValidator and the utility types of juniper-va
 
 Compiles a schema into a validator. Compiling is the slow part, so make each validator once and reuse it.
 
-| Parameter | Type                                               | Default | Description                                                                                      |
-| --------- | -------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------ |
-| `schema`  | `Schema<T> \| JsonSchema<T>`                       | —       | A Juniper schema, or a rendered JSON Schema object. Juniper schemas are rendered with `$schema`. |
-| `options` | `Omit<AjvOptions, 'jsPropertySyntax' \| 'strict'>` | `{}`    | [Ajv options](https://ajv.js.org/options.html).                                                  |
+| Parameter | Type                         | Default | Description                                                                                      |
+| --------- | ---------------------------- | ------- | ------------------------------------------------------------------------------------------------ |
+| `schema`  | `Schema<T> \| JsonSchema<T>` | —       | A Juniper schema, or a rendered JSON Schema object. Juniper schemas are rendered with `$schema`. |
+| `options` | `ValidatorOptions`           | `{}`    | [Ajv options](https://ajv.js.org/options.html), except `jsPropertySyntax` and `strict`.          |
 
 **Returns** `JuniperValidator<T>`, typed by the schema.
 
@@ -54,6 +54,37 @@ Without it, `makeValidator` rejects a schema using either format, as strict mode
 - An `idn-email` is RFC 6531's: its local part may be quoted and hold any Unicode, and its domain is an `idn-hostname` with at least two labels, or an IPv4 or IPv6 address literal.
 - The Unicode 18.0 tables are built into the package, so which characters a label may hold doesn't depend on the runtime's Unicode version. Only normalizing a hostname to NFC uses the runtime's own Unicode data (Unicode 16 on Node 22), so a hostname with characters newer than that may normalize, and so validate, differently from one runtime to the next.
 
+## `standaloneModule(params)`
+
+Generates the source of a module exporting a `JuniperValidator` for each schema, and its declarations, for runtime to import instead of compiling with Ajv. See [Pre-built validators](/packages/juniper-validator/guides/pre-built-validators).
+
+| Parameter          | Type                                   | Default | Description                                                                                                                                                                                                                                                    |
+| ------------------ | -------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `params.schemas`   | `Record<string, Schema \| JsonSchema>` | —       | The schemas, by export name. Each key must be a JavaScript identifier that isn't a reserved word or `__proto__`, and each schema an object.                                                                                                                    |
+| `params.typesFrom` | `string`                               | —       | A module specifier, relative to the generated file, of a module exporting each schema under its key. The declarations type each validator by that module's export of the same name, not by the schema passed. Without it, each is `JuniperValidator<unknown>`. |
+| `params.ajv`       | `ValidatorOptions`                     | `{}`    | The same options as `makeValidator`'s. A format that is a function or an object (other than `idnFormats`), a keyword with a `validate` or `compile` function, and `code.source`, `code.esm`, `code.formats`, `code.process`, `code.regExp` and `$comment`, throw.              |
+
+**Returns** `{ js: string; dts: string }`, the module's JavaScript and its declarations, to write side by side (`validators.js` and `validators.d.ts`).
+
+Each schema is compiled on an Ajv instance of its own, as `makeValidator` compiles it, so a `$ref` to another key's schema fails and two keys may share an `$id`.
+
+It throws for a key that can't name an export, an option generated code can't honour, a schema that isn't an object, an `$id` holding `*/`, a `__proto__` key in a schema, an `$async` schema, or a schema Ajv rejects (with the same hints as `makeValidator`).
+
+## `juniper-validator/standalone`
+
+The entry point generated modules import. It never loads Ajv's compiler or Juniper. Only generated code should need it, but its exports are covered by semver, since generated modules depend on their names.
+
+| Export              | Description                                                                                                                                                             |
+| ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fromStandalone`    | `fromStandalone<T>(validate, jsonSchema)` wraps one of Ajv's standalone validate functions, and the draft 2020-12 JSON Schema it validates, as a `JuniperValidator<T>`. |
+| `isDeepEqual`       | Ajv's deep equality, for `const`, `enum` and `uniqueItems`.                                                                                                             |
+| `ucs2length`        | Ajv's string length in code points, for `minLength` and `maxLength`.                                                                                                    |
+| `formats`           | The formats of ajv-formats, typed `Readonly<Record<string, unknown>>`. Generated code reads those that are functions from it.                                           |
+| `JuniperValidator`  | The same type as the main entry point's.                                                                                                                                |
+| `StandaloneType<S>` | The type a Juniper schema or typed `JsonSchema` accepts, `unknown` for a plain object, and `never` for `any`. The declarations type each validator with it.             |
+| `AjvValidate`       | The type of a validate function `fromStandalone` takes: called with a value, it returns whether it's valid, and sets `errors` when it isn't.                            |
+| `AjvError`          | The type of an error in `AjvValidate`'s `errors`: the `keyword`, `instancePath`, `params` and `message` that issues are made from.                                      |
+
 ## `JuniperValidator<T>`
 
 Returned by `makeValidator`, and implements [`StandardSchemaV1<T>`](/packages/juniper-validator/guides/standard-schema) and [`StandardJSONSchemaV1<T>`](/packages/juniper-validator/guides/standard-schema#json-schema).
@@ -69,10 +100,11 @@ Returned by `makeValidator`, and implements [`StandardSchemaV1<T>`](/packages/ju
 
 ## Utility types
 
-| Type            | Example                           | Description                                                              |
-| --------------- | --------------------------------- | ------------------------------------------------------------------------ |
-| `ValidatorType` | `ValidatorType<typeof validator>` | The type a validator checks for. The same as `SchemaType` of its schema. |
-| `AssertionType` | `AssertionType<typeof validator>` | The type of a validator's `assert`, to annotate it with.                 |
+| Type               | Example                           | Description                                                              |
+| ------------------ | --------------------------------- | ------------------------------------------------------------------------ |
+| `ValidatorType`    | `ValidatorType<typeof validator>` | The type a validator checks for. The same as `SchemaType` of its schema. |
+| `AssertionType`    | `AssertionType<typeof validator>` | The type of a validator's `assert`, to annotate it with.                 |
+| `ValidatorOptions` | `ValidatorOptions`                | The options `makeValidator` and `standaloneModule` take.                 |
 
 ```ts
 import { numberSchema } from 'juniper';

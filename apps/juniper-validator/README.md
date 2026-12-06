@@ -23,8 +23,10 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 - [API](#api)
   - [makeValidator](#makevalidatorschema-options)
   - [JuniperValidator](#junipervalidatort)
+  - [standaloneModule](#standalonemoduleparams)
   - [Utility Types](#utility-types)
 - [IDN formats](#idn-formats)
+- [Pre-built validators](#pre-built-validators)
 - [Also See](#also-see)
 
 ## Install
@@ -78,7 +80,7 @@ Ajv is used internally to compile and run validation. The `strict` option is alw
 
 Ajv stops at the first failure within a schema, so `validate` reports one issue for an object missing two properties unless you pass `allErrors: true`.
 
-Most of the time `makeValidator` takes is Ajv compiling its metaschema, once per validator: 20 validators took about 130 ms with it and 20 ms without. To build many at startup, pass `validateSchema: false` to skip it. It is what rejects a mistake like `.multipleOf(0)`, so keep it on in a test that builds the same schemas.
+Most of the time `makeValidator` takes is Ajv compiling its metaschema, once per validator: 20 validators took about 130 ms with it and 20 ms without. To build many at startup, pass `validateSchema: false` to skip it. It is what rejects a mistake like `.multipleOf(0)`, so keep it on in a test that builds the same schemas. To skip compiling at startup altogether, generate the validators when the project is built: see [Pre-built validators](#pre-built-validators).
 
 The validator also implements [Standard JSON Schema](https://standardschema.dev/), the same as the Juniper schema it was made from. A validator made from a plain `JsonSchema` object only supports the `'draft-2020-12'` target, and throws for the others.
 
@@ -143,6 +145,22 @@ if ('issues' in result) {
 
 ---
 
+### `standaloneModule(params)`
+
+Generates the source of a module exporting a `JuniperValidator` for each schema, and its declarations. See [Pre-built validators](#pre-built-validators).
+
+**Parameters**
+
+| Parameter          | Type                                   | Default | Description                                                                                                                                                                                                                                                                                              |
+| ------------------ | -------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `params.schemas`   | `Record<string, Schema \| JsonSchema>` | —       | Required. The schemas, by export name. Each key must be a JavaScript identifier that isn't a reserved word or `__proto__`, and each schema an object.                                                                                                                                                    |
+| `params.typesFrom` | `string`                               | —       | Optional. A module specifier, relative to the generated file (such as `'../src/schemas.js'`), of a module exporting each schema under its key. The declarations type each validator by that module's export of the same name, not by the schema passed. Without it, each is `JuniperValidator<unknown>`. |
+| `params.ajv`       | `ValidatorOptions`                     | `{}`    | Optional. The same options as `makeValidator`'s. A format must be a regular expression, a string, `true` or one of `idnFormats`, and a keyword can't have a `validate` or `compile` function. `code.source`, `code.esm`, `code.formats`, `code.process`, `code.regExp` and `$comment` throw.             |
+
+**Returns** `{ js: string; dts: string }`: the module's JavaScript, and its declarations. Write them side by side, such as `validators.js` and `validators.d.ts`.
+
+---
+
 ### Utility Types
 
 #### `ValidatorType<V>`
@@ -181,6 +199,54 @@ const hostname = makeValidator(stringSchema().format('idn-hostname'), { formats:
 Without it, `makeValidator` rejects a schema using either format, as Ajv's strict mode rejects any unknown format, and the error says to pass `idnFormats`. To add formats of your own too, spread it: `{ formats: { ...idnFormats, sku: /^[A-Z]{3}-\d{4}$/v } }`.
 
 A hostname is checked by IDNA2008 and an email address by RFC 6531, with Unicode 18.0 tables built into the package, so which characters a label may hold doesn't depend on the runtime. Only normalizing a hostname to NFC uses the runtime's own Unicode data (Unicode 16 on Node 22), so a hostname with characters newer than that may normalize, and so validate, differently from one runtime to the next.
+
+## Pre-built validators
+
+`makeValidator` compiles a schema each time it's called: Ajv writes JavaScript for the schema and evaluates it with `new Function`. That costs tens of milliseconds in every process, which adds up when every process starts cold (a Lambda function, say), and some runtimes don't allow `new Function` at all (Cloudflare Workers, or a page with a strict Content Security Policy).
+
+Ideally that work happens once, when the project is built, and each process only loads the result. `standaloneModule` does this with Ajv's [standalone code](https://ajv.js.org/standalone.html). It takes the schemas by name, and returns the source of a module and its declarations, which export a ready `JuniperValidator` for each. Each is compiled on its own, as `makeValidator` compiles each schema, so it validates the same way as `makeValidator`'s with the same options, with the same issues and `assert` messages, and is typed by its schema.
+
+A script run by the build generates the module:
+
+```ts
+import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { standaloneModule } from 'juniper-validator';
+import * as schemas from '@my-app/schemas';
+
+const { js, dts } = standaloneModule({
+    schemas: { note: schemas.note, user: schemas.user },
+    // Imported by the declarations, relative to the generated file
+    typesFrom: '@my-app/schemas',
+});
+
+await rm('generated', { force: true, recursive: true });
+await mkdir('generated');
+await writeFile('generated/validators.js', js);
+await writeFile('generated/validators.d.ts', dts);
+```
+
+And the code imports it:
+
+```ts
+import { note } from '../generated/validators.js';
+
+note.assert(body);
+// body is typed by the `note` schema here
+```
+
+Generate the module in a build step that runs before the code that imports it is compiled, into a folder git ignores. Don't commit it or edit it by hand. It's only right for the schemas, options and versions of `juniper-validator` and Ajv it was generated from, and a build step generates it again whenever one of them changes. The schemas need to be importable before the rest of the code is built, so keep them in a package or module of their own. The [`juniper-validator-standalone` e2e package](https://github.com/JacobLey/leyman/tree/main/e2e/juniper-validator-standalone) generates validators this way, as an Nx target with the right inputs and outputs.
+
+- The generated module imports only `juniper-validator/standalone`, and `juniper-validator/idn` when `idnFormats` is passed. It never loads Ajv's compiler or Juniper, and works under pnpm's strict layout, where your project can't import `ajv` itself.
+- Each key becomes a named export, so it must be a JavaScript identifier that isn't a reserved word or `__proto__`. The name of a global, such as `Object`, is fine.
+- With `typesFrom`, the declarations take each validator's type from that module's export of the same name, not from the schema passed, so it must export exactly those schemas. If it can't be found, or lacks a key, the validator is typed `JuniperValidator<never>`, so code using it fails to compile, even under `skipLibCheck`.
+- Schemas in one module don't see each other: a `$ref` from one key's schema to another's fails, as it does with `makeValidator`, and two keys may share an `$id`.
+- The keys are sorted, so the same schemas, options and versions always give the same output, whatever order they are passed in.
+- A format must be a regular expression (a string is made one), `true`, or one of the built-in ones (those of ajv-formats, `iri`, `iri-reference` and `idnFormats`), because a function can't be written into the module. A format that is a function or an object throws, naming it. So does a keyword with a `validate` or `compile` function (one defined by `code` or `macro` works), the `code.source`, `code.esm`, `code.formats`, `code.process`, `code.regExp` and `$comment` options, `$async` schemas, a schema that isn't an object, an `$id` holding `*/`, which would end the comment Ajv writes it into, and a `__proto__` key anywhere in a schema (Ajv's `schemas` option included), which an object literal in the module would take for the prototype ([ajv#2679](https://github.com/ajv-validator/ajv/issues/2679)).
+- `~standard.jsonSchema` returns the schema's draft 2020-12 JSON Schema, which the module holds, and throws for any other target, the same as a validator made from a plain JSON Schema object.
+
+On the four schemas of the [OpenAPI demo](https://jacobley.github.io/leyman/demos/openapi/), a fresh Node.js 26 process that loads the validators and validates a value with each took 88 ms with `makeValidator`, 54 ms with `validateSchema: false`, and 16 ms with the generated module, where a process that does nothing took 11 ms. The `makeValidator` runs include importing the schemas, which loads Juniper, as a real app's would (about 10 ms of it). Validating took the same time either way. The [docs site](https://jacobley.github.io/leyman/packages/juniper-validator/guides/pre-built-validators) has the full results and the command to reproduce them.
+
+`juniper-validator/standalone` is what generated code runs on: `fromStandalone`, which wraps one of Ajv's standalone functions as a `JuniperValidator`, Ajv's runtime helpers, and the formats of ajv-formats. Only generated code should need to import it, but its exports are covered by semver like the rest of the package, since generated modules depend on their names.
 
 ## Also See
 

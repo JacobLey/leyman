@@ -4,7 +4,7 @@ description: A small notes API built properly from the spec down to the database
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:692b42f4204fb0158f50c8df7d6e1ae7 Generated from demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:d73c2d101e79b1fcd13f23740419c841 Generated from demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md instead, and the description only here. -->
 
 # OpenAPI
 
@@ -128,7 +128,7 @@ const spec = serializeSpec({
 
 (Trimmed: the [full spec](https://github.com/JacobLey/leyman/blob/main/demos/openapi/spec/src/spec.ts) has every operation, and the bearer security scheme.)
 
-The `populate-files` target writes the document to `out/openapi.json`, and the same document as YAML to `out/notes.openapi.yaml`. Both are committed, and CI fails if either is stale. The package exports only those files. The client and server read the JSON at runtime (`@leyman/demo-openapi-spec/openapi.json`), and import their types from the YAML (`@leyman/demo-openapi-spec/notes.openapi.yaml`) through [genever-content-mapper](https://github.com/JacobLey/leyman/tree/main/apps/genever-content-mapper), as any outside consumer would, rather than importing the TypeScript. The YAML's name ends in `.openapi.yaml` because TypeScript won't map a `.json` file, and a compound extension leaves other YAML files alone.
+The `populate-files` target writes the document to `out/openapi.json`, and the same document as YAML to `out/notes.openapi.yaml`. Both are committed, and CI fails if either is stale. The package exports those files, and the Juniper schemas themselves (`import { noteSchema } from '@leyman/demo-openapi-spec'`), from which [`e2e/juniper-validator-standalone`](https://github.com/JacobLey/leyman/tree/main/e2e/juniper-validator-standalone) generates validators at build time. The client and server read the JSON at runtime (`@leyman/demo-openapi-spec/openapi.json`), and import their types from the YAML (`@leyman/demo-openapi-spec/notes.openapi.yaml`) through [genever-content-mapper](https://github.com/JacobLey/leyman/tree/main/apps/genever-content-mapper), as any outside consumer would, rather than importing the TypeScript. The YAML's name ends in `.openapi.yaml` because TypeScript won't map a `.json` file, and a compound extension leaves other YAML files alone.
 
 The package is also a Go module (`github.com/JacobLey/leyman/demos/openapi/spec`), whose one file embeds `out/openapi.json` as `spec.OpenAPI`, so the [Go client and server](https://github.com/JacobLey/leyman/tree/main/demos/openapi/go) read the same bytes rather than a copy. Go's embedding only reaches files inside the module's own directory, which is why the module lives here rather than beside the Go code.
 

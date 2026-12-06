@@ -453,6 +453,14 @@ This is also the route for types generated from a schema: call `genever()` from 
 
 ---
 
+### `generate-validators`
+
+Generates a module of pre-built validators with `juniper-validator`'s `standaloneModule`, by running the project's `test/generate-validators.ts` (with Node.js directly), which writes `generated/validators.js` and its `.d.ts`. Runs in `build:run`, after the dependencies the script imports are built, and clears `generated/` first. `generated/` is gitignored: never commit or edit it. Hashes the script, `package.json`, the dependencies' builds and the Node.js version, with `generated/` as its output. The test targets hash the generated files through their own `inputs` (`{ "dependentTasksOutputFiles": "**/generated/**/*", "transitive": true }`), since `dependency-builds` only matches `dist/`. See `e2e/juniper-validator-standalone`.
+
+**Add when:** A project imports validators generated from Juniper schemas.
+
+---
+
 ### `sync-injected`
 
 Mirrors the package's published files (`pnpm pack --dry-run`) into its injected copies in `node_modules/.pnpm` ([`sync-injected.mjs`](../../../leyman/nx-plugin/scripts/sync-injected.mjs)). Workspace dependencies are installed as copies (`injectWorkspacePackages`), made at install time, so without this dependents would keep seeing the `dist/` from the last `pnpm install`. Never cached: it must also run when `tsc` is a cache hit, since restoring `dist/` doesn't update the copies.

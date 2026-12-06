@@ -87,6 +87,7 @@
     "tsc": "build:run",
     "vitepress-build": "build:run",
     "rust-wasm": "build:run",
+    "generate-validators": "build:run",
     "populate-files": "build:post",
     "tsc-test": "test:compile",
     "playwright-install": "test:compile",

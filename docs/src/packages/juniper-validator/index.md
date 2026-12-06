@@ -39,6 +39,7 @@ if (validator.is(input)) {
 - Validators implement [Standard Schema](https://standardschema.dev/), so they work with any library that accepts Standard Schema validators, such as form libraries and API frameworks. See [Standard Schema](/packages/juniper-validator/guides/standard-schema).
 - Schemas are compiled with [Ajv](https://ajv.js.org/) in strict mode, and standard formats like `email`, `uuid` and `date-time` are validated.
 - It takes a Juniper schema, or a rendered JSON Schema object.
+- Validators can be generated when the project is built, so a process loads them in a fraction of the time and runs where `new Function` isn't allowed. See [Pre-built validators](/packages/juniper-validator/guides/pre-built-validators).
 
 ## Related
 

@@ -1,0 +1,59 @@
+{
+  "$schema": "../../leyman/main/node_modules/nx/schemas/project-schema.json",
+  "name": "@leyman/e2e-juniper-validator-standalone",
+  "targets": {
+    "biome": {},
+    "eslint": {},
+    "generate-validators": {},
+    "tsc-test": {
+      "inputs": [
+        "...",
+        {
+          "dependentTasksOutputFiles": "**/generated/**/*",
+          "transitive": true
+        }
+      ]
+    },
+    "mocha-integration-test": {
+      "inputs": [
+        "...",
+        {
+          "dependentTasksOutputFiles": "**/generated/**/*",
+          "transitive": true
+        }
+      ]
+    },
+    "bench": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node test/bench.ts",
+        "cwd": "{projectRoot}"
+      },
+      "cache": false,
+      "dependsOn": [
+        "build"
+      ]
+    },
+    "install:_": {},
+    "install": {},
+    "prepare:_": {},
+    "prepare:generate": {},
+    "prepare:format": {},
+    "prepare": {},
+    "check:_": {},
+    "check:lint": {},
+    "check": {},
+    "build:_": {},
+    "build:run": {},
+    "build:post": {},
+    "build:sync": {},
+    "build": {},
+    "test:_": {},
+    "test:compile": {},
+    "test:run": {},
+    "test:report": {},
+    "test": {},
+    "verify:_": {},
+    "verify": {}
+  }
+}

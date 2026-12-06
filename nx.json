@@ -880,6 +880,32 @@
         "build:run"
       ]
     },
+    "generate-validators": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node test/generate-validators.ts",
+        "cwd": "{projectRoot}"
+      },
+      "cache": true,
+      "inputs": [
+        {
+          "runtime": "node --version"
+        },
+        "{projectRoot}/package.json",
+        "{projectRoot}/test/generate-validators.ts",
+        "dependency-builds",
+        "^dependency-files",
+        {
+          "externalDependencies": []
+        }
+      ],
+      "outputs": [
+        "{projectRoot}/generated"
+      ],
+      "dependsOn": [
+        "build:_"
+      ]
+    },
     "sync-injected": {
       "executor": "nx:run-commands",
       "options": {
@@ -1271,7 +1297,8 @@
         "build:_",
         "tsc",
         "vitepress-build",
-        "rust-wasm"
+        "rust-wasm",
+        "generate-validators"
       ],
       "configurations": {
         "__lifecycle": {}
