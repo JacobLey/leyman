@@ -227,6 +227,9 @@ Fails if a `package.json` or catalog takes a package in this workspace from npm 
 
 Fails on an unmet peer dependency in `pnpm-lock.yaml` (`pnpm peers check --lockfile-only`), including through `peerDependencyRules`. `strictPeerDependencies` only fails an install that resolves, and pnpm writes the lockfile before that check, so an unmet peer from one failed install is accepted by every install after it, frozen ones included, and by a lockfile merged as text. This check reads the lockfile itself. Declaration warnings (a peer resolved but not declared) don't fail it. Runs in `check:lint`.
 
+<!-- @drop-when released https://github.com/pnpm/pnpm/issues/18727 tagged v* -->
+Reported as pnpm/pnpm#18727. Once strict installs fail on a lockfile's unmet peer, see whether the fix also covers a merged lockfile before dropping this target.
+
 ### `check-nx-targets`
 
 Fails if a key of `nx.json`'s `targetDefaults` is neither a stage or hook of `lifecycle.json` nor bound by it, or a file input of a target or named input (in `nx.json` or a `project.json`) is a pattern under a path Git ignores, which Nx can't see (`leyman/main/scripts/check-nx-targets.mjs`). `{projectRoot}` in `nx.json` is checked against the root `.gitignore`, and only `project.json` files Git would see are read. Runs in `check:lint`.
