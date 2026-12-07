@@ -13,13 +13,20 @@ export class TypedCustomEvent<Type extends string, Detail = null> extends Custom
 
     /**
      * @param type - event name
-     * @param args - native event options, including `detail`
+     * @param args - native event options, including `detail` (`CustomEventInit`, named through `CustomEvent` because
+     * `@types/node` doesn't declare it globally)
      */
     public constructor(
         type: Type,
         ...args: null extends Detail
-            ? [eventInitDict?: CustomEventInit<Detail>]
-            : [eventInitDict: CustomEventInit<Detail> & { detail: Detail }]
+            ? [eventInitDict?: ConstructorParameters<typeof CustomEvent<Detail>>[1]]
+            : [
+                  eventInitDict: NonNullable<
+                      ConstructorParameters<typeof CustomEvent<Detail>>[1]
+                  > & {
+                      detail: Detail;
+                  },
+              ]
     ) {
         super(type, ...args);
         const [eventInitDict] = args;

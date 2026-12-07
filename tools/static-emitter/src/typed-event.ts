@@ -10,9 +10,10 @@ export class TypedEvent<Type extends string> extends Event {
      * Only narrows the `type` parameter, so it can be inferred.
      *
      * @param type - event name
-     * @param eventInitDict - native event options
+     * @param eventInitDict - native event options (`EventInit`, named through `Event` because `@types/node` doesn't
+     * declare it globally)
      */
-    public constructor(type: Type, eventInitDict?: EventInit) {
+    public constructor(type: Type, eventInitDict?: ConstructorParameters<typeof Event>[1]) {
         super(type, eventInitDict);
     }
 }

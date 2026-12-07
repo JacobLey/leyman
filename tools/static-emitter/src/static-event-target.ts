@@ -1,5 +1,9 @@
 import type * as Types from './lib/types.js';
 
+// The native parameter types are named through `EventTarget`, because `@types/node` doesn't declare
+// `AddEventListenerOptions` or `EventListenerOrEventListenerObject` globally.
+type NativeListener = Parameters<EventTarget['addEventListener']>[1];
+
 /**
  * `EventTarget` that only accepts declared events.
  *
@@ -19,13 +23,9 @@ export class StaticEventTarget<Events extends Types.EventMap = Types.NoEvents> e
     public override addEventListener<K extends Types.EventName<Events>>(
         type: K,
         listener: Types.TypedEventListener<Events, K> | null,
-        options?: boolean | AddEventListenerOptions
+        options?: Parameters<EventTarget['addEventListener']>[2]
     ): void {
-        super.addEventListener(
-            type,
-            listener as EventListenerOrEventListenerObject | null,
-            options
-        );
+        super.addEventListener(type, listener as NativeListener, options);
     }
 
     /**
@@ -38,13 +38,9 @@ export class StaticEventTarget<Events extends Types.EventMap = Types.NoEvents> e
     public override removeEventListener<K extends Types.EventName<Events>>(
         type: K,
         listener: Types.TypedEventListener<Events, K> | null,
-        options?: boolean | EventListenerOptions
+        options?: Parameters<EventTarget['removeEventListener']>[2]
     ): void {
-        super.removeEventListener(
-            type,
-            listener as EventListenerOrEventListenerObject | null,
-            options
-        );
+        super.removeEventListener(type, listener as NativeListener, options);
     }
 
     /**
