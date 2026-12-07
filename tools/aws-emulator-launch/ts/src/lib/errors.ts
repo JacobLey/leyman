@@ -102,7 +102,7 @@ export class AwsEmulatorStartTimeoutError extends AwsEmulatorError {
 }
 
 /**
- * A file the startup line named couldn't be read, or lacks what it should hold (the region, the keys, a certificate),
+ * A file the startup line named couldn't be read, or lacks what it should hold (the region or a key),
  * so the emulator was stopped.
  */
 export class AwsEmulatorFileError extends AwsEmulatorError {

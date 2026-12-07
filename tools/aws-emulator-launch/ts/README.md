@@ -49,7 +49,7 @@ await dynamodb.listTables({});
 
 ## Usage
 
-The package is ESM only, and runs on Node.js 22.12 or later. It runs `aws-emulator` from `PATH` unless you pass its path as `binary`.
+The package is ESM only, and runs on Node.js 22.12 or later. Its declarations need Node.js's types (`@types/node`), which also declare `Symbol.asyncDispose` for `await using`. It runs `aws-emulator` from `PATH` unless you pass its path as `binary`.
 
 In a test suite, start the emulator in a hook that runs once (Mocha's root `before`, Vitest's `globalSetup`, or `beforeAll`) and stop it in the matching hook. The emulator starts empty, so tests create the tables and queues they use, ideally under names of their own so they don't need to clean up after each other.
 
@@ -88,7 +88,7 @@ The configuration of an AWS SDK for JavaScript v3 client of the emulator, such a
 | `maxAttempts`          | `3`, the SDK's default.                                                                                                                                          |
 | `retryMode`            | `'standard'`, the SDK's default.                                                                                                                                 |
 
-It takes an `AwsEmulator`, or the same `endpoint`, `region`, `credentials` and `ca` passed to another process, such as a server the tests start. It returns a new plain object each time, so the package needs no SDK.
+It takes an `AwsEmulator`, or the same `endpoint`, `region`, `credentials` and `ca` passed to another process, such as a server the tests start (typed `AwsEmulatorConnection`). It returns a new plain object each time, typed `AwsClientConfig`, so the package needs no SDK.
 
 ### `AwsEmulator`
 
