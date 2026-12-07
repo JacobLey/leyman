@@ -473,18 +473,24 @@ suite('notes', () => {
             expect(JSON.parse(json.stdout)).to.include({ title: 'Red\u{1B}[31m\nline' });
         });
 
-        withStackOnly.test('Shows each user only their own notes', async ({ api, configDir }) => {
+        withLogin.test('Shows each user only their own notes', async ({ api, configDir }) => {
             const bobDir = await mkdtempConfig();
             try {
-                await notes(bobDir, ['login', '--api', api], {
-                    env: { BROWSER: testBrowser, BROWSER_USER: 'bob' },
-                });
-                await notes(configDir, ['login', '--api', api], { env: { BROWSER: testBrowser } });
-                await notes(configDir, ['add', '--title', 'Dolly']);
-                await notes(bobDir, ['add', '--title', 'Polly']);
+                // Both users at once, as they would be
+                await Promise.all([
+                    notes(configDir, ['add', '--title', 'Dolly']),
+                    (async () => {
+                        await notes(bobDir, ['login', '--api', api], {
+                            env: { BROWSER: testBrowser, BROWSER_USER: 'bob' },
+                        });
+                        await notes(bobDir, ['add', '--title', 'Polly']);
+                    })(),
+                ]);
 
-                const mine = await notes(configDir, ['list', '--json']);
-                const bobs = await notes(bobDir, ['list', '--json']);
+                const [mine, bobs] = await Promise.all([
+                    notes(configDir, ['list', '--json']),
+                    notes(bobDir, ['list', '--json']),
+                ]);
 
                 const titles = (stdout: string): string[] =>
                     (JSON.parse(stdout) as { title: string }[]).map(({ title }) => title);
