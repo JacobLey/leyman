@@ -1567,6 +1567,34 @@ suite('ObjectSchema', () => {
             expect(validator({ createdAt: 'now', updatedAt: 'now' })).to.equal(false);
         });
 
+        test('Adds the patterns and combined schemas of the argument', () => {
+            const schema = objectSchema()
+                .unevaluatedProperties(false)
+                .extend(
+                    objectSchema()
+                        .patternProperties(
+                            '^z-' as PatternProperties<`z-${string}`>,
+                            stringSchema()
+                        )
+                        .anyOf([objectSchema().minProperties(1), objectSchema().maxProperties(0)])
+                        .oneOf([objectSchema().minProperties(2), objectSchema().maxProperties(1)])
+                        .not(objectSchema().minProperties(5))
+                        .if(objectSchema().minProperties(3), {
+                            then: objectSchema().maxProperties(4),
+                        })
+                );
+
+            expect(schema.toJSON()).to.deep.equal({
+                type: 'object',
+                patternProperties: { '^z-': { type: 'string' } },
+                unevaluatedProperties: false,
+                anyOf: [{ minProperties: 1 }, { maxProperties: 0 }],
+                oneOf: [{ minProperties: 2 }, { maxProperties: 1 }],
+                not: { minProperties: 5 },
+                allOf: [{ if: { minProperties: 3 }, then: { maxProperties: 4 } }],
+            });
+        });
+
         test('Keeps nullable and annotations of this schema', () => {
             const schema = user.nullable().extend(timestamps.title('Timestamps').nullable());
 

@@ -870,12 +870,12 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * Pass to `clone()`.
      *
      * @param schema - schema whose compositions are appended
-     * @param [allOf] - additional `allOf` schemas
+     * @param allOf - additional `allOf` schemas
      * @returns partial schema params
      */
     protected getMergedCompositionParams(
         schema: AbstractSchema<SchemaGenerics<any>>,
-        allOf: AbstractSchema<SchemaGenerics<any>>[] = []
+        allOf: readonly AbstractSchema<SchemaGenerics<any>>[]
     ): Partial<SchemaParams<T['type']>> {
         return {
             [allOfSym]: [...this.#allOf, ...schema.#allOf, ...allOf],
