@@ -212,17 +212,16 @@ const holdToAdditional = (
 };
 
 /**
- * `additionalProperties` and `items` only see the `patternProperties` and `prefixItems` next to
- * them, so once merged with another schema's their meaning is no longer captured exactly.
- * Declared `properties` are captured by {@link holdToAdditional}.
+ * `items` only sees the `prefixItems` next to it, so once merged with another schema's its meaning
+ * is no longer captured exactly. `additionalProperties` likewise only sees the `patternProperties`
+ * next to it, but an object with any `patternProperties` is left to the validator anyway, and
+ * declared `properties` are captured by {@link holdToAdditional}.
  *
  * @param left - branch to merge
  * @param right - branch to merge
  * @returns whether the merge loses part of the meaning of either
  */
 const doesMergeLoseScope = (left: Branch, right: Branch): boolean =>
-    (left.additionalProperties.length > 0 && right.patternProperties.size > 0) ||
-    (right.additionalProperties.length > 0 && left.patternProperties.size > 0) ||
     (left.items.length > 0 && right.prefixItems.length > 0) ||
     (right.items.length > 0 && left.prefixItems.length > 0);
 

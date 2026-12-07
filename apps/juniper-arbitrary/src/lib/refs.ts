@@ -8,16 +8,11 @@ import type { SchemaNode } from './flatten.js';
 const placeholderBase = 'https://juniper-arbitrary.invalid/root.json';
 
 /**
- * Keywords whose values are data, not schemas, so an `$id` inside them identifies nothing.
+ * Keywords whose values are data, not schemas, so an `$id` inside them identifies nothing. Only
+ * those that can hold an object: a list is only searched under a {@link listKeywords} keyword, so
+ * `enum`, `examples` and `required` are passed over anyway.
  */
-const dataKeywords = new Set([
-    'const',
-    'default',
-    'enum',
-    'examples',
-    'required',
-    'dependentRequired',
-]);
+const dataKeywords = new Set(['const', 'default', 'dependentRequired']);
 
 /**
  * Keywords holding a list of schemas.
