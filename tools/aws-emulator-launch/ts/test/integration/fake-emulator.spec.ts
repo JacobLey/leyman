@@ -1,3 +1,4 @@
+import type { Context } from 'mocha';
 import type { AwsEmulator } from 'aws-emulator-launch';
 import type { FakeEmulators } from '#test/helpers/fake-emulator.js';
 import { execFile } from 'node:child_process';
@@ -118,6 +119,8 @@ suite('launchAwsEmulator with a fake emulator', () => {
                 '{"fields":{"message":"emulator server information"}}',
                 '{"fields":{"message":"emulator server information","endpoint_url":"https://127.0.0.1:1"}}',
                 '{"fields":{"message":"emulator server information","endpoint_url":"https://127.0.0.1:1","config_file":"/c"}}',
+                '{"fields":{"message":"emulator server information","config_file":"/c","ca_file":"/a"}}',
+                '{"fields":{"message":"emulator server information","endpoint_url":"https://127.0.0.1:1","ca_file":"/a"}}',
                 await fakes.writeFiles('ignores'),
             ]);
 
@@ -127,6 +130,71 @@ suite('launchAwsEmulator with a fake emulator', () => {
             expect(emulator.endpoint).to.equal('https://127.0.0.1:1234');
         }
     );
+
+    withFakes.test('Skips the nested values of its config', async ({ fakes }) => {
+        const { binary } = await serving(fakes, 'nested', [
+            await fakes.writeFiles('nested', {
+                config: ['[default]', 's3 =', '  region = nested', 'region = eu-west-3', ''].join(
+                    '\n'
+                ),
+            }),
+        ]);
+
+        const emulator = await launchAwsEmulator({ binary });
+        await emulator.stop();
+
+        expect(emulator.region).to.equal('eu-west-3');
+    });
+
+    withFakes.test('Gives it no input', async ({ fakes }) => {
+        const line = await fakes.writeFiles('no-input');
+        // Reads until its input ends, which a pipe never would
+        const binary = await fakes.write(
+            'no-input',
+            ['cat > /dev/null', `echo ${shellQuote(line)}`, 'exec sleep 30'].join('\n')
+        );
+
+        const emulator = await launchAwsEmulator({ binary });
+        await emulator.stop();
+
+        expect(emulator.region).to.equal('eu-west-3');
+    });
+
+    withFakes.test('Takes timeouts of 2147483647 ms', async ({ fakes }) => {
+        const { binary } = await serving(fakes, 'longest', [await fakes.writeFiles('longest')]);
+
+        const emulator = await launchAwsEmulator({
+            binary,
+            startTimeoutMs: 2_147_483_647,
+            stopTimeoutMs: 2_147_483_647,
+        });
+        await emulator.stop();
+
+        expect(emulator.region).to.equal('eu-west-3');
+    });
+
+    withFakes.test('Keeps it running past startTimeoutMs once it started', async ({ fakes }) => {
+        const line = await fakes.writeFiles('keeps');
+        const termFile = path.join(fakes.dir, 'keeps.term');
+        // Records the SIGTERM of stop(), which a SIGKILL at the start timeout would have preempted
+        const binary = await fakes.write(
+            'keeps',
+            [
+                'sleep 30 &',
+                'sleeping=$!',
+                `trap 'kill $sleeping; echo terminated > ${shellQuote(termFile)}; exit 0' TERM`,
+                `echo ${shellQuote(line)}`,
+                'wait',
+            ].join('\n')
+        );
+        const emulator = await launchAwsEmulator({ binary, startTimeoutMs: 1000 });
+
+        // Expires after the start timeout would have, as it was set later
+        await setTimeout(1000);
+        await emulator.stop();
+
+        expect(await readFile(termFile, 'utf8')).to.equal('terminated\n');
+    });
 
     withFakes.test('Reads a startup line written in pieces', async ({ fakes }) => {
         const line = await fakes.writeFiles('pieces');
@@ -189,10 +257,10 @@ suite('launchAwsEmulator with a fake emulator', () => {
                     })
                 )
                     .to.be.rejectedWith(AwsEmulatorOptionError)
-                    .and.eventually.have.property(
-                        'message',
-                        `idleTimeoutMs must be a positive whole number of seconds, got ${idleTimeoutMs}`
-                    );
+                    .and.eventually.include({
+                        name: 'AwsEmulatorOptionError',
+                        message: `idleTimeoutMs must be a positive whole number of seconds, got ${idleTimeoutMs}`,
+                    });
             }
         );
     }
@@ -337,7 +405,9 @@ suite('launchAwsEmulator with a fake emulator', () => {
             await expect(launchAwsEmulator({ binary }))
                 .to.be.rejectedWith(AwsEmulatorNotRunError, 'getting-started')
                 .and.eventually.be.instanceOf(AwsEmulatorError)
-                .and.include({ name: 'AwsEmulatorNotRunError', binary });
+                .and.include({ name: 'AwsEmulatorNotRunError', binary })
+                .and.have.property('cause')
+                .that.has.property('code', 'ENOENT');
         }
     );
 
@@ -429,7 +499,7 @@ suite('launchAwsEmulator with a fake emulator', () => {
         });
     }
 
-    for (const version of ['1.0.290', '1.1.0', '2.0.0']) {
+    for (const version of ['1.0.290', '1.1.0', '1.10.0', '2.0.0', '10.0.0']) {
         withFakes.test(
             `Blames the timeout, not version ${version}, for a start timeout`,
             async ({ fakes }) => {
@@ -449,6 +519,8 @@ suite('launchAwsEmulator with a fake emulator', () => {
     for (const [name, version] of [
         ['fails', { text: 'Version: 1.0.290\n', code: 1 }],
         ['prints no version', { text: 'unknown option\n', code: 0 }],
+        ['prints a version within a line', { text: 'Release Version: 1.0.290\n', code: 0 }],
+        ['prints a prerelease version', { text: 'Version: 1.0.290-beta\n', code: 0 }],
     ] as const) {
         withFakes.test(
             `Gives both causes of a start timeout when --version ${name}`,
@@ -468,6 +540,26 @@ suite('launchAwsEmulator with a fake emulator', () => {
             }
         );
     }
+
+    withFakes.test(
+        'Gives both causes of a start timeout when --version hangs',
+        async function (this: Context, { fakes }) {
+            // --version gets 2 s
+            this.timeout(30_000);
+            const binary = await fakes.write(
+                'hangs',
+                [
+                    'if [ "$1" = --version ]; then exec sleep 30; fi',
+                    `echo ${shellQuote('{"fields":{"message":"listening on 9297"}}')}`,
+                    'exec sleep 30',
+                ].join('\n')
+            );
+
+            await expect(launchAwsEmulator({ binary, startTimeoutMs: 200 }))
+                .to.be.rejectedWith(AwsEmulatorStartTimeoutError, 'Either it needs longer')
+                .and.eventually.include({ version: null });
+        }
+    );
 
     test('Treats a start timeout constructed without a version as unknown', () => {
         expectTypeOf(AwsEmulatorStartTimeoutError).toBeConstructibleWith(200, 'output\n');
@@ -490,8 +582,11 @@ suite('launchAwsEmulator with a fake emulator', () => {
             .to.be.rejectedWith(AwsEmulatorFileError)
             .and.eventually.include({
                 name: 'AwsEmulatorFileError',
+                message: `Could not read AWS Emulator's ${path.join(fakes.dir, 'unreadable-files', 'missing.pem')}: it could not be read`,
                 file: path.join(fakes.dir, 'unreadable-files', 'missing.pem'),
-            });
+            })
+            .and.have.property('cause')
+            .that.has.property('code', 'ENOENT');
         expect(isRunning(Number(await readFile(pidFile, 'utf8')))).to.equal(false);
     });
 
