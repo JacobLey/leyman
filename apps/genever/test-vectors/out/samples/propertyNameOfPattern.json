@@ -1,0 +1,29 @@
+{
+  "schema": {
+    "type": "object",
+    "patternProperties": {
+      "^x-": {
+        "type": "string"
+      }
+    },
+    "propertyNames": {
+      "enum": [
+        "x-a",
+        "y"
+      ]
+    },
+    "additionalProperties": {
+      "type": "number"
+    }
+  },
+  "samples": [
+    {},
+    {
+      "x-a": "a"
+    },
+    {
+      "x-a": "a",
+      "y": 1
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-import type { TsType } from './ts-type.js';
+import type { TsTemplatePart, TsType } from './ts-type.js';
 import { stringType } from './ts-type.js';
 
 /**
@@ -76,3 +76,37 @@ export const patternType = (pattern: string): TsType => {
         ],
     };
 };
+
+/**
+ * Whether a text matches a template literal type.
+ *
+ * @param parts - literal text and any strings, in order
+ * @param text - string the template may hold
+ * @returns true if the template's type holds the text
+ */
+const isInTemplate = (parts: readonly TsTemplatePart[], text: string): boolean => {
+    const [part, ...rest] = parts;
+    if (part === undefined) {
+        return text === '';
+    }
+    if (part.kind === 'text') {
+        return text.startsWith(part.text) && isInTemplate(rest, text.slice(part.text.length));
+    }
+    // Any string, so the rest may match from any position on
+    for (let i = 0; i <= text.length; i++) {
+        if (isInTemplate(rest, text.slice(i))) {
+            return true;
+        }
+    }
+    return false;
+};
+
+/**
+ * Whether the key of a `patternProperties` index signature, as {@link patternType} reads its pattern, may match a name.
+ *
+ * @param key - template literal of the pattern, or `string` for one that isn't read as a template
+ * @param name - property name
+ * @returns false only if the pattern doesn't match the name
+ */
+export const canMatchPattern = (key: TsType, name: string): boolean =>
+    key.kind !== 'template' || isInTemplate(key.parts, name);

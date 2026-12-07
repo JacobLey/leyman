@@ -185,3 +185,33 @@ func affixTemplate(text string, isStart, isEnd bool) *model.Type {
 
 	return model.Template(parts)
 }
+
+// canMatchPattern reports whether the key of a `patternProperties` index signature, as patternType reads its pattern,
+// may match a name: false only if the pattern doesn't match it. A key of string stands for a pattern that isn't read as
+// a template.
+func canMatchPattern(key *model.Type, name string) bool {
+	return key.Kind != model.KindTemplate || isInTemplate(key.Parts, name)
+}
+
+// isInTemplate reports whether a template string type holds text.
+func isInTemplate(parts []model.TemplatePart, text string) bool {
+	if len(parts) == 0 {
+		return text == ""
+	}
+
+	part, rest := parts[0], parts[1:]
+	if !part.IsString {
+		after, found := strings.CutPrefix(text, part.Text)
+
+		return found && isInTemplate(rest, after)
+	}
+
+	// Any string, so the rest may match from any position on
+	for i := range len(text) + 1 {
+		if isInTemplate(rest, text[i:]) {
+			return true
+		}
+	}
+
+	return false
+}

@@ -1,11 +1,11 @@
 # genever-test-vectors
 
-Schemas and sample values shared by every genever implementation: Juniper fixtures and schemas genever rejects, as TypeScript, and as JSON for the Go implementation.
+Schemas and sample values shared by every genever implementation: Juniper fixtures, schemas Juniper can't build with values a validator accepts, and schemas genever rejects, as TypeScript, and as JSON for the Go implementation.
 
 The [TypeScript genever](../ts/) checks that each fixture's generated type is the type Juniper infers, and accepts every sample. The [Go implementation](../go/) can't run Juniper, so it reads the same fixtures as JSON, and checks that every sample decodes into its generated types and encodes back unchanged. Both are held to the same schemas, not to each other. Both also reject the same error cases with the same kind of error, at the same JSON Pointer.
 
 ```ts
-import { invalidSchemas, juniperSchemas, openApiSchemas, strictSchemas, unsupportedSchemas } from '@leyman/genever-test-vectors';
+import { invalidSchemas, juniperSchemas, openApiSchemas, sampleSchemas, strictSchemas, unsupportedSchemas } from '@leyman/genever-test-vectors';
 ```
 
 Implementations in other languages read the JSON files under [`out/`](./out/) by path, from the working copy, so the published Go module needs no module of vectors.
@@ -22,6 +22,8 @@ The `populate-files` target writes `out/fixtures/<name>.json` for each export of
 ```
 
 `schema` is the fixture's `toJSON()`, and `samples` are values it accepts, from [juniper-arbitrary](../../juniper-arbitrary/) with a fixed seed, so the files only change when the fixtures (or juniper-arbitrary) do. A fixture that accepts nothing (`never`) has none.
+
+It writes `out/samples/<name>.json`, in the same form, for each case of [`src/sample-schemas.ts`](./src/sample-schemas.ts): a schema Juniper can't build, with values written by hand, which every implementation's types must hold too. Ajv must accept each, or the target fails.
 
 It writes `out/openapi/<version>.json` for OpenAPI 3.0.3 and 3.1.0: a `document` with the fixtures of [`src/openapi-schemas.ts`](./src/openapi-schemas.ts) as its `components.schemas`, and `samples` of each component, by name.
 

@@ -18,10 +18,12 @@ type fixture struct {
 	Samples []json.RawMessage `json:"samples"`
 }
 
-func readFixtures(t *testing.T) map[string]fixture {
+// readFixtures reads the schemas and samples of a directory of the vectors: Juniper's fixtures, in out/fixtures, or the
+// schemas Juniper can't build, in out/samples.
+func readFixtures(t *testing.T, dir string) map[string]fixture {
 	t.Helper()
 
-	entries, err := fs.ReadDir(testVectors(), "out/fixtures")
+	entries, err := fs.ReadDir(testVectors(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -29,7 +31,7 @@ func readFixtures(t *testing.T) map[string]fixture {
 	fixtures := map[string]fixture{}
 
 	for _, entry := range entries {
-		data, err := fs.ReadFile(testVectors(), path.Join("out/fixtures", entry.Name()))
+		data, err := fs.ReadFile(testVectors(), path.Join(dir, entry.Name()))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -119,7 +121,6 @@ func TestSamplesRoundTrip(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	fixtures := readFixtures(t)
 	samples := map[string][]json.RawMessage{}
 
 	var imports, calls strings.Builder
@@ -153,13 +154,15 @@ func TestSamplesRoundTrip(t *testing.T) {
 		imports.WriteString("\t_ \"harness/" + pkg + "\"\n")
 	}
 
-	for name, value := range fixtures {
-		pkg := "f" + strings.ToLower(name)
-		generate(name, pkg, value.Schema)
+	for prefix, dir := range map[string]string{"f": "out/fixtures", "s": "out/samples"} {
+		for name, value := range readFixtures(t, dir) {
+			pkg := prefix + strings.ToLower(name)
+			generate(name, pkg, value.Schema)
 
-		// One that accepts nothing is still generated, to compile
-		if len(value.Samples) > 0 {
-			check(pkg, "Schema", name, value.Samples)
+			// One that accepts nothing is still generated, to compile
+			if len(value.Samples) > 0 {
+				check(pkg, "Schema", name, value.Samples)
+			}
 		}
 	}
 

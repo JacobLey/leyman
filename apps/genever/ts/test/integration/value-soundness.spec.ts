@@ -1,7 +1,7 @@
 import type { Schema } from 'juniper';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
-import { juniperSchemas as fixtures } from '@leyman/genever-test-vectors';
+import { juniperSchemas as fixtures, sampleSchemas } from '@leyman/genever-test-vectors';
 import { genever } from 'genever';
 import { makeArbitrary } from 'juniper-arbitrary';
 import { suite, test } from 'mocha-chain';
@@ -68,6 +68,21 @@ suite('Generated types accept every value the schema accepts', () => {
     for (const name of names) {
         test(name, () => {
             expect(assignability(typeCheckValues(name))).to.deep.equal([]);
+        });
+    }
+});
+
+suite('Generated types accept the samples a validator accepts', () => {
+    for (const [name, { schema, samples }] of Object.entries(sampleSchemas)) {
+        test(name, () => {
+            const diagnostics = typeCheck({
+                'generated.ts': genever(schema, { strict: false }),
+                'values.ts': [
+                    "import type { Schema } from './generated.js';",
+                    assignments('Schema', samples),
+                ].join('\n'),
+            });
+            expect(assignability(diagnostics)).to.deep.equal([]);
         });
     }
 });

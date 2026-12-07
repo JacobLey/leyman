@@ -17,7 +17,7 @@ import {
 import { TypeNames } from './names.js';
 import { operationHelpers } from './operation-helpers.js';
 import { operationTypes } from './operations.js';
-import { patternType } from './pattern.js';
+import { canMatchPattern, patternType } from './pattern.js';
 import { childPointer, decodeSegment } from './pointer.js';
 import {
     isSchemaObject,
@@ -1392,25 +1392,29 @@ export class Converter {
                 ...properties.map(property => property.type),
                 ...index.map(signature => signature.value),
             ]);
+            const patterns = index.splice(0);
             // A pattern that isn't a template is keyed by any string, so TypeScript would apply it to every key, where
-            // other keys have `additionalProperties`. An index for any other key already allows its values
-            if (nameKeys.some(key => isStringKeyword(key))) {
-                index.splice(
-                    0,
-                    index.length,
-                    ...index.filter(signature => !isStringKeyword(signature.key))
-                );
-            }
+            // other keys have `additionalProperties`. The index signatures and properties of the keys `propertyNames`
+            // allows already allow its values
+            index.push(...patterns.filter(signature => !isStringKeyword(signature.key)));
             for (const key of nameKeys) {
                 if (key.kind !== 'literal') {
                     index.push({ key, value: indexValue });
                 } else if (properties.every(property => property.name !== key.value)) {
-                    // A literal key can't be an index signature, so it is an optional property
+                    // A literal key can't be an index signature, so it is an optional property. A pattern that matches
+                    // it applies instead of `additionalProperties`, so it also allows the pattern's values, which
+                    // TypeScript intersects it with where the pattern is a template
+                    const name = key.value as string;
                     properties.push({
-                        name: key.value as string,
+                        name,
                         doc: null,
                         optional: true,
-                        type: value,
+                        type: union([
+                            value,
+                            ...patterns
+                                .filter(signature => canMatchPattern(signature.key, name))
+                                .map(signature => signature.value),
+                        ]),
                     });
                 }
             }

@@ -304,6 +304,8 @@ func neverRequired(required []string, sub scope) (string, bool) {
 func additionalKeys(
 	value *model.Type, nameKeys []*model.Type, index []model.Index, properties []model.Property,
 ) ([]model.Index, []model.Property) {
+	patterns := slices.Clone(index)
+
 	for _, key := range nameKeys {
 		if key.Kind != model.KindLiteral {
 			// The index holds only the keys no property or pattern declares, so its value is the additionalProperties
@@ -317,12 +319,26 @@ func additionalKeys(
 		if !slices.ContainsFunc(properties, func(property model.Property) bool { return property.Name == name }) {
 			// A literal key can't be an index signature, so it is an optional property
 			properties = append(properties, model.Property{
-				Doc: nil, Name: name, Optional: true, Pointer: "", Type: value,
+				Doc: nil, Name: name, Optional: true, Pointer: "", Type: literalKeyType(value, patterns, name),
 			})
 		}
 	}
 
 	return index, properties
+}
+
+// literalKeyType is the type of a literal key of `propertyNames` that no property declares: value, of
+// `additionalProperties`, or of a pattern that matches it, which applies instead.
+func literalKeyType(value *model.Type, patterns []model.Index, name string) *model.Type {
+	types := []*model.Type{value}
+
+	for _, pattern := range patterns {
+		if canMatchPattern(pattern.Key, name) {
+			types = append(types, pattern.Value)
+		}
+	}
+
+	return model.Union(types...)
 }
 
 // propertyNameKeys are the keys `propertyNames` allows, as the keys of `additionalProperties`: string, templates, or

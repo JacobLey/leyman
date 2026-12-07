@@ -192,6 +192,58 @@ suite('objects', () => {
             );
         });
 
+        test('a key of enum that a pattern matches has its values', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    patternProperties: { '^x-': { type: 'string' } },
+                    propertyNames: { enum: ['x-a', 'y'] },
+                    additionalProperties: { type: 'number' },
+                },
+                {
+                    Schema: '{ "x-a"?: number | string; y?: number } & Record<`x-${string}`, string>',
+                }
+            );
+        });
+
+        test('a key of enum that patterns end with or contain has their values', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    patternProperties: { a$: { type: 'boolean' }, b: { type: 'null' } },
+                    propertyNames: { enum: ['ab', 'ca'] },
+                    additionalProperties: { type: 'string' },
+                },
+                {
+                    Schema: '{ ab?: string | null; ca?: string | boolean } & Record<`${string}a`, boolean> & Record<`${string}b${string}`, null>',
+                }
+            );
+        });
+
+        test('a key of enum may match a pattern of any key', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    patternProperties: { '[a-z]{2}': { type: 'number' } },
+                    propertyNames: { enum: ['x1'] },
+                    additionalProperties: { type: 'string' },
+                },
+                { Schema: '{ x1?: number | string }' }
+            );
+        });
+
+        test('a pattern of any key gives way to the keys of propertyNames', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    patternProperties: { '[a-z]{2}': { type: 'number' } },
+                    propertyNames: { pattern: '^x' },
+                    additionalProperties: { type: 'string' },
+                },
+                { Schema: 'Record<`x${string}`, number | string>' }
+            );
+        });
+
         test('other constraints allow any key', () => {
             expectGenerated(
                 {

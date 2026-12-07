@@ -1,0 +1,28 @@
+{
+  "schema": {
+    "type": "object",
+    "patternProperties": {
+      "[a-z]{2}": {
+        "type": "number"
+      }
+    },
+    "propertyNames": {
+      "pattern": "^x"
+    },
+    "additionalProperties": {
+      "type": "string"
+    }
+  },
+  "samples": [
+    {
+      "x1": "a"
+    },
+    {
+      "xa": 1
+    },
+    {
+      "x1": "a",
+      "xab": 2
+    }
+  ]
+}

@@ -90,7 +90,7 @@ func checkSource(t *testing.T, source []byte) *types.Package {
 func TestFixturePrecision(t *testing.T) {
 	t.Parallel()
 
-	fixtures := readFixtures(t)
+	fixtures := readFixtures(t, "out/fixtures")
 
 	for name := range fixtures {
 		if _, ok := precision[name]; !ok {

@@ -1,0 +1,42 @@
+/**
+ * A schema Juniper can't build, and values a validator accepts under it.
+ */
+export interface SampleCase {
+    readonly schema: unknown;
+    readonly samples: readonly unknown[];
+}
+
+/**
+ * Schemas whose generated types must hold every one of their samples, which a validator accepts.
+ */
+export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
+    // A key of `propertyNames` that a pattern matches is the pattern's, not `additionalProperties`'
+    propertyNameOfPattern: {
+        schema: {
+            type: 'object',
+            patternProperties: { '^x-': { type: 'string' } },
+            propertyNames: { enum: ['x-a', 'y'] },
+            additionalProperties: { type: 'number' },
+        },
+        samples: [{}, { 'x-a': 'a' }, { 'x-a': 'a', y: 1 }],
+    },
+    // A pattern genever can't read as a template may match any key, and the other keys are `additionalProperties`'
+    propertyNamesBesideAnyPattern: {
+        schema: {
+            type: 'object',
+            patternProperties: { '[a-z]{2}': { type: 'number' } },
+            propertyNames: { pattern: '^x' },
+            additionalProperties: { type: 'string' },
+        },
+        samples: [{ x1: 'a' }, { xa: 1 }, { x1: 'a', xab: 2 }],
+    },
+    propertyNameOfAnyPattern: {
+        schema: {
+            type: 'object',
+            patternProperties: { '[a-z]{2}': { type: 'number' } },
+            propertyNames: { enum: ['x1', 'xy'] },
+            additionalProperties: { type: 'string' },
+        },
+        samples: [{ x1: 'a' }, { x1: 'a', xy: 1 }],
+    },
+};
