@@ -3,6 +3,7 @@
 ## 0.3.2
 
 - An `additionalProperties` no value is valid for closes the object as `additionalProperties: false` does: `{ "not": {} }`, `{ "not": true }`, or a schema whose keywords contradict each other. So of `{ "properties": { "a": { "type": "string" } }, "additionalProperties": { "not": {} } }`, `{"a": "x", "b": 1}` fails to decode and `{"A": "x"}` no longer fills `a`, where both were read, dropping the other key.
+- An object without other properties whose `patternProperties` are all of schemas no value is valid for, such as `{ "^x-": false }` beside `additionalProperties: false`, has a closed struct: an object with a key no field has fails to decode, where it was dropped.
 
 ## 0.3.1
 

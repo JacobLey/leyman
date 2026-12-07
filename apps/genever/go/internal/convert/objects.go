@@ -98,6 +98,12 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 	closed := (hasAdditional && additionalType.Is(model.Never)) ||
 		(!hasAdditional && unevaluated == false && c.closesUnevaluated(schema, pointer))
 
+	if closed {
+		// A key of a pattern no value is valid for is rejected as any other key of a closed object is, where an index
+		// signature of never would leave the object open
+		index = slices.DeleteFunc(index, func(signature model.Index) bool { return signature.Value.Is(model.Never) })
+	}
+
 	switch {
 	case hasAdditional && !closed:
 		index, properties = additionalKeys(additionalType, nameKeys, index, properties)
