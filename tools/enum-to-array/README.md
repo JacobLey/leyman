@@ -47,7 +47,7 @@ console.log(enumToArray(MyEnum));
 
 ## Usage
 
-`enum-to-array` is an ESM module. It must be `import`ed. To load from a CJS module, use dynamic import: `const { enumToArray } = await import('enum-to-array');`.
+`enum-to-array` is an ESM module, for Node.js 22.12 or later. It must be `import`ed. To load from a CJS module, use dynamic import: `const { enumToArray } = await import('enum-to-array');`.
 
 `const enum` is not supported because there is no runtime object to pass. This can be partially resolved by enabling [preserveConstEnums](https://www.typescriptlang.org/tsconfig#preserveConstEnums) in TypeScript config.
 
