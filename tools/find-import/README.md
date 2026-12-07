@@ -43,20 +43,20 @@ import { findImport } from 'find-import';
 
 // Searches upward from cwd — finds closest match first
 const found = await findImport(['my-file.cjs', 'my-file.json']);
-found.content;  // { foo: 'bar' } (JSON is the parsed value)
-found.filePath; // /root/my-package/my-file.json
+found?.content;  // { foo: 'bar' } (JSON is the parsed value)
+found?.filePath; // /root/my-package/my-file.json
 
 // Search downward — finds top-most match first
 const fromTop = await findImport(['my-file.cjs', 'my-file.json'], { direction: 'down' });
-fromTop.content;  // the module namespace: { default: { abc: 123 }, ... }
-fromTop.filePath; // /root/my-file.cjs
+fromTop?.content;  // the module namespace: { default: { abc: 123 }, ... }
+fromTop?.filePath; // /root/my-file.cjs
 
 // Limit search to a subtree
 const scoped = await findImport(['my-file.cjs', 'my-file.json'], {
     direction: 'down',
     startAt: '/root/my-package',
 });
-scoped.filePath; // /root/my-package/my-file.json
+scoped?.filePath; // /root/my-package/my-file.json
 ```
 
 ## Usage
