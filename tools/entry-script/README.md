@@ -11,6 +11,14 @@ Node.js scripts whose main() only runs when they are the entry point, so tests c
 
 Many Node.js scripts start doing their work the moment the file is loaded:
 
+<!-- twoslash
+// @filename: my-database.ts
+export declare const database: {
+    connect: () => Promise<void>;
+};
+// @filename: bin.ts
+-->
+
 ```ts
 // bin.ts
 import { database } from './my-database.js';
@@ -44,6 +52,19 @@ npm i entry-script
 ## Example
 
 Export the class when you want tests to inject mocked dependencies via the constructor:
+
+<!-- twoslash
+/// <reference types="node" />
+// @filename: my-database.ts
+export declare const database: {
+    connect: () => Promise<void>;
+    disconnect: () => Promise<void>;
+};
+// @filename: my-middleware.ts
+import type { RequestHandler } from 'express';
+export declare const middleware: RequestHandler;
+// @filename: my-app.ts
+-->
 
 ```ts
 // my-app.ts
@@ -83,6 +104,10 @@ export default new MyApp();
 Running `node ./my-app.js --port 8080` starts the server. Importing `MyApp` from a test gives you the class with no side effects.
 
 Alternatively, export the class itself (not an instance) and implement the static form of `main`:
+
+<!-- twoslash
+import { EntryScript } from 'entry-script';
+-->
 
 ```ts
 export class MyApp extends EntryScript {
@@ -132,6 +157,9 @@ Base class for entry point modules. Extend it, implement `main`, and export the 
 
 ```ts
 import EntryScript from 'entry-script';
+```
+
+```ts
 import { EntryScript } from 'entry-script';
 ```
 
@@ -168,6 +196,13 @@ import type { Main } from 'entry-script';
 ### `ExpectedError`
 
 Extends `Error`, with `name` `'ExpectedError'`. A failure the user caused, rather than a bug. When `main` rejects with one, `entry-script` prints its message, then a `Caused by: <name>: <message>` line for each error in its `cause` chain, without stacks, and sets the exit code to 1. Wrap a library's error to print it this way, with a line saying what to do:
+
+<!-- twoslash
+// @filename: check-files.ts
+export declare class CheckError extends Error {}
+export declare const checkFiles: () => Promise<void>;
+// @filename: index.ts
+-->
 
 ```ts
 import { ExpectedError } from 'entry-script';
