@@ -49,6 +49,18 @@ npm i normalized-react-query @tanstack/react-query react
 
 ## Example
 
+<!-- twoslash
+// @filename: api/users.ts
+export interface User {
+    id: number;
+    name: string;
+}
+export declare function getUser(id: number): Promise<User>;
+export declare function listUsers(page: number): Promise<User[]>;
+// @filename: index.ts
+import type { User } from './api/users.js';
+-->
+
 ```ts
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import {
@@ -399,6 +411,15 @@ Returns the query client associated with the prefetch.
 
 Extracts the cached data type (`TData`) from a `Resource` or `Infinite` instance type.
 
+<!-- twoslash
+import type { QueryData, Resource } from 'normalized-react-query';
+interface User {
+    id: number;
+    name: string;
+}
+declare const fetchUser: Resource<{ id: number }, User>;
+-->
+
 ```ts
 type UserData = QueryData<typeof fetchUser>; // User
 ```
@@ -406,6 +427,15 @@ type UserData = QueryData<typeof fetchUser>; // User
 ### `QueryParams<T>`
 
 Extracts the params type from a `Resource` or `Infinite` instance type.
+
+<!-- twoslash
+import type { QueryParams, Resource } from 'normalized-react-query';
+interface User {
+    id: number;
+    name: string;
+}
+declare const fetchUser: Resource<{ id: number }, User>;
+-->
 
 ```ts
 type UserParams = QueryParams<typeof fetchUser>; // { id: number }
@@ -418,6 +448,15 @@ Extracts the query key type from a `Resource` or `Infinite` instance type.
 ### `LinkOf<T>`
 
 Extracts the `Linked` type for a given `Resource` or `Infinite` instance type. Useful for typing function parameters that accept a prefetched reference.
+
+<!-- twoslash
+import type { LinkOf, Resource } from 'normalized-react-query';
+interface User {
+    id: number;
+    name: string;
+}
+declare const fetchUser: Resource<{ id: number }, User>;
+-->
 
 ```ts
 type UserLink = LinkOf<typeof fetchUser>;
