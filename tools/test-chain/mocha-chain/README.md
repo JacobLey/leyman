@@ -263,7 +263,7 @@ Runs once at the start of the enclosing suite.
 | `title`   | `string`                  | —       | Optional. Name for the hook, shown in output on failure.                                                          |
 | `fn`      | `(ctx) => object \| void` | —       | Required. The hook callback. May be async. If it returns an object, its keys are merged into the chained context. |
 
-**Returns** a chainable handle. The context returned by this hook is accessible in chained `before`, `beforeEach`, `test`, `afterEach`, and `after` calls.
+**Returns** a chainable handle. The context returned by this hook is accessible in chained `before`, `beforeEach`, `test`, `afterEach`, and `after` calls. When one Mocha instance runs its suites again (`run()` called again, as StrykerJS does for every mutant), the hook runs again, and what is chained from it gets that run's context, so an `after` hook cleans up what this run made.
 
 <!-- twoslash
 import { before, suiteSetup } from 'mocha-chain';

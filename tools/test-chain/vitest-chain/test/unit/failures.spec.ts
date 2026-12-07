@@ -69,8 +69,10 @@ describe('Failure cases', () => {
             const [suiteStart] = registered.beforeAll;
 
             await suiteStart!({});
-            await expect(second!({})).rejects.toThrow(HookOrderError);
-            await expect(second!({})).rejects.toThrow(message);
+            // Run once: the start of the suite is recorded for one run of the hook
+            const outOfOrder = second!({});
+            await expect(outOfOrder).rejects.toThrow(HookOrderError);
+            await expect(outOfOrder).rejects.toThrow(message);
             await first!({});
         });
     });

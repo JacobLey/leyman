@@ -828,4 +828,108 @@ suite('createChain', () => {
             });
         });
     });
+
+    // Mocha runs the same suites again when `run()` is called again, as StrykerJS does for every mutant
+    suite('Suites run again in one process', () => {
+        test('Hooks and tests chained from a before hook get the context of its latest run', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+            let runs = 0;
+            const seen: unknown[] = [];
+
+            const root = chain.before('root', () => {
+                runs++;
+                return { run: runs };
+            });
+            testOf(root, 'test')('test', (ctx: object) => {
+                seen.push(ctx);
+            });
+            hookOf(root, 'after')('after', (ctx: object) => {
+                seen.push(ctx);
+            });
+            const [endOfSuite] = fake.untitled('after');
+            const [suiteStart] = fake.untitled('before');
+            const runSuite = async (): Promise<void> => {
+                await fake.run('root');
+                await fake.run(suiteStart!);
+                await fake.run('test');
+                await fake.run(endOfSuite!);
+                await fake.run('after');
+            };
+
+            await runSuite();
+            await runSuite();
+
+            expect(seen).to.deep.equal([{ run: 1 }, { run: 1 }, { run: 2 }, { run: 2 }]);
+        });
+
+        test('An after hook does not clean up an earlier run of a before hook the suite skipped', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+            const seen: unknown[] = [];
+
+            const root = chain.before('root', () => ({ a: 1 }));
+            hookOf(root, 'after')('after', (ctx: object) => {
+                seen.push(ctx);
+            });
+            const [endOfSuite] = fake.untitled('after');
+            const [suiteStart] = fake.untitled('before');
+
+            await fake.run('root');
+            await fake.run(suiteStart!);
+            await fake.run(endOfSuite!);
+            await fake.run('after');
+            // Run again: an earlier `before` hook of the suite failed, so neither `root` nor the start of the suite ran
+            await fake.run(endOfSuite!);
+            await fake.run('after');
+
+            expect(seen).to.deep.equal([{ a: 1 }]);
+        });
+
+        test('An after hook chained from an after hook stays in scope', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+            let runs = 0;
+            const seen: unknown[] = [];
+
+            const root = chain.after('root', () => {
+                runs++;
+                return { run: runs };
+            });
+            hookOf(root, 'after')('second', (ctx: object) => {
+                seen.push(ctx);
+            });
+            const [suiteStart] = fake.untitled('before');
+            const runSuite = async (): Promise<void> => {
+                await fake.run(suiteStart!);
+                await fake.run('root');
+                await fake.run('second');
+            };
+
+            await runSuite();
+            await runSuite();
+
+            expect(seen).to.deep.equal([{ run: 1 }, { run: 2 }]);
+        });
+
+        test('An after hook does not get the context of an earlier run when its suite stops', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+            const seen: unknown[] = [];
+
+            const root = chain.after('root', () => ({ a: 1 }));
+            hookOf(root, 'after')('second', (ctx: object) => {
+                seen.push(ctx);
+            });
+            const [suiteStart] = fake.untitled('before');
+
+            await fake.run(suiteStart!);
+            await fake.run('root');
+            await fake.run('second');
+            // Run again: a `before` hook of the suite failed, so neither its start nor `root` ran
+            await fake.run('second');
+
+            expect(seen).to.deep.equal([{ a: 1 }]);
+        });
+    });
 });

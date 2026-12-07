@@ -106,6 +106,10 @@ suite('Users', () => {
 });
 ```
 
+## Suites run again
+
+One Mocha instance can run its suites more than once, when `run()` is called again (StrykerJS does that for every mutant). Each run of a `before` or `after` hook makes a new context, so the hooks and tests chained from it get that run's: in the example above, each run closes the connection it opened.
+
 ## Misplaced declarations
 
 Declaring a test, hook or suite while a test or hook is running throws, failing the test it was declared in. Mocha would silently never run it.

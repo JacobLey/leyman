@@ -82,6 +82,10 @@ The same holds for a hook the framework skipped because of a failure, as both fr
 
 A skipped `done`-style callback has `done` called for it.
 
+### Suites run again
+
+A framework may run the same suites again in one process, as Mocha does when `run()` is called again on an instance kept with `cleanReferencesAfterRun(false)` (StrykerJS runs every mutant that way). Each run of a `before` or `after` hook makes a new context, so the hooks and tests chained from it get that run's context, and an `after` hook chained from it cleans up what that run made, never an earlier run's. Scope is checked per run in the same way: an `after` hook chained from a nested suite's `after` hook needs that hook to have run since its own suite started, in this run.
+
 ### `HookContextError`
 
 Fails a hook that returns anything but a plain object (prototype `Object.prototype` or `null`), `undefined` or `null`. Only a plain object's own properties are merged into the context, so a class instance's methods or an array's items would be typed on the context but missing from it.

@@ -159,8 +159,53 @@ export interface OneTimeContext {
     readonly hook: HookDescription | null;
     readonly kind: 'after' | 'before';
     readonly state: OneTimeState;
+    /**
+     * How many times the hook has started. A framework may run the same suites again in one process (Mocha's `run()`
+     * called again, as StrykerJS does for every mutant), and then a hook runs once per run.
+     */
+    readonly runs: number;
+    /**
+     * Context of the hook's latest run. Never read before the hook starts: whatever is chained from it checks its
+     * state first.
+     */
     readonly context: Promise<ChainedContext>;
 }
+
+type MutableOneTimeContext = { -readonly [K in keyof OneTimeContext]: OneTimeContext[K] };
+
+/**
+ * Starts a run of a one-time hook, with a new context, so a run never hands over the context of an earlier one.
+ * Called synchronously, before any await, so that hooks executed concurrently can observe it.
+ *
+ * @param result - context of the hook
+ * @returns resolves the context of this run
+ */
+const startRun = (result: MutableOneTimeContext): ((context: ChainedContext) => void) => {
+    const deferred = pDefer<ChainedContext>();
+    result.context = deferred.promise;
+    result.state = 'started';
+    result.runs++;
+    return deferred.resolve;
+};
+
+/**
+ * A one-time hook that has not started.
+ *
+ * @param hook - description of the hook, for errors
+ * @param kind - whether it is a `before` or an `after` hook
+ * @returns its context
+ */
+const pendingRun = (
+    hook: HookDescription,
+    kind: OneTimeContext['kind']
+): MutableOneTimeContext => ({
+    hook,
+    kind,
+    state: 'pending',
+    runs: 0,
+    // Never read: see `OneTimeContext.context`
+    context: Promise.resolve(null),
+});
 
 /**
  * Context that entrypoints chain from.
@@ -169,6 +214,7 @@ export const emptyContext: OneTimeContext = {
     hook: null,
     kind: 'before',
     state: 'started',
+    runs: 1,
     context: Promise.resolve({}),
 };
 
@@ -283,24 +329,17 @@ export const wrapBeforeHook = (
 
     const [title, cb] = parseHookArgs(args);
 
-    const deferred = pDefer<ChainedContext>();
-    const result: { -readonly [K in keyof OneTimeContext]: OneTimeContext[K] } = {
-        hook: describeHook(name, title),
-        kind: 'before',
-        state: 'pending',
-        context: deferred.promise,
-    };
+    const result = pendingRun(describeHook(name, title), 'before');
 
     registrars.before(title, cb, async ({ call }) => {
-        // Set synchronously, before any await, so that hooks executed concurrently can observe it.
-        result.state = 'started';
+        const resolve = startRun(result);
         await runHook(
             call,
             async () => {
                 assertRunning(existing);
                 return existing.context;
             },
-            deferred.resolve
+            resolve
         );
     });
 
@@ -316,6 +355,14 @@ export const wrapBeforeHook = (
     return result;
 };
 
+/**
+ * A one-time hook as a suite that chains an `after` hook from it starts.
+ */
+interface SuiteStart {
+    readonly state: OneTimeState;
+    readonly runs: number;
+}
+
 const beforeHookProblems: Readonly<Record<OneTimeState, string | null>> = {
     pending: 'had not run when the suite of this hook started',
     started: null,
@@ -323,50 +370,54 @@ const beforeHookProblems: Readonly<Record<OneTimeState, string | null>> = {
 };
 
 /**
- * Whether an `after` hook may use the context of the one-time hook it is chained from, given that hook's state when
- * the `after` hook's suite started, and now.
+ * Whether an `after` hook may use the context of the one-time hook it is chained from, given that hook as the `after`
+ * hook's suite started, and now.
  *
  * - A `before` hook must have been running as the suite started: declared in this suite or one enclosing it.
- * - An `after` hook must have been pending as the suite started, and have run since: declared in this suite or one
- *   nested in it, and run first.
+ * - An `after` hook must have run since the suite started: declared in this suite or one nested in it, and run first.
  *
- * Without a state at the start of the suite (its `before` hooks stopped at a failure), only the current state is
+ * Without a record of the start of the suite (its `before` hooks stopped at a failure), only the current state is
  * checked: see `contextForAfterHook`.
  *
  * @param existing - context of the hook chained from
- * @param atSuiteStart - state of that hook when the suite started
+ * @param atSuiteStart - that hook when the suite started
  * @returns why the context is out of scope, or `null` when it is in scope
  */
-const afterHookProblem = (existing: OneTimeContext, atSuiteStart: OneTimeState): string | null => {
+const afterHookProblem = (existing: OneTimeContext, atSuiteStart: SuiteStart): string | null => {
     if (existing.state === 'pending') {
         return 'has not run';
     }
     if (existing.kind === 'after') {
-        return atSuiteStart === 'pending' ? null : 'ran before the suite of this hook started';
+        // Counted in runs rather than read from its state, which an earlier run of the suites left `started`
+        return existing.runs > atSuiteStart.runs
+            ? null
+            : 'ran before the suite of this hook started';
     }
-    return beforeHookProblems[atSuiteStart];
+    return beforeHookProblems[atSuiteStart.state];
 };
 
 /**
  * Get the context an `after` hook is chained from, as it starts.
  *
- * Without a state at the start of the suite, the suite's `before` hooks stopped at a failure. Then a hook chained
- * from has run is used as is, so its cleanup still runs. A hook chained from that has not run was skipped by the
- * framework after that failure (as were nested suites), so its context is `null`.
+ * Without a record of the start of the suite, the suite's `before` hooks stopped at a failure. Then a hook chained
+ * from that has run since this hook last did is used as is, so its cleanup still runs. One that has not was skipped by
+ * the framework after that failure (as were nested suites), so its context is `null`, rather than an earlier run's.
  *
  * @param existing - context of the hook chained from
- * @param atSuiteStart - state of that hook when the suite started, if known
+ * @param atSuiteStart - that hook when the suite started, if recorded
+ * @param runsAtLastRun - how many times that hook had started when this hook last ran, `0` before its first run
  * @returns context of the hook chained from
  * @rejects {HookOrderError} if it is out of scope
  */
 const contextForAfterHook = async (
     existing: OneTimeContext,
-    atSuiteStart: OneTimeState | undefined
+    atSuiteStart: SuiteStart | null,
+    runsAtLastRun: number
 ): Promise<ChainedContext> => {
     const { hook } = existing;
     if (hook) {
-        if (atSuiteStart === undefined) {
-            if (existing.state === 'pending') {
+        if (atSuiteStart === null) {
+            if (existing.runs === runsAtLastRun) {
                 return null;
             }
         } else {
@@ -404,30 +455,26 @@ export const wrapAfterHook = (
 
     const [title, cb] = parseHookArgs(args);
 
-    const deferred = pDefer<ChainedContext>();
-    const result: { -readonly [K in keyof OneTimeContext]: OneTimeContext[K] } = {
-        hook: describeHook(name, title),
-        kind: 'after',
-        state: 'pending',
-        context: deferred.promise,
-    };
+    const result = pendingRun(describeHook(name, title), 'after');
 
-    // A `before` hook of the same suite records the state of the hook chained from as the suite starts.
-    let atSuiteStart: OneTimeState | undefined;
+    // A `before` hook of the same suite records the hook chained from as the suite starts.
+    let atSuiteStart: SuiteStart | null = null;
     if (existing.hook) {
         registerInternalHook(registrars.before, () => {
-            atSuiteStart = existing.state;
+            atSuiteStart = { state: existing.state, runs: existing.runs };
         });
     }
 
+    let runsAtLastRun = 0;
+
     registrars.after(title, cb, async ({ call }) => {
-        // Set synchronously, before any await, so that hooks executed concurrently can observe it.
-        result.state = 'started';
-        await runHook(
-            call,
-            async () => contextForAfterHook(existing, atSuiteStart),
-            deferred.resolve
-        );
+        const resolve = startRun(result);
+        // Taken for this run only: when the suite runs again, a failed `before` hook may keep it from being recorded
+        const start = atSuiteStart;
+        atSuiteStart = null;
+        const runs = runsAtLastRun;
+        runsAtLastRun = existing.runs;
+        await runHook(call, async () => contextForAfterHook(existing, start, runs), resolve);
     });
 
     return result;
