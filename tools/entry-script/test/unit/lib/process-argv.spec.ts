@@ -1,6 +1,6 @@
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import { getProcessArgvBinIndex } from '#process-argv';
+import { args, bin, getProcessArgvBinIndex } from '#process-argv';
 
 suite('process.argv', () => {
     test('Is normal Node', () => {
@@ -26,5 +26,10 @@ suite('process.argv', () => {
                 },
             })
         ).to.equal(0);
+    });
+
+    test('The script is the entry after Node, and the arguments the rest', () => {
+        expect(bin).to.equal(process.argv[1]);
+        expect(args).to.deep.equal(process.argv.slice(2));
     });
 });

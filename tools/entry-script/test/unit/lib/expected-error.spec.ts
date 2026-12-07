@@ -46,5 +46,16 @@ suite('ExpectedError', () => {
 
             expect(formatExpectedError(outer)).to.equal('Outer\nCaused by: Error: Inner');
         });
+
+        test('Stops at a cycle further down the chain', () => {
+            const second = new Error('Second');
+            const first = new Error('First', { cause: second });
+            // eslint-disable-next-line unicorn/no-error-property-assignment -- a cycle can only be made by assignment
+            second.cause = first;
+
+            expect(formatExpectedError(new ExpectedError('Outer', { cause: first }))).to.equal(
+                'Outer\nCaused by: Error: First\nCaused by: Error: Second'
+            );
+        });
     });
 });

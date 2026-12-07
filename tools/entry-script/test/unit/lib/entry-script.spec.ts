@@ -89,7 +89,9 @@ suite('EntryScript', () => {
                 ).to.be.rejectedWith(ExpectedError);
                 expect(thrown)
                     .to.have.property('message')
-                    .that.contains('export default ForgotDefault;');
+                    .that.equals(
+                        `${Path.resolve(import.meta.dirname, '../../data/entry-script-no-default.js')} has no default export, so its EntryScript "ForgotDefault" did not run. Export it as the default: \`export default ForgotDefault;\``
+                    );
             });
 
             test('Anonymous class', async () => {
@@ -106,6 +108,7 @@ suite('EntryScript', () => {
             test('Constructed without a class name', () => {
                 const error = new MainNotImplementedError(true);
 
+                expect(error.name).to.equal('MainNotImplementedError');
                 expect(error.message).to.equal(
                     'main() is not implemented on the instance of the anonymous EntryScript subclass. Implement main(argv), or, if it implements the static main(argv), export the class itself as the default'
                 );
@@ -125,6 +128,22 @@ suite('EntryScript', () => {
 
             test('Entry module is not EntryScript', async () => {
                 await runAsMain(import.meta.url);
+            });
+
+            test('Entry module exports an object that only inherits from an EntryScript', async () => {
+                await runAsMain(
+                    Path.resolve(import.meta.dirname, '../../data/entry-script-prototype.js')
+                );
+
+                expect(tracker.value).to.equal(undefined);
+            });
+
+            test('Entry module exports an EntryScript by name, beside another default', async () => {
+                await runAsMain(
+                    Path.resolve(import.meta.dirname, '../../data/entry-script-other-default.js')
+                );
+
+                expect(tracker.value).to.equal(undefined);
             });
 
             test('Entry module has no default export, nor an EntryScript', async () => {
