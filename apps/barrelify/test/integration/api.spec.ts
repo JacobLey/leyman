@@ -533,6 +533,25 @@ suite('barrelify', () => {
                 );
             });
 
+            withComponents.test('Accepts Windows separators', async ctx => {
+                await barrelify({
+                    cwd: ctx.tmpDir.path,
+                    exclude: [String.raw`components\*.test.tsx`],
+                });
+
+                expect(await ctx.read('components/index.ts')).to.equal(
+                    barrel("export * from './Button.js';")
+                );
+            });
+
+            withComponents.test('Matches files, not directories', async ctx => {
+                await barrelify({ cwd: ctx.tmpDir.path, exclude: ['components'] });
+
+                expect(await ctx.read('components/index.ts')).to.equal(
+                    barrel("export * from './Button.js';", "export * from './Button.test.js';")
+                );
+            });
+
             withComponents.test('Ignore does not leave files out of barrels', async ctx => {
                 await barrelify({ cwd: ctx.tmpDir.path, ignore: ['**/*.test.tsx'] });
 
