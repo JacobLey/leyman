@@ -54,6 +54,12 @@ ESM only. It has no dependencies: bring your own Postgres, DynamoDB or Valkey cl
 
 ## Example
 
+<!-- twoslash
+/// <reference types="node" />
+declare function userId(request: Request): Promise<string>;
+declare function createNote(request: Request): Promise<Response>;
+-->
+
 ```ts
 import pg from 'pg';
 import { IdempotencyKeys } from 'idempotency-keys';
@@ -102,6 +108,14 @@ Keys expire after 24 hours by default (`ttlMs`). Postgres doesn't delete expired
 
 As middleware, after authentication and a body-size limit (`handle()` reads the whole body to fingerprint it), before the route's handler:
 
+<!-- twoslash
+import type { MiddlewareHandler } from 'hono';
+import type { IdempotencyKeys } from 'idempotency-keys';
+declare const keys: IdempotencyKeys;
+declare const requireUser: MiddlewareHandler<{ Variables: { userId: string } }>;
+declare function createNote(body: unknown): Promise<{ id: string; text: string }>;
+-->
+
 ```ts
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
@@ -129,33 +143,50 @@ app.post(
 
 `begin()` is the same flow for any framework. Hash the request with `computeFingerprint()`, then run, replay, or answer as it says:
 
+<!-- twoslash
+import type { IdempotencyKeys, StoredResponse } from 'idempotency-keys';
+declare const keys: IdempotencyKeys;
+// The request's parts, as the framework gives them
+declare const headerValues: readonly string[];
+declare const method: string;
+declare const pathAndQuery: string;
+declare const headers: readonly (readonly [string, string])[];
+declare const body: Uint8Array;
+declare const scope: string;
+declare function createNote(): Promise<StoredResponse>;
+declare function conflict409(): StoredResponse;
+declare function unprocessable422(): StoredResponse;
+-->
+
 ```ts
 import { computeFingerprint, parseIdempotencyKey } from 'idempotency-keys';
 
-// One value per Idempotency-Key header received: with node:http, req.headersDistinct['idempotency-key'] ?? []
-const key = parseIdempotencyKey(headerValues); // throws IdempotencyKeyHeaderError: a 400
-if (key === null) {
-    return createNote(); // no key: runs as it would without the library
-}
-const fingerprint = await computeFingerprint({ method, target: pathAndQuery, headers, named: [], body });
-const result = await keys.begin({ scope, operation: 'createNote', key, fingerprint });
+async function createNoteOnce() {
+    // One value per Idempotency-Key header received: with node:http, req.headersDistinct['idempotency-key'] ?? []
+    const key = parseIdempotencyKey(headerValues); // throws IdempotencyKeyHeaderError: a 400
+    if (key === null) {
+        return createNote(); // no key: runs as it would without the library
+    }
+    const fingerprint = await computeFingerprint({ method, target: pathAndQuery, headers, named: [], body });
+    const result = await keys.begin({ scope, operation: 'createNote', key, fingerprint });
 
-switch (result.outcome) {
-    case 'run': {
-        // A response is { status, headers: [name, value][], body: Uint8Array }, not a fetch Response
-        const response = await createNote();
-        await result.attempt.respond(response); // stored, released by the policy, or lost
-        return response;
+    switch (result.outcome) {
+        case 'run': {
+            // A response is { status, headers: [name, value][], body: Uint8Array }, not a fetch Response
+            const response = await createNote();
+            await result.attempt.respond(response); // stored, released by the policy, or lost
+            return response;
+        }
+        case 'replay': {
+            // The response as stored: a replay adds Idempotent-Replayed, as handle() does
+            const { status, headers, body } = result.response;
+            return { status, headers: [...headers, ['idempotent-replayed', 'true'] as const], body };
+        }
+        case 'conflict':
+            return conflict409();
+        case 'mismatch':
+            return unprocessable422();
     }
-    case 'replay': {
-        // The response as stored: a replay adds Idempotent-Replayed, as handle() does
-        const { status, headers, body } = result.response;
-        return { status, headers: [...headers, ['idempotent-replayed', 'true'] as const], body };
-    }
-    case 'conflict':
-        return conflict409();
-    case 'mismatch':
-        return unprocessable422();
 }
 ```
 
@@ -166,6 +197,11 @@ A request that may run longer than `leaseMs` (a job, say) renews its lease with 
 ### Which responses are stored
 
 By default every response is stored except a `429` (Too Many Requests), which says nothing was done. That includes a `5xx`: a handler that failed halfway may have written something, and running it again could write it twice. If your handlers are transactional, release `5xx` responses too, so a retry runs again:
+
+<!-- twoslash
+import { IdempotencyKeys, type IdempotencyStore } from 'idempotency-keys';
+declare const store: IdempotencyStore;
+-->
 
 ```ts
 const keys = new IdempotencyKeys({

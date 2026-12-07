@@ -64,6 +64,7 @@
     "c8": "catalog:",
     "eslint": "catalog:",
     "expect-type": "catalog:",
+    "hono": "catalog:",
     "ioredis": "catalog:",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
