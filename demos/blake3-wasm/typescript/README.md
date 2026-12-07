@@ -2,6 +2,11 @@
 
 BLAKE3 from Rust through WASM with SIMD, on Node.js and in browsers, run blocking or in a worker, and measured against JavaScript to find where WASM pays off. See the [demo's README](../README.md) for the results.
 
+<!-- twoslash
+declare const bytes: Uint8Array;
+declare const largeBytes: Uint8Array<ArrayBuffer>;
+-->
+
 ```ts
 import { createHashWorker, hash } from '@leyman/demo-blake3-wasm';
 
