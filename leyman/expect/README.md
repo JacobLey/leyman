@@ -28,6 +28,10 @@ npm i -D @leyman/expect
 
 ## Example
 
+<!-- twoslash
+declare const myPromise: () => Promise<unknown>;
+-->
+
 ```ts
 import { expect } from '@leyman/expect';
 
