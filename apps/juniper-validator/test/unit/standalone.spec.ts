@@ -361,6 +361,14 @@ suite('standaloneModule', () => {
             }
         });
 
+        test('Accepts null anywhere in the schema', async () => {
+            const { nullable } = await importStandalone({
+                schemas: { nullable: { enum: [null, { a: null }], default: null } },
+            });
+            expect(nullable!.is(null)).to.equal(true);
+            expect(nullable!.is({ a: 1 })).to.equal(false);
+        });
+
         test('Accepts "__proto__" as a value', async () => {
             const { proto } = await importStandalone({
                 schemas: { proto: { const: '__proto__', description: '__proto__' } },
@@ -543,6 +551,65 @@ suite('standaloneModule', () => {
             });
         }
 
+        test('Rejects every reserved word', () => {
+            // https://tc39.es/ecma262/#sec-keywords-and-reserved-words, as strict mode code reserves them
+            for (const key of [
+                'arguments',
+                'await',
+                'break',
+                'case',
+                'catch',
+                'class',
+                'const',
+                'continue',
+                'debugger',
+                'default',
+                'delete',
+                'do',
+                'else',
+                'enum',
+                'eval',
+                'export',
+                'extends',
+                'false',
+                'finally',
+                'for',
+                'function',
+                'if',
+                'implements',
+                'import',
+                'in',
+                'instanceof',
+                'interface',
+                'let',
+                'new',
+                'null',
+                'package',
+                'private',
+                'protected',
+                'public',
+                'return',
+                'static',
+                'super',
+                'switch',
+                'this',
+                'throw',
+                'true',
+                'try',
+                'typeof',
+                'var',
+                'void',
+                'while',
+                'with',
+                'yield',
+            ]) {
+                expect(
+                    () => standaloneModule({ schemas: { [key]: numberSchema() } }),
+                    key
+                ).to.throw(`Schema key ${JSON.stringify(key)} can't name an export`);
+            }
+        });
+
         test('Rejects __proto__', () => {
             expect(() =>
                 standaloneModule({
@@ -637,11 +704,19 @@ suite('standaloneModule', () => {
         }
 
         test('Accepts other code options', async () => {
-            const { user: prebuilt } = await importStandalone({
-                schemas: { user },
-                ajv: { code: { lines: true, optimize: false } },
-            });
-            expect(prebuilt!.is({ id: 1, name: 'Ada' })).to.equal(true);
+            for (const code of [
+                { lines: true, optimize: false },
+                { es5: true },
+                { es5: true, lines: true },
+            ]) {
+                // `count` reads none of the schema constants Ajv declares, so they are cut
+                const { user: prebuilt, count } = await importStandalone({
+                    schemas: { user, count: numberSchema().minimum(0) },
+                    ajv: { code },
+                });
+                expect(prebuilt!.is({ id: 1, name: 'Ada' }), JSON.stringify(code)).to.equal(true);
+                expect(count!.is(1), JSON.stringify(code)).to.equal(true);
+            }
         });
 
         test("Leaves out the header of Ajv's code, with or without code.lines", () => {
