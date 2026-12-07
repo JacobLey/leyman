@@ -68,12 +68,18 @@ A marker without `tagged` follows every release, so it needs a repository whose 
 
 In a JSDoc block (`/** */`), a marker at the start of a line is read as a tag, so eslint-plugin-jsdoc's [`check-tag-names`](https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/check-tag-names.md) rejects it unless `drop-when` is in its `definedTags`. A line comment next to the block avoids that, and keeps the marker out of the generated `.d.ts` and editor tooltips:
 
+<!-- twoslash
+/// <reference types="node" />
+import type { Writable } from 'node:stream';
+-->
 ```ts
 /**
  * Waits for the stream to drain, as `pipeline()` doesn't: https://github.com/nodejs/node/issues/12345
  */
 // @drop-when released https://github.com/nodejs/node/issues/12345
 export const drain = async (stream: Writable): Promise<void> => {
+    // ...
+};
 ```
 
 When a pull request fixes an issue, point the marker at the pull request. GitHub records no commit on an issue that a merged pull request closed, so the report can't follow the issue to the fix, and lists it under [Decide by hand](#how-a-marker-is-resolved).
