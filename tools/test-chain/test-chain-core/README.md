@@ -59,7 +59,7 @@ Return values are loosely typed; framework packages cast them to their own publi
 
 `Key` identifies the currently executing test (e.g. Mocha's `Test`, Vitest's `task`), used to propagate per-test context.
 
-User callbacks are invoked with the propagated context, followed by whatever arguments the framework passed (and with the framework's `this` binding).
+Chained callbacks are invoked with the propagated context, followed by whatever arguments the framework passed (and with the framework's `this` binding). Entrypoint callbacks, which aren't chained from a hook, receive only the framework's arguments.
 
 Declaring a hook, test, or suite while a hook/test is executing throws an error.
 
@@ -88,7 +88,7 @@ Fails a hook that returns anything but a plain object (prototype `Object.prototy
 
 ### Types
 
-`Chain`, `ChainEntrypoints`, `ChainHook`, `ChainTest`, `ChainFramework`, `ChainNames`, `ChainSuite`, `NativeMethod`, `NativeMethods`, `NativeMethodWithModifiers` and `UserCallback` describe the framework side. `EmptyContext`, `AllowableAdditionalContext` (`object | null | undefined | void`), `CheckedAdditionalContext<Additional>` and `MergeContext<Existing, Additional>` are the types framework packages use to type the context: merging an object intersects it into the existing context, and any other value leaves it unchanged. Intersect a hook callback's return type with `CheckedAdditionalContext` to make returning an array, function, `Map`, `Set`, `Date` or `RegExp` (or a `Promise` of one) a type error.
+`Chain`, `ChainEntrypoints`, `ChainHook`, `ChainTest`, `ChainFramework`, `ChainNames`, `ChainSuite`, `NativeMethod`, `NativeMethods`, `NativeMethodWithModifiers` and `UserCallback` describe the framework side. `EmptyContext`, `AllowableAdditionalContext` (`object | null | undefined | void`), `CheckedAdditionalContext<Additional>` and `MergeContext<Existing, Additional>` are the types framework packages use to type the context: merging an object intersects it into the existing context, and any other value leaves it unchanged. Intersect a hook callback's return type with `CheckedAdditionalContext` to make returning an array, function, `Map`, `Set`, `Date` or `RegExp` (or a `Promise` of one) a type error. A `Promise` of a number, string or boolean is an `object`, so it passes both types and is only rejected when the hook runs, with `HookContextError`.
 
 ## Also See
 

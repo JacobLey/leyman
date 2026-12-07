@@ -23,7 +23,8 @@ type NotContext =
  * Intersect with a hook's return type to reject values that are not plain objects, such as arrays and functions.
  *
  * Types can't tell a class instance from a plain object, so those are only rejected at runtime, with a
- * `HookContextError`.
+ * `HookContextError`. So is a promise of a number, string or boolean, which `AllowableAdditionalContext` accepts as an
+ * object.
  *
  * @template Additional - type returned by the hook, optionally wrapped in a promise
  */
