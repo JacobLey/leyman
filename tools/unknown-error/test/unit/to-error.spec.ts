@@ -94,6 +94,24 @@ suite('to-error', () => {
                 expect(toError(hostileProxy())).to.be.instanceOf(NonError);
             });
 
+            suite('With a primitive prototype forging the Error tag', () => {
+                beforeEach(() => {
+                    // eslint-disable-next-line no-extend-native -- Forging the tag is the point, and afterEach removes it
+                    Object.defineProperty(String.prototype, Symbol.toStringTag, {
+                        configurable: true,
+                        value: 'Error',
+                    });
+                });
+
+                afterEach(() => {
+                    Reflect.deleteProperty(String.prototype, Symbol.toStringTag);
+                });
+
+                test('Primitives are still wrapped', () => {
+                    expect(toError('x')).to.be.instanceOf(NonError);
+                });
+            });
+
             test('hasCode still matches', () => {
                 expect(
                     hasCode(Object.assign(new Error('x'), { code: 'ENOENT' }), 'ENOENT')
@@ -117,6 +135,16 @@ suite('to-error', () => {
                 expect(error).to.include({ code: 'E_CODE', status: 500 });
             });
 
+            test('Keep other properties as plain, enumerable data', () => {
+                const error = toError({ message: 'm', code: 'E_CODE' });
+                expect(Object.getOwnPropertyDescriptor(error, 'code')).to.deep.equal({
+                    configurable: true,
+                    enumerable: true,
+                    value: 'E_CODE',
+                    writable: true,
+                });
+            });
+
             test('Keep their cause', () => {
                 const cause = { message: 'inner' };
                 expect(toError({ message: 'outer', cause }).cause).to.equal(cause);
@@ -124,6 +152,13 @@ suite('to-error', () => {
 
             test('Keep an undefined cause', () => {
                 expect(toError({ message: 'outer', cause: undefined })).to.have.property('cause');
+            });
+
+            test('Keep an inherited cause', () => {
+                const value: unknown = Object.assign(Object.create({ cause: 'inner' }), {
+                    message: 'outer',
+                });
+                expect(toError(value).cause).to.equal('inner');
             });
 
             test('Without a cause have none', () => {
