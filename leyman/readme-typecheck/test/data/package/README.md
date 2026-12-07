@@ -49,14 +49,17 @@ A module the reader has, in a file of its own:
 declare module 'numbers' {
     export const one: number;
 }
+// @filename: helpers/two.ts
+export const two = 2;
 // @filename: index.ts
 -->
 
 ```ts
 import { add } from 'fixture-package';
 import { one } from 'numbers';
+import { two } from './helpers/two.js';
 
-add(one, one);
+add(one, two);
 ```
 
 Pseudo-code:

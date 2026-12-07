@@ -83,8 +83,8 @@ type Location = (index: number, character?: number) => string;
 
 // `// @word` or `// @word: value` (trimmed), but not a TypeScript comment directive such as `// @ts-expect-error`
 const directivePattern = /^\/\/\s*@(?!ts-)(?<name>\w+)(?::(?<value>.*))?$/v;
-// A file name twoslash can make, beside the block's: no directories
-const fileNamePattern = /^[\w\-.]+\.(?:d\.)?[cm]?ts$/v;
+// A TypeScript file beside the block's, or in a directory under it: no part may start with `.`, so none is `..`
+const fileNamePattern = /^(?:[\w\-][\w\-.]*\/)*[\w\-][\w\-.]*\.(?:d\.)?[cm]?ts$/v;
 
 /**
  * The expectation a directive sets, or the problem with it.
@@ -219,7 +219,8 @@ const exampleProblems = (
  *
  * - `// @errors: 2304 2322`: the block must fail with exactly these error codes, for an example of a mistake.
  * - `// @noErrors`: the block isn't checked, for code that can't compile (pseudo-code).
- * - `// @filename: <name>`: the lines after it are another file, beside the block, such as a `.d.ts` declaring a module.
+ * - `// @filename: <name>`: the lines after it are another file, beside the block or in a directory under it
+ *   (`helpers/database.ts`), such as a `.d.ts` declaring a module.
  *   The block is part of the last.
  *
  * A block takes at most one of `@errors` and `@noErrors`.

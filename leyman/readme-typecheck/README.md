@@ -42,7 +42,7 @@ A twoslash comment holds at most one of:
 - `// @errors: 2345 2554`: the block must fail with exactly these error codes, for an example of a mistake the types catch.
 - `// @noErrors`: the block isn't checked at all. Use it only for code that can't compile by design (pseudo-code with `...`), and say why in the prose around it. The summary line counts these.
 
-And any number of `// @filename: <name>` lines, each starting a file of its own beside the block, such as a `.d.ts` declaring a module the reader has. The block belongs to the last file named, so end with `// @filename: index.ts`:
+And any number of `// @filename: <name>` lines, each starting a file of its own beside the block (or under it: `helpers/database.ts`, for `import ... from './helpers/database.js'`), such as a `.d.ts` declaring a module the reader has. The block belongs to the last file named, so end with `// @filename: index.ts`:
 
 ````md
 <!-- twoslash
