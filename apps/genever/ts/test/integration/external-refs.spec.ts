@@ -325,6 +325,7 @@ suite('external references', () => {
             'a host on any port': [['example.test'], 'https://example.test:8443/a.json'],
             'a host and port': [['example.test:8443'], 'https://example.test:8443/a.json'],
             'the default port': [['example.test:443'], 'https://example.test/a.json'],
+            'the default port of HTTP': [['example.test:80'], 'http://example.test/a.json'],
             'any case': [['EXAMPLE.test'], 'https://example.TEST/a.json'],
             'an IPv6 address': [['[::1]:8080'], 'http://[0::1]:8080/a.json'],
             'a subdomain': [['*.example.test'], 'https://api.example.test/a.json'],

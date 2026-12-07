@@ -106,6 +106,25 @@ suite('references', () => {
         );
     });
 
+    test('a reference to a property with / or ~ in its key is named after the key', () => {
+        expectGenerated(
+            {
+                type: 'object',
+                properties: {
+                    'a/b': { type: 'string' },
+                    'c~d': { type: 'number' },
+                    r: { $ref: '#/properties/a~1b' },
+                    s: { $ref: '#/properties/c~0d' },
+                },
+            },
+            {
+                Schema: '{ "a/b"?: string; "c~d"?: number; r?: PropertiesAB; s?: PropertiesCD }',
+                PropertiesAB: 'string',
+                PropertiesCD: 'number',
+            }
+        );
+    });
+
     test('reference with other keywords', () => {
         expectGenerated(
             {

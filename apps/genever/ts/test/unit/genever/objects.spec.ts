@@ -471,6 +471,13 @@ suite('objects', () => {
             });
         });
 
+        test('a title alone', () => {
+            expect(jsDoc(genever({ type: 'string', title: 'Titled' }), 'Schema')).to.deep.equal({
+                description: 'Titled',
+                tags: [],
+            });
+        });
+
         test('description of a property', () => {
             expect(jsDoc(source, 'Schema', 'described')).to.have.property(
                 'description',

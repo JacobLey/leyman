@@ -5,7 +5,7 @@ import { readFile, rm, writeFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
 import { GeneratedSignatureManifestError, parseManifest } from 'generated-signature';
-import { geneverFile } from 'genever';
+import { geneverFile, GeneverLoadError } from 'genever';
 import { beforeEach, suite } from 'mocha-chain';
 import { PopulateFilesOwnershipError } from 'populate-files';
 import { createTmpDir } from './lib/fixtures.js';
@@ -58,6 +58,17 @@ suite('manifest', () => {
             output: ctx.resolve('input.ts'),
             updated: false,
         });
+    });
+
+    withGenerated.test('generating fetches again when nothing changed', async ctx => {
+        // Only `check` trusts the manifest's record of a remote input
+        await ctx.server.close();
+
+        const error: unknown = await expect(
+            geneverFile('input.json', ctx.options)
+        ).to.be.rejectedWith(GeneverLoadError);
+        expect(error).to.have.property('name', 'GeneverLoadError');
+        expect((error as GeneverLoadError).message).to.include(`${ctx.server.url}/remote.json`);
     });
 
     suite('check does a full check when', () => {
@@ -115,6 +126,14 @@ suite('manifest', () => {
             const files = await readManifest(ctx);
             const { inputs, ...entry } = files['input.ts']!;
             await ctx.writeJson('manifest.json', { version: 1, files: { 'input.ts': entry } });
+
+            await expect(
+                geneverFile('input.json', { ...ctx.options, check: true })
+            ).to.be.rejectedWith(Error, 'manifest.json');
+        });
+
+        withGenerated.test('the manifest has no entry for the output', async ctx => {
+            await ctx.writeJson('manifest.json', { version: 1, files: {} });
 
             await expect(
                 geneverFile('input.json', { ...ctx.options, check: true })

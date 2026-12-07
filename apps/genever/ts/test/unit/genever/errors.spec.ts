@@ -62,9 +62,10 @@ suite('errors', () => {
     ): void => {
         for (const [name, { schema, options, pointer }] of Object.entries(cases)) {
             test(name, () => {
-                expect(() => genever(schema, options))
-                    .to.throw(errorClass)
-                    .with.property('pointer', pointer);
+                // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+                const error = assert.throws(() => genever(schema, options)) as unknown;
+                expect(error).to.be.instanceOf(errorClass);
+                expect(error).to.include({ name: errorClass.name, pointer });
             });
         }
     };
@@ -116,5 +117,408 @@ suite('errors', () => {
 
     suite('unsupported', () => {
         expectErrors(unsupportedSchemas, GeneverUnsupportedError);
+    });
+
+    suite('beyond the test vectors', () => {
+        const openApi = (schemas: Readonly<Record<string, unknown>>): unknown => ({
+            openapi: '3.1.0',
+            info: { title: 'API', version: '1.0.0' },
+            components: { schemas },
+        });
+        const rejected: readonly (readonly [
+            name: string,
+            schema: unknown,
+            errorClass: typeof GeneverInvalidSchemaError,
+            pointer: string,
+            message: string,
+        ])[] = [
+            [
+                'a null schema',
+                { type: 'array', items: null },
+                GeneverInvalidSchemaError,
+                '#/items',
+                'Must be an object',
+            ],
+            [
+                'a count that is a string',
+                { type: 'array', minItems: '1' },
+                GeneverInvalidSchemaError,
+                '#/minItems',
+                'Must be a non-negative integer',
+            ],
+            [
+                'a negative maxLength',
+                { type: 'string', maxLength: -1 },
+                GeneverInvalidSchemaError,
+                '#/maxLength',
+                'Must be a non-negative integer',
+            ],
+            [
+                'a bound that is NaN',
+                { type: 'number', minimum: Number.NaN },
+                GeneverInvalidSchemaError,
+                '#/minimum',
+                'Must be a number',
+            ],
+            [
+                'an unknown type among known ones',
+                { type: ['string', 'foo'] },
+                GeneverInvalidSchemaError,
+                '#/type',
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string',
+            ],
+            [
+                'a pattern only valid without Unicode mode',
+                { type: 'string', pattern: String.raw`\a` },
+                GeneverInvalidSchemaError,
+                '#/pattern',
+                String.raw`Invalid regular expression "\a"`,
+            ],
+            [
+                'a discriminator without a propertyName',
+                openApi({ Pet: { type: 'object', discriminator: {} } }),
+                GeneverInvalidSchemaError,
+                '#/components/schemas/Pet/discriminator/propertyName',
+                'discriminator must have a propertyName',
+            ],
+            [
+                'minProperties greater than maxProperties',
+                { type: 'object', minProperties: 3, maxProperties: 2 },
+                GeneverStrictModeError,
+                '#',
+                '"minProperties" or "required" need more properties than "maxProperties" allows, so no value is valid',
+            ],
+            [
+                'more required properties than maxProperties',
+                {
+                    type: 'object',
+                    properties: { a: {}, b: {}, c: {} },
+                    required: ['a', 'b', 'c', 'a'],
+                    maxProperties: 2,
+                },
+                GeneverStrictModeError,
+                '#',
+                '"minProperties" or "required" need more properties than "maxProperties" allows, so no value is valid',
+            ],
+            [
+                'minProperties more than the properties allowed',
+                {
+                    type: 'object',
+                    properties: { a: {} },
+                    additionalProperties: false,
+                    minProperties: 2,
+                },
+                GeneverStrictModeError,
+                '#',
+                '"minProperties" is more than the properties allowed, so no value is valid',
+            ],
+            [
+                'a keyword for none of several types',
+                { type: ['number', 'boolean'], maxLength: 1 },
+                GeneverStrictModeError,
+                '#/maxLength',
+                '"maxLength" only applies to type "string", not "number", "boolean"',
+            ],
+            [
+                'minContains greater than maxContains',
+                { type: 'array', contains: {}, minContains: 3, maxContains: 2 },
+                GeneverStrictModeError,
+                '#',
+                '"minContains" is greater than "maxContains", so no value is valid',
+            ],
+            [
+                'maxContains 0, below the default minContains of 1',
+                { type: 'array', contains: {}, maxContains: 0 },
+                GeneverStrictModeError,
+                '#',
+                '"minContains" is greater than "maxContains", so no value is valid',
+            ],
+            [
+                'minItems beyond the prefixItems, with items false',
+                { type: 'array', prefixItems: [{}], items: false, minItems: 2 },
+                GeneverStrictModeError,
+                '#',
+                '"minItems" is greater than the number of "prefixItems", and "items" is false, so no value is valid',
+            ],
+            [
+                'maxItems less than the items of an array',
+                { type: 'array', items: [{}, {}], maxItems: 1 },
+                GeneverStrictModeError,
+                '#',
+                '"maxItems" is less than the number of "items", so the last are never valid',
+            ],
+            [
+                'no integer between the bounds',
+                { type: 'integer', minimum: 1.2, maximum: 1.7 },
+                GeneverStrictModeError,
+                '#',
+                'The minimum and maximum allow no integer, so no value is valid',
+            ],
+            [
+                'an exclusiveMaximum tighter than maximum',
+                { type: 'number', minimum: 4, maximum: 5, exclusiveMaximum: 3 },
+                GeneverStrictModeError,
+                '#',
+                'The minimum and maximum allow no number, so no value is valid',
+            ],
+            [
+                'an exclusiveMinimum tighter than minimum',
+                { type: 'number', minimum: 1, exclusiveMinimum: 5, maximum: 4 },
+                GeneverStrictModeError,
+                '#',
+                'The minimum and maximum allow no number, so no value is valid',
+            ],
+            [
+                'equal bounds, one exclusive',
+                { type: 'number', minimum: 2, exclusiveMaximum: 2 },
+                GeneverStrictModeError,
+                '#',
+                'The minimum and maximum allow no number, so no value is valid',
+            ],
+            [
+                'an OpenAPI version other than 3.0 and 3.1',
+                { openapi: '3.2.0', info: { title: 'API', version: '1.0.0' } },
+                GeneverUnsupportedError,
+                '#/openapi',
+                'Only OpenAPI 3.0 and 3.1 documents are supported, found "3.2.0"',
+            ],
+            [
+                'an OpenAPI keyword in plain JSON Schema',
+                { type: 'string', example: 'x' },
+                GeneverStrictModeError,
+                '#/example',
+                'Unknown keyword "example"',
+            ],
+        ];
+        for (const [name, schema, errorClass, pointer, message] of rejected) {
+            test(`rejects ${name}`, () => {
+                // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+                const error = assert.throws(() => genever(schema)) as unknown;
+                expect(error).to.be.instanceOf(errorClass);
+                expect(error).to.include({ pointer, message: `${message} (at ${pointer})` });
+            });
+        }
+
+        const accepted: Readonly<Record<string, unknown>> = {
+            'minProperties equal to maxProperties': {
+                type: 'object',
+                minProperties: 2,
+                maxProperties: 2,
+            },
+            'minProperties beyond the properties, with patternProperties': {
+                type: 'object',
+                properties: { a: {} },
+                patternProperties: { '^x': {} },
+                additionalProperties: false,
+                minProperties: 2,
+            },
+            'minLength equal to maxLength': { type: 'string', minLength: 2, maxLength: 2 },
+            'minContains equal to maxContains': {
+                type: 'array',
+                contains: {},
+                minContains: 2,
+                maxContains: 2,
+            },
+            'minContains and maxContains without contains': {
+                type: 'array',
+                minContains: 3,
+                maxContains: 2,
+            },
+            'a number between fractions': { type: 'number', minimum: 1.2, maximum: 1.7 },
+            'keywords that change no type': {
+                $vocabulary: {},
+                $recursiveAnchor: true,
+                type: 'string',
+                readOnly: true,
+                writeOnly: false,
+            },
+        };
+        for (const [name, schema] of Object.entries(accepted)) {
+            test(`accepts ${name}`, () => {
+                expect(() => genever(schema)).not.to.throw();
+            });
+        }
+
+        test('$recursiveRef is unsupported, even outside strict mode', () => {
+            // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+            const error = assert.throws(() =>
+                genever({ $recursiveRef: '#' }, { strict: false })
+            ) as unknown;
+            expect(error).to.be.instanceOf(GeneverUnsupportedError);
+            expect(error).to.include({
+                pointer: '#/$recursiveRef',
+                message: '"$recursiveRef" is not supported (at #/$recursiveRef)',
+            });
+        });
+    });
+
+    suite('messages', () => {
+        // The test vectors are shared with genever for Go, whose messages are its own, so they hold no messages
+        const messages: Readonly<Record<string, string>> = {
+            'schema is not an object': 'Must be an object (at #/items)',
+            'schema is an array': 'Must be an object (at #)',
+            'type is empty':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/type)',
+            'type is unknown':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/type)',
+            'enum is not an array': 'enum must be an array (at #/enum)',
+            'allOf is empty': 'Must be a non-empty array of schemas (at #/allOf)',
+            'anyOf is not an array': 'Must be a non-empty array of schemas (at #/anyOf)',
+            'properties is not an object': 'Must be an object (at #/properties)',
+            'required is not strings': 'Must be an array of strings (at #/required)',
+            'required is not an array': 'Must be an array of strings (at #/required)',
+            'patternProperties is not an object': 'Must be an object (at #/patternProperties)',
+            'pattern is not a string': 'pattern must be a string (at #/pattern)',
+            'pattern is not a regular expression': 'Invalid regular expression "(" (at #/pattern)',
+            'pattern sets flags for the rest': 'Invalid regular expression "(?i)a" (at #/pattern)',
+            'property pattern is not a regular expression':
+                'Invalid regular expression "(" (at #/patternProperties/()',
+            'minItems is negative': 'Must be a non-negative integer (at #/minItems)',
+            'minItems is not an integer': 'Must be a non-negative integer (at #/minItems)',
+            '$ref is not a string': '$ref must be a string (at #/$ref)',
+            '$ref does not resolve':
+                '$ref "#/$defs/Missing" does not resolve to a schema in the document (at #/$ref)',
+            '$ref through a primitive':
+                '$ref "#/type/foo" does not resolve to a schema in the document (at #/$ref)',
+            '$ref is not encoded': 'Invalid $ref "#/%E0%A4%A" (at #/$ref)',
+            '$ref is not a URI': 'Invalid $ref "https://[" (at #/$ref)',
+            '$ref names a missing anchor':
+                '$ref "#missing" does not resolve to a schema in the document (at #/$ref)',
+            '$id is not a string': '$id must be a URI without a fragment (at #/$id)',
+            '$id has a fragment': '$id must be a URI without a fragment (at #/$defs/A/$id)',
+            '$id is not a URI': '$id must be a URI without a fragment (at #/$defs/A/$id)',
+            '$id declared twice':
+                '"https://genever.invalid/a.json" is already declared at #/$defs/A (at #/$defs/B/$id)',
+            'anchor declared twice':
+                '"https://genever.invalid/genever-document#a" is already declared at #/$defs/A (at #/$defs/B/$anchor)',
+            'anchor is not a name': 'Invalid anchor name (at #/$defs/A/$anchor)',
+            'anchor is not a string': 'Invalid anchor name (at #/$defs/A/$anchor)',
+            '$defs is not an object': 'Must be an object (at #/$defs)',
+            'dependentRequired is not an object': 'Must be an object (at #/dependentRequired)',
+            'nullable is not a boolean': 'nullable must be a boolean (at #/nullable)',
+            'minLength is not an integer': 'Must be a non-negative integer (at #/minLength)',
+            'maxItems is negative': 'Must be a non-negative integer (at #/maxItems)',
+            'minimum is not a number': 'Must be a number (at #/minimum)',
+            'exclusiveMaximum is not a number or boolean':
+                'Must be a number or boolean (at #/exclusiveMaximum)',
+            'paths is not an object': 'Must be an object (at #/paths)',
+            'path item is not an object': 'Must be an object (at #/paths/~1a)',
+            'operation is not an object': 'Must be an object (at #/paths/~1a/get)',
+            'parameters is not an array':
+                'parameters must be an array (at #/paths/~1a/get/parameters)',
+            'parameter without a location':
+                'A parameter needs a name, and "in" one of query, header, path, cookie (at #/paths/~1a/get/parameters/0)',
+            'parameter content is not an object':
+                'Must be an object (at #/paths/~1a/get/parameters/0/content)',
+            'reference object to something not an object':
+                'Must be an object (at #/components/parameters/P)',
+            'reference objects only referring to each other':
+                '$ref only refers to itself (at #/paths/~1a/$ref)',
+            'reference object that does not resolve':
+                '$ref "#/components/parameters/None" does not resolve to a schema in the document (at #/paths/~1a/get/parameters/0/$ref)',
+            'request body is not an object': 'Must be an object (at #/paths/~1a/post/requestBody)',
+            'response is not an object': 'Must be an object (at #/paths/~1a/get/responses/200)',
+            'header is not an object':
+                'Must be an object (at #/paths/~1a/get/responses/200/headers/X-A)',
+            'operationId used twice':
+                'operationId "x" is used by more than one operation (at #/paths/~1b/get/operationId)',
+            'request body content is not an object':
+                'Must be an object (at #/paths/~1a/post/requestBody/content)',
+            'responses is not an object': 'Must be an object (at #/paths/~1a/get/responses)',
+            'media type is not an object':
+                'Must be an object (at #/paths/~1a/get/responses/200/content/application~1json)',
+            'response headers is not an object':
+                'Must be an object (at #/paths/~1a/get/responses/200/headers)',
+            'property key with / and ~':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/properties/a~1b~0c/type)',
+            'property key that is empty':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/properties//type)',
+            'property key that is percent-encoded':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/properties/a%20b%25%C3%A9%22%23%5B%5D/type)',
+            'property key of characters a fragment holds':
+                "type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/properties/-._~0!$&'()*+,;=:@?/type)",
+            'path with characters to percent-encode':
+                'Must be an object (at #/paths/~1a%20b~1%7Bid%7D)',
+            'properties in code unit order':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/properties/a/type)',
+            'integer-like properties in code unit order':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/properties/10/type)',
+            'astral property before U+FF5E, in code unit order':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/properties/%F0%9F%98%80/type)',
+            '$defs in code unit order':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/$defs/10/type)',
+            '$id declared twice, in code unit order':
+                '"https://genever.invalid/a.json" is already declared at #/$defs/A (at #/$defs/B/$id)',
+            'patternProperties in code unit order':
+                'Invalid regular expression "a(" (at #/patternProperties/a()',
+            'dependentSchemas in code unit order':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/dependentSchemas/a/type)',
+            'paths in code unit order': 'Must be an object (at #/paths/~1a)',
+            'operationId used twice, in code unit order':
+                'operationId "x" is used by more than one operation (at #/paths/~1b/get/operationId)',
+            'responses in code unit order': 'Must be an object (at #/paths/~1a/get/responses/4XX)',
+            'content in code unit order':
+                'Must be an object (at #/paths/~1a/post/requestBody/content/application~1json)',
+            'component schemas in code unit order':
+                'type must be one of, or an array of, array, boolean, integer, null, number, object, string (at #/components/schemas/A/type)',
+            'parameter schema reference, before responses':
+                '$ref must be a string (at #/components/schemas/A/$ref)',
+            'unknown keyword': 'Unknown keyword "foo" (at #/foo)',
+            '$ref through definitions of only $id and $ref back to itself':
+                '$ref "a.json" refers back to a schema it is part of, without a property or item in between, so it never matches (at #/$defs/B/$ref)',
+            '$ref to the root of an OpenAPI document':
+                'Unknown keyword "components" (at #/components)',
+            'unknown keywords in code unit order': 'Unknown keyword "bar" (at #/bar)',
+            'discriminator mapping in code unit order':
+                'discriminator mapping "a" refers to a schema that does not exist (at #/components/schemas/Pet/discriminator/mapping/a)',
+            'OpenAPI 3.0 keyword': 'Unknown keyword "nullable" (at #/nullable)',
+            'type keyword without a type':
+                '"maxLength" only applies to type "string", but the schema has no type (at #/maxLength)',
+            'keyword for another type':
+                '"maxLength" only applies to type "string", not "number" (at #/maxLength)',
+            'required property not declared':
+                'Required property "b" is not in "properties" (at #/required)',
+            'then without if': '"then" has no effect without "if" (at #/then)',
+            'else without if': '"else" has no effect without "if" (at #/else)',
+            'enum value of another type':
+                "1 is never valid, as it is not of the schema's type (at #)",
+            'const of another type': "1.5 is never valid, as it is not of the schema's type (at #)",
+            'minLength greater than maxLength':
+                '"minLength" is greater than "maxLength", so no value is valid (at #)',
+            'minimum greater than maximum':
+                'The minimum and maximum allow no number, so no value is valid (at #)',
+            'minItems greater than maxItems':
+                '"minItems" is greater than "maxItems", so no value is valid (at #)',
+            'maxItems less than prefixItems':
+                '"maxItems" is less than the number of "prefixItems", so the last are never valid (at #)',
+            'required property that is never valid':
+                'Required property "a" is never valid, so no value is valid (at #)',
+            'parameter schema, before components':
+                'Unknown keyword "foo" (at #/paths/~1a/get/parameters/0/schema/foo)',
+            'response header schema':
+                'Unknown keyword "foo" (at #/paths/~1a/get/responses/200/headers/X-A/schema/foo)',
+            'schema of other content than JSON':
+                'Unknown keyword "foo" (at #/paths/~1a/post/requestBody/content/text~1plain/schema/foo)',
+            '$ref to another document':
+                'Only references within the same document are supported, found "other.json#/$defs/A" (at #/$ref)',
+            '$ref to another document in a definition of only $id and $ref':
+                'Only references within the same document are supported, found "other.json" (at #/$defs/B/$ref)',
+            $dynamicRef: '"$dynamicRef" is not supported (at #/$dynamicRef)',
+        };
+
+        const cases = { ...invalidSchemas, ...strictSchemas, ...unsupportedSchemas };
+
+        test('every case has a message', () => {
+            expect(Object.keys(messages)).to.have.members(Object.keys(cases));
+        });
+
+        for (const [name, { schema, options }] of Object.entries(cases)) {
+            test(name, () => {
+                // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+                const error = assert.throws(() => genever(schema, options)) as unknown;
+                expect(error).to.be.instanceOf(GeneverError);
+                expect((error as GeneverError).message).to.equal(messages[name]);
+            });
+        }
     });
 });

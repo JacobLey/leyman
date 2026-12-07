@@ -55,6 +55,14 @@ suite('options', () => {
             );
         });
 
+        test('an object const allows no other keys', () => {
+            expectGenerated(
+                { type: 'object', properties: { a: { const: { b: 1 } } } },
+                { Schema: '{ a?: { b: 1 }; [key: string]: unknown }' },
+                openObjects
+            );
+        });
+
         test('an object of only other keys is assignable', () => {
             // Without an index signature, TypeScript's weak type check rejects an object that shares no property with
             // a type of only optional properties

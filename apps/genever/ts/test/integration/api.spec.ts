@@ -2,7 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { expect } from '@leyman/expect';
 import { verify } from 'generated-signature';
-import { geneverFile } from 'genever';
+import { geneverFile, GeneverStrictModeError } from 'genever';
 import { beforeEach, suite } from 'mocha-chain';
 import { PopulateFilesOwnershipError } from 'populate-files';
 import { normalizeModule } from '#test/lib/expect-generated.js';
@@ -73,7 +73,82 @@ suite('geneverFile', () => {
         );
     });
 
+    withTmpDir.test('checks typedMinItems before reading the input', async ctx => {
+        const error: unknown = await expect(
+            geneverFile('missing.json', { cwd: ctx.tmpDir.path, typedMinItems: -1 })
+        ).to.be.rejectedWith(TypeError);
+
+        expect((error as TypeError).message).to.equal(
+            'typedMinItems must be a non-negative integer, got -1'
+        );
+    });
+
+    withTmpDir.test('replaces only the extension of a YAML input', async ctx => {
+        // JSON is YAML too
+        await ctx.writeJson('user.json.yaml', userSchema);
+
+        const result = await geneverFile(ctx.resolve('user.json.yaml'), { dryRun: true });
+
+        expect(result.output).to.equal(ctx.resolve('user.json.ts'));
+    });
+
+    withTmpDir.test('writes nothing with dryRun', async ctx => {
+        await ctx.writeJson('user.json', userSchema);
+
+        const result = await geneverFile(ctx.resolve('user.json'), { dryRun: true });
+
+        expect(result).to.deep.equal({ output: ctx.resolve('user.ts'), updated: true });
+        await expect(ctx.read('user.ts')).to.be.rejectedWith(Error, 'ENOENT');
+    });
+
+    suite('openApi30', () => {
+        withTmpDir.beforeEach(async ctx => {
+            await Promise.all([
+                ctx.writeJson('input.json', {
+                    type: 'object',
+                    properties: { name: { $ref: 'name.json' } },
+                }),
+                ctx.writeJson('name.json', { type: 'string', nullable: true }),
+            ]);
+        });
+
+        withTmpDir.test('reads referenced files as OpenAPI 3.0 schemas too', async ctx => {
+            await geneverFile(ctx.resolve('input.json'), { openApi30: true });
+
+            expect(
+                typeCheck({
+                    'normalize.ts': normalizeModule,
+                    'generated.ts': await ctx.read('input.ts'),
+                    'assertion.ts': [
+                        "import { expectTypeOf } from 'expect-type';",
+                        "import type { Normalize } from './normalize.js';",
+                        "import type { Schema } from './generated.js';",
+                        'expectTypeOf<Normalize<Schema>>().toEqualTypeOf<Normalize<{ name?: string | null }>>();',
+                    ].join('\n'),
+                })
+            ).to.deep.equal([]);
+        });
+
+        withTmpDir.test('is off by default, also for referenced files', async ctx => {
+            await expect(geneverFile(ctx.resolve('input.json'))).to.be.rejectedWith(
+                GeneverStrictModeError,
+                'Unknown keyword "nullable"'
+            );
+        });
+    });
+
     suite('signed', () => {
+        withTmpDir.test('is off by default, so an edited file is overwritten', async ctx => {
+            await ctx.writeJson('user.json', userSchema);
+            await geneverFile(ctx.resolve('user.json'));
+            await writeFile(ctx.resolve('user.ts'), `${await ctx.read('user.ts')}// edit\n`);
+
+            const result = await geneverFile(ctx.resolve('user.json'));
+
+            expect(result.updated).to.equal(true);
+            expect(verify(await ctx.read('user.ts'))).to.deep.equal({ status: 'unsigned' });
+        });
+
         withTmpDir.test('writes a signed file', async ctx => {
             await ctx.writeJson('user.json', userSchema);
 
