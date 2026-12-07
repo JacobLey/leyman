@@ -50,29 +50,43 @@ suite('parseSections', () => {
         expect(parseSections('see foo@manual-start bar\n').size).to.equal(0);
     });
 
+    test('Allows any whitespace before the id', () => {
+        const sections = parseSections('// @manual-start \t a\nx\n// @manual-end  a\n');
+        expect(sections.get('a')).to.have.property('body', 'x\n');
+    });
+
     test('Ignores a longer word', () => {
         expect(parseSections('// @manual-started a\n').size).to.equal(0);
     });
 
     suite('Malformed', () => {
-        const expectReason = (text: string, reason: MalformedReason): void => {
+        const expectReason = (text: string, reason: MalformedReason, message: string): void => {
             expect(() => parseSections(text))
                 .to.throw(GeneratedSignatureMalformedError)
-                .with.property('reason', reason);
+                .that.includes({ reason, message });
         };
 
         test('Missing id', () => {
-            expectReason('// @manual-start\n', 'invalid-section-id');
+            expectReason(
+                '// @manual-start\n',
+                'invalid-section-id',
+                String.raw`Malformed generated file (invalid-section-id) at line 1: "" must match /^[\w\-.]+$/v`
+            );
         });
 
         test('Invalid id', () => {
-            expectReason('// @manual-start a:b\n', 'invalid-section-id');
+            expectReason(
+                '// @manual-start a:b\n',
+                'invalid-section-id',
+                String.raw`Malformed generated file (invalid-section-id) at line 1: "a:b" must match /^[\w\-.]+$/v`
+            );
         });
 
         test('Nested', () => {
             expectReason(
                 lines('// @manual-start a', '// @manual-start b', '// @manual-end b'),
-                'nested-section'
+                'nested-section',
+                'Malformed generated file (nested-section) at line 2: "b" starts inside "a"'
             );
         });
 
@@ -84,20 +98,33 @@ suite('parseSections', () => {
                     '// @manual-start a',
                     '// @manual-end a'
                 ),
-                'duplicate-section'
+                'duplicate-section',
+                'Malformed generated file (duplicate-section) at line 3: "a" is already defined'
             );
         });
 
         test('End without start', () => {
-            expectReason('// @manual-end a\n', 'unopened-section');
+            expectReason(
+                '// @manual-end a\n',
+                'unopened-section',
+                'Malformed generated file (unopened-section) at line 1: "a" ends without a start'
+            );
         });
 
         test('End of another section', () => {
-            expectReason(lines('// @manual-start a', '// @manual-end b'), 'unopened-section');
+            expectReason(
+                lines('// @manual-start a', '// @manual-end b'),
+                'unopened-section',
+                'Malformed generated file (unopened-section) at line 2: "b" ends while "a" is open'
+            );
         });
 
         test('Unclosed', () => {
-            expectReason('// @manual-start a', 'unclosed-section');
+            expectReason(
+                '// @manual-start a',
+                'unclosed-section',
+                'Malformed generated file (unclosed-section) at line 1: "a" has no end'
+            );
         });
 
         test('Reports the line', () => {
@@ -201,14 +228,23 @@ suite('manualSection', () => {
     });
 
     test('Rejects an invalid id', () => {
-        expect(() => manualSection({ id: 'a b', filePath: 'a.ts' })).to.throw(
-            GeneratedSignatureSectionIdError
-        );
+        expect(() => manualSection({ id: 'a b', filePath: 'a.ts' }))
+            .to.throw(GeneratedSignatureSectionIdError)
+            .that.includes({
+                name: 'GeneratedSignatureSectionIdError',
+                message:
+                    'Invalid manual section id "a b", only letters, digits, "_", "." and "-" allowed',
+                id: 'a b',
+            });
     });
 
     test('Rejects an unknown file type', () => {
-        expect(() => manualSection({ id: 'a', filePath: 'a.unknown' })).to.throw(
-            GeneratedSignatureCommentStyleError
-        );
+        expect(() => manualSection({ id: 'a', filePath: 'a.unknown' }))
+            .to.throw(GeneratedSignatureCommentStyleError)
+            .that.includes({
+                name: 'GeneratedSignatureCommentStyleError',
+                message: 'No known comment syntax for a.unknown, pass a comment style explicitly',
+                filePath: 'a.unknown',
+            });
     });
 });

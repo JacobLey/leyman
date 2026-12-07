@@ -28,7 +28,9 @@ suite('commentStyle', () => {
     });
 
     test('Dot file', () => {
-        expect(commentStyle('.gitignore')).to.deep.equal({ start: '#' });
+        for (const name of ['.gitattributes', '.gitignore', '.npmignore']) {
+            expect(commentStyle(name), name).to.deep.equal({ start: '#' });
+        }
     });
 
     test('By file name with a suffix', () => {

@@ -33,17 +33,37 @@ ruleTester.run('generated-signature/valid', plugin.rules.valid, {
         {
             name: 'Edited outside manual sections',
             code: signed.replace('a = 1', 'a = 3'),
-            errors: [{ messageId: 'invalid', line: 1 }],
+            errors: [
+                {
+                    message:
+                        'Generated file was edited outside of its manual sections. Regenerate it instead.',
+                    line: 1,
+                },
+            ],
         },
         {
             name: 'Malformed manual section',
             code: signed.replace('// @manual-end custom\n', ''),
-            errors: [{ messageId: 'malformed', line: 3 }],
+            errors: [{ message: 'Generated file is malformed: unclosed-section.', line: 3 }],
         },
     ],
 });
 
 suite('plugin', () => {
+    test('meta', () => {
+        expect(plugin.meta).to.deep.equal({
+            name: 'generated-signature/eslint',
+            namespace: 'generated-signature',
+        });
+        expect(plugin.rules.valid.meta).to.deep.include({
+            type: 'problem',
+            docs: {
+                description: 'Disallow editing generated files outside of their manual sections',
+                url: 'https://jacobley.github.io/leyman/packages/generated-signature/guides/eslint#generated-signature-valid',
+            },
+        });
+    });
+
     test('recommended turns on valid', () => {
         expect(plugin.configs.recommended.rules).to.deep.equal({
             'generated-signature/valid': 'error',

@@ -77,45 +77,65 @@ suite('parseManifest', () => {
         expect(parseManifest(serializeManifest(files)).files).to.deep.equal(files);
     });
 
-    for (const [name, text] of [
-        ['Not JSON', '{'],
-        ['Not an object', '[]'],
-        ['Null', 'null'],
-        ['Unknown version', JSON.stringify({ version: 2, files: {} })],
-        ['Files not an object', JSON.stringify({ version: 1, files: [] })],
-        ['Files null', JSON.stringify({ version: 1, files: null })],
-        ['Entry not an object', JSON.stringify({ version: 1, files: { a: 'x' } })],
-        ['Entry null', JSON.stringify({ version: 1, files: { a: null } })],
-        ['Entry array', JSON.stringify({ version: 1, files: { a: [] } })],
-        ['Neither hash nor signature', JSON.stringify({ version: 1, files: { a: {} } })],
+    test('Rejects text that is not JSON', () => {
+        expect(() => parseManifest('{'))
+            .to.throw(GeneratedSignatureManifestError)
+            .that.includes({
+                name: 'GeneratedSignatureManifestError',
+                message: 'Invalid generated-signature manifest: not valid JSON',
+            })
+            .with.property('cause')
+            .that.is.instanceOf(SyntaxError);
+    });
+
+    const entries = (fileEntries: unknown): string =>
+        JSON.stringify({ version: 1, files: fileEntries });
+
+    for (const [name, text, detail] of [
+        ['Not an object', '[]', 'not an object'],
+        ['A string', '"a"', 'not an object'],
+        ['Null', 'null', 'not an object'],
+        ['Unknown version', JSON.stringify({ version: 2, files: {} }), 'unsupported version 2'],
+        [
+            'Files not an object',
+            JSON.stringify({ version: 1, files: [] }),
+            'files is not an object',
+        ],
+        ['Files null', JSON.stringify({ version: 1, files: null }), 'files is not an object'],
+        ['Entry not an object', entries({ a: 'x' }), 'invalid entry for a'],
+        ['Entry null', entries({ a: null }), 'invalid entry for a'],
+        ['Entry array', entries({ a: [] }), 'invalid entry for a'],
+        ['Neither hash nor signature', entries({ a: {} }), 'invalid entry for a'],
         [
             'Both hash and signature',
-            JSON.stringify({ version: 1, files: { a: { hash: 'x', signature: 'inline' } } }),
+            entries({ a: { hash: 'x', signature: 'inline' } }),
+            'invalid entry for a',
         ],
         [
             'Unknown signature',
-            JSON.stringify({ version: 1, files: { a: { hash: 'x', signature: 'other' } } }),
+            entries({ a: { hash: 'x', signature: 'other' } }),
+            'invalid entry for a',
         ],
         [
             'Hash not a string',
-            JSON.stringify({ version: 1, files: { a: { hash: 1, signature: 'inline' } } }),
+            entries({ a: { hash: 1, signature: 'inline' } }),
+            'invalid entry for a',
         ],
-        ['Unknown key', JSON.stringify({ version: 1, files: { a: { hash: 'x', extra: 1 } } })],
+        ['Unknown key', entries({ a: { hash: 'x', extra: 1 } }), 'invalid entry for a'],
         [
             'Inputs not strings',
-            JSON.stringify({ version: 1, files: { a: { hash: 'x', inputs: { b: 1 } } } }),
+            entries({ a: { hash: 'x', inputs: { b: 1 } } }),
+            'invalid entry for a',
         ],
-        [
-            'Inputs not an object',
-            JSON.stringify({ version: 1, files: { a: { hash: 'x', inputs: null } } }),
-        ],
-        [
-            'Inputs an array',
-            JSON.stringify({ version: 1, files: { a: { hash: 'x', inputs: [] } } }),
-        ],
+        ['Inputs null', entries({ a: { hash: 'x', inputs: null } }), 'invalid entry for a'],
+        ['Inputs an array', entries({ a: { hash: 'x', inputs: [] } }), 'invalid entry for a'],
+        ['Inputs a string', entries({ a: { hash: 'x', inputs: 'b' } }), 'invalid entry for a'],
+        ['Inputs a number', entries({ a: { hash: 'x', inputs: 1 } }), 'invalid entry for a'],
     ] as const) {
         test(`Rejects: ${name}`, () => {
-            expect(() => parseManifest(text)).to.throw(GeneratedSignatureManifestError);
+            expect(() => parseManifest(text))
+                .to.throw(GeneratedSignatureManifestError)
+                .with.property('message', `Invalid generated-signature manifest: ${detail}`);
         });
     }
 });

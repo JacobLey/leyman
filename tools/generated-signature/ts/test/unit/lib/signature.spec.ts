@@ -95,6 +95,12 @@ suite('sign', () => {
         );
     });
 
+    test('Only skips front matter at the start of the file', () => {
+        expect(sign('# A\n---\ntitle: A\n---\n', { filePath: 'a.md' })).to.match(
+            new RegExp(String.raw`^<!-- ${TOKEN_NAME}[^\n]+-->\n# A\n---\n`, 'v')
+        );
+    });
+
     test('Uses CRLF line breaks when the text does', () => {
         const result = sign('a\r\nb\r\n', { filePath: 'a.ts' });
         expect(result).to.match(/^\/\/ [^\n]+\r\na\r\nb\r\n$/v);
@@ -117,7 +123,12 @@ suite('sign', () => {
     });
 
     test('Requires a comment style without a token', () => {
-        expect(() => sign(generated)).to.throw(TypeError);
+        expect(() => sign(generated))
+            .to.throw(TypeError)
+            .with.property(
+                'message',
+                'Text has no signature token, provide `comment` or `filePath`'
+            );
     });
 
     test('Fails for a file type without comments', () => {
@@ -185,11 +196,19 @@ suite('verify', () => {
             expect(result.status).to.equal('malformed');
             expect(result).to.have.nested.property('error.reason', 'duplicate-signature');
             expect(result).to.have.nested.property('error.line', 7);
+            expect(result).to.have.nested.property(
+                'error.message',
+                'Malformed generated file (duplicate-signature) at line 7: signature already defined at line 1'
+            );
         });
 
         test('Unsupported version', () => {
             const result = verify(`// ${token('a'.repeat(32), '2')}\n`);
             expect(result).to.have.nested.property('error.reason', 'unsupported-version');
+            expect(result).to.have.nested.property(
+                'error.message',
+                'Malformed generated file (unsupported-version) at line 1: v2 is not supported, expected v1'
+            );
         });
 
         test('Broken manual section', () => {
@@ -201,7 +220,8 @@ suite('verify', () => {
             const result = verify(`// ${token('a'.repeat(32), '2')}\n`);
             expect(result)
                 .to.have.property('error')
-                .that.is.instanceOf(GeneratedSignatureMalformedError);
+                .that.is.instanceOf(GeneratedSignatureMalformedError)
+                .with.property('name', 'GeneratedSignatureMalformedError');
         });
     });
 });
