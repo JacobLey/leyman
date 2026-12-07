@@ -10,8 +10,16 @@ export type AllowableAdditionalContext = object | null | undefined | void;
 
 /**
  * Values with no own properties to merge, that types can tell apart from a plain object.
+ *
+ * Primitives are listed for a hook that returns a promise: `AllowableAdditionalContext` accepts a promise of one as an
+ * object, but it fails at runtime once awaited.
  */
 type NotContext =
+    | bigint
+    | boolean
+    | number
+    | string
+    | symbol
     | Date
     | ReadonlyMap<unknown, unknown>
     | ReadonlySet<unknown>
@@ -20,11 +28,11 @@ type NotContext =
     | ((...args: never) => unknown);
 
 /**
- * Intersect with a hook's return type to reject values that are not plain objects, such as arrays and functions.
+ * Intersect with a hook's return type to reject values that are not plain objects, such as arrays and functions, or a
+ * promise of one or of a primitive.
  *
  * Types can't tell a class instance from a plain object, so those are only rejected at runtime, with a
- * `HookContextError`. So is a promise of a number, string or boolean, which `AllowableAdditionalContext` accepts as an
- * object.
+ * `HookContextError`.
  *
  * @template Additional - type returned by the hook, optionally wrapped in a promise
  */
