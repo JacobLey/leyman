@@ -1,7 +1,7 @@
 import type { SchemaType } from 'juniper';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
-import { enumSchema } from 'juniper';
+import { enumSchema, objectSchema } from 'juniper';
 import { before, suite, test } from 'mocha-chain';
 import { compile } from '#test/ajv.js';
 
@@ -62,6 +62,26 @@ suite('EnumSchema', () => {
                 expect(validator(124)).to.equal(false);
             });
         });
+    });
+
+    test('Annotations keep the values', () => {
+        expect(
+            enumSchema({ enum: ['a', 'b'] })
+                .title('Letter')
+                .toJSON()
+        ).to.deep.equal({
+            enum: ['a', 'b'],
+            title: 'Letter',
+        });
+    });
+
+    test('Rejects null when it is not a value', () => {
+        expect(
+            objectSchema()
+                .nullable()
+                .allOf(enumSchema({ enum: [{ foo: 'abc' }] }))
+                .toJSON().type
+        ).to.equal('object');
     });
 
     suite('Invalid types', () => {

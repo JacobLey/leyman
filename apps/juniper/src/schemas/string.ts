@@ -93,7 +93,7 @@ export class StringSchema<
     readonly #format: string | null;
     readonly #maxLength: number;
     readonly #minLength: number;
-    readonly #patterns: string[] = [];
+    readonly #patterns: string[];
 
     protected override readonly schemaType = 'string';
 

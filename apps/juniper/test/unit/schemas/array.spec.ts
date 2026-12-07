@@ -586,4 +586,16 @@ suite('ArraySchema', () => {
                 .items(stringSchema());
         });
     });
+
+    test('A reference keeps uniqueItems turned off', () => {
+        expect(
+            arraySchema().uniqueItems(true).ref('/path/to/ref').uniqueItems(false).toJSON()
+        ).to.deep.equal({ $ref: '/path/to/ref', uniqueItems: false });
+    });
+
+    test('OpenAPI 3.0 adds no items where the type is left to the parent', () => {
+        expect(
+            arraySchema().allOf(arraySchema().minItems(1)).toJSON({ openApi30: true })
+        ).to.deep.equal({ type: 'array', items: {}, allOf: [{ minItems: 1 }] });
+    });
 });

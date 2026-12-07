@@ -173,6 +173,12 @@ suite('schema', () => {
     });
 
     suite('toJSON', () => {
+        test('Metadata values are kept as they are', () => {
+            expect(
+                stringSchema().metadata({ 'x-null': null, 'x-undefined': undefined }).toJSON()
+            ).to.deep.equal({ type: 'string', 'x-null': null, 'x-undefined': undefined });
+        });
+
         test('Modifying the output does not modify the schema', () => {
             const tags = ['a'];
             const created = new URL('https://example.com');
@@ -1391,6 +1397,10 @@ suite('schema', () => {
                 });
 
                 expect(
+                    numberSchema().title('A').ref('/path/to/ref').title('B').toJSON()
+                ).to.deep.equal({ title: 'B', $ref: '/path/to/ref' });
+
+                expect(
                     numberSchema()
                         .deprecated(true)
                         .writeOnly(true)
@@ -1402,6 +1412,16 @@ suite('schema', () => {
                     $ref: '/path/to/ref',
                     deprecated: false,
                     writeOnly: false,
+                });
+            });
+
+            test('Compares null values', () => {
+                const schema = objectSchema().nullable().default(null).ref('/path/to/ref');
+
+                expect(schema.toJSON()).to.deep.equal({ $ref: '/path/to/ref' });
+                expect(schema.default({}).toJSON()).to.deep.equal({
+                    $ref: '/path/to/ref',
+                    default: {},
                 });
             });
 

@@ -119,6 +119,16 @@ suite('define', () => {
         expect(validate([{ id: 1.5, name: 'Ann' }])).to.equal(false);
     });
 
+    test('Characters a URI fragment allows are not percent-encoded', () => {
+        const odd = stringSchema().define("$&+,:;=?@!'()*<>");
+
+        expect(objectSchema({ properties: { odd } }).toJSON()).to.deep.equal({
+            type: 'object',
+            properties: { odd: { $ref: "#/$defs/$&+,:;=?@!'()*%3C%3E" } },
+            $defs: { "$&+,:;=?@!'()*<>": { type: 'string' } },
+        });
+    });
+
     test('Names are escaped and percent-encoded in the $ref, as a JSON Pointer', () => {
         const odd = stringSchema().define('a/b~c d%é#');
         const recursive = defineRecursive<{ next?: unknown }>('self/ref', self =>

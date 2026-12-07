@@ -225,6 +225,16 @@ suite('NumberSchema', () => {
                     exclusiveMinimum: -1.7976931348623157e308,
                     maximum: 1.7976931348623157e308,
                 });
+                expect(
+                    numberSchema()
+                        .minimum(1)
+                        .ref('/path/to/ref')
+                        .minimum(Number.NEGATIVE_INFINITY)
+                        .toJSON()
+                ).to.deep.equal({
+                    $ref: '/path/to/ref',
+                    minimum: -1.7976931348623157e308,
+                });
             });
 
             test('openApi30', () => {

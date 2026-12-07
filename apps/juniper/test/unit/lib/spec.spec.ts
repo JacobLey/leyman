@@ -193,6 +193,29 @@ suite('serializeSpec', () => {
         ).to.throw(Error, 'User');
     });
 
+    test('Rejects a defined schema with annotations under its own name', () => {
+        // A reference to itself, which is not its definition
+        expect(() =>
+            serializeSpec({ components: { schemas: { User: user.description('A user') } } })
+        )
+            .to.throw(Error)
+            .with.property('message', 'components.schemas has a different schema named "User"');
+    });
+
+    test('Keeps null values', () => {
+        const spec = serializeSpec({
+            openapi: '3.1.0',
+            paths: { '/user': { get: { summary: null } } },
+            components: { schemas: { Nothing: null } },
+        });
+
+        expect(spec).to.deep.equal({
+            openapi: '3.1.0',
+            paths: { '/user': { get: { summary: null } } },
+            components: { schemas: { Nothing: null } },
+        });
+    });
+
     test('Does not modify the document', () => {
         const document = { openapi: '3.1.0', paths: { schema: user } };
 
