@@ -5,16 +5,12 @@
     "biome": {},
     "eslint": {},
     "check-package": {},
+    "readme-typecheck": {},
     "barrelify": {},
     "update-ts-references": {},
     "tsc": {},
     "tsc-test": {},
-    "mocha-unit-test": {
-      "inputs": [
-        "...",
-        "{projectRoot}/README.md"
-      ]
-    },
+    "mocha-unit-test": {},
     "coverage-report": {},
     "sync-injected": {},
     "install:_": {},
