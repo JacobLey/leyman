@@ -10,6 +10,14 @@ services:
 
     entrypoint:
       - /usr/local/share/docker-init.sh
+    # Docker's own init as process 1, ahead of the entrypoint: it reaps the zombies of processes that exit after their
+    # parent did, which `sleep infinity` as process 1 never does, so they'd pile up over the container's life
+    init: true
+    # A runaway (a test leaking processes, a memory leak under parallel tasks) is killed inside this container, by
+    # its own out-of-memory killer, rather than running the whole Docker VM out of memory and taking down every
+    # worktree and repo on it. `/tmp` counts against it, being in memory. Heavy work here (two mutation-test runs
+    # beside a full `verify`) peaked at about 10 GB. Change it in `.devcontainer/.env`, and rebuild the container
+    mem_limit: ${DEVCONTAINER_MEMORY_LIMIT:-16g}
 
     volumes:
       # Mounted at the identical host paths so git worktree links work on both sides
