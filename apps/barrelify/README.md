@@ -96,7 +96,7 @@ The `// AUTO-BARREL` comment is preserved so subsequent runs stay in sync.
 
 ## Usage
 
-`barrelify` is an ESM module. It _must_ be `import`ed. To load from a CJS module, use dynamic import: `const { barrelify } = await import('barrelify');`.
+`barrelify` is an ESM module, and requires Node.js 24 or later. It _must_ be `import`ed. To load from a CJS module, use dynamic import: `const { barrelify } = await import('barrelify');`.
 
 It is also available as a CLI via `npx barrel` or `npx barrelify`.
 
@@ -126,9 +126,9 @@ Programmatic entry point. Scans for `// AUTO-BARREL` index files and rewrites th
 
 **Parameters**
 
-| Parameter | Type               | Default | Description                        |
-| --------- | ------------------ | ------- | ---------------------------------- |
-| `options` | `BarrelifyOptions` | `{}`    | Optional. See [Options](#options). |
+| Parameter | Type     | Default | Description                        |
+| --------- | -------- | ------- | ---------------------------------- |
+| `options` | `object` | `{}`    | Optional. See [Options](#options). |
 
 **Returns** `Promise<string[]>`, the absolute paths of the barrel files that changed (or would change, with `dryRun`), sorted by UTF-16 code unit.
 
@@ -141,6 +141,8 @@ await barrelify({ cwd: './src', ignore: ['**/generated/**'] });
 ```
 
 #### Options
+
+The options type isn't exported by name. Use `Parameters<typeof barrelify>[0]` to type a variable that holds them.
 
 | Option    | Type                | Default         | Description                                                                                                                                                            |
 | --------- | ------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

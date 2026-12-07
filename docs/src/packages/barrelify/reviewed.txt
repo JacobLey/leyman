@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- barrelify`, never by hand.
-c9201e36dd5b505e9ae49126a317cd88b845bf75c6afce9fe29ce4afdc83723a  apps/barrelify/README.md
+1a2ba18db5a12b78178b6a92c9d8c64d62dbe7f6626783150652230d3046274c  apps/barrelify/README.md
 63d80e90a0173da7eef3522358c63fa090225c0729b79a319b76d0a766df8ad4  apps/barrelify/dist/barrelify-api.d.ts
 98f999675617caf4bd18cf04499de4bd768bfa5759b8ad5bd3464db767c17099  apps/barrelify/dist/index.d.ts
 849fd1ae4d773679c3b4c146a9fcdd16519b9e4197dab401344a8538d7e6234f  apps/barrelify/src/cli.ts
