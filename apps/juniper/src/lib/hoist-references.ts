@@ -68,11 +68,9 @@ const findReference = (
     if (typeof value !== 'object' || value === null) {
         return undefined;
     }
-    if (!Array.isArray(value)) {
-        const keyword = referenceKeywords.find(key => Object.hasOwn(value, key));
-        if (keyword !== undefined) {
-            return [path, keyword];
-        }
+    const keyword = referenceKeywords.find(key => Object.hasOwn(value, key));
+    if (keyword !== undefined) {
+        return [path, keyword];
     }
     for (const [key, child] of Object.entries(value)) {
         const found = findReference(child, [...path, key]);

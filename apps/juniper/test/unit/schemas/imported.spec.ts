@@ -651,6 +651,25 @@ suite('ImportedSchema', () => {
             );
         });
 
+        test('Rejects a Standard Schema that is a function, pointing to standardSchema', () => {
+            // Some libraries' schemas are functions, such as ArkType's
+            const source = Object.assign(() => ({}), { '~standard': sourceOf({})['~standard'] });
+
+            expect(() => importedSchema(source, 'Doc')).to.throw(
+                'Imported schema "Doc": the document is a Standard Schema ("~standard"), so import it with standardSchema() instead'
+            );
+        });
+
+        for (const text of ['null', '"string"']) {
+            test(`Rejects ${text}, as JSON.parse can return`, () => {
+                const document = JSON.parse(text) as object;
+
+                expect(() => importedSchema(document, 'Doc')).to.throw(
+                    'Imported schema "Doc": the document is not a plain JSON object'
+                );
+            });
+        }
+
         const documentFunction = (): object => ({ type: 'string' });
         const notPlain: Record<string, object> = {
             'an array': [],
@@ -757,6 +776,18 @@ suite('ImportedSchema', () => {
                 { items: { $dynamicRef: '#node' } },
                 '"$dynamicRef" at "#/items" is not supported',
             ],
+            'a recursive anchor': [
+                { items: { $recursiveAnchor: true } },
+                '"$recursiveAnchor" at "#/items" is not supported',
+            ],
+            'a recursive reference': [
+                { items: { $recursiveRef: '#' } },
+                '"$recursiveRef" at "#/items" is not supported',
+            ],
+            'a vocabulary': [
+                { items: { $vocabulary: {} } },
+                '"$vocabulary" at "#/items" is not supported',
+            ],
             'another dialect': [
                 { $schema: 'https://json-schema.org/draft/2019-09/schema', type: 'string' },
                 '"$schema": "https://json-schema.org/draft/2019-09/schema" at "#" is not the "draft-2020-12" dialect',
@@ -820,6 +851,10 @@ suite('ImportedSchema', () => {
                 { properties: { 'a/b': 5 } },
                 '"#/properties/a~1b" is not a schema',
             ],
+            'a null subschema': [
+                { properties: { 'a~b': null } },
+                '"#/properties/a~0b" is not a schema',
+            ],
             'a keyword that should hold a list of schemas': [
                 { anyOf: { type: 'string' } },
                 '"#/anyOf" is not a list of schemas',
@@ -831,6 +866,10 @@ suite('ImportedSchema', () => {
             'a reference in an extension keyword': [
                 { 'x-nested': [{ deep: { $ref: '#' } }] },
                 '"$ref" at "#/x-nested/0/deep" is inside "x-nested", which is not a keyword whose schemas are followed',
+            ],
+            'a reference after other values in an extension keyword': [
+                { 'x-nested': { a: 1, b: { $ref: '#' } } },
+                '"$ref" at "#/x-nested/b" is inside "x-nested", which is not a keyword whose schemas are followed',
             ],
             'a "$ref" key in an extension keyword that holds data': [
                 { 'x-example': { $ref: 'just data' } },
@@ -859,13 +898,37 @@ suite('ImportedSchema', () => {
         };
         test('Keeps a "$ref" key in data as is', () => {
             const data = { $ref: '#/$defs/a' };
-            const schema = importedSchema(
-                { const: data, default: data, enum: [data], examples: [data] },
-                'Doc'
-            );
+            const document = {
+                const: data,
+                default: data,
+                enum: [data],
+                example: data,
+                examples: [data],
+            };
 
-            expect(schema.toJSON().$defs).to.deep.equal({
-                Doc: { const: data, default: data, enum: [data], examples: [data] },
+            expect(importedSchema(document, 'Doc').toJSON().$defs).to.deep.equal({
+                Doc: document,
+            });
+        });
+
+        test('Resolves a "#" in a fragment as written', () => {
+            const document = { $ref: '#/$defs/a#b', $defs: { 'a#b': { type: 'string' } } };
+
+            expect(importedSchema(document, 'Doc').toJSON().$defs).to.deep.equal({
+                Doc: { $ref: '#/$defs/Doc.a%23b' },
+                'Doc.a#b': { type: 'string' },
+            });
+        });
+
+        test('Keeps extension keywords, and a discriminator without a mapping, as they are', () => {
+            const document = {
+                oneOf: [{ type: 'string' }],
+                discriminator: { propertyName: 'kind' },
+                'x-extension': { mapping: { a: null }, list: [null, 1] },
+            };
+
+            expect(importedSchema(document, 'Doc').toJSON().$defs).to.deep.equal({
+                Doc: document,
             });
         });
 
