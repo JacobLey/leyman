@@ -14,6 +14,8 @@ const apiRules: Readonly<Record<string, number | null>> = {
     'unicorn/prefer-iterator-zip': null,
     'unicorn/prefer-promise-try': 23,
     'unicorn/prefer-regexp-escape': 24,
+    // Unflagged in Node.js 26 (https://nodejs.org/en/blog/release/v26.0.0); TypeScript declares it in `esnext.temporal`
+    'unicorn/prefer-temporal': 26,
     'unicorn/prefer-uint8array-base64': 25,
     'unicorn/prefer-uint8array-hex': 25,
 };

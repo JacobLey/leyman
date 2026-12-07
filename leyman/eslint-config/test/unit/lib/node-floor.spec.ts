@@ -47,6 +47,7 @@ suite('nodeFloorRules', () => {
             'unicorn/prefer-iterator-zip': 'off',
             'unicorn/prefer-promise-try': 'off',
             'unicorn/prefer-regexp-escape': 'off',
+            'unicorn/prefer-temporal': 'off',
             'unicorn/prefer-uint8array-base64': 'off',
             'unicorn/prefer-uint8array-hex': 'off',
         });
