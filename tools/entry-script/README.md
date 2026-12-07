@@ -179,7 +179,7 @@ The method to implement is determined by the export pattern:
 
 `main` is called implicitly by the `entry-script` lifecycle when the module is the entry point. During tests, call it directly on the class or instance to drive execution with controlled inputs.
 
-`node ./my-app.js --port 8080` passes `argv = ['--port', '8080']`.
+`node ./my-app.js --port 8080` passes `argv = ['--port', '8080']`. In a packaged Electron app, where `process.argv` has no separate script path, only the binary is stripped.
 
 **Throws** `MainNotImplementedError` (as a rejection, since `main` is `async`) — if the `main` that was called (static or instance) has not been overridden.
 

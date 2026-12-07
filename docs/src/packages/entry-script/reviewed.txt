@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- entry-script`, never by hand.
-faa5e24e6cec043a2ef16ac82f5673b157a5b15cbd34204807cfc325e6b7c035  tools/entry-script/README.md
+14062721f2f76b44686c7b7960eab6e67ecd35255d8c76b0dac3e45f410ad7ad  tools/entry-script/README.md
 b0e19de58912641c26edab0b2690fde7b3f574d9673b2f2ae205e5fa92d2f080  tools/entry-script/dist/index.d.ts
 9cac4d00bdaa727ab5fad27d5f2a587f72dc3088e71dcc639af5031b37d8e6dc  tools/entry-script/dist/lib/entry-script.d.ts
 33e73f29a02be1c6daca4c5006d5b72cea0268d4b8c2e9a86a978a37059c4737  tools/entry-script/dist/lib/expected-error.d.ts

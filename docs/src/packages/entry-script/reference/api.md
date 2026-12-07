@@ -23,7 +23,7 @@ import { EntryScript as Named } from 'entry-script';
 
 Implement one of them. The other throws `MainNotImplementedError`.
 
-`argv` is the command-line arguments after the script path: `node script.js --port 8080` passes `['--port', '8080']`. Electron apps are handled too, where `process.argv` has no separate binary.
+`argv` is the command-line arguments after the script path: `node script.js --port 8080` passes `['--port', '8080']`. In a packaged Electron app, where `process.argv` has no separate script path, only the binary is stripped.
 
 `main` is called once, when Node was started with the module (or with a module that re-exports it as its `default`). If it rejects with an [`ExpectedError`](#expectederror), its message is printed without a stack, and the exit code set to 1. Any other error is an unhandled rejection, so Node prints it with its stack and exits with code 1.
 
