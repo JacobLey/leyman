@@ -719,6 +719,34 @@ suite('external references', () => {
             });
         }
 
+        withTmpDir.test('a file that identifies as another file loaded', async ctx => {
+            await ctx.writeJson('input.json', {
+                type: 'object',
+                properties: { a: { $ref: 'a.json' }, b: { $ref: 'b.json' } },
+            });
+            await ctx.writeJson('a.json', { type: 'string' });
+            await ctx.writeJson('b.json', { $id: 'a.json', type: 'number' });
+
+            const thrown: unknown = await expect(
+                geneverFile(ctx.resolve('input.json'), { output: ctx.resolve('input.ts') })
+            ).to.be.rejectedWith(GeneverLoadError);
+            const a = pathToFileURL(ctx.resolve('a.json')).href;
+            const b = pathToFileURL(ctx.resolve('b.json')).href;
+            expect(thrown).to.include({
+                message: `Could not load "${b}": it identifies as "${a}", as a schema in "${a}" does (at #/properties/b/$ref)`,
+                pointer: '#/properties/b/$ref',
+            });
+        });
+
+        withTmpDir.test('a file that identifies as the input', async ctx => {
+            await ctx.writeJson('input.json', { $ref: 'a.json' });
+            await ctx.writeJson('a.json', { $id: 'input.json', type: 'string' });
+
+            await expect(
+                geneverFile(ctx.resolve('input.json'), { output: ctx.resolve('input.ts') })
+            ).to.be.rejectedWith(GeneverLoadError, /it identifies as ".*\/input\.json"/v);
+        });
+
         withTmpDir.test('a URL, with fetch disabled', async ctx => {
             const server = await startSchemaServer();
             try {

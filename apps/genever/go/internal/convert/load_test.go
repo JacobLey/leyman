@@ -321,6 +321,9 @@ func TestLoadFailures(t *testing.T) {
 		"list.json":      `[1]`,
 		"invalid.json":   `{"$defs": {"A": {"$id": "x.json"}, "B": {"$id": "x.json"}}}`,
 		"wrongtype.json": `{"$id": 1}`,
+		"string.json":    `{"type": "string"}`,
+		"claims.json":    `{"$id": "string.json", "type": "number"}`,
+		"input.json":     `{"$id": "root.json", "type": "number"}`,
 	})
 	root := base + "root.json"
 
@@ -350,6 +353,15 @@ func TestLoadFailures(t *testing.T) {
 	if !errors.Is(err, gerr.ErrInvalidSchema) {
 		t.Errorf("got %v", err)
 	}
+
+	// Two schemas can't identify as the same URI
+	_, err = load(t, `{"properties": {"a": {"$ref": "string.json"}, "b": {"$ref": "claims.json"}}}`, root, noLoading())
+	expectLoadError(t, err, "#/properties/b/$ref", root,
+		`Could not load "`+base+`claims.json": it identifies as "`+base+`string.json", as a schema in "`+base+
+			`string.json" does`)
+
+	_, err = load(t, `{"$ref": "input.json"}`, root, noLoading())
+	expectLoadError(t, err, "#/$ref", root, `it identifies as "`+root+`", as a schema in "`+root+`" does`)
 
 	_, err = load(t, `{"$ref": "ftp://example.com/a.json"}`, root, noLoading())
 	expectLoadError(t, err, "#/$ref", root, "ftp: URIs can't be loaded")

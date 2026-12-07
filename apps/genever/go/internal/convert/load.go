@@ -77,8 +77,9 @@ type loader struct {
 	options   LoadOptions
 	isAllowed hostFilter
 	client    *http.Client
-	// known are the URIs of the schemas found so far, which need no loading.
-	known map[string]bool
+	// known are the URIs of the schemas and OpenAPI files found so far, which need no loading, each with the URI of the
+	// file it is in: the input's, or the one a loaded file was read from, after redirects.
+	known map[string]string
 	// attempted are the URIs loaded, or that failed to.
 	attempted map[string]bool
 	// resources are the loaded schemas, to embed.
@@ -166,7 +167,7 @@ func Load(ctx context.Context, input jsonv.Value, options LoadOptions) (Bundle, 
 
 	load := &loader{
 		ctx: ctx, options: options, isAllowed: isAllowed, client: client,
-		known: map[string]bool{}, attempted: map[string]bool{}, inputDialect: inputDialect,
+		known: map[string]string{}, attempted: map[string]bool{}, inputDialect: inputDialect,
 		isInputDraft04: isInputDraft04,
 		// Found as references are loaded
 		resources: nil, failures: nil, files: map[string]*loadingFile{}, pending: nil,
@@ -177,7 +178,7 @@ func Load(ctx context.Context, input jsonv.Value, options LoadOptions) (Bundle, 
 		return none, err
 	}
 
-	load.queue(index, references, options.BaseURI)
+	load.queue(index, references, options.BaseURI, options.BaseURI)
 
 	if err := load.run(); err != nil { //nolint:contextcheck // The loader holds ctx, for this one call
 		return none, err
@@ -232,10 +233,11 @@ func indexInput(input jsonv.Value, isDocument bool, baseURI string) (documentInd
 }
 
 // queue adds the references of a file's schemas, then of its reference objects, to load. A reference object's `$ref`
-// resolves against the file's URI, and one that is invalid is reported where it's used.
-func (l *loader) queue(index documentIndex, objects []objectReference, referencedFrom string) {
+// resolves against the file's URI, referencedFrom, and one that is invalid is reported where it's used. readFrom is the
+// URI the file was read from, after redirects.
+func (l *loader) queue(index documentIndex, objects []objectReference, referencedFrom, readFrom string) {
 	for uri := range index.resources {
-		l.known[uri] = true
+		l.known[uri] = readFrom
 	}
 
 	references := make([]pendingReference, 0, len(index.references)+len(objects))
@@ -277,7 +279,7 @@ func (l *loader) run() error {
 			continue
 		}
 
-		if l.known[reference.uri] || l.attempted[reference.uri] {
+		if _, isKnown := l.known[reference.uri]; isKnown || l.attempted[reference.uri] {
 			continue
 		}
 
@@ -290,7 +292,7 @@ func (l *loader) run() error {
 
 	// A resource may fail to load from its URI, but be declared by `$id` in another loaded schema
 	for _, failure := range l.failures {
-		if !l.known[failure.uri] {
+		if _, isKnown := l.known[failure.uri]; !isKnown {
 			return failure.error(l.options.BaseURI)
 		}
 	}
@@ -353,11 +355,7 @@ func (l *loader) load(reference pendingReference) error {
 
 	// The `$id` of a schema may be relative to where it was loaded from
 	resourceURI := index.baseURIs["#"]
-	if l.known[resourceURI] {
-		// Already loaded, by a URI that redirects to the same place, or declared by another schema's `$id`
-		l.resources = append(l.resources, aliasOf(reference.uri, resourceURI))
-		l.known[reference.uri] = true
-
+	if l.loaded(reference, resourceURI, readURI) {
 		return nil
 	}
 
@@ -369,10 +367,39 @@ func (l *loader) load(reference pendingReference) error {
 	}
 
 	// Referred to by its URL, even if its `$id` is another
-	l.known[reference.uri] = true
-	l.queue(index, nil, reference.uri)
+	l.known[reference.uri] = readURI
+	l.queue(index, nil, reference.uri, readURI)
 
 	return nil
+}
+
+// loaded reports whether a schema needs no embedding: the one a reference loaded from readURI, which identifies as
+// resourceURI. Either another URI that redirects to the same place loaded it already, and the reference's URI becomes
+// an alias of it, or another schema identifies as resourceURI, and it fails to load.
+func (l *loader) loaded(reference pendingReference, resourceURI, readURI string) bool {
+	declaredIn, isKnown := l.known[resourceURI]
+	if !isKnown {
+		return false
+	}
+
+	if declaredIn != readURI {
+		// "When multiple schemas try to identify as the same URI, validators SHOULD raise an error condition"
+		// (https://json-schema.org/draft/2020-12/json-schema-core#section-9.1.2)
+		l.failures = append(l.failures, loadFailure{
+			unloadable: unloadable{
+				cause:  nil,
+				reason: "it identifies as " + quote(resourceURI) + ", as a schema in " + quote(declaredIn) + " does",
+			},
+			uri: reference.uri, pointer: reference.pointer, referencedFrom: reference.referencedFrom,
+		})
+
+		return true
+	}
+
+	l.resources = append(l.resources, aliasOf(reference.uri, resourceURI))
+	l.known[reference.uri] = readURI
+
+	return true
 }
 
 // loadDocument adds a loaded OpenAPI file to the files: an OpenAPI document, with its components' schemas, or a file
@@ -392,7 +419,7 @@ func (l *loader) loadDocument(reference pendingReference, document jsonv.Value, 
 		walked:      map[walkedObject]bool{},
 	}
 	l.files[reference.uri] = file
-	l.known[reference.uri] = true
+	l.known[reference.uri] = reference.uri
 
 	if isDocument {
 		if err := l.addParts(reference.uri, file, documentParts(document, false)); err != nil {
@@ -437,7 +464,7 @@ func (l *loader) addParts(uri string, file *loadingFile, parts openAPIParts) err
 		return err
 	}
 
-	l.queue(index, parts.references, uri)
+	l.queue(index, parts.references, uri, uri)
 
 	return nil
 }

@@ -9,7 +9,7 @@ A `$ref` may point at another file, or a URL, relative to the schema it is in: `
 - In an OpenAPI document, any schema may: a component, or a schema in an operation's parameters, request body or responses.
 - An OpenAPI document may be split across files. A reference object (a path item, parameter, request body, response or header that is only a `$ref`) may point at another file, such as `./paths/pets.yaml` or `./responses.yaml#/NotFound`, and a schema may point into another OpenAPI document, such as `./common.yaml#/components/schemas/Error`. Of another document, only the schemas used become types, named as in the input (`Error`). Its schemas keep its own OpenAPI version, and a file of OpenAPI objects without one has the version of the document that refers to it.
 - Each referenced file becomes a type named after its `title`, or else its file name (`address.json` is `Address`). Two of the same name are numbered (`Address2`).
-- A file referenced twice is one type.
+- A file referenced twice is one type, also by two URLs, such as one that redirects to the other. But two files can't identify as the same URI ([JSON Schema 2020-12 §9.1.2](https://json-schema.org/draft/2020-12/json-schema-core#section-9.1.2)): a file whose `$id` is the URL of another file loaded, or of the input, throws a `GeneverLoadError`.
 - A file that only holds `$defs` (shared definitions) is not a type itself, but its definitions are, when referenced.
 - Files without a `$schema` are read in the input's dialect: JSON Schema 2020-12, or the OpenAPI version of an OpenAPI document.
 - A file or URL that can't be loaded throws a `GeneverLoadError`.

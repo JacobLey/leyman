@@ -424,7 +424,11 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
     const isAllowed = hostFilter(options.fetch);
     const isInputDraft04 =
         !options.isDocument && isSchemaObject(input) && declaresDraft04(input) === true;
-    const known = new Set<string>();
+    /**
+     * Each URI that names a schema or OpenAPI file, and the URI of the file it is in: the input's, or the one a loaded
+     * file was read from, after redirects.
+     */
+    const known = new Map<string, string>();
     const attempted = new Set<string>();
     const resources: Embedded[] = [];
     const files = new Map<string, LoadingFile>();
@@ -441,14 +445,16 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
      * @param index - index of the schemas found
      * @param objectReferences - reference objects found
      * @param referencedFrom - URI of the file, which reference objects resolve against
+     * @param readFrom - URI the file was read from, after redirects
      */
     const queueReferences = (
         index: DocumentIndex,
         objectReferences: readonly ObjectReference[],
-        referencedFrom: string
+        referencedFrom: string,
+        readFrom: string
     ): void => {
         for (const resource of index.resources.keys()) {
-            known.add(resource);
+            known.set(resource, readFrom);
         }
         const references: Reference[] = index.references
             .entries()
@@ -496,6 +502,7 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
         queueReferences(
             indexDocument(file.document, schemas, { baseUri: uri }),
             parts.references,
+            uri,
             uri
         );
     };
@@ -542,7 +549,7 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
                 walked: new Set(),
             };
             files.set(uri, file);
-            known.add(uri);
+            known.set(uri, uri);
             if (dialect !== null) {
                 addParts(uri, file, documentParts(read.parsed, false));
             }
@@ -559,16 +566,25 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
                 schema: { $id: id },
             },
         ] = loaded.schemas as [Embedded];
-        if (known.has(id as string)) {
-            // Already loaded, by a URI that redirects to the same place, or declared by another schema's `$id`
+        const declaredIn = known.get(id as string);
+        if (declaredIn === read.uri) {
+            // Already loaded, by a URI that redirects to the same place
             resources.push(aliasOf(uri, id as string));
-            known.add(uri);
+            known.set(uri, read.uri);
+            return;
+        }
+        if (declaredIn !== undefined) {
+            // "When multiple schemas try to identify as the same URI, validators SHOULD raise an error condition"
+            // (https://json-schema.org/draft/2020-12/json-schema-core#section-9.1.2)
+            fail({
+                reason: `it identifies as "${id as string}", as a schema in "${declaredIn}" does`,
+            });
             return;
         }
         resources.push(...loaded.schemas);
         // Referred to by its URL, even if its `$id` is another
-        known.add(uri);
-        queueReferences(loaded.index, [], uri);
+        known.set(uri, read.uri);
+        queueReferences(loaded.index, [], uri, read.uri);
     };
 
     const inputParts = options.isDocument
@@ -577,6 +593,7 @@ export const loadReferences = async (input: unknown, options: LoadOptions): Prom
     queueReferences(
         indexDocument(input, inputParts.schemas, { baseUri: options.baseUri }),
         inputParts.references,
+        options.baseUri,
         options.baseUri
     );
     while (pending.length > 0) {
