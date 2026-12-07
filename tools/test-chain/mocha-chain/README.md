@@ -39,7 +39,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 npm i --save-dev mocha-chain mocha @types/mocha
 ```
 
-`mocha-chain` is an ESM package for Node.js 22.12 or later, and must be imported (not required), so test files must be ES modules. It wraps mocha's native methods rather than replacing mocha, so `mocha` is a required peer dependency, and `@types/mocha` an optional one (for TypeScript). You can mix `mocha-chain` and native mocha calls in the same suite.
+`mocha-chain` is an ESM package for Node.js 22.12 or later, and must be imported (not required), so test files must be ES modules. It wraps mocha's native methods rather than replacing mocha, so `mocha` (12 or later) is a required peer dependency, and `@types/mocha` an optional one (for TypeScript). You can mix `mocha-chain` and native mocha calls in the same suite.
 
 The package ships a skill for coding agents, `skills/mocha-chain/SKILL.md`, which covers chaining context and which hooks run for which tests. pnpm (12.11 or later) links it into your agent's skills once you approve it: `pnpm approve`, or `mocha-chain: { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
 
@@ -169,7 +169,7 @@ withUser.test('User has a name', ({ user }) => {
 
 The context object passed to each hook or test is a **shallow clone** of the accumulated context, so reassigning a key in one test does not affect others. Objects inside it, like `db`, are shared.
 
-A hook returns a plain object, a `Promise` of one, or nothing (`undefined`, `null` or a `Promise<void>`). Only the object's own enumerable properties are copied into the context, so return `{ db }` rather than a class instance (`return db`), whose methods would be missing from the context. A number or a string, and an array, function, `Map`, `Set`, `Date` or `RegExp`, is a type error. Types can't tell a class instance from a plain object, so a hook that returns one (or any object whose prototype isn't `Object.prototype` or `null`) fails with `HookContextError` (from [test-chain-core](https://www.npmjs.com/package/test-chain-core)). A hook written as an arrow function without braces (`beforeEach(() => db.clear())`) returns whatever that call returns, and merges it, so use braces when the hook shouldn't add context.
+A hook returns a plain object, a `Promise` of one, or nothing (`undefined`, `null` or a `Promise<void>`). Only the object's own enumerable properties are copied into the context, so return `{ db }` rather than a class instance (`return db`), whose methods would be missing from the context. A number, string or boolean is a type error, and so is an array, function, `Map`, `Set`, `Date` or `RegExp`, or a `Promise` of one. A `Promise` of a number, string or boolean is not, and fails with `HookContextError` when the hook runs. Types can't tell a class instance from a plain object either, so a hook that returns one (or any object whose prototype isn't `Object.prototype` or `null`) fails with `HookContextError` too (from [test-chain-core](https://www.npmjs.com/package/test-chain-core)). A hook written as an arrow function without braces (`beforeEach(() => db.clear())`) returns whatever that call returns, and merges it, so use braces when the hook shouldn't add context. With braces left out, `beforeEach(() => db.insert(user))` fails when `insert` resolves to a boolean.
 
 If two hooks return the same key, the later value replaces the earlier at runtime, but the type is the intersection of both (`never` for unrelated types). Return a new key instead.
 
