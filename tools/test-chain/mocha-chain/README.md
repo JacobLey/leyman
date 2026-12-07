@@ -45,6 +45,23 @@ The package ships a skill for coding agents, `skills/mocha-chain/SKILL.md`, whic
 
 ## Example
 
+<!-- twoslash
+import { expect } from '@leyman/expect';
+interface User {
+    name: string;
+}
+declare function createFakeUserData(): User;
+declare function connectToLocalDb(): Promise<{
+    createTables: () => Promise<void>;
+    populateData: () => Promise<void>;
+    insert: (user: User) => Promise<boolean>;
+    update: (user: User) => Promise<boolean>;
+    delete: (user: User) => Promise<void>;
+    clearData: () => Promise<void>;
+    disconnect: () => Promise<void>;
+}>;
+-->
+
 ```ts
 import { before, beforeEach, suite } from 'mocha-chain';
 
@@ -130,6 +147,15 @@ suite('Example Database Test', () => {
 
 Hooks and tests are chained by calling methods on the return value of a hook:
 
+<!-- twoslash
+import { expect } from '@leyman/expect';
+import { beforeEach } from 'mocha-chain';
+interface User {
+    name: string;
+}
+declare function createFakeUserData(): User;
+-->
+
 ```ts
 const withUser = beforeEach(() => {
     return { user: createFakeUserData() };
@@ -174,6 +200,11 @@ Each hook can chain to a subset of other hooks. The table below shows which targ
 | `afterEach`     |    ❌    |      ❌      |   ❌   |     ✅      |   ❌    |
 | `after`         |    ❌    |      ❌      |   ❌   |     ❌      |   ✅    |
 
+<!-- twoslash
+import { expect } from '@leyman/expect';
+import { before } from 'mocha-chain';
+-->
+
 ```ts
 before(() => {
     return { abc: 123 };
@@ -206,6 +237,10 @@ Aliases: `describe`, `context`. Mirrors the mocha method of the same name.
 
 Supports `.only()` and `.skip()` modifiers with the same parameters:
 
+<!-- twoslash
+import { describe, suite } from 'mocha-chain';
+-->
+
 ```ts
 suite.only('Only this suite runs', () => {});
 describe.skip('This suite is skipped', () => {});
@@ -229,6 +264,10 @@ Runs once at the start of the enclosing suite.
 | `fn`      | `(ctx) => object \| void` | —       | Required. The hook callback. May be async. If it returns an object, its keys are merged into the chained context. |
 
 **Returns** a chainable handle. The context returned by this hook is accessible in chained `before`, `beforeEach`, `test`, `afterEach`, and `after` calls.
+
+<!-- twoslash
+import { before, suiteSetup } from 'mocha-chain';
+-->
 
 ```ts
 before('Optional title', () => {});
@@ -271,6 +310,10 @@ Runs the actual test.
 
 Supports `.only()` and `.skip()` modifiers:
 
+<!-- twoslash
+import { it, test } from 'mocha-chain';
+-->
+
 ```ts
 test.only('Only this test runs', () => {});
 it.skip('This test is skipped', () => {});
@@ -309,6 +352,10 @@ Runs once at the end of the enclosing suite, even if a test or a `before` hook f
 | `fn`      | `(ctx) => object \| void` | —       | Required. The hook callback. May be async. If it returns an object, its keys are merged into the chained context. |
 
 **Returns** a chainable handle. The context returned by this hook is accessible in chained `after` calls only.
+
+<!-- twoslash
+import { after, suiteTeardown } from 'mocha-chain';
+-->
 
 ```ts
 after('Optional title', () => {});
