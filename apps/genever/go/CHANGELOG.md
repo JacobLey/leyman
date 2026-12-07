@@ -1,5 +1,9 @@
 # genever-go
 
+## 0.3.2
+
+- An `additionalProperties` no value is valid for closes the object as `additionalProperties: false` does: `{ "not": {} }`, `{ "not": true }`, or a schema whose keywords contradict each other. So of `{ "properties": { "a": { "type": "string" } }, "additionalProperties": { "not": {} } }`, `{"a": "x", "b": 1}` fails to decode and `{"A": "x"}` no longer fills `a`, where both were read, dropping the other key.
+
 ## 0.3.1
 
 - A `$ref` to the root of an OpenAPI document (`#`) no longer panics. Read as a schema, the document's members are unknown keywords, as the TypeScript genever reads them: a strict mode error, and otherwise a type like any other.

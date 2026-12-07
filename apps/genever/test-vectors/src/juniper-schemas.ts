@@ -73,6 +73,12 @@ export const recordObject = objectSchema({
     required: ['a'],
     additionalProperties: numberSchema(),
 });
+// `additionalProperties` of a schema no value is valid for (`{ "not": {} }`) allows no other key, as `false` does
+export const neverAdditional = objectSchema({
+    properties: { a: stringSchema() },
+    required: ['a'],
+    additionalProperties: neverSchema(),
+});
 export const recordWithPatterns = objectSchema({
     properties: { a: stringSchema() },
     additionalProperties: numberSchema(),

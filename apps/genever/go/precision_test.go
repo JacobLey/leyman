@@ -217,6 +217,9 @@ var precision = map[string]map[string]string{
 	"nullValue": {
 		"Schema": "= Null",
 	},
+	"neverAdditional": {
+		"Schema": "{A string}",
+	},
 	"nullableObject": {
 		"Schema":      "= *SchemaValue",
 		"SchemaValue": "{ID string; Name Optional[*string]; Age float64}",

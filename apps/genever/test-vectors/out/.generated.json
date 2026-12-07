@@ -67,6 +67,9 @@
     "fixtures/never.json": {
       "hash": "v1:11523b21f5fb31d977cf1b137503225a"
     },
+    "fixtures/neverAdditional.json": {
+      "hash": "v1:2ef1f9010655e8eae83fb23c4975af95"
+    },
     "fixtures/notNull.json": {
       "hash": "v1:c14ac0a5912c010c39877df7cd690a77"
     },

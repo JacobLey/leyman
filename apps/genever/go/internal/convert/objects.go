@@ -82,19 +82,25 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 	}
 
 	additional, hasAdditional := schema.Get(keywordAdditionalProperties)
-	unevaluated, _ := schema.Get(keywordUnevaluatedProperties)
-	// `unevaluatedProperties: false` closes the object as `additionalProperties: false` does, where the keys other
-	// keywords evaluate are known statically: the other parts of the intersection keep the properties they declare
-	closed := additional == false || (!hasAdditional && unevaluated == false && c.closesUnevaluated(schema, pointer))
 
-	switch {
-	case hasAdditional && additional != false:
-		value, err := c.convert(additional, childPointer(pointer, keywordAdditionalProperties), emptyScope())
+	var additionalType *model.Type
+	if hasAdditional {
+		additionalType, err = c.convert(additional, childPointer(pointer, keywordAdditionalProperties), emptyScope())
 		if err != nil {
 			return nil, err
 		}
+	}
 
-		index, properties = additionalKeys(value, nameKeys, index, properties)
+	unevaluated, _ := schema.Get(keywordUnevaluatedProperties)
+	// An `additionalProperties` no value is valid for closes the object: `false`, or any schema converted to never,
+	// such as `{ "not": {} }` or `{ "not": true }`. `unevaluatedProperties: false` closes it as well, where the keys
+	// other keywords evaluate are known statically: the other parts of the intersection keep the properties they declare
+	closed := (hasAdditional && additionalType.Is(model.Never)) ||
+		(!hasAdditional && unevaluated == false && c.closesUnevaluated(schema, pointer))
+
+	switch {
+	case hasAdditional && !closed:
+		index, properties = additionalKeys(additionalType, nameKeys, index, properties)
 	case !closed && (len(properties) > 0 || len(index) > 0):
 		// Keys no property declares are kept, as JSON Schema allows them unless additionalProperties is false. An
 		// object with no properties or patterns stays the plain object type, which keeps every key already
