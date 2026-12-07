@@ -49,7 +49,7 @@ await parseCwd('does/not/exist'); // Error: Directory not found: /path/to/cwd/do
 
 ## Usage
 
-`parse-cwd` is an ESM module. It must be `import`ed. To load from a CJS module, use dynamic import: `const { parseCwd } = await import('parse-cwd');`.
+`parse-cwd` is an ESM module, for Node.js 22.12 or later. It must be `import`ed. To load from a CJS module, use dynamic import: `const { parseCwd } = await import('parse-cwd');`.
 
 ## API
 
@@ -59,9 +59,9 @@ Resolves a path or URL to an absolute directory path and validates that it exist
 
 **Parameters**
 
-| Parameter | Type                                                            | Default     | Description                                                                                                                                                                               |
-| --------- | --------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cwd`     | `string \| URL \| { cwd?: string \| URL } \| null \| undefined` | `undefined` | Optional. Path, URL, or options object to resolve. Relative paths are resolved from `process.cwd()`. When omitted, `null`, or an object without `cwd`, returns `process.cwd()` unchanged. |
+| Parameter | Type                               | Default     | Description                                                                                                                                                                                                                                                                            |
+| --------- | ---------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cwd`     | `Directory \| { cwd?: Directory }` | `undefined` | Optional. Path, URL, or options object to resolve. Relative paths are resolved from `process.cwd()`. When omitted, `null`, or an object without `cwd` (or with `cwd: null`), returns `process.cwd()` unchanged. `Directory` is the exported type `string \| URL \| null \| undefined`. |
 
 **Returns** `Promise<string>` — the absolute path to the resolved directory.
 
