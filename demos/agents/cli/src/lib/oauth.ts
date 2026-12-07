@@ -7,10 +7,16 @@ import * as oauth from 'oauth4webapi';
 import { NotesCliError, NotesCliLoginError } from './errors.js';
 
 /**
- * How long a request for logging in (discovery, tokens, revocation) waits for an answer. Each attempt at the API
- * has its own, longer, timeout (`apiAttemptTimeoutMs`).
+ * How long a request for logging in (discovery, tokens, revocation) may take, its answer's body included. Each attempt
+ * at the API has its own, longer, timeout (`apiAttemptTimeoutMs`).
  */
-const requestTimeoutMs = 10_000;
+export const requestTimeoutMs = 10_000;
+
+/**
+ * The most requests a refresh or a revocation sends, one after another: the authorization server's metadata at RFC
+ * 8414's URL, then at OpenID Connect's, then its token or revocation endpoint.
+ */
+export const maxSequentialRequests = 3;
 
 /**
  * `oauth4webapi`'s options for a request: it times out, and plain HTTP is allowed only to this machine (a local API

@@ -12,6 +12,7 @@ import {
 } from 'node:fs/promises';
 import Path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { maxSequentialRequests, requestTimeoutMs } from './oauth.js';
 
 /**
  * What `notes login` keeps: where the API is, who issues its tokens, and the tokens.
@@ -36,10 +37,16 @@ const ownerOnlyDirectory = 0o700;
 const ownerOnlyFile = 0o600;
 
 /**
- * How long a lock is waited for before it's taken to be left by a command that died: longer than a refresh can take
- * (its requests time out sooner).
+ * Time a lock's holder takes besides its requests: reading the session, and saving the refreshed one.
  */
-const staleLockMs = 30_000;
+const lockMarginMs = 5000;
+
+/**
+ * How long a lock is waited for before it's taken to be left by a command that died: longer than any command holds
+ * it. A command holds it to refresh the login or to log out, which sends at most `maxSequentialRequests` requests one
+ * after another, each given up after `requestTimeoutMs`.
+ */
+const staleLockMs = maxSequentialRequests * requestTimeoutMs + lockMarginMs;
 const lockRetryMs = 50;
 
 /**
@@ -101,8 +108,8 @@ export class SessionStore {
     /**
      * Runs `use` while no other command does, across processes: e.g. so that commands run in parallel refresh the
      * login once, rather than each spending the same refresh token (which an authorization server that rotates them
-     * takes as a stolen token, and revokes the login). A lock older than 30 seconds is taken to be left by a command
-     * that died, and taken over.
+     * takes as a stolen token, and revokes the login). A lock older than any command holds one is taken to be left by a
+     * command that died, and taken over.
      *
      * Creates the directory (owner-only) if there's none, e.g. to log out before logging in. One that exists is left
      * as it is: saving a session makes it owner-only.
