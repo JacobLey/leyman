@@ -37,6 +37,10 @@ npm i --save-dev juniper-arbitrary fast-check juniper
 
 ## Example
 
+<!-- twoslash
+declare function encode(value: { email: string; age?: number }): string;
+declare function decode(text: string): { email: string; age?: number };
+-->
 ```ts
 import * as fc from 'fast-check';
 import { numberSchema, objectSchema, stringSchema } from 'juniper';
