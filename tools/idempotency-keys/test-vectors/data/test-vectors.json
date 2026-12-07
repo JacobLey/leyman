@@ -407,6 +407,20 @@
       "fingerprint": "f5ef6735f338e6cc603905d1c765cf061a1b5ab5d0df94c7af506c88e519175e"
     },
     {
+      "description": "put is upper-cased (same as PUT)",
+      "method": "put",
+      "target": "/notes",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "named": [],
+      "body": "{\"title\":\"Hi\",\"body\":\"There\"}",
+      "fingerprint": "f5ef6735f338e6cc603905d1c765cf061a1b5ab5d0df94c7af506c88e519175e"
+    },
+    {
       "description": "the methods fetch normalizes are upper-cased (same as POST)",
       "method": "post",
       "target": "/notes",
@@ -512,6 +526,33 @@
       "named": [],
       "body": "",
       "fingerprint": "37fac89507d96855d0376a64de9d34daad817d22240b9e04b2dd46358d4c1102"
+    },
+    {
+      "description": "delete is upper-cased (same as DELETE)",
+      "method": "delete",
+      "target": "/notes/1",
+      "headers": [],
+      "named": [],
+      "body": "",
+      "fingerprint": "37fac89507d96855d0376a64de9d34daad817d22240b9e04b2dd46358d4c1102"
+    },
+    {
+      "description": "OPTIONS",
+      "method": "OPTIONS",
+      "target": "/notes",
+      "headers": [],
+      "named": [],
+      "body": "",
+      "fingerprint": "590f7e3657969a76210f78ee8f2db1cce8c8eb2c814db809a2a97a14be0d368b"
+    },
+    {
+      "description": "options is upper-cased (same as OPTIONS)",
+      "method": "options",
+      "target": "/notes",
+      "headers": [],
+      "named": [],
+      "body": "",
+      "fingerprint": "590f7e3657969a76210f78ee8f2db1cce8c8eb2c814db809a2a97a14be0d368b"
     },
     {
       "description": "a named header",
@@ -648,6 +689,26 @@
       "fingerprint": "cfc03d4d4cf56dadbd7d11597266b151e8ec8800e2744cd9ebb3aa55d80b1fb0"
     },
     {
+      "description": "the highest header value byte, 0xFF (fetch gives it as U+00FF)",
+      "method": "POST",
+      "target": "/notes",
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "X-Name",
+          "ÿ"
+        ]
+      ],
+      "named": [
+        "x-name"
+      ],
+      "body": "{\"title\":\"Hi\",\"body\":\"There\"}",
+      "fingerprint": "bf19da871536e74272d72f66f86801b8846adf7260d558385f61a7eb23356edb"
+    },
+    {
       "description": "a UTF-8 body",
       "method": "POST",
       "target": "/notes",
@@ -723,6 +784,15 @@
       "headers": [],
       "named": [],
       "body": "",
+      "fingerprint": "b3e156f12f2353507b69fab5525cc5ba4db40b41bd1ab69824ddd4b74443d82a"
+    },
+    {
+      "description": "a get request's body is never hashed either, by its method once normalized",
+      "method": "get",
+      "target": "/notes",
+      "headers": [],
+      "named": [],
+      "body": "{\"title\":\"Hi\"}",
       "fingerprint": "b3e156f12f2353507b69fab5525cc5ba4db40b41bd1ab69824ddd4b74443d82a"
     },
     {

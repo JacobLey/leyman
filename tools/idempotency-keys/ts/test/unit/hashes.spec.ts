@@ -80,27 +80,6 @@ suite('Hashes', () => {
             });
         }
 
-        for (const method of ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT']) {
-            test(`Upper-cases ${method} in any case, as fetch does`, async () => {
-                const input = { target: '/notes', headers: [], named: [], body: '' };
-                expect(
-                    await computeFingerprint({ ...input, method: method.toLowerCase() })
-                ).to.equal(await computeFingerprint({ ...input, method }));
-            });
-        }
-
-        test('Hashes a named header value of U+00FF, the highest byte', async () => {
-            expect(
-                await computeFingerprint({
-                    method: 'POST',
-                    target: '/notes',
-                    headers: [['x-name', '\u{FF}']],
-                    named: ['x-name'],
-                    body: '',
-                })
-            ).to.match(/^[\da-f]{64}$/v);
-        });
-
         test('Rejects a named header value above U+00FF, which no request can hold', async () => {
             await expect(
                 computeFingerprint({
