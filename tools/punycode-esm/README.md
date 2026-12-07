@@ -48,7 +48,7 @@ toUnicode('xn----dqo34k.com');  // '☃-⌘.com'
 
 ## Usage
 
-`punycode-esm` is an ESM module. It must be `import`ed. To load from a CJS module, use dynamic import: `const { encode } = await import('punycode-esm')`.
+`punycode-esm` is an ESM module, for Node.js 22.12 or later. It must be `import`ed. To load from a CJS module, use dynamic import: `const { encode } = await import('punycode-esm')`.
 
 Functions throw `RangeError` for malformed Punycode: `decode` and `toUnicode` for input that is not ASCII (`Illegal input >= 0x80 (not a basic code point)` before the last `-`, `Invalid input` after it), is not valid Punycode (`Invalid input`), or needs wider integers than JavaScript numbers hold (`Overflow: input needs wider integers to process`); `encode` and `toASCII` for the overflow case only. `toASCII` and `toUnicode` only convert labels, and do none of the other IDNA processing: no case folding, no Unicode normalization and no length checks. They split on `.` and the other full-stop characters `。`, `．` and `｡` (all written as `.` in the result), and only recognize the lowercase `xn--` prefix.
 
