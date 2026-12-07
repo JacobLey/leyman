@@ -123,6 +123,19 @@ suite('Schemas', () => {
             });
         });
 
+        test('Is a Standard JSON Schema of lifecycle-planner', () => {
+            const stagesSchema = makeStagesSchema(echoSchema);
+
+            expect(stagesSchema['~standard']).to.include({
+                version: 1,
+                vendor: 'lifecycle-planner',
+            });
+            expect(bindingsSchema['~standard']).to.include({
+                version: 1,
+                vendor: 'lifecycle-planner',
+            });
+        });
+
         test('Renders a Juniper schema for the target requested', () => {
             const stagesSchema = makeStagesSchema(arraySchema(stringSchema().nullable()));
 
