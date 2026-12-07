@@ -71,6 +71,15 @@ Returns key-value pairs for all enum members, in [`Object.keys` order](#usage).
 
 **Returns** `{ key: string; value: EnumValue }[]` — array of `{ key, value }` pairs, strongly typed to the enum's key and value union types. Numeric reverse-mapping entries are excluded.
 
+<!-- twoslash
+import { enumToArray } from 'enum-to-array';
+enum MyEnum {
+    FOO = 'BAR',
+    ABC = 123,
+    DUP = FOO,
+}
+-->
+
 ```ts
 console.log(enumToArray(MyEnum));
 // [{ key: 'FOO', value: 'BAR' }, { key: 'ABC', value: 123 }, { key: 'DUP', value: 'BAR' }]
@@ -91,6 +100,15 @@ Returns only the values of the enum, in [`Object.keys` order](#usage). TypeScrip
 | `options.unique` | `boolean` | `false` | When `true`, duplicate values are removed; the first occurrence is kept. |
 
 **Returns** `EnumValue[]` — array of enum values, typed to the enum's value union type.
+
+<!-- twoslash
+import { enumToValues } from 'enum-to-array';
+enum MyEnum {
+    FOO = 'BAR',
+    ABC = 123,
+    DUP = FOO,
+}
+-->
 
 ```ts
 console.log(enumToValues(MyEnum));
@@ -113,6 +131,15 @@ Returns only the keys of the enum, in [`Object.keys` order](#usage).
 | `enumDict` | `object` | —       | Required. The enum object to convert. |
 
 **Returns** `(keyof Enum)[]` — array of enum key strings, typed to the enum's key union type.
+
+<!-- twoslash
+import { enumToKeys } from 'enum-to-array';
+enum MyEnum {
+    FOO = 'BAR',
+    ABC = 123,
+    DUP = FOO,
+}
+-->
 
 ```ts
 console.log(enumToKeys(MyEnum));
