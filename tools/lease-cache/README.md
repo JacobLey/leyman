@@ -51,6 +51,21 @@ ESM only, for Node.js. It has no dependencies, so you bring your own Valkey or R
 
 ## Example
 
+<!-- twoslash
+interface User {
+    id: string;
+    name: string;
+}
+declare const db: {
+    users: {
+        find: (id: string) => Promise<User | null>;
+        update: (id: string, changes: Partial<User>) => Promise<void>;
+    };
+};
+declare const id: string;
+declare const changes: Partial<User>;
+-->
+
 ```ts
 import { Redis } from 'ioredis';
 import { LeaseCache } from 'lease-cache';
@@ -173,6 +188,22 @@ Returns the cached value, or calls `load` and caches what it returns. If `load` 
 Loaded values must be JSON. A value with a `Date`, a function or `undefined` in it is a type error, because `JsonValue<T>` maps each of those to `never`. Interfaces and type aliases both work. If a loader returns `undefined` anyway, `get` rejects with `LeaseCacheValueError` and caches nothing.
 
 `options.ttlMs` sets how long this value is cached, in place of the cache's `ttlMs`. It can be a function of the loaded value, for example to cache a missing row for less time than a found one:
+
+<!-- twoslash
+import type { LeaseCache } from 'lease-cache';
+interface User {
+    id: string;
+    name: string;
+}
+declare const db: {
+    users: {
+        find: (id: string) => Promise<User | null>;
+        update: (id: string, changes: Partial<User>) => Promise<void>;
+    };
+};
+declare const id: string;
+declare const cache: LeaseCache;
+-->
 
 ```ts
 const user = await cache.get(`user:${id}`, async () => db.users.find(id), {
