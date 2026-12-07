@@ -33,7 +33,7 @@ When you only want the typed `EventTarget` methods, without the helpers, use `St
 npm i static-emitter
 ```
 
-No dependencies. Requires Node.js 22.12 or later (`engines`); the types need `EventTarget`, `CustomEvent` and `AbortSignal` from `@types/node` or the `dom` lib.
+No dependencies. Requires Node.js 22.12 or later (`engines`). The types need the `dom` lib in `tsconfig.json` (`"lib": ["dom", ...]`), since they use `EventInit`, `CustomEventInit` and `AddEventListenerOptions`, which `@types/node` doesn't declare globally. Without it, they only compile with `skipLibCheck`, and those option types are unchecked.
 
 ## Example
 
