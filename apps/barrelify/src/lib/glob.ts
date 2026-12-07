@@ -90,18 +90,15 @@ const getExtensions = async (filePath: string): Promise<string> => {
  *
  * @param filePath - path to index file
  * @param isGitignored - gitignore rules covering the index file
- * @param [options] - optional
- * @param [options.subdirectories] - also re-export subdirectories' index files
- * @param [options.excluded] - absolute paths of files to leave out (see {@link findExcludedFiles})
+ * @param options - what to look for
+ * @param options.subdirectories - also re-export subdirectories' index files
+ * @param options.excluded - absolute paths of files to leave out (see {@link findExcludedFiles})
  * @returns list of filenames, relative to the index file's directory
  */
 export const findFilesForIndex = async (
     filePath: string,
     isGitignored: IsGitignored,
-    {
-        subdirectories = false,
-        excluded = new Set(),
-    }: { subdirectories?: boolean; excluded?: ReadonlySet<string> } = {}
+    { subdirectories, excluded }: { subdirectories: boolean; excluded: ReadonlySet<string> }
 ): Promise<string[]> => {
     const dir = Path.dirname(filePath);
     const extensions = await getExtensions(filePath);
