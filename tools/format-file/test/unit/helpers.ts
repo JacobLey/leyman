@@ -1,4 +1,5 @@
 import type { DirectoryResult } from 'tmp-promise';
+import type { PrettierImport } from '#lib';
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { dir } from 'tmp-promise';
@@ -47,11 +48,24 @@ const biomePathFactory = (biome: boolean | string): (() => string) => {
 };
 
 /**
+ * Choose how Prettier is found.
+ *
+ * @param prettier - whether Prettier is installed, or the import to use for it
+ * @returns the binding's factory
+ */
+const prettierImportFactory = (prettier: boolean | PrettierImport): (() => PrettierImport) => {
+    if (typeof prettier === 'function') {
+        return () => prettier;
+    }
+    return prettier ? prettierImport : notInstalled;
+};
+
+/**
  * Build formatters with real tools, optionally simulating that some are not installed.
  *
  * @param [installed] - which formatters are installed (default both)
  * @param [installed.biome] - biome is installed, or the path of an executable to run in its place
- * @param [installed.prettier] - prettier is installed
+ * @param [installed.prettier] - prettier is installed, or the import to use for it
  * @returns formatter instances sharing a container
  */
 export const createFormatters = ({
@@ -59,12 +73,12 @@ export const createFormatters = ({
     prettier = true,
 }: {
     biome?: boolean | string;
-    prettier?: boolean;
+    prettier?: boolean | PrettierImport;
 } = {}): { biome: Biome; prettier: Prettier; formatter: Formatter } => {
     const container = createContainer(
         formatterModule.mergeModule(
             createModule(bind(biomePathId).withFactory(biomePathFactory(biome))).addBinding(
-                bind(prettierImportId).withFactory(prettier ? prettierImport : notInstalled)
+                bind(prettierImportId).withFactory(prettierImportFactory(prettier))
             )
         )
     );
@@ -97,6 +111,56 @@ export const writeBiomeFailingOnMissingFiles = async (directory: string): Promis
             '    process.exit(1);',
             '}',
             `execFileSync(${JSON.stringify(biomePath())}, args, { stdio: 'inherit' });`,
+            '',
+        ].join('\n')
+    );
+    await chmod(path, 0o755);
+    return path;
+};
+
+/**
+ * An import of the real Prettier that counts how often it ran.
+ *
+ * @returns the import, and the count so far
+ */
+export const countPrettierImports = (): {
+    importPrettier: PrettierImport;
+    imports: () => number;
+} => {
+    let imports = 0;
+    return {
+        importPrettier: async () => {
+            imports++;
+            return prettierImport()();
+        },
+        imports: () => imports,
+    };
+};
+
+/**
+ * Write an executable to run in place of Biome, which reads its input and then answers as given.
+ *
+ * @param directory - where to write it
+ * @param answer - what it answers with
+ * @param answer.code - exit code
+ * @param [answer.stdout] - what it prints to stdout, default its input
+ * @param answer.stderr - what it prints to stderr
+ * @returns its path
+ */
+export const writeFakeBiome = async (
+    directory: string,
+    { code, stdout, stderr }: { code: number; stdout?: string; stderr: string }
+): Promise<string> => {
+    const path = Path.join(directory, 'fake-biome.mjs');
+    await writeFile(
+        path,
+        [
+            '#!/usr/bin/env node',
+            "import { readFileSync } from 'node:fs';",
+            "const input = readFileSync(0, 'utf8');",
+            `process.stdout.write(${stdout === undefined ? 'input' : JSON.stringify(stdout)});`,
+            `process.stderr.write(${JSON.stringify(stderr)});`,
+            `process.exitCode = ${code};`,
             '',
         ].join('\n')
     );

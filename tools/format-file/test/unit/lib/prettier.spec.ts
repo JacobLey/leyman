@@ -1,8 +1,14 @@
-import { symlink } from 'node:fs/promises';
+import { stat, symlink, utimes } from 'node:fs/promises';
 import { resolveConfigFile } from 'prettier';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
-import { createFormatters, createTmpCwd, formatted, unformatted } from '#test/unit/helpers.js';
+import {
+    countPrettierImports,
+    createFormatters,
+    createTmpCwd,
+    formatted,
+    unformatted,
+} from '#test/unit/helpers.js';
 
 suite('Prettier', () => {
     const withTmpCwd = beforeEach(createTmpCwd);
@@ -19,6 +25,17 @@ suite('Prettier', () => {
 
         withTmpCwd.test('Installed without config', async () => {
             expect(await createFormatters().prettier.canUsePrettier(process.cwd())).to.equal(1);
+        });
+
+        withTmpCwd.test('Installed without config, without importing Prettier', async () => {
+            const { importPrettier, imports } = countPrettierImports();
+
+            expect(
+                await createFormatters({ prettier: importPrettier }).prettier.canUsePrettier(
+                    process.cwd()
+                )
+            ).to.equal(1);
+            expect(imports()).to.equal(0);
         });
 
         withTmpCwd.test('Configured in current directory', async ctx => {
@@ -42,6 +59,17 @@ suite('Prettier', () => {
                 await createFormatters().prettier.canUsePrettier(ctx.resolve('project'))
             ).to.equal(2);
         });
+
+        withTmpCwd.test(
+            'package.json with a prettier key in cwd, not the process working directory',
+            async ctx => {
+                await ctx.write('project/package.json', '{"prettier": {}}');
+
+                expect(
+                    await createFormatters().prettier.canUsePrettier(ctx.resolve('project'))
+                ).to.equal(2);
+            }
+        );
 
         withTmpCwd.test('package.yaml in cwd', async ctx => {
             await ctx.write('project/package.yaml', 'prettier: {}\n');
@@ -245,12 +273,15 @@ suite('Prettier', () => {
             await ctx.write('invalid.js', unformatted.invalid);
             await ctx.write('second.js', unformatted.js);
 
-            await expect(
+            const thrown: unknown = await expect(
                 createFormatters().prettier.formatPrettierFiles(
                     [ctx.resolve('first.js'), ctx.resolve('invalid.js'), ctx.resolve('second.js')],
                     { skipUnmatched: false, cwd: process.cwd() }
                 )
             ).to.be.rejectedWith(AggregateError);
+
+            expect(thrown).to.have.property('message', 'Prettier failed to format files');
+            expect(thrown).to.have.property('errors').with.length(1);
 
             expect(await ctx.read('first.js')).to.equal(formatted.prettier);
             expect(await ctx.read('invalid.js')).to.equal(unformatted.invalid);
@@ -281,17 +312,34 @@ suite('Prettier', () => {
             await ctx.write('file.js', unformatted.js);
             await symlink(ctx.resolve('file.js'), ctx.resolve('link.js'));
 
-            await expect(
+            const thrown: unknown = await expect(
                 createFormatters().prettier.formatPrettierFiles([ctx.resolve('link.js')], {
                     skipUnmatched: false,
                     cwd: process.cwd(),
                 })
             ).to.be.rejectedWith(AggregateError);
 
+            expect(thrown)
+                .to.have.nested.property('errors[0].message')
+                .that.equals(`Not a regular file: ${ctx.resolve('link.js')}`);
             expect(await ctx.read('file.js')).to.equal(unformatted.js);
         });
 
-        for (const directory of ['node_modules', '.git']) {
+        withTmpCwd.test('Leaves a formatted file untouched', async ctx => {
+            await ctx.write('file.js', formatted.prettier);
+            const past = new Date('2000-01-01T00:00:00Z');
+            await utimes(ctx.resolve('file.js'), past, past);
+
+            await createFormatters().prettier.formatPrettierFiles([ctx.resolve('file.js')], {
+                skipUnmatched: false,
+                cwd: process.cwd(),
+            });
+
+            const { mtime } = await stat(ctx.resolve('file.js'));
+            expect(mtime).to.deep.equal(past);
+        });
+
+        for (const directory of ['.git', '.sl', '.svn', '.hg', '.jj', 'node_modules']) {
             withTmpCwd.test(`Skips files in ${directory}, as the CLI does`, async ctx => {
                 await ctx.write(`${directory}/file.js`, unformatted.js);
                 await ctx.write('file.js', unformatted.js);
@@ -310,12 +358,17 @@ suite('Prettier', () => {
                 async ctx => {
                     await ctx.write(`${directory}/file.js`, unformatted.js);
 
-                    await expect(
+                    const thrown: unknown = await expect(
                         createFormatters().prettier.formatPrettierFiles(
                             [ctx.resolve(`${directory}/file.js`)],
                             { skipUnmatched: false, cwd: process.cwd() }
                         )
                     ).to.be.rejectedWith(Error);
+
+                    expect(thrown).to.have.property(
+                        'message',
+                        'Every file is in a directory Prettier skips'
+                    );
 
                     expect(await ctx.read(`${directory}/file.js`)).to.equal(unformatted.js);
                 }

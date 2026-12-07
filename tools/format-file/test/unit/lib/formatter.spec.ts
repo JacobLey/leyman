@@ -3,6 +3,7 @@ import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import { FormatFileError, FormatterNotInstalledError } from '#lib';
 import {
+    countPrettierImports,
     createFormatters,
     createTmpCwd,
     formatted,
@@ -94,7 +95,11 @@ suite('Formatter', function (this: Suite) {
                 ])
             ).to.be.rejectedWith(FormatFileError);
 
-            expect(thrown).to.have.property('formatter', 'biome');
+            expect(thrown).to.include({
+                name: 'FormatFileError',
+                message: 'Biome failed to format',
+                formatter: 'biome',
+            });
             expect(thrown).to.have.property('cause').that.is.an.instanceOf(Error);
             // Written by Biome before it failed, and not reformatted by Prettier
             expect(await ctx.read('file.js')).to.equal(formatted.biome);
@@ -109,7 +114,10 @@ suite('Formatter', function (this: Suite) {
                 createFormatters().formatter.formatFiles([ctx.resolve('file.js')])
             ).to.be.rejectedWith(FormatFileError);
 
-            expect(thrown).to.have.property('formatter', 'prettier');
+            expect(thrown).to.include({
+                message: 'Prettier failed to format',
+                formatter: 'prettier',
+            });
             expect(await ctx.read('file.js')).to.equal(unformatted.js);
         });
 
@@ -195,7 +203,10 @@ suite('Formatter', function (this: Suite) {
                     )
                 ).to.be.rejectedWith(FormatterNotInstalledError, 'prettier is not installed');
 
-                expect(thrown).to.have.property('formatter', 'prettier');
+                expect(thrown).to.include({
+                    name: 'FormatterNotInstalledError',
+                    formatter: 'prettier',
+                });
                 expect(await ctx.read('file.js')).to.equal(unformatted.js);
             });
 
@@ -248,6 +259,34 @@ suite('Formatter', function (this: Suite) {
                         await createFormatters().formatter.formatFiles([ctx.resolve(name)]);
 
                         expect(await ctx.read(name)).to.equal(formatted.md);
+                    }
+                );
+            }
+
+            withTmpCwd.test('Only by its last extension', async ctx => {
+                await ctx.write('biome.json', '{}');
+                await ctx.write('file.md.js', unformatted.js);
+
+                await createFormatters().formatter.formatFiles([ctx.resolve('file.md.js')]);
+
+                expect(await ctx.read('file.md.js')).to.equal(formatted.biome);
+            });
+
+            for (const isUnsafeFallback of [false, true]) {
+                withTmpCwd.test(
+                    `Prettier is not imported without Markdown files, unsafeFallback: ${isUnsafeFallback}`,
+                    async ctx => {
+                        const { importPrettier, imports } = countPrettierImports();
+                        await ctx.write('biome.json', '{}');
+                        await ctx.write('file.js', unformatted.js);
+
+                        await createFormatters({ prettier: importPrettier }).formatter.formatFiles(
+                            [ctx.resolve('file.js')],
+                            { unsafeFallback: isUnsafeFallback }
+                        );
+
+                        expect(await ctx.read('file.js')).to.equal(formatted.biome);
+                        expect(imports()).to.equal(0);
                     }
                 );
             }
@@ -450,6 +489,7 @@ suite('Formatter', function (this: Suite) {
             ).to.be.rejectedWith(FormatFileError);
 
             expect(thrown).to.have.property('formatter', 'biome');
+            expect(thrown).to.have.property('cause').that.is.an.instanceOf(Error);
         });
 
         withTmpCwd.test('Returns the text when Biome has formatting off for it', async ctx => {

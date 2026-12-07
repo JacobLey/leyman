@@ -7,6 +7,7 @@ import {
     formatted,
     unformatted,
     writeBiomeFailingOnMissingFiles,
+    writeFakeBiome,
 } from '#test/unit/helpers.js';
 
 suite('Biome', function (this: Suite) {
@@ -114,6 +115,44 @@ suite('Biome', function (this: Suite) {
         });
     });
 
+    suite('Text left unformatted', () => {
+        const notice =
+            'The content was not formatted because the formatter is currently disabled.\n';
+
+        withTmpCwd.test('Returns the text Biome echoes with its notice', async ctx => {
+            const fakeBiome = await writeFakeBiome(ctx.tmpDir.path, {
+                code: 1,
+                stderr: `${notice}More detail\n`,
+            });
+
+            expect(
+                await createFormatters({ biome: fakeBiome }).biome.formatBiomeText(
+                    unformatted.js,
+                    ctx.resolve('file.js'),
+                    process.cwd()
+                )
+            ).to.equal(unformatted.js);
+        });
+
+        for (const [name, answer] of [
+            ['With another exit code', { code: 2, stderr: notice }],
+            ['With other output', { code: 1, stdout: 'other', stderr: notice }],
+            ['With another message', { code: 1, stderr: 'Something else failed\n' }],
+        ] as const) {
+            withTmpCwd.test(`Rejects any other failure: ${name}`, async ctx => {
+                const fakeBiome = await writeFakeBiome(ctx.tmpDir.path, answer);
+
+                await expect(
+                    createFormatters({ biome: fakeBiome }).biome.formatBiomeText(
+                        unformatted.js,
+                        ctx.resolve('file.js'),
+                        process.cwd()
+                    )
+                ).to.be.rejectedWith(Error);
+            });
+        }
+    });
+
     suite('formatBiomeFiles', () => {
         const withIgnored = withTmpCwd.beforeEach(async ctx => {
             await ctx.write(
@@ -207,6 +246,17 @@ suite('Biome', function (this: Suite) {
                         { skipUnmatched: true, cwd: process.cwd() }
                     )
                 ).to.be.rejectedWith(Error);
+            });
+
+            withStrictBiome.test('Passes only the files given without skipUnmatched', async ctx => {
+                await ctx.write('file.js', unformatted.js);
+
+                await createFormatters({ biome: ctx.strictBiome }).biome.formatBiomeFiles(
+                    [ctx.resolve('file.js')],
+                    { skipUnmatched: false, cwd: process.cwd() }
+                );
+
+                expect(await ctx.read('file.js')).to.equal(formatted.biome);
             });
 
             withStrictBiome.test('Passes a missing file on without skipUnmatched', async ctx => {
