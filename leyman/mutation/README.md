@@ -41,6 +41,7 @@ The package's dependencies must be built (the target's `dependsOn` sees to that)
 - The Mocha specs of whichever of `test/unit/` and `test/integration/` the package has, compiled to `dist-test/` as `tsc-test` compiles them. Services such as Valkey are reached as in the normal tests.
 - A build with SWC only: StrykerJS puts every mutant into the source at once behind switches, and that source doesn't type-check, so `tsc` is never run. [`scripts/build-sandbox.sh`](./scripts/build-sandbox.sh) links the package's `node_modules` into the sandbox and compiles `src/` to `dist/` and `test/` to `dist-test/`.
 - Per-test coverage, so each mutant only runs the tests that reached it, and 4 workers (`--concurrency` sets another number, for a machine shared with other heavy work).
+- One Mocha instance per worker, which runs the suites again for every mutant (StrykerJS calls `run()` again rather than starting a process), so root `before` and `after` hooks run once per mutant: a root hook that starts a database client or an emulator starts one for every mutant, and its `after` hook must stop that one. A worker StrykerJS ends (after a timeout, or at the end) is killed with its process tree, but one that crashes leaves its children to their own timeouts.
 - No Mocha timeout: the runner always sets it to 0, and StrykerJS ends a mutant that makes a test hang by its own timeout instead.
 
 Everything a run writes is under the OS's temporary directory (`$TMPDIR`, or `/tmp`), in `leyman-mutation/<package name>/` (a scope's `/` becomes `+`), never in the package:
