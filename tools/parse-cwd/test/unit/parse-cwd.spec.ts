@@ -40,6 +40,11 @@ suite('parseCwd', () => {
                 expect(cwd).to.equal(import.meta.dirname);
             });
 
+            test('As null', async () => {
+                const cwd = await ParseCwd.parseCwd({ cwd: null });
+                expect(cwd).to.equal(process.cwd());
+            });
+
             test('As Empty', async () => {
                 const cwd = await ParseCwd.parseCwd({});
                 expect(cwd).to.equal(process.cwd());
