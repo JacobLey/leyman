@@ -61,7 +61,7 @@ scoped?.filePath; // /root/my-package/my-file.json
 
 ## Usage
 
-`find-import` is an ESM module. It must be `import`ed. To load from a CJS module, use dynamic import: `const { findImport } = await import('find-import');`.
+`find-import` is an ESM module, for Node.js 22.12 or later. It must be `import`ed. To load from a CJS module, use dynamic import: `const { findImport } = await import('find-import');`.
 
 Supports `.json`, `.cjs`, `.mjs`, and `.js` files. `content` is the parsed value for `.json`, and the module namespace object for the others, so a CommonJS `module.exports` is under `.default`.
 
