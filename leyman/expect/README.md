@@ -41,7 +41,7 @@ expect(thrown).to.have.property('message').that.includes('<ERROR>');
 
 ## Usage
 
-The package is ESM only. Importing it calls `chai.use(chaiAsPromised)` once, on the `chai` it depends on, so it is a module with side effects. If your tests import `chai` directly too, make sure it resolves to the same copy, or that copy won't have chai-as-promised registered.
+The package is ESM only, for Node.js 22.12 or later. Importing it calls `chai.use(chaiAsPromised)` once, on the `chai` it depends on, so it is a module with side effects. If your tests import `chai` directly too, make sure it resolves to the same copy, or that copy won't have chai-as-promised registered.
 
 It is meant for tests: depend on it as a dev dependency.
 
