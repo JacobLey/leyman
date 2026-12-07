@@ -77,7 +77,7 @@ text = sign(merged, { filePath: 'foo.ts' }); // VALUE is still 456
 
 ## Usage
 
-`generated-signature` is an ESM module. It must be `import`ed. To load from a CJS module, use dynamic import: `const { verify } = await import('generated-signature');`.
+`generated-signature` is an ESM module, and requires Node.js 22.13 or later. It must be `import`ed. To load from a CJS module, use dynamic import: `const { verify } = await import('generated-signature');`.
 
 A generator renders its output (with `manualSection()` for editable regions), merges in the existing file's sections with `mergeSections()`, and signs the result with `sign()`. Anything can then call `verify()` on the file to find out whether someone edited it outside the manual sections.
 

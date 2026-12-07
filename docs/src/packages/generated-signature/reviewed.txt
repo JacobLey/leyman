@@ -3,7 +3,7 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- generated-signature`, never by hand.
 4df7e3fd8f2f4d0aa945104418a209d54567919ada3ca576ee7b2a13aa0dc0ec  tools/generated-signature/go/README.md
-6b5bc82c80af80a38d995b210438c3c5d1c10670ef419f5a5a626da0363a7e92  tools/generated-signature/ts/README.md
+7695f1758d64b21a1b5a14b92c46feb4c60a78c65d55d09c0d224d2937361d97  tools/generated-signature/ts/README.md
 f34813c0803adb67a918c421a48ea061605d4358e6109a8d440f89238b4c3530  tools/generated-signature/ts/dist/eslint/plugin.d.ts
 30516bd7738b0ab98dbfb3d5e848dafb48cc0b6fa3e69c028efa009d205e7850  tools/generated-signature/ts/dist/eslint/rules/valid.d.ts
 0f51865f57726fbabbd564e6d4d78edf7c9d40efd3c93d172497e5ddde3cb038  tools/generated-signature/ts/dist/generated-signature.d.ts
