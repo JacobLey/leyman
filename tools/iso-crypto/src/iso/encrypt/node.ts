@@ -27,7 +27,9 @@ const mergeUint8Array = (a: Uint8ArrayBuffer, b: Uint8ArrayBuffer): Uint8ArrayBu
 /**
  * Fixes the GCM tag at the full 16 bytes Web Crypto uses by default. Without it,
  * Node 22 and 24 accept a truncated 4, 8 or 12 byte tag in `setAuthTag`, which
- * authenticates with far less security than the browser build gives.
+ * authenticates with far less security than the browser build gives. `decrypt`
+ * already passes exactly the last 16 bytes, after `checkTagLength`, so this is a
+ * second guard, in the cipher itself.
  *
  * @param encryption - the encryption in use
  * @returns cipher options pinning the tag length for GCM, otherwise none
