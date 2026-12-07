@@ -36,6 +36,15 @@ npm i haywire-launcher haywire entry-script
 
 With the default `EntryScript` id (container must bind `EntryScript`):
 
+<!-- twoslash
+// @filename: container.ts
+import EntryScript from 'entry-script';
+import { bind, createContainer, createModule } from 'haywire';
+class MyEntry extends EntryScript {}
+export const myHaywireContainer = createContainer(createModule(bind(EntryScript).withFactory(() => new MyEntry())));
+// @filename: index.ts
+-->
+
 ```ts
 import { launch } from 'haywire-launcher';
 import { myHaywireContainer } from './container.js';
@@ -44,6 +53,19 @@ export default launch(myHaywireContainer);
 ```
 
 With your own class (any class implementing the `Main` interface), or its id:
+
+<!-- twoslash
+// @filename: cli.ts
+import type { Main } from 'entry-script';
+export class MyCli implements Main {
+    async main(argv: string[]): Promise<void> {}
+}
+// @filename: container.ts
+import { bind, createContainer, createModule } from 'haywire';
+import { MyCli } from './cli.js';
+export const myHaywireContainer = createContainer(createModule(bind(MyCli).withConstructorFactory()));
+// @filename: index.ts
+-->
 
 ```ts
 import { launch } from 'haywire-launcher';
@@ -54,6 +76,15 @@ export default launch(myHaywireContainer, MyCli);
 ```
 
 With an id, for a type that isn't a class:
+
+<!-- twoslash
+// @filename: container.ts
+import type { Main } from 'entry-script';
+import { bind, createContainer, createModule, identifier } from 'haywire';
+const mainId = identifier<Main>();
+export const myHaywireContainer = createContainer(createModule(bind(mainId).withInstance({ async main() {} })));
+// @filename: index.ts
+-->
 
 ```ts
 import type { Main } from 'entry-script';
@@ -95,6 +126,15 @@ Returns an `EntryScript` subclass that, when invoked as the entry point, resolve
 | `getOriginal()` | Gets the id from the container without calling `main`, to test the wiring. Typed as the id's type: the entry class's instance when launched with a class, `EntryScript` when launched without an id. |
 
 Passing a container that cannot provide a binding for the given id, or an id whose type does not implement `Main`, is a compile-time error that says which, e.g. `Property 'error' is missing ... '{ error: "Error: the container has no binding for this id."; }'`.
+
+<!-- twoslash
+// @filename: container.ts
+import EntryScript from 'entry-script';
+import { bind, createContainer, createModule } from 'haywire';
+class MyEntry extends EntryScript {}
+export const myHaywireContainer = createContainer(createModule(bind(EntryScript).withFactory(() => new MyEntry())));
+// @filename: index.ts
+-->
 
 ```ts
 import { launch } from 'haywire-launcher';
