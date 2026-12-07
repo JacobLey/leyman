@@ -37,6 +37,10 @@ No dependencies. Requires Node.js 22.12 or later (`engines`); the types need `Ev
 
 ## Example
 
+<!-- twoslash
+// @errors: 2345
+-->
+
 ```ts
 import { StaticEmitter } from 'static-emitter';
 
@@ -82,6 +86,10 @@ The map can be an `interface`, a type alias or an inline object type.
 A detail of `undefined` (or a type including it) can be left out of `emit()`, but a detail of `null` cannot: `emit('done', null)`. (`new TypedCustomEvent` works the other way around, since it may omit a `null` detail but not an `undefined` one.) A `StaticEmitter` listener receives `undefined` when none was given.
 
 Subclasses that should allow further events can forward a generic (`EventMap` and `NoEvents` are exported types):
+
+<!-- twoslash
+import { StaticEmitter, type EventMap, type NoEvents } from 'static-emitter';
+-->
 
 ```ts
 class BaseEmitter<Events extends EventMap = NoEvents> extends StaticEmitter<
