@@ -41,6 +41,14 @@ npm i unknown-error
 
 ## Example
 
+<!-- twoslash
+interface Config {
+    readonly port: number;
+}
+declare const readConfig: () => Promise<Config>;
+declare const defaultConfig: Config;
+-->
+
 ```ts
 import { formatError, getErrorMessage, hasCode, toError } from 'unknown-error';
 
@@ -82,6 +90,10 @@ Converts any caught value to an Error.
 
 **Returns** `Error`.
 
+<!-- twoslash
+import { toError } from 'unknown-error';
+-->
+
 ```ts
 toError(new TypeError('x'));                         // the same TypeError
 toError({ name: 'HttpError', message: 'Not found', status: 404 });
@@ -111,6 +123,10 @@ When an object's JSON is empty (`toJSON` returns `undefined`) or throws, the mes
 The message of `toError(value)`.
 
 **Returns** `string`. A `message` that isn't a string is stringified, and one whose getter throws gives `'[unreadable message]'`, on an Error or an error-shaped object alike.
+
+<!-- twoslash
+import { getErrorMessage } from 'unknown-error';
+-->
 
 ```ts
 getErrorMessage(new Error('boom')); // 'boom'
@@ -171,6 +187,10 @@ Every value is converted with `toError`, so a cause that isn't an Error still ap
 | `relation`  | `'root' \| 'cause' \| 'aggregate'` | How it relates to its parent: the value passed in, its parent's `cause`, or an entry in its parent's `errors`. |
 | `truncated` | `boolean`                          | `true` when `maxDepth` stopped the walk here, so this error's own cause and errors were skipped.               |
 
+<!-- twoslash
+import { walkErrors } from 'unknown-error';
+-->
+
 ```ts
 const error = new AggregateError([new Error('a'), 'b'], 'all', { cause: new Error('why') });
 
@@ -188,6 +208,10 @@ for (const { error: node, depth, relation } of walkErrors(error)) {
 Formats an error with every cause and `AggregateError` entry, each indented under its parent. Takes the same options as [`walkErrors`](#walkerrorsvalue-options).
 
 **Returns** `string`.
+
+<!-- twoslash
+import { formatError } from 'unknown-error';
+-->
 
 ```ts
 console.log(formatError(new Error('request failed', { cause: new Error('ECONNREFUSED') })));
