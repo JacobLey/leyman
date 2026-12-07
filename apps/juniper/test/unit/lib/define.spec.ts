@@ -161,6 +161,40 @@ suite('define', () => {
             });
         });
 
+        test('Every annotation keeps the reference', () => {
+            const home = address
+                .default({ city: 'Paris' })
+                .deprecated(true)
+                .examples([{ city: 'Rome' }])
+                .readOnly(true)
+                .writeOnly(true);
+            const annotations = {
+                default: { city: 'Paris' },
+                deprecated: true,
+                readOnly: true,
+                writeOnly: true,
+            };
+            const schema = objectSchema({ properties: { home } });
+
+            expect(schema.toJSON()).to.deep.equal({
+                type: 'object',
+                properties: {
+                    home: { ...annotations, examples: [{ city: 'Rome' }], $ref: '#/$defs/Address' },
+                },
+                $defs: { Address: addressJson },
+            });
+            expect(schema.toJSON({ openApi30: true })).to.deep.equal({
+                type: 'object',
+                properties: {
+                    home: {
+                        ...annotations,
+                        example: { city: 'Rome' },
+                        $ref: '#/components/schemas/Address',
+                    },
+                },
+            });
+        });
+
         test('Nullable wraps the reference', () => {
             const schema = objectSchema({ properties: { home: address.nullable() } });
             expect(schema.toJSON()).to.deep.equal({
@@ -233,6 +267,53 @@ suite('define', () => {
             });
         });
 
+        test('A changed definition in different combinations is serialized for each', () => {
+            // Nullable only where the combination allows `null`
+            const positive = numberSchema().define('Count').nullable().minimum(1);
+
+            expect(
+                objectSchema({
+                    properties: {
+                        a: numberSchema().allOf(positive),
+                        b: mergeSchema().allOf(positive),
+                    },
+                }).toJSON()
+            ).to.deep.equal({
+                type: 'object',
+                properties: {
+                    a: { type: 'number', allOf: [{ type: 'number', minimum: 1 }] },
+                    b: { allOf: [{ type: ['number', 'null'], minimum: 1 }] },
+                },
+            });
+        });
+
+        test('A changed definition reused from a comparison still collects what it uses', () => {
+            // Uses `Address` once: a second use would register it again from the cache
+            const owner = objectSchema({ properties: { home: address } }).define('Owner');
+            const derived = owner.minProperties(1);
+            const wrapper = objectSchema({
+                properties: { name: stringSchema(), owner: derived },
+            }).define('Wrapper');
+
+            // `derived` is first serialized only to compare with `Wrapper`'s definition
+            expect(
+                objectSchema({
+                    properties: { wrapper: wrapper.omit(['owner']), owner: derived },
+                }).toJSON()
+            ).to.deep.equal({
+                type: 'object',
+                properties: {
+                    wrapper: { type: 'object', properties: { name: { type: 'string' } } },
+                    owner: {
+                        type: 'object',
+                        properties: { home: { $ref: '#/$defs/Address' } },
+                        minProperties: 1,
+                    },
+                },
+                $defs: { Address: addressJson },
+            });
+        });
+
         test('A definition reused from a comparison is still collected', () => {
             const team = objectSchema({
                 properties: { name: stringSchema(), lead: user },
@@ -294,6 +375,12 @@ suite('define', () => {
                     },
                 },
                 Address: addressJson,
+            });
+        });
+
+        test('components() serializes for draft 2020-12 by default', () => {
+            expect(components([numberSchema().nullable().define('Count')])).to.deep.equal({
+                Count: { type: ['number', 'null'] },
             });
         });
 

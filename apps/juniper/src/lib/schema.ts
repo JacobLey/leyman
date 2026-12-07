@@ -1064,10 +1064,8 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
             }
             return json;
         });
-        if (oneOf) {
-            Object.assign(base, oneOf);
-            mergeAllOf(base, oneOfs);
-        }
+        Object.assign(base, oneOf);
+        mergeAllOf(base, oneOfs);
 
         return base;
     }
@@ -1270,21 +1268,18 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
         schema: AbstractSchema<SchemaGenerics<T2>>,
         params: SerializationParams
     ): JsonSchema<T2> {
-        const { definitions } = params;
-        const cached = definitions?.referenced.get(schema);
+        const definitions = params.definitions!;
+        const cached = definitions.referenced.get(schema);
         if (cached) {
             return cached as JsonSchema<T2>;
         }
-        definitions?.uses.push(new Map());
+        definitions.uses.push(new Map());
         const json = schema.toSchema({
             openApi30: params.openApi30,
-            definitions: definitions && {
-                ...definitions,
-                schemas: new Map(definitions.schemas),
-            },
+            definitions: { ...definitions, schemas: new Map(definitions.schemas) },
         });
-        definitions?.uses.pop();
-        definitions?.referenced.set(schema, json);
+        definitions.uses.pop();
+        definitions.referenced.set(schema, json);
         return json;
     }
 
@@ -1445,7 +1440,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
         const { schemaType } = this;
 
         if (
-            (schemaType === 'integer' || schemaType === 'number') &&
+            schemaType === 'number' &&
             this.#canOptimizeInteger(params) &&
             // Ensure $ref (if exists) is also integer, or else this optimization is worse.
             (!this.#ref?.schema ||

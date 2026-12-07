@@ -1072,6 +1072,24 @@ suite('schema', () => {
                     });
                 });
 
+                test('Only Else is integer', () => {
+                    const schema = numberSchema().if(numberSchema().maximum(5), {
+                        then: numberSchema().minimum(0),
+                        else: numberSchema({ type: 'integer' }),
+                    });
+
+                    expect(schema.toJSON()).to.have.property('type', 'number');
+                });
+
+                test('Only some oneOf schemas are integer', () => {
+                    const schema = numberSchema().oneOf([
+                        numberSchema({ type: 'integer' }),
+                        numberSchema().minimum(10),
+                    ]);
+
+                    expect(schema.toJSON()).to.have.property('type', 'number');
+                });
+
                 test('Base is integer', () => {
                     const schema = numberSchema()
                         .type('integer')
@@ -1127,6 +1145,14 @@ suite('schema', () => {
             expect(schema['~standard'].jsonSchema.input({ target: 'draft-07' })).to.deep.equal(
                 schema.toJSON()
             );
+            expect(schema['~standard']).to.include({ version: 1, vendor: 'juniper' });
+            const options = { id: 'https://example.com/count', schema: true };
+            expect(schema['~standard'].jsonSchema.input(undefined, options)).to.deep.equal(
+                schema.toJSON(options)
+            );
+            expect(
+                schema['~standard'].jsonSchema.input({ target: 'draft-2020-12' }, options)
+            ).to.deep.equal(schema.toJSON(options));
             expect(() => schema['~standard'].jsonSchema.input({ target: 'draft-04' })).to.throw(
                 Error,
                 'JSON Schema target: "draft-04" not supported'
@@ -1362,6 +1388,20 @@ suite('schema', () => {
                 ).to.deep.equal({
                     $ref: '/second/path',
                     readOnly: false,
+                });
+
+                expect(
+                    numberSchema()
+                        .deprecated(true)
+                        .writeOnly(true)
+                        .ref('/path/to/ref')
+                        .deprecated(false)
+                        .writeOnly(false)
+                        .toJSON()
+                ).to.deep.equal({
+                    $ref: '/path/to/ref',
+                    deprecated: false,
+                    writeOnly: false,
                 });
             });
 

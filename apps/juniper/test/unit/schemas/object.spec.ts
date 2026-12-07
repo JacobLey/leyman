@@ -1240,6 +1240,68 @@ suite('ObjectSchema', () => {
                 }
             });
 
+            test('An unknown if drops null when neither branch accepts it', () => {
+                const json = objectSchema()
+                    .nullable()
+                    .allOf(
+                        mergeSchema().if(customSchema({ minProperties: 1 }), {
+                            then: objectSchema(),
+                            else: objectSchema(),
+                        })
+                    )
+                    .toJSON();
+                expect(json.type).to.equal('object');
+            });
+
+            test('Inverting an unknown if keeps null when only one branch accepts it', () => {
+                const json = objectSchema()
+                    .nullable()
+                    .allOf(
+                        mergeSchema()
+                            .not(
+                                mergeSchema().if(customSchema({ minProperties: 1 }), {
+                                    then: nullSchema(),
+                                    else: objectSchema(),
+                                })
+                            )
+                            .cast<Record<string, unknown> | null>()
+                    )
+                    .toJSON();
+                expect(json.type).to.deep.equal(['object', 'null']);
+            });
+
+            test('A oneOf of unknown schemas keeps null', () => {
+                const json = objectSchema()
+                    .nullable()
+                    .allOf(
+                        mergeSchema()
+                            .oneOf([
+                                customSchema({ minProperties: 1 }),
+                                customSchema({ maxProperties: 0 }),
+                            ])
+                            .cast<Record<string, unknown> | null>()
+                    )
+                    .toJSON();
+                expect(json.type).to.deep.equal(['object', 'null']);
+            });
+
+            test('Inverting a oneOf that may not take null keeps it', () => {
+                for (const oneOf of [
+                    [nullSchema(), customSchema({ minProperties: 1 })],
+                    [customSchema({ minProperties: 1 })],
+                ]) {
+                    const json = objectSchema()
+                        .nullable()
+                        .allOf(
+                            mergeSchema()
+                                .not(mergeSchema().oneOf(oneOf))
+                                .cast<Record<string, unknown> | null>()
+                        )
+                        .toJSON();
+                    expect(json.type).to.deep.equal(['object', 'null']);
+                }
+            });
+
             test('Inverting an unknown if drops null only when both branches accept it', () => {
                 const json = objectSchema()
                     .nullable()
