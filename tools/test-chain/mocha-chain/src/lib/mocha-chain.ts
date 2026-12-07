@@ -40,8 +40,9 @@ export interface MochaChain {
  * @param methods - Mocha's native BDD/TDD methods
  * @returns chain-able methods
  */
-export const createMochaChain = (methods: MochaMethods): MochaChain =>
-    createChain<MochaTest>({
+export const createMochaChain = (methods: MochaMethods): MochaChain => {
+    // Built outside the cast, as StrykerJS doesn't mutate code inside a type assertion
+    const chain = createChain<MochaTest>({
         methods,
         currentTest: {
             inHook: thisArg => (thisArg as MochaContext).currentTest!,
@@ -57,4 +58,6 @@ export const createMochaChain = (methods: MochaMethods): MochaChain =>
             afterEach: ['afterEach', 'teardown'],
             after: ['after', 'suiteTeardown'],
         },
-    }) as unknown as MochaChain;
+    });
+    return chain as unknown as MochaChain;
+};
