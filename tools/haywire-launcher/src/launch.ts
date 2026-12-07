@@ -121,7 +121,8 @@ type IdLauncher = <C extends GenericContainer, IdOrClass extends GenericHaywireI
     options?: LaunchOptions
 ) => WrapperMain<InstanceOf<IdOf<IdOrClass>> extends Main ? InstanceOf<IdOf<IdOrClass>> : Main>;
 
-export const launch = ((
+// Apart from the cast to the overloads below, since StrykerJS mutates nothing inside a cast
+const launchUntyped = (
     container: AsyncDisposable & {
         getAsync: (val: unknown) => Promise<Main>;
     },
@@ -164,4 +165,6 @@ export const launch = ((
             }
             await container[Symbol.asyncDispose]();
         }
-    }) as EntryLauncher & IdLauncher;
+    };
+
+export const launch = launchUntyped as EntryLauncher & IdLauncher;
