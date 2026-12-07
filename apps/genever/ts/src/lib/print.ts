@@ -131,9 +131,6 @@ const splitObject = (type: TsType & { kind: 'object' }): (TsType & { kind: 'obje
     if (separate.length === 0) {
         return [{ kind: 'object', properties: type.properties, index: inline }];
     }
-    if (type.properties.length === 0 && separate.length === 1 && inline.length === 0) {
-        return [type];
-    }
     return [
         ...(type.properties.length > 0 || inline.length > 0
             ? [{ kind: 'object' as const, properties: type.properties, index: inline }]
