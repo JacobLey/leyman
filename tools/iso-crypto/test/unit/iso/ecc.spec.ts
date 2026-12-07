@@ -86,6 +86,15 @@ suite('Ecc', () => {
         ).to.have.property('encrypted');
     });
 
+    test('The smallest private key, 1, has the base point as its public key', () => {
+        const basePoint = '036b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296';
+        for (const source of [BrowserEcc, NodeEcc]) {
+            expect(
+                IsoCrypto.encode(source.generateEccPublicKey(new Uint8Array([1])), 'hex')
+            ).to.equal(basePoint);
+        }
+    });
+
     test('types', () => {
         expectTypeOf<typeof Ecc>().toEqualTypeOf(BrowserEcc);
         expectTypeOf<typeof Ecc>().toEqualTypeOf(NodeEcc);

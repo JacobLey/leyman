@@ -41,6 +41,15 @@ suite('Math', () => {
         expect(isOnCurve({ x: 2n, y: 63n }, curve)).to.equal(false);
     });
 
+    test('isOnCurve refuses coordinates equal to the prime', () => {
+        // Has the points (0, 2) and (35, 0), so x = p and y = p have residues on the curve
+        const curveWithZeros = { ...curve, b: 4n };
+        expect(isOnCurve({ x: 0n, y: 2n }, curveWithZeros)).to.equal(true);
+        expect(isOnCurve({ x: 35n, y: 0n }, curveWithZeros)).to.equal(true);
+        expect(isOnCurve({ x: 43n, y: 2n }, curveWithZeros)).to.equal(false);
+        expect(isOnCurve({ x: 35n, y: 43n }, curveWithZeros)).to.equal(false);
+    });
+
     suite('derivePublicKey matches OpenSSL', () => {
         for (const [name, opensslName] of Object.entries(opensslCurves)) {
             test(name, () => {

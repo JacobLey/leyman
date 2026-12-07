@@ -27,6 +27,15 @@ suite('Random', () => {
             }
         };
 
+        const fillTest = async ({ random }: { random: typeof NodeRandom }) => {
+            const chunk = 65_536;
+            const bytes = await random.randomBytes(2 * chunk + 32);
+            // 32 random bytes are all 0 with a chance of 2^-256
+            for (const start of [0, chunk, 2 * chunk]) {
+                expect(bytes.subarray(start, start + 32).some(byte => byte !== 0)).to.equal(true);
+            }
+        };
+
         const fractionTest = async ({ random }: { random: typeof NodeRandom }) => {
             expect(await random.randomBytes(1.5)).to.have.length(1);
         };
@@ -45,6 +54,10 @@ suite('Random', () => {
                 random: BrowserRandom,
             }));
             withRandom.test('success', randomTest);
+            withRandom.test(
+                'fills every byte, past the limit of one getRandomValues call',
+                fillTest
+            );
             withRandom.test('rounds a fraction down', fractionTest);
             withRandom.test('rejects a size out of range', outOfRangeTest);
         });
@@ -54,6 +67,10 @@ suite('Random', () => {
                 random: NodeRandom,
             }));
             withRandom.test('success', randomTest);
+            withRandom.test(
+                'fills every byte, past the limit of one getRandomValues call',
+                fillTest
+            );
             withRandom.test('rounds a fraction down', fractionTest);
             withRandom.test('rejects a size out of range', outOfRangeTest);
         });

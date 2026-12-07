@@ -377,6 +377,21 @@ const failures: readonly Failure[] = [
         },
     },
     {
+        name: 'A public key with the uncompressed prefix and the wrong length',
+        error: IsoCryptoInputError,
+        message: 'Public key is not a compressed or uncompressed key for the curve',
+        run: async build =>
+            build.ecc.eccEncrypt({
+                privateKey,
+                data: 'data',
+                publicKey: new Uint8Array([4, ...new Uint8Array(40)]),
+            }),
+        outcomes: {
+            Browser: platform(DOMException, { name: 'DataError' }),
+            Node: publicKeyRejectedByNode,
+        },
+    },
+    {
         name: 'A public key of another curve',
         error: IsoCryptoInputError,
         // A p384 key has neither length a p256 key has
@@ -411,6 +426,20 @@ const failures: readonly Failure[] = [
         error: IsoCryptoInputError,
         message: invalidHash,
         run: async build => build.hash.hash('data', { algorithm: 'SHA1', size: 256 } as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown hash name with a SHA2 size',
+        error: IsoCryptoInputError,
+        message: invalidHash,
+        run: async build => build.hash.hash('data', { algorithm: 'SHA3', size: 256 } as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'A hash of null',
+        error: IsoCryptoInputError,
+        message: invalidHash,
+        run: async build => build.hash.hash('data', null as never),
         outcomes: invalidOption,
     },
     {
@@ -561,6 +590,46 @@ const failures: readonly Failure[] = [
         outcomes: invalidOption,
     },
     {
+        name: 'An unknown curve to decrypt on',
+        error: IsoCryptoInputError,
+        message: invalidCurve,
+        run: async build =>
+            build.ecc.eccDecrypt(
+                { privateKey, publicKey, encrypted: new Uint8Array(16), iv: new Uint8Array(16) },
+                { curve: 'P-256' as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An ECDH encryption of null',
+        error: IsoCryptoInputError,
+        message: invalidEncryption,
+        run: async build =>
+            build.ecc.eccEncrypt(
+                { data: 'data', privateKey, publicKey },
+                { encryption: null as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An ECDH encryption of null to decrypt with',
+        error: IsoCryptoInputError,
+        message: invalidEncryption,
+        run: async build =>
+            build.ecc.eccDecrypt(
+                { privateKey, publicKey, encrypted: new Uint8Array(16), iv: new Uint8Array(16) },
+                { encryption: null as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'A curve that only converts to a known name',
+        error: IsoCryptoInputError,
+        message: invalidCurve,
+        run: async build => build.ecc.generateEccPrivateKey(['p256'] as never),
+        outcomes: invalidOption,
+    },
+    {
         name: 'An unknown curve to compress a public key for',
         error: IsoCryptoInputError,
         message: invalidCurve,
@@ -600,6 +669,13 @@ const failures: readonly Failure[] = [
         error: IsoCryptoInputError,
         message: invalidInput,
         run: async build => build.hash.hash({ text: 'data', encoding: 'latin1' } as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Text that is not a string, with an encoding',
+        error: IsoCryptoInputError,
+        message: invalidInput,
+        run: build => build.common.decode({ text: 123, encoding: 'hex' } as never),
         outcomes: invalidOption,
     },
     {

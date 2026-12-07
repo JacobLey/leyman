@@ -47,12 +47,14 @@ suite('Derive', () => {
                 );
             });
 
-            test('HKDF without info', async () => {
+            test('HKDF without info (RFC 5869, test case 6)', async () => {
                 const key = await source.deriveKey(
                     { secret: hex('0b'.repeat(22)), salt: '' },
-                    { algorithm: 'HKDF', hash: { algorithm: 'SHA1' }, size: 128 }
+                    { algorithm: 'HKDF', hash: { algorithm: 'SHA1' }, size: 336 }
                 );
-                expect(key).to.have.length(16);
+                expect(IsoCrypto.encode(key, 'hex')).to.equal(
+                    '0ac1af7002b3d761d1e55298da9d0506b9ae52057220a306e07b6b87e8df21d0ea00033de03984d34918'
+                );
             });
 
             test('HKDF derives at most 255 blocks of its hash', async () => {
@@ -78,6 +80,15 @@ suite('Derive', () => {
                         `HKDF with ${hashName} derives at most ${maxBits} bits, got ${maxBits + 8}`
                     );
                 }
+            });
+
+            test("PBKDF2 derives keys longer than HKDF's limit", async () => {
+                const size = 255 * 256 + 8;
+                const key = await source.deriveKey(
+                    { secret: 'secret', salt: 'salt' },
+                    { iterations: 1, size }
+                );
+                expect(key).to.have.length(size / 8);
             });
 
             test('PBKDF2 runs at most 2,147,483,647 iterations', async () => {
