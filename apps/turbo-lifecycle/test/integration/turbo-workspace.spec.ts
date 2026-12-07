@@ -1,10 +1,11 @@
 import type { Context } from 'mocha';
+import type { Workspace } from '#test/helpers/workspace.js';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import { bindings, createWorkspace, stages } from '#test/helpers/workspace.js';
 
 interface DryRun {
-    tasks: { taskId: string; dependencies: string[] }[];
+    tasks: { taskId: string; hash: string; dependencies: string[] }[];
 }
 
 /**
@@ -86,6 +87,61 @@ suite('Turborepo workspace', () => {
             expect(second).to.match(/Cached:\s+8 cached, 8 total/v);
         }
     );
+
+    suite('A task with narrow inputs', () => {
+        /**
+         * The hash `b#lint` gets with `lint` bound to a hook, before and after an edit to package `a`'s source, which
+         * `lint` never reads: its only input is its own config.
+         *
+         * @param workspace - created by `createWorkspace`
+         * @param hook - hook `lint` is bound to
+         * @returns the two hashes
+         */
+        const lintHashes = async (
+            workspace: Workspace,
+            hook: string
+        ): Promise<readonly [string, string]> => {
+            const hash = async (): Promise<string> => {
+                const dryRun = JSON.parse(
+                    await workspace.turbo(['run', 'verify', '--dry=json'])
+                ) as DryRun;
+                return dryRun.tasks.find(({ taskId }) => taskId === 'b#lint')!.hash;
+            };
+            await workspace.write('packages/b/turbo.json', {
+                extends: ['//'],
+                tasks: { lint: { inputs: ['lint.config'] } },
+            });
+            await workspace.write('packages/a/src/index.ts', 'export const a = 1;\n');
+            await workspace.write('lifecycle.json', {
+                stages,
+                bindings: { ...bindings, lint: hook },
+            });
+            await workspace.lifecycle();
+            const before = await hash();
+            await workspace.write('packages/a/src/index.ts', 'export const a = 2;\n');
+            return [before, await hash()];
+        };
+
+        withWorkspace.test(
+            'Misses the cache on any upstream edit when bound after build',
+            async function (this: Context, { workspace }) {
+                this.timeout(30_000);
+
+                const [before, after] = await lintHashes(workspace, 'test:run');
+                expect(after).to.not.equal(before);
+            }
+        );
+
+        withWorkspace.test(
+            'Keeps its hash in a stage that depends on nothing',
+            async function (this: Context, { workspace }) {
+                this.timeout(30_000);
+
+                const [before, after] = await lintHashes(workspace, 'check:lint');
+                expect(after).to.equal(before);
+            }
+        );
+    });
 
     withWorkspace.test(
         '--check fails once lifecycle.json changes, and passes once written',
