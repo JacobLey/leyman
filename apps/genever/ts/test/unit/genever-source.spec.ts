@@ -27,6 +27,36 @@ suite('geneverSource', () => {
         );
     });
 
+    suite('a property listed once, at its schema', () => {
+        const pointersOf = (schema: unknown): string[] =>
+            namesOf(schema).map(({ name, pointer }) => `${name}@${pointer}`);
+
+        test('beside a const object, whose property has no schema', () => {
+            expect(
+                pointersOf({
+                    const: { a: 'x' },
+                    allOf: [{ type: 'object', properties: { a: { type: 'string' } } }],
+                })
+            ).to.deep.equal(['Schema@#', 'a@#/allOf/0/properties/a']);
+        });
+
+        test('in members of a union that are the same', () => {
+            const member = { type: 'object', properties: { a: { type: 'string' } } };
+            expect(pointersOf({ anyOf: [member, member] })).to.deep.equal([
+                'Schema@#',
+                'a@#/anyOf/0/properties/a',
+            ]);
+        });
+
+        test('not at all in a type that is never', () => {
+            expect(
+                pointersOf({
+                    allOf: [false, { type: 'object', properties: { a: { type: 'string' } } }],
+                })
+            ).to.deep.equal(['Schema@#']);
+        });
+    });
+
     test('the root, each definition and each referenced schema', () => {
         expect(
             namesOf({
