@@ -183,6 +183,9 @@ export const mutationConfig = async ({
             // StrykerJS rewrites the tsconfig it finds in the sandbox, loading `typescript` to do so. Nothing reads it
             // there, as the build is SWC alone, so it is pointed at a file that doesn't exist
             tsconfigFile: 'tsconfig.mutation-none.json',
+            // StrykerJS otherwise adds `// @ts-nocheck` to every script it copies, writing it anew without its
+            // executable bit, so a test running `./bin.mjs` fails. Nothing type-checks the sandbox, as above
+            disableTypeChecks: false,
             tempDirName: paths.sandboxes,
             ignorePatterns: rebuilt,
             reporters: ['clear-text', 'progress', 'html', 'json'],

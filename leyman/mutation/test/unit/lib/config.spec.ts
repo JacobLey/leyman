@@ -57,6 +57,7 @@ suite('mutationConfig', () => {
             },
             symlinkNodeModules: false,
             tsconfigFile: 'tsconfig.mutation-none.json',
+            disableTypeChecks: false,
             tempDirName: '/temp/leyman-mutation/my-package/sandboxes',
             ignorePatterns: ['/dist', '/dist-test'],
             htmlReporter: { fileName: '/temp/leyman-mutation/my-package/reports/mutation.html' },
