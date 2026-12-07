@@ -2,6 +2,7 @@ import { CancelledError, QueryClient } from '@tanstack/react-query';
 import { assert, expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import { resource } from 'normalized-react-query';
+import { delayImmediate } from '#test/data/utils.js';
 
 suite('queryable', () => {
     const context = beforeEach(() => {
@@ -15,6 +16,96 @@ suite('queryable', () => {
         return {
             client,
         };
+    });
+
+    suite('getKey', () => {
+        context.test('Returns a literal key', () => {
+            const literal = resource<void, number>({ key: ['literal'], queryFn: () => 1 });
+
+            expect(literal.getKey()).to.deep.equal(['literal']);
+        });
+    });
+
+    suite('Acts only on the query of its params', () => {
+        // Keys of params that extend each other: a filter that isn't exact matches both
+        const treeContext = context.beforeEach(() => {
+            const calls: string[] = [];
+            const tree = resource({
+                key: (path: readonly string[]) => ['tree', ...path],
+                queryFn: async ({ params }) => {
+                    await delayImmediate();
+                    const joined = params.join('/');
+                    calls.push(joined);
+                    return joined;
+                },
+            });
+            return { calls, tree };
+        });
+
+        treeContext.test('invalidateQuery', async ({ client, tree }) => {
+            tree.populate(client, ['a'], '<a>');
+            tree.populate(client, ['a', 'b'], '<a/b>');
+
+            await tree.invalidateQuery(client, ['a']);
+
+            expect(tree.getQueryState(client, ['a'])?.isInvalidated).to.equal(true);
+            expect(tree.getQueryState(client, ['a', 'b'])?.isInvalidated).to.equal(false);
+        });
+
+        treeContext.test('refetchQuery', async ({ calls, client, tree }) => {
+            // Populated queries have no `queryFn` to refetch with
+            await tree.query(client, ['a']);
+            await tree.query(client, ['a', 'b']);
+
+            await tree.refetchQuery(client, ['a']);
+
+            expect(calls).to.deep.equal(['a', 'a/b', 'a']);
+        });
+
+        treeContext.test('cancelQuery', async ({ client, tree }) => {
+            const parent = tree.query(client, ['a']);
+            const child = tree.query(client, ['a', 'b']);
+
+            await tree.cancelQuery(client, ['a']);
+
+            await expect(parent).to.be.rejectedWith(CancelledError);
+            expect(await child).to.equal('a/b');
+        });
+
+        treeContext.test('removeQuery', async ({ client, tree }) => {
+            tree.populate(client, ['a'], '<a>');
+            tree.populate(client, ['a', 'b'], '<a/b>');
+
+            tree.removeQuery(client, ['a']);
+
+            expect(tree.hasState(client, ['a'])).to.equal(false);
+            expect(tree.getQueryData(client, ['a', 'b'])).to.equal('<a/b>');
+        });
+
+        treeContext.test('resetQuery', async ({ client, tree }) => {
+            tree.populate(client, ['a'], '<a>');
+            tree.populate(client, ['a', 'b'], '<a/b>');
+
+            await tree.resetQuery(client, ['a']);
+
+            expect(tree.hasData(client, ['a'])).to.equal(false);
+            expect(tree.getQueryData(client, ['a', 'b'])).to.equal('<a/b>');
+        });
+
+        treeContext.test('isFetching', async ({ client, tree }) => {
+            const child = tree.query(client, ['a', 'b']);
+
+            expect(tree.isFetching(client, ['a'])).to.equal(false);
+            expect(tree.isFetching(client, ['a', 'b'])).to.equal(true);
+            await child;
+        });
+
+        treeContext.test('getCachedQuery', async ({ client, tree }) => {
+            tree.populate(client, ['a', 'b'], '<a/b>');
+
+            expect(tree.getCachedQuery(client, ['a'])).to.equal(undefined);
+            expect(tree.getCachedQuery(client, ['a', 'b'])?.state.data).to.equal('<a/b>');
+        });
     });
 
     suite('refetchQuery', () => {
