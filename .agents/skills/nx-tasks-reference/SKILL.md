@@ -600,6 +600,18 @@ Validates 100% coverage using only the C8 data from this project's own test targ
 
 ---
 
+<!-- fork-manifest:repo-only -->
+
+### `mutation-test`
+
+Runs StrykerJS mutation testing on the package with [`leyman-mutation`](../../../leyman/mutation/README.md), which derives the configuration from the package's layout (`src/` mutated, the Mocha specs of `test/unit/` and `test/integration/` run, SWC-only build in a sandbox under the OS temporary directory). Bound to no stage and never cached: it is run by hand, its result depends on timing, and a score is read, not enforced. So it is defined in full in each `project.json` that has it, not in `targetDefaults`, which [`check-nx-targets`](#check-nx-targets) keeps to bound targets. It depends on `^build` and `@leyman/mutation`'s `build`, not the package's own. When and how to run it, and how to triage what it finds: the [testing skill](../testing/SKILL.md#mutation-testing).
+
+**Add when:** Opting a package with Mocha tests into mutation testing, copying the definition from `tools/haywire/project.json`.
+
+---
+
+<!-- fork-manifest:end -->
+
 <!-- fork-manifest:when go -->
 
 ## Go projects

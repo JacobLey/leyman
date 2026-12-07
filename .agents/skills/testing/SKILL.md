@@ -50,6 +50,23 @@ Get each test's database from [`pg-dolly`](../../../tools/pg-dolly/) (a dev depe
 
 100% is the floor, not the goal: two `if`s are fully covered by two tests but have four paths. If code is hard to cover, first try controlling its real inputs: write fixtures to a temp dir, or run the CLI as a subprocess (coverage of child processes counts). Reach for `haywire` DI only when the real dependency can't be put into the needed state — see "Dependency injection" in the [coding-patterns skill](../coding-patterns/SKILL.md#dependency-injection-when-to-use-it-when-not-to). Never reach into internals instead.
 
+<!-- fork-manifest:repo-only -->
+
+## Mutation testing
+
+Coverage only proves code ran. Mutation testing ([`@leyman/mutation`](../../../leyman/mutation/README.md), on StrykerJS) changes the source one small edit at a time and checks that some test fails on each change; a change no test notices (a survivor) is a missing test, dead code, or an equivalent mutant. Run it on demand, never as a gate: after a large refactor, before a major version, or when auditing a package's tests. It is in no lifecycle stage, isn't cached, and takes from seconds (static-emitter, lease-cache) to about two minutes (haywire).
+
+A package opts in with the `mutation-test` target in its `project.json` (see [nx-tasks-reference](../nx-tasks-reference/SKILL.md#mutation-test)), then:
+
+```bash
+nx run haywire:mutation-test
+nx run haywire:mutation-test -- --mutate src/lib/identifier.ts   # one file, to re-check a fix
+```
+
+It prints each survivor as a diff and the paths of its HTML and JSON reports, under `$TMPDIR/leyman-mutation/<package>/reports/`. Triage each survivor: add the test that fails on it, remove the code if nothing can observe it (when that changes nothing public), or leave it as equivalent with the reason in the commit. The package's [README](../../../leyman/mutation/README.md#reading-the-results) explains the statuses and why a score can't be a threshold.
+
+<!-- fork-manifest:end -->
+
 ## Layout
 
 ```
