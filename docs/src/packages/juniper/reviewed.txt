@@ -7,7 +7,7 @@ e9b830f5a12a0e3aba5755c876b5020553537f5ae478f293a8140d2baf7af8b0  apps/juniper/W
 80882cfbddf5c0d1a5f88cd8ff4b5c524167b356e79b24b0bf0f58e1bc5287c7  apps/juniper/dist/eslint/plugin.d.ts
 965119f87e67496c11ea079dfdcd517ff9d135005d202da19ba8037f5ca3f7c0  apps/juniper/dist/eslint/rules/top-level-schema.d.ts
 2ba009fec7d7ebf3787f9f3aa42e1a837206057b4b6376136d2733e3752c1aa9  apps/juniper/dist/index.d.ts
-4b2ebf8bb59fccb890e6cb9b71cf8998e0b072ad9a7ac6f39ef661893e30136f  apps/juniper/dist/lib/schema.d.ts
+d8a5f9dd2189784806136640146abb37f70e1484710dd1a77f6d2241963a8d4f  apps/juniper/dist/lib/schema.d.ts
 ca48c530fa8c68309f9e0c19429e0b09ddb116a1ef56a708d31a30659c6eab5a  apps/juniper/dist/lib/spec.d.ts
 682d2bf7a1c3ed76497a84adb946e7df2f08bde53ffa00c7ec09c59d3a0e7130  apps/juniper/dist/lib/types.d.ts
 839cfe6203ef04ba5dca305c3c08a384ccdf6c0fc0e291cdf5bc88631ca11788  apps/juniper/dist/schemas/array.d.ts
