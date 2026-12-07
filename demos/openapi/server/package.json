@@ -19,7 +19,7 @@
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo"
   ],
-  "types": "./dist/server.js",
+  "types": "./dist/server.d.ts",
   "exports": {
     ".": "./dist/server.js"
   },

@@ -15,10 +15,10 @@
     "url": "https://github.com/JacobLey/leyman/issues"
   },
   "sideEffects": true,
-  "types": "./dist/consistent-hash.js",
+  "types": "./dist/consistent-hash.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/consistent-hash.js",
+      "types": "./dist/consistent-hash.d.ts",
       "browser": "./dist/browser.js",
       "default": "./dist/node.js"
     }

@@ -15,7 +15,7 @@
     "url": "https://github.com/JacobLey/leyman/issues"
   },
   "sideEffects": false,
-  "types": "./dist/fetch-middleware.js",
+  "types": "./dist/fetch-middleware.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

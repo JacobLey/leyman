@@ -27,7 +27,7 @@
     "fixtures"
   ],
   "sideEffects": false,
-  "types": "./dist/pg-dolly.js",
+  "types": "./dist/pg-dolly.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

@@ -28,7 +28,7 @@
     "stateless"
   ],
   "sideEffects": false,
-  "types": "./dist/weighted-rendezvous-hash.js",
+  "types": "./dist/weighted-rendezvous-hash.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

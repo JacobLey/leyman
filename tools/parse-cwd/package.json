@@ -23,7 +23,7 @@
     "file path"
   ],
   "sideEffects": false,
-  "types": "./dist/parse-cwd.js",
+  "types": "./dist/parse-cwd.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

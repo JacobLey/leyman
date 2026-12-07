@@ -30,7 +30,7 @@
     "minimal-disruption"
   ],
   "sideEffects": false,
-  "types": "./dist/constant-consistent-hash.js",
+  "types": "./dist/constant-consistent-hash.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

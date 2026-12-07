@@ -23,7 +23,7 @@
     "load"
   ],
   "sideEffects": false,
-  "types": "./dist/find-import.js",
+  "types": "./dist/find-import.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

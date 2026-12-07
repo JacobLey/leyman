@@ -19,7 +19,7 @@
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo"
   ],
-  "types": "./dist/worker.js",
+  "types": "./dist/worker.d.ts",
   "exports": {
     ".": "./dist/worker.js"
   },

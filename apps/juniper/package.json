@@ -34,7 +34,7 @@
     "eslintplugin"
   ],
   "sideEffects": false,
-  "types": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

@@ -19,7 +19,7 @@
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo"
   ],
-  "types": "./dist/outbox-relay.js",
+  "types": "./dist/outbox-relay.d.ts",
   "exports": {
     ".": "./dist/outbox-relay.js"
   },

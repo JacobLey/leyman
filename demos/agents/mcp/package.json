@@ -19,7 +19,7 @@
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo"
   ],
-  "types": "./dist/mcp.js",
+  "types": "./dist/mcp.d.ts",
   "exports": {
     ".": "./dist/mcp.js"
   },

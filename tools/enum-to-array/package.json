@@ -23,7 +23,7 @@
     "array"
   ],
   "sideEffects": false,
-  "types": "./dist/enum-to-array.js",
+  "types": "./dist/enum-to-array.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

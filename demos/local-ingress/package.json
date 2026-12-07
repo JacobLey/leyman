@@ -19,7 +19,7 @@
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo"
   ],
-  "types": "./dist/vite-config.js",
+  "types": "./dist/vite-config.d.ts",
   "exports": {
     ".": "./dist/vite-config.js"
   },

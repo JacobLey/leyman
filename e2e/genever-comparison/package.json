@@ -21,7 +21,7 @@
     "out",
     "!out/.generated.json"
   ],
-  "types": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
     ".": "./dist/index.js"
   },

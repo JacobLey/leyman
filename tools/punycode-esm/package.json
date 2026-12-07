@@ -24,7 +24,7 @@
     "decode"
   ],
   "sideEffects": false,
-  "types": "./dist/punycode.js",
+  "types": "./dist/punycode.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

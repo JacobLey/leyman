@@ -23,10 +23,10 @@
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo"
   ],
-  "types": "./dist/node.js",
+  "types": "./dist/node.d.ts",
   "exports": {
     ".": {
-      "types": "./dist/node.js",
+      "types": "./dist/node.d.ts",
       "browser": "./dist/browser.js",
       "default": "./dist/node.js"
     }

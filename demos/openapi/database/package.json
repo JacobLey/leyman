@@ -21,7 +21,7 @@
     "migrations",
     "schema.sql"
   ],
-  "types": "./dist/database.js",
+  "types": "./dist/database.d.ts",
   "exports": {
     ".": "./dist/database.js",
     "./schema.sql": "./schema.sql"

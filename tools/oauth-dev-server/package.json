@@ -35,7 +35,7 @@
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo"
   ],
-  "types": "./dist/oauth-dev-server.js",
+  "types": "./dist/oauth-dev-server.d.ts",
   "exports": {
     ".": "./dist/oauth-dev-server.js",
     "./mcp": "./dist/mcp.js"

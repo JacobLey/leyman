@@ -18,7 +18,7 @@
     "url": "https://github.com/JacobLey/leyman/issues"
   },
   "sideEffects": false,
-  "types": "./dist/aws-emulator-launch.js",
+  "types": "./dist/aws-emulator-launch.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

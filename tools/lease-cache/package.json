@@ -27,7 +27,7 @@
     "redis"
   ],
   "sideEffects": false,
-  "types": "./dist/lease-cache.js",
+  "types": "./dist/lease-cache.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

@@ -19,7 +19,7 @@
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo"
   ],
-  "types": "./dist/sqs-job-queue.js",
+  "types": "./dist/sqs-job-queue.d.ts",
   "exports": {
     ".": "./dist/sqs-job-queue.js"
   },

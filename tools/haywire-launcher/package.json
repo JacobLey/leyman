@@ -24,7 +24,7 @@
     "script"
   ],
   "sideEffects": false,
-  "types": "./dist/launch.js",
+  "types": "./dist/launch.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",

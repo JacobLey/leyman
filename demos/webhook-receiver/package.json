@@ -19,7 +19,7 @@
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo"
   ],
-  "types": "./dist/webhook-receiver.js",
+  "types": "./dist/webhook-receiver.d.ts",
   "exports": {
     ".": "./dist/webhook-receiver.js"
   },

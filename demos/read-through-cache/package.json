@@ -19,7 +19,7 @@
     "!dist/**/*.map",
     "!dist/tsconfig.tsbuildinfo"
   ],
-  "types": "./dist/read-through-cache.js",
+  "types": "./dist/read-through-cache.d.ts",
   "exports": {
     ".": "./dist/read-through-cache.js"
   },

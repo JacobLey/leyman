@@ -29,7 +29,7 @@
     "hooks"
   ],
   "sideEffects": false,
-  "types": "./dist/lifecycle-planner.js",
+  "types": "./dist/lifecycle-planner.d.ts",
   "files": [
     "dist",
     "!dist/**/*.map",
