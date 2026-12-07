@@ -27,7 +27,9 @@ suite('Hashes', () => {
             test(`Rejects a ${part} that isn't well-formed, rather than hash it as U+FFFD`, async () => {
                 await expect(
                     computeIdentity({ scope: 's', operation: 'o', key: 'k', [part]: 'a\u{D800}' })
-                ).to.be.rejectedWith(IdempotencyKeysOptionError);
+                )
+                    .to.be.rejectedWith(IdempotencyKeysOptionError, 'must be well-formed Unicode')
+                    .and.eventually.have.property('option', part);
             });
         }
     });
@@ -72,9 +74,32 @@ suite('Hashes', () => {
                         body: '',
                         [part]: value,
                     })
-                ).to.be.rejectedWith(IdempotencyKeysOptionError);
+                )
+                    .to.be.rejectedWith(IdempotencyKeysOptionError, 'must be well-formed Unicode')
+                    .and.eventually.have.property('option', part);
             });
         }
+
+        for (const method of ['DELETE', 'GET', 'HEAD', 'OPTIONS', 'POST', 'PUT']) {
+            test(`Upper-cases ${method} in any case, as fetch does`, async () => {
+                const input = { target: '/notes', headers: [], named: [], body: '' };
+                expect(
+                    await computeFingerprint({ ...input, method: method.toLowerCase() })
+                ).to.equal(await computeFingerprint({ ...input, method }));
+            });
+        }
+
+        test('Hashes a named header value of U+00FF, the highest byte', async () => {
+            expect(
+                await computeFingerprint({
+                    method: 'POST',
+                    target: '/notes',
+                    headers: [['x-name', '\u{FF}']],
+                    named: ['x-name'],
+                    body: '',
+                })
+            ).to.match(/^[\da-f]{64}$/v);
+        });
 
         test('Rejects a named header value above U+00FF, which no request can hold', async () => {
             await expect(

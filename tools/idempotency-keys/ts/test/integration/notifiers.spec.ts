@@ -11,6 +11,10 @@ import { closeValkey, connectValkey, valkeyContext } from '#test/helpers/valkey.
 
 const identity = 'a'.repeat(64);
 const otherIdentity = 'b'.repeat(64);
+/**
+ * Published after the others in a test: messages arrive in order, so once it is heard the others were too.
+ */
+const lastIdentity = 'c'.repeat(64);
 
 /**
  * A listener that counts its calls, and resolves `called` on the first.
@@ -68,14 +72,16 @@ suite('ValkeyNotifier', () => {
         withNotifiers.test(
             'Ignores other identities, and other channels on its connection',
             async ({ valkey, channel, otherSubscriber, publishing, listening }) => {
-                const { listener, calls, called } = counter();
+                const { listener, calls } = counter();
+                const last = counter();
                 listening.subscribe(identity, listener);
+                listening.subscribe(lastIdentity, last.listener);
                 await otherSubscriber.subscribe(`${channel}:other`);
                 await valkey.publish(`${channel}:other`, identity);
                 await publishing.publish(otherIdentity);
-                // Messages arrive in order, so once this one is heard the others were too
                 await publishing.publish(identity);
-                await called;
+                await publishing.publish(lastIdentity);
+                await last.called;
                 expect(calls()).to.equal(1);
             }
         );
@@ -124,6 +130,14 @@ suite('ValkeyNotifier', () => {
             async ({ valkey, channel, listening }) => {
                 await listening.close();
                 expect(await valkey.pubsub('NUMSUB', channel)).to.deep.equal([channel, 1]);
+            }
+        );
+
+        withNotifiers.test(
+            'Takes its listener off the connection when closed',
+            async ({ otherSubscriber, listening }) => {
+                await listening.close();
+                expect(otherSubscriber.listenerCount('message')).to.equal(0);
             }
         );
     });
@@ -234,7 +248,9 @@ suite('PostgresNotifier', () => {
     withContext.test('Rejects an empty channel', async ({ pool, otherListener }) => {
         await expect(
             PostgresNotifier.listen({ publisher: pool, listener: otherListener, channel: '' })
-        ).to.be.rejectedWith(IdempotencyKeysOptionError);
+        )
+            .to.be.rejectedWith(IdempotencyKeysOptionError)
+            .and.eventually.have.property('option', 'channel');
     });
 
     suite('Two servers', () => {
@@ -263,14 +279,16 @@ suite('PostgresNotifier', () => {
         withNotifiers.test(
             'Ignores other identities, and other channels on its connection',
             async ({ pool, otherListener, publishing, listening }) => {
-                const { listener, calls, called } = counter();
+                const { listener, calls } = counter();
+                const last = counter();
                 listening.subscribe(identity, listener);
+                listening.subscribe(lastIdentity, last.listener);
                 await otherListener.query('LISTEN other');
                 await pool.query("SELECT pg_notify('other', $1)", [identity]);
                 await publishing.publish(otherIdentity);
-                // Notifications arrive in order, so once this one is heard the others were too
                 await publishing.publish(identity);
-                await called;
+                await publishing.publish(lastIdentity);
+                await last.called;
                 expect(calls()).to.equal(1);
             }
         );
@@ -280,5 +298,16 @@ suite('PostgresNotifier', () => {
             const { rows } = await otherListener.query('SELECT pg_listening_channels() AS channel');
             expect(rows).to.deep.equal([]);
         });
+
+        withNotifiers.test(
+            'Takes its listeners off the connection when closed',
+            async ({ otherListener, listening }) => {
+                await listening.close();
+                expect([
+                    otherListener.listenerCount('notification'),
+                    otherListener.listenerCount('error'),
+                ]).to.deep.equal([0, 0]);
+            }
+        );
     });
 });

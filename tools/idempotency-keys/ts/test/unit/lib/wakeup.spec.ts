@@ -1,3 +1,4 @@
+import { setTimeout } from 'node:timers/promises';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { Wakeup } from '#internal/lib/wakeup.js';
@@ -33,6 +34,19 @@ suite('Wakeup', () => {
         await Promise.resolve();
         expect(hasSlept).to.equal(false);
         await sleeping;
+    });
+
+    test('Ends a sleep after an earlier one was woken before its time', async () => {
+        const wakeup = new Wakeup();
+        const first = wakeup.sleep(5);
+        wakeup.wake();
+        await first;
+        wakeup.reset();
+        const second = wakeup.sleep(forever);
+        // Timers fire in order of expiry, so the first sleep's would have fired by now
+        await setTimeout(20);
+        wakeup.wake();
+        await second;
     });
 
     test('Wakes after the time passes', async () => {

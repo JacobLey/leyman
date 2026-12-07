@@ -27,17 +27,17 @@ suite('requestTarget', () => {
 });
 
 suite('problemResponse', () => {
-    for (const [kind, status] of [
-        ['missing-key', 400],
-        ['invalid-key', 400],
-        ['conflict', 409],
-        ['mismatch', 422],
+    for (const [kind, status, title] of [
+        ['missing-key', 400, 'Bad Request'],
+        ['invalid-key', 400, 'Bad Request'],
+        ['conflict', 409, 'Conflict'],
+        ['mismatch', 422, 'Unprocessable Content'],
     ] as const) {
         test(`Answers ${kind} with a ${status} problem document`, async () => {
             const response = problemResponse(kind);
             expect(response.status).to.equal(status);
             expect(response.headers.get('content-type')).to.equal('application/problem+json');
-            expect(await response.json()).to.include({ type: 'about:blank', status });
+            expect(await response.json()).to.include({ type: 'about:blank', title, status });
         });
     }
 });

@@ -75,11 +75,15 @@ suite('PostgresStore', () => {
     });
 
     test('Rejects an empty table name', () => {
-        expect(() => createTableSql('')).to.throw(IdempotencyKeysOptionError);
+        expect(() => createTableSql(''))
+            .to.throw(IdempotencyKeysOptionError, 'Invalid table "": must not be empty')
+            .with.property('option', 'table');
     });
 
     test('Rejects a table name over 63 bytes, which Postgres would cut short', () => {
-        expect(() => createTableSql('é'.repeat(32))).to.throw(IdempotencyKeysOptionError);
+        expect(() => createTableSql('é'.repeat(32)))
+            .to.throw(IdempotencyKeysOptionError, 'must be at most 63 bytes')
+            .with.property('option', 'table');
     });
 
     test('Accepts a table name of 63 bytes', () => {
@@ -259,6 +263,8 @@ suite('PostgresStore', () => {
                     client: { query: async () => ({ rows: [], rowCount: 0 }) },
                     table: '',
                 })
-        ).to.throw(IdempotencyKeysOptionError);
+        )
+            .to.throw(IdempotencyKeysOptionError)
+            .with.property('option', 'table');
     });
 });

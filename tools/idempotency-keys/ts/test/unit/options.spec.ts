@@ -38,41 +38,41 @@ suite('Options', () => {
         ['waitMs', 0.5],
     ] as const) {
         test(`Rejects ${option} of ${value}`, () => {
-            expect(() => new IdempotencyKeys({ store, [option]: value })).to.throw(
-                IdempotencyKeysOptionError
-            );
+            expect(() => new IdempotencyKeys({ store, [option]: value }))
+                .to.throw(IdempotencyKeysOptionError)
+                .with.property('option', option);
         });
     }
 
     test('Rejects a leaseMs not below ttlMs', () => {
-        expect(() => new IdempotencyKeys({ store, ttlMs: 1000, leaseMs: 1000 })).to.throw(
-            IdempotencyKeysOptionError
-        );
+        expect(() => new IdempotencyKeys({ store, ttlMs: 1000, leaseMs: 1000 }))
+            .to.throw(IdempotencyKeysOptionError, 'Invalid leaseMs 1000: must be less than ttlMs')
+            .with.property('option', 'leaseMs');
     });
 
     test("Rejects a fingerprint header name that isn't well-formed Unicode", () => {
-        expect(
-            () => new IdempotencyKeys({ store, fingerprintHeaders: ['x-a', 'x-\u{D800}'] })
-        ).to.throw(IdempotencyKeysOptionError);
+        expect(() => new IdempotencyKeys({ store, fingerprintHeaders: ['x-a', 'x-\u{D800}'] }))
+            .to.throw(IdempotencyKeysOptionError, 'must be well-formed Unicode')
+            .with.property('option', 'fingerprintHeaders');
     });
 
     test('Accepts a waitMs of 0', () => {
         expect(new IdempotencyKeys({ store, waitMs: 0 })).to.be.instanceOf(IdempotencyKeys);
     });
 
-    test('Rejects an empty scope', async () => {
-        const keys = new IdempotencyKeys({ store });
-        await expect(keys.begin({ scope: '', key: 'k', fingerprint })).to.be.rejectedWith(
-            IdempotencyKeysOptionError
-        );
-    });
-
-    test('Rejects an empty operation', async () => {
-        const keys = new IdempotencyKeys({ store });
-        await expect(
-            keys.begin({ scope: 's', operation: '', key: 'k', fingerprint })
-        ).to.be.rejectedWith(IdempotencyKeysOptionError);
-    });
+    for (const part of ['scope', 'operation', 'key'] as const) {
+        test(`Rejects an empty ${part}`, async () => {
+            const keys = new IdempotencyKeys({ store });
+            await expect(
+                keys.begin({ scope: 's', operation: 'o', key: 'k', [part]: '', fingerprint })
+            )
+                .to.be.rejectedWith(
+                    IdempotencyKeysOptionError,
+                    `Invalid ${part} "": must not be empty`
+                )
+                .and.eventually.have.property('option', part);
+        });
+    }
 
     for (const part of ['scope', 'operation', 'key'] as const) {
         test(`Rejects a ${part} that isn't well-formed Unicode`, async () => {
@@ -85,21 +85,19 @@ suite('Options', () => {
                     [part]: 'a\u{D800}',
                     fingerprint,
                 })
-            ).to.be.rejectedWith(IdempotencyKeysOptionError);
+            )
+                .to.be.rejectedWith(IdempotencyKeysOptionError, 'must be well-formed Unicode')
+                .and.eventually.have.property('option', part);
         });
     }
 
-    test('Rejects an empty key', async () => {
-        const keys = new IdempotencyKeys({ store });
-        await expect(keys.begin({ scope: 's', key: '', fingerprint })).to.be.rejectedWith(
-            IdempotencyKeysOptionError
-        );
-    });
-
-    test('Names the option in the error', () => {
+    test('Says what a duration must be', () => {
         expect(() => new IdempotencyKeys({ store, waitMs: -1 }))
             .to.throw(IdempotencyKeysError)
-            .with.property('option', 'waitMs');
+            .with.property(
+                'message',
+                'Invalid waitMs -1: must be a whole number of milliseconds of at least 0'
+            );
     });
 
     suite('defaultRespondPolicy', () => {

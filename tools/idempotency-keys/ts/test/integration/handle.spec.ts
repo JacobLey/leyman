@@ -2,6 +2,7 @@ import type { HandleOptions, IdempotencyKeysOptions, ProblemKind } from 'idempot
 import pDefer from 'p-defer';
 import { expect } from '@leyman/expect';
 import {
+    computeFingerprint,
     IdempotencyKeys,
     IdempotencyKeysBodyUsedError,
     IdempotencyKeysResponseError,
@@ -233,6 +234,22 @@ suite('handle', () => {
             handler().run
         );
         expect([otherTrace.status, otherTenant.status]).to.deep.equal([201, 422]);
+    });
+
+    withKeys.test('Fingerprints no header by default', async ({ create }) => {
+        const keys = create();
+        await keys.handle(createNote(), options, handler().run);
+        const fingerprint = await computeFingerprint({
+            method: 'POST',
+            target: '/notes',
+            headers: [],
+            named: [],
+            body: '{"title":"Hi"}',
+        });
+        expect(await keys.begin({ ...options, key: 'k1', fingerprint })).to.have.property(
+            'outcome',
+            'replay'
+        );
     });
 
     withKeys.test('Fingerprints a request as the spec does', async ({ create }) => {

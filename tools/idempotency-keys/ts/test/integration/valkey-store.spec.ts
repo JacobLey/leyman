@@ -106,6 +106,7 @@ suite('ValkeyStore', () => {
                 leaseMs: 1,
                 ttlMs: 2,
             });
+            expect(result).to.include({ state: 'completed', fingerprint });
             expect(result)
                 .to.have.nested.property('response.body')
                 .that.deep.equals(Buffer.from(response.body));

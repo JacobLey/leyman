@@ -105,6 +105,26 @@ suite('IdempotencyKeys', () => {
         );
     }
 
+    withStore.test('Stores a status of 599, the highest', async ({ store, fingerprint }) => {
+        const keys = new IdempotencyKeys({ store });
+        const first = attemptOf(await keys.begin({ ...request, fingerprint }));
+        expect(await first.respond({ ...response, status: 599 })).to.equal('stored');
+    });
+
+    withStore.test(
+        'Says why a response a replay could not send is rejected',
+        async ({ store, fingerprint }) => {
+            const keys = new IdempotencyKeys({ store });
+            const first = attemptOf(await keys.begin({ ...request, fingerprint }));
+            await expect(first.respond({ ...response, status: 600 })).to.be.rejectedWith(
+                "A response with status 600 can't be replayed: a status must be an integer from 200 to 599"
+            );
+            await expect(first.respond({ ...response, status: 204 })).to.be.rejectedWith(
+                "A response with status 204 can't be replayed: a 204, 205 or 304 must have an empty body"
+            );
+        }
+    );
+
     withStore.test('Releases nothing once stored', async ({ store, fingerprint }) => {
         const keys = new IdempotencyKeys({ store });
         const first = attemptOf(await keys.begin({ ...request, fingerprint }));
@@ -134,6 +154,39 @@ suite('IdempotencyKeys', () => {
             expect(errors).to.deep.equal([[failure, first.identity]]);
         }
     );
+
+    withStore.test('Announces nothing it did not change', async ({ store, fingerprint }) => {
+        let publishes = 0;
+        const keys = new IdempotencyKeys({
+            store,
+            notifier: {
+                ...lossyNotifier,
+                publish: async () => {
+                    publishes++;
+                },
+            },
+            leaseMs: 100,
+            waitMs: 0,
+        });
+        const crashed = attemptOf(await keys.begin({ ...request, fingerprint }));
+        await setTimeout(200);
+        attemptOf(await keys.begin({ ...request, fingerprint }));
+        expect(await crashed.respond(response)).to.equal('lost');
+        expect(publishes).to.equal(0);
+    });
+
+    withStore.test('Reports no error without a notifier', async ({ store, fingerprint }) => {
+        const errors: unknown[] = [];
+        const keys = new IdempotencyKeys({
+            store,
+            onError: error => {
+                errors.push(error);
+            },
+        });
+        const first = attemptOf(await keys.begin({ ...request, fingerprint }));
+        await first.respond(response);
+        expect(errors).to.deep.equal([]);
+    });
 
     withStore.test('Ignores a failed announcement by default', async ({ store, fingerprint }) => {
         const keys = new IdempotencyKeys({

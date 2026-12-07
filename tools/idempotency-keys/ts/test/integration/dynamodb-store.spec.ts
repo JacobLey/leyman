@@ -155,10 +155,13 @@ suite('DynamoDbStore', () => {
         await expect(claim(store, 'a'.repeat(64), '1'.repeat(32))).to.be.rejectedWith(error);
     });
 
-    test('Passes on a rejection that is no error', async () => {
+    test('Passes on a rejection that is no error, as it is', async () => {
         const store = new DynamoDbStore({ connection: rejecting(null) });
-        await expect(claim(store, 'a'.repeat(64), '1'.repeat(32))).to.be.rejected;
-        await expect(store.release('a'.repeat(64), '1'.repeat(32))).to.be.rejected;
+        const claimed: unknown = await expect(claim(store, 'a'.repeat(64), '1'.repeat(32))).to.be
+            .rejected;
+        const released: unknown = await expect(store.release('a'.repeat(64), '1'.repeat(32))).to.be
+            .rejected;
+        expect([claimed, released]).to.deep.equal([null, null]);
     });
 
     const withStore = withDynamoDb.beforeEach(({ dynamodb, table }) => ({
