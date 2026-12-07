@@ -75,6 +75,10 @@ Maps a key to a bucket.
 
 **Throws** `RangeError` — when `range` or `seed` is not an integer within its bounds.
 
+<!-- twoslash
+import { consistentHash } from 'constant-consistent-hash';
+-->
+
 ```ts
 consistentHash('00000000-0000-4000-8000-000000000000', 100); // 72
 ```
@@ -82,6 +86,13 @@ consistentHash('00000000-0000-4000-8000-000000000000', 100); // 72
 #### Seeds
 
 Hashing the same keys at several layers with the same function correlates the layers. For example, every key in shard 3 of 8 would also land in the same few nodes within that shard. Give each layer its own seed:
+
+<!-- twoslash
+import { consistentHash } from 'constant-consistent-hash';
+declare const key: string;
+declare const shardCount: number;
+declare const nodesPerShard: number;
+-->
 
 ```ts
 const shard = consistentHash(key, shardCount, { seed: 1 });
@@ -102,6 +113,10 @@ Returns the hash `consistentHash` places a key with, as two independent unsigned
 **Returns** `readonly [number, number]`.
 
 **Throws** `RangeError` — when `seed` is not an integer within its bounds.
+
+<!-- twoslash
+import { hashKey } from 'constant-consistent-hash';
+-->
 
 ```ts
 hashKey('00000000-0000-4000-8000-000000000000'); // [865118427, 3574204183]
