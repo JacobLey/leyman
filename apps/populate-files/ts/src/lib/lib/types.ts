@@ -57,6 +57,10 @@ export interface PopulateOptions {
     manifest?: string | null | undefined;
 }
 export interface NormalizedOptions {
+    /**
+     * `cwd`, parsed: where the formatter config is found from.
+     */
+    cwd: string;
     check: boolean;
     dryRun: boolean;
     force: boolean;

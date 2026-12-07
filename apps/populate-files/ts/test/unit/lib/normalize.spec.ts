@@ -32,6 +32,7 @@ suite('normalize', () => {
                 check: false,
                 force: false,
                 manifestPath: null,
+                cwd,
             });
         });
 
@@ -72,6 +73,7 @@ suite('normalize', () => {
                 check: isCI,
                 force: false,
                 manifestPath: null,
+                cwd: process.cwd(),
             });
         });
     });
@@ -118,6 +120,7 @@ suite('normalize', () => {
                 clean: true,
                 force: false,
                 manifestPath: null,
+                cwd,
             });
         });
 
@@ -147,6 +150,7 @@ suite('normalize', () => {
                 clean: false,
                 force: false,
                 manifestPath: null,
+                cwd: process.cwd(),
             });
         });
     });

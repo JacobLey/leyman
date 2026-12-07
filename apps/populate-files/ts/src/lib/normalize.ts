@@ -105,12 +105,14 @@ export const normalizeFileParams = async (
     options: PopulateOptions = {}
 ): Promise<NormalizedFileParams> => {
     const directoriesPromise = resolveDirectories(options);
-    const [normalized, manifestPath] = await Promise.all([
+    const [{ cwd }, normalized, manifestPath] = await Promise.all([
+        directoriesPromise,
         normalizeParams(params, directoriesPromise),
         resolveManifestPath(directoriesPromise, options.manifest),
     ]);
     return {
         ...normalized,
+        cwd,
         check: shouldCheck(options.check),
         dryRun: isDryRun(options.dryRun),
         force: options.force ?? false,
@@ -164,7 +166,7 @@ export const normalizeFilesParams = async (
 ): Promise<NormalizedFilesParams> => {
     const isClean = shouldClean(options);
     const directoriesPromise = resolveDirectories(options);
-    const [{ targetDir }, files, manifestPath] = await Promise.all([
+    const [{ cwd, targetDir }, files, manifestPath] = await Promise.all([
         directoriesPromise,
         Promise.all(params.map(async param => normalizeParams(param, directoriesPromise))),
         resolveManifestPath(directoriesPromise, options.manifest),
@@ -181,6 +183,7 @@ export const normalizeFilesParams = async (
 
     return {
         files,
+        cwd,
         targetDir,
         manifestPath,
         check: shouldCheck(options.check),

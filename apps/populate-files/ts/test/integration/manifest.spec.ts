@@ -93,6 +93,32 @@ suite('Manifest', () => {
         expect(await isFile(ctx.resolve('manifest.json'))).to.equal(false);
     });
 
+    withDir.test('Is formatted with the config found from cwd', async ctx => {
+        await writeFile(
+            ctx.resolve('biome.json'),
+            JSON.stringify({
+                formatter: { indentStyle: 'space', indentWidth: 4 },
+                json: { formatter: { lineWidth: 1 } },
+            })
+        );
+
+        await populateFiles([files[1]], ctx.options);
+
+        expect(await readFile(ctx.resolve('manifest.json'), 'utf8')).to.equal(
+            [
+                '{',
+                '    "version": 1,',
+                '    "files": {',
+                '        "out/b.ts": {',
+                '            "signature": "inline"',
+                '        }',
+                '    }',
+                '}',
+                '',
+            ].join('\n')
+        );
+    });
+
     withDir.test('Rejects an invalid manifest', async ctx => {
         await writeFile(ctx.resolve('manifest.json'), '{}');
 

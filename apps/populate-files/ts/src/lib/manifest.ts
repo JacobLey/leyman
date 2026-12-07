@@ -118,15 +118,17 @@ export const assertOwnedByManifest = ({
  *
  * @param manifestPath - absolute path of the manifest
  * @param entries - entries by absolute path
+ * @param cwd - directory the project's formatter config is found from
  * @returns formatted manifest content
  */
 export const renderManifest = async (
     manifestPath: string,
-    entries: ManifestEntries
+    entries: ManifestEntries,
+    cwd: string
 ): Promise<string> => {
     const dir = Path.dirname(manifestPath);
     const files = Object.fromEntries(
         entries.entries().map(([filePath, entry]) => [slashed(Path.relative(dir, filePath)), entry])
     );
-    return formatText(serializeManifest(files), { ext: '.json' });
+    return formatText(serializeManifest(files), { ext: '.json', cwd });
 };

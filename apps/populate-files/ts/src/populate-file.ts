@@ -64,15 +64,17 @@ export type PopulateFiles = (
  *
  * @param manifestPath - absolute path
  * @param entries - entries by absolute path
+ * @param cwd - directory the project's formatter config is found from
  * @returns whether the manifest would be updated, and its content
  */
 const planManifest = async (
     manifestPath: string,
-    entries: ManifestEntries
+    entries: ManifestEntries,
+    cwd: string
 ): Promise<PopulationPlan> =>
     planFile({
         filePath: manifestPath,
-        content: stringToUint8Array(await renderManifest(manifestPath, entries)),
+        content: stringToUint8Array(await renderManifest(manifestPath, entries, cwd)),
         signed: false,
         force: true,
     });
@@ -91,7 +93,7 @@ export const populateFile: PopulateFile = async (params, options) => {
         // Only this file's entry changes, so other files written to the same manifest are kept
         const entries = new Map(previous);
         entries.set(normalized.filePath, entryFor(normalized));
-        plans.push(await planManifest(manifestPath, entries));
+        plans.push(await planManifest(manifestPath, entries, normalized.cwd));
     }
 
     // The file is reported before its manifest, as a check of either fails the call
@@ -182,7 +184,7 @@ const findStalePaths = async ({
 };
 
 export const populateFiles: PopulateFiles = async (params, options) => {
-    const { files, check, dryRun, force, clean, targetDir, manifestPath } =
+    const { files, cwd, check, dryRun, force, clean, targetDir, manifestPath } =
         await normalizeFilesParams(params, options);
     const previous = manifestPath === null ? null : await loadManifest(manifestPath);
 
@@ -203,7 +205,8 @@ export const populateFiles: PopulateFiles = async (params, options) => {
             : [
                   await planManifest(
                       manifestPath,
-                      new Map(files.map(file => [file.filePath, entryFor(file)]))
+                      new Map(files.map(file => [file.filePath, entryFor(file)])),
+                      cwd
                   ),
               ];
 
