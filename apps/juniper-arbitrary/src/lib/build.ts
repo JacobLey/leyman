@@ -567,7 +567,11 @@ export class Builder {
         const toEntries = (dictionary: Record<string, unknown>): readonly Entry[] =>
             Object.entries(dictionary);
 
-        const declaredEntries: { arbitrary: fc.Arbitrary<Entry>; isRequired: boolean }[] = [];
+        const declaredEntries: {
+            arbitrary: fc.Arbitrary<Entry>;
+            isRequired: boolean;
+            leadsBack: boolean;
+        }[] = [];
         const known = new Set<string>();
         let isRecursive = false;
         let isOptionalRecursive = false;
@@ -597,6 +601,7 @@ export class Builder {
             isOptionalRecursive ||= built.recursive && !isRequired;
             declaredEntries.push({
                 arbitrary: built.arbitrary.map(value => [key, value] as const),
+                leadsBack: built.recursive,
                 isRequired,
             });
         }
@@ -687,15 +692,21 @@ export class Builder {
                   )
                 : fc
                       .tuple(
-                          ...declaredEntries.map(({ arbitrary, isRequired }) =>
-                              isRequired
-                                  ? arbitrary
-                                  : fc.option(arbitrary, {
-                                        maxDepth,
-                                        depthIdentifier: this.#depthIdentifier,
-                                        nil: absent,
-                                    })
-                          )
+                          ...declaredEntries.map(({ arbitrary, isRequired, leadsBack }) => {
+                              if (isRequired) {
+                                  return arbitrary;
+                              }
+                              // Only a property that leads back into the schema counts depth, and
+                              // stops at the limit. Others would grow rarer with depth, and never
+                              // appear past the limit
+                              return fc.option(arbitrary, {
+                                  nil: absent,
+                                  ...(leadsBack && {
+                                      maxDepth,
+                                      depthIdentifier: this.#depthIdentifier,
+                                  }),
+                              });
+                          })
                       )
                       .map(entries => entries.filter((entry): entry is Entry => entry !== absent));
 

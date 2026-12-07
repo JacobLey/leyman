@@ -924,6 +924,23 @@ suite('makeArbitrary', () => {
             ).to.equal(true);
         });
 
+        test('optional properties nested deeper than recursion stops', () => {
+            // Seven levels of `{ p?: ... }` around a number
+            let nested: Record<string, unknown> = { type: 'number' };
+            for (let level = 0; level < 7; level++) {
+                nested = { type: 'object', properties: { p: nested }, additionalProperties: false };
+            }
+            const depthOf = (value: unknown): number =>
+                typeof value === 'object' && value !== null && 'p' in value
+                    ? 1 + depthOf(value.p)
+                    : 0;
+            const values = fc.sample(makeArbitrary(customSchema(nested)), {
+                numRuns: 500,
+                seed: 42,
+            });
+            expect(Math.max(...values.map(value => depthOf(value)))).to.equal(7);
+        });
+
         test('recursion goes more than one level', () => {
             const values = sample(tree);
             expect(
