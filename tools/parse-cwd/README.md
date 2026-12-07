@@ -27,6 +27,10 @@ npm i parse-cwd
 
 ## Example
 
+<!-- twoslash
+/// <reference types="node" />
+-->
+
 ```ts
 import { parseCwd } from 'parse-cwd';
 
