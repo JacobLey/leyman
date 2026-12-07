@@ -163,6 +163,11 @@ const totalSize = (sizes: ReadonlyMap<string, number>): number =>
  * of probability distributions", 2018). Sorting nodes by p / q splits each inner max into a sum of p for
  * nodes at or above i, and a sum of q for nodes below, so J takes one pass over prefix sums.
  *
+ * Sums what each node gives up, p minus what it keeps, rather than taking 1 minus everything kept: shares rounded to
+ * floating point don't sum to exactly 1, so that would leave a few ulps when no key moves. A node keeps
+ * 1 / (pAtOrAbove / p + qBelow / q) = p / (pAtOrAbove + qBelow * p / q), which in the first group is p / 1, exactly p.
+ * When proportions don't change, every node is in the first group, so exactly 0 moves.
+ *
  * @param before - sizes by name
  * @param after - sizes by name
  * @returns fraction between 0 and 1
@@ -180,7 +185,7 @@ const expectedMoved = (
     // Ascending p / q, compared by cross multiplication so nodes missing from one side sort to the ends
     const sorted = shares.toSorted((a, b) => a.p * b.q - b.p * a.q);
 
-    let kept = 0;
+    let moved = 0;
     let qBelow = 0;
     let pAtOrAbove = 1;
     for (let start = 0; start < sorted.length; ) {
@@ -194,9 +199,8 @@ const expectedMoved = (
         }
         const group = sorted.slice(start, end);
         for (const { p, q } of group) {
-            if (p > 0 && q > 0) {
-                kept += 1 / (pAtOrAbove / p + qBelow / q);
-            }
+            // A node in only one of the two keeps nothing
+            moved += p > 0 && q > 0 ? p - p / (pAtOrAbove + (qBelow * p) / q) : p;
         }
         for (const { p, q } of group) {
             qBelow += q;
@@ -205,7 +209,7 @@ const expectedMoved = (
         start = end;
     }
     // Floating point sums can drift just past the bounds
-    return Math.min(1, Math.max(0, 1 - kept));
+    return Math.min(1, Math.max(0, moved));
 };
 
 /**

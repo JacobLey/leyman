@@ -244,6 +244,25 @@ suite('createRendezvousHash', () => {
             expect(hash.moved(hash)).to.equal(0);
         });
 
+        test('Exactly nothing moves while proportions stay the same', () => {
+            // Shares such as 1/7 don't sum to exactly 1 in floating point
+            for (const sizes of [
+                [1, 1, 1, 1, 1, 1, 1],
+                [1, 1, 1, 1, 1, 1, 1, 1, 1, 1],
+                [1, 2, 2, 3, 3, 3, 7, 7],
+            ]) {
+                const hash = createRendezvousHash(
+                    sizes.map((size, i) => ({ name: `node-${i}`, size }))
+                );
+                const scaled = hash.update(
+                    hash.nodes.map(node => ({ ...node, size: node.size * 3 }))
+                );
+                expect([hash.moved(hash), hash.moved(scaled), scaled.moved(hash)]).to.deep.equal([
+                    0, 0, 0,
+                ]);
+            }
+        });
+
         test('Between seeds', () => {
             const hash = createRendezvousHash(nodes);
             // Independent assignments agree with probability sum(share^2) = 16/64
