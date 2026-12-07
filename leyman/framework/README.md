@@ -38,7 +38,7 @@ Or install it, to fail CI below a tier:
 pnpm add -D @leyman/framework
 ```
 
-ESM only, Node.js 22 or newer.
+ESM only, Node.js 22.12 or newer.
 
 ## Example
 
