@@ -1,4 +1,4 @@
-import { expect } from '@leyman/expect';
+import { assert, expect } from '@leyman/expect';
 import { genever, GeneverInvalidSchemaError, GeneverStrictModeError } from 'genever';
 import { suite, test } from 'mocha-chain';
 import { expectGenerated } from '#test/lib/expect-generated.js';
@@ -82,7 +82,31 @@ suite('draft-04', () => {
         );
     });
 
+    test('$schema without the empty fragment', () => {
+        expectGenerated(
+            { $schema: draft04.slice(0, -1), id: 'https://example.test/a', type: 'string' },
+            { Schema: 'string' }
+        );
+    });
+
     suite('outside draft-04', () => {
+        for (const [name, $schema] of [
+            ['a $schema that only ends like draft-04', `https://example.test/${draft04}`],
+            ['a $schema that only starts like draft-04', `${draft04}2020-12`],
+        ] as const) {
+            test(name, () => {
+                // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+                const error = assert.throws(() =>
+                    genever({ $schema, id: 'https://example.test/a', type: 'string' })
+                ) as unknown;
+                expect(error).to.be.instanceOf(GeneverStrictModeError);
+                expect(error).to.include({
+                    message: 'Unknown keyword "id" (at #/id)',
+                    pointer: '#/id',
+                });
+            });
+        }
+
         test('id is an unknown keyword', () => {
             expect(() => genever({ type: 'string', id: 'https://example.test/a' }))
                 .to.throw(GeneverStrictModeError, /Unknown keyword "id"/v)

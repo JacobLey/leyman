@@ -30,18 +30,24 @@ const propertiesOf = (type: ts.TypeNode): ts.PropertySignature[] => {
  *
  * @param source - generated TypeScript source
  * @param typeName - name of the generated type to read
- * @param property - name of a property of the type, to read its JSDoc instead
+ * @param property - name of a property of the type, to read its JSDoc instead, or the names of nested
+ * properties leading to it (e.g. `['/users', 'get']`)
  * @returns description and tags, or `undefined` if the type or property is not found, or not documented
  */
-export const jsDoc = (source: string, typeName: string, property?: string): JsDoc | undefined => {
+export const jsDoc = (
+    source: string,
+    typeName: string,
+    property: string | readonly string[] = []
+): JsDoc | undefined => {
     const file = ts.createSourceFile('generated.ts', source, ts.ScriptTarget.ESNext, true);
-    const alias = file.statements
+    let node: ts.PropertySignature | ts.TypeAliasDeclaration | undefined = file.statements
         .filter(statement => ts.isTypeAliasDeclaration(statement))
         .find(statement => statement.name.text === typeName);
-    const node =
-        property === undefined || !alias
-            ? alias
-            : propertiesOf(alias.type).find(member => nameOf(member.name) === property);
+    const path = typeof property === 'string' ? [property] : property;
+    for (const name of path) {
+        const type: ts.TypeNode | undefined = node?.type;
+        node = type && propertiesOf(type).find(member => nameOf(member.name) === name);
+    }
     const [comment] = node ? ts.getJSDocCommentsAndTags(node) : [];
     if (!comment || !ts.isJSDoc(comment)) {
         return undefined;

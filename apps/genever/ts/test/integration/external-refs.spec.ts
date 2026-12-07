@@ -70,6 +70,27 @@ suite('external references', () => {
         });
     });
 
+    withTmpDir.test('an input that is false, without references', async ctx => {
+        await writeFile(ctx.resolve('input.json'), 'false');
+
+        expectTypes(await generateTo(ctx.resolve('input.json'), ctx.resolve('input.ts')), {
+            Schema: 'never',
+        });
+    });
+
+    withTmpDir.test('a loaded schema is named after its title', async ctx => {
+        await ctx.writeJson('input.json', {
+            type: 'object',
+            properties: { a: { $ref: './a.json' } },
+        });
+        await ctx.writeJson('a.json', { title: 'Pet', type: 'string' });
+
+        expectTypes(await generateTo(ctx.resolve('input.json'), ctx.resolve('input.ts')), {
+            Schema: '{ a?: Pet }',
+            Pet: 'string',
+        });
+    });
+
     withTmpDir.test('a file that refers back to the input', async ctx => {
         const source = await generateTo(data('cycle.json'), ctx.resolve('cycle.ts'));
 
@@ -286,6 +307,34 @@ suite('external references', () => {
                 B: 'number',
             });
         });
+
+        withTmpDir.test(
+            'a file without a $schema in a 2020-12 input is not draft-04',
+            async ctx => {
+                await ctx.writeJson('input.json', {
+                    type: 'object',
+                    properties: { plain: { $ref: './plain.json' } },
+                });
+                await ctx.writeJson('plain.json', {
+                    type: 'object',
+                    properties: { b: { $ref: 'https://example.test/b' } },
+                    definitions: { B: { id: 'https://example.test/b', type: 'number' } },
+                });
+
+                const thrown: unknown = await expect(
+                    geneverFile(ctx.resolve('input.json'), {
+                        output: ctx.resolve('input.ts'),
+                        fetch: false,
+                    })
+                ).to.be.rejectedWith(GeneverLoadError);
+                const plain = pathToFileURL(ctx.resolve('plain.json')).href;
+                expect(thrown).to.include({
+                    message: `Could not load "https://example.test/b", referenced from "${plain}": loading URLs is disabled (at #/properties/b/$ref)`,
+                    pointer: '#/properties/b/$ref',
+                    referencedFrom: plain,
+                });
+            }
+        );
     });
 
     suite('allowed hosts', () => {
@@ -439,6 +488,120 @@ suite('external references', () => {
             }
         });
 
+        withTmpDir.test('asks for a JSON Schema, JSON, or else YAML', async ctx => {
+            const fake = fakeFetch({ schemas: schemaAt('https://example.test/a.json') });
+            try {
+                await generateFor(ctx, 'https://example.test/a.json', ['example.test']);
+                expect(fake.headers.map(headers => headers.get('accept'))).to.deep.equal([
+                    'application/schema+json, application/json, application/yaml;q=0.9',
+                ]);
+            } finally {
+                fake.restore();
+            }
+        });
+
+        withTmpDir.test('follows as many redirects as fetch does', async ctx => {
+            // `r0.json` redirects to `r1.json`, and so on, 20 times
+            const redirects = Object.fromEntries(
+                Array.from({ length: 20 }, (_, i) => [
+                    `https://example.test/r${i}.json`,
+                    `https://example.test/r${i + 1}.json`,
+                ])
+            );
+            const fake = fakeFetch({
+                redirects,
+                schemas: schemaAt('https://example.test/r20.json'),
+            });
+            try {
+                expectTypes(
+                    await generateFor(ctx, 'https://example.test/r0.json', ['example.test']),
+                    { Schema: '{ a?: string }' }
+                );
+            } finally {
+                fake.restore();
+            }
+        });
+
+        withTmpDir.test('follows a redirect from https to http', async ctx => {
+            const fake = fakeFetch({
+                redirects: { 'https://example.test/a.json': 'http://example.test/a.json' },
+                schemas: schemaAt('http://example.test/a.json'),
+            });
+            try {
+                expectTypes(
+                    await generateFor(ctx, 'https://example.test/a.json', ['example.test']),
+                    { Schema: '{ a?: A }', A: 'string' }
+                );
+            } finally {
+                fake.restore();
+            }
+        });
+
+        withTmpDir.test('a redirect without a location is an HTTP error', async ctx => {
+            const url = 'https://example.test/a.json';
+            const fake = fakeFetch({
+                responses: {
+                    [url]: () => new Response('', { status: 302 }),
+                },
+                schemas: {},
+            });
+            try {
+                const thrown: unknown = await expect(
+                    generateFor(ctx, url, ['example.test'])
+                ).to.be.rejectedWith(GeneverLoadError);
+                expect(thrown).to.include({
+                    message: `Could not load "${url}": HTTP 302 (at #/properties/a/$ref)`,
+                    pointer: '#/properties/a/$ref',
+                });
+            } finally {
+                fake.restore();
+            }
+        });
+
+        withTmpDir.test('a location without a redirect status is not followed', async ctx => {
+            const url = 'https://example.test/a.json';
+            const fake = fakeFetch({
+                responses: {
+                    [url]: () =>
+                        new Response('{ "type": "string" }', {
+                            headers: { location: 'https://example.test/b.json' },
+                        }),
+                },
+                schemas: { 'https://example.test/b.json': '{ "type": "number" }' },
+            });
+            try {
+                expectTypes(await generateFor(ctx, url, ['example.test']), {
+                    Schema: '{ a?: A }',
+                    A: 'string',
+                });
+                expect(fake.requested).to.deep.equal([url]);
+            } finally {
+                fake.restore();
+            }
+        });
+
+        withTmpDir.test('loads each URL once, whatever its fragment', async ctx => {
+            const fake = fakeFetch({ schemas: {} });
+            try {
+                await ctx.writeJson('input.json', {
+                    type: 'object',
+                    properties: {
+                        a: { $ref: 'https://example.test/missing.json' },
+                        b: { $ref: 'https://example.test/missing.json#/$defs/B' },
+                    },
+                });
+                await expect(
+                    geneverFile(ctx.resolve('input.json'), {
+                        output: ctx.resolve('input.ts'),
+                        fetch: ['example.test'],
+                    })
+                ).to.be.rejectedWith(GeneverLoadError);
+                expect(fake.requested).to.deep.equal(['https://example.test/missing.json']);
+            } finally {
+                fake.restore();
+            }
+        });
+
         withTmpDir.test('does not follow redirects to other hosts', async ctx => {
             const fake = fakeFetch({
                 redirects: { 'https://example.test/a.json': 'https://elsewhere.test/a.json' },
@@ -509,6 +672,8 @@ suite('external references', () => {
         // Each `$ref`, and the name of the error that caused the failure, if there was one
         const unloadable = {
             'a file that is not JSON': ['./broken.json', 'SyntaxError'],
+            // Only a name that ends in `.yaml` or `.yml` is YAML
+            'a JSON file with .yaml inside its name': ['./broken.yaml.json', 'SyntaxError'],
             'a file that is not a schema': ['./array.json', null],
             'an unsupported scheme': ['ftp://example.test/schema.json', null],
         } as const;
@@ -516,6 +681,7 @@ suite('external references', () => {
             withTmpDir.test(name, async ctx => {
                 await writeFile(ctx.resolve('input.json'), JSON.stringify({ $ref: ref }));
                 await writeFile(ctx.resolve('broken.json'), '{ not json');
+                await writeFile(ctx.resolve('broken.yaml.json'), '{ not json');
                 await writeFile(ctx.resolve('array.json'), '[]');
 
                 const thrown: unknown = await expect(
@@ -568,6 +734,19 @@ suite('external references', () => {
             } finally {
                 await server.close();
             }
+        });
+
+        withTmpDir.test('a file the input references', async ctx => {
+            await ctx.writeJson('input.json', { $ref: './missing.json' });
+
+            const thrown: unknown = await expect(
+                geneverFile(ctx.resolve('input.json'), { output: ctx.resolve('input.ts') })
+            ).to.be.rejectedWith(GeneverLoadError);
+            // Says why, and names no file it was referenced from, as the pointer is into the input
+            const missing = pathToFileURL(ctx.resolve('missing.json')).href;
+            expect((thrown as Error).message).to.equal(
+                `Could not load "${missing}": Error: ENOENT: no such file or directory, open '${ctx.resolve('missing.json')}' (at #/$ref)`
+            );
         });
 
         withTmpDir.test('a file that a loaded file references', async ctx => {

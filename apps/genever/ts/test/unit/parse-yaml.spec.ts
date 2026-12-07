@@ -1,8 +1,37 @@
+import type { GeneverError } from 'genever';
 import { YAMLError } from 'yaml';
-import { expect } from '@leyman/expect';
-import { GeneverInvalidSchemaError, parseYaml, parseYamlDocument, yamlToJson } from 'genever';
+import { assert, expect } from '@leyman/expect';
+import {
+    GeneverInvalidSchemaError,
+    GeneverUnsupportedError,
+    parseYaml,
+    parseYamlDocument,
+    yamlToJson,
+} from 'genever';
 import { suite, test } from 'mocha-chain';
 import { expectGenerated } from '#test/lib/expect-generated.js';
+
+/**
+ * Expect parsing YAML to throw an error of a class, at a pointer.
+ *
+ * @param text - YAML source
+ * @param errorClass - the error it throws
+ * @param message - what the error says, before its pointer
+ * @param pointer - JSON Pointer to the problem
+ */
+const expectError = (
+    text: string,
+    errorClass: typeof GeneverInvalidSchemaError,
+    message: string,
+    pointer: string
+): void => {
+    // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+    const error = assert.throws(() => parseYaml(text)) as unknown as GeneverError;
+    expect(error).to.be.instanceOf(errorClass);
+    expect(error).to.include({ message: `${message} (at ${pointer})`, pointer });
+};
+
+const notRecursive = 'YAML alias contains itself, but only a schema can be recursive';
 
 suite('parseYaml', () => {
     test('parses YAML', () => {
@@ -32,6 +61,109 @@ suite('parseYaml', () => {
         expect(parseYaml("$defs:\n  'a#%~': &n { items: *n }\n")).to.deep.equal({
             $defs: { 'a#%~': { items: { $ref: '#/$defs/a%23%25~0' } } },
         });
+    });
+
+    test('keeps nulls, of keywords and of keywords of schemas', () => {
+        expect(parseYaml('const: null\nproperties: null\nallOf: null\n')).to.deep.equal({
+            const: null,
+            properties: null,
+            allOf: null,
+        });
+    });
+
+    test('a draft 7 anchor is not a resource', () => {
+        expect(
+            parseYaml("$defs:\n  node: &n\n    $id: '#node'\n    properties:\n      next: *n\n")
+        ).to.deep.equal({
+            $defs: {
+                node: { $id: '#node', properties: { next: { $ref: '#/$defs/node' } } },
+            },
+        });
+    });
+
+    test('a collection of schemas aliased again, not inside itself', () => {
+        expect(
+            parseYaml(
+                '$defs:\n  a:\n    properties: &p\n      x: { type: string }\n  b:\n    properties: *p\n'
+            )
+        ).to.deep.equal({
+            $defs: {
+                a: { properties: { x: { type: 'string' } } },
+                b: { properties: { x: { type: 'string' } } },
+            },
+        });
+    });
+
+    suite('a recursive alias that is not a schema', () => {
+        test('an item of a keyword that is not a schema', () => {
+            expectError(
+                '&s\ntype: object\nexamples:\n  - *s\n',
+                GeneverInvalidSchemaError,
+                notRecursive,
+                '#/examples/0'
+            );
+        });
+
+        test("under a schema keyword of a document's extension", () => {
+            expectError(
+                "openapi: 3.1.0\ninfo: { title: a, version: '1' }\nx-ext: &x\n  items: *x\n",
+                GeneverInvalidSchemaError,
+                notRecursive,
+                '#/x-ext/items'
+            );
+        });
+
+        test('a document, under a schema keyword of its own', () => {
+            expectError(
+                "&d\nopenapi: 3.1.0\ninfo: { title: a, version: '1' }\nnot: *d\n",
+                GeneverInvalidSchemaError,
+                notRecursive,
+                '#/not'
+            );
+        });
+    });
+
+    test('a recursive alias with an $id in between is reported where the alias is', () => {
+        expectError(
+            '$defs:\n  a: &a\n    $id: https://example.test/a\n    items:\n      $defs:\n        b:\n          $id: https://example.test/b\n          items: *a\n',
+            GeneverUnsupportedError,
+            'YAML alias contains itself, with an $id in between',
+            '#/$defs/a/items/$defs/b/items'
+        );
+    });
+
+    test('errors at a node have its code and line positions', () => {
+        for (const [text, code, linePos] of [
+            [
+                'type: object\nproperties:\n  a: *b\n',
+                'BAD_ALIAS',
+                [
+                    { line: 3, col: 6 },
+                    { line: 3, col: 8 },
+                ],
+            ],
+            [
+                'properties: &p\n  a: { type: string }\n  <<: *p\n',
+                'BAD_ALIAS',
+                [
+                    { line: 3, col: 7 },
+                    { line: 3, col: 9 },
+                ],
+            ],
+            [
+                'a: { <<: 1 }\n',
+                'BAD_COLLECTION_TYPE',
+                [
+                    { line: 1, col: 10 },
+                    { line: 1, col: 11 },
+                ],
+            ],
+        ] as const) {
+            // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+            const error = assert.throws(() => parseYaml(text)) as unknown;
+            expect(error, text).to.be.instanceOf(YAMLError);
+            expect(error, text).to.deep.include({ code, linePos });
+        }
     });
 
     test("rejects what JSON can't hold", () => {

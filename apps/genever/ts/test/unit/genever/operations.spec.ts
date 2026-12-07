@@ -1,12 +1,13 @@
-import type { GeneverOptions } from 'genever';
-import { expect } from '@leyman/expect';
-import { genever, GeneverInvalidSchemaError } from 'genever';
+import type { GeneverError, GeneverOptions } from 'genever';
+import { assert, expect } from '@leyman/expect';
+import { genever, GeneverInvalidSchemaError, GeneverStrictModeError } from 'genever';
 import { suite, test } from 'mocha-chain';
 import {
     assertionImports,
     equivalentAssertion,
     normalizeModule,
 } from '#test/lib/expect-generated.js';
+import { jsDoc } from '#test/lib/js-doc.js';
 import { typeCheck } from '#test/lib/type-check.js';
 
 const document = (
@@ -50,6 +51,26 @@ const expectOperations = (
         }),
         `Generated:\n${source}`
     ).to.deep.equal([]);
+};
+
+/**
+ * Expect genever to reject a document with an error of a class, at a pointer.
+ *
+ * @param input - OpenAPI document
+ * @param errorClass - the error it throws
+ * @param message - what the error says, before its pointer
+ * @param pointer - JSON Pointer to the problem
+ */
+const expectError = (
+    input: unknown,
+    errorClass: typeof GeneverInvalidSchemaError,
+    message: string,
+    pointer: string
+): void => {
+    // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+    const error = assert.throws(() => genever(input)) as unknown as GeneverError;
+    expect(error).to.be.instanceOf(errorClass);
+    expect(error).to.include({ message: `${message} (at ${pointer})`, pointer });
 };
 
 const userRef = { $ref: '#/components/schemas/User' };
@@ -237,13 +258,22 @@ suite('OpenAPI operations', () => {
         );
     });
 
-    test('documentation', () => {
+    suite('documentation', () => {
         const source = genever(
             document({
                 '/a': {
                     get: {
                         operationId: 'a',
                         summary: 'Get A',
+                        responses: { 200: { description: 'The A' }, 204: {} },
+                    },
+                    put: { description: 'Put it', responses: {} },
+                    post: { operationId: 'b', deprecated: true, responses: {} },
+                    patch: { operationId: 'c', responses: {} },
+                    delete: { responses: {} },
+                    head: {
+                        operationId: 'd',
+                        summary: 'Head',
                         description: 'All of it',
                         deprecated: true,
                         responses: {},
@@ -252,7 +282,122 @@ suite('OpenAPI operations', () => {
             })
         );
 
-        expect(source).to.contain('Get A').and.to.contain('@deprecated');
+        test('summary', () => {
+            const doc = { description: 'Get A', tags: [] };
+            expect(jsDoc(source, 'Operations', 'a')).to.deep.equal(doc);
+            expect(jsDoc(source, 'Paths', ['/a', 'get'])).to.deep.equal(doc);
+        });
+
+        test('description, of an operation without operationId', () => {
+            expect(jsDoc(source, 'Paths', ['/a', 'put'])).to.deep.equal({
+                description: 'Put it',
+                tags: [],
+            });
+        });
+
+        test('deprecated', () => {
+            expect(jsDoc(source, 'Operations', 'b')).to.deep.equal({
+                description: undefined,
+                tags: [{ name: 'deprecated', text: undefined }],
+            });
+        });
+
+        test('summary, description and deprecated', () => {
+            expect(jsDoc(source, 'Operations', 'd')).to.deep.equal({
+                description: 'Head\n\nAll of it',
+                tags: [{ name: 'deprecated', text: undefined }],
+            });
+        });
+
+        test('of a response', () => {
+            expect(jsDoc(source, 'Operations', ['a', 'responses', '200'])).to.deep.equal({
+                description: 'The A',
+                tags: [],
+            });
+        });
+
+        test('none, without any', () => {
+            expect(jsDoc(source, 'Operations', 'c')).to.equal(undefined);
+            expect(jsDoc(source, 'Paths', ['/a', 'delete'])).to.equal(undefined);
+            expect(jsDoc(source, 'Operations', ['a', 'responses', '204'])).to.equal(undefined);
+        });
+    });
+
+    suite('schemas with their own $id', () => {
+        /**
+         * A schema with its own `$id`, whose `$ref` resolves against it.
+         *
+         * @param value - the only value of the schema
+         * @returns schema
+         */
+        const resource = (value: string): Record<string, unknown> => ({
+            $id: `https://example.test/${value}`,
+            $ref: '#/$defs/Value',
+            $defs: { Value: { const: value } },
+        });
+        const json = (value: string): Record<string, unknown> => ({
+            content: { 'application/json': { schema: resource(value) } },
+        });
+
+        test('in an operation', () => {
+            expectOperations(
+                document({
+                    '/a': {
+                        parameters: [{ name: 'p', in: 'query', schema: resource('pathParam') }],
+                        post: {
+                            operationId: 'op',
+                            parameters: [{ name: 'q', in: 'query', schema: resource('opParam') }],
+                            requestBody: json('body'),
+                            responses: {
+                                200: {
+                                    headers: { h: { schema: resource('header') } },
+                                    ...json('response'),
+                                },
+                            },
+                        },
+                    },
+                }),
+                {
+                    'G.Operations["op"]["parameters"]["query"]':
+                        '{ p?: "pathParam"; q?: "opParam" } | undefined',
+                    'G.Operations["op"]["requestBody"]':
+                        '{ content: { "application/json": "body" } } | undefined',
+                    'G.Operations["op"]["responses"][200]':
+                        '{ headers: { h?: "header"; [key: string]: unknown }; content: { "application/json": "response" } }',
+                }
+            );
+        });
+
+        test('in components', () => {
+            expectOperations(
+                document(
+                    {
+                        '/a': {
+                            get: {
+                                operationId: 'op',
+                                parameters: [{ $ref: '#/components/parameters/P' }],
+                                responses: { 200: { $ref: '#/components/responses/R' } },
+                            },
+                        },
+                    },
+                    {
+                        parameters: { P: { name: 'p', in: 'query', schema: resource('param') } },
+                        headers: { H: { schema: resource('header') } },
+                        responses: {
+                            R: {
+                                headers: { h: { $ref: '#/components/headers/H' } },
+                                ...json('response'),
+                            },
+                        },
+                    }
+                ),
+                {
+                    'G.Operations["op"]["parameters"]["query"]': '{ p?: "param" } | undefined',
+                    'G.Operations["op"]["responses"][200]':
+                        '{ headers: { h?: "header"; [key: string]: unknown }; content: { "application/json": "response" } }',
+                }
+            );
+        });
     });
 
     suite('generic types keyed by operationId', () => {
@@ -361,8 +506,106 @@ suite('OpenAPI operations', () => {
                 );
             });
 
+            test('a parameter without a schema, or with a boolean one, has no default', () => {
+                expectOperations(
+                    document({
+                        '/a': {
+                            get: {
+                                operationId: 'op',
+                                parameters: [
+                                    {
+                                        name: 'q',
+                                        in: 'query',
+                                        content: {
+                                            'application/json': { schema: { type: 'number' } },
+                                        },
+                                    },
+                                    { name: 'b', in: 'query', schema: true },
+                                ],
+                                responses: {},
+                            },
+                        },
+                    }),
+                    {
+                        'G.OperationRequest<"op">':
+                            '{ readonly query?: { q?: number; b?: unknown } }',
+                    },
+                    { parameterDefaults: true }
+                );
+            });
+
             test('is off by default', () => {
                 expect(genever(defaults)).not.to.contain('OperationRequest');
+            });
+        });
+
+        test('are documented, and only those a caller uses are exported', () => {
+            const source = genever(helpers, { parameterDefaults: true });
+            const helper = (name: string): unknown => ({
+                doc: jsDoc(source, name),
+                exported:
+                    typeCheck({
+                        'generated.ts': source,
+                        'use.ts': `export type { ${name} } from './generated.js';`,
+                    }).length === 0,
+            });
+
+            expect({
+                OperationField: helper('OperationField'),
+                OperationJson: helper('OperationJson'),
+                OperationInput: helper('OperationInput'),
+                OperationResult: helper('OperationResult'),
+                OperationRequest: helper('OperationRequest'),
+                OperationRequestParameters: helper('OperationRequestParameters'),
+            }).to.deep.equal({
+                OperationField: {
+                    doc: {
+                        description:
+                            '`{ [Key]: Value }`, optional when `Value` may be `undefined`, and left out when there is no `Value`.',
+                        tags: [],
+                    },
+                    exported: false,
+                },
+                OperationJson: {
+                    doc: {
+                        description:
+                            'The JSON content of a request body or response: `undefined` when it has none, or may be left out.',
+                        tags: [],
+                    },
+                    exported: false,
+                },
+                OperationInput: {
+                    doc: {
+                        description:
+                            'What a call to an operation sends: its parameters by location, and its JSON `body`, each only if it has them.',
+                        tags: [],
+                    },
+                    exported: true,
+                },
+                OperationResult: {
+                    doc: {
+                        description:
+                            'Every response an operation documents, as `{ status, body }`, so checking `status` narrows `body`. A status that is not a number (`default`, `2XX`) is `number`.',
+                        tags: [],
+                    },
+                    exported: true,
+                },
+                OperationRequest: {
+                    doc: {
+                        description:
+                            "What a server's handler gets for an operation, once a validator that fills in defaults (such as Ajv's `useDefaults`) has run: as `OperationInput`, but a parameter whose schema has a `default` is always there.",
+                        tags: [],
+                    },
+                    exported: true,
+                },
+                OperationRequestParameters: {
+                    doc: {
+                        description:
+                            "Each operation's `parameters`, as a validator that fills in defaults leaves them.",
+                        tags: [],
+                    },
+                    exported: false,
+                },
             });
         });
 
@@ -449,6 +692,102 @@ suite('OpenAPI operations', () => {
                     })
                 )
             ).to.throw(GeneverInvalidSchemaError, 'A parameter needs a name');
+        });
+
+        test('a parameter whose name is not a string', () => {
+            expectError(
+                document({
+                    '/a': { get: { parameters: [{ name: 5, in: 'query' }], responses: {} } },
+                }),
+                GeneverInvalidSchemaError,
+                'A parameter needs a name, and "in" one of query, header, path, cookie',
+                '#/paths/~1a/get/parameters/0'
+            );
+        });
+
+        test('a reference object whose $ref is not a string', () => {
+            expectError(
+                document({ '/a': { get: { parameters: [{ $ref: 5 }], responses: {} } } }),
+                GeneverInvalidSchemaError,
+                '$ref must be a string',
+                '#/paths/~1a/get/parameters/0/$ref'
+            );
+        });
+
+        test("a parameter's schema refers to nothing", () => {
+            expectError(
+                document({
+                    '/a': {
+                        get: {
+                            parameters: [
+                                {
+                                    name: 'q',
+                                    in: 'query',
+                                    schema: { $ref: '#/components/schemas/Missing' },
+                                },
+                            ],
+                            responses: {},
+                        },
+                    },
+                }),
+                GeneverInvalidSchemaError,
+                '$ref "#/components/schemas/Missing" does not resolve to a schema in the document',
+                '#/paths/~1a/get/parameters/0/schema/$ref'
+            );
+        });
+
+        test("a parameter's schema is null", () => {
+            expectError(
+                document({
+                    '/a': {
+                        get: {
+                            parameters: [{ name: 'q', in: 'query', schema: null }],
+                            responses: {},
+                        },
+                    },
+                }),
+                GeneverInvalidSchemaError,
+                'Must be an object',
+                '#/paths/~1a/get/parameters/0/schema'
+            );
+        });
+
+        test("a parameter's schema only refers to itself", () => {
+            expectError(
+                document(
+                    {
+                        '/a': {
+                            get: {
+                                parameters: [
+                                    {
+                                        name: 'q',
+                                        in: 'query',
+                                        schema: { $ref: '#/components/schemas/Loop' },
+                                    },
+                                ],
+                                responses: {},
+                            },
+                        },
+                    },
+                    { schemas: { Loop: { $ref: '#/components/schemas/Loop' } } }
+                ),
+                GeneverStrictModeError,
+                '$ref "#/components/schemas/Loop" refers back to a schema it is part of, without a property or item in between, so it never matches',
+                '#/components/schemas/Loop/$ref'
+            );
+        });
+
+        test('a media type that is not an object', () => {
+            expectError(
+                document({
+                    '/a': {
+                        get: { responses: { 200: { content: { 'application/json': null } } } },
+                    },
+                }),
+                GeneverInvalidSchemaError,
+                'Must be an object',
+                '#/paths/~1a/get/responses/200/content/application~1json'
+            );
         });
 
         test('paths is not an object', () => {
