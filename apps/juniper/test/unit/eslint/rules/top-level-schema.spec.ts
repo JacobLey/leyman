@@ -7,6 +7,37 @@ RuleTester.describe = suite;
 RuleTester.it = test;
 RuleTester.itOnly = test.only;
 
+const factories = [
+    'arraySchema',
+    'booleanSchema',
+    'customSchema',
+    'defineRecursive',
+    'enumSchema',
+    'mergeSchema',
+    'neverSchema',
+    'nullSchema',
+    'numberSchema',
+    'objectSchema',
+    'stringSchema',
+    'tupleSchema',
+];
+const classes = [
+    'ArraySchema',
+    'BooleanSchema',
+    'CustomSchema',
+    'EnumSchema',
+    'MergeSchema',
+    'NeverSchema',
+    'NullSchema',
+    'NumberSchema',
+    'ObjectSchema',
+    'RecursiveSchema',
+    'StringSchema',
+    'TupleSchema',
+];
+const factoryCalls = factories.map(name => `juniper.${name}()`).join(', ');
+const classCalls = classes.map(name => `juniper.${name}.create()`).join(', ');
+
 const ruleTester = new RuleTester();
 ruleTester.run('juniper/top-level-schema', plugin.rules['top-level-schema'], {
     valid: [
@@ -118,6 +149,29 @@ ruleTester.run('juniper/top-level-schema', plugin.rules['top-level-schema'], {
             errors: [{ messageId: 'topLevel' }],
         },
         {
+            name: 'Every factory',
+            code: `import * as juniper from 'juniper';\nexport const f = () => [${factoryCalls}];`,
+            errors: factories.map(name => ({ messageId: 'topLevel', data: { name } })),
+        },
+        {
+            name: 'Every class',
+            code: `import * as juniper from 'juniper';\nexport const f = () => [${classCalls}];`,
+            errors: classes.map(name => ({
+                messageId: 'topLevel',
+                data: { name: `${name}.create` },
+            })),
+        },
+        {
+            name: 'Function expression, with the message',
+            code: "import { objectSchema } from 'juniper';\nexport const f = function () { return objectSchema(); };",
+            errors: [
+                {
+                    message:
+                        'Build juniper schemas once, at module scope, not on every call. Move `objectSchema()` to the top level.',
+                },
+            ],
+        },
+        {
             name: 'A callback of another call',
             code: "import { objectSchema } from 'juniper';\nexport const a = [1].map(() => objectSchema());",
             errors: [{ messageId: 'topLevel' }],
@@ -126,6 +180,17 @@ ruleTester.run('juniper/top-level-schema', plugin.rules['top-level-schema'], {
 });
 
 suite('plugin', () => {
+    test('meta', () => {
+        expect(plugin.meta).to.deep.equal({ name: 'juniper/eslint', namespace: 'juniper' });
+        expect(plugin.rules['top-level-schema'].meta).to.deep.include({
+            type: 'problem',
+            docs: {
+                description: 'Require juniper schemas to be built at module scope',
+                url: 'https://jacobley.github.io/leyman/packages/juniper/guides/eslint#juniper-top-level-schema',
+            },
+        });
+    });
+
     test('recommended turns on top-level-schema', () => {
         expect(plugin.configs.recommended.rules).to.deep.equal({
             'juniper/top-level-schema': 'error',
