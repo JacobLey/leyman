@@ -78,7 +78,11 @@ suite('Signed files', () => {
             )
         )
             .to.be.rejectedWith(PopulateFilesOwnershipError)
-            .and.eventually.include({ reason: 'edited', filePath: ctx.filePath });
+            .and.eventually.include({
+                reason: 'edited',
+                filePath: ctx.filePath,
+                message: `File ${ctx.filePath} was edited since it was generated (outside of manual sections). Pass \`force\` to overwrite it.`,
+            });
     });
 
     withFile.test('Refuses to overwrite an unsigned file', async ctx => {
@@ -98,14 +102,15 @@ suite('Signed files', () => {
 
     withFile.test('Refuses to overwrite a malformed file', async ctx => {
         await editFile(ctx.filePath, '// @manual-end custom\n', '');
-        await expect(
+        const thrown: unknown = await expect(
             populateFile(
                 { filePath: ctx.filePath, content: generate(1), signed: true },
                 { check: false }
             )
-        )
-            .to.be.rejectedWith(PopulateFilesOwnershipError)
-            .and.eventually.include({ reason: 'malformed' });
+        ).to.be.rejectedWith(PopulateFilesOwnershipError);
+
+        expect(thrown).to.have.property('reason', 'malformed');
+        expect(thrown).to.have.property('cause').that.is.an.instanceOf(Error);
     });
 
     withFile.test('Refuses to drop an edited section', async ctx => {
@@ -117,6 +122,35 @@ suite('Signed files', () => {
         )
             .to.be.rejectedWith(PopulateFilesOwnershipError)
             .and.eventually.include({ reason: 'orphaned-section' });
+    });
+
+    withFile.test('Names every edited section it would drop', async ctx => {
+        const twoSections = [
+            'export const generated = 1;',
+            '// @manual-start first',
+            'export const first = 1;',
+            '// @manual-end first',
+            '// @manual-start second',
+            'export const second = 2;',
+            '// @manual-end second',
+            '',
+        ].join('\n');
+        await populateFile(
+            { filePath: ctx.filePath, content: twoSections, signed: true },
+            { check: false, force: true }
+        );
+
+        await expect(
+            populateFile(
+                { filePath: ctx.filePath, content: generate(1, 'renamed'), signed: true },
+                { check: false }
+            )
+        )
+            .to.be.rejectedWith(PopulateFilesOwnershipError)
+            .and.eventually.include({
+                reason: 'orphaned-section',
+                message: `File ${ctx.filePath} has manual sections with content that would be removed (first, second). Pass \`force\` to overwrite it.`,
+            });
     });
 
     withFile.test('Does not write when refusing', async ctx => {
@@ -180,6 +214,11 @@ suite('Signed files', () => {
                 { filePath: ctx.filePath, content: { foo: 1 }, signed: true },
                 { check: false }
             )
-        ).to.be.rejectedWith(TypeError);
+        )
+            .to.be.rejectedWith(TypeError)
+            .and.eventually.have.property(
+                'message',
+                `Signed content must be a string: ${ctx.filePath}`
+            );
     });
 });

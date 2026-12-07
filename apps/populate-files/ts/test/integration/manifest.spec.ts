@@ -147,7 +147,11 @@ suite('Manifest', () => {
 
             await expect(populateFiles([...files], ctx.options))
                 .to.be.rejectedWith(PopulateFilesOwnershipError)
-                .and.eventually.include({ reason: 'edited' });
+                .and.eventually.include({
+                    name: 'PopulateFilesOwnershipError',
+                    reason: 'edited',
+                    message: `File ${ctx.resolve('out/a.json')} was edited since it was generated. Pass \`force\` to overwrite it.`,
+                });
         });
 
         withDir.test('Refuses to overwrite a file it did not write', async ctx => {
@@ -194,6 +198,28 @@ suite('Manifest', () => {
             expect(await ctx.readManifest()).to.not.have.property('out/a.json');
         });
 
+        withDir.test('Removes stale files in order of their full paths', async ctx => {
+            // Listed as ../out/a.txt and b.txt, the other way around
+            const options = { ...ctx.options, manifest: 'meta/manifest.json' };
+            await populateFiles(
+                [
+                    { filePath: 'a.txt', content: 'a' },
+                    { filePath: '../meta/b.txt', content: 'b' },
+                ],
+                options
+            );
+
+            const results = await populateFiles([], { ...options, clean: true });
+
+            expect(
+                results.filter(result => result.updated).map(result => result.filePath)
+            ).to.deep.equal([
+                ctx.resolve('meta/manifest.json'),
+                ctx.resolve('meta/b.txt'),
+                ctx.resolve('out/a.txt'),
+            ]);
+        });
+
         withDir.test('Keeps files the manifest does not list', async ctx => {
             await populateFiles([...files], ctx.options);
             await writeFile(ctx.resolve('out/other.txt'), 'mine');
@@ -229,7 +255,11 @@ suite('Manifest', () => {
 
             await expect(populateFiles([files[1]], cleanOptions(ctx)))
                 .to.be.rejectedWith(PopulateFilesOwnershipError)
-                .and.eventually.include({ reason: 'edited' });
+                .and.eventually.include({
+                    name: 'PopulateFilesOwnershipError',
+                    reason: 'edited',
+                    message: `File ${ctx.resolve('out/a.json')} was edited since it was generated. Pass \`force\` to overwrite it.`,
+                });
         });
 
         withDir.test('Removes an edited file with force', async ctx => {
@@ -265,6 +295,20 @@ suite('Manifest', () => {
             await expect(populateFile(files[0], ctx.options)).to.be.rejectedWith(
                 PopulateFilesOwnershipError
             );
+        });
+
+        withDir.test('Check names only the file when the manifest would change too', async ctx => {
+            await populateFile(files[0], ctx.options);
+
+            await expect(
+                populateFile(
+                    { filePath: 'a.json', content: { a: 2 } },
+                    { ...ctx.options, check: true }
+                )
+            )
+                .to.be.rejectedWith(Error)
+                .and.eventually.have.property('files')
+                .that.has.length(1);
         });
 
         withDir.test('Check fails when the manifest would change', async ctx => {

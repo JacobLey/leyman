@@ -25,6 +25,16 @@ suite('describeDifference', () => {
         expect(describe('a', 'a\nb\n')).to.equal('line 2: expected "b", found end of file');
     });
 
+    test('A file with more lines that differs earlier', () => {
+        expect(describe('x\nb\nc\n', 'a\nb\n')).to.equal('line 1: expected "a", found "x"');
+    });
+
+    test('Keeps a line of exactly the longest length', () => {
+        expect(describe('x'.repeat(60), 'y'.repeat(60))).to.equal(
+            `line 1: expected "${'y'.repeat(60)}", found "${'x'.repeat(60)}"`
+        );
+    });
+
     test('Cuts long lines', () => {
         expect(describe('x'.repeat(100), `${'x'.repeat(59)}yz`)).to.equal(
             `line 1: expected "${'x'.repeat(59)}y"…, found "${'x'.repeat(60)}"…`

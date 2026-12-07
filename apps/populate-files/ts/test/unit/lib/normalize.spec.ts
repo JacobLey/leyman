@@ -153,5 +153,12 @@ suite('normalize', () => {
                 cwd: process.cwd(),
             });
         });
+
+        test('clean with a manifest of null', async () => {
+            await expect(normalizeFilesParams([], { clean: true, manifest: null }))
+                .to.be.rejectedWith(TypeError)
+                .and.eventually.have.property('message')
+                .that.matches(/^`clean` needs a `manifest`/v);
+        });
     });
 });

@@ -206,9 +206,10 @@ suite('Integration test', () => {
                     { check: true, dryRun: true }
                 )
             ).to.be.rejectedWith(PopulateFilesCheckError);
-            expect(thrown)
-                .to.have.property('message')
-                .that.includes(`File ${txtPath} not up to date. Reason: file-not-exist`);
+            expect(thrown).to.include({
+                name: 'PopulateFilesCheckError',
+                message: `File ${txtPath} not up to date. Reason: file-not-exist`,
+            });
 
             const readThrown: unknown = await expect(readFile(txtPath, 'utf8')).to.be.rejectedWith(
                 Error
