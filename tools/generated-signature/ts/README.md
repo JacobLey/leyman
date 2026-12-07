@@ -124,6 +124,10 @@ Fills in the signature token's hash, inserting a signature line first if the tex
 
 **Returns** `string`: a token with a placeholder hash. Generators with their own header put it there, and `sign()` fills in the hash instead of inserting a line:
 
+<!-- twoslash
+import { sign, signatureToken } from 'generated-signature';
+-->
+
 ```ts
 sign(`// AUTO-BARREL ${signatureToken()}\nexport * from './foo.js';\n`);
 ```
