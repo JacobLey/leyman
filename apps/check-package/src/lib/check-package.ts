@@ -120,7 +120,8 @@ const toPath = (path: string | URL): string =>
  * @param options - the package, and how to check it
  * @returns the problems found, and publint's suggestions and the peer range exceptions
  * @throws {Error} a `CheckPackageError` when the check itself can't run: no workspace root or
- * package manager, or no `tsc` for a package that publishes declarations
+ * package manager, or no `tsc` for a package that publishes declarations. When packing fails, the
+ * error from running the package manager instead
  */
 export const checkPackage = async (
     options: CheckPackageOptions = {}

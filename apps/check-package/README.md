@@ -53,7 +53,7 @@ It exits with 1 when it finds a problem, so it fails a CI step.
 
 ## Usage
 
-Run it from the package's directory, or pass `--cwd`. Build the package first, since it checks what is built.
+Run it from the package's directory, or pass `--cwd`. Build the package first, since it checks what is built. It runs on Node.js 22.12 or later, and the API is ESM only.
 
 The workspace root is the nearest directory with a lockfile, from the package up, and the lockfile says which package manager packs the package (`pnpm-lock.yaml` for pnpm, `package-lock.json` or `npm-shrinkwrap.json` for npm). Yarn and Bun aren't supported for packing; pass `--root` and `--pack-with` to use pnpm or npm in such a workspace.
 
@@ -114,7 +114,7 @@ const { problems, suggestions } = await checkPackage({ cwd: 'packages/my-package
 
 **Returns** `Promise<{ problems: readonly string[]; suggestions: readonly string[]; filesOnly: boolean }>`: each problem as the CLI prints it, publint's suggestions and the notes of the peer ranges check, and whether the package has no entry point, so was checked as files only.
 
-**Rejects** with a `CheckPackageError` when the check itself can't run: `CheckPackageRootError` when no lockfile is found, the package isn't inside `root`, or the package manager can't be told; `CheckPackageTscError` when the package publishes declarations and no `tsc` is found, or `tsc` can't be run (it isn't at the path given, prints no version, or fails without reporting errors, as when it crashes or is killed). Problems with the package are returned in `problems` instead of thrown.
+**Rejects** with a `CheckPackageError` when the check itself can't run: `CheckPackageRootError` when no lockfile is found, the package isn't inside `root`, or the package manager can't be told; `CheckPackageTscError` when the package publishes declarations and no `tsc` is found, or `tsc` can't be run (it isn't at the path given, prints no version, or fails without reporting errors, as when it crashes or is killed). When packing itself fails (the package manager isn't installed, or its `pack` exits with an error), it rejects with the error from Node.js's `execFile`, which isn't a `CheckPackageError`. Problems with the package are returned in `problems` instead of thrown.
 
 ### Also exported
 
