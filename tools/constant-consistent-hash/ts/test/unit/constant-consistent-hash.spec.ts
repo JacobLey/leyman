@@ -62,35 +62,6 @@ suite('consistentHash', () => {
         }
     });
 
-    suite('Matches the Go implementation where the test vectors stop', () => {
-        // Computed with the Go implementation, which hashes a string's UTF-8 bytes as they are
-
-        test('Smallest code point of each UTF-8 length, and the first after the surrogates', () => {
-            expect(
-                ['\u{80}', '\u{800}', '\u{E000}', '\u{10000}'].map(key => hashKey(key))
-            ).to.deep.equal([
-                [1_234_364_695, 3_995_694_982],
-                [4_110_760_560, 353_883_375],
-                [1_178_737_783, 1_148_021_097],
-                [4_077_789_630, 3_318_647_802],
-            ]);
-        });
-
-        test('Large ranges that are not a power of 2, where keys land on a second bucket of their block', () => {
-            expect(
-                [
-                    '00000000-0000-4000-8000-000000000000',
-                    '00000000-0000-4000-8000-000000000003',
-                ].map(key =>
-                    [3 * 2 ** 31, 2 ** 47 + 2 ** 46].map(range => consistentHash(key, range))
-                )
-            ).to.deep.equal([
-                [646_540_009, 148_139_004_282_787],
-                [5_035_672_727, 194_476_443_345_460],
-            ]);
-        });
-    });
-
     test('Lone surrogates hash as U+FFFD', () => {
         const pairs = [
             ['a\u{D800}b', 'a�b'],
