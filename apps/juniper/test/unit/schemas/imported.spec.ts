@@ -16,7 +16,7 @@ import {
     standardSchema,
     stringSchema,
 } from 'juniper';
-import { suite, test } from 'mocha-chain';
+import { before, suite, test } from 'mocha-chain';
 import { compile } from '#test/ajv.js';
 import { handWritten, typebox, zod } from '#test/data/imported.js';
 
@@ -942,7 +942,10 @@ suite('ImportedSchema', () => {
     });
 
     suite('Embedding', () => {
-        const node = importedSchema<{ value: number }>(typebox.cyclic, 'Node');
+        // Imported in a hook rather than when the suite loads, where a failure would stop every suite
+        const withNode = before(() => ({
+            node: importedSchema<{ value: number }>(typebox.cyclic, 'Node'),
+        }));
         const nodeDefinitions = {
             Node: { $ref: '#/$defs/Node.Node' },
             'Node.Node': {
@@ -952,7 +955,7 @@ suite('ImportedSchema', () => {
             },
         };
 
-        test('The same import at two depths is defined once', () => {
+        withNode.test('The same import at two depths is defined once', ({ node }) => {
             const schema = objectSchema({
                 properties: {
                     head: node,
@@ -1002,7 +1005,7 @@ suite('ImportedSchema', () => {
             );
         });
 
-        test('Imports of different documents under one name are rejected', () => {
+        withNode.test('Imports of different documents under one name are rejected', ({ node }) => {
             const schema = objectSchema({
                 properties: { a: node, b: importedSchema(typebox.otherCyclic, 'Node') },
             });
@@ -1012,26 +1015,29 @@ suite('ImportedSchema', () => {
             );
         });
 
-        test('Different documents get definitions of their own under different names', () => {
-            const schema = objectSchema({
-                properties: { a: node, b: importedSchema(typebox.otherCyclic, 'Label') },
-            });
+        withNode.test(
+            'Different documents get definitions of their own under different names',
+            ({ node }) => {
+                const schema = objectSchema({
+                    properties: { a: node, b: importedSchema(typebox.otherCyclic, 'Label') },
+                });
 
-            expect(schema.toJSON().$defs).to.deep.equal({
-                ...nodeDefinitions,
-                Label: { $ref: '#/$defs/Label.Node' },
-                'Label.Node': {
-                    type: 'object',
-                    required: ['label', 'children'],
-                    properties: {
-                        label: { type: 'string' },
-                        children: { type: 'array', items: { $ref: '#/$defs/Label.Node' } },
+                expect(schema.toJSON().$defs).to.deep.equal({
+                    ...nodeDefinitions,
+                    Label: { $ref: '#/$defs/Label.Node' },
+                    'Label.Node': {
+                        type: 'object',
+                        required: ['label', 'children'],
+                        properties: {
+                            label: { type: 'string' },
+                            children: { type: 'array', items: { $ref: '#/$defs/Label.Node' } },
+                        },
                     },
-                },
-            });
-        });
+                });
+            }
+        );
 
-        test('An import after a definition of the same name is rejected', () => {
+        withNode.test('An import after a definition of the same name is rejected', ({ node }) => {
             const schema = objectSchema({
                 properties: { a: stringSchema().define('Node'), b: node },
             });
@@ -1041,7 +1047,7 @@ suite('ImportedSchema', () => {
             );
         });
 
-        test('A definition after an import of the same name is rejected', () => {
+        withNode.test('A definition after an import of the same name is rejected', ({ node }) => {
             const schema = objectSchema({
                 properties: { a: node, b: stringSchema().define('Node.Node') },
             });
@@ -1064,7 +1070,7 @@ suite('ImportedSchema', () => {
             );
         });
 
-        test('Is defined beside a recursive definition that uses it', () => {
+        withNode.test('Is defined beside a recursive definition that uses it', ({ node }) => {
             interface Tree {
                 payload?: { value: number };
                 children?: Tree[];
@@ -1088,17 +1094,20 @@ suite('ImportedSchema', () => {
             });
         });
 
-        test('An import named as the recursive definition around it is rejected', () => {
-            const tree = defineRecursive<unknown>('Node', () =>
-                objectSchema({ properties: { payload: node } })
-            );
+        withNode.test(
+            'An import named as the recursive definition around it is rejected',
+            ({ node }) => {
+                const tree = defineRecursive<unknown>('Node', () =>
+                    objectSchema({ properties: { payload: node } })
+                );
 
-            expect(() => tree.toJSON()).to.throw(
-                'Different schemas are defined with the same name: "Node"'
-            );
-        });
+                expect(() => tree.toJSON()).to.throw(
+                    'Different schemas are defined with the same name: "Node"'
+                );
+            }
+        );
 
-        test('Is defined again where a definition that uses it is reused', () => {
+        withNode.test('Is defined again where a definition that uses it is reused', ({ node }) => {
             const holder = objectSchema({ properties: { node } }).define('Holder');
             const schema = objectSchema({
                 properties: { a: holder, b: arraySchema(holder) },
