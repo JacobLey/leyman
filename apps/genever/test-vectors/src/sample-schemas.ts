@@ -39,4 +39,18 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         },
         samples: [{ x1: 'a' }, { x1: 'a', xy: 1 }],
     },
+    // No item beyond the prefix can be present
+    maxItemsOfPrefix: {
+        schema: {
+            type: 'array',
+            prefixItems: [{ type: 'string' }],
+            items: { type: 'number' },
+            maxItems: 1,
+        },
+        samples: [[], ['a']],
+    },
+    maxItemsZero: {
+        schema: { type: 'array', items: { type: 'number' }, maxItems: 0 },
+        samples: [[]],
+    },
 };

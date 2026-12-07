@@ -127,6 +127,25 @@ suite('edges', () => {
                 { Schema: '[string?, ...unknown[]]' }
             );
         });
+
+        test('maxItems of the prefixItems leaves no other items', () => {
+            expectGenerated(
+                {
+                    type: 'array',
+                    prefixItems: [{ type: 'string' }],
+                    items: { type: 'number' },
+                    maxItems: 1,
+                },
+                { Schema: '[string?]' }
+            );
+        });
+
+        test('maxItems 0 is an empty tuple', () => {
+            expectGenerated(
+                { type: 'array', items: { type: 'number' }, maxItems: 0 },
+                { Schema: '[]' }
+            );
+        });
     });
 
     suite('strict mode keywords', () => {

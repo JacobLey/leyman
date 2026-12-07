@@ -2,6 +2,7 @@
 
 ## 0.3.2
 
+- An array whose `maxItems` allows no items beyond its `prefixItems` has no rest: `{ "prefixItems": [{ "type": "string" }], "items": { "type": "number" }, "maxItems": 1 }` is a tuple of one optional item with no rest, and `{ "items": { "type": "number" }, "maxItems": 0 }` is an empty tuple instead of a slice. A `maxItems` below the number of prefix items already left the rest out.
 - A key of `propertyNames` (an `enum` or `const`) that a `patternProperties` pattern may match also takes the pattern's values, as the pattern applies to it instead of `additionalProperties`. So of `{ "patternProperties": { "^x": { "type": "string" } }, "propertyNames": { "enum": ["xc"] }, "additionalProperties": { "type": "number" } }`, `{"xc": "a"}` decodes, where its field was a `*float64`.
 - A loaded file whose `$id` is the URL of another file loaded, or of the input, fails with `ErrLoad`, as two schemas can't identify as the same URI ([JSON Schema 2020-12 §9.1.2](https://json-schema.org/draft/2020-12/json-schema-core#section-9.1.2)). It was read as the other file, so its own schema was dropped without a word. A file reached by two URLs, such as through a redirect, is still one type.
 - A relative `$id` at the root of a schema resolves once, against the URI the file was read from (or `BaseURI`), as are the references beside it. It was resolved a second time, against its own result, so in `input.json`, `"$id": "sub/input.json"` beside `"$ref": "b.json"` loaded `sub/sub/b.json` instead of `sub/b.json`.

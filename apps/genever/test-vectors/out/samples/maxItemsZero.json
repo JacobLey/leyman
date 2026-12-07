@@ -1,0 +1,12 @@
+{
+  "schema": {
+    "type": "array",
+    "items": {
+      "type": "number"
+    },
+    "maxItems": 0
+  },
+  "samples": [
+    []
+  ]
+}

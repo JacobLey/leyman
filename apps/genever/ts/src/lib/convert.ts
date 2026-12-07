@@ -1280,13 +1280,13 @@ export class Converter {
             minItems <= this.#options.typedMinItems
                 ? Array.from({ length: Math.max(minItems - prefix.length, 0) }, () => rest)
                 : [];
+        // Items beyond `maxItems` can't be present, so with at most as many as the prefix items, there is no rest
+        const isRestAbsent = isRestNever || (maxItems !== null && maxItems <= prefix.length);
         if (prefix.length === 0 && required.length === 0) {
-            return isRestNever
+            return isRestAbsent
                 ? { kind: 'tuple', elements: [], rest: null }
                 : { kind: 'array', element: rest };
         }
-        // Items beyond `maxItems` can't be present
-        const isTruncated = maxItems !== null && maxItems < prefix.length;
         return {
             kind: 'tuple',
             elements: [
@@ -1297,7 +1297,7 @@ export class Converter {
                 })),
                 ...required.map(type => ({ optional: false, type })),
             ],
-            rest: isRestNever || isTruncated ? null : rest,
+            rest: isRestAbsent ? null : rest,
         };
     }
 

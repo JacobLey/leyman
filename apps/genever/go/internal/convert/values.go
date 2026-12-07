@@ -148,7 +148,7 @@ func (c *converter) array(schema *jsonv.Object, pointer string) (*model.Type, er
 	}
 
 	if len(prefix) == 0 {
-		if isRestNever {
+		if isRestNever || counts.maxItems == 0 {
 			return model.Tuple(nil, nil), nil
 		}
 
@@ -189,8 +189,8 @@ func countContradiction(schema *jsonv.Object, counts arrayCounts) string {
 	return ""
 }
 
-// tuple is the type of arrays with prefix items. Items beyond `maxItems` can't be present, and prefix items beyond
-// `minItems` may be missing.
+// tuple is the type of arrays with prefix items. Items beyond `maxItems` can't be present, so with at most as many as
+// the prefix items, there is no rest, and prefix items beyond `minItems` may be missing.
 func tuple(prefix []*model.Type, rest *model.Type, counts arrayCounts, isTruncated bool) *model.Type {
 	if isTruncated {
 		prefix = prefix[:int(counts.maxItems)]
@@ -201,7 +201,7 @@ func tuple(prefix []*model.Type, rest *model.Type, counts arrayCounts, isTruncat
 		elements[position] = model.Element{Optional: float64(position) >= counts.minItems, Type: item}
 	}
 
-	if rest.Is(model.Never) || isTruncated {
+	if rest.Is(model.Never) || (counts.maxItems >= 0 && counts.maxItems <= float64(len(prefix))) {
 		rest = nil
 	}
 
