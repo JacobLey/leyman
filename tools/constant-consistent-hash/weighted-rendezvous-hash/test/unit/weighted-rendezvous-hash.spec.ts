@@ -288,6 +288,13 @@ suite('createRendezvousHash', () => {
         });
     });
 
+    test('update keeps the seed', () => {
+        const updated = createRendezvousHash([{ name: 'x', size: 1 }], { seed: 1 }).update(nodes);
+        const seeded = createRendezvousHash(nodes, { seed: 1 });
+        expect(updated.moved(seeded)).to.equal(0);
+        expect(keys.every(key => updated.get(key) === seeded.get(key))).to.equal(true);
+    });
+
     test('Seed selects an independent hash', () => {
         const hash = createRendezvousHash(nodes);
         const seeded = createRendezvousHash(nodes, { seed: 1 });
@@ -303,7 +310,7 @@ suite('createRendezvousHash', () => {
                     { name: 'a', size: 1 },
                     { name: 'a', size: 2 },
                 ])
-            ).to.throw(RangeError);
+            ).to.throw(RangeError, 'node names must be unique, received a twice');
         });
 
         test('Names must be well-formed Unicode', () => {
@@ -333,18 +340,28 @@ suite('createRendezvousHash', () => {
 
         test('Sizes must be non-negative integers', () => {
             for (const size of [-1, 1.5, Number.NaN, Number.POSITIVE_INFINITY]) {
-                expect(() => createRendezvousHash([{ name: 'a', size }])).to.throw(RangeError);
+                expect(() => createRendezvousHash([{ name: 'a', size }])).to.throw(
+                    RangeError,
+                    `node size must be a non-negative integer, received ${size} for a`
+                );
             }
         });
 
         test('At least one node must have a positive size', () => {
-            expect(() => createRendezvousHash([])).to.throw(RangeError);
-            expect(() => createRendezvousHash([{ name: 'a', size: 0 }])).to.throw(RangeError);
+            for (const empty of [[], [{ name: 'a', size: 0 }]]) {
+                expect(() => createRendezvousHash(empty)).to.throw(
+                    RangeError,
+                    'at least one node must have a positive size'
+                );
+            }
         });
 
         test('Options must be in bounds', () => {
-            for (const invalid of [{ seed: -1 }, { seed: 2 ** 32 }, { seed: 1.5 }]) {
-                expect(() => createRendezvousHash(nodes, invalid)).to.throw(RangeError);
+            for (const seed of [-1, 2 ** 32, 1.5, Number.NaN]) {
+                const message = `seed must be an integer between 0 and 2^32 - 1, received ${seed}`;
+                expect(() => createRendezvousHash(nodes, { seed })).to.throw(RangeError, message);
+                // Before the nodes
+                expect(() => createRendezvousHash([], { seed })).to.throw(RangeError, message);
             }
         });
     });
