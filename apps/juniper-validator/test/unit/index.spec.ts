@@ -30,6 +30,11 @@ suite('juniper-validator', () => {
     suite('StandardSchema', () => {
         expectTypeOf(validator).toExtend<StandardSchemaV1<SchemaType<typeof schema>>>();
 
+        test('Names juniper as its vendor', () => {
+            expect(validator['~standard'].vendor).to.equal('juniper');
+            expect(validator['~standard'].version).to.equal(1);
+        });
+
         suite('validate', () => {
             test('validate', () => {
                 expect(validator.validate).to.equal(validator['~standard'].validate);
@@ -206,6 +211,40 @@ suite('juniper-validator', () => {
             expect(withMetadata.is({ extra: 1 })).to.equal(false);
         });
 
+        test('Juniper metadata is allowed in every subschema Ajv compiles', () => {
+            const meta = { 'x-meta': true };
+            const documents: Record<string, unknown>[] = [
+                { type: 'object', additionalProperties: meta },
+                { type: 'array', contains: meta },
+                // Parsed, as an object literal with `then` would read as a thenable
+                JSON.parse('{"if":{"x-meta":true},"then":{"type":"number"}}') as Record<
+                    string,
+                    unknown
+                >,
+                JSON.parse('{"if":true,"then":{"x-meta":true}}') as Record<string, unknown>,
+                { if: true, else: meta },
+                { type: 'array', items: meta },
+                { not: meta },
+                { type: 'object', propertyNames: meta },
+                { type: 'array', unevaluatedItems: meta },
+                { type: 'object', unevaluatedProperties: meta },
+                { allOf: [meta] },
+                { anyOf: [meta] },
+                { oneOf: [meta] },
+                { type: 'array', prefixItems: [meta] },
+                { $defs: { a: meta }, $ref: '#/$defs/a' },
+                { type: 'object', dependentSchemas: { a: meta } },
+                { type: 'object', patternProperties: { '^a': meta } },
+                { type: 'object', properties: { a: meta } },
+            ];
+            for (const document of documents) {
+                expect(
+                    () => makeValidator(customSchema(document)),
+                    JSON.stringify(document)
+                ).not.to.throw();
+            }
+        });
+
         test('Unknown keywords in JSON schemas are still rejected', () => {
             expect(() => makeValidator({ type: 'number', 'x-raw': 1 })).to.throw(
                 Error,
@@ -302,6 +341,18 @@ suite('juniper-validator', () => {
                     'cause[2].message': 'must match a schema in anyOf',
                 });
         });
+    });
+
+    test('assert escapes ~ and / in the path of an issue', () => {
+        const escaped: JuniperValidator<unknown> = makeValidator(
+            objectSchema({ properties: { 'a~b/c': numberSchema() } })
+        );
+        expect(() => {
+            escaped.assert({ 'a~b/c': 'x' });
+        }).to.throw(
+            Error,
+            ['Value does not match schema:', '  /a~0b~1c: must be number'].join('\n')
+        );
     });
 
     test('assert names the path of each issue', () => {
@@ -458,6 +509,76 @@ suite('juniper-validator', () => {
                 parse('{"type":"object","dependentSchemas":{"__proto__":{"required":["a"]}}}')
             );
             expect(schemas.is(proto('{"__proto__":1}'))).to.equal(false);
+        });
+
+        test('Rejects one under any applicator', () => {
+            const reached = '{"type":"object","properties":{"__proto__":{}}}';
+            for (const json of [
+                `{"type":"object","additionalProperties":${reached}}`,
+                `{"type":"array","contains":${reached}}`,
+                `{"if":${reached},"then":true}`,
+                `{"if":true,"then":${reached}}`,
+                `{"if":true,"else":${reached}}`,
+                `{"type":"array","items":${reached}}`,
+                `{"not":${reached}}`,
+                `{"type":"array","unevaluatedItems":${reached}}`,
+                `{"type":"object","unevaluatedProperties":${reached}}`,
+            ]) {
+                expect(() => makeValidator(parse(json)), json).to.throw(
+                    'Schema has a "__proto__" key in "properties"'
+                );
+            }
+        });
+
+        test('Names where a schema is in a document holding null', () => {
+            expect(() =>
+                makeValidator(
+                    parse(
+                        '{"$ref":"#/$defs/a","$defs":{"a":{"type":"object","properties":{"x":{"const":null},"y":{"$ref":"#/$defs/b"}}},"b":{"type":"object","properties":{"__proto__":{}}}}}'
+                    ),
+                    { inlineRefs: false }
+                )
+            ).to.throw('Schema "#/$defs/b" has a "__proto__" key in "properties"');
+        });
+
+        test("Rejects one that a $ref reaches from within another document's definition", () => {
+            expect(() =>
+                makeValidator(
+                    { $ref: 'https://example.com/f#/$defs/x' },
+                    {
+                        schemas: [
+                            parse(
+                                '{"$id":"https://example.com/f","$defs":{"x":{"type":"object","properties":{"y":{"$ref":"#/$defs/y"}}},"y":{"type":"object","properties":{"__proto__":{}}}}}'
+                            ),
+                        ],
+                    }
+                )
+            ).to.throw(
+                'Schema "https://example.com/f#/$defs/y" has a "__proto__" key in "properties"'
+            );
+        });
+
+        test('Accepts defaults holding null and objects without one', () => {
+            const withDefaults = makeValidator(
+                parse(
+                    '{"type":"object","properties":{"x":{"default":{"a":null,"b":[{}]}},"y":{"default":null}}}'
+                ),
+                { useDefaults: true }
+            );
+            expect(withDefaults.validate({})).to.deep.equal({
+                value: { x: { a: null, b: [{}] }, y: null },
+            });
+        });
+
+        test('Rejects one in the default of any property', () => {
+            expect(() =>
+                makeValidator(
+                    parse(
+                        '{"type":"object","properties":{"x":{"default":1},"y":{"default":{"__proto__":1}}}}'
+                    ),
+                    { useDefaults: true }
+                )
+            ).to.throw('Schema has a "__proto__" key in a "default"');
         });
 
         test('Rejects one in a default that useDefaults inserts, and only with it', () => {
@@ -700,12 +821,17 @@ suite('juniper-validator', () => {
                             nullSchema(),
                         ])
                     )
-                ).to.throw(
-                    [
-                        'strict mode: type "null" not allowed by context "object" at "#/anyOf/1" (strictTypes)',
-                        'This subschema only accepts a type that its parent never does',
-                    ].join('\n')
-                );
+                )
+                    .to.throw(
+                        [
+                            'strict mode: type "null" not allowed by context "object" at "#/anyOf/1" (strictTypes)',
+                            'This subschema only accepts a type that its parent never does',
+                        ].join('\n')
+                    )
+                    .with.nested.property(
+                        'cause.message',
+                        'strict mode: type "null" not allowed by context "object" at "#/anyOf/1" (strictTypes)'
+                    );
             });
 
             test('A keyword for a type the schema never accepts', () => {
@@ -782,5 +908,9 @@ suite('juniper-validator', () => {
         expect(pet.is({ kind: 'b', b: 1 })).to.equal(true);
         expect(pet.is({ kind: 'b' })).to.equal(false);
         expect(pet.is({ kind: 'c' })).to.equal(false);
+        // Ajv's discriminator picks the branch by its tag, so an unknown tag is the one issue
+        const { issues } = pet.validate({ kind: 'c' });
+        expect(issues).to.have.length(1);
+        expect(issues).to.have.nested.property('[0].keyword', 'discriminator');
     });
 });
