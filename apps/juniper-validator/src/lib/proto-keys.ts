@@ -3,7 +3,7 @@
  * differently from what the schema says, without a word. Only the schemas Ajv compiles are checked, as it reports
  * them, so data and schemas nothing reaches may hold any keys.
  */
-import type { AnySchema, ValidateFunction } from 'ajv/dist/2020.js';
+import type { Ajv2020, AnySchema, ValidateFunction } from 'ajv/dist/2020.js';
 import { SchemaEnv } from 'ajv/dist/compile/index.js';
 
 /**
@@ -89,17 +89,68 @@ const applicatorSchemas = (schema: Readonly<Record<string, unknown>>): unknown[]
 ];
 
 /**
- * The schemas a compiled validator's `$ref`s reached, by the reference Ajv resolved: Ajv keeps each on the
- * environment of the schema it resolved it in (`refs`), compiled or, when inlined, as is.
+ * Every value in a document, each with its location: the document's id and the value's JSON Pointer in it.
  *
+ * @param document - environment of the document
+ * @returns each value in it with its location, the document itself first
+ */
+const locations = (document: SchemaEnv): [value: unknown, location: string][] => {
+    const found: [unknown, string][] = [];
+    const pending: [value: unknown, pointer: string][] = [[document.schema, '']];
+    while (pending.length > 0) {
+        const [value, pointer] = pending.pop()!;
+        found.push([value, `${document.baseId}#${pointer}`]);
+        if (typeof value === 'object' && value !== null) {
+            for (const [key, child] of Object.entries(value).toReversed()) {
+                pending.push([
+                    child,
+                    `${pointer}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`,
+                ]);
+            }
+        }
+    }
+    return found;
+};
+
+/**
+ * Where a schema a `$ref` reached is, for an error (`https://example.com/a#/$defs/b`). Ajv follows a chain of schemas
+ * holding only a `$ref` to its end and keeps the end under the first reference, so the reference alone could name the
+ * start of the chain. The schema is found by identity, as Ajv resolves a `$ref` to a document's own object, without
+ * copying it.
+ *
+ * @param ref - the reference Ajv resolved, which names the schema if no document holds it
+ * @param documents - environments of the documents that may hold it, the likeliest first
+ * @param schema - the object to find
+ * @returns its location
+ * @see https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/index.ts#L296-L324
+ */
+const locate = (ref: string, documents: readonly SchemaEnv[], schema: AnySchema): string => {
+    const found = documents
+        .flatMap(document => locations(document))
+        .find(([value]) => value === schema);
+    // Never the reference while Ajv resolves a `$ref` within the documents it knows
+    /* c8 ignore next */
+    return found?.[1] ?? ref;
+};
+
+/**
+ * The schemas a compiled validator's `$ref`s reached, each with where it is: Ajv keeps each on the environment of the
+ * schema it resolved it in (`refs`), compiled or, when inlined, as is.
+ *
+ * @param ajv - the Ajv instance that compiled it, whose added schemas a `$ref` may reach
  * @param validate - validate function Ajv compiled
- * @returns each schema a `$ref` reached, by its resolved reference
+ * @returns each schema a `$ref` reached, with how to find its location, only needed for an error
  * @see https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/index.ts#L205-L224
  */
 const referencedSchemas = (
+    ajv: Pick<Ajv2020, 'refs' | 'schemas'>,
     validate: Pick<ValidateFunction, 'schemaEnv'>
-): [string, AnySchema][] => {
-    const reached: [string, AnySchema][] = [];
+): [location: () => string, schema: AnySchema][] => {
+    const known = (): SchemaEnv[] =>
+        [...Object.values(ajv.schemas), ...Object.values(ajv.refs)].filter(
+            (env): env is SchemaEnv => env instanceof SchemaEnv
+        );
+    const reached: [() => string, AnySchema][] = [];
     const seen = new Set<SchemaEnv>();
     const pending = [validate.schemaEnv];
     while (pending.length > 0) {
@@ -113,10 +164,13 @@ const referencedSchemas = (
         const refs = Object.entries(env.refs) as [string, AnySchema | SchemaEnv][];
         for (const [ref, target] of refs) {
             if (target instanceof SchemaEnv) {
-                reached.push([ref, target.schema]);
+                const { schema } = target;
+                reached.push([() => locate(ref, [target.root, ...known()], schema), schema]);
                 pending.push(target);
             } else {
-                reached.push([ref, target]);
+                // Inlined: in the document of the schema that referenced it, or another it reached
+                const { root } = env;
+                reached.push([() => locate(ref, [root, ...known()], target), target]);
             }
         }
     }
@@ -127,12 +181,12 @@ const referencedSchemas = (
  * Check one schema Ajv compiled, and the schemas compiled along with it, for an own `__proto__` key where Ajv
  * handles it wrongly.
  *
- * @param label - what to name the schema by in an error
+ * @param label - what to name the schema by in an error, found only then
  * @param json - the schema
  * @param isUsingDefaults - whether Ajv's `useDefaults` option is on
  * @throws {Error} for the first such key
  */
-const checkCompiled = (label: string, json: unknown, isUsingDefaults: boolean): void => {
+const checkCompiled = (label: () => string, json: unknown, isUsingDefaults: boolean): void => {
     const pending: unknown[] = [json];
     while (pending.length > 0) {
         const schema = pending.pop();
@@ -143,7 +197,7 @@ const checkCompiled = (label: string, json: unknown, isUsingDefaults: boolean): 
             const map = schema[keyword];
             if (isSchemaObject(map) && Object.hasOwn(map, '__proto__')) {
                 throw new Error(
-                    `${label} has a "__proto__" key in "${keyword}", which Ajv skips, so it would never be checked`
+                    `${label()} has a "__proto__" key in "${keyword}", which Ajv skips, so it would never be checked`
                 );
             }
         }
@@ -158,7 +212,7 @@ const checkCompiled = (label: string, json: unknown, isUsingDefaults: boolean): 
             )
         ) {
             throw new Error(
-                `${label} has a "__proto__" key in a "default", which \`useDefaults\` would insert as the prototype of the value rather than a property (ajv-validator/ajv#2679)`
+                `${label()} has a "__proto__" key in a "default", which \`useDefaults\` would insert as the prototype of the value rather than a property (ajv-validator/ajv#2679)`
             );
         }
         pending.push(...applicatorSchemas(schema));
@@ -178,12 +232,14 @@ const checkCompiled = (label: string, json: unknown, isUsingDefaults: boolean): 
  * and every schema a `$ref` reached, wherever it is, with theirs. So data, such as a `const` or an annotation, and
  * schemas no `$ref` reaches may hold any keys. A custom keyword compiling schemas of its own isn't followed.
  *
+ * @param ajv - the Ajv instance that compiled it
  * @param validate - validate function Ajv compiled
  * @param isUsingDefaults - whether Ajv's `useDefaults` option is on
  * @throws {Error} for the first such key
  * @see https://github.com/ajv-validator/ajv/issues/2679
  */
 export const checkProtoKeys = (
+    ajv: Pick<Ajv2020, 'refs' | 'schemas'>,
     validate: Pick<ValidateFunction, 'schemaEnv'>,
     isUsingDefaults: boolean
 ): void => {
@@ -195,8 +251,8 @@ export const checkProtoKeys = (
             "makeValidator can't read what Ajv compiled: its schema environment isn't the SchemaEnv of the Ajv it imports, so two copies of Ajv are loaded"
         );
     }
-    checkCompiled('Schema', validate.schemaEnv.schema, isUsingDefaults);
-    for (const [ref, schema] of referencedSchemas(validate)) {
-        checkCompiled(`Schema ${JSON.stringify(ref)}`, schema, isUsingDefaults);
+    checkCompiled(() => 'Schema', validate.schemaEnv.schema, isUsingDefaults);
+    for (const [location, schema] of referencedSchemas(ajv, validate)) {
+        checkCompiled(() => `Schema ${JSON.stringify(location())}`, schema, isUsingDefaults);
     }
 };

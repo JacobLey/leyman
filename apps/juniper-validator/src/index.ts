@@ -20,7 +20,7 @@ export const makeValidator = <T>(
         addMetadataKeywords(ajv, json);
     }
     const validate = compile(ajv, json, '`makeValidator(schema, { formats: idnFormats })`');
-    checkProtoKeys(validate, Boolean(options?.useDefaults));
+    checkProtoKeys(ajv, validate, Boolean(options?.useDefaults));
     return toJuniperValidator<T>(
         validate,
         isSchema(schema) ? schema['~standard'].jsonSchema : draft2020Converter(schema)

@@ -364,6 +364,33 @@ suite('juniper-validator', () => {
             }
         });
 
+        test('Names the schema at the end of a chain of $refs, where it is', () => {
+            for (const isInlined of [true, false]) {
+                expect(() =>
+                    makeValidator(
+                        parse(
+                            '{"$ref":"#/$defs/x","$defs":{"x":{"$ref":"#/$defs/a~1b~0c"},"a/b~c":{"type":"object","properties":{"__proto__":{}}}}}'
+                        ),
+                        { inlineRefs: isInlined }
+                    )
+                ).to.throw('Schema "#/$defs/a~1b~0c" has a "__proto__" key in "properties"');
+            }
+            expect(() =>
+                makeValidator(
+                    { $ref: 'https://example.com/e#/$defs/x' },
+                    {
+                        schemas: [
+                            parse(
+                                '{"$id":"https://example.com/e","$defs":{"x":{"$ref":"#/$defs/y"},"y":{"type":"object","properties":{"__proto__":{}}}}}'
+                            ),
+                        ],
+                    }
+                )
+            ).to.throw(
+                'Schema "https://example.com/e#/$defs/y" has a "__proto__" key in "properties"'
+            );
+        });
+
         test("Rejects one in a schema of Ajv's schemas option that a $ref reaches", () => {
             expect(() =>
                 makeValidator(
@@ -376,7 +403,7 @@ suite('juniper-validator', () => {
                         },
                     }
                 )
-            ).to.throw('Schema "https://example.com/a" has a "__proto__" key in "properties"');
+            ).to.throw('Schema "https://example.com/a#" has a "__proto__" key in "properties"');
             expect(() =>
                 makeValidator(
                     { $ref: 'https://example.com/c' },
@@ -390,7 +417,7 @@ suite('juniper-validator', () => {
                         inlineRefs: false,
                     }
                 )
-            ).to.throw('Schema "https://example.com/d" has a "__proto__" key in "properties"');
+            ).to.throw('Schema "https://example.com/d#" has a "__proto__" key in "properties"');
         });
 
         test('Accepts one in a schema nothing compiles: data, an annotation or an unreferenced definition', () => {
