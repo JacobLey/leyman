@@ -45,6 +45,8 @@ npm i -D @leyman/nx-plugin @leyman/configs
 
 Each project then installs what its targets run: `@swc/cli`, `@swc/core` and `typescript` to build, `mocha` or `vitest` and `c8` to test, `eslint`, and `@biomejs/biome` at the workspace root. `check-package` runs [`@leyman/check-package`](https://www.npmjs.com/package/@leyman/check-package), and `update-ts-references` needs `@nx/js`.
 
+The plugin is ESM only, for Nx 24 on Node.js 22.13 or later.
+
 ## Example
 
 `nx.json`:
@@ -165,7 +167,7 @@ Then it installs the dependencies, unless `--skipInstall`.
 nx g @leyman/nx-plugin:package packages/my-lib --description "Does things."
 ```
 
-Adds a TypeScript ESM package: `package.json`, `tsconfig.json` (extending `@leyman/configs`), `src/index.ts`, a first test with its `test/tsconfig.json`, `eslint.config.js`, a `README.md`, and a `project.json` declaring as `{}` the targets the plugin infers from those files, so nx-lifecycle wires them. Then it installs the dependencies, unless `--skipInstall`, and `nx sync` adds the `tsconfig.json` references.
+Adds a TypeScript ESM package: `package.json`, `tsconfig.json` (extending `@leyman/configs`), `src/index.ts`, a first test with its `test/tsconfig.json`, `eslint.config.js`, a `README.md`, and a `project.json` declaring as `{}` the targets the plugin infers from those files, so nx-lifecycle wires them. Then it installs the dependencies, unless `--skipInstall`. It doesn't add the `tsconfig.json` references, so run `nx sync` next: until then, Nx refuses to run tasks because the workspace is out of sync.
 
 | Option            | Default                   | Description                                                                                                                                                                                                                                               |
 | ----------------- | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
