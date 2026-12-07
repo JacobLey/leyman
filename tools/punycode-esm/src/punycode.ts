@@ -253,13 +253,10 @@ export const decode = (input: string): string => {
     let bias = initialBias;
 
     // Handle the basic code points: let `basic` be the number of input code
-    // points before the last delimiter, or `0` if there is none, then copy
-    // the first basic code points to the output.
+    // points before the last delimiter (`-1` if there is none, which copies
+    // nothing), then copy the first basic code points to the output.
 
-    let basic = input.lastIndexOf(delimiter);
-    if (basic < 0) {
-        basic = 0;
-    }
+    const basic = input.lastIndexOf(delimiter);
 
     for (let j = 0; j < basic; ++j) {
         const codePoint = input.codePointAt(j)!;
