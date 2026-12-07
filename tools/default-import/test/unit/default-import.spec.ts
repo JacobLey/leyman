@@ -182,6 +182,12 @@ suite('defaultImport', () => {
         });
     });
 
+    test('Keeps the default of a plain object', () => {
+        // Neither a module namespace nor flagged `__esModule`, so `default` is just a key
+        const plain = { default: 1 };
+        expect(DefaultImport.defaultImport(plain)).to.equal(plain);
+    });
+
     test('Handles literals', () => {
         // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- `undefined` in, `undefined` out, which is the case under test
         expect(DefaultImport.defaultImport(undefined)).to.equal(undefined);
