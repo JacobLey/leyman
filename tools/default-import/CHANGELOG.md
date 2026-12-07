@@ -1,5 +1,13 @@
 # Change Log
 
+## 3.1.4
+
+### Patch Changes
+
+- 5285578: README: state the supported Node.js version.
+- 92bd7cd: Type-check the README's examples against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 3.1.3
 
 ### Patch Changes

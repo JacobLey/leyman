@@ -1,5 +1,13 @@
 # idempotency-keys
 
+## 0.3.2
+
+### Patch Changes
+
+- 104df4e: The README says that `handle()` and `begin()` reject with `IdempotencyKeysOptionError` for an empty or not well-formed scope, operation or key, that an empty or over 63-byte Postgres table or channel name throws (or rejects) with it, that a replay's header names are lower case, and lists `DynamoDbStore` among the stores `store` takes.
+- c3c7d59: The README's "Without fetch" example used `return` at the top level of a module, which doesn't compile; it is now the body of a function. Type-check the README's examples against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 0.3.1
 
 ### Patch Changes

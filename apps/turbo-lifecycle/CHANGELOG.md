@@ -1,5 +1,41 @@
 # turbo-lifecycle
 
+## 0.1.2
+
+### Patch Changes
+
+- 9d26ffc: README: say that `--no-check` writes the files in CI.
+- Updated dependencies [a493b9b]
+- Updated dependencies [14785de]
+- Updated dependencies [a4f30be]
+- Updated dependencies [5093e4b]
+- Updated dependencies [34563a8]
+- Updated dependencies [f320aa7]
+- Updated dependencies [3eeb525]
+- Updated dependencies [b4c2335]
+- Updated dependencies [c591f15]
+- Updated dependencies [82b90d4]
+- Updated dependencies [807b5f9]
+- Updated dependencies [4eacba9]
+- Updated dependencies [05047cd]
+- Updated dependencies [92fa10e]
+- Updated dependencies [2c2ec8a]
+- Updated dependencies [430bdb3]
+- Updated dependencies [17aae4d]
+- Updated dependencies [09fde77]
+- Updated dependencies [5710406]
+- Updated dependencies [374867b]
+- Updated dependencies [46bec35]
+  - juniper-validator@0.8.1
+  - haywire@2.0.11
+  - entry-script@4.3.1
+  - format-file@2.1.1
+  - haywire-launcher@1.1.5
+  - juniper@2.10.1
+  - lifecycle-planner@0.1.1
+  - parse-cwd@2.1.5
+  - unknown-error@0.2.5
+
 ## 0.1.1
 
 ### Patch Changes

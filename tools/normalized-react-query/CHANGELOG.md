@@ -1,5 +1,13 @@
 # normalized-react-query
 
+## 2.4.5
+
+### Patch Changes
+
+- 195078d: The README notes that `infinite()` takes its type arguments as `<TParams, TData, TPageParam>` while the `Infinite` type takes `TPageParam` before `TData`, and that explicit type arguments to `resource()` leave the key typed `readonly unknown[]` unless it is given too. The Example no longer imports types it doesn't use.
+- 31d3084: Type-check the README's examples against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 2.4.4
 
 ### Patch Changes

@@ -1,5 +1,17 @@
 # weighted-rendezvous-hash
 
+## 0.3.1
+
+### Patch Changes
+
+- 164c439: `moved()` returns exactly `0` when no key can move (the same nodes, or every size scaled alike), where shares that don't sum to exactly 1 in floating point, such as seven nodes of equal size, left about `1e-16`.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [26dd879]
+- Updated dependencies [db00425]
+- Updated dependencies [82f2e68]
+- Updated dependencies [46bec35]
+  - constant-consistent-hash@0.3.4
+
 ## 0.3.0
 
 ### Minor Changes

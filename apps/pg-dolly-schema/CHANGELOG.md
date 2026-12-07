@@ -1,5 +1,22 @@
 # pg-dolly-schema
 
+## 0.2.1
+
+### Patch Changes
+
+- 4283493: The README states the supported Node.js version (24 or later), and that an invalid `--prefix` is reported by its message alone, like the CLI's other expected failures.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [5093e4b]
+- Updated dependencies [27f61e4]
+- Updated dependencies [957e121]
+- Updated dependencies [4eacba9]
+- Updated dependencies [2246467]
+- Updated dependencies [103161c]
+- Updated dependencies [46bec35]
+  - entry-script@4.3.1
+  - pg-dolly@0.5.1
+  - populate-files@2.1.1
+
 ## 0.2.0
 
 ### Minor Changes

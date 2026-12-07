@@ -1,5 +1,13 @@
 # iso-crypto
 
+## 4.0.1
+
+### Patch Changes
+
+- f035ede: `IsoCryptoInputError`'s documentation lists an option outside its type and input that isn't `InputText` among its causes, as iso-crypto 4 checks both.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- 1c889bc: Every option is checked against its type when called, so a value outside it, such as an unknown hash name from untyped JavaScript or a cast, throws an `IsoCryptoInputError` (or rejects with one, from a function that returns a promise) with the same message on Node.js and in every browser. It used to throw whatever `node:crypto` or Web Crypto threw, which differed, or was taken for another value: `encode` with an unknown encoding returned base64url, `decode` read text with an unknown encoding as base64, and `deriveKey` on Node.js ran PBKDF2 for an unknown algorithm. The options checked are hashes (including `size`, and `raw` only where hashing can be skipped), encryptions (including AES-GCM's 128 or 256 bits), curves, encodings, `deriveKey`'s `algorithm`, `InputText` itself, and `randomBytes`' size and `deriveKey`'s `size` and `iterations`, which must be numbers. `iso-crypto/unsafe-legacy-errors` throws a `TypeError` for an option outside its type, as iso-crypto 3 didn't check them.
+
 ## 4.0.0
 
 ### Major Changes

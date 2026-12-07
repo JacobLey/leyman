@@ -1,5 +1,34 @@
 # load-populate-files
 
+## 2.1.2
+
+### Patch Changes
+
+- 90ad9e3: The README states the Node.js version it requires (24 or later), and that `LoadPopulateFilesError` is exported, with the config module's absolute `filePath`.
+- Updated dependencies [a493b9b]
+- Updated dependencies [14785de]
+- Updated dependencies [5285578]
+- Updated dependencies [5093e4b]
+- Updated dependencies [b4c2335]
+- Updated dependencies [c591f15]
+- Updated dependencies [807b5f9]
+- Updated dependencies [957e121]
+- Updated dependencies [92bd7cd]
+- Updated dependencies [4eacba9]
+- Updated dependencies [430bdb3]
+- Updated dependencies [17aae4d]
+- Updated dependencies [5710406]
+- Updated dependencies [103161c]
+- Updated dependencies [374867b]
+- Updated dependencies [46bec35]
+  - juniper-validator@0.8.1
+  - default-import@3.1.4
+  - entry-script@4.3.1
+  - juniper@2.10.1
+  - parse-cwd@2.1.5
+  - populate-files@2.1.1
+  - unknown-error@0.2.5
+
 ## 2.1.1
 
 ### Patch Changes

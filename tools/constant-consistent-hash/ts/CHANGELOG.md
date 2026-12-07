@@ -1,5 +1,14 @@
 # constant-consistent-hash
 
+## 0.3.4
+
+### Patch Changes
+
+- 26dd879: The test vectors it ships for ports (`out/test-vectors.json`) also cover the smallest code point of each UTF-8 length and the first after the surrogates, and two ranges that are neither powers of 2 nor one past (3 × 2^31 and 2^47 + 2^46), where a key can land on its block's second bucket.
+- db00425: The README states the Node.js version it requires (22.12 or later), and that the `ConsistentHashOptions` and `KeyHash` types are exported.
+- 82f2e68: Type-check the README's examples against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 0.3.3
 
 ### Patch Changes

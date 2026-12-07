@@ -1,5 +1,13 @@
 # haywire-launcher
 
+## 1.1.5
+
+### Patch Changes
+
+- f320aa7: README: `launch()` takes a sync container too, and its options are typed `LaunchOptions`.
+- 92fa10e: Type-check the README's examples against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 1.1.4
 
 ### Patch Changes

@@ -1,5 +1,16 @@
 # juniper-arbitrary
 
+## 0.3.1
+
+### Patch Changes
+
+- 889e34f: Type-check the README's examples against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [5285578]
+- Updated dependencies [92bd7cd]
+- Updated dependencies [46bec35]
+  - default-import@3.1.4
+
 ## 0.3.0
 
 ### Minor Changes

@@ -1,5 +1,12 @@
 # @leyman/expect
 
+## 0.1.3
+
+### Patch Changes
+
+- 5a8026f: Type-check the README's examples against the package's types.
+- 76cd652: README: state the Node.js version it supports.
+
 ## 0.1.2
 
 ### Patch Changes

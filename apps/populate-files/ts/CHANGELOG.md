@@ -1,5 +1,24 @@
 # populate-files
 
+## 2.1.1
+
+### Patch Changes
+
+- 957e121: The README states the Node.js version it requires (24 or later), and that a `PopulateFilesCheckError` file's `difference` is a string, with an example.
+- 103161c: Type-check the README's examples against the package's types.
+- Updated dependencies [34563a8]
+- Updated dependencies [e592faa]
+- Updated dependencies [807b5f9]
+- Updated dependencies [05047cd]
+- Updated dependencies [f9ac922]
+- Updated dependencies [5710406]
+- Updated dependencies [374867b]
+- Updated dependencies [46bec35]
+  - format-file@2.1.1
+  - generated-signature@0.3.5
+  - parse-cwd@2.1.5
+  - unknown-error@0.2.5
+
 ## 2.1.0
 
 ### Minor Changes

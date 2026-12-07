@@ -1,5 +1,13 @@
 # haywire
 
+## 2.0.11
+
+### Patch Changes
+
+- a4f30be: - `HaywireCircularDependencyError`'s message says how to fix a cycle: mark one of its dependencies `.deferred()`, and, where it closes through a supplier, put a singleton on it or a request scope with every supplier propagating scope. The README now says first that `container.check()` needs a `.deferred()` dependency on every cycle, since a supplier alone doesn't break one.
+- 3eeb525: README: a request to a disposed container throws `HaywireContainerDisposedError` (`HaywireError` is abstract).
+- 2c2ec8a: Fix README examples that didn't compile: the supplier example's `IdMiddleware` called `randomSupplier()` instead of `this.randomSupplier()`, the seed provider's `seed` parameter had no type, the deferred example imported a `defer` named export that `p-defer` doesn't have (it's the default export), the container factory example called `express().get()` without a path and didn't import `createModule`, the modules example didn't import `bind`, the `PickySet` example's `has(2)` was meant to return `false` for a value already added, and two alternative bindings shared the name `userServiceBinding`.
+
 ## 2.0.10
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # aws-emulator-launch
 
+## 0.2.1
+
+### Patch Changes
+
+- bb7a284: Kill the emulators a process started and never stopped when it exits (by `process.exit()`, an uncaught exception, or a test runner that skipped the hook calling `stop()`), rather than leave each running until its idle timeout. A process killed by a signal runs no exit listener, so its emulators still end at their idle timeout.
+- 5a62dde: The README says that the package's declarations need `@types/node`, and names the `AwsEmulatorConnection` and `AwsClientConfig` types `awsClientConfig()` takes and returns. `AwsEmulatorFileError`'s documentation no longer says a missing certificate raises it, since only an unreadable file, or a config or credentials file without the region or a key, does.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 0.2.0
 
 ### Minor Changes

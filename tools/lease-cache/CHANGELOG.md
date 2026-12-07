@@ -1,5 +1,13 @@
 # lease-cache
 
+## 0.4.5
+
+### Patch Changes
+
+- 444ec41: The README states the supported Node.js version (22.12 or later).
+- f5a6e55: Type-check the README's examples against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 0.4.4
 
 ### Patch Changes

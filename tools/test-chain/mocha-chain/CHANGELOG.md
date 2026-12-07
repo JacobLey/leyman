@@ -1,5 +1,20 @@
 # mocha-chain
 
+## 1.3.1
+
+### Patch Changes
+
+- b1e5875: A hook or test chained from a hook that failed no longer runs. Before, an `after`/`afterEach` hook chained from a failed hook ran with the context from before the failure, missing what its types said it receives, and one chained from a hook the framework skipped after the failure (such as a later `before` in the same suite) failed with a misleading `HookOrderError`. Now neither runs, nor does anything chained from them, and the framework reports only the original failure. Hooks that aren't chained from the failed hook still run as the framework runs them, such as the suite's `after` hooks after a failed `before`, so chain a cleanup from the hook that creates what it cleans up. A skipped `done`-style callback has `done` called for it.
+- 9da8f01: Give hooks and tests chained from a `before` or `after` hook the context of its latest run when the framework runs the same suites again in one process, as Mocha does when `run()` is called again (StrykerJS runs every mutant that way). They used to get the first run's context, so an `after` hook cleaned up only what the first run made, and an `after` hook chained from a nested suite's `after` hook failed with a `HookOrderError` from the second run on.
+- 320dab9: A hook that returns a `Promise` of a number, string, boolean, bigint or symbol is a type error, as the same value without the promise already was. It used to compile and then fail with `HookContextError` when the hook ran, as in `beforeEach(() => db.insert(user))` where `insert` resolves to a boolean.
+- 861dc84: The README and the shipped skill say that a hook returning a `Promise` of a number, string or boolean (such as `beforeEach(() => db.insert(user))`) compiles but fails with `HookContextError`, and that Mocha 12 or later is required. The skill no longer suggests typing `this` by hand.
+- 5907e19: Type-check the README's examples against the package's types.
+- Updated dependencies [b1e5875]
+- Updated dependencies [9da8f01]
+- Updated dependencies [320dab9]
+- Updated dependencies [600217a]
+  - test-chain-core@0.2.4
+
 ## 1.3.0
 
 ### Minor Changes
