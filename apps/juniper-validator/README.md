@@ -39,6 +39,9 @@ npm i juniper juniper-validator
 
 ## Example
 
+<!-- twoslash
+declare const value: unknown;
+-->
 ```ts
 import { mergeSchema, numberSchema, stringSchema, type SchemaType } from 'juniper';
 import { makeValidator, type JuniperValidator } from 'juniper-validator';
@@ -109,6 +112,11 @@ Exported as a type. Implements the [StandardSchema v1](https://standardschema.de
 
 Type guard. Returns `true` if `value` matches the schema, narrowing the type to `T`.
 
+<!-- twoslash
+import type { JuniperValidator } from 'juniper-validator';
+declare const validator: JuniperValidator<string>;
+declare const value: unknown;
+-->
 ```ts
 if (validator.is(value)) {
     // value is T
@@ -121,6 +129,12 @@ Throws an `Error` if validation fails. Its message lists each issue `validate` w
 
 TypeScript only narrows with an assertion function whose type is written out. Calling `assert` on `const validator = makeValidator(schema)`, or on a destructured `const { assert } = validator`, fails with `TS2775: Assertions require every name in the call target to be declared with an explicit type annotation`. Annotate the validator with `JuniperValidator<T>`, or the function with `AssertionType`:
 
+<!-- twoslash
+import { stringSchema } from 'juniper';
+import { makeValidator, type AssertionType, type JuniperValidator } from 'juniper-validator';
+declare const value: unknown;
+declare const other: unknown;
+-->
 ```ts
 const validator: JuniperValidator<string> = makeValidator(stringSchema());
 validator.assert(value);
@@ -136,9 +150,14 @@ assertString(other);
 
 Convenience shorthand for the StandardSchema `~standard.validate` method. Returns `{ value: T }` on success, or `{ issues: StandardSchemaV1.Issue[] }` on failure. Each issue is an [Ajv error object](https://ajv.js.org/api.html#error-objects) with a `message` string and a `path` to the invalid value (array indices as numbers, and missing or extra properties at that property).
 
+<!-- twoslash
+import type { JuniperValidator } from 'juniper-validator';
+declare const validator: JuniperValidator<string>;
+declare const value: unknown;
+-->
 ```ts
 const result = validator.validate(value);
-if ('issues' in result) {
+if (result.issues) {
     console.error(result.issues.map(i => i.message));
 }
 ```
@@ -167,6 +186,10 @@ Generates the source of a module exporting a `JuniperValidator` for each schema,
 
 Extracts the inferred data type `T` from a `JuniperValidator<T>` instance type.
 
+<!-- twoslash
+import type { JuniperValidator } from 'juniper-validator';
+declare const validator: JuniperValidator<string>;
+-->
 ```ts
 import type { ValidatorType } from 'juniper-validator';
 
@@ -178,6 +201,10 @@ type MyType = ValidatorType<typeof validator>;
 
 Extracts the assertion function signature from a `JuniperValidator<T>` instance type. Useful for typing parameters that accept an assertion function.
 
+<!-- twoslash
+import type { JuniperValidator } from 'juniper-validator';
+declare const validator: JuniperValidator<string>;
+-->
 ```ts
 import type { AssertionType } from 'juniper-validator';
 
@@ -208,6 +235,16 @@ Ideally that work happens once, when the project is built, and each process only
 
 A script run by the build generates the module:
 
+<!-- twoslash
+// @filename: schemas.d.ts
+declare module '@my-app/schemas' {
+    import type { Schema } from 'juniper';
+    export const note: Schema<{ text: string }>;
+    export const user: Schema<{ name: string }>;
+}
+// @filename: index.ts
+/// <reference types="node" />
+-->
 ```ts
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { standaloneModule } from 'juniper-validator';
@@ -227,6 +264,15 @@ await writeFile('generated/validators.d.ts', dts);
 
 And the code imports it:
 
+<!-- twoslash
+// @filename: validators.d.ts
+declare module '*/generated/validators.js' {
+    import type { JuniperValidator } from 'juniper-validator';
+    export const note: JuniperValidator<{ text: string }>;
+}
+// @filename: index.ts
+declare const body: unknown;
+-->
 ```ts
 import { note } from '../generated/validators.js';
 

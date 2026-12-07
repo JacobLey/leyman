@@ -14,6 +14,7 @@
         "args": "--not-published scripts"
       }
     },
+    "readme-typecheck": {},
     "update-ts-references": {},
     "tsc": {},
     "tsc-test": {},
