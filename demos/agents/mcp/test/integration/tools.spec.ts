@@ -171,6 +171,34 @@ suite('Tools', () => {
             });
         });
 
+        withAgent.test(
+            'Reads a note whole when the API adds a property',
+            async ({ agent, api, apiFetch, db }) => {
+                api.use(async request => {
+                    const response = await apiFetch(request);
+                    return request.method === 'GET' && response.ok
+                        ? Response.json({ ...(await response.json()), pinned: true })
+                        : response;
+                });
+                const [row] = await db
+                    .insert(notes)
+                    .values({ owner: defaultUser, title: 'Dolly', body: 'A sheep' })
+                    .returning();
+
+                const result = await agent.client.callTool({
+                    name: 'read_note',
+                    arguments: { id: row!.id },
+                });
+
+                expect(result.structuredContent).to.deep.equal({
+                    id: row!.id,
+                    title: 'Dolly',
+                    body: 'A sheep',
+                    createdAt: row!.createdAt.toISOString(),
+                });
+            }
+        );
+
         withAgent.test('Says how to find an id that exists', async ({ agent }) => {
             const result = await agent.client.callTool({
                 name: 'read_note',

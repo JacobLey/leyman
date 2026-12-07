@@ -121,7 +121,9 @@ export const registerNoteTools = (
             if (read.status !== 200) {
                 throw new NotesMcpApiError('getNote', read.status);
             }
-            return success(read.body);
+            // Only what the output schema names, so a property the API adds later can't fail the tool's output
+            const { title, body, createdAt } = read.body;
+            return success({ id: read.body.id, title, body, createdAt });
         })
     );
 
