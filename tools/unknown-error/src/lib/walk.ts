@@ -163,7 +163,7 @@ const labels: Readonly<Record<ErrorRelation, string>> = {
 const describe = (error: Error): string => {
     const name = safeGet(error, 'name');
     const message = getErrorMessage(error);
-    const nameText = typeof name === 'string' ? name : safeStringify(name);
+    const nameText = safeStringify(name);
     const header = message ? `${nameText}: ${message}` : nameText;
 
     const stack = safeGet(error, 'stack');
@@ -188,6 +188,7 @@ export const formatError = (value: unknown, options: WalkOptions = {}): string =
     const lines: string[] = [];
     for (const { error, depth, relation, truncated } of walk(value, options, formatError)) {
         const indent = ' '.repeat(INDENT_WIDTH * Math.min(depth, MAX_INDENT_DEPTH));
+        // `split` always returns at least one line, so the default is only for the type checker
         const [first = '', ...rest] = describe(error).split('\n');
         lines.push(`${indent}${labels[relation]}${first}`, ...rest.map(line => indent + line));
         if (truncated) {

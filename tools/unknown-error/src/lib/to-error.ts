@@ -158,7 +158,7 @@ export const getErrorMessage = (value: unknown): string => {
     }
     try {
         const { message } = convertError(value, getErrorMessage);
-        return typeof message === 'string' ? message : safeStringify(message);
+        return safeStringify(message);
     } catch {
         return UNREADABLE_MESSAGE;
     }

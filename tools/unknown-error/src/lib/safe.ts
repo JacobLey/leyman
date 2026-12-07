@@ -169,9 +169,6 @@ const stringifyObject = (value: object): string => {
  * @returns a readable description
  */
 export const safeStringify = (value: unknown): string => {
-    if (typeof value === 'string') {
-        return value;
-    }
     if (typeof value === 'bigint') {
         return `${value}n`;
     }
@@ -180,6 +177,6 @@ export const safeStringify = (value: unknown): string => {
         const name = safeGet(value, 'name');
         return typeof name === 'string' && name ? `[Function ${name}]` : '[Function (anonymous)]';
     }
-    // Otherwise `null`, `undefined`, booleans, numbers and symbols, none of which can throw here
+    // Otherwise strings, `null`, `undefined`, booleans, numbers and symbols, none of which can throw here
     return isObject(value) ? stringifyObject(value) : String(value);
 };
