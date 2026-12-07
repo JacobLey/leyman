@@ -53,12 +53,12 @@ const result = await formatText(
     `{     "abc":123   ,\n     "efg":\n              456}`,
     { ext: '.json' }
 );
-// result === '{\n  "abc": 123,\n  "efg": 456\n}\n'
+// With Biome's or Prettier's default settings, result === '{ "abc": 123, "efg": 456 }\n'
 ```
 
 ## Usage
 
-`format-file` is an ESM module. It _must_ be `import`ed. To load from a CJS module, use dynamic import: `const { formatFile } = await import('format-file');`.
+`format-file` is an ESM module, and requires Node.js 24 or later. It _must_ be `import`ed. To load from a CJS module, use dynamic import: `const { formatFile } = await import('format-file');`.
 
 Without `formatter` (`'inherit'`, the default), if neither biome nor prettier is installed, files and text are left unchanged. Naming a formatter (`formatter: 'biome'` or `'prettier'`) asks for that one, so if it isn't installed, the promise rejects with a [`FormatterNotInstalledError`](#formatternotinstallederror) naming the package to install. A file that does not exist is left unchanged too, as is a file the formatter's own ignore settings exclude, and a file it doesn't support (such as `.less` for Biome), and with `formatText`, text whose language Biome's config turns formatting off for (`json.formatter.enabled: false`, say). None of these is reported. Since the output may not be formatted at all, it is best to generate reasonable output to begin with (for example `JSON.stringify(data, null, 2)`).
 
