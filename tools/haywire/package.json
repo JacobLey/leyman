@@ -61,14 +61,18 @@
     "@leyman/expect": "workspace:^",
     "@swc/cli": "catalog:",
     "@swc/core": "catalog:",
+    "@types/express": "catalog:",
     "@types/mocha": "catalog:",
     "@types/node": "catalog:node-24",
+    "@types/pg": "catalog:",
     "@typescript/native": "catalog:",
     "c8": "catalog:",
     "eslint": "catalog:",
     "expect-type": "catalog:",
+    "express": "catalog:",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
+    "pg": "catalog:",
     "typescript": "catalog:"
   }
 }

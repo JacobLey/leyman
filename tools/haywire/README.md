@@ -127,6 +127,15 @@ userService.connect();
 
 This one binds an interface to its implementation, gives `UserService` an optional dependency, and reads the database's credentials from the environment in a separate module. It is in one file for brevity: where you define ids and bindings is up to you.
 
+<!-- twoslash
+/// <reference types="node" />
+// @errors: 2769 2345
+declare class PostgresClient {
+    constructor(url: string, password: string);
+    query(sql: string, params: readonly unknown[]): unknown;
+}
+-->
+
 ```ts
 import { bind, createContainer, createModule, identifier, singletonScope } from 'haywire';
 
@@ -221,6 +230,13 @@ This is where the `identifier()` method comes into play. It is the most basic bu
 
 This `HaywireId` class has the extra perks of methods like `.nullable()` to indicate allowed values of `UserService | null`. We can also attach a name to the class to distinguish it from potential other implementations that are in use. `id.named('userService')`. A named id is _not_ interchangeable with a non-named, or other named id. If you aren't feeling particularly clever about naming, you can guarantee uniqueness of your implementation using symbols:
 
+<!-- twoslash
+import { identifier } from 'haywire';
+declare class UserService {
+    connect(): void;
+}
+-->
+
 ```ts
 const sym = Symbol();
 const namedId = identifier(UserService).named(sym);
@@ -234,6 +250,14 @@ Sometimes we want to inject values that don't map directly to a class. Most like
 
 
 ** **NOTE!!** ** This is the one place where Haywire is potentially type unsafe. Since types and generics do not exist at runtime, haywire has no way of knowing if an id has been instantiated before. Therefore it is _critical_ to only have a single instance of an id for a given type.
+
+<!-- twoslash
+// @errors: 2367
+import { identifier } from 'haywire';
+declare class UserService {
+    connect(): void;
+}
+-->
 
 ```ts
 const userServiceId = identifier(UserService);
@@ -270,6 +294,33 @@ The parameters to the provider line up with order that dependencies are provided
 
 See below for examples of when/how to approach different binding patterns.
 
+<!-- twoslash
+/// <reference types="node" />
+// @errors: 2345
+import { bind, identifier } from 'haywire';
+interface ILogger {
+    info(message: string): void;
+}
+interface IDatabase {
+    getRowById(table: string, id: number): unknown;
+}
+declare class UserService {
+    constructor(database: IDatabase, logger?: ILogger);
+}
+declare class Database implements IDatabase {
+    constructor(logger: ILogger, url: string, password: string);
+    getRowById(table: string, id: number): unknown;
+}
+declare class Logger implements ILogger {
+    info(message: string): void;
+}
+const loggerId = identifier<ILogger>();
+const databaseId = identifier<IDatabase>();
+const dbUrlId = identifier<string>().named('dbUrl');
+const dbPasswordId = identifier<string>().named('dbPassword');
+const fooId = identifier<number>().named('foo');
+-->
+
 ```ts
 // Provider before dependencies.
 export const userServiceBinding = bind(UserService)
@@ -285,7 +336,7 @@ export const userServiceBinding = bind(UserService)
 
 
 // Constructor provider before dependencies:
-export const userServiceBinding = bind(UserService)
+export const constructorUserServiceBinding = bind(UserService)
     // If the id is backed by a class, we can just use the constructor without explicitly writing it out!
     .withConstructorProvider()
     // `withDependencies` will be type checked, and will create a build failure if the provided id does not satisfy requirements
@@ -320,7 +371,7 @@ export const loggerBinding = bind(loggerId)
 
 // Passing an instance directly:
 export const urlBinding = bind(dbUrlId)
-    // Error! Value is string | null but id expects string
+    // Error! Value is string | undefined but id expects string
     .withInstance(process.env.DATABASE_URL);
 ```
 
@@ -329,6 +380,18 @@ Once a binding has been created, it may be modified further. Note that like ever
 A common use case is attaching a scope to a binding. Scopes tell Haywire when and how often to construct an instance.
 
 In the [Example](#example) above, we scoped the logger as a singleton, meaning it will only ever be created once and every dependent on logger will receive the same instance.
+
+<!-- twoslash
+import { bind, identifier, singletonScope } from 'haywire';
+interface ILogger {
+    info(message: string): void;
+}
+declare class Logger implements ILogger {
+    info(message: string): void;
+}
+const loggerId = identifier<ILogger>();
+const loggerBinding = bind(loggerId).withAsyncFactory(async () => new Logger());
+-->
 
 ```ts
 const scopedloggerBinding = loggerBinding.scoped(singletonScope);
@@ -339,6 +402,13 @@ Note that singletons are not _globally_ singular, and just singular for a given 
 Scopes can also be "eager". This means that containers will _immediately_ attempt to construct this instance when a dependent is requested. Usually this is unnecessary but has two main advantages:
 1. Eager bindings can instantiate async providers, then `supply` them _synchronously_ to dependents.
 2. Expensive/slow operations can be pushed toward the start of processing, so that they are available earlier and will not block future requests.
+
+<!-- twoslash
+import { bind, identifier } from 'haywire';
+declare function aProvider(): Promise<A>;
+declare function bProvider(a: A): B;
+declare function cProvider(bSupplier: () => B): C;
+-->
 
 ```ts
 class A {}
@@ -367,6 +437,21 @@ const c = cProvider(() => {
 In the example above, combining these bindings into a module/container will not work as expected. `C` expects a method that _synchronously_ generates a new `B` every time. But `B` is dependent on `A` which is constructed _asynchronously_, which is impossible.
 
 But if `A`'s binding were "eager", then `C` can generate `A` ahead of time!
+
+<!-- twoslash
+import { bind } from 'haywire';
+class A {}
+class B {
+    constructor(private readonly a: A) {}
+}
+class C {
+    constructor(private readonly bSupplier: () => B) {}
+}
+const aBinding = bind(A).withAsyncFactory(async () => new A());
+declare function aProvider(): Promise<A>;
+declare function bProvider(a: A): B;
+declare function cProvider(bSupplier: () => B): C;
+-->
 
 ```ts
 import { eagerRequestScope } from 'haywire';
@@ -407,6 +492,14 @@ In the [binding](#binding-an-implementation-to-an-id) section above, we introduc
 
 Naively, we could just type an id to be a method that returns our desired value:
 
+<!-- twoslash
+import { bind, identifier } from 'haywire';
+// The reader's own request type
+interface Request {
+    id: string;
+}
+-->
+
 ```ts
 const randomId = identifier<() => string>();
 
@@ -422,7 +515,7 @@ class IdMiddleware {
     constructor(private readonly randomSupplier: () => string) {}
 
     attachId(req: Request) {
-        req.id = randomSupplier();
+        req.id = this.randomSupplier();
     }
 }
 bind(IdMiddleware).withDependencies([randomId]).withConstructorProvider();
@@ -438,12 +531,19 @@ If you are coming from Guice or Dagger, a Haywire supplier is what those librari
 
 A supplier is declared on the identifier using the `.supplier()` annotation. This will update the type of the id from `T` to `() => T`. Don't worry, like all things Haywire this is type-safe, and won't interfere with other ids matching `() => T` (without the supplier annotation).
 
+<!-- twoslash
+import { bind, identifier } from 'haywire';
+declare class IdMiddleware {
+    constructor(randomSupplier: () => string);
+}
+-->
+
 ```ts
 const randomId = identifier<string>();
 const seedId = identifier<number>();
 
 bind(randomId)
-    .withProvider(seed => {
+    .withProvider((seed: number) => {
         const rand = Math.random() + seed;
         return rand.toString(36).slice(2);
     })
@@ -486,6 +586,10 @@ Instead of expecting both the chicken and the egg to be synchronously available,
 
 Similar to suppliers, we can indicate a deferred dependency by marking the identifier as `.deferred()`. Don't worry, like all things Haywire, this is type safe and will not interfere with other identifiers that might declare a promise returning a similar type.
 
+<!-- twoslash
+import { bind, identifier } from 'haywire';
+-->
+
 ```ts
 class Chicken {
     constructor(private readonly egg: Egg) {}
@@ -509,6 +613,17 @@ A cycle that closes through a supplier is only accepted by `container.check()` w
 
 ** **NOTE!!** ** The promise passed to provider _will not_ resolve before the provider returns. You should _never_ block the provider on the result of a deferred promise. This will end up blocking the promise resolution infinitely. Since this issue is in provider implementation, it is not possible for Haywire to detect these kinds of issues at either build or execution time.
 
+<!-- twoslash
+import { bind, identifier } from 'haywire';
+// An egg that needs the chicken itself, not a promise of it
+declare class Egg {
+    constructor(chicken: Chicken);
+}
+declare class Chicken {
+    constructor(egg: Egg);
+}
+-->
+
 ```ts
 const eggBinding = bind(Egg).withDependencies([identifier(Chicken).deferred()]).withAsyncProvider(async chickenPromise => {
     // This will never move forward!
@@ -520,13 +635,23 @@ const eggBinding = bind(Egg).withDependencies([identifier(Chicken).deferred()]).
 The promise passed to the provider _will_ resolve before the request returns to the caller. However it is recommended to not expect all promises to be fully resolved at this point, since the actual callback execution of chained `.then()`s is not guaranteed to have finished by then, especially for synchronous requests.
 
 An oversimplified look at how the container handles deferred dependencies internally:
+<!-- twoslash
+declare class Chicken {
+    constructor(egg: Egg);
+}
+declare class Egg {
+    chicken?: Chicken;
+    constructor(chickenProm: Promise<Chicken>);
+}
+-->
+
 ```ts
-import { defer } from 'p-defer';
+import pDefer from 'p-defer';
 
 // Synchronous requests are still supported
 const getChicken = () => {
 
-    const deferredChickenPromise = defer();
+    const deferredChickenPromise = pDefer<Chicken>();
     // The chicken hasn't even begun to be created by the time Egg is created
     const egg = new Egg(deferredChickenPromise.promise);
     const chicken = new Chicken(egg);
@@ -541,6 +666,10 @@ const getChicken = () => {
 ### Lists
 
 Most ids may only have a single binding. Sometimes you want many independent bindings to contribute to one collection, such as a set of plugins or middleware. Mark the id as a list with `.list()`, and every binding for that id is collected into a single array.
+
+<!-- twoslash
+import { bind, createContainer, createModule, identifier } from 'haywire';
+-->
 
 ```ts
 interface Plugin {
@@ -565,6 +694,14 @@ container.get(pluginId);
 ```
 
 A `list()` binding's provider returns a _single_ element. If one provider should contribute several elements at once, bind with `.list('multi')` and return an array (return `[]` to contribute nothing). `list()` and `list('multi')` bindings for the same id are collected together, and depending on either form resolves the full list.
+
+<!-- twoslash
+import { bind, identifier } from 'haywire';
+interface Plugin {
+    name: string;
+}
+const pluginId = identifier<Plugin>().list();
+-->
 
 ```ts
 bind(pluginId.list('multi')).withFactory(() => [{ name: 'a' }, { name: 'b' }]);
@@ -596,8 +733,12 @@ You can also attach an entire other module! `module.mergeModule(otherModule)` wi
 
 It is important that one-and-only-one binding is declared for every dependency, so Haywire enforces this with both type safety and runtime enforcement!
 
+<!-- twoslash
+// @errors: 2345
+-->
+
 ```ts
-import { createModule } from 'haywire';
+import { bind, createModule } from 'haywire';
 
 class A { a = 1 }
 class B { b = 2 }
@@ -639,6 +780,18 @@ If you declare a binding that returns a nullable value, Haywire will enforce tha
 
 Similarly introducing dependencies that require a stricter version of existing outputs, is also an error.
 
+<!-- twoslash
+// @errors: 2345
+import { bind, createModule, identifier } from 'haywire';
+class A {
+    constructor(b: B | null, c: C | undefined) {}
+}
+class B {
+    constructor(c: C) {}
+}
+class C {}
+-->
+
 ```ts
 const aModule = createModule(
     bind(A).withDependencies([
@@ -668,6 +821,23 @@ cModule.mergeModule(bModule);
 ### Replacing bindings in tests
 
 Adding a second binding for an id is a type error, so swapping a real implementation for a fake uses `module.replaceBinding()` instead. It returns a new module, so the original stays untouched for other tests.
+
+<!-- twoslash
+// @filename: app.ts
+import { bind, createModule, identifier } from 'haywire';
+export interface IDatabase {
+    getRowById(table: string, id: number): unknown;
+}
+export const databaseId = identifier<IDatabase>();
+class UserService {
+    constructor(private readonly database: IDatabase) {}
+}
+export const appModule = createModule(
+    bind(databaseId).withFactory((): IDatabase => ({ getRowById: () => null }))
+).addBinding(bind(UserService).withDependencies([databaseId]).withConstructorProvider());
+// @filename: index.ts
+import type { IDatabase } from './app.js';
+-->
 
 ```ts
 import { bind, createContainer } from 'haywire';
@@ -702,6 +872,14 @@ A module by itself is not guaranteed to be a complete set of bindings, and may b
 Once we do have a full set of dependencies, and have told Haywire how to create every type we will need, we can create a container!
 
 The `createContainer(<module>)` API will return a container that is capable of instantiating resources on request. Yet again, this is type safe! If you try to pass a module that does not have every dependency satisfied, it will result in a type error!
+
+<!-- twoslash
+// @errors: 2769
+class A {
+    constructor(b: B) {}
+}
+class B {}
+-->
 
 ```ts
 import { bind, createContainer, createModule } from 'haywire';
@@ -761,8 +939,16 @@ Instead of converting a module to a container, we can instead convert it to a co
 
 Like everything else in Haywire, a `ContainerFactory` is immutable and type safe, so adding a binding returns a _new_ `ContainerFactory` with updated typing. Attempting to attach an implementation that already exists or does not satisfy the dependency requirements will result in both type and runtime errors.
 
+<!-- twoslash
+// @errors: 2345
+class A {
+    constructor(req: express.Request, res: express.Response) {}
+}
+class B {}
+-->
+
 ```ts
-import { bind, createContainer, createContainerFactory, identifier } from 'haywire';
+import { bind, createContainer, createContainerFactory, createModule, identifier } from 'haywire';
 import express from 'express';
 
 const reqId = identifier<express.Request>();
@@ -779,7 +965,7 @@ factory.check();
 // Also same as `container.wire()`
 factory.wire();
 
-express().get((req, res) => {
+express().get('/', (req, res) => {
 
     // Error! We haven't bound all required dependencies.
     factory.toContainer();
@@ -810,6 +996,14 @@ Container factories can only be provided with instances, you cannot define a new
 Singletons often hold resources that must be released on shutdown, like database pools, sockets and file handles. `container.disposeAsync()` releases every singleton the container created, in reverse creation order, so each instance is disposed before the instances it depends on. Containers are also `AsyncDisposable`, so `await using` works too.
 
 By default, an instance is disposed with its own `Symbol.asyncDispose` or `Symbol.dispose` method, if it has one. Use `.withDisposer()` for anything else, or `.withDisposer(null)` to leave an instance alone.
+
+<!-- twoslash
+/// <reference types="node" />
+declare class UserRepository {
+    constructor(pool: pg.Pool);
+    [Symbol.asyncDispose](): Promise<void>;
+}
+-->
 
 ```ts
 import { bind, createContainer, createModule, identifier, singletonScope } from 'haywire';
@@ -844,6 +1038,19 @@ process.on('SIGTERM', async () => {
 #### Per-request containers
 
 Every container made by a [`ContainerFactory`](#combining-containers-with-dynamic-runtime-values) has its own singletons. So for a container per request, `singletonScope` means "once per request", and disposing the container at the end of the request releases exactly what that request created. App-wide instances passed in with `bindInstance()` belong to the app, so they are left alone.
+
+<!-- twoslash
+import { bind, createContainerFactory, createModule, identifier, singletonScope } from 'haywire';
+import pg from 'pg';
+declare class RequestHandler {
+    constructor(connection: pg.PoolClient, requestId: string);
+    handle(ctx: object): Promise<void>;
+}
+// The reader's web framework, such as Koa
+declare const app: {
+    use(middleware: (ctx: object, next: () => Promise<void>) => Promise<void>): void;
+};
+-->
 
 ```ts
 const poolId = identifier<pg.Pool>();
@@ -892,6 +1099,19 @@ Binding has dependency on synchronous supplier that must be async: [output id: R
 ```
 
 To see the whole graph, `container.toMermaid()` returns it as a [Mermaid](https://mermaid.js.org/) flowchart, which GitHub and most Markdown editors render. Each binding is a node labeled with its id and scope. The bindings of a list share its id, so each is also numbered in list order (`binding 1 of 2`). Arrows point to dependencies, dotted for suppliers and deferred dependencies, and a dependency with no binding is drawn as a dashed red node.
+
+<!-- twoslash
+import { bind, createContainer, createModule, eagerSingletonScope, identifier, singletonScope } from 'haywire';
+const dbUrlId = identifier<string>().named('dbUrl');
+class Database {
+    constructor(readonly url: string) {}
+}
+const container = createContainer(
+    createModule(bind(dbUrlId).withFactory(() => 'postgres://localhost/app').scoped(eagerSingletonScope)).addBinding(
+        bind(Database).withDependencies([dbUrlId]).withConstructorProvider().scoped(singletonScope)
+    )
+);
+-->
 
 ```ts
 console.log(container.toMermaid());
@@ -956,9 +1176,9 @@ Errors are nasty though, and we prefer to catch errors at build time before we e
 A lot of type validation is done using classic typescript. For example `id.nullable()` accepts an optional boolean value, so it can be written as:
 
 ```ts
-class HaywireId {
+declare class HaywireId {
     // In practice it is more complicated, but you get the idea...
-    nullable(enabled?: boolean): HaywireId {}
+    nullable(enabled?: boolean): HaywireId;
 }
 ```
 So typescript enforces you can only pass a boolean, easy enough!
@@ -979,6 +1199,10 @@ The same applies to bindings that are laxer or stricter than what they connect t
 A few validations have no argument to attach a message to, like `identifier<unknown>()`. They instead attach a type-only parameter (does not exist at runtime) called `invalidInput` that when satisfied is spread as an empty array, but when not satisfied requires an impossible value, which fails with "Expected 1 arguments".
 
 The best way to see this in action is the source code of this package, but a small example below can show an example of a "Set" that _only_ allows adding values that do not already exist.
+
+<!-- twoslash
+// @errors: 2345
+-->
 
 ```ts
 // This value will never exist at runtime, so it is impossible for callers to correctly reference
@@ -1028,7 +1252,7 @@ const pickySet = new PickySet()
 pickySet.add(2 as const);
 
 const yes: true = pickySet.has(1 as const);
-const no: false = pickySet.has(2 as const);
+const no: false = pickySet.has(3 as const);
 ```
 
 Of course you can get around most of these validations by casting as `any` or using `// @ts-expect-error`, but then there is no reasonable expectation of type safety anyways.
@@ -1051,6 +1275,10 @@ Haywire _extensively_ uses generics to track the state of various resources like
 In general, users should _not_ consider the generics as part of the API. They should allow Typescript's default values to be used, perhaps with the occasional `as const` assertion to parameters.
 
 That means the types of virtually all values should be inferred, rather than declared/enforced.
+
+<!-- twoslash
+// @noErrors
+-->
 
 ```ts
 // Do this!
@@ -1081,6 +1309,13 @@ The two exceptions to this rule are:
 
   Code that catches a provider's error by type around `get()` or `getAsync()` must check the `cause` instead:
 
+  <!-- twoslash
+  import { bind, createContainer, createModule, HaywireProviderError } from 'haywire';
+  declare class MissingEnvError extends Error {}
+  class App {}
+  const container = createContainer(createModule(bind(App).withConstructorFactory()));
+  -->
+
   ```ts
   try {
       container.get(App);
@@ -1092,6 +1327,12 @@ The two exceptions to this rule are:
   ```
 
   Or create the container with `unsafeRawProviderErrors` to throw provider errors as they are, as before 2.0:
+
+  <!-- twoslash
+  import { bind, createContainer, createModule } from 'haywire';
+  class App {}
+  const appModule = createModule(bind(App).withConstructorFactory());
+  -->
 
   ```ts
   const container = createContainer(appModule, { unsafeRawProviderErrors: true });
@@ -1183,6 +1424,10 @@ Represents a type that can be used to reference binding outputs, dependencies, a
 
 All methods on an id are chainable and revertable. They will also produce the exact same instance as before so long as the types are still a match. Order that methods are applied does not matter.
 
+<!-- twoslash
+import { identifier } from 'haywire';
+-->
+
 ```ts
 const id = identifier<number>();
 
@@ -1271,6 +1516,10 @@ The following types are exported and are part of the public interface. They may 
 #### `HaywireIdType`
 
 Takes one generic parameter that is the typeof a haywire id. Returns the type that the id represents. Mirrors the value that would be returned by `.get()`ing the id, or declaring it as a dependency.
+
+<!-- twoslash
+import { identifier, type HaywireIdType } from 'haywire';
+-->
 
 ```ts
 const id = identifier<number>().nullable().supplier();
@@ -1376,6 +1625,11 @@ These errors name the path from the requested id to the failing binding, each id
 ### [haywire-launcher](https://www.npmjs.com/package/haywire-launcher)
 
 Manage dependency injection alongside entrypoint handling!
+
+<!-- twoslash
+// haywire-launcher depends on haywire, so haywire can't install it to compile this; haywire-launcher's README checks the same use
+// @noErrors
+-->
 
 ```ts
 import { launch } from 'haywire-launcher';
