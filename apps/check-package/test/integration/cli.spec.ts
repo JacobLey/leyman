@@ -187,6 +187,55 @@ suite('cli', () => {
                 expect(thrown).to.have.property('stderr').that.includes('no tsc is installed');
             }
         );
+
+        withWorkspace.test(
+            'Prints why the check cannot run without a stack trace',
+            async ({ cwd, resolve, writeFiles }) => {
+                await writeFiles(goodPackage());
+                await rm(resolve('pnpm-lock.yaml'));
+
+                const thrown: unknown = await expect(
+                    execFileAsync('./bin.mjs', ['--cwd', cwd, '--tsc', tsc])
+                ).to.be.rejectedWith(Error);
+
+                expect(thrown).to.have.property('code', 1);
+                expect(thrown)
+                    .to.have.property('stderr')
+                    .that.matches(/^No lockfile found[^\n]*\n$/v);
+            }
+        );
+
+        withWorkspace.test(
+            'Prints that the package manager is not installed',
+            async ({ cwd, resolve, writeFiles }) => {
+                await writeFiles({ ...goodPackage(), 'empty/.keep': '' });
+
+                const thrown: unknown = await expect(
+                    execFileAsync(
+                        process.execPath,
+                        ['./bin.mjs', '--cwd', cwd, '--pack-with', 'npm', '--tsc', tsc],
+                        // eslint-disable-next-line n/no-process-env -- The environment, with a PATH that has no npm
+                        { env: { ...process.env, PATH: resolve('empty') } }
+                    )
+                ).to.be.rejectedWith(Error);
+
+                expect(thrown).to.have.property('stderr', `npm pack failed (ENOENT) in ${cwd}\n`);
+            }
+        );
+
+        withWorkspace.test(
+            "Leaves an error that isn't the check's uncaught",
+            async ({ resolve }) => {
+                const thrown: unknown = await expect(
+                    execFileAsync('./bin.mjs', ['--cwd', resolve('missing')])
+                ).to.be.rejectedWith(Error);
+
+                expect(thrown)
+                    .to.have.property('stderr')
+                    .that.includes('Directory not found')
+                    .and.includes('\n    at ');
+            }
+        );
     });
 
     test('Rejects unknown options', async () => {

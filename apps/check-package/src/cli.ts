@@ -2,6 +2,7 @@ import Path from 'node:path';
 import yargs from 'yargs';
 import { EntryScript } from 'entry-script';
 import { checkPackage } from './lib/check-package.js';
+import { CheckPackageError } from './lib/errors.js';
 import { packManagers } from './lib/root.js';
 import { profiles } from './lib/types-resolution.js';
 
@@ -82,17 +83,29 @@ export default class Cli extends EntryScript {
                         })
                         .strict(),
                 async options => {
-                    const { filesOnly, problems, suggestions } = await checkPackage({
-                        cwd: options.cwd,
-                        ...(options.root !== undefined && { root: options.root }),
-                        ...(options.packWith !== undefined && { packWith: options.packWith }),
-                        profile: options.profile,
-                        notPublished: options.notPublished ?? [],
-                        ...(options.floorTsconfig !== undefined && {
-                            floorTsconfig: options.floorTsconfig,
-                        }),
-                        ...(options.tsc !== undefined && { tsc: options.tsc }),
-                    });
+                    let result: Awaited<ReturnType<typeof checkPackage>>;
+                    try {
+                        result = await checkPackage({
+                            cwd: options.cwd,
+                            ...(options.root !== undefined && { root: options.root }),
+                            ...(options.packWith !== undefined && { packWith: options.packWith }),
+                            profile: options.profile,
+                            notPublished: options.notPublished ?? [],
+                            ...(options.floorTsconfig !== undefined && {
+                                floorTsconfig: options.floorTsconfig,
+                            }),
+                            ...(options.tsc !== undefined && { tsc: options.tsc }),
+                        });
+                    } catch (error) {
+                        // The check couldn't run, and the message says why, so a stack trace is only noise
+                        if (error instanceof CheckPackageError) {
+                            console.error(error.message);
+                            process.exitCode = 1;
+                            return;
+                        }
+                        throw error;
+                    }
+                    const { filesOnly, problems, suggestions } = result;
                     for (const suggestion of suggestions) {
                         console.log(suggestion);
                     }

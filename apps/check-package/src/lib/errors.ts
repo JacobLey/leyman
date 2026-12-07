@@ -24,3 +24,14 @@ export class CheckPackageTscError extends CheckPackageError {
         this.name = 'CheckPackageTscError';
     }
 }
+
+/**
+ * The package manager can't pack the package: it isn't installed, or its `pack` fails (as when a
+ * `prepack` script exits with an error).
+ */
+export class CheckPackagePackError extends CheckPackageError {
+    public constructor(message: string, options?: ErrorOptions) {
+        super(message, options);
+        this.name = 'CheckPackagePackError';
+    }
+}

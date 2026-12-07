@@ -3,6 +3,7 @@ import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { promisify } from 'node:util';
+import { CheckPackagePackError } from './errors.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -20,6 +21,7 @@ interface PackOutput {
  * @param params.packDir - where to write the tarball
  * @param params.packWith - the package manager
  * @returns the tarball, and the paths of the files in it
+ * @rejects {CheckPackagePackError} when the package manager can't be run, or its `pack` fails
  */
 export const pack = async ({
     cwd,
@@ -30,13 +32,25 @@ export const pack = async ({
     packDir: string;
     packWith: PackWith;
 }): Promise<{ files: string[]; tarball: Buffer }> => {
-    const { stdout } = await execFileAsync(
-        packWith,
-        ['pack', '--pack-destination', packDir, '--json'],
-        {
-            cwd,
-        }
-    );
+    let stdout: string;
+    try {
+        ({ stdout } = await execFileAsync(
+            packWith,
+            ['pack', '--pack-destination', packDir, '--json'],
+            {
+                cwd,
+            }
+        ));
+    } catch (error) {
+        // `execFile` sets `code` (an exit code, or a string such as `ENOENT` when it can't start), and
+        // `stderr`, on every error it rejects with
+        const { code, stderr } = error as { code: number | string | null; stderr: string };
+        const reason = typeof code === 'number' ? `exit code ${code}` : String(code);
+        const detail = stderr.trim() === '' ? '' : `: ${stderr.trim()}`;
+        throw new CheckPackagePackError(`${packWith} pack failed (${reason}) in ${cwd}${detail}`, {
+            cause: error,
+        });
+    }
     // The npm CLI prints an array, one entry per package packed; pnpm prints the one package's
     const output = JSON.parse(stdout) as PackOutput | [PackOutput];
     const { filename, files } = Array.isArray(output) ? output[0] : output;

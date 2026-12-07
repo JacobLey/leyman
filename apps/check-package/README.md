@@ -49,7 +49,7 @@ attw "." (node16-cjs): ⚠️ A `require` call resolved to an ESM JavaScript fil
 files: "data" is not published. Add it to "files" in package.json, or if it should never be published, to the paths not published (--not-published).
 ```
 
-It exits with 1 when it finds a problem, so it fails a CI step.
+It exits with 1 when it finds a problem, so it fails a CI step. When the check itself can't run (no lockfile, no `tsc`, or packing fails), it prints why and exits with 1 too.
 
 ## Usage
 
@@ -114,7 +114,7 @@ const { problems, suggestions } = await checkPackage({ cwd: 'packages/my-package
 
 **Returns** `Promise<{ problems: readonly string[]; suggestions: readonly string[]; filesOnly: boolean }>`: each problem as the CLI prints it, publint's suggestions and the notes of the peer ranges check, and whether the package has no entry point, so was checked as files only.
 
-**Rejects** with a `CheckPackageError` when the check itself can't run: `CheckPackageRootError` when no lockfile is found, the package isn't inside `root`, or the package manager can't be told; `CheckPackageTscError` when the package publishes declarations and no `tsc` is found, or `tsc` can't be run (it isn't at the path given, prints no version, or fails without reporting errors, as when it crashes or is killed). When packing itself fails (the package manager isn't installed, or its `pack` exits with an error), it rejects with the error from Node.js's `execFile`, which isn't a `CheckPackageError`. Problems with the package are returned in `problems` instead of thrown.
+**Rejects** with a `CheckPackageError` when the check itself can't run: `CheckPackageRootError` when no lockfile is found, the package isn't inside `root`, or the package manager can't be told; `CheckPackageTscError` when the package publishes declarations and no `tsc` is found, or `tsc` can't be run (it isn't at the path given, prints no version, or fails without reporting errors, as when it crashes or is killed); `CheckPackagePackError` when packing fails: the package manager isn't installed, or its `pack` exits with an error (the error from Node.js's `execFile` is its `cause`). Problems with the package are returned in `problems` instead of thrown.
 
 ### Also exported
 

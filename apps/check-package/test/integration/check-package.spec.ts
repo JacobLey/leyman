@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import {
     checkPackage,
     CheckPackageError,
+    CheckPackagePackError,
     CheckPackageRootError,
     CheckPackageTscError,
     defaultNotPublished,
@@ -1120,6 +1121,16 @@ suite('checkPackage', () => {
                 expect(problems).to.deep.equal([]);
             }
         );
+
+        withWorkspace.test('Throws when packing fails', async ({ cwd, writeFiles }) => {
+            await writeFiles(goodPackage({ scripts: { prepack: 'exit 3' } }));
+
+            const thrown: unknown = await expect(checkPackage({ cwd, tsc })).to.be.rejectedWith(
+                CheckPackagePackError,
+                `pnpm pack failed (exit code 1) in ${cwd}: `
+            );
+            expect(thrown).to.have.property('cause').that.has.property('code', 1);
+        });
 
         withWorkspace.test(
             'Every error is a CheckPackageError',
