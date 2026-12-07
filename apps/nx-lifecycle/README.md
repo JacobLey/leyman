@@ -144,7 +144,7 @@ Register it as a target in a `project.json`. Because `lifecycle` manages depende
 
 Your own targets can depend on lifecycle-managed targets, and that is how it is meant to be used. Your targets depend on the abstract stages, and `nx-lifecycle` wires each stage to the concrete targets bound to it.
 
-You can pass `stages` and `bindings` inline in the executor's `options` in `project.json`, or point the executor at a separate JSON file (`lifecycle.json` in the project root by default).
+You can pass `stages` and `bindings` inline in the executor's `options` in `project.json`, or point the executor at a separate JSON file. `configFile` (default `lifecycle.json`) is resolved from `cwd`, which defaults to the workspace root, so set `cwd` to `{projectRoot}` for a file beside `project.json`. The file can also set `check` and `dryRun`, and its JSON Schema ships as `out/schema.json` (`"$schema": "./node_modules/nx-lifecycle/out/schema.json"`).
 
 ```json
 // project.json — inline config
