@@ -27,6 +27,7 @@ import type {
     Particle,
     PatternFacet,
     SimpleType,
+    SimpleTypeName,
     StringFacets,
     StringKind,
     Type,
@@ -450,6 +451,30 @@ export const union = <
     (facets === undefined
         ? { kind: 'union', members }
         : { kind: 'union', members, facets }) as Union<Members, F>;
+
+/**
+ * Options of a named simple type.
+ */
+export type NamedOptions = Omit<SimpleTypeName, 'name'>;
+
+/**
+ * Names a simple type, so an `xsi:type` can name it.
+ *
+ * @param typeName - local name, an NCName
+ * @param type - the simple type
+ * @param options - its namespace
+ * @returns a copy of the type with its name
+ */
+export const named = <
+    const N extends string,
+    const T extends SimpleType,
+    const O extends NamedOptions = NoProperties,
+>(
+    typeName: N,
+    type: T,
+    options?: O
+): Simplify<NoInfer<O> & T & { readonly name: N }> =>
+    ({ ...type, name: typeName, ...options }) as Simplify<O & T & { readonly name: N }>;
 
 /**
  * Options of an element declaration.

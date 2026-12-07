@@ -626,7 +626,8 @@ export type TypedValue<T> = T extends ComplexType
 
 /**
  * What `parse` returns for an element: its simple value, or an object of attributes and content; `null`
- * too when nillable. With `types`, a union over its type and each of them, told apart by `type`. An abstract
+ * too when nillable. With `types` on an element of a complex type, a union over its type and each of them,
+ * told apart by `type`; an element of a simple type keeps its own type's value whatever `xsi:type` selects. An abstract
  * element is never in a document, and an element of an abstract type without `types` never valid, so they
  * have no value.
  *
@@ -637,15 +638,15 @@ export type ElementValue<E> = E extends { readonly abstract: true }
     : E extends { readonly type: infer T }
       ?
             | (E extends { readonly nillable: infer N } ? (true extends N ? null : never) : never)
-            | (E extends { readonly types: () => infer A extends readonly ComplexType[] }
-                  ? TypedValue<A[number] | T>
-                  : T extends ComplexType
-                    ? T extends { readonly abstract: true }
+            | (T extends ComplexType
+                  ? E extends { readonly types: () => infer A extends readonly ComplexType[] }
+                      ? TypedValue<A[number] | T>
+                      : T extends { readonly abstract: true }
                         ? never
                         : ComplexValue<T>
-                    : T extends SimpleType
-                      ? SimpleValue<T>
-                      : never)
+                  : T extends SimpleType
+                    ? SimpleValue<T>
+                    : never)
       : never;
 
 /**

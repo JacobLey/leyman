@@ -206,9 +206,10 @@ const identityCode = (constraint: IdentityConstraint): string =>
 
 /**
  * The options object of an element builder, in the order the IR has them, its identity constraints built by
- * their builders, and its `types` getter as an arrow function returning them. The getter's return type is
- * annotated with the key and printed value of each type, as a lazy reference's is: a type may contain an
- * element it is itself one of the `types` of, and TypeScript can't infer a const from its own initializer.
+ * their builders, and its `types` getter as an arrow function returning them. For an element of a complex type,
+ * the getter's return type is annotated with the key and printed value of each type, as a lazy reference's
+ * is: a type may contain an element it is itself one of the `types` of, and TypeScript can't infer a const
+ * from its own initializer.
  *
  * @param element - an element declaration
  * @param typeCode - prints one of its `types`, naming its const
@@ -217,7 +218,7 @@ const identityCode = (constraint: IdentityConstraint): string =>
  */
 const elementOptions = (
     element: Element,
-    typeCode: (type: ComplexType) => string,
+    typeCode: (type: Type) => string,
     typeValue: (type: ComplexType) => string
 ): string | null => {
     const entries = Object.entries(element)
@@ -231,11 +232,16 @@ const elementOptions = (
             }
             if (key === 'types') {
                 const types = (value as NonNullable<Element['types']>)();
-                const annotations = types.map(
+                const code = `[${types.map(type => typeCode(type)).join(', ')}]`;
+                if (element.type.kind !== 'complex') {
+                    // Simple types hold no elements, so the getter's type is never circular.
+                    return `types: () => ${code}`;
+                }
+                const annotations = (types as readonly ComplexType[]).map(
                     type =>
                         `x.ComplexOf<${JSON.stringify(type.key ?? type.name)}, ${typeValue(type)}>`
                 );
-                return `types: (): [${annotations.join(', ')}] => [${types.map(type => typeCode(type)).join(', ')}]`;
+                return `types: (): [${annotations.join(', ')}] => ${code}`;
             }
             return `${property(key)}: ${literal(value)}`;
         });
@@ -654,6 +660,14 @@ class Printer {
         if (type.kind === 'complex') {
             return this.#guard(type, () => this.#complexCode(type));
         }
+        if (type.name !== undefined) {
+            const { name, namespace, ...unnamed } = type;
+            return call('named', [
+                JSON.stringify(name),
+                this.#typeCode(unnamed, false),
+                namespace === undefined ? null : literal({ namespace }),
+            ]);
+        }
         if (type.kind === 'list') {
             return call('list', [
                 this.#typeCode(type.item, true),
@@ -826,8 +840,9 @@ class Printer {
             return 'never';
         }
         let values: string[];
-        if (element.types) {
-            values = [element.type as ComplexType, ...element.types()]
+        // An element of a simple type keeps its type's value whatever `xsi:type` selects.
+        if (element.types && element.type.kind === 'complex') {
+            values = [element.type, ...(element.types() as readonly ComplexType[])]
                 .filter(type => isConcrete(type))
                 .map(
                     type =>

@@ -16,6 +16,7 @@ import {
     readConstruct,
     readCount,
     readKeyword,
+    readNcName,
     required,
     xsdNamespace,
 } from './located.js';
@@ -312,6 +313,19 @@ const integerKinds: ReadonlySet<string> = new Set<BigIntegerKind | IntKind>([
 const integerFixed: ReadonlyMap<string, unknown> = new Map([['fractionDigits', 0]]);
 
 /**
+ * A simple type without its name.
+ *
+ * @param type - a simple type
+ * @returns a copy without `name` or `namespace`
+ */
+const withoutName = (type: SimpleType): SimpleType => {
+    const copy: { -readonly [K in keyof SimpleType]?: SimpleType[K] } = { ...type };
+    delete copy.name;
+    delete copy.namespace;
+    return copy as SimpleType;
+};
+
+/**
  * Builds simple types: restrictions merge their facets into their base type's, as the IR has no derivation.
  */
 export class SimpleTypeBuilder {
@@ -347,17 +361,29 @@ export class SimpleTypeBuilder {
             'extension',
         ]);
         const [derivation] = construct.children as [Located];
+        let type: SimpleType;
         switch (derivation.node.localName) {
             case 'restriction': {
-                return this.#restriction(derivation);
+                type = this.#restriction(derivation);
+                break;
             }
             case 'list': {
-                return this.#list(derivation);
+                type = this.#list(derivation);
+                break;
             }
             default: {
-                return this.#union(derivation);
+                type = this.#union(derivation);
             }
         }
+        if (isGlobal) {
+            // A new object, so the name is its own.
+            const { targetNamespace } = at.doc;
+            Object.assign(type, {
+                name: readNcName(at, construct.attributes.get('name')!),
+                ...(targetNamespace !== null && { namespace: targetNamespace }),
+            });
+        }
+        return type;
     }
 
     /**
@@ -407,9 +433,11 @@ export class SimpleTypeBuilder {
             facets.set('enumeration', step.enumeration);
         }
 
-        // Merging never removes the last facet, so no facets means the base had none.
+        // Merging never removes the last facet, so no facets means the base had none. The base's name is its
+        // own, not the restriction's.
+        const unnamed = withoutName(base);
         const restricted = this.#context.record(
-            facets.size === 0 ? { ...base } : { ...base, facets: Object.fromEntries(facets) },
+            facets.size === 0 ? { ...unnamed } : { ...unnamed, facets: Object.fromEntries(facets) },
             at
         );
         if (fixed.size > 0) {

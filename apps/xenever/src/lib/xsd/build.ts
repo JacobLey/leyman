@@ -33,19 +33,21 @@ import {
     XeneverUnsupportedError,
 } from '#internal/lib/errors.js';
 import { element as buildElement, lazy } from '#internal/lib/schema/builders.js';
+import {
+    builtinBases,
+    builtinsDerivedFrom,
+    listKinds,
+} from '#internal/lib/schema/builtin-types.js';
 import { ShapeConflictError } from '#internal/lib/schema/check.js';
 import { compileElement } from '#internal/lib/schema/compile.js';
 import { parseIdentityPaths } from '#internal/lib/schema/identity.js';
 import { InvalidValueError } from '#internal/lib/simple/builtins.js';
-import { compileSimple } from '#internal/lib/simple/compile-simple.js';
+import { bigIntegerKinds, compileSimple } from '#internal/lib/simple/compile-simple.js';
 import { xmlNamespace } from '#internal/lib/xml/nodes.js';
 import {
     atomicKinds,
-    bigIntegerKinds,
-    builtinBases,
     createAnyType,
     createXmlAttributes,
-    listKinds,
     xmlSpecialAttributes,
     xsd11Types,
 } from './builtins.js';
@@ -140,7 +142,7 @@ export interface BuildOptions {
      */
     readonly ordered: ReadonlyMap<XmlElementNode, string>;
     /**
-     * Whether to give elements no `types` (`unsafeIgnoreDerivedTypes`).
+     * Whether to give elements of complex types no `types` (`unsafeIgnoreDerivedTypes`).
      */
     readonly ignoreDerivedTypes: boolean;
 }
@@ -724,14 +726,11 @@ export class SchemaBuilder {
      */
     readonly #declarations = new Map<Element, Located>();
     /**
-     * The `types` getter of each named complex type, by the derivations blocked for the element, `null` when
+     * The `types` getter of each type, by the derivations blocked for the element, `null` when
      * `xsi:type` may select no other type: one function per type and block, as declarations of one name in a
      * content model must be the same.
      */
-    readonly #typeGetters = new Map<
-        ComplexType,
-        Map<string, (() => readonly ComplexType[]) | null>
-    >();
+    readonly #typeGetters = new Map<Type, Map<string, (() => readonly Type[]) | null>>();
     readonly #xmlAttributes = createXmlAttributes();
     readonly #globalElements = new Map<XmlElementNode, XsdElement>();
     /**
@@ -826,9 +825,7 @@ export class SchemaBuilder {
         }
         this.#checkRefers();
         this.#checkSubstitutionGroups();
-        if (!this.#options.ignoreDerivedTypes) {
-            this.#assignTypes(types);
-        }
+        this.#assignTypes(types);
         this.#assignValueNamespaces();
         for (const [node, name] of this.#options.ordered) {
             if (!this.#complexTypes.get(node)!.content) {
@@ -1042,14 +1039,21 @@ export class SchemaBuilder {
             type = createAnyType(this.#elementDeclarations(any), this.#attributeDeclarations(any));
         } else if (localName === 'anySimpleType') {
             // Any text, as written; only attributes and elements may use it, not restrictions.
-            type = { kind: 'string' };
+            type = { kind: 'string', name: localName, namespace: xsdNamespace };
         } else if (atomicKinds.has(localName)) {
+            // Named by its kind, as a type with neither name nor facets is.
             type = {
                 kind: localName,
                 ...(this.#options.bigint && bigIntegerKinds.has(localName) && { bigint: true }),
             } as SimpleType;
         } else if (item) {
-            type = { kind: 'list', item: { kind: item }, facets: { minLength: 1 } };
+            type = {
+                kind: 'list',
+                item: { kind: item },
+                facets: { minLength: 1 },
+                name: localName,
+                namespace: xsdNamespace,
+            };
         } else {
             return null;
         }
@@ -1244,52 +1248,122 @@ export class SchemaBuilder {
     }
 
     /**
-     * Gives each element declaration built its `types`: the named complex types an `xsi:type` may select for
-     * it, in document order, when there are any. They are those derived from its type that aren't abstract,
-     * by no method that its `block` or its type's lists
+     * Gives each element declaration built its `types`: the named types an `xsi:type` may select for it, in
+     * document order, when there are any
      * ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 4.3). Done once every type
      * is filled in, as a type may be derived from one defined after the elements using it.
+     *
+     * For an element of a named complex type, they are the complex types derived from it that aren't
+     * abstract, by no method that its `block` or its type's lists. For an element of a simple type, they are
+     * the types derived from it by no method its `block` lists: simple types, unless it lists `restriction`, by
+     * which every simple type derives ([§3.14.6](https://www.w3.org/TR/xmlschema-1/#cos-st-derived-ok), clause
+     * 2.1), and complex types with simple content. Listing `restriction` also gives it `blockBuiltins`, when a
+     * built-in type derives from its type.
      *
      * @param named - the named types, in document order
      */
     #assignTypes(named: readonly XsdNamedType[]): void {
         const candidates = named
             .map(({ type }) => type)
-            .filter(
-                (type): type is ComplexType => type.kind === 'complex' && type.abstract !== true
-            );
+            .filter(type => type.kind !== 'complex' || type.abstract !== true);
         for (const [declaration, at] of this.#declarations) {
             const { type } = declaration;
-            const origin = type.kind === 'complex' ? this.#origins.get(type) : undefined;
-            // Only a named type has types derived from it; `xs:anyType`, which all derive from, has no origin.
-            if (!origin || type.kind !== 'complex' || type.name === undefined) {
-                continue;
-            }
-            const block = new Set([
-                ...readDerivationSet(at, 'block', typeDerivations),
-                ...readDerivationSet(origin, 'block', typeDerivations),
-            ]);
-            const blockKey = [...block].toSorted((a, b) => a.localeCompare(b)).join(' ');
-            let getters = this.#typeGetters.get(type);
-            if (!getters) {
-                getters = new Map();
-                this.#typeGetters.set(type, getters);
-            }
-            let getter = getters.get(blockKey);
-            if (getter === undefined) {
-                const types = candidates.filter(
-                    candidate =>
-                        candidate !== type &&
-                        this.#derivationPath(candidate, type)?.methods.isDisjointFrom(block) ===
-                            true
-                );
-                getter = types.length === 0 ? null : () => types;
-                getters.set(blockKey, getter);
-            }
-            if (getter) {
-                (declaration as Mutable<Element>).types = getter;
+            if (type.kind === 'complex') {
+                this.#assignComplexTypes(declaration, type, at, candidates);
+            } else {
+                this.#assignSimpleTypes(declaration, type, at, candidates);
             }
         }
+    }
+
+    /**
+     * Gives an element declaration of a complex type its `types` (see `#assignTypes`).
+     *
+     * @param declaration - an element declaration built
+     * @param type - its complex type
+     * @param at - the `xs:element` whose `block` applies to it
+     * @param candidates - the named types that aren't abstract, in document order
+     */
+    #assignComplexTypes(
+        declaration: Mutable<Element>,
+        type: ComplexType,
+        at: Located,
+        candidates: readonly Type[]
+    ): void {
+        const origin = this.#origins.get(type);
+        // Only a named type has types derived from it; `xs:anyType`, which all derive from, has no origin.
+        if (this.#options.ignoreDerivedTypes || !origin || type.name === undefined) {
+            return;
+        }
+        const block = new Set([
+            ...readDerivationSet(at, 'block', typeDerivations),
+            ...readDerivationSet(origin, 'block', typeDerivations),
+        ]);
+        const getter = this.#typesGetter(type, block, candidates);
+        if (getter) {
+            declaration.types = getter;
+        }
+    }
+
+    /**
+     * Gives an element declaration of a simple type its `types`, or `blockBuiltins` (see `#assignTypes`).
+     *
+     * @param declaration - an element declaration built
+     * @param type - the simple type it declares
+     * @param at - the `xs:element` whose `block` applies to it
+     * @param candidates - the named types that aren't abstract, in document order
+     */
+    #assignSimpleTypes(
+        declaration: Mutable<Element>,
+        type: SimpleType,
+        at: Located,
+        candidates: readonly Type[]
+    ): void {
+        const block = readDerivationSet(at, 'block', typeDerivations);
+        const getter = this.#typesGetter(type, block, candidates);
+        if (getter) {
+            declaration.types = getter;
+        }
+        if (block.has('restriction') && builtinsDerivedFrom(type).size > 0) {
+            declaration.blockBuiltins = true;
+        }
+    }
+
+    /**
+     * The `types` getter of a type, for an element blocking some derivations: the candidates of the type's
+     * kind derived from it by none of them, one function per type and block, as declarations of one name in a
+     * content model must be the same.
+     *
+     * @param type - the element's type
+     * @param block - the derivations blocked
+     * @param candidates - the named types that aren't abstract, in document order
+     * @returns the getter, `null` when no type derives from it
+     */
+    #typesGetter(
+        type: Type,
+        block: ReadonlySet<string>,
+        candidates: readonly Type[]
+    ): (() => readonly Type[]) | null {
+        const blockKey = [...block].toSorted((a, b) => a.localeCompare(b)).join(' ');
+        let getters = this.#typeGetters.get(type);
+        if (!getters) {
+            getters = new Map();
+            this.#typeGetters.set(type, getters);
+        }
+        let getter = getters.get(blockKey);
+        if (getter === undefined) {
+            // A simple type derives from no complex type.
+            const isComplex = type.kind === 'complex';
+            const types = candidates.filter(
+                candidate =>
+                    candidate !== type &&
+                    (!isComplex || candidate.kind === 'complex') &&
+                    this.#derivationPath(candidate, type)?.methods.isDisjointFrom(block) === true
+            );
+            getter = types.length === 0 ? null : () => types;
+            getters.set(blockKey, getter);
+        }
+        return getter;
     }
 
     /**

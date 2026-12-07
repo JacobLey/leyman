@@ -10,9 +10,10 @@ export interface Repeated {
 export const Repeated = x.complex({
     name: 'Repeated',
     namespace: 'urn:example:content',
-    content: x.choice([x.element('a', x.string()), x.element('b', x.int())], {
-        maxOccurs: 'unbounded',
-    }),
+    content: x.choice(
+        [x.element('a', x.string()), x.element('b', x.int(), { types: () => [Small] })],
+        { maxOccurs: 'unbounded' }
+    ),
 });
 
 /**
@@ -88,7 +89,9 @@ export const Shapes = x.complex({
  * The type `{urn:example:content}Small`.
  */
 export type Small = 1 | -2;
-export const Small = x.int({ enumeration: [1, -2] });
+export const Small = x.named('Small', x.int({ enumeration: [1, -2] }), {
+    namespace: 'urn:example:content',
+});
 
 /**
  * The type `{urn:example:content}Branches`.
@@ -135,16 +138,19 @@ export const Mixed = x.complex({
  * The type `{urn:example:content}Odd`.
  */
 export type Odd = number;
-export const Odd = x.double({ enumeration: [Number.NaN, -0] });
+export const Odd = x.named('Odd', x.double({ enumeration: [Number.NaN, -0] }), {
+    namespace: 'urn:example:content',
+});
 
 /**
  * The type `{urn:example:content}Positive`.
  */
 export type Positive = number;
-export const Positive = x.float({
-    minExclusive: Number.NEGATIVE_INFINITY,
-    maxInclusive: Number.POSITIVE_INFINITY,
-});
+export const Positive = x.named(
+    'Positive',
+    x.float({ minExclusive: Number.NEGATIVE_INFINITY, maxInclusive: Number.POSITIVE_INFINITY }),
+    { namespace: 'urn:example:content' }
+);
 
 /**
  * The type `{urn:example:content}Measure`.
@@ -178,7 +184,9 @@ export const Length = x.complex({
  * The type `{urn:example:content}Values`.
  */
 export type Values = (number | boolean)[];
-export const Values = x.list(x.union([x.int(), x.boolean()]));
+export const Values = x.named('Values', x.list(x.union([x.int(), x.boolean()])), {
+    namespace: 'urn:example:content',
+});
 
 /**
  * The element `{urn:example:content}anything`.

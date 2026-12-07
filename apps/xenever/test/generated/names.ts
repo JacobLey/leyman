@@ -10,9 +10,10 @@ export interface LineItem {
 export const LineItem = x.complex({
     name: 'line-item',
     namespace: 'urn:example:names',
-    content: x.choice([x.element('sku', x.token()), x.element('note', x.string())], {
-        maxOccurs: 'unbounded',
-    }),
+    content: x.choice(
+        [x.element('sku', x.token()), x.element('note', x.string(), { types: () => [Default] })],
+        { maxOccurs: 'unbounded' }
+    ),
     ordered: true,
 });
 
@@ -20,13 +21,17 @@ export const LineItem = x.complex({
  * The type `{urn:example:names}default`.
  */
 export type Default = string;
-export const Default = x.string();
+export const Default = x.named('default', x.string(), { namespace: 'urn:example:names' });
 
 /**
  * The type `{urn:example:other}line-item`.
  */
 export type LineItem_3 = number;
-export const LineItem_3 = x.double({ enumeration: [1.5, Number.POSITIVE_INFINITY] });
+export const LineItem_3 = x.named(
+    'line-item',
+    x.double({ enumeration: [1.5, Number.POSITIVE_INFINITY] }),
+    { namespace: 'urn:example:other' }
+);
 
 /**
  * The type `{urn:example:names}catalog`.
@@ -42,7 +47,7 @@ export const Catalog = x.complex({
         x.element('line-item', LineItem, { maxOccurs: 'unbounded' }),
         x.element('default', Default, { minOccurs: 0 }),
         x.element('other', LineItem_3, { minOccurs: 0 }),
-        x.element('count', x.integer({ bigint: true })),
+        x.element('count', x.integer({ bigint: true }), { types: () => [LineItem_2] }),
     ]),
 });
 
@@ -50,7 +55,11 @@ export const Catalog = x.complex({
  * The type `{urn:example:names}line.item`.
  */
 export type LineItem_2 = -5n | 9007199254740993n;
-export const LineItem_2 = x.long({ bigint: true, enumeration: ['-5', '9007199254740993'] });
+export const LineItem_2 = x.named(
+    'line.item',
+    x.long({ bigint: true, enumeration: ['-5', '9007199254740993'] }),
+    { namespace: 'urn:example:names' }
+);
 
 /**
  * The element `{urn:example:names}catalog`.
@@ -66,6 +75,7 @@ export const catalog: x.ElementSchema<'catalog', Catalog_2> = x.element('catalog
 export type Class = string;
 export const class_2: x.ElementSchema<'class', Class> = x.element('class', x.string(), {
     namespace: 'urn:example:names',
+    types: () => [Default],
 });
 
 /**

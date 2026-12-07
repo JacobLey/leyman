@@ -209,9 +209,25 @@ export interface ListFacets extends LengthFacets, PatternFacet {
 }
 
 /**
+ * The name of a simple type, what an `xsi:type` attribute names it by. A simple type with neither `name` nor
+ * `facets` of a built-in kind is that built-in type in the XML Schema namespace, so `x.int()` is `xs:int`,
+ * and `x.int({ minInclusive: 1 })` has no name.
+ */
+export interface SimpleTypeName {
+    /**
+     * Local name, an NCName.
+     */
+    readonly name?: string;
+    /**
+     * Namespace name of `name`. Absent for a type in no namespace.
+     */
+    readonly namespace?: string;
+}
+
+/**
  * A string type.
  */
-export interface StringType {
+export interface StringType extends SimpleTypeName {
     readonly kind: StringKind;
     readonly facets?: StringFacets;
 }
@@ -219,7 +235,7 @@ export interface StringType {
 /**
  * An integer type whose value is always a `number`.
  */
-export interface IntType {
+export interface IntType extends SimpleTypeName {
     readonly kind: IntKind;
     readonly facets?: IntFacets;
 }
@@ -227,23 +243,25 @@ export interface IntType {
 /**
  * An integer type whose value is a `number` unless `bigint` is set.
  */
-export type BigIntegerType =
-    | {
-          readonly kind: BigIntegerKind;
-          readonly bigint: true;
-          readonly facets?: BigIntFacets;
-      }
-    | {
-          readonly kind: BigIntegerKind;
-          readonly bigint?: false;
-          readonly facets?: IntFacets;
-      };
+export type BigIntegerType = SimpleTypeName &
+    (
+        | {
+              readonly kind: BigIntegerKind;
+              readonly bigint: true;
+              readonly facets?: BigIntFacets;
+          }
+        | {
+              readonly kind: BigIntegerKind;
+              readonly bigint?: false;
+              readonly facets?: IntFacets;
+          }
+    );
 
 /**
  * `decimal`, whose value is a string in canonical form
  * ([XSD 1.1 Part 2 §3.3.3.2](https://www.w3.org/TR/xmlschema11-2/#f-decimalCanmap)), so it stays exact.
  */
-export interface DecimalType {
+export interface DecimalType extends SimpleTypeName {
     readonly kind: 'decimal';
     readonly facets?: DecimalFacets;
 }
@@ -251,7 +269,7 @@ export interface DecimalType {
 /**
  * `float` or `double`.
  */
-export interface FloatType {
+export interface FloatType extends SimpleTypeName {
     readonly kind: FloatKind;
     readonly facets?: FloatFacets;
 }
@@ -259,7 +277,7 @@ export interface FloatType {
 /**
  * `boolean`: `true`, `false`, `1` or `0`.
  */
-export interface BooleanType {
+export interface BooleanType extends SimpleTypeName {
     readonly kind: 'boolean';
     readonly facets?: PatternFacet;
 }
@@ -267,7 +285,7 @@ export interface BooleanType {
 /**
  * A date, time or duration type.
  */
-export interface DateType {
+export interface DateType extends SimpleTypeName {
     readonly kind: DateKind;
     readonly facets?: DateFacets;
 }
@@ -275,7 +293,7 @@ export interface DateType {
 /**
  * A binary type. Lengths count octets.
  */
-export interface BinaryType {
+export interface BinaryType extends SimpleTypeName {
     readonly kind: BinaryKind;
     readonly facets?: LengthFacets & PatternFacet;
 }
@@ -283,7 +301,7 @@ export interface BinaryType {
 /**
  * `QName`, resolved against the namespaces in scope where it is written.
  */
-export interface QNameType {
+export interface QNameType extends SimpleTypeName {
     readonly kind: 'QName';
     readonly facets?: PatternFacet;
 }
@@ -306,7 +324,7 @@ export type AtomicType =
  * A whitespace-separated list of an atomic or union type
  * ([XSD 1.1 Part 2 §2.4.1.2](https://www.w3.org/TR/xmlschema11-2/#list-datatypes)). Lengths count items.
  */
-export interface ListType {
+export interface ListType extends SimpleTypeName {
     readonly kind: 'list';
     readonly item: AtomicType | UnionType;
     readonly facets?: ListFacets;
@@ -316,7 +334,7 @@ export interface ListType {
  * A union of simple types: the value is that of the first member that accepts the text
  * ([XSD 1.1 Part 2 §2.4.1.3](https://www.w3.org/TR/xmlschema11-2/#union-datatypes)).
  */
-export interface UnionType {
+export interface UnionType extends SimpleTypeName {
     readonly kind: 'union';
     readonly members: readonly SimpleType[];
     readonly facets?: PatternFacet;
@@ -483,14 +501,27 @@ export interface Element extends Occurs {
      */
     readonly abstract?: boolean;
     /**
-     * The further named complex types an `xsi:type` attribute may select for the element, besides its own
-     * `type`, which must then be a named complex type
-     * ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 4). With `types`, even an
-     * empty list, the element's value has a `type` property: the `key`, else the `name`, of the type it was
-     * read as. A getter, read when the schema is first used, as `x.lazy`'s is, so it may name types defined
-     * later.
+     * The further named types an `xsi:type` attribute may select for the element, besides its own `type`
+     * ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 4), each derived from it. A
+     * getter, read when the schema is first used, as `x.lazy`'s is, so it may name types defined later.
+     *
+     * On an element of a named complex type, they are named complex types, and the element is read as the type
+     * selected: with `types`, even an empty list, its value has a `type` property, the `key`, else the `name`,
+     * of the type it was read as.
+     *
+     * On an element of a simple type, they are named simple types, and named complex types with `text`
+     * (derived by extension, adding attributes), and the type selected only validates the element: its value is
+     * read as its own type, so its shape never changes.
      */
-    readonly types?: () => readonly ComplexType[];
+    readonly types?: () => readonly Type[];
+    /**
+     * Whether an `xsi:type` may name no built-in type derived from the element's simple type, only its own
+     * type and its `types`. Without it, an `xsi:type` on an element of a simple type may name any built-in type
+     * derived from it, such as `xs:token` on an element of `xs:string`
+     * ([XSD 1.0 Part 1 §3.14.6](https://www.w3.org/TR/xmlschema-1/#cos-st-derived-ok)). Every built-in type
+     * derives by restriction, so it is XSD's `block="restriction"`.
+     */
+    readonly blockBuiltins?: boolean;
 }
 
 /**

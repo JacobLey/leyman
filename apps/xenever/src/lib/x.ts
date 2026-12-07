@@ -38,6 +38,7 @@ export type {
     Particle,
     Sequence,
     SimpleType,
+    SimpleTypeName,
     Type,
     UniqueConstraint,
 } from './schema/ir.js';
@@ -78,6 +79,7 @@ export {
     list,
     long,
     name,
+    named,
     ncName,
     negativeInteger,
     nmtoken,

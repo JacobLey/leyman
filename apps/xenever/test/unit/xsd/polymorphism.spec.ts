@@ -76,6 +76,98 @@ suite('loadXsd polymorphism', () => {
         });
     });
 
+    suite('Types an xsi:type may select for an element of a simple type', () => {
+        const simple = (name: string, base: string, facets = ''): string =>
+            `<xs:simpleType name="${name}"><xs:restriction base="${base}">${facets}</xs:restriction></xs:simpleType>`;
+        const family = `${simple('Code', 'xs:token', '<xs:maxLength value="4"/>')}
+            ${simple('Short', 't:Code', '<xs:length value="2"/>')}
+            <xs:simpleType name="Codes"><xs:list itemType="t:Code"/></xs:simpleType>
+            <xs:simpleType name="Either"><xs:union memberTypes="t:Code xs:int"/></xs:simpleType>
+            <xs:complexType name="Tagged"><xs:simpleContent><xs:extension base="t:Code">
+                <xs:attribute name="tag" type="xs:token"/>
+            </xs:extension></xs:simpleContent></xs:complexType>`;
+
+        test('Names each global simple type, but not what restricts it', async () => {
+            const { types } = await loadSchema(
+                `${family}<xs:simpleType name="Same"><xs:restriction base="t:Code"/></xs:simpleType>
+                <xs:element name="e"><xs:simpleType><xs:restriction base="t:Code"/></xs:simpleType></xs:element>`,
+                tns
+            );
+            expect(types.map(named => [named.type.name, named.type.namespace])).to.deep.equal([
+                ['Code', 'urn:t'],
+                ['Short', 'urn:t'],
+                ['Codes', 'urn:t'],
+                ['Either', 'urn:t'],
+                ['Tagged', 'urn:t'],
+                ['Same', 'urn:t'],
+            ]);
+            expect(types[5]!.type).to.deep.equal({
+                kind: 'token',
+                facets: { maxLength: 4 },
+                name: 'Same',
+                namespace: 'urn:t',
+            });
+        });
+
+        test('Lists the named types derived from its type, through a union or by extension too', async () => {
+            const { elements } = await loadSchema(
+                `${family}<xs:element name="token" type="xs:token"/>
+                <xs:element name="code" type="t:Code"/>
+                <xs:element name="int" type="xs:int"/>
+                <xs:element name="date" type="xs:date"/>`,
+                tns
+            );
+            expect(elements.map(element => typesOf(element))).to.deep.equal([
+                ['Code', 'Short', 'Tagged'],
+                ['Short', 'Tagged'],
+                null,
+                null,
+            ]);
+        });
+
+        test('Blocks the types derived by a method its block lists', async () => {
+            const { elements } = await loadSchema(
+                `${family}<xs:element name="a" type="xs:token" block="restriction"/>
+                <xs:element name="b" type="xs:date" block="#all"/>
+                <xs:element name="c" type="xs:token" block="extension"/>
+                <xs:complexType name="Extended"><xs:simpleContent><xs:extension base="xs:token"/></xs:simpleContent></xs:complexType>`,
+                tns
+            );
+            // `Tagged` extends a restriction of `xs:token`, so it derives by both.
+            expect(
+                elements.map(element => [typesOf(element), element.blockBuiltins])
+            ).to.deep.equal([
+                [['Extended'], true],
+                [null, undefined],
+                [['Code', 'Short'], undefined],
+            ]);
+            const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
+            expect(() =>
+                parse(
+                    `<t:a xmlns:t="urn:t" ${xsi} ${xs} xsi:type="xs:NCName">a</t:a>`,
+                    elements[0]!
+                )
+            ).to.throw(XeneverValidationError, /which is not a type `t:a` may have/v);
+            expect(
+                parse(
+                    `<t:c xmlns:t="urn:t" ${xsi} ${xs} xsi:type="xs:NCName">a</t:c>`,
+                    elements[2]!
+                )
+            ).to.equal('a');
+        });
+
+        test('Validates an element as a named simple type, reading it as its own', async () => {
+            const { elements } = await loadSchema(
+                `${family}<xs:element name="e" type="xs:token"/>`,
+                tns
+            );
+            const document = (text: string): string =>
+                `<t:e xmlns:t="urn:t" ${xsi} xsi:type="t:Short">${text}</t:e>`;
+            expect(parse(document(' ab '), elements[0]!)).to.equal('ab');
+            expect(() => parse(document('abc'), elements[0]!)).to.throw(XeneverValidationError);
+        });
+    });
+
     suite('Types an xsi:type may select', () => {
         const family = `${type('Later', 'extension:Derived')}
             ${type('Base')}
@@ -345,19 +437,14 @@ suite('loadXsd polymorphism', () => {
             );
         });
 
-        test('Rejects an xsi:type on an element of a simple type or of xs:anyType as unsupported', async () => {
-            const { elements } = await loadSchema(
-                '<xs:element name="text" type="xs:string"/><xs:element name="anything"/>'
-            );
+        test('Rejects an xsi:type naming another type on an element of xs:anyType as unsupported', async () => {
+            const { elements } = await loadSchema('<xs:element name="anything"/>');
             const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
             expect(() =>
-                parse(`<text ${xsi} ${xs} xsi:type="xs:string">a</text>`, elements[0]!)
-            ).to.throw(XeneverUnsupportedError, /^`xsi:type` on an element of a simple type/v);
-            expect(() =>
-                parse(`<anything ${xsi} ${xs} xsi:type="xs:string">a</anything>`, elements[1]!)
+                parse(`<anything ${xsi} ${xs} xsi:type="xs:string">a</anything>`, elements[0]!)
             ).to.throw(XeneverUnsupportedError, /^`xsi:type` on an element of `xs:anyType`/v);
             expect(
-                parse(`<anything ${xsi} ${xs} xsi:type="xs:anyType">a</anything>`, elements[1]!)
+                parse(`<anything ${xsi} ${xs} xsi:type="xs:anyType">a</anything>`, elements[0]!)
             ).to.have.property('children');
         });
 

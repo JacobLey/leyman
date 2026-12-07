@@ -14,6 +14,7 @@ import type { StandardSchemaV1 } from './standard-schema.js';
 import type { XmlAttributeNode, XmlElementNode } from './xml/nodes.js';
 import { XeneverDocumentError, XeneverUnsupportedError, XeneverValidationError } from './errors.js';
 import { IdentityScope } from './identity.js';
+import { builtinType, xsdNamespace } from './schema/builtin-types.js';
 import { anyKey, compileRoot, describeName, expandedName } from './schema/compile.js';
 import { expectedLabels, matchingWildcards } from './schema/content.js';
 import { InvalidValueError } from './simple/builtins.js';
@@ -25,11 +26,6 @@ import { readXml } from './xml/read-xml.js';
  * Namespace name of the `xsi` attributes ([XSD 1.1 Part 1 §2.7](https://www.w3.org/TR/xmlschema11-1/#xsi-attr)).
  */
 const xsiNamespace = 'http://www.w3.org/2001/XMLSchema-instance';
-
-/**
- * Namespace name of XML Schema's built-in types.
- */
-const xsdNamespace = 'http://www.w3.org/2001/XMLSchema';
 
 /**
  * `xsi` attributes `readAttributes` skips: hints for finding a schema, `nil`, which `isNil` reads, and `type`,
@@ -407,25 +403,22 @@ const unsupportedXsiType = (xsiType: XmlAttributeNode, where: string): never => 
 /**
  * The type an element's `xsi:type` selects, before anything else about the element is read: it decides what is
  * valid ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 4). It may name the
- * declared type, or one of the declaration's `types`.
+ * declared type, one of the declaration's `types`, or a built-in type derived from its simple type.
  *
  * @param node - node of the XML tree
  * @param xsiType - its `xsi:type` attribute
  * @param declaration - what declares it
- * @returns the type to read the element as
+ * @returns the type to validate the element as
  * @throws {XeneverValidationError} when it isn't a QName, or names a type the declaration doesn't allow
- * @throws {XeneverUnsupportedError} on an element of a simple type, and when it names another type on an
- * element of `xs:anyType`, which every type derives from
+ * @throws {XeneverUnsupportedError} when it names another type on an element of `xs:anyType`, which every
+ * type derives from
  */
 const selectType = (
     node: XmlElementNode,
     xsiType: XmlAttributeNode,
     declaration: CompiledElement
-): CompiledComplex => {
+): CompiledType => {
     const { type } = declaration;
-    if (type.kind === 'simple') {
-        return unsupportedXsiType(xsiType, 'an element of a simple type');
-    }
     const { namespace, localName } = readValue(
         typeNameType,
         xsiType.value,
@@ -433,14 +426,19 @@ const selectType = (
         at(xsiType),
         null
     ) as QNameValue;
-    if (type.name === localName && type.namespace === namespace) {
+    const name = expandedName(namespace, localName);
+    if (name === declaration.typeName) {
         return type;
     }
-    const selected = declaration.types?.get(expandedName(namespace, localName));
+    const selected =
+        declaration.types?.get(name) ??
+        (namespace === xsdNamespace && declaration.builtins?.has(localName) === true
+            ? builtinType(localName)
+            : undefined);
     if (selected) {
         return selected;
     }
-    if (type.name === 'anyType' && type.namespace === xsdNamespace) {
+    if (type.kind === 'complex' && type.name === 'anyType' && type.namespace === xsdNamespace) {
         return unsupportedXsiType(xsiType, 'an element of `xs:anyType`');
     }
     throw new XeneverValidationError(
@@ -645,9 +643,29 @@ const isNil = (node: XmlElementNode, declaration: CompiledElement): boolean => {
 };
 
 /**
- * Reads the text of an element with a simple type or text content, checking a `fixed` value: an empty
- * element reads as its `default` or `fixed` text, a `QName` in it resolved against the declaration's
- * `namespaces`.
+ * Reads the text of an element with a simple type or text content: an empty element reads as its `default`
+ * or `fixed` text, a `QName` in it resolved against the declaration's `namespaces`.
+ *
+ * @param node - node of the XML tree
+ * @param declaration - what declares it
+ * @param type - its simple type, the type of its text, or a simple type `xsi:type` selected
+ * @param ids - the document's `ID`s and `IDREF`s, `null` to record none
+ * @returns what the type reads the text as
+ * @throws {XeneverValidationError} when the text isn't valid
+ */
+const readTextValue = (
+    node: XmlElementNode,
+    declaration: CompiledElement,
+    type: CompiledSimple,
+    ids: IdTable | null
+): unknown =>
+    declaration.empty !== null && node.children.length === 0
+        ? readValue(type, declaration.empty, node, at(node), ids, declaration.emptyNamespaces)
+        : readValue(type, textOf(node), node, at(node), ids);
+
+/**
+ * Reads the text of an element with a simple type or text content, as {@link readTextValue} does, checking a
+ * `fixed` value.
  *
  * @param node - node of the XML tree
  * @param declaration - what declares it
@@ -665,10 +683,7 @@ const readText = (
     fixed: FixedValue | null,
     ids: IdTable
 ): unknown => {
-    const isFilled = declaration.empty !== null && node.children.length === 0;
-    const value = isFilled
-        ? readValue(type, declaration.empty, node, at(node), ids, declaration.emptyNamespaces)
-        : readValue(type, textOf(node), node, at(node), ids);
+    const value = readTextValue(node, declaration, type, ids);
     if (declaration.fixed && (fixed === null || !type.isEqual(value, fixed.value))) {
         throw new XeneverValidationError(
             `Element ${written(node)} must be ${JSON.stringify(declaration.fixed.lexical)}`,
@@ -676,6 +691,33 @@ const readText = (
         );
     }
     return value;
+};
+
+/**
+ * A declaration's `fixed` value as a simple type `xsi:type` selected reads it, compared in that type's value
+ * space ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 5.2.2.2.2).
+ *
+ * @param declaration - what declares the element
+ * @param type - the type selected
+ * @returns the value, `null` without a `fixed` value or when it isn't valid for the type, which no value then
+ * matches
+ * @throws {Error} unreachable: what reading a value throws besides an invalid value
+ */
+const fixedAs = (declaration: CompiledElement, type: CompiledSimple): FixedValue | null => {
+    if (!declaration.fixed) {
+        return null;
+    }
+    const { lexical } = declaration.fixed;
+    try {
+        return { lexical, value: type.parse(lexical, declaration.emptyNamespaces) };
+    } catch (error) {
+        // Unreachable: reading a value throws only invalid values.
+        /* c8 ignore next 3 */
+        if (!(error instanceof InvalidValueError)) {
+            throw error;
+        }
+        return null;
+    }
 };
 
 /**
@@ -732,7 +774,81 @@ const checkContentFixed = (
 };
 
 /**
- * Reads an element as its declaration says, without its identity constraints.
+ * Reads an element as a type: the declared one, or the one its `xsi:type` selects.
+ *
+ * @param node - node of the XML tree
+ * @param declaration - what declares it
+ * @param type - the type to read it as
+ * @param state - what reading the document keeps track of
+ * @returns its value
+ * @throws {XeneverValidationError} when it doesn't match the declaration and type
+ */
+const readAs = (
+    node: XmlElementNode,
+    declaration: CompiledElement,
+    type: CompiledType,
+    state: DocumentState
+): unknown => {
+    const { ids } = state;
+    const complex = type.kind === 'complex' ? type : null;
+    const isNilled = isNil(node, declaration);
+    state.identity?.record(node, declaration, type, isNilled);
+    if (isNilled) {
+        // Validated, but a nil element's value is `null` alone.
+        readAttributes(node, complex, ids);
+        return null;
+    }
+    if (type.kind === 'simple') {
+        readAttributes(node, null, ids);
+        return readText(
+            node,
+            declaration,
+            type.simple,
+            type === declaration.type ? declaration.fixed : fixedAs(declaration, type.simple),
+            ids
+        );
+    }
+    const attributes = readAttributes(node, type, ids);
+    // An element that `xsi:type` may select the type of says which it was read as.
+    const value: Record<string, unknown> = declaration.hasTypeKey
+        ? { type: type.key, attributes }
+        : { attributes };
+    const content = withFallback(node, declaration);
+    if (type.content) {
+        if (declaration.fixed) {
+            checkContentFixed(content, type, declaration.fixed);
+        }
+        value.children = readChildren(content, type, state);
+    } else if (type.text) {
+        // Compared in the value space of the type the element was read as, as `xsi:type` may select another.
+        value.text = readText(
+            node,
+            declaration,
+            type.text,
+            type === declaration.type
+                ? declaration.fixed
+                : (declaration.typesFixed?.get(type) ?? null),
+            ids
+        );
+    } else {
+        // Cvc-complex-type.2.1: empty content allows no children at all, not even whitespace.
+        const [first] = content.children;
+        if (first) {
+            throw new XeneverValidationError(
+                `${written(node)} must be empty`,
+                first.kind === 'element' ? at(first) : { ...first.location, path: node.path }
+            );
+        }
+    }
+    return value;
+};
+
+/**
+ * Reads an element as its declaration says, without its identity constraints. An `xsi:type` on an element of
+ * a simple type validates the element, which is then read as its own type, so its value keeps its shape: a
+ * type derived from a simple type accepts only what the type itself does
+ * ([XSD 1.0 Part 2 §4.1.6](https://www.w3.org/TR/xmlschema-2/#dt-restriction)), but may read it as another
+ * value, as `xs:int` reads `01` as the number `1` where `xs:decimal` reads the string `'1'`.
  *
  * @param node - node of the XML tree
  * @param declaration - what declares it
@@ -764,52 +880,13 @@ const readDeclared = (
             at(xsiType ?? node)
         );
     }
-    const { ids } = state;
-    const complex = type.kind === 'complex' ? type : null;
-    const isNilled = isNil(node, declaration);
-    state.identity?.record(node, declaration, type, isNilled);
-    if (isNilled) {
-        // Validated, but a nil element's value is `null` alone.
-        readAttributes(node, complex, ids);
-        return null;
-    }
-    if (type.kind === 'simple') {
-        readAttributes(node, null, ids);
-        return readText(node, declaration, type.simple, declaration.fixed, ids);
-    }
-    const attributes = readAttributes(node, type, ids);
-    // An element that `xsi:type` may select the type of says which it was read as.
-    const value: Record<string, unknown> = declaration.types
-        ? { type: type.key, attributes }
-        : { attributes };
-    const content = withFallback(node, declaration);
-    if (type.content) {
-        if (declaration.fixed) {
-            checkContentFixed(content, type, declaration.fixed);
-        }
-        value.children = readChildren(content, type, state);
-    } else if (type.text) {
-        // Compared in the value space of the type the element was read as, as `xsi:type` may select another.
-        value.text = readText(
-            node,
-            declaration,
-            type.text,
-            type === declaration.type
-                ? declaration.fixed
-                : (declaration.typesFixed?.get(type) ?? null),
-            ids
-        );
-    } else {
-        // Cvc-complex-type.2.1: empty content allows no children at all, not even whitespace.
-        const [first] = content.children;
-        if (first) {
-            throw new XeneverValidationError(
-                `${written(node)} must be empty`,
-                first.kind === 'element' ? at(first) : { ...first.location, path: node.path }
-            );
-        }
-    }
-    return value;
+    const declared = declaration.type;
+    const value = readAs(node, declaration, type, state);
+    // A nil element is `null` whatever its type. Otherwise its `ID`s and `IDREF`s are those of the type
+    // selected, already recorded.
+    return value === null || type === declared || declared.kind !== 'simple'
+        ? value
+        : readTextValue(node, declaration, declared.simple, null);
 };
 
 /**

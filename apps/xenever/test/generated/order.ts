@@ -4,25 +4,31 @@ import { x } from 'xenever';
  * The type `{urn:example:order}Status`.
  */
 export type Status = 'open' | 'shipped';
-export const Status = x.token({ enumeration: ['open', 'shipped'] });
+export const Status = x.named('Status', x.token({ enumeration: ['open', 'shipped'] }), {
+    namespace: 'urn:example:order',
+});
 
 /**
  * The type `{urn:example:order}Tags`.
  */
 export type Tags = string[];
-export const Tags = x.list(x.ncName());
+export const Tags = x.named('Tags', x.list(x.ncName()), { namespace: 'urn:example:order' });
 
 /**
  * The type `{urn:example:order}USState`.
  */
 export type USState = 'AK' | 'AL' | 'CA';
-export const USState = x.string({ enumeration: ['AK', 'AL', 'CA'] });
+export const USState = x.named('USState', x.string({ enumeration: ['AK', 'AL', 'CA'] }), {
+    namespace: 'urn:example:order',
+});
 
 /**
  * The type `{urn:example:order}Zip`.
  */
 export type Zip = number | string;
-export const Zip = x.union([x.int(), x.string({ pattern: '\\d{5}-\\d{4}' })]);
+export const Zip = x.named('Zip', x.union([x.int(), x.string({ pattern: '\\d{5}-\\d{4}' })]), {
+    namespace: 'urn:example:order',
+});
 
 /**
  * The type `{urn:example:order}Address`.
@@ -36,11 +42,21 @@ export const Address = x.complex({
     namespace: 'urn:example:order',
     attributes: [x.attribute('country', x.nmtoken(), { fixed: 'US' })],
     content: x.sequence([
-        x.element('name', x.string(), { namespace: 'urn:example:order' }),
-        x.element('street', x.string(), { namespace: 'urn:example:order', maxOccurs: 'unbounded' }),
-        x.element('city', x.string(), { namespace: 'urn:example:order' }),
+        x.element('name', x.string(), {
+            namespace: 'urn:example:order',
+            types: () => [Currency, Status, USState, SKU],
+        }),
+        x.element('street', x.string(), {
+            namespace: 'urn:example:order',
+            maxOccurs: 'unbounded',
+            types: () => [Currency, Status, USState, SKU],
+        }),
+        x.element('city', x.string(), {
+            namespace: 'urn:example:order',
+            types: () => [Currency, Status, USState, SKU],
+        }),
         x.element('state', USState, { namespace: 'urn:example:order' }),
-        x.element('zip', Zip, { namespace: 'urn:example:order' }),
+        x.element('zip', Zip, { namespace: 'urn:example:order', types: () => [ShortZip] }),
     ]),
 });
 
@@ -48,19 +64,25 @@ export const Address = x.complex({
  * The type `{urn:example:order}SKU`.
  */
 export type SKU = string;
-export const SKU = x.string({ pattern: '\\d{3}-[A-Z]{2}' });
+export const SKU = x.named('SKU', x.string({ pattern: '\\d{3}-[A-Z]{2}' }), {
+    namespace: 'urn:example:order',
+});
 
 /**
  * The type `{urn:example:order}Currency`.
  */
 export type Currency = 'USD' | 'EUR';
-export const Currency = x.string({ enumeration: ['USD', 'EUR'] });
+export const Currency = x.named('Currency', x.string({ enumeration: ['USD', 'EUR'] }), {
+    namespace: 'urn:example:order',
+});
 
 /**
  * The type `{urn:example:order}Amount`.
  */
 export type Amount = string;
-export const Amount = x.decimal({ fractionDigits: 2, minInclusive: '0' });
+export const Amount = x.named('Amount', x.decimal({ fractionDigits: 2, minInclusive: '0' }), {
+    namespace: 'urn:example:order',
+});
 
 /**
  * The type `{urn:example:order}Price`.
@@ -97,7 +119,10 @@ export const Items = x.complex({
             x.complex({
                 attributes: [x.attribute('partNum', SKU, { use: 'required' })],
                 content: x.sequence([
-                    x.element('productName', x.string(), { namespace: 'urn:example:order' }),
+                    x.element('productName', x.string(), {
+                        namespace: 'urn:example:order',
+                        types: () => [Currency, Status, USState, SKU],
+                    }),
                     x.element('quantity', x.positiveInteger({ maxExclusive: 100 }), {
                         namespace: 'urn:example:order',
                     }),
@@ -128,6 +153,7 @@ export const Note = x.complex({
             namespace: 'urn:example:order',
             minOccurs: 0,
             maxOccurs: 'unbounded',
+            types: () => [Currency, Status, USState, SKU],
         }),
     ]),
     mixed: true,
@@ -183,6 +209,7 @@ export const PurchaseOrderType = x.complex({
             namespace: 'urn:example:order',
             nillable: true,
             minOccurs: 0,
+            types: () => [Currency, Status, USState, SKU],
         }),
         x.choice([
             x.element('giftWrap', x.boolean(), { namespace: 'urn:example:order' }),
@@ -203,30 +230,37 @@ export const PurchaseOrderType = x.complex({
  * The type `{urn:example:order}Holiday`.
  */
 export type Holiday = string;
-export const Holiday = x.gMonthDay({
-    minInclusive: '--01-01',
-    enumeration: ['--01-01', '--12-25'],
-});
+export const Holiday = x.named(
+    'Holiday',
+    x.gMonthDay({ minInclusive: '--01-01', enumeration: ['--01-01', '--12-25'] }),
+    { namespace: 'urn:example:order' }
+);
 
 /**
  * The type `{urn:example:order}TagPair`.
  */
 export type TagPair = string[];
-export const TagPair = x.list(x.ncName(), { enumeration: ['new sale'] });
+export const TagPair = x.named('TagPair', x.list(x.ncName(), { enumeration: ['new sale'] }), {
+    namespace: 'urn:example:order',
+});
 
 /**
  * The type `{urn:example:order}FewTags`.
  */
 export type FewTags = string[];
-export const FewTags = x.list(x.ncName(), { maxLength: 3 });
+export const FewTags = x.named('FewTags', x.list(x.ncName(), { maxLength: 3 }), {
+    namespace: 'urn:example:order',
+});
 
 /**
  * The type `{urn:example:order}ShortZip`.
  */
 export type ShortZip = number | string;
-export const ShortZip = x.union([x.int(), x.string({ pattern: '\\d{5}-\\d{4}' })], {
-    pattern: '\\d{5}',
-});
+export const ShortZip = x.named(
+    'ShortZip',
+    x.union([x.int(), x.string({ pattern: '\\d{5}-\\d{4}' })], { pattern: '\\d{5}' }),
+    { namespace: 'urn:example:order' }
+);
 
 /**
  * The element `{urn:example:order}purchaseOrder`.
@@ -245,4 +279,5 @@ export type Comment = string | null;
 export const comment: x.ElementSchema<'comment', Comment> = x.element('comment', x.string(), {
     namespace: 'urn:example:order',
     nillable: true,
+    types: () => [Currency, Status, USState, SKU],
 });

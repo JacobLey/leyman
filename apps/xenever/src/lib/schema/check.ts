@@ -1,4 +1,5 @@
 import { XeneverInvalidSchemaError } from '#internal/lib/errors.js';
+import { ncNamePattern } from '#internal/lib/simple/names.js';
 
 /**
  * Path to a property of the construct at `path`, as a JSON Pointer into the schema value (`/` is the root).
@@ -136,4 +137,39 @@ export const checkArray = (value: unknown, path: string): readonly unknown[] => 
         invalidSchema('Expected an array', path);
     }
     return value as readonly unknown[];
+};
+
+/**
+ * Checks a local name.
+ *
+ * @param value - the `name` property
+ * @param path - path to the declaration
+ * @returns it, checked
+ * @throws {XeneverInvalidSchemaError} when it isn't an NCName
+ */
+export const checkName = (value: unknown, path: string): string => {
+    if (typeof value !== 'string' || !ncNamePattern.test(value)) {
+        invalidSchema(`Name ${JSON.stringify(value)} is not an NCName`, childPath(path, 'name'));
+    }
+    return value as string;
+};
+
+/**
+ * Checks a namespace name.
+ *
+ * @param value - the `namespace` property
+ * @param path - path to the declaration
+ * @returns the namespace name, `null` when absent
+ * @throws {XeneverInvalidSchemaError} when it is empty: no namespace is written by leaving it out
+ */
+export const checkNamespace = (value: unknown, path: string): string | null => {
+    const namespacePath = childPath(path, 'namespace');
+    const namespace = checkString(value, namespacePath);
+    if (namespace === '') {
+        invalidSchema(
+            'A namespace name must not be empty; leave it out for no namespace',
+            namespacePath
+        );
+    }
+    return namespace ?? null;
 };

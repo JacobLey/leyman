@@ -190,14 +190,15 @@ export const expectedDisagreements: readonly ExpectedDisagreement[] = [
             'MS-SimpleType2006-07-15/stZ047',
             'MS-SimpleType2006-07-15/stZ047/stZ047.v',
             'MS-SimpleType2006-07-15/stZ055',
+            'MS-SimpleType2006-07-15/stZ055/stZ055.v',
         ],
     },
     {
         name: 'libxml2-qname-whitespace',
         kind: 'libxml2',
-        reason: 'libxml2 does not collapse whitespace around a QName attribute value',
+        reason: 'libxml2 does not collapse whitespace around a QName attribute value, `xsi:type` included',
         spec: 'https://www.w3.org/TR/xmlschema-2/#QName',
-        ids: ['MS-Additional2006-07-15/addB106'],
+        ids: ['ElemDecl/typedef00601m/typeDef00601m1_p', 'MS-Additional2006-07-15/addB106'],
     },
     {
         name: 'libxml2-wildcards',
@@ -749,10 +750,6 @@ export const limits: readonly Limit[] = [
         pattern:
             /^A reference in `xs:all` to an element with a substitution group is not supported/v,
         reason: 'A substitution group head in an `xs:all`, which holds elements only, not the choice of members the reference becomes',
-    },
-    {
-        pattern: /^`xsi:type` on an element of a simple type is not supported/v,
-        reason: 'An `xsi:type` on an element of a simple type: simple types have no names in the IR, so not even the declared one can be told from another',
     },
     {
         pattern: /^`xsi:type` on an element of `xs:anyType` is not supported/v,

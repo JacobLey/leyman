@@ -186,16 +186,10 @@ suite('Schema checks', () => {
             );
         });
 
-        test('Rejects types on an element whose type is simple or has no name', () => {
-            const reason = /`types` needs the element to have a complex type with a `name`/v;
-            expectInvalidSchema(
-                withTypes(() => [], { kind: 'string' }),
-                reason,
-                '/types'
-            );
+        test('Rejects types on an element whose complex type has no name', () => {
             expectInvalidSchema(
                 withTypes(() => [], { kind: 'complex' }),
-                reason,
+                /`types` needs the element to have a simple type, or a complex type with a `name`/v,
                 '/types'
             );
         });
@@ -261,6 +255,66 @@ suite('Schema checks', () => {
                     ]) as x.Element
                 )
             ).not.to.throw();
+        });
+
+        suite('On an element of a simple type', () => {
+            const simple = { kind: 'int', name: 'Base' };
+
+            test('Rejects a listed type that is a complex type without text, or has no name', () => {
+                expectInvalidSchema(
+                    withTypes(() => [{ kind: 'complex', name: 'D' }], simple),
+                    /Expected a simple type, or a complex type with `text`/v,
+                    '/types()/0'
+                );
+                expect(() =>
+                    parse(
+                        '<a>1</a>',
+                        withTypes(
+                            () => [{ kind: 'complex', name: 'D', text: { kind: 'int' } }],
+                            simple
+                        ) as x.Element
+                    )
+                ).not.to.throw();
+                expectInvalidSchema(
+                    withTypes(() => [{ kind: 'int', facets: { minInclusive: 1 } }], simple),
+                    /A type `xsi:type` may select needs a `name`/v,
+                    '/types()/0'
+                );
+            });
+
+            test('Rejects a type listed twice, or that is the type of the element', () => {
+                expectInvalidSchema(
+                    withTypes(() => [simple], simple),
+                    /Type `Base` is listed twice, or is the type of the element/v,
+                    '/types()/0'
+                );
+                expectInvalidSchema(
+                    withTypes(() => [{ kind: 'short' }, { kind: 'short' }], { kind: 'int' }),
+                    /Type `short` in `[^`]+` is listed twice/v,
+                    '/types()/1'
+                );
+            });
+
+            test('Rejects a name on a type with a namespace and no name, or an invalid one', () => {
+                expectInvalidSchema(
+                    { kind: 'element', name: 'a', type: { kind: 'int', namespace: 'urn:a' } },
+                    /A type with a `namespace` needs a `name`/v,
+                    '/type/namespace'
+                );
+                expectInvalidSchema(
+                    { kind: 'element', name: 'a', type: { kind: 'int', name: 'a:b' } },
+                    /is not an NCName/v,
+                    '/type/name'
+                );
+            });
+
+            test('Rejects blockBuiltins on an element of a complex type', () => {
+                expectInvalidSchema(
+                    { kind: 'element', name: 'a', type: named, blockBuiltins: true },
+                    /`blockBuiltins` needs the element to have a simple type/v,
+                    '/blockBuiltins'
+                );
+            });
         });
 
         suite('On an element with a default or fixed value', () => {

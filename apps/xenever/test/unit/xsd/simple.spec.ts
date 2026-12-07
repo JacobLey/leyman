@@ -6,7 +6,7 @@ import { loadSchema } from './helpers.js';
 const tns = 'targetNamespace="urn:t" xmlns:t="urn:t"';
 
 /**
- * Loads named simple types.
+ * Loads named simple types, leaving out their names (`urn:t`'s), which `polymorphism.spec.ts` checks.
  *
  * @param body - `xs:simpleType` elements, in the target namespace `urn:t`
  * @param options - more options of `loadXsd`
@@ -18,7 +18,7 @@ const loadTypes = async (
     options: { readonly bigint?: boolean } = {}
 ): Promise<readonly unknown[]> => {
     const { types } = await loadSchema(body, tns, options);
-    return types.map(({ type }) => type);
+    return types.map(({ type: { name: _name, namespace: _namespace, ...type } }) => type);
 };
 
 suite('loadXsd simple types', () => {
@@ -186,7 +186,12 @@ suite('loadXsd simple types', () => {
                 kind: 'union',
                 members: [
                     { kind: 'int' },
-                    { kind: 'token', facets: { enumeration: ['auto'] } },
+                    {
+                        kind: 'token',
+                        facets: { enumeration: ['auto'] },
+                        name: 'Auto',
+                        namespace: 'urn:t',
+                    },
                     { kind: 'boolean' },
                 ],
             },
@@ -194,8 +199,13 @@ suite('loadXsd simple types', () => {
             { kind: 'list', item: { kind: 'int' }, facets: { maxLength: 2 } },
             { kind: 'string', facets: { length: 1 } },
         ]);
-        expect((types[2] as { readonly members: readonly unknown[] }).members[1]).to.equal(
-            types[3]
+        const { types: named } = await loadSchema(
+            `<xs:simpleType name="IntOrAuto"><xs:union memberTypes="xs:int t:Auto"/></xs:simpleType>
+            <xs:simpleType name="Auto"><xs:restriction base="xs:token"/></xs:simpleType>`,
+            tns
+        );
+        expect((named[0]!.type as { readonly members: readonly unknown[] }).members[1]).to.equal(
+            named[1]!.type
         );
     });
 });

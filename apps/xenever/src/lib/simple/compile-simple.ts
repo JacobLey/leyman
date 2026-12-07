@@ -7,6 +7,8 @@ import { XeneverUnsupportedError } from '#internal/lib/errors.js';
 import {
     checkArray,
     checkInteger,
+    checkName,
+    checkNamespace,
     checkObject,
     childPath,
     invalidSchema,
@@ -205,9 +207,14 @@ const builtinIdentity = (kind: AtomicKind, read: BuiltinValue): string => {
 };
 
 /**
+ * Properties every simple type may have: its kind, and its name.
+ */
+const nameProperties = ['kind', 'name', 'namespace'] as const;
+
+/**
  * Built-in types that take `bigint`.
  */
-const bigIntegerKinds: ReadonlySet<string> = new Set<BigIntegerKind>([
+export const bigIntegerKinds: ReadonlySet<string> = new Set<BigIntegerKind>([
     'integer',
     'long',
     'negativeInteger',
@@ -515,7 +522,9 @@ const compileAtomic = (type: Readonly<Record<string, unknown>>, path: string): C
     const family = families[kind];
     checkObject(
         type,
-        bigIntegerKinds.has(kind) ? ['kind', 'facets', 'bigint'] : ['kind', 'facets'],
+        bigIntegerKinds.has(kind)
+            ? [...nameProperties, 'facets', 'bigint']
+            : [...nameProperties, 'facets'],
         path
     );
     const isBigint = isFlagged(type.bigint, childPath(path, 'bigint'));
@@ -723,7 +732,7 @@ const compileAtomic = (type: Readonly<Record<string, unknown>>, path: string): C
  * @returns its compiled form
  */
 const compileDate = (type: Readonly<Record<string, unknown>>, path: string): CompiledSimple => {
-    checkObject(type, ['kind', 'facets'], path);
+    checkObject(type, [...nameProperties, 'facets'], path);
     const kind = type.kind as DateKind;
     const facetsPath = childPath(path, 'facets');
     const facets = readFacets(type.facets, 'date', path);
@@ -864,7 +873,7 @@ const isOrContainsList = (type: unknown): boolean => {
  * @throws {XeneverUnsupportedError} for an enumeration of a list of binary values, QNames or unions
  */
 const compileList = (type: Readonly<Record<string, unknown>>, path: string): CompiledSimple => {
-    checkObject(type, ['kind', 'item', 'facets'], path);
+    checkObject(type, [...nameProperties, 'item', 'facets'], path);
     const itemPath = childPath(path, 'item');
     if (isOrContainsList(type.item)) {
         invalidSchema('A list item type must not be or contain a list', itemPath);
@@ -963,7 +972,7 @@ const compileList = (type: Readonly<Record<string, unknown>>, path: string): Com
  * @returns its compiled form
  */
 const compileUnion = (type: Readonly<Record<string, unknown>>, path: string): CompiledSimple => {
-    checkObject(type, ['kind', 'members', 'facets'], path);
+    checkObject(type, [...nameProperties, 'members', 'facets'], path);
     const membersPath = childPath(path, 'members');
     const members = checkArray(type.members, membersPath).map((member, index) =>
         // eslint-disable-next-line @typescript-eslint/no-use-before-define -- `compileSimple` and this function call each other
@@ -1037,9 +1046,24 @@ const compiledSimple = new WeakMap<object, CompiledSimple>();
  * @throws {XeneverUnsupportedError} when it uses a facet xenever doesn't support
  */
 export const compileSimple = (type: unknown, path: string): CompiledSimple => {
-    const record = checkObject(type, ['kind', 'facets', 'bigint', 'item', 'members'], path);
+    const record = checkObject(
+        type,
+        [...nameProperties, 'facets', 'bigint', 'item', 'members'],
+        path
+    );
     let compiled = compiledSimple.get(record);
     if (!compiled) {
+        if (record.name === undefined) {
+            if (record.namespace !== undefined) {
+                invalidSchema(
+                    'A type with a `namespace` needs a `name`',
+                    childPath(path, 'namespace')
+                );
+            }
+        } else {
+            checkName(record.name, path);
+            checkNamespace(record.namespace, path);
+        }
         if (record.kind === 'list') {
             compiled = compileList(record, path);
         } else if (record.kind === 'union') {

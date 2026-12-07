@@ -46,7 +46,7 @@ suite('loadXsd types', () => {
             const { types } = await loadSchema(
                 '<xs:simpleType name="S"><xs:restriction base="xs:string"/></xs:simpleType>'
             );
-            expect(types[0]).to.deep.equal({ name: 'S', type: { kind: 'string' } });
+            expect(types[0]).to.deep.equal({ name: 'S', type: { kind: 'string', name: 'S' } });
         });
 
         test('May be used before they are defined, and by types not used by any element', async () => {

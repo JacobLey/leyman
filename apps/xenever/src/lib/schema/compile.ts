@@ -3,14 +3,17 @@ import type { Namespaces } from '#internal/lib/simple/builtins.js';
 import type { CompiledSimple } from '#internal/lib/simple/compile-simple.js';
 import type { AllPart, ModelSymbol, Pattern } from './content.js';
 import type { CompiledIdentity } from './identity.js';
-import type { ProcessContents } from './ir.js';
+import type { ProcessContents, SimpleType } from './ir.js';
 import { XeneverUnsupportedError } from '#internal/lib/errors.js';
 import { InvalidValueError } from '#internal/lib/simple/builtins.js';
 import { compileSimple } from '#internal/lib/simple/compile-simple.js';
 import { ncNamePattern } from '#internal/lib/simple/names.js';
+import { builtinsDerivedFrom, simpleTypeName } from './builtin-types.js';
 import {
     checkArray,
     checkInteger,
+    checkName,
+    checkNamespace,
     checkObject,
     checkString,
     childPath,
@@ -172,10 +175,24 @@ export interface CompiledElement {
      */
     readonly abstract: boolean;
     /**
-     * The types `xsi:type` may select besides the declared one, by expanded name; `null` without `types`, when
-     * its value has no `type`.
+     * Expanded name of its type, what an `xsi:type` names it by: a complex type's `name`, or a simple type's
+     * (see `SimpleTypeName`), `null` for a type without one.
      */
-    readonly types: ReadonlyMap<string, CompiledComplex> | null;
+    readonly typeName: string | null;
+    /**
+     * The types `xsi:type` may select besides the declared one, by expanded name; `null` without `types`.
+     */
+    readonly types: ReadonlyMap<string, CompiledType> | null;
+    /**
+     * Whether its value has a `type`: it has `types`, and a complex type, which `xsi:type` selects the type it
+     * is read as of. A simple type selected only validates the element.
+     */
+    readonly hasTypeKey: boolean;
+    /**
+     * Local names of the built-in types an `xsi:type` may select besides those of `types`: those derived from
+     * its simple type, unless `blockBuiltins` rules them out. `null` for none.
+     */
+    readonly builtins: ReadonlySet<string> | null;
     /**
      * Its `fixed` value as each of `types` reads it, compared in that type's value space
      * ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 5.2.2). A type the value
@@ -203,6 +220,7 @@ const elementProperties = [
     'identity',
     'abstract',
     'types',
+    'blockBuiltins',
 ];
 
 /**
@@ -369,41 +387,6 @@ const compileMixedConstraint = (
 };
 
 /**
- * Checks a local name.
- *
- * @param value - the `name` property
- * @param path - path to the declaration
- * @returns it, checked
- * @throws {XeneverInvalidSchemaError} when it isn't an NCName
- */
-const checkName = (value: unknown, path: string): string => {
-    if (typeof value !== 'string' || !ncNamePattern.test(value)) {
-        invalidSchema(`Name ${JSON.stringify(value)} is not an NCName`, childPath(path, 'name'));
-    }
-    return value as string;
-};
-
-/**
- * Checks a namespace name.
- *
- * @param value - the `namespace` property
- * @param path - path to the declaration
- * @returns the namespace name, `null` when absent
- * @throws {XeneverInvalidSchemaError} when it is empty: no namespace is written by leaving it out
- */
-const checkNamespace = (value: unknown, path: string): string | null => {
-    const namespacePath = childPath(path, 'namespace');
-    const namespace = checkString(value, namespacePath);
-    if (namespace === '') {
-        invalidSchema(
-            'A namespace name must not be empty; leave it out for no namespace',
-            namespacePath
-        );
-    }
-    return namespace ?? null;
-};
-
-/**
  * Checks a declaration's key.
  *
  * @param value - the `key` property
@@ -487,8 +470,11 @@ export const compileElement = (declaration: unknown, path: string): CompiledElem
         fixed: null,
         identity: compileIdentities(record.identity, childPath(path, 'identity'), describeName),
         abstract: isFlagged(record.abstract, childPath(path, 'abstract')),
+        typeName: null,
         types: null,
         typesFixed: null,
+        hasTypeKey: false,
+        builtins: null,
     };
     compiledElements.set(record, compiled);
     // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
@@ -502,11 +488,29 @@ export const compileElement = (declaration: unknown, path: string): CompiledElem
     compiled.empty = fallback;
     compiled.emptyNamespaces = namespaces;
     compiled.fixed = fixed;
+    let typeName: { readonly namespace: string | null; readonly localName: string } | null;
+    if (type.kind === 'complex') {
+        typeName = type.name === null ? null : { namespace: type.namespace, localName: type.name };
+    } else {
+        typeName = simpleTypeName(record.type as SimpleType);
+    }
+    compiled.typeName =
+        typeName === null ? null : expandedName(typeName.namespace, typeName.localName);
     if (record.types !== undefined) {
         // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
-        const types = compileTypes(record, type, namespaces, path);
+        const types = compileTypes(record, type, compiled.typeName, namespaces, path);
         compiled.types = types.types;
         compiled.typesFixed = types.fixed;
+        compiled.hasTypeKey = type.kind === 'complex';
+    }
+    const blockPath = childPath(path, 'blockBuiltins');
+    const isBlocked = isFlagged(record.blockBuiltins, blockPath);
+    if (type.kind === 'complex' && record.blockBuiltins !== undefined) {
+        invalidSchema('`blockBuiltins` needs the element to have a simple type', blockPath);
+    }
+    if (!isBlocked && type.kind === 'simple') {
+        const builtins = builtinsDerivedFrom(record.type as SimpleType);
+        compiled.builtins = builtins.size === 0 ? null : builtins;
     }
     return compiled;
 };
@@ -858,77 +862,99 @@ const readFixedAs = (
 };
 
 /**
- * Checks and compiles the `types` of an element declaration: named complex types that aren't abstract, each
- * with a name and a key of its own among them and the declared type.
+ * Checks and compiles the `types` of an element declaration, each named, and named as no other type of the
+ * element is: for an element of a complex type, which must have a name, complex types, each with a key of its
+ * own among them and the declared type; for an element of a simple type, simple types and complex types with
+ * text. Complex types are never abstract.
  *
  * @param record - the declaration, which has `types`
  * @param declared - its compiled type
+ * @param typeName - expanded name of its type, `null` for a type without one
  * @param namespaces - the namespaces its `default` or `fixed` is read with
  * @param path - path to the declaration
- * @returns the types by expanded name, and the declaration's `fixed` value as each reads it (see
+ * @returns the types by expanded name, and the declaration's `fixed` value as each complex type reads it (see
  * `typesFixed`), `null` without one
- * @throws {XeneverInvalidSchemaError} when the declared type isn't a named complex type, or a listed type is
- * unnamed, abstract or named as another is
+ * @throws {XeneverInvalidSchemaError} when the declared type is an unnamed complex type, or a listed type is
+ * of the other kind, unnamed, abstract or named as another is
  */
 const compileTypes = (
     record: Readonly<Record<string, unknown>>,
     declared: CompiledType,
+    typeName: string | null,
     namespaces: Namespaces,
     path: string
 ): {
-    readonly types: ReadonlyMap<string, CompiledComplex>;
+    readonly types: ReadonlyMap<string, CompiledType>;
     readonly fixed: ReadonlyMap<CompiledComplex, FixedValue> | null;
 } => {
     const getterPath = childPath(path, 'types');
     if (typeof record.types !== 'function') {
         invalidSchema('Expected `types` to be a function', getterPath);
     }
-    if (declared.kind !== 'complex' || declared.name === null) {
+    if (typeName === null && declared.kind === 'complex') {
         return invalidSchema(
-            '`types` needs the element to have a complex type with a `name`',
+            '`types` needs the element to have a simple type, or a complex type with a `name`',
             getterPath
         );
     }
     const listPath = `${getterPath}()`;
     const list = checkArray(getterResult(record, record.types as () => unknown), listPath);
     let fixed: Map<CompiledComplex, FixedValue> | null = null;
-    const names = new Set([expandedName(declared.namespace, declared.name)]);
-    const keys = new Set([declared.key]);
-    const types = new Map<string, CompiledComplex>();
+    const names = new Set(typeName === null ? [] : [typeName]);
+    const keys = new Set([declared.kind === 'complex' ? declared.key : null]);
+    const types = new Map<string, CompiledType>();
     for (const [index, type] of list.entries()) {
         const typePath = childPath(listPath, index);
-        if ((type as { readonly kind?: unknown } | null)?.kind !== 'complex') {
+        const isComplex = (type as { readonly kind?: unknown } | null)?.kind === 'complex';
+        if (!isComplex && declared.kind === 'complex') {
             invalidSchema('Expected a complex type', typePath);
         }
-        const compiled = compileComplex(type as object, typePath);
-        if (compiled.name === null) {
+        let compiled: CompiledType;
+        let name: { readonly namespace: string | null; readonly localName: string } | null;
+        if (isComplex) {
+            const complex = compileComplex(type as object, typePath);
+            if (declared.kind === 'simple' && complex.text === null) {
+                invalidSchema('Expected a simple type, or a complex type with `text`', typePath);
+            }
+            compiled = complex;
+            name =
+                complex.name === null
+                    ? null
+                    : { namespace: complex.namespace, localName: complex.name };
+            if (complex.abstract) {
+                invalidSchema(
+                    'An abstract type can not be selected by `xsi:type`, so can not be listed',
+                    typePath
+                );
+            }
+            if (record.fixed !== undefined) {
+                fixed = readFixedAs(record.fixed as string, namespaces, complex, fixed);
+            }
+        } else {
+            compiled = { kind: 'simple', simple: compileSimple(type, typePath) };
+            name = simpleTypeName(type as SimpleType);
+        }
+        if (name === null) {
             return invalidSchema('A type `xsi:type` may select needs a `name`', typePath);
         }
-        if (compiled.abstract) {
+        const expanded = expandedName(name.namespace, name.localName);
+        if (names.has(expanded)) {
             invalidSchema(
-                'An abstract type can not be selected by `xsi:type`, so can not be listed',
+                `Type ${describeName(name.namespace, name.localName)} is listed twice, or is the type of the element`,
                 typePath
             );
         }
-        if (record.fixed !== undefined) {
-            fixed = readFixedAs(record.fixed as string, namespaces, compiled, fixed);
+        if (compiled.kind === 'complex') {
+            if (keys.has(compiled.key)) {
+                shapeConflict(
+                    `Type key \`${compiled.key!}\` is used by two types of one element; set \`key\` on one`,
+                    typePath
+                );
+            }
+            keys.add(compiled.key);
         }
-        const name = expandedName(compiled.namespace, compiled.name);
-        if (names.has(name)) {
-            invalidSchema(
-                `Type ${describeName(compiled.namespace, compiled.name)} is listed twice, or is the type of the element`,
-                typePath
-            );
-        }
-        if (keys.has(compiled.key)) {
-            shapeConflict(
-                `Type key \`${compiled.key!}\` is used by two types of one element; set \`key\` on one`,
-                typePath
-            );
-        }
-        names.add(name);
-        keys.add(compiled.key);
-        types.set(name, compiled);
+        names.add(expanded);
+        types.set(expanded, compiled);
     }
     return { types, fixed };
 };

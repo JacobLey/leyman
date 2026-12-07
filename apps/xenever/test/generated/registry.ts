@@ -4,7 +4,9 @@ import { x } from 'xenever';
  * The type `{urn:example:registry}Code`.
  */
 export type Code = string;
-export const Code = x.token({ pattern: '[A-Z]{2}' });
+export const Code = x.named('Code', x.token({ pattern: '[A-Z]{2}' }), {
+    namespace: 'urn:example:registry',
+});
 
 /**
  * The element `{urn:example:registry}registry`.

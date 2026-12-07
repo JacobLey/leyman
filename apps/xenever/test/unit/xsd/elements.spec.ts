@@ -2,9 +2,14 @@ import type { x } from 'xenever';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { parse, XeneverValidationError } from 'xenever';
-import { loadSchema, withoutDeclarations } from './helpers.js';
+import { loadSchema, withoutDeclarations, xs } from './helpers.js';
 
 const tns = 'targetNamespace="urn:t" xmlns:t="urn:t"';
+
+/**
+ * `xs:anySimpleType`, the type of an attribute declared without one.
+ */
+const anySimpleType = { kind: 'string', name: 'anySimpleType', namespace: xs };
 
 suite('loadXsd elements and attributes', () => {
     suite('Global elements', () => {
@@ -19,7 +24,7 @@ suite('loadXsd elements and attributes', () => {
                 kind: 'element',
                 name: 'price',
                 namespace: 'urn:t',
-                type: { kind: 'decimal' },
+                type: { kind: 'decimal', name: 'Price', namespace: 'urn:t' },
                 nillable: true,
                 default: '1.5',
             });
@@ -389,7 +394,7 @@ suite('loadXsd elements and attributes', () => {
                 kind: 'complex',
                 attributes: [
                     { kind: 'attribute', name: 'a', type: { kind: 'int' }, use: 'required' },
-                    { kind: 'attribute', name: 'b', type: { kind: 'string' }, default: 'x' },
+                    { kind: 'attribute', name: 'b', type: anySimpleType, default: 'x' },
                     {
                         kind: 'attribute',
                         name: 'c',
@@ -411,7 +416,7 @@ suite('loadXsd elements and attributes', () => {
             expect(qualified.elements[0]!.type).to.deep.equal({
                 kind: 'complex',
                 attributes: [
-                    { kind: 'attribute', name: 'a', type: { kind: 'string' }, namespace: 'urn:t' },
+                    { kind: 'attribute', name: 'a', type: anySimpleType, namespace: 'urn:t' },
                 ],
             });
         });
@@ -491,7 +496,13 @@ suite('loadXsd elements and attributes', () => {
                     {
                         kind: 'attribute',
                         name: 'class',
-                        type: { kind: 'list', item: { kind: 'NMTOKEN' }, facets: { minLength: 1 } },
+                        type: {
+                            kind: 'list',
+                            item: { kind: 'NMTOKEN' },
+                            facets: { minLength: 1 },
+                            name: 'NMTOKENS',
+                            namespace: xs,
+                        },
                     },
                     {
                         kind: 'anyAttribute',

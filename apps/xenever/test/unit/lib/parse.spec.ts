@@ -839,28 +839,6 @@ suite('parse', () => {
             );
         });
 
-        test('Rejects xsi:type on an element of a simple type as unsupported', () => {
-            expect(() => parse(`<n ${xsi} xsi:type="x">1</n>`, x.element('n', x.int())))
-                .to.throw(
-                    XeneverUnsupportedError,
-                    /^`xsi:type` on an element of a simple type is not supported \(line 1, column/v
-                )
-                .that.includes({ path: '/n/@xsi:type' });
-        });
-
-        test('Rejects an unsupported xsi:type before anything it would make valid', () => {
-            for (const document of [
-                `<n other="1" ${xsi} xsi:type="x">1</n>`,
-                `<n ${xsi} xsi:nil="true" xsi:type="x"/>`,
-                `<n ${xsi} xsi:type="x">not an int</n>`,
-                `<n ${xsi} xsi:type="un:bound">1</n>`,
-            ]) {
-                expect(() => parse(document, x.element('n', x.int())))
-                    .to.throw(XeneverUnsupportedError, /`xsi:type` on an element of a simple type/v)
-                    .that.includes({ path: '/n/@xsi:type' });
-            }
-        });
-
         test('Rejects other xsi attributes as undeclared', () => {
             expectInvalid(
                 () => parse(`<n ${xsi} xsi:other="x">1</n>`, x.element('n', x.int())),
@@ -869,6 +847,205 @@ suite('parse', () => {
                     path: '/n/@xsi:other',
                 }
             );
+        });
+    });
+
+    suite('xsi:type on an element of a simple type', () => {
+        const xsi = 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"';
+        const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
+        const small = x.named('Small', x.int({ maxInclusive: 5 }), { namespace: 'urn:t' });
+
+        test('Accepts the declared type by name, built-in or named', () => {
+            expect(
+                parse(`<n ${xsi} ${xs} xsi:type="xs:int">1</n>`, x.element('n', x.int()))
+            ).to.equal(1);
+            expect(
+                parse(`<n ${xsi} xmlns:t="urn:t" xsi:type="t:Small">1</n>`, x.element('n', small))
+            ).to.equal(1);
+        });
+
+        test('Validates as a built-in type derived from the declared one, reading as the declared one', () => {
+            const decimal = x.element('n', x.decimal());
+            expect(parse(`<n ${xsi} ${xs} xsi:type="xs:int">01</n>`, decimal)).to.equal('1');
+            expect(
+                parse(`<n ${xsi} ${xs} xsi:type="xs:integer">99999999999999999999</n>`, decimal)
+            ).to.equal('99999999999999999999');
+            expectInvalid(
+                () => parse(`<n ${xsi} ${xs} xsi:type="xs:int">1.5</n>`, decimal),
+                /"1.5" is not a valid int/v,
+                { path: '/n' }
+            );
+        });
+
+        test('Validates as one of its types', () => {
+            const element = x.element('n', x.int(), { types: () => [small] });
+            expect(parse(`<n ${xsi} xmlns:t="urn:t" xsi:type="t:Small">3</n>`, element)).to.equal(
+                3
+            );
+            expectInvalid(
+                () => parse(`<n ${xsi} xmlns:t="urn:t" xsi:type="t:Small">7</n>`, element),
+                /maxInclusive/v,
+                { path: '/n' }
+            );
+        });
+
+        test('Validates as a complex type with text, reading the text as the declared type', () => {
+            const measure = x.complex({
+                name: 'Measure',
+                attributes: [x.attribute('unit', x.token({ enumeration: ['cm', 'in'] }))],
+                text: x.int(),
+            });
+            const element = x.element('n', x.int(), { types: () => [measure] });
+            expect(parse(`<n ${xsi} xsi:type="Measure" unit="cm">3</n>`, element)).to.equal(3);
+            expectInvalid(
+                () => parse(`<n ${xsi} xsi:type="Measure" unit="mm">3</n>`, element),
+                /not one of the enumerated values/v,
+                { path: '/n/@unit' }
+            );
+            expectInvalid(() => parse(`<n unit="cm">3</n>`, element), /not declared/v, {
+                path: '/n/@unit',
+            });
+        });
+
+        test('Accepts a type derived from a member of a union', () => {
+            const element = x.element('n', x.union([x.int(), x.date()]), { types: () => [small] });
+            expect(parse(`<n ${xsi} ${xs} xsi:type="xs:short">3</n>`, element)).to.equal(3);
+            expect(parse(`<n ${xsi} xmlns:t="urn:t" xsi:type="t:Small">3</n>`, element)).to.equal(
+                3
+            );
+        });
+
+        test('Rejects a type the element may not have', () => {
+            for (const [document, element] of [
+                [`<n ${xsi} xsi:type="x">1</n>`, x.element('n', x.int())],
+                [`<n ${xsi} ${xs} xsi:type="xs:decimal">1</n>`, x.element('n', x.int())],
+                [
+                    `<n ${xsi} ${xs} xsi:type="xs:short">1</n>`,
+                    x.element('n', x.int({ minInclusive: 0 })),
+                ],
+                [
+                    `<n ${xsi} ${xs} xsi:type="xs:short">1</n>`,
+                    x.element('n', x.int(), { blockBuiltins: true }),
+                ],
+                [`<n ${xsi} xmlns:t="urn:t" xsi:type="t:Small">1</n>`, x.element('n', x.int())],
+            ] as const) {
+                expectInvalid(() => parse(document, element), /which is not a type `n` may have/v, {
+                    path: '/n/@xsi:type',
+                });
+            }
+        });
+
+        test('Rejects the xsi:type before anything else about the element', () => {
+            for (const document of [
+                `<n other="1" ${xsi} xsi:type="x">1</n>`,
+                `<n ${xsi} xsi:nil="true" xsi:type="x"/>`,
+                `<n ${xsi} xsi:type="x">not an int</n>`,
+            ]) {
+                expectInvalid(
+                    () => parse(document, x.element('n', x.int(), { nillable: true })),
+                    /which is not a type `n` may have/v,
+                    { path: '/n/@xsi:type' }
+                );
+            }
+            expect(() =>
+                parse(`<n ${xsi} xsi:type="un:bound">1</n>`, x.element('n', x.int()))
+            ).to.throw(XeneverValidationError);
+        });
+
+        test('Validates the default value as the type selected', () => {
+            const digits = x.named('Digits', x.string({ pattern: '\\d+' }));
+            const element = x.element('n', x.string(), { default: 'abc', types: () => [digits] });
+            expect(parse(`<n/>`, element)).to.equal('abc');
+            expectInvalid(() => parse(`<n ${xsi} xsi:type="Digits"/>`, element), /pattern/v, {
+                path: '/n',
+            });
+        });
+
+        test('Compares a fixed value as the type selected reads it', () => {
+            const element = x.element('n', x.string(), { fixed: 'abc' });
+            expect(parse(`<n ${xsi} ${xs} xsi:type="xs:token"> abc </n>`, element)).to.equal(
+                ' abc '
+            );
+            expectInvalid(() => parse(`<n> abc </n>`, element), /must be "abc"/v, { path: '/n' });
+            expectInvalid(
+                () => parse(`<n ${xsi} ${xs} xsi:type="xs:token">abd</n>`, element),
+                /must be "abc"/v,
+                { path: '/n' }
+            );
+        });
+
+        test('Rejects every value when the fixed value is not valid for the type selected', () => {
+            const digits = x.named('Digits', x.string({ pattern: '\\d+' }));
+            const element = x.element('n', x.string(), { fixed: 'abc', types: () => [digits] });
+            expectInvalid(
+                () => parse(`<n ${xsi} xsi:type="Digits">123</n>`, element),
+                /must be "abc"/v,
+                {
+                    path: '/n',
+                }
+            );
+        });
+
+        test('Accepts a built-in list, or xs:anySimpleType, where xs:anySimpleType is', () => {
+            const anySimpleType = x.named('anySimpleType', x.string(), {
+                namespace: 'http://www.w3.org/2001/XMLSchema',
+            });
+            expect(
+                parse(
+                    `<n ${xsi} ${xs} xsi:type="xs:NMTOKENS"> a b </n>`,
+                    x.element('n', anySimpleType)
+                )
+            ).to.equal(' a b ');
+            expect(
+                parse(
+                    `<n ${xsi} ${xs} xsi:type="xs:anySimpleType"> a </n>`,
+                    x.element('n', x.union([anySimpleType, x.int()]))
+                )
+            ).to.equal(' a ');
+        });
+
+        test('Reads a nil element as null', () => {
+            const element = x.element('n', x.int(), { nillable: true });
+            expect(parse(`<n ${xsi} ${xs} xsi:nil="true" xsi:type="xs:short"/>`, element)).to.equal(
+                null
+            );
+        });
+
+        test('Records the IDs of the type selected', () => {
+            const element = x.element(
+                'r',
+                x.complex({ content: x.sequence([x.element('n', x.string(), { maxOccurs: 2 })]) })
+            );
+            expect(parse(`<r><n>a</n><n>a</n></r>`, element)).to.deep.equal({
+                attributes: {},
+                children: { n: ['a', 'a'] },
+            });
+            expectInvalid(
+                () =>
+                    parse(
+                        `<r ${xsi} ${xs}><n xsi:type="xs:ID">a</n><n xsi:type="xs:ID">a</n></r>`,
+                        element
+                    ),
+                /already the ID/v,
+                { path: '/r/n[2]' }
+            );
+        });
+
+        test('Compares identity constraint fields as the type selected reads them', () => {
+            const element = x.element(
+                'r',
+                x.complex({
+                    content: x.sequence([x.element('n', x.string(), { maxOccurs: 2 })]),
+                }),
+                { identity: [x.unique('u', 'n', ['.'])] }
+            );
+            expect(parse(`<r><n>a</n><n> a</n></r>`, element)).to.deep.equal({
+                attributes: {},
+                children: { n: ['a', ' a'] },
+            });
+            expect(() =>
+                parse(`<r ${xsi} ${xs}><n>a</n><n xsi:type="xs:token"> a</n></r>`, element)
+            ).to.throw(XeneverValidationError);
         });
     });
 
@@ -1398,6 +1575,25 @@ suite('parse', () => {
                     '<n xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="x"/>'
                 )
             ).to.have.nested.property('issues[0].path[1]', '@xsi:type');
+        });
+
+        test('Returns an unsupported xsi:type as an issue', () => {
+            const anything = x.element(
+                'n',
+                x.complex({
+                    name: 'anyType',
+                    namespace: 'http://www.w3.org/2001/XMLSchema',
+                    mixed: true,
+                    content: x.sequence([x.any({ minOccurs: 0, maxOccurs: 'unbounded' })]),
+                })
+            );
+            expect(
+                anything['~standard'].validate(
+                    '<n xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="x"/>'
+                )
+            )
+                .to.have.nested.property('issues[0].message')
+                .that.matches(/is not supported/v);
         });
 
         test('Returns an issue for a value that is not a string', () => {

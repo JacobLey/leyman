@@ -69,8 +69,9 @@ export interface LoadXsdOptions {
      */
     readonly ordered?: readonly string[];
     /**
-     * Gives no element `types`, so values keep the shape they had in xenever 0.2.0, with no `type`, and an
-     * `xsi:type` may name only the element's declared type. Named complex types still keep their names, and
+     * Gives no element of a complex type `types`, so values keep the shape they had in xenever 0.2.0, with no
+     * `type`, and an `xsi:type` on such an element may name only its declared type. Named types still keep
+     * their names, elements of simple types (whose values never change shape) get their `types`, and
      * substitution groups and abstract declarations load as they do without it.
      */
     readonly unsafeIgnoreDerivedTypes?: boolean;
