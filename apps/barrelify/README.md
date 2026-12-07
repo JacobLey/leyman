@@ -60,6 +60,13 @@ Given file structure:
 `npx barrelify` rewrites:
 
 /cjs/index.ts:
+<!-- twoslash
+// @filename: cts.cts
+export const fromCts = 1;
+// @filename: ts.ts
+export const fromTs = 3;
+// @filename: index.ts
+-->
 ```ts
 // AUTO-BARREL
 
@@ -68,6 +75,15 @@ export * from './ts.js';
 ```
 
 /esm/index.ts:
+<!-- twoslash
+// @filename: cts.cts
+export const fromCts = 1;
+// @filename: esm.mts
+export const fromEsm = 2;
+// @filename: ts.ts
+export const fromTs = 3;
+// @filename: index.ts
+-->
 ```ts
 // AUTO-BARREL
 
