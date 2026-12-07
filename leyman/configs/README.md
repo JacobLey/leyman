@@ -17,6 +17,8 @@ The c8 config fails below 100% coverage of lines, statements, functions and bran
 
 Expect the configs to be strict, and to change between releases (see [Versioning](#versioning)).
 
+The package also ships a skill for coding agents, `skills/principles/SKILL.md`, with the principles behind these configs and the rest of the leyman framework. pnpm (12.11 or later) links it into your agent's skills once you approve it: `pnpm approve`, or `'@leyman/configs': { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
+
 ## Contents
 
 - [Install](#install)
@@ -52,7 +54,7 @@ Each package that uses a config installs this package, so its tools find the fil
 }
 ```
 
-A package that isn't published, and so has no floor, extends `@leyman/configs/tsconfig.build.json`, which targets `ESNext`. Install `@types/node` with the floor's major version as well, so Node.js's own APIs are held to the floor too.
+A package that isn't published, and so has no floor, extends `@leyman/configs/tsconfig.build.json`, which targets `ESNext`. Every config loads Node.js's types (`"types": ["node"]`), so install `@types/node` too, with the floor's major version so Node.js's own APIs are held to the floor.
 
 `test/tsconfig.json` extends the test config and references the package:
 
@@ -98,7 +100,7 @@ swc src -d dist --strip-leading-paths --config-file node_modules/@leyman/configs
 vitest run --config node_modules/@leyman/configs/vitest.config.js --root .
 ```
 
-`--strip-leading-paths` writes `src/index.ts` to `dist/index.js`, beside the `dist/index.d.ts` that TypeScript writes with the `tsconfig.json` above; without it, SWC keeps the `src/` and writes `dist/src/index.js`.
+`--strip-leading-paths` writes `src/index.ts` to `dist/index.js`, beside the `dist/index.d.ts` that TypeScript writes with the `tsconfig.json` above; without it, SWC keeps the `src/` and writes `dist/src/index.js`. Tests compile the same way, with `swc test -d dist-test` and the same options, so the Vitest config finds `dist-test/unit/**/*.spec.js`.
 
 ## Files
 
