@@ -50,7 +50,7 @@ consistentHash('00000000-0000-4000-8000-000000000000', 8);
 
 ## Usage
 
-`constant-consistent-hash` is an ESM module with no dependencies, and works in Node.js and browsers. To load from a CommonJS module, use dynamic import: `const { consistentHash } = await import('constant-consistent-hash');`.
+`constant-consistent-hash` is an ESM module with no dependencies, and works in Node.js (22.12 or later) and browsers. To load from a CommonJS module, use dynamic import: `const { consistentHash } = await import('constant-consistent-hash');`. The types `ConsistentHashOptions` and `KeyHash` (the result of `hashKey`) are exported.
 
 Buckets are numbered `0` to `range - 1`. Add buckets at the end, and remove them from the end. The keys in a removed bucket are spread across the rest, and no other key moves. To take a bucket out of the middle, keep the range and map that bucket number to a replacement in your own code.
 
