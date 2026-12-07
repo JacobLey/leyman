@@ -933,9 +933,7 @@ suite('standaloneModule', () => {
                 (JSON.parse(report) as { result: { url: string }[] }).result.map(({ url }) => url)
             );
             // Not vacuous: the graph is collected
-            expect(
-                modules.some(module => module.endsWith('/juniper-validator/dist/standalone.js'))
-            ).to.equal(true);
+            expect(modules).to.include(import.meta.resolve('juniper-validator/standalone'));
             expect(modules.some(module => module.endsWith('ajv/dist/runtime/equal.js'))).to.equal(
                 true
             );
