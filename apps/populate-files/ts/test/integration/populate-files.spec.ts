@@ -17,6 +17,18 @@ const prettyJson = (json: object) => `${JSON.stringify(json, null, 2)}\n`;
  */
 const withoutFormatters = import.meta.resolve('#test/data/without-formatters.js');
 
+/**
+ * Turns JSON formatting off in a directory, so JSON is written as it is serialized, whatever config the tests run under.
+ *
+ * @param directory - directory to configure
+ */
+const disableJsonFormatting = async (directory: string): Promise<void> => {
+    await writeFile(
+        Path.join(directory, 'biome.json'),
+        JSON.stringify({ json: { formatter: { enabled: false } } })
+    );
+};
+
 suite('Integration test', () => {
     const withTmpFiles = beforeEach(async () => {
         const [tmpDir, tmpJsonFile, tmpTxtFile] = await Promise.all([
@@ -49,6 +61,7 @@ suite('Integration test', () => {
         withTmpFiles.test('Writes new file', async ctx => {
             const filePath = Path.join(ctx.tmpDir.path, 'new-file');
             const content = { foo: '<bar>' };
+            await disableJsonFormatting(ctx.tmpDir.path);
 
             expect(
                 await populateFile(
@@ -56,7 +69,7 @@ suite('Integration test', () => {
                         filePath,
                         content: Promise.resolve(content),
                     },
-                    { check: false }
+                    { check: false, cwd: ctx.tmpDir.path }
                 )
             ).to.deep.equal({
                 updated: true,
@@ -218,6 +231,7 @@ suite('Integration test', () => {
             const jsonFilePath = Path.join(ctx.tmpDir.path, 'new-json-file');
             const txtFilePath = Path.join(ctx.tmpDir.path, 'new-txt-file');
             const content = { foo: '<bar>' };
+            await disableJsonFormatting(ctx.tmpDir.path);
 
             expect(
                 await populateFiles(
@@ -231,7 +245,7 @@ suite('Integration test', () => {
                             content: Promise.resolve(content.foo),
                         },
                     ],
-                    { check: false }
+                    { check: false, cwd: ctx.tmpDir.path }
                 )
             ).to.deep.equal([
                 {
@@ -265,7 +279,7 @@ suite('Integration test', () => {
                             content: content.foo,
                         },
                     ],
-                    { check: false }
+                    { check: false, cwd: ctx.tmpDir.path }
                 )
             ).to.deep.equal([
                 {

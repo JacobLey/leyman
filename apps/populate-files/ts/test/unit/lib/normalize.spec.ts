@@ -61,11 +61,12 @@ suite('normalize', () => {
             expect(
                 await normalizeFileParams({
                     filePath: '/file/path',
-                    content: Promise.resolve({ foo: 'bar' }),
+                    // Formatted the same by any config
+                    content: Promise.resolve({}),
                 })
             ).to.deep.equal({
                 filePath: '/file/path',
-                content: stringToUint8Array('{\n  "foo": "bar"\n}\n'),
+                content: stringToUint8Array('{}\n'),
                 signed: false,
                 dryRun: false,
                 check: isCI,
@@ -123,14 +124,15 @@ suite('normalize', () => {
         test('Options are optional', async () => {
             expect(
                 await normalizeFilesParams([
-                    { filePath: 'file/path/1', content: { foo: 'bar' } },
+                    // Formatted the same by any config
+                    { filePath: 'file/path/1', content: {} },
                     { filePath: '/file/path/2', content: Promise.resolve('<data>') },
                 ])
             ).to.deep.equal({
                 files: [
                     {
                         filePath: Path.resolve('file/path/1'),
-                        content: stringToUint8Array('{\n  "foo": "bar"\n}\n'),
+                        content: stringToUint8Array('{}\n'),
                         signed: false,
                     },
                     {
