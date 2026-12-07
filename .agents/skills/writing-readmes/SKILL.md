@@ -37,6 +37,31 @@ container.get<Logger>('Logger');
 
 The comment opens with a line that is exactly `<!-- twoslash` and closes with one that is exactly `-->`, indented like the fence when it's in a list item. The generator fails on a malformed one, and on a `// ---cut---` or twoslash directive in the block itself, since that would show on GitHub. `// ^?` can't be hidden, so leave it out of WHY files.
 
+## Type-checked examples
+
+Every `ts` block of a README is compiled against the package's built types, as a consumer would compile it, by the [`readme-typecheck`](../nx-tasks-reference/SKILL.md#readme-typecheck) target, so an example that drifts from the API fails `verify`. Each block is a program of its own: write it to compile alone, with its imports, as a reader would paste it.
+
+Names the reader owns (their database client, their data, a value from an earlier block) are declared in a twoslash comment right above the fence, the same one WHY files use, rather than written into the example:
+
+````markdown
+<!-- twoslash
+declare const db: { query: (sql: string) => Promise<unknown[]> };
+-->
+
+```ts
+import { createCache } from 'my-package';
+
+const cache = createCache({ db });
+```
+````
+
+- An example that uses Node.js globals or modules adds `/// <reference types="node" />` to its setup. No `@types` package is loaded otherwise.
+- `// @errors: 2345` shows a mistake the types catch: the block must fail with exactly those codes.
+- `// @noErrors` turns the check off for one block, for code that can't compile by design (pseudo-code with `...`). Use it sparingly, and only where the prose makes clear the block is a sketch.
+- `// @filename: <name>.d.ts` puts the lines after it in a file of their own beside the block, such as a module the reader has. The block belongs to the last file named (`// @filename: index.ts` before the end of the comment).
+
+Label a block by what it is: a config file a tool loads is `js`, a shell command `sh`, and neither is compiled. See the [package's README](../../../leyman/readme-typecheck/README.md) for the compiler options.
+
 ## Spelling
 
 American spelling ("behavior"), like most published text and the npm ecosystem's docs.

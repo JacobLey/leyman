@@ -1,0 +1,7 @@
+# Malformed
+
+<!-- twoslash -->
+
+```ts
+export {};
+```

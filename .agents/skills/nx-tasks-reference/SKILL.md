@@ -150,6 +150,16 @@ Runs in `check:lint`, after the package's own build, so a packaging mistake fail
 
 ---
 
+### `readme-typecheck`
+
+Compiles every `ts` (or `typescript`) block of the project's `README.md` with [`@leyman/readme-typecheck`](../../../leyman/readme-typecheck/README.md), each block a program of its own, against the package's built types as a strict consumer would: `import ... from '<package>'` resolves through its `exports` to `dist/`, any other import from its `node_modules` (so a library an example uses is a `devDependency`). It fails with the README's line and column of each error. Setup a reader doesn't need to see (`declare const db: Database;`) goes in a `<!-- twoslash ... -->` comment above the block, which also takes `// @errors: <codes>` for an example of a mistake, `// @noErrors` for a block that can't compile by design, and `// @filename` to split the setup into files: see [writing-readmes](../writing-readmes/SKILL.md#type-checked-examples).
+
+It hashes the README, `package.json` and the build outputs it depends on, its own and `@leyman/readme-typecheck`'s, so it reruns when an example or the types change. Runs in `check:lint`, after the project's build. It fails on a README with no TypeScript block, and [`check-nx-targets`](#check-nx-targets) fails on a project whose README has one without this target.
+
+**Add when:** The project's `README.md` has a `ts` block. `js`, `tsx` and other blocks aren't compiled.
+
+---
+
 <!-- fork-manifest:repo-only -->
 
 ### `check-fork-manifest`
@@ -232,7 +242,7 @@ Reported as pnpm/pnpm#18727. Once strict installs fail on a lockfile's unmet pee
 
 ### `check-nx-targets`
 
-Fails if a key of `nx.json`'s `targetDefaults` is neither a stage or hook of `lifecycle.json` nor bound by it, or a file input of a target or named input (in `nx.json` or a `project.json`) is a pattern under a path Git ignores, which Nx can't see (`leyman/main/scripts/check-nx-targets.mjs`). `{projectRoot}` in `nx.json` is checked against the root `.gitignore`, and only `project.json` files Git would see are read. Runs in `check:lint`.
+Fails if a key of `nx.json`'s `targetDefaults` is neither a stage or hook of `lifecycle.json` nor bound by it, a file input of a target or named input (in `nx.json` or a `project.json`) is a pattern under a path Git ignores, which Nx can't see, or a project's `README.md` has a `ts` block but the project lacks [`readme-typecheck`](#readme-typecheck) (`leyman/main/scripts/check-nx-targets.mjs`). `{projectRoot}` in `nx.json` is checked against the root `.gitignore`, and only `project.json` files Git would see are read. Runs in `check:lint`.
 
 **Add when:** Never: only `@leyman/main` has it.
 

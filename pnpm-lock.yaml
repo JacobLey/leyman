@@ -2637,6 +2637,9 @@ importers:
       '@leyman/demo-webhook-receiver':
         specifier: workspace:^
         version: file:demos/webhook-receiver
+      '@leyman/readme-typecheck':
+        specifier: workspace:^
+        version: file:leyman/readme-typecheck
       '@shikijs/vitepress-twoslash':
         specifier: 'catalog:'
         version: 4.5.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
@@ -4085,6 +4088,9 @@ importers:
       '@leyman/nx-plugin':
         specifier: workspace:^
         version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+      '@leyman/readme-typecheck':
+        specifier: workspace:^
+        version: file:leyman/readme-typecheck
       '@naxodev/gonx':
         specifier: 'catalog:'
         version: 5.0.0(@nx/devkit@24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
@@ -4212,6 +4218,61 @@ importers:
       vitest:
         specifier: 'catalog:'
         version: 5.0.5(@types/node@22.20.5)(happy-dom@21.0.4)(vite@8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(tsx@4.23.15)(yaml@2.9.1))
+
+  leyman/readme-typecheck:
+    dependencies:
+      entry-script:
+        specifier: workspace:^
+        version: file:tools/entry-script
+      typescript:
+        specifier: 'catalog:'
+        version: '@typescript/typescript6@6.0.2'
+      yargs:
+        specifier: 'catalog:'
+        version: 18.2.0
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 'catalog:'
+        version: 2.6.4
+      '@leyman/configs':
+        specifier: workspace:^
+        version: file:leyman/configs
+      '@leyman/eslint-config':
+        specifier: workspace:^
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@leyman/expect':
+        specifier: workspace:^
+        version: file:leyman/expect
+      '@swc/cli':
+        specifier: 'catalog:'
+        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+      '@swc/core':
+        specifier: 'catalog:'
+        version: 1.16.20(@swc/helpers@0.5.23)
+      '@types/mocha':
+        specifier: 'catalog:'
+        version: 10.0.10
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      '@types/yargs':
+        specifier: 'catalog:'
+        version: 17.0.35
+      '@typescript/native':
+        specifier: 'catalog:'
+        version: typescript@7.0.2
+      c8:
+        specifier: 'catalog:'
+        version: 12.0.0
+      eslint:
+        specifier: 'catalog:'
+        version: 10.14.0(supports-color@10.2.2)
+      mocha:
+        specifier: 'catalog:'
+        version: 12.0.3
+      mocha-chain:
+        specifier: workspace:^
+        version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
 
   leyman/vscode-tests:
     dependencies:
@@ -7452,6 +7513,11 @@ packages:
 
   '@leyman/populate-files-test-vectors@file:apps/populate-files/test-vectors':
     resolution: {directory: apps/populate-files/test-vectors, type: directory}
+
+  '@leyman/readme-typecheck@file:leyman/readme-typecheck':
+    resolution: {directory: leyman/readme-typecheck, type: directory}
+    engines: {node: '>=26'}
+    hasBin: true
 
   '@loaderkit/resolve@1.0.6':
     resolution: {integrity: sha512-G8FdIoF5CypfwmD9rl8BXod5HDn8JqB0CCNBXDTaRZ+yRYhARrrSToX1zg1zy9jX3zLqigsELwhT4gNtkdQAUg==}
@@ -15744,6 +15810,12 @@ snapshots:
       - nx
 
   '@leyman/populate-files-test-vectors@file:apps/populate-files/test-vectors': {}
+
+  '@leyman/readme-typecheck@file:leyman/readme-typecheck':
+    dependencies:
+      entry-script: file:tools/entry-script
+      typescript: '@typescript/typescript6@6.0.2'
+      yargs: 18.2.0
 
   '@loaderkit/resolve@1.0.6':
     dependencies:

@@ -22,6 +22,7 @@
     "@leyman/configs": "workspace:^",
     "@leyman/eslint-config": "workspace:^",
     "@leyman/nx-plugin": "workspace:^",
+    "@leyman/readme-typecheck": "workspace:^",
     "@naxodev/gonx": "catalog:",
     "@nx/js": "catalog:",
     "@typescript/native": "catalog:",

@@ -192,6 +192,9 @@
     },
     {
       "path": "./apps/turbo-lifecycle"
+    },
+    {
+      "path": "./leyman/readme-typecheck"
     }
   ]
 }

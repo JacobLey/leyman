@@ -14,6 +14,7 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import path from 'node:path';
+import { parseMarkdown } from '@leyman/readme-typecheck';
 import { manualSection, signatureToken } from 'generated-signature';
 import { populateFiles } from 'populate-files';
 import { parityChecks } from '../../leyman/main/scripts/parity.mjs';
@@ -511,9 +512,9 @@ const siteLink = (target, fromFile) => {
 /**
  * Turns a repo Markdown file (a WHY file or a demo's README) into the body of its site page: links
  * are rewritten by `siteLink`, headings are moved `shift` levels down, and a twoslash comment,
- * hidden on GitHub and npm, becomes the setup of the code block under it. A twoslash comment is
- * exactly these lines, above a `ts` fence (blank lines between are fine), and indented like it
- * (in a list item, say):
+ * hidden on GitHub and npm, becomes the setup of the code block under it. The comment is read by
+ * `@leyman/readme-typecheck`'s `parseMarkdown`, as package READMEs are when type-checked, which
+ * says what one may hold:
  *
  * ```md
  * <!-- twoslash
@@ -529,72 +530,22 @@ const siteLink = (target, fromFile) => {
  * @param filePath - the file, from the root
  * @param shift - how many levels to move each heading down, for a file that is a section of a page
  * @returns the page's body
- * @throws on a malformed twoslash comment, a twoslash directive in a shown block, or a heading
- * moved below `######`
+ * @throws on a malformed twoslash comment, one above a block the site doesn't type-check (only
+ * `ts`), a twoslash directive in a shown block, or a heading moved below `######`
  */
 const sitePage = (filePath, shift = 0) => {
-    const lines = readFileSync(path.join(root, filePath), 'utf8').split('\n');
-    const fail = (index, reason) => {
-        throw new Error(`${filePath}:${index + 1}: ${reason}`);
-    };
-    const output = [];
-    let fence = null;
-    for (let index = 0; index < lines.length; index++) {
-        const line = lines[index];
-        if (fence) {
-            output.push(line);
-            if (line.trimStart().startsWith(fence.marker) && line.trim() === fence.marker) {
-                fence = null;
-            } else if (
-                fence.language === 'ts' &&
-                /^\s*\/\/\s*(?:-{3}cut|@(?:errors|noErrors|filename|showEmit)\b)/v.test(line)
-            ) {
-                fail(index, 'a twoslash directive belongs in a twoslash comment above the block');
+    const markdown = readFileSync(path.join(root, filePath), 'utf8');
+    const lines = markdown.split('\n');
+    const prose = (from, to) =>
+        lines.slice(from, to).map((line, offset) => {
+            const heading = /^(?<level>#{1,6})(?<rest> .*)?$/v.exec(line);
+            const level = (heading?.groups.level.length ?? 0) + shift;
+            if (heading && level > 6) {
+                throw new Error(
+                    `${filePath}:${from + offset + 1}: a heading can't move ${shift} level(s) down, below ######`
+                );
             }
-            continue;
-        }
-        const opening = /^(?<marker>`{3,}|~{3,})(?<language>\S*)/v.exec(line.trim());
-        if (opening) {
-            fence = opening.groups;
-            output.push(line);
-            continue;
-        }
-        const comment = /^(?<indent>\s*)<!--\s*twoslash/v.exec(line);
-        if (comment) {
-            const { indent } = comment.groups;
-            if (line !== `${indent}<!-- twoslash`) {
-                fail(index, 'a twoslash comment opens with a line that is exactly "<!-- twoslash"');
-            }
-            const setup = [];
-            index++;
-            for (; lines[index] !== `${indent}-->`; index++) {
-                if (index >= lines.length) {
-                    fail(index - 1, 'a twoslash comment closes with a line that is exactly "-->"');
-                }
-                if (lines[index].includes('-->')) {
-                    fail(index, 'a twoslash comment closes with a line that is exactly "-->"');
-                }
-                setup.push(lines[index]);
-            }
-            // Biome puts a blank line between a comment and a fence in a list item
-            while (lines[index + 1] === '') {
-                index++;
-            }
-            if (lines[index + 1] !== `${indent}\`\`\`ts`) {
-                fail(index + 1, 'a twoslash comment is followed by a ```ts fence');
-            }
-            index++;
-            fence = { marker: '```', language: 'ts' };
-            output.push(`${indent}\`\`\`ts`, ...setup, `${indent}// ---cut---`);
-            continue;
-        }
-        const heading = /^(?<level>#{1,6})(?<rest> .*)?$/v.exec(line);
-        const level = (heading?.groups.level.length ?? 0) + shift;
-        if (heading && level > 6) {
-            fail(index, `a heading can't move ${shift} level(s) down, below ######`);
-        }
-        output.push(
-            (heading ? `${'#'.repeat(level)}${heading.groups.rest ?? ''}` : line)
+            return (heading ? `${'#'.repeat(level)}${heading.groups.rest ?? ''}` : line)
                 .split(/(`+[^`]*`+)/v)
                 .map((part, partIndex) =>
                     partIndex % 2 === 1
@@ -604,12 +555,27 @@ const sitePage = (filePath, shift = 0) => {
                               (_match, target) => `](${siteLink(target, filePath)})`
                           )
                 )
-                .join('')
+                .join('');
+        });
+    const output = [];
+    let next = 0;
+    for (const block of parseMarkdown(markdown, filePath)) {
+        const { twoslash } = block;
+        output.push(...prose(next, twoslash?.start ?? block.start));
+        if (twoslash && block.language !== 'ts') {
+            throw new Error(
+                `${filePath}:${block.start + 1}: the site type-checks only \`\`\`ts blocks`
+            );
+        }
+        output.push(
+            block.fence,
+            ...(twoslash ? [...twoslash.lines, `${block.indent}// ---cut---`] : []),
+            ...block.lines,
+            lines[block.end]
         );
+        next = block.end + 1;
     }
-    if (fence) {
-        fail(lines.length - 1, 'a code block is never closed');
-    }
+    output.push(...prose(next, lines.length));
     return output.join('\n');
 };
 

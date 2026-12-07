@@ -124,6 +124,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `pnpm-workspace.yaml` | the catalog and workspace globs. `apply` prunes the catalog and patches to what the fork depends on, and approves the skills of the packages it installs |
 | `tsconfig.base.json` | empty on purpose, so Nx hashes it in place of tsconfig.json |
 | `tsconfig.json` | the TypeScript project root |
+| `leyman/readme-typecheck` | the readme-typecheck target: compiles each package's README examples against its built types |
 
 ### `ci`: runs CI on GitHub Actions
 

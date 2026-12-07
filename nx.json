@@ -401,6 +401,7 @@
       "cache": true,
       "inputs": [
         "shared-globals",
+        "dependency-builds",
         {
           "externalDependencies": [
             "ignore"
@@ -411,7 +412,8 @@
         "{workspaceRoot}/leyman/main/lifecycle.json",
         "{workspaceRoot}/nx.json",
         "{workspaceRoot}/**/project.json",
-        "{workspaceRoot}/**/.gitignore"
+        "{workspaceRoot}/**/.gitignore",
+        "{workspaceRoot}/**/README.md"
       ],
       "outputs": [],
       "dependsOn": [
@@ -501,6 +503,33 @@
         {
           "projects": [
             "@leyman/check-package"
+          ],
+          "target": "build"
+        },
+        "check:_"
+      ]
+    },
+    "readme-typecheck": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "readme-typecheck"
+        ],
+        "color": true,
+        "cwd": "{projectRoot}"
+      },
+      "cache": true,
+      "inputs": [
+        "shared-globals",
+        "{projectRoot}/README.md",
+        "{projectRoot}/package.json",
+        "dependency-builds"
+      ],
+      "outputs": [],
+      "dependsOn": [
+        {
+          "projects": [
+            "@leyman/readme-typecheck"
           ],
           "target": "build"
         },
@@ -1248,6 +1277,7 @@
         "check:_",
         "eslint",
         "check-package",
+        "readme-typecheck",
         "check-fork-manifest",
         "check-parity",
         "check-skills",

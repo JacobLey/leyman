@@ -568,6 +568,10 @@
       "path": "leyman/vscode-tests",
       "when": "vscode-tests",
       "why": "vendor: what the test explorer extension loads"
+    },
+    {
+      "path": "leyman/readme-typecheck",
+      "why": "the readme-typecheck target: compiles each package's README examples against its built types"
     }
   ],
   "repoOnlyDependencies": [

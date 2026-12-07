@@ -68,6 +68,7 @@
     "tofu-fmt": "prepare:format",
     "eslint": "check:lint",
     "check-package": "check:lint",
+    "readme-typecheck": "check:lint",
     "check-fork-manifest": "check:lint",
     "check-parity": "check:lint",
     "check-skills": "check:lint",
