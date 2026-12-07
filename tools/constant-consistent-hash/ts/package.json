@@ -44,6 +44,9 @@
   "exports": {
     ".": "./dist/constant-consistent-hash.js"
   },
+  "imports": {
+    "#internal/*": "./dist/*"
+  },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
     "@leyman/configs": "workspace:^",
