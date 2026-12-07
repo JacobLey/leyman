@@ -45,6 +45,19 @@ Register the mapper for the extensions of your documents, in `tsconfig.json` (be
 
 Import the types:
 
+<!-- twoslash
+// @filename: documents.d.ts
+declare module '*/notes.openapi.yaml' {
+    export interface Note { readonly id: string; readonly text: string }
+    export interface Paths {
+        '/notes': { get: { responses: { 200: { content: { 'application/json': Note[] } } } } };
+    }
+}
+declare module '*/user.schema.yaml' {
+    export interface Schema { readonly name: string }
+}
+// @filename: index.ts
+-->
 ```ts
 import type { Paths, Note } from './notes.openapi.yaml';
 import type { Schema as User } from './user.schema.yaml';
