@@ -30,7 +30,8 @@ import {
 } from 'juniper-arbitrary';
 import { suite, test } from 'mocha-chain';
 import { Builder } from '#internal/lib/build.js';
-import { LazyArbitrary, uniqueArray } from '#internal/lib/filtered-arbitrary.js';
+import { filtered, LazyArbitrary, uniqueArray } from '#internal/lib/filtered-arbitrary.js';
+import { canonicalJson } from '#internal/lib/json.js';
 import { SchemaIndex } from '#internal/lib/refs.js';
 import { scalarValue, stringUnit } from '#internal/lib/strings.js';
 
@@ -990,6 +991,20 @@ suite('makeArbitrary', () => {
             expect(failure.counterexample?.[0]?.children).to.have.length(1);
         });
 
+        test('only to values that pass the filter', () => {
+            const arbitrary = filtered(
+                fc.integer({ min: 0, max: 100 }),
+                value => value % 2 === 1,
+                '#'
+            );
+            const failure = fc.check(
+                fc.property(arbitrary, value => value < 50),
+                { seed: 42 }
+            );
+            // Unfiltered, it would shrink to 50
+            expect(failure.counterexample?.[0]).to.satisfy((value: number) => value % 2 === 1);
+        });
+
         test('values given rather than generated, through a lazy arbitrary', () => {
             const arbitrary = new LazyArbitrary(() => fc.constant(1), '#');
             expect(arbitrary.canShrinkWithoutContext(1)).to.equal(true);
@@ -1344,12 +1359,22 @@ suite('makeArbitrary', () => {
                 },
                 required: ['a'],
             });
-            expect(() => fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 }))
+            const sampling = (): unknown =>
+                fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 });
+            expect(sampling)
                 .to.throw(
                     UnsatisfiableSchemaError,
                     /^Found 2 distinct items in \d+ draws, 3 needed: the last 1000 found nothing new \(at #\/properties\/a\/uniqueItems\)$/v
                 )
                 .with.property('path', '#/properties/a/uniqueItems');
+            // Both items first, then the 1000 that found nothing new
+            expect(sampling)
+                .to.throw()
+                .with.property('message')
+                .that.satisfies(
+                    (message: string) =>
+                        Number(/in (?<draws>\d+) draws/v.exec(message)?.groups?.draws) >= 1002
+                );
         });
 
         test('too few distinct items among many gives up after more draws', () => {
@@ -1415,13 +1440,48 @@ suite('makeArbitrary', () => {
         });
 
         test('errors share a base class', () => {
-            expect(() => makeArbitrary(neverSchema())).to.throw(JuniperArbitraryError);
+            expect(() => makeArbitrary(neverSchema()))
+                .to.throw(JuniperArbitraryError)
+                .with.property('name', 'UnsatisfiableSchemaError');
         });
 
         test('a reference outside the schema', () => {
-            expect(() => makeArbitrary(stringSchema().ref('other.json#/a'))).to.throw(
-                UnsupportedSchemaError
+            expect(() => makeArbitrary(stringSchema().ref('other.json#/a')))
+                .to.throw(UnsupportedSchemaError)
+                .with.property('name', 'UnsupportedSchemaError');
+        });
+
+        test('gives up after 1000 rejected values in a row', () => {
+            let attempts = 0;
+            const arbitrary = filtered(
+                fc.constant(1),
+                () => {
+                    attempts++;
+                    return false;
+                },
+                '#/a'
             );
+            expect(() => fc.sample(arbitrary, { numRuns: 1, seed: 42 }))
+                .to.throw(UnsatisfiableSchemaError)
+                .with.property('message', 'No valid value found in 1000 attempts (at #/a)');
+            expect(attempts).to.equal(1000);
+        });
+
+        test('recursion that never bottoms out', () => {
+            const arbitrary = new LazyArbitrary(() => {
+                throw new RangeError('Maximum call stack size exceeded');
+            }, '#/a');
+            expect(() => fc.sample(arbitrary, { numRuns: 1, seed: 42 }))
+                .to.throw(UnsatisfiableSchemaError)
+                .with.property('message', 'Recursion never bottoms out (at #/a)');
+        });
+
+        test('other errors pass through a lazy arbitrary as they are', () => {
+            const error = new UnsupportedSchemaError('inner', '#/b');
+            const arbitrary = new LazyArbitrary(() => {
+                throw error;
+            }, '#/a');
+            expect(() => fc.sample(arbitrary, { numRuns: 1, seed: 42 })).to.throw(error);
         });
 
         test('a schema the meta-schema rejects', () => {
@@ -1434,6 +1494,20 @@ suite('makeArbitrary', () => {
         test('a reference to something missing', () => {
             const schema = objectSchema().properties({ a: stringSchema().ref('#/$defs/missing') });
             expect(() => makeArbitrary(schema)).to.throw(UnsupportedSchemaError);
+        });
+    });
+
+    suite('Canonical JSON', () => {
+        test('sorts keys, at any depth', () => {
+            expect(canonicalJson({ b: [1, { d: null, c: 'x' }], a: true })).to.equal(
+                '{"a":true,"b":[1,{"c":"x","d":null}]}'
+            );
+        });
+
+        test('tells arrays from objects and items apart', () => {
+            expect(canonicalJson([1, 23])).to.equal('[1,23]');
+            expect(canonicalJson({ 0: 1 })).to.equal('{"0":1}');
+            expect(canonicalJson([])).to.equal('[]');
         });
     });
 
