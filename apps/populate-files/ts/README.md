@@ -180,6 +180,11 @@ On each write:
 
 With `manifest: './generated.json'`, a run records every file it writes in a [`generated-signature` manifest](https://www.npmjs.com/package/generated-signature#manifest), with a hash for each unsigned file and `signature: "inline"` for each `signed` one.
 
+<!-- twoslash
+import { populateFiles } from 'populate-files';
+declare const schema: string;
+declare const types: string;
+-->
 ```ts
 await populateFiles(
     [
