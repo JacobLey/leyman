@@ -1,5 +1,11 @@
 # @leyman/configs
 
+## 0.4.1
+
+### Patch Changes
+
+- 166b318: README: say that every config needs `@types/node`, how tests are compiled for the Vitest config, and that the package ships the principles skill.
+
 ## 0.4.0
 
 ### Minor Changes

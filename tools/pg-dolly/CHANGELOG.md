@@ -1,5 +1,13 @@
 # pg-dolly
 
+## 0.5.1
+
+### Patch Changes
+
+- 27f61e4: The README states the supported Node.js version (22.12 or later), and that its examples need `pg` and `@types/pg` installed in the project, since pg-dolly's own `pg` dependency isn't importable from it.
+- 2246467: Type-check the README's examples against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 0.5.0
 
 ### Minor Changes

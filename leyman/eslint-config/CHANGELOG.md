@@ -1,5 +1,13 @@
 # @leyman/eslint-config
 
+## 0.7.1
+
+### Patch Changes
+
+- ab41858: Turn off `sonarjs/no-implicit-dependencies`. In a pnpm workspace it counts `pnpm-workspace.yaml`'s `packages` globs as dependency names, so one negated glob lets every import through, and it reads a `#` subpath import as an empty package name. `import-x/no-extraneous-dependencies` already checks each import against the package's own `package.json`.
+- 9696bf4: `unicorn/prefer-temporal` is off for a package whose `engines.node` floor is below Node.js 26, the first release with `Temporal` unflagged.
+- 501f23e: README: say why pnpm reports an unmet `eslint` peer of eslint-plugin-react and eslint-plugin-jsx-a11y, and how to allow it.
+
 ## 0.7.0
 
 ### Minor Changes

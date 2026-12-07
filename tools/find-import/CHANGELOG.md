@@ -1,5 +1,18 @@
 # find-import
 
+## 2.2.5
+
+### Patch Changes
+
+- b8f023a: `findImport` accepts a readonly list of file names, such as one declared `as const`.
+- e861ab7: README: state the supported Node.js version.
+- 6ec7ef3: The README's example reads `content` and `filePath` from `findImport`'s result without allowing for `null`, which fails to compile under `strict`; it now uses optional chaining.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [807b5f9]
+- Updated dependencies [5710406]
+- Updated dependencies [46bec35]
+  - parse-cwd@2.1.5
+
 ## 2.2.4
 
 ### Patch Changes

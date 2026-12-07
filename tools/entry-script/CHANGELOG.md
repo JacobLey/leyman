@@ -1,5 +1,17 @@
 # Change Log
 
+## 4.3.1
+
+### Patch Changes
+
+- 5093e4b: README: say how `argv` is read in a packaged Electron app.
+- 4eacba9: The README showed the default and named `EntryScript` imports in one example, which declares `EntryScript` twice; they are now separate examples, and every example is type-checked against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [5285578]
+- Updated dependencies [92bd7cd]
+- Updated dependencies [46bec35]
+  - default-import@3.1.4
+
 ## 4.3.0
 
 ### Minor Changes

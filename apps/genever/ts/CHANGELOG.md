@@ -1,5 +1,33 @@
 # genever
 
+## 0.12.1
+
+### Patch Changes
+
+- c73cef3: A loaded file whose `$id` is the URL of another file loaded, or of the input, throws a `GeneverLoadError`, as two schemas can't identify as the same URI (JSON Schema 2020-12 §9.1.2). It was read as the other file, so its own schema was dropped without a word. A file reached by two URLs, such as through a redirect, is still one type.
+- b364f11: An array whose `maxItems` allows no items beyond its `prefixItems` has no rest: `{ "prefixItems": [{ "type": "string" }], "items": { "type": "number" }, "maxItems": 1 }` is `[string?]`, where it was `[string?, ...number[]]`, and `{ "items": { "type": "number" }, "maxItems": 0 }` is `[]`, where it was `number[]`. A `maxItems` below the number of prefix items already left the rest out.
+- 838cec1: A key of `propertyNames` (an `enum` or `const`) that a `patternProperties` pattern may match also allows the pattern's values, as the pattern applies to it instead of `additionalProperties`. So of `{ "patternProperties": { "^x": { "type": "string" } }, "propertyNames": { "enum": ["xc"] }, "additionalProperties": { "type": "number" } }`, `{ xc: 'a' }` type-checks, where `xc` was `number & string`. A pattern genever reads as `string` gives way to `propertyNames`' templates and keys, as it already did to an index signature of any key: TypeScript applied it to every key, so of `{ "patternProperties": { "[a-z]{2}": { "type": "number" } }, "propertyNames": { "pattern": "^x" }, "additionalProperties": { "type": "string" } }`, `{ x1: 'a' }` was rejected.
+- 871797c: The README's `geneverFile` reference says that `input` may be an OpenAPI document or YAML, that the default `output` replaces `.yaml` and `.yml` as well as `.json`, and that invalid YAML rejects with the `yaml` package's `YAMLError`.
+- 0c1af9e: Type-check the README's examples against the package's types.
+- 1e90f3a: A relative `$id` at the root of a schema resolves once, against the URI the file was read from (or `baseUri`), as are the references beside it. It was resolved a second time, against its own result, so in `input.json`, `$id: "sub/input.json"` beside `$ref: "b.json"` loaded `sub/sub/b.json` instead of `sub/b.json`.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [5093e4b]
+- Updated dependencies [34563a8]
+- Updated dependencies [e592faa]
+- Updated dependencies [807b5f9]
+- Updated dependencies [957e121]
+- Updated dependencies [4eacba9]
+- Updated dependencies [05047cd]
+- Updated dependencies [f9ac922]
+- Updated dependencies [5710406]
+- Updated dependencies [103161c]
+- Updated dependencies [46bec35]
+  - entry-script@4.3.1
+  - format-file@2.1.1
+  - generated-signature@0.3.5
+  - parse-cwd@2.1.5
+  - populate-files@2.1.1
+
 ## 0.12.0
 
 ### Minor Changes

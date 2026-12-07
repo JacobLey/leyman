@@ -1,5 +1,16 @@
 # @leyman/framework
 
+## 0.3.1
+
+### Patch Changes
+
+- 7c42f54: README: state the exact Node.js version it supports (22.12).
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [5093e4b]
+- Updated dependencies [4eacba9]
+- Updated dependencies [46bec35]
+  - entry-script@4.3.1
+
 ## 0.3.0
 
 ### Minor Changes

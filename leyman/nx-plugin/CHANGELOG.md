@@ -1,5 +1,21 @@
 # @leyman/nx-plugin
 
+## 0.6.4
+
+### Patch Changes
+
+- 8f27b8b: - The test targets pass their `args` option, and arguments after `--` on the command line, to the test runner. Since 0.6.0 they reached `leyman-portable-coverage store` instead, which failed, so a test target with `args` (such as `--exit` for Mocha) always failed.
+- 79b09f9: README: state the Nx and Node.js versions it supports, and that `nx sync` must run after the `package` generator to add the `tsconfig.json` references.
+- Updated dependencies [a493b9b]
+- Updated dependencies [14785de]
+- Updated dependencies [b4c2335]
+- Updated dependencies [c591f15]
+- Updated dependencies [430bdb3]
+- Updated dependencies [17aae4d]
+- Updated dependencies [46bec35]
+  - juniper-validator@0.8.1
+  - juniper@2.10.1
+
 ## 0.6.3
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # test-chain-core
 
+## 0.2.4
+
+### Patch Changes
+
+- b1e5875: A hook or test chained from a hook that failed no longer runs. Before, an `after`/`afterEach` hook chained from a failed hook ran with the context from before the failure, missing what its types said it receives, and one chained from a hook the framework skipped after the failure (such as a later `before` in the same suite) failed with a misleading `HookOrderError`. Now neither runs, nor does anything chained from them, and the framework reports only the original failure. Hooks that aren't chained from the failed hook still run as the framework runs them, such as the suite's `after` hooks after a failed `before`, so chain a cleanup from the hook that creates what it cleans up. A skipped `done`-style callback has `done` called for it.
+- 9da8f01: Give hooks and tests chained from a `before` or `after` hook the context of its latest run when the framework runs the same suites again in one process, as Mocha does when `run()` is called again (StrykerJS runs every mutant that way). They used to get the first run's context, so an `after` hook cleaned up only what the first run made, and an `after` hook chained from a nested suite's `after` hook failed with a `HookOrderError` from the second run on.
+- 320dab9: A hook that returns a `Promise` of a number, string, boolean, bigint or symbol is a type error, as the same value without the promise already was. It used to compile and then fail with `HookContextError` when the hook ran, as in `beforeEach(() => db.insert(user))` where `insert` resolves to a boolean.
+- 600217a: The README and `CheckedAdditionalContext`'s documentation say that a `Promise` of a number, string or boolean passes the types and is only rejected at runtime, and the README says that entrypoint callbacks receive only the framework's arguments.
+
 ## 0.2.3
 
 ### Patch Changes

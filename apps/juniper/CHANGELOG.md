@@ -1,5 +1,13 @@
 # juniper
 
+## 2.10.1
+
+### Patch Changes
+
+- c591f15: The README lists `NestableSchema` among the helper types, and says that Juniper's runtime errors are plain `Error`s, apart from the `RangeError` for a numeric keyword out of range.
+- 17aae4d: The README's constructor example chained `==` between three schemas, which doesn't compile, and now lists them as three statements. The `top-level-schema` rule example declared `handler` twice, and now names them `badHandler` and `goodHandler`.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 2.10.0
 
 ### Minor Changes

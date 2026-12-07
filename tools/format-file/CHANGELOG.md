@@ -1,5 +1,16 @@
 # format-file
 
+## 2.1.1
+
+### Patch Changes
+
+- 34563a8: The README's example showed `formatText` expanding a short JSON object over several lines, but Biome and Prettier keep it on one line with their default settings, so the example now shows that output. The README also states the Node.js version it requires (24 or later).
+- 05047cd: Type-check the README's examples against the package's types.
+- Updated dependencies [a4f30be]
+- Updated dependencies [3eeb525]
+- Updated dependencies [2c2ec8a]
+  - haywire@2.0.11
+
 ## 2.1.0
 
 ### Minor Changes

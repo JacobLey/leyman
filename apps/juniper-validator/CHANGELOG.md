@@ -1,5 +1,22 @@
 # juniper-validator
 
+## 0.8.1
+
+### Patch Changes
+
+- a493b9b: `makeValidator` throws for an `$async` schema, as `standaloneModule` already did. Ajv validates one asynchronously, returning a Promise, so `is()` returned `true` for any value (the Promise is truthy) and a failed validation went unhandled. `standaloneModule`'s error for one now says so too, rather than naming the Ajv helper its code needs.
+- 14785de: A format passed in Ajv's `formats` option replaces a built-in one of the same name, as it does in Ajv. The formats of ajv-formats, `iri` and `iri-reference` were added after the caller's, so `formats: { date: /^\d{8}$/ }` was silently ignored and `date` still meant RFC 3339's full-date. This applies to `makeValidator` and `standaloneModule` alike.
+- b4c2335: The README typed `makeValidator`'s options as `AjvOptions`, which isn't exported, and now names the exported `ValidatorOptions`. It also says how `coerceTypes`, `useDefaults` and `removeAdditional` change the value: `validate` returns the coerced value, while `is` and `assert` reject a value that only matches once coerced.
+- 430bdb3: The README's `.validate` example narrows with `'issues' in result`, which doesn't narrow a Standard Schema result (its success type declares `issues?: undefined`), so it now checks `if (result.issues)`.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [5285578]
+- Updated dependencies [ff0cbcc]
+- Updated dependencies [92bd7cd]
+- Updated dependencies [0ed64be]
+- Updated dependencies [46bec35]
+  - default-import@3.1.4
+  - punycode-esm@2.1.3
+
 ## 0.8.0
 
 ### Minor Changes

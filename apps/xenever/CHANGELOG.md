@@ -1,5 +1,40 @@
 # xenever
 
+## 0.5.0
+
+### Minor Changes
+
+- ead68b6: `xsi:type` naming another type on an element of `xs:anyType` is supported, where it threw `XeneverUnsupportedError`. The element is validated as the type named, and its value stays untyped, as it reads without `xsi:type`: what the type named validated isn't validated again by the global declarations its wildcards have. It may name any built-in type, unless the element has `blockBuiltins: true`, and any type its `types` lists, simple or complex. `loadXsd` gives an element of `xs:anyType` every named type that isn't abstract as its `types`, leaving out those its `block` rules out.
+- d83e343: `xsi:type` on an element of a simple type is supported, where it threw `XeneverUnsupportedError`. The element is validated as the type named, and read as its own type, so its value keeps its shape. It may name the element's own type, a built-in type derived from it (such as `xs:token` on an element of `xs:string`), or one of its `types`: named simple types derived from it, and named complex types with `text` that extend it with attributes. `blockBuiltins: true` rules out the built-in types, as XSD's `block="restriction"` does.
+  
+  Simple types have a `name` and `namespace` for `xsi:type` to name them by, which the new `x.named` builder gives. A simple type with neither a name nor facets is the built-in type of its kind, so `x.int()` is `xs:int`. `loadXsd` names each global simple type, `xs:anySimpleType` and the built-in list types, and gives an element of a simple type the named types derived from it as its `types`, and `blockBuiltins` when its `block` lists `restriction`. Generated files name their simple types with `x.named`.
+  
+  `unsafeIgnoreDerivedTypes` leaves out only the `types` of elements of complex types, as those of simple types never change a value's shape.
+- 32c4a9b: `xsi:type` on an element a lax or strict wildcard matched without a declaration is supported, where it threw `XeneverUnsupportedError`. The element is validated as the type named, which satisfies even a strict wildcard, and is kept as an `XmlNode` all the same. It may name one of the wildcard's new `types`, or a built-in type, and `xs:anyType` validates nothing. `loadXsd` gives each lax or strict wildcard the schema set's named types that aren't abstract as its `types`. No document makes `parse` throw `XeneverUnsupportedError` any more.
+
+### Patch Changes
+
+- c892bfe: A schema value that failed to compile throws again when parsed again, where an element declaration inside it was kept half compiled and the next `parse` threw a `TypeError`.
+- 1fbc6e3: The README shows how to write `xs:anyType` with the builders, since `parse` knows it by its name alone, says that Standard Schema's `validate` returns a document's problems as issues but throws a schema value's errors, and lists the fields of schema errors and the `XeneverDocumentError` and `XeneverSchemaError` base classes. `XeneverUnsupportedError`'s JSDoc no longer gives substitution groups, which are supported, as its example, and the schema IR's JSDoc lists `types` among its getters.
+- 4144ba3: The README's `loadXsd` example passes `elements[0]`, which is possibly `undefined` under `noUncheckedIndexedAccess`, to `parse`; it now passes `elements[0]!`.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [5093e4b]
+- Updated dependencies [34563a8]
+- Updated dependencies [e592faa]
+- Updated dependencies [807b5f9]
+- Updated dependencies [957e121]
+- Updated dependencies [4eacba9]
+- Updated dependencies [05047cd]
+- Updated dependencies [f9ac922]
+- Updated dependencies [5710406]
+- Updated dependencies [103161c]
+- Updated dependencies [46bec35]
+  - entry-script@4.3.1
+  - format-file@2.1.1
+  - generated-signature@0.3.5
+  - parse-cwd@2.1.5
+  - populate-files@2.1.1
+
 ## 0.4.1
 
 ### Patch Changes

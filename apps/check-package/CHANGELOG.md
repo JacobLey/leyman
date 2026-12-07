@@ -1,5 +1,24 @@
 # @leyman/check-package
 
+## 0.4.0
+
+### Minor Changes
+
+- a9fbd11: A missing package directory, or a `package.json` that's missing or isn't a JSON object, rejects with the new `CheckPackageDirectoryError` (a `CheckPackageError`), rather than a plain error, so the CLI prints its message without a stack trace.
+- 6f9e813: `checkPackage` rejects with the new `CheckPackagePackError` when packing fails (the package manager isn't installed, or its `pack` exits with an error), with the `execFile` error as its `cause`, rather than with that raw error. The CLI prints the message of any `CheckPackageError`, such as no lockfile found, without a stack trace.
+
+### Patch Changes
+
+- febfefb: README: state the Node.js version, and that a failure to pack rejects with the package manager's error rather than a `CheckPackageError`.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [5093e4b]
+- Updated dependencies [807b5f9]
+- Updated dependencies [4eacba9]
+- Updated dependencies [5710406]
+- Updated dependencies [46bec35]
+  - entry-script@4.3.1
+  - parse-cwd@2.1.5
+
 ## 0.3.0
 
 ### Minor Changes

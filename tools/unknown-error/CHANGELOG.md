@@ -1,5 +1,12 @@
 # unknown-error
 
+## 0.2.5
+
+### Patch Changes
+
+- 374867b: Type-check the README's examples against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 0.2.4
 
 ### Patch Changes

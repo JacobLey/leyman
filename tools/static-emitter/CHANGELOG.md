@@ -1,5 +1,14 @@
 # Change Log
 
+## 4.1.3
+
+### Patch Changes
+
+- 7ea0670: README: the types need TypeScript's `dom` lib, since `@types/node` doesn't declare `EventInit`, `CustomEventInit` or `AddEventListenerOptions` globally.
+- 358ae13: Type-check the README's examples against the package's types.
+- b2950ed: The types compile with only `@types/node`, without the `dom` lib or `skipLibCheck`. They named `EventInit`, `CustomEventInit` and `AddEventListenerOptions`, which only the `dom` lib declares globally, and now reach the same types through `Event`, `CustomEvent` and `EventTarget`.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+
 ## 4.1.2
 
 ### Patch Changes

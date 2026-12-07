@@ -1,5 +1,25 @@
 # barrelify
 
+## 2.4.1
+
+### Patch Changes
+
+- 10fbcc1: The README typed `barrelify`'s options as `BarrelifyOptions`, which isn't exported, so it now says to type them with `Parameters<typeof barrelify>[0]`. It also states the Node.js version it requires (24 or later).
+- 576d40c: Type-check the README's examples against the package's types.
+- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
+- Updated dependencies [5093e4b]
+- Updated dependencies [807b5f9]
+- Updated dependencies [957e121]
+- Updated dependencies [4eacba9]
+- Updated dependencies [5710406]
+- Updated dependencies [103161c]
+- Updated dependencies [374867b]
+- Updated dependencies [46bec35]
+  - entry-script@4.3.1
+  - parse-cwd@2.1.5
+  - populate-files@2.1.1
+  - unknown-error@0.2.5
+
 ## 2.4.0
 
 ### Minor Changes

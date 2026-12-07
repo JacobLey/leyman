@@ -1,5 +1,12 @@
 # generated-signature
 
+## 0.3.5
+
+### Patch Changes
+
+- e592faa: The README states the Node.js version it requires (22.13 or later).
+- f9ac922: Type-check the README's examples against the package's types.
+
 ## 0.3.4
 
 ### Patch Changes
