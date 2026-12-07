@@ -155,6 +155,11 @@ Describes what runs, and in which order, for the stages of one package: each sta
 
 **Throws** `Error` when `stage` isn't a stage of the plan, listing the stages.
 
+<!-- twoslash
+import type { DependencyFormat } from 'lifecycle-planner';
+declare const turboFormat: DependencyFormat<string>;
+-->
+
 ```ts
 import { explainLifecycle, formatExplanation, planLifecycle } from 'lifecycle-planner';
 
