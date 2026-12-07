@@ -2,5 +2,5 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- haywire-launcher`, never by hand.
-e3c4d281de8eb15ad800d6d1357bd4bb35ec434e6d4026c70d3434f8efbceca7  tools/haywire-launcher/README.md
+ede6a9d7eab4ebb19ba5f6a121f9c199d18f1d71f49b22ae2bc4ccb7ddc18751  tools/haywire-launcher/README.md
 a04bcbcda839b5b27dcbeede65493602bba0d7f723034eabe138dfb26f4e2efc  tools/haywire-launcher/dist/launch.d.ts
