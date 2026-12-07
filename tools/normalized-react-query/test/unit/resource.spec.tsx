@@ -111,7 +111,17 @@ suite('resource', () => {
         });
 
         context.test('Cannot be invoked directly', async () => {
-            expect(() => authors.link({ authorId: tolkienId })).to.throw();
+            expect(() => authors.link({ authorId: tolkienId })).to.throw(
+                'Cannot call `link()` outside of `propagate`'
+            );
+        });
+
+        context.test('Cannot be invoked after a propagation', async ({ client }) => {
+            await authorsWithFavoriteAuthor.query(client, { authorId: tolkienId });
+
+            expect(() => authors.link({ authorId: austenId })).to.throw(
+                'Cannot call `link()` outside of `propagate`'
+            );
         });
     });
 
@@ -483,10 +493,138 @@ suite('resource', () => {
     });
     /* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
 
+    suite('Stale links', () => {
+        const staleContext = beforeEach(() => {
+            // Default `staleTime` of 0, so cached data is stale
+            const client = new QueryClient();
+            const counter = { calls: 0 };
+            const counted = resource<void, number>({
+                key: ['counted'],
+                queryFn: async () => {
+                    counter.calls++;
+                    return counter.calls;
+                },
+            });
+            const linking = resource<void, string>({
+                key: ['linking'],
+                queryFn: () => '<linking>',
+            }).propagate(data => ({ data, counted: counted.link(undefined) }));
+            counted.setQueryData(client, undefined, 0);
+            return { client, counted, counter, linking };
+        });
+
+        staleContext.test(
+            'query refetches them in the background',
+            async ({ client, counted, counter, linking }) => {
+                await linking.query(client);
+
+                await counted.getCachedQuery(client, undefined)!.promise;
+                expect(counter.calls).to.equal(1);
+            }
+        );
+
+        staleContext.test(
+            'query with awaitLinks reads them from cache',
+            async ({ client, counted, counter, linking }) => {
+                await linking.query(client, undefined, { awaitLinks: true });
+
+                expect(counted.isFetching(client, undefined)).to.equal(false);
+                expect(counter.calls).to.equal(0);
+            }
+        );
+
+        staleContext.test(
+            'Hooks read them from cache',
+            async ({ client, counted, counter, linking }) => {
+                const { result } = renderHook(() => useNormalizedQuery(linking, undefined), {
+                    wrapper: createWrapper(client),
+                });
+
+                await waitFor(() => {
+                    expect(result.current.data?.data).to.equal('<linking>');
+                });
+                expect(counted.isFetching(client, undefined)).to.equal(false);
+                expect(counter.calls).to.equal(0);
+            }
+        );
+
+        /* eslint-disable @typescript-eslint/no-deprecated, sonarjs/deprecation -- Tests the deprecated methods until they are removed */
+        staleContext.test(
+            'ensureQueryData returns cached data as-is',
+            async ({ client, counted, counter }) => {
+                expect(await counted.ensureQueryData(client, undefined)).to.equal(0);
+                expect(counter.calls).to.equal(0);
+            }
+        );
+        /* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
+    });
+
     suite('hooks', () => {
         const contextWithWrapper = context.beforeEach(({ client }) => ({
             wrapper: createWrapper(client),
         }));
+
+        contextWithWrapper.test('Each hook applies its select', async ({ client, wrapper }) => {
+            const params = { authorId: tolkienId };
+            await authors.query(client, params);
+            const selectName = ({ name }: { name: string }): string => name;
+
+            const { result } = renderHook(
+                () => {
+                    const prefetched = useNormalizedPrefetchQuery(authors, params);
+                    return [
+                        useNormalizedQuery(authors, params, { select: selectName }).data,
+                        useNormalizedPrefetchedQuery(prefetched, { select: selectName }).data,
+                        useNormalizedSuspenseQuery(authors, params, { select: selectName }).data,
+                        useNormalizedNullableSuspenseQuery(authors, params, { select: selectName })
+                            ?.data,
+                        useNormalizedPrefetchedSuspenseQuery(prefetched, { select: selectName })
+                            .data,
+                        useNormalizedNullablePrefetchedSuspenseQuery(prefetched, {
+                            select: selectName,
+                        })?.data,
+                    ];
+                },
+                { wrapper }
+            );
+
+            expect(result.current).to.deep.equal(Array.from({ length: 6 }, () => 'J.R.R. Tolkien'));
+        });
+
+        contextWithWrapper.test(
+            'Propagates once per data, not on every render',
+            async ({ wrapper }) => {
+                let propagations = 0;
+                const counting = authors.propagate(author => {
+                    propagations++;
+                    return author;
+                });
+                const selectName = ({ name }: { name: string }): string => name;
+                const selectId = ({ id }: { id: string }): string => id;
+
+                const { result, rerender } = renderHook(
+                    () => [
+                        useNormalizedQuery(
+                            counting,
+                            { authorId: tolkienId },
+                            { select: selectName }
+                        ).data,
+                        useNormalizedQuery(counting, { authorId: tolkienId }, { select: selectId })
+                            .data,
+                    ],
+                    { wrapper }
+                );
+                await waitFor(() => {
+                    expect(result.current).to.deep.equal(['J.R.R. Tolkien', tolkienId]);
+                });
+                const loaded = propagations;
+
+                rerender();
+                rerender();
+
+                expect(propagations).to.equal(loaded);
+            }
+        );
 
         const bookWithAuthorsFavorite = books.propagate(book => ({
             ...book,
@@ -799,6 +937,7 @@ suite('resource', () => {
                 const { result } = renderHook(() => useNormalizedPrefetchedQuery(skipToken));
 
                 expect(result.current.data).to.equal(undefined);
+                expect(result.current.fetchStatus).to.equal('idle');
             });
 
             context.test(
@@ -874,6 +1013,32 @@ suite('resource', () => {
                     expect(result.current.data).to.equal(1);
                 });
                 expect(calls).to.equal(1);
+            });
+        });
+
+        suite('useNormalizedPrefetchQuery', () => {
+            contextWithWrapper.test('Fetches without a reader', ({ client, wrapper }) => {
+                renderHook(() => useNormalizedPrefetchQuery(authors, { authorId: tolkienId }), {
+                    wrapper,
+                });
+
+                expect(authors.isFetching(client, { authorId: tolkienId })).to.equal(true);
+            });
+
+            context.test('Does not refetch stale cached data', () => {
+                // Default `staleTime` of 0, so cached data is stale
+                const client = new QueryClient();
+                authors.setQueryData(
+                    client,
+                    { authorId: tolkienId },
+                    { id: tolkienId, name: '<cached>', favoriteAuthor: null }
+                );
+
+                renderHook(() => useNormalizedPrefetchQuery(authors, { authorId: tolkienId }), {
+                    wrapper: createWrapper(client),
+                });
+
+                expect(authors.isFetching(client, { authorId: tolkienId })).to.equal(false);
             });
         });
 
@@ -1023,6 +1188,12 @@ suite('resource', () => {
                     // Placeholder for skipped query is safe to refetch
                     await client.refetchQueries();
                     expect(result.current).to.deep.equal({ author: null });
+                    expect(
+                        client
+                            .getQueryCache()
+                            .getAll()
+                            .map(query => query.state.status)
+                    ).to.deep.equal(['success']);
 
                     rerender({ params: { authorId: tolkienId } });
 

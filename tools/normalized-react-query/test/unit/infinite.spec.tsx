@@ -3,6 +3,7 @@ import { assert, expect } from '@leyman/expect';
 import { beforeEach, suite } from 'mocha-chain';
 import {
     infinite,
+    resource,
     useNormalizedInfiniteQuery,
     useNormalizedNullablePrefetchedSuspenseInfiniteQuery,
     useNormalizedNullableSuspenseInfiniteQuery,
@@ -79,7 +80,51 @@ suite('infinite', () => {
         });
 
         context.test('Cannot be invoked directly', async () => {
-            expect(() => infiniteBooksWithAuthor.link({ authorId: tolkienId })).to.throw();
+            expect(() => infiniteBooksWithAuthor.link({ authorId: tolkienId })).to.throw(
+                'Cannot call `link()` outside of `propagate`'
+            );
+        });
+
+        context.test('Cannot be invoked after a propagation', async ({ client }) => {
+            await infiniteAuthorsWithBooks.infiniteQuery(client);
+
+            expect(() => infiniteBooksWithAuthor.link({ authorId: tolkienId })).to.throw(
+                'Cannot call `link()` outside of `propagate`'
+            );
+        });
+    });
+
+    suite('getGetPreviousPageParam', () => {
+        context.test('Passes params and pages to the callback', () => {
+            const calls: unknown[] = [];
+            const withPrevious = infinite({
+                key: (id: string) => ['with-previous', id],
+                getInitialPageParam: 1,
+                getNextPageParam: () => null,
+                getPreviousPageParam: options => {
+                    calls.push(options);
+                    return options.firstPageParam - 1;
+                },
+                queryFn: ({ pageParam }) => `<page-${pageParam}>`,
+            });
+
+            const previous = withPrevious.getGetPreviousPageParam('<id>')(
+                '<page-1>',
+                ['<page-1>', '<page-2>'],
+                1,
+                [1, 2]
+            );
+
+            expect(previous).to.equal(0);
+            expect(calls).to.deep.equal([
+                {
+                    params: '<id>',
+                    firstPage: '<page-1>',
+                    allPages: ['<page-1>', '<page-2>'],
+                    firstPageParam: 1,
+                    allPageParams: [1, 2],
+                },
+            ]);
         });
     });
 
@@ -501,6 +546,31 @@ suite('infinite', () => {
             }
         );
 
+        withCounted.test(
+            'Does not refetch unless requested',
+            async ({ client, counted, counter }) => {
+                counted.setInfiniteQueryData(client, undefined, { pages: [0], pageParams: [0] });
+
+                const data = await counted.ensureInfiniteQueryData(client, undefined, {
+                    staleTime: 0,
+                });
+                expect(data.pages).to.deep.equal([0]);
+                expect(client.isFetching()).to.equal(0);
+                expect(counter.calls).to.equal(0);
+            }
+        );
+
+        withCounted.test('Does not refetch fresh data', async ({ client, counted, counter }) => {
+            counted.setInfiniteQueryData(client, undefined, { pages: [0], pageParams: [0] });
+
+            const data = await counted.ensureInfiniteQueryData(client, undefined, {
+                revalidateIfStale: true,
+            });
+            expect(data.pages).to.deep.equal([0]);
+            expect(client.isFetching()).to.equal(0);
+            expect(counter.calls).to.equal(0);
+        });
+
         withCounted.test('Fetches uncached data once', async ({ client, counted, counter }) => {
             const data = await counted.ensureInfiniteQueryData(client, undefined, {
                 revalidateIfStale: true,
@@ -513,10 +583,171 @@ suite('infinite', () => {
     });
     /* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
 
+    suite('Stale links', () => {
+        const staleContext = beforeEach(() => {
+            // Default `staleTime` of 0, so cached data is stale
+            const client = new QueryClient();
+            const counter = { calls: 0 };
+            const counted = resource<void, number>({
+                key: ['counted'],
+                queryFn: async () => {
+                    counter.calls++;
+                    return counter.calls;
+                },
+            });
+            const linking = infinite<void, string, number>({
+                key: ['linking'],
+                getInitialPageParam: 0,
+                getNextPageParam: () => null,
+                queryFn: () => '<page>',
+            }).propagate(({ page }) => ({ page, counted: counted.link(undefined) }));
+            counted.setQueryData(client, undefined, 0);
+            return { client, counted, counter, linking };
+        });
+
+        staleContext.test(
+            'infiniteQuery refetches them in the background',
+            async ({ client, counted, counter, linking }) => {
+                await linking.infiniteQuery(client);
+
+                await counted.getCachedQuery(client, undefined)!.promise;
+                expect(counter.calls).to.equal(1);
+            }
+        );
+
+        staleContext.test(
+            'infiniteQuery with awaitLinks reads them from cache',
+            async ({ client, counted, counter, linking }) => {
+                await linking.infiniteQuery(client, undefined, { awaitLinks: true });
+
+                expect(counted.isFetching(client, undefined)).to.equal(false);
+                expect(counter.calls).to.equal(0);
+            }
+        );
+
+        staleContext.test(
+            'Hooks read them from cache',
+            async ({ client, counted, counter, linking }) => {
+                const { result } = renderHook(
+                    () => useNormalizedInfiniteQuery(linking, undefined),
+                    { wrapper: createWrapper(client) }
+                );
+
+                await waitFor(() => {
+                    expect(result.current.data?.pages[0]?.page).to.equal('<page>');
+                });
+                expect(counted.isFetching(client, undefined)).to.equal(false);
+                expect(counter.calls).to.equal(0);
+            }
+        );
+    });
+
     suite('hooks', () => {
         const contextWithWrapper = context.beforeEach(({ client }) => ({
             wrapper: createWrapper(client),
         }));
+
+        contextWithWrapper.test('Each hook applies its select', async ({ client, wrapper }) => {
+            await infiniteAuthors.infiniteQuery(client);
+            const selectPageCount = ({ pages }: { pages: readonly unknown[] }): number =>
+                pages.length;
+
+            const { result } = renderHook(
+                () => {
+                    const prefetched = useNormalizedPrefetchInfiniteQuery(
+                        infiniteAuthors,
+                        undefined
+                    );
+                    return [
+                        useNormalizedInfiniteQuery(infiniteAuthors, undefined, {
+                            select: selectPageCount,
+                        }).data,
+                        useNormalizedPrefetchedInfiniteQuery(prefetched, {
+                            select: selectPageCount,
+                        }).data,
+                        useNormalizedSuspenseInfiniteQuery(infiniteAuthors, undefined, {
+                            select: selectPageCount,
+                        }).data,
+                        useNormalizedNullableSuspenseInfiniteQuery(infiniteAuthors, undefined, {
+                            select: selectPageCount,
+                        })?.data,
+                        useNormalizedPrefetchedSuspenseInfiniteQuery(prefetched, {
+                            select: selectPageCount,
+                        }).data,
+                        useNormalizedNullablePrefetchedSuspenseInfiniteQuery(prefetched, {
+                            select: selectPageCount,
+                        })?.data,
+                    ];
+                },
+                { wrapper }
+            );
+
+            expect(result.current).to.deep.equal(Array.from({ length: 6 }, () => 1));
+        });
+
+        contextWithWrapper.test(
+            'Propagates once per data, not on every render',
+            async ({ wrapper }) => {
+                let propagations = 0;
+                const counting = infiniteAuthors.propagate(({ page }) => {
+                    propagations++;
+                    return page;
+                });
+                const selectPageCount = ({ pages }: { pages: readonly unknown[] }): number =>
+                    pages.length;
+                const selectPageParams = <T,>({ pageParams }: { pageParams: T[] }): T[] =>
+                    pageParams;
+
+                const { result, rerender } = renderHook(
+                    () => ({
+                        pageCount: useNormalizedInfiniteQuery(counting, undefined, {
+                            select: selectPageCount,
+                        }).data,
+                        pageParams: useNormalizedInfiniteQuery(counting, undefined, {
+                            select: selectPageParams,
+                        }).data,
+                    }),
+                    { wrapper }
+                );
+                await waitFor(() => {
+                    expect(result.current).to.deep.equal({
+                        pageCount: 1,
+                        pageParams: [{ offset: 0 }],
+                    });
+                });
+                const loaded = propagations;
+
+                rerender();
+                rerender();
+
+                expect(propagations).to.equal(loaded);
+            }
+        );
+
+        suite('useNormalizedPrefetchInfiniteQuery', () => {
+            contextWithWrapper.test('Fetches without a reader', ({ client, wrapper }) => {
+                renderHook(() => useNormalizedPrefetchInfiniteQuery(infiniteAuthors, undefined), {
+                    wrapper,
+                });
+
+                expect(infiniteAuthors.isFetching(client, undefined)).to.equal(true);
+            });
+
+            context.test('Does not refetch stale cached data', () => {
+                // Default `staleTime` of 0, so cached data is stale
+                const client = new QueryClient();
+                infiniteAuthors.setInfiniteQueryData(client, undefined, {
+                    pages: [[{ authorId: tolkienId }]],
+                    pageParams: [{ offset: 0 }],
+                });
+
+                renderHook(() => useNormalizedPrefetchInfiniteQuery(infiniteAuthors, undefined), {
+                    wrapper: createWrapper(client),
+                });
+
+                expect(infiniteAuthors.isFetching(client, undefined)).to.equal(false);
+            });
+        });
 
         suite('useNormalizedInfiniteQuery', () => {
             const useHook = () => {
@@ -676,6 +907,15 @@ suite('infinite', () => {
         });
 
         suite('useNormalizedPrefetchedInfiniteQuery', () => {
+            context.test('Renders disabled without a provider', () => {
+                const { result } = renderHook(() =>
+                    useNormalizedPrefetchedInfiniteQuery(skipToken)
+                );
+
+                expect(result.current.data).to.equal(undefined);
+                expect(result.current.fetchStatus).to.equal('idle');
+            });
+
             const useHook = ({ pages }: { pages: number }) => {
                 const prefetched = useNormalizedPrefetchInfiniteQuery(
                     infiniteAuthorsWithBooks,
