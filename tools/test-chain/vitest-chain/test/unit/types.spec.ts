@@ -15,6 +15,11 @@ describe('types', () => {
         beforeAll(() => ({ a: 1 })).afterAll(() => () => 1);
         // @ts-expect-error
         beforeEach(() => ({ a: 1 })).beforeEach(async () => new Set<number>());
+        // @ts-expect-error -- fails at runtime once the promise resolves
+        beforeEach(async () => 5);
+        const countRows = async (): Promise<number> => 1;
+        // @ts-expect-error -- an arrow function without braces returns what its call returns
+        beforeAll(async () => ({ a: 1 })).beforeEach(async () => countRows());
 
         beforeAll(() => ({ fn: () => 1 })).beforeAll(async () => {});
         beforeEach(() => (Math.random() > 0.5 ? { a: 1 } : undefined));
