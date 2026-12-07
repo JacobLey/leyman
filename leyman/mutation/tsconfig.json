@@ -1,0 +1,28 @@
+{
+  "extends": "@leyman/configs/tsconfig.build.json",
+  "compilerOptions": {
+    "outDir": "dist",
+    "rootDir": "src",
+    "tsBuildInfoFile": "dist/tsconfig.tsbuildinfo"
+  },
+  "include": [
+    "src"
+  ],
+  "references": [
+    {
+      "path": "../../tools/entry-script"
+    },
+    {
+      "path": "../nx-plugin"
+    },
+    {
+      "path": "../../tools/test-chain/mocha-chain"
+    },
+    {
+      "path": "../expect"
+    },
+    {
+      "path": "../eslint-config"
+    }
+  ]
+}

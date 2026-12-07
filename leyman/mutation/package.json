@@ -1,0 +1,56 @@
+{
+  "name": "@leyman/mutation",
+  "version": "0.0.0",
+  "description": "Runs StrykerJS mutation testing on a package of this workspace, with a config derived from the package's layout.",
+  "engines": {
+    "node": ">=26"
+  },
+  "private": true,
+  "type": "module",
+  "author": "JacobLey",
+  "license": "MIT",
+  "repository": "JacobLey/leyman",
+  "homepage": "https://github.com/JacobLey/leyman/tree/main/leyman/mutation#readme",
+  "bugs": {
+    "url": "https://github.com/JacobLey/leyman/issues"
+  },
+  "sideEffects": false,
+  "types": "./dist/index.d.ts",
+  "bin": {
+    "leyman-mutation": "./bin.mjs"
+  },
+  "files": [
+    "bin.mjs",
+    "dist",
+    "!dist/**/*.map",
+    "!dist/tsconfig.tsbuildinfo",
+    "scripts"
+  ],
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "dependencies": {
+    "@leyman/nx-plugin": "workspace:^",
+    "@stryker-mutator/core": "catalog:",
+    "@stryker-mutator/mocha-runner": "catalog:",
+    "entry-script": "workspace:^",
+    "mocha": "catalog:",
+    "yargs": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@leyman/configs": "workspace:^",
+    "@leyman/eslint-config": "workspace:^",
+    "@leyman/expect": "workspace:^",
+    "@swc/cli": "catalog:",
+    "@swc/core": "catalog:",
+    "@types/mocha": "catalog:",
+    "@types/node": "catalog:",
+    "@types/yargs": "catalog:",
+    "@typescript/native": "catalog:",
+    "c8": "catalog:",
+    "eslint": "catalog:",
+    "mocha-chain": "workspace:^",
+    "typescript": "catalog:"
+  }
+}

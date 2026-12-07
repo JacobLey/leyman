@@ -1,0 +1,40 @@
+diff --git a/dist/src/lib-wrapper.js b/dist/src/lib-wrapper.js
+index 597ac7860d8cc27b690bacb0a08382c7b2762632..f9556af307a8137048c89e00e64d6bb6b19920cc 100644
+--- a/dist/src/lib-wrapper.js
++++ b/dist/src/lib-wrapper.js
+@@ -24,11 +24,24 @@ const resolveMocha = async () => {
+ };
+ const { mocha, require, mochaRoot } = await resolveMocha();
+ // https://github.com/mochajs/mocha/blob/master/lib/cli/run-helpers.js#L132
+-const runHelpers = require(`${mochaRoot}/lib/cli/run-helpers`);
++// Mocha 12 ships its CLI as `.cjs` files in a `"type": "module"` package, and `require` only tries a name, then the name
++// with `.js`, `.json` or `.node`: https://github.com/stryker-mutator/stryker-js/issues/6239
++const requireCli = (name) => {
++    try {
++        return require(`${mochaRoot}/lib/cli/${name}`);
++    }
++    catch (error) {
++        if (error?.code !== 'MODULE_NOT_FOUND') {
++            throw error;
++        }
++        return require(`${mochaRoot}/lib/cli/${name}.cjs`);
++    }
++};
++const runHelpers = requireCli('run-helpers');
+ let collectFiles;
+ async function resolveLoadOptions() {
+     try {
+-        return require(`${mochaRoot}/lib/cli/options`).loadOptions;
++        return requireCli('options').loadOptions;
+     }
+     catch {
+         // Since Mocha 12 the cli is distributed as ECMAScript modules
+@@ -43,7 +56,7 @@ collectFiles = runHelpers.handleFiles;
+ if (!collectFiles) {
+     // Might be moved:
+     // https://github.com/mochajs/mocha/commit/15b96afccaf508312445770e3af1c145d90b28c6#diff-39b692a81eb0c9f3614247af744ab4a8
+-    collectFiles = require(`${mochaRoot}/lib/cli/collect-files`);
++    collectFiles = requireCli('collect-files');
+ }
+ /**
+  * Wraps Mocha class and require for testability

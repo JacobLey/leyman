@@ -105,6 +105,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `leyman/main/project.json` | the lifecycle targets of the tools package |
 | `leyman/main/scripts/check-skill-references.mjs` | the check-skill-references target: skills that name a path, link or Nx target that doesn't exist |
 | `leyman/main/scripts/check-nx-targets.mjs` | the check-nx-targets target: unbound target defaults and inputs Git ignores |
+| `patches/@stryker-mutator__mocha-runner@10.1.1.patch` | StrykerJS's mocha runner can't load Mocha 12's .cjs CLI files; apply drops it unless the fork installs the runner |
 | `scripts/commands/nx-daemon-bench` | measures the Nx daemon's time and memory |
 | `scripts/commands/test-and-fix` | verify with auto-fix |
 | `scripts/commands/test-ci` | verify |
@@ -253,6 +254,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `leyman/expect` | on npm as @leyman/expect: a fork installs it |
 | `leyman/framework` | on npm as @leyman/framework: a fork runs it |
 | `leyman/nx-plugin` | on npm as @leyman/nx-plugin: a fork installs it |
+| `leyman/mutation` | on-demand mutation testing, proven on three of this repo's packages; private, so a fork would vendor it |
 | `leyman/main/scripts/link-skills.mjs` | links this workspace's packages' skills to their source; a fork installs the packages, and pnpm links their skills |
 
 <!-- fork-manifest:end -->

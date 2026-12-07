@@ -21,6 +21,7 @@
     "@leyman/check-package": "workspace:^",
     "@leyman/configs": "workspace:^",
     "@leyman/eslint-config": "workspace:^",
+    "@leyman/mutation": "workspace:^",
     "@leyman/nx-plugin": "workspace:^",
     "@leyman/readme-typecheck": "workspace:^",
     "@naxodev/gonx": "catalog:",

@@ -195,6 +195,9 @@
     },
     {
       "path": "./leyman/readme-typecheck"
+    },
+    {
+      "path": "./leyman/mutation"
     }
   ]
 }

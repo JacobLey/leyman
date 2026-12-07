@@ -182,6 +182,8 @@ catalog:
   semver: ^7.8.5
   '@shikijs/vitepress-twoslash': ^4.5.0
   '@standard-schema/spec': ^1.1.0
+  '@stryker-mutator/core': ^10.1.1
+  '@stryker-mutator/mocha-runner': ^10.1.1
   '@swc/cli': ^0.8.2
   '@swc/core': ^1.16.20
   '@tanstack/react-query': ^5.105.0
@@ -332,3 +334,9 @@ catalogs:
     '@types/node': ^22.20.5
   node-24:
     '@types/node': ^24.19.2
+# Each patch fixes a bug that a release doesn't yet. Delete it once a release with the fix is at least 7 days old.
+patchedDependencies:
+  # Mocha 12 ships its CLI as `.cjs` files, and the runner `require`s `lib/cli/run-helpers`, `options` and
+  # `collect-files` without an extension, so it fails to load. Tries each name, then the name with `.cjs`.
+  # @drop-when released https://github.com/stryker-mutator/stryker-js/issues/6239 tagged v*
+  '@stryker-mutator/mocha-runner@10.1.1': patches/@stryker-mutator__mocha-runner@10.1.1.patch

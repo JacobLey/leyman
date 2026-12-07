@@ -226,6 +226,10 @@
       "why": "infers a crate's Nx targets"
     },
     {
+      "path": "patches/@stryker-mutator__mocha-runner@10.1.1.patch",
+      "why": "StrykerJS's mocha runner can't load Mocha 12's .cjs CLI files; apply drops it unless the fork installs the runner"
+    },
+    {
       "path": "scripts/commands/nx-daemon-bench",
       "why": "measures the Nx daemon's time and memory"
     },
@@ -559,6 +563,10 @@
       "why": "on npm as @leyman/nx-plugin: a fork installs it"
     },
     {
+      "path": "leyman/mutation",
+      "why": "on-demand mutation testing, proven on three of this repo's packages; private, so a fork would vendor it"
+    },
+    {
       "path": "leyman/main/scripts/link-skills.mjs",
       "why": "links this workspace's packages' skills to their source; a fork installs the packages, and pnpm links their skills"
     }
@@ -575,6 +583,7 @@
     }
   ],
   "repoOnlyDependencies": [
+    "@leyman/mutation",
     "drop-when"
   ],
   "dependencies": {
