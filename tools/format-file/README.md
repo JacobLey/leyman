@@ -83,6 +83,11 @@ Formats a file in-place according to the project's formatter configuration.
 
 **Returns** `Promise<void>` — resolves when the file has been formatted and written. Rejects with a [`FormatFileError`](#formatfileerror) if the formatter fails, or a [`FormatterNotInstalledError`](#formatternotinstallederror) if the `formatter` named isn't installed.
 
+<!-- twoslash
+import { formatFile } from 'format-file';
+declare const projectRoot: string;
+-->
+
 ```ts
 await formatFile('./src/generated.ts');
 await formatFile('./config.json', { formatter: 'prettier' });
@@ -115,6 +120,10 @@ Formats a set of files in-place. Equivalent to calling `formatFile` on each path
 
 **Returns** `Promise<void>` — resolves when all files have been formatted and written. Rejects with a [`FormatFileError`](#formatfileerror) if the formatter fails, or a [`FormatterNotInstalledError`](#formatternotinstallederror) if the `formatter` named isn't installed.
 
+<!-- twoslash
+import { formatFiles } from 'format-file';
+-->
+
 ```ts
 await formatFiles(['./src/generated.ts', './src/other.ts']);
 ```
@@ -135,6 +144,10 @@ The text is formatted by its extension only: settings matched by path, like Biom
 | `options` | `TextFormatterOptions` | `{}`    | Optional. See [TextFormatterOptions](#textformatteroptions). |
 
 **Returns** `Promise<string>` — the formatted text content. Rejects with a [`FormatFileError`](#formatfileerror) if the formatter fails, or a [`FormatterNotInstalledError`](#formatternotinstallederror) if the `formatter` named isn't installed.
+
+<!-- twoslash
+import { formatText } from 'format-file';
+-->
 
 ```ts
 const formatted = await formatText('export    const  foo={abc:1}', { ext: '.ts' });
@@ -161,6 +174,10 @@ Extends [FileFormatterOptions](#fileformatteroptions) with:
 | ----------- | ----------------------- | ------------------------------------------------------ |
 | `formatter` | `'biome' \| 'prettier'` | The formatter that failed.                             |
 | `cause`     | `unknown`               | The formatter's own error, such as Biome's exit error. |
+
+<!-- twoslash
+import { FormatFileError, formatFile } from 'format-file';
+-->
 
 ```ts
 try {
