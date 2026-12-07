@@ -1,4 +1,4 @@
-// Checks two mistakes in Nx's target configuration that Nx and nx-lifecycle both accept silently:
+// Checks three mistakes in Nx's target configuration that Nx and nx-lifecycle both accept silently:
 //
 // - A key of nx.json's `targetDefaults` that lifecycle.json neither declares (a stage, `<stage>:_` or a hook) nor
 //   binds to a hook. No stage depends on it, so `verify` never runs it. A command run by hand belongs in the
@@ -6,6 +6,8 @@
 // - An input file pattern under a path Git ignores, such as `{projectRoot}/dist/**`. Nx only hashes files Git can see,
 //   so it matches nothing, and a change there never reruns the task. A dependency's build output is hashed with
 //   `dependentTasksOutputFiles` instead.
+// - A project whose README.md has a TypeScript block (as `@leyman/readme-typecheck` reads it), without the
+//   `readme-typecheck` target that compiles it. The target itself fails on a README with none.
 //
 // A pattern in nx.json may apply to any project, so `{projectRoot}` there is checked against the root .gitignore. One
 // in a project.json is checked against every .gitignore from the root down to it, the deepest matching rule deciding.
@@ -13,6 +15,7 @@
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
+import { parseMarkdown, typescriptLanguages } from '@leyman/readme-typecheck';
 import { visibleFiles } from './visible-files.mjs';
 
 const workspaceRoot = path.resolve(import.meta.dirname, '../../..');
@@ -96,6 +99,28 @@ for (const file of projectFiles) {
     }
 }
 
+const visible = new Set(files);
+const uncheckedReadmes = projectFiles
+    .filter(file => {
+        const readme = path.posix.join(path.posix.dirname(file), 'README.md');
+        if (
+            !visible.has(readme) ||
+            Object.hasOwn(readJson(file).targets ?? {}, 'readme-typecheck')
+        ) {
+            return false;
+        }
+        try {
+            return parseMarkdown(
+                readFileSync(path.join(workspaceRoot, readme), 'utf8'),
+                readme
+            ).some(({ language }) => typescriptLanguages.has(language));
+        } catch {
+            // A malformed twoslash comment is for readme-typecheck to report
+            return true;
+        }
+    })
+    .map(file => `${file}: readme-typecheck`);
+
 const sections = [
     {
         header:
@@ -108,6 +133,12 @@ const sections = [
             "These inputs are under a path Git ignores, so Nx hashes nothing there. Hash a dependency's build with " +
             '`dependentTasksOutputFiles`, or point the input at the tracked files the task reads:',
         problems: ignoredInputs,
+    },
+    {
+        header:
+            'The README.md beside each of these has a ts block that nothing compiles. Add the target to its ' +
+            'project.json, then run `nx run @leyman/main:lifecycle`:',
+        problems: uncheckedReadmes,
     },
 ].filter(({ problems }) => problems.length > 0);
 
