@@ -157,6 +157,8 @@ All mocha features are preserved: async callbacks, named hooks, `this` as the ho
 
 A hook or test chained from a hook whose context isn't available to it fails with `HookOrderError`, instead of waiting for that context or receiving another suite's. That is a hook that runs before the one it is chained from, or a handle used outside the suite that declares its hook (and suites nested in it), such as in a sibling suite. The one exception is an `after` chained from a nested suite's `after`, in the parent suite: the parent's `after` hooks run once the nested suite's have. The message names the hook, and the error's `cause` shows where it is declared.
 
+When a hook fails, mocha still runs the suite's `after` hooks, and the `afterEach` hooks of a test whose `beforeEach` hook failed. `mocha-chain` runs them too, except the ones chained from the hook that failed: the context they're typed to receive doesn't exist, so they don't run, and mocha reports only the original failure. The same goes for hooks chained from a hook that mocha skipped because of the failure, such as a later `before` in the same suite, and for anything chained from those. So chain a cleanup from the hook that creates what it cleans up: `withDb.after(({ db }) => db.close())` still runs when a later hook chained from `withDb` fails.
+
 `HookOrderError` and `HookContextError` are exported from `mocha-chain`, for `instanceof` checks.
 
 ## Chaining hooks
@@ -280,7 +282,7 @@ it.skip('This test is skipped', () => {});
 
 Alias: `teardown`. Mirrors the mocha method of the same name.
 
-Runs after every test in the enclosing suite. Guaranteed to run even if the test fails.
+Runs after every test in the enclosing suite, even if the test or a `beforeEach` hook fails, unless it is chained from a hook that failed or was skipped (see [Usage](#usage)).
 
 **Parameters**
 
@@ -297,7 +299,7 @@ Runs after every test in the enclosing suite. Guaranteed to run even if the test
 
 Alias: `suiteTeardown`. Mirrors the mocha method of the same name.
 
-Runs once at the end of the enclosing suite. Guaranteed to run even if tests fail.
+Runs once at the end of the enclosing suite, even if a test or a `before` hook fails, unless it is chained from a hook that failed or was skipped (see [Usage](#usage)).
 
 **Parameters**
 

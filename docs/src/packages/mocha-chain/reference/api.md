@@ -36,4 +36,6 @@ Declaring a suite, hook or test while a hook or test is running throws, failing 
 
 A hook or test chained from a hook whose context isn't available to it fails with a `HookOrderError`, rather than waiting for that context or receiving another suite's: when it runs before the hook it's chained to (e.g. hooks declared in an order the framework doesn't run them in), or when the handle is used outside the suite that declares its hook and suites nested in it (e.g. in a sibling suite, or in the parent of the suite that declares a `beforeEach`). The one exception is an `after` chained from a nested suite's `after`, in the parent suite: the parent's `after` hooks run once the nested suite's have. The message names the hook, and the error's `cause` shows where it's declared.
 
+A hook or test chained from a hook that failed, or from one Mocha skipped because of a failure, doesn't run, and Mocha reports only the original failure. Hooks that aren't chained from it still run as Mocha runs them, such as the suite's `after` hooks after a failed `before`. See [Failed hooks](/packages/mocha-chain/guides/chaining#failed-hooks).
+
 Both `HookOrderError` and `HookContextError` are exported from `mocha-chain`.

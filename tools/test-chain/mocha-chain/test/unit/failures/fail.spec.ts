@@ -217,7 +217,9 @@ suite('Failure cases', () => {
                 chain.afterEach(() => ({ abc: 123 })).afterEach(() => {});
 
                 const [first, second] = registered.afterEach;
+                const [suiteStart] = registered.beforeEach;
 
+                await suiteStart!.call(fakeContext);
                 await expect(second!.call(fakeContext)).to.be.rejectedWith(HookOrderError, message);
                 await first!.call(fakeContext);
             });
@@ -227,7 +229,9 @@ suite('Failure cases', () => {
                 chain.after(() => ({ abc: 123 })).after(() => {});
 
                 const [first, second] = registered.after;
+                const [suiteStart] = registered.before;
 
+                await suiteStart!.call(fakeContext);
                 await expect(second!.call(fakeContext)).to.be.rejectedWith(HookOrderError, message);
                 await first!.call(fakeContext);
             });
@@ -243,48 +247,59 @@ suite('Failure cases', () => {
             );
         });
 
-        suite('Failed hooks still propagate existing context', () => {
+        suite('Hooks chained from a failed hook do not run', () => {
             mocha.test('beforeEach', async () => {
                 const { registered, chain } = createRecordingChain();
-                let teardownContext: object | null = null;
-                chain
-                    .beforeEach(() => ({ abc: 123 }))
+                const teardownContexts: Record<string, object> = {};
+                const withAbc = chain.beforeEach(() => ({ abc: 123 }));
+                withAbc
                     .beforeEach(() => {
                         throw new Error('<ERROR>');
                     })
                     .afterEach(ctx => {
-                        teardownContext = ctx;
+                        teardownContexts.failed = ctx;
                     });
+                withAbc.afterEach(ctx => {
+                    teardownContexts.succeeded = ctx;
+                });
 
                 const [first, second] = registered.beforeEach;
                 await first!.call(fakeContext);
                 const thrown: unknown = await expect(second!.call(fakeContext)).to.be.rejected;
                 expect(thrown).to.have.property('message').that.includes('<ERROR>');
-                await registered.afterEach[0]!.call(fakeContext);
+                for (const hook of registered.afterEach) {
+                    await hook.call(fakeContext);
+                }
 
-                expect(teardownContext).to.deep.equal({ abc: 123 });
+                expect(teardownContexts).to.deep.equal({ succeeded: { abc: 123 } });
             });
 
             mocha.test('before', async () => {
                 const { registered, chain } = createRecordingChain();
-                let teardownContext: object | null = null;
-                chain
-                    .before(() => ({ abc: 123 }))
+                const teardownContexts: Record<string, object> = {};
+                const withAbc = chain.before(() => ({ abc: 123 }));
+                withAbc
                     .before(() => {
                         throw new Error('<ERROR>');
                     })
                     .after(ctx => {
-                        teardownContext = ctx;
+                        teardownContexts.failed = ctx;
                     });
+                withAbc.after(ctx => {
+                    teardownContexts.succeeded = ctx;
+                });
 
                 const [first, second] = registered.before;
                 await first!.call(fakeContext);
                 const thrown: unknown = await expect(second!.call(fakeContext)).to.be.rejected;
                 expect(thrown).to.have.property('message').that.includes('<ERROR>');
-                // After the internal hooks that mark the end of each `before` hook's suite
-                await registered.after.at(-1)!.call(fakeContext);
+                // The `before` hooks stopped at the failure, so the internal ones that record the start of the suite
+                // don't run
+                for (const hook of registered.after) {
+                    await hook.call(fakeContext);
+                }
 
-                expect(teardownContext).to.deep.equal({ abc: 123 });
+                expect(teardownContexts).to.deep.equal({ succeeded: { abc: 123 } });
             });
         });
     });

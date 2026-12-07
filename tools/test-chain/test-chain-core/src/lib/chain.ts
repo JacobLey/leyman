@@ -112,7 +112,13 @@ export const createChain = <Key extends object>(
     const contextualAfterEach =
         (source: ContextSource<Key>): ChainHook =>
         (...args) => {
-            const merged = wrapPerTestHook(checkLock, afterEach, hookName.afterEach, source, args);
+            const merged = wrapPerTestHook(
+                checkLock,
+                { hook: afterEach, beforeEach },
+                hookName.afterEach,
+                source,
+                args
+            );
             return toChain([[names.afterEach, contextualAfterEach(merged)]]);
         };
 
@@ -128,7 +134,7 @@ export const createChain = <Key extends object>(
         (...args) => {
             const merged = wrapPerTestHook(
                 checkLock,
-                beforeEach,
+                { hook: beforeEach, beforeEach: null },
                 hookName.beforeEach,
                 source,
                 args

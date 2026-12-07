@@ -72,6 +72,40 @@ suite('Outer', () => {
 
 At runtime, a field returned again replaces the earlier value. Its type is the intersection of both, though, so returning `user` with a different type would make it `never`. Add a new field instead, as `withAdmin` does.
 
+## Failed hooks
+
+When a hook fails, the framework still runs the suite's `after` hooks, and the `afterEach` hooks of a test whose `beforeEach` failed. Chained ones run too, unless they're chained from the hook that failed: the context they're typed to receive doesn't exist, so they don't run, and the framework reports only the original failure. The same goes for hooks chained from one the framework skipped because of the failure, such as a later `before` in the same suite.
+
+So chain a cleanup from the hook that creates what it cleans up:
+
+```ts
+interface User {
+    name: string;
+}
+interface Db {
+    seedUsers: () => Promise<User[]>;
+    deleteUsers: (users: readonly User[]) => Promise<void>;
+    close: () => Promise<void>;
+}
+declare const connect: () => Promise<Db>;
+// ---cut---
+import { before, suite } from 'mocha-chain';
+
+suite('Users', () => {
+    const withDb = before(async () => ({ db: await connect() }));
+    const withUsers = withDb.before(async ({ db }) => ({ users: await db.seedUsers() }));
+
+    // Still runs if seeding the users fails
+    withDb.after(async ({ db }) => {
+        await db.close();
+    });
+    // Doesn't run if seeding the users fails, as there are no users to delete
+    withUsers.after(async ({ db, users }) => {
+        await db.deleteUsers(users);
+    });
+});
+```
+
 ## Misplaced declarations
 
 Declaring a test, hook or suite while a test or hook is running throws, failing the test it was declared in. Mocha would silently never run it.

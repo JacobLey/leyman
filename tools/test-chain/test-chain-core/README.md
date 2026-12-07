@@ -74,6 +74,14 @@ The message names the hook chained from, and the error's `cause` is created wher
 
 To tell whether a `before` hook's suite has finished, `createChain` registers an internal `after` hook alongside it. An `after` hook chained from another hook also registers an internal `before` hook, which records the state of that hook as its suite starts.
 
+### Failed hooks
+
+A hook or test chained from a hook that failed doesn't run its callback, and adds no error of its own: the context it is typed to receive doesn't exist, and the framework already reports the failure. Neither does anything chained from it. Hooks that aren't chained from the failed hook run as the framework decides, so the suite's `after` hooks still run after a failed `before` hook, as in Mocha and Vitest.
+
+The same holds for a hook the framework skipped because of a failure, as both frameworks skip a suite's remaining `before` (or a test's remaining `beforeEach`) hooks after one fails, and the suites nested in it. An `after` hook knows its suite's `before` hooks stopped at a failure when its internal `before` hook (see [`HookOrderError`](#hookordererror)) didn't run. An `afterEach` hook chained from another hook registers an internal `beforeEach` hook in the same way, which records each test whose `beforeEach` hooks reached it.
+
+A skipped `done`-style callback has `done` called for it.
+
 ### `HookContextError`
 
 Fails a hook that returns anything but a plain object (prototype `Object.prototype` or `null`), `undefined` or `null`. Only a plain object's own properties are merged into the context, so a class instance's methods or an array's items would be typed on the context but missing from it.

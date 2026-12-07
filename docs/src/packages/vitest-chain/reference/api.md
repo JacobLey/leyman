@@ -29,4 +29,4 @@ A test may return anything, as in Vitest, which awaits a promise and ignores any
 - A handle reaches only the suite that declares its hook, and suites nested in it, except that the parent suite's `afterAll` may chain from a nested suite's `afterAll`, which has run by then. Used anywhere else, such as in a sibling suite, what's chained from it fails with `HookOrderError` rather than waiting for the context or receiving another suite's. The message names the hook, and the error's `cause` shows where it's declared.
 - `HookOrderError` and `HookContextError` are exported from `vitest-chain`.
 - Declaring a suite, hook or test while a hook or test is running throws.
-- If a hook fails, the `afterEach`/`afterAll` hooks chained to it still run, with the context produced before the failure.
+- If a hook fails, the hooks and tests chained from it (or from a hook Vitest skipped because of the failure) don't run, and Vitest reports only the original failure. Other `afterEach`/`afterAll` hooks still run, as Vitest runs them.

@@ -87,7 +87,8 @@ export const checkLock = (): void => {
  * Convert the core handler into a native framework callback.
  *
  * `done`-style callbacks are detected by arity (consistent with Mocha). Failures must then be reported
- * via `done` rather than a rejected promise, and tests returning a truthy value are a failure.
+ * via `done` rather than a rejected promise, and tests returning a truthy value are a failure. When the handler
+ * skips the user's callback, the native callback calls `done` itself.
  *
  * Otherwise the callback declares no parameters, and forwards `arguments` to the user's callback.
  * Some frameworks (e.g. Vitest) parse callback source to detect fixture usage, and reject parameters
@@ -125,16 +126,30 @@ const toNativeCallback = <Key extends object>(
 
                 done(err);
             };
-            void handler({
-                key: getKey(this, [done]),
-                call: ctx => {
-                    const result: unknown = cb.call(this, ctx, finish);
-                    if (isTest && Boolean(result)) {
-                        finish(`Test returned truthy value: ${JSON.stringify(result)}`);
-                    }
-                    return result;
-                },
-            }).catch(finish);
+            let isCalled = false;
+            const run = async (): Promise<void> => {
+                try {
+                    await handler({
+                        key: getKey(this, [done]),
+                        call: ctx => {
+                            isCalled = true;
+                            const result: unknown = cb.call(this, ctx, finish);
+                            if (isTest && Boolean(result)) {
+                                finish(`Test returned truthy value: ${JSON.stringify(result)}`);
+                            }
+                            return result;
+                        },
+                    });
+                } catch (err) {
+                    finish(err);
+                    return;
+                }
+                // A skipped callback never calls `done`, so finish for it
+                if (!isCalled) {
+                    finish();
+                }
+            };
+            void run();
         };
     }
 

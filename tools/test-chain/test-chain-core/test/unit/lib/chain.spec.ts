@@ -263,48 +263,147 @@ suite('createChain', () => {
     });
 
     suite('Failures', () => {
-        test('Failed one-time hook propagates existing context', async () => {
+        test('Hooks and tests chained from a failed one-time hook do not run', async () => {
             const fake = createFakeFramework();
             const chain = createChain(fake.framework);
             const error = new Error('<ERROR>');
-            let seen: unknown;
+            const ran: string[] = [];
 
             const root = chain.before('root', () => ({ a: 1 }));
             const failing = hookOf(root, 'before')('failing', () => {
                 throw error;
             });
-            hookOf(failing, 'after')('after', (ctx: object) => {
-                seen = ctx;
+            hookOf(failing, 'before')('before', () => {
+                ran.push('before');
             });
-
+            testOf(failing, 'test')('test', () => {
+                ran.push('test');
+            });
+            hookOf(failing, 'beforeEach')('beforeEach', () => {
+                ran.push('beforeEach');
+            });
+            const after = hookOf(failing, 'after')('after', () => {
+                ran.push('after');
+                return { b: 2 };
+            });
+            hookOf(after, 'after')('after after', () => {
+                ran.push('after after');
+            });
+            hookOf(root, 'after')('after root', (ctx: object) => {
+                ran.push(`after root ${JSON.stringify(ctx)}`);
+            });
+            chain.after('unchained', () => {
+                ran.push('unchained');
+            });
             await fake.run('root');
             const thrown: unknown = await expect(fake.run('failing')).to.be.rejectedWith(Error);
             expect(thrown).to.equal(error);
-            await fake.run('after');
+            for (const title of [
+                'before',
+                'test',
+                'beforeEach',
+                'after',
+                'after after',
+                'after root',
+                'unchained',
+            ]) {
+                await fake.run(title);
+            }
 
-            expect(seen).to.deep.equal({ a: 1 });
+            expect(ran).to.deep.equal(['after root {"a":1}', 'unchained']);
         });
 
-        test('Failed per-test hook propagates existing context', async () => {
+        test('Hooks and tests chained from a failed per-test hook do not run', async () => {
             const fake = createFakeFramework();
             const chain = createChain(fake.framework);
             const error = new Error('<ERROR>');
-            let seen: unknown;
+            const ran: string[] = [];
 
             const root = chain.beforeEach('root', () => ({ a: 1 }));
             const failing = hookOf(root, 'beforeEach')('failing', () => {
                 throw error;
             });
-            hookOf(failing, 'afterEach')('afterEach', (ctx: object) => {
-                seen = ctx;
+            hookOf(failing, 'beforeEach')('beforeEach', () => {
+                ran.push('beforeEach');
+            });
+            testOf(failing, 'test')('test', () => {
+                ran.push('test');
+            });
+            const afterEach = hookOf(failing, 'afterEach')('afterEach', () => {
+                ran.push('afterEach');
+                return { b: 2 };
+            });
+            hookOf(afterEach, 'afterEach')('afterEach afterEach', () => {
+                ran.push('afterEach afterEach');
+            });
+            hookOf(root, 'afterEach')('afterEach root', (ctx: object) => {
+                ran.push(`afterEach root ${JSON.stringify(ctx)}`);
+            });
+            chain.afterEach('unchained', () => {
+                ran.push('unchained');
             });
 
             await fake.run('root');
             const thrown: unknown = await expect(fake.run('failing')).to.be.rejectedWith(Error);
             expect(thrown).to.equal(error);
-            await fake.run('afterEach');
+            for (const suiteStart of fake.untitled('beforeEach')) {
+                await fake.run(suiteStart);
+            }
+            for (const title of [
+                'beforeEach',
+                'test',
+                'afterEach',
+                'afterEach afterEach',
+                'afterEach root',
+                'unchained',
+            ]) {
+                await fake.run(title);
+            }
 
-            expect(seen).to.deep.equal({ a: 1 });
+            expect(ran).to.deep.equal(['afterEach root {"a":1}', 'unchained']);
+        });
+
+        test('A done-style hook chained from a failed hook finishes without running', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+            let hasRun = false;
+
+            const failing = chain.before('failing', () => {
+                throw new Error('<ERROR>');
+            });
+            hookOf(failing, 'after')('after', (_ctx: object, done: () => void) => {
+                hasRun = true;
+                done();
+            });
+
+            await expect(fake.run('failing')).to.be.rejectedWith(Error, '<ERROR>');
+            expect(await fake.runWithDone('after')).to.equal(undefined);
+            expect(hasRun).to.equal(false);
+        });
+
+        test('Failure of a per-test hook is per test', async () => {
+            const fake = createFakeFramework();
+            const chain = createChain(fake.framework);
+            const seen: unknown[] = [];
+
+            const root = chain.beforeEach('root', function (this: { currentTest: FakeKey }) {
+                if (this.currentTest.name === 'fails') {
+                    throw new Error('<ERROR>');
+                }
+                return { a: 1 };
+            });
+            hookOf(root, 'afterEach')('afterEach', (ctx: object) => {
+                seen.push(ctx);
+            });
+
+            const passes: FakeKey = { name: 'passes' };
+            const fails: FakeKey = { name: 'fails' };
+            await fake.run('root', passes);
+            await expect(fake.run('root', fails)).to.be.rejectedWith(Error, '<ERROR>');
+            await fake.run('afterEach', fails);
+            await fake.run('afterEach', passes);
+
+            expect(seen).to.deep.equal([{ a: 1 }]);
         });
 
         test('Hook returns a value that is not a plain object', async () => {
@@ -375,7 +474,8 @@ suite('createChain', () => {
                 'returned an instance of Map'
             );
             await fake.run('afterEach');
-            expect(seen).to.deep.equal({ a: 1 });
+            // Chained from a hook that failed
+            expect(seen).to.equal(undefined);
         });
 
         test('One-time hook executed out of order', async () => {
@@ -384,11 +484,15 @@ suite('createChain', () => {
 
             const root = chain.before('root', () => ({ a: 1 }));
             const second = hookOf(root, 'before')('second', () => {});
-            hookOf(second, 'before')('third', () => {});
+            let hasThirdRun = false;
+            hookOf(second, 'before')('third', () => {
+                hasThirdRun = true;
+            });
 
             await expect(fake.run('second')).to.be.rejectedWith(HookOrderError);
-            // Fails too, rather than waiting for the context of `second`
-            await expect(fake.run('third')).to.be.rejectedWith(HookOrderError);
+            // Chained from a hook that failed, so it doesn't run, rather than wait for the context of `second`
+            await fake.run('third');
+            expect(hasThirdRun).to.equal(false);
         });
 
         test('Per-test hook executed out of order', async () => {
@@ -398,13 +502,20 @@ suite('createChain', () => {
             const root = chain.beforeEach('root', () => ({ a: 1 }));
             const second = hookOf(root, 'beforeEach')('second', () => {});
             hookOf(root, 'afterEach')('afterEach', () => {});
-            hookOf(second, 'afterEach')('afterSecond', () => {});
+            let hasAfterSecondRun = false;
+            hookOf(second, 'afterEach')('afterSecond', () => {
+                hasAfterSecondRun = true;
+            });
 
             await fake.run('root', { name: 'other' });
+            for (const suiteStart of fake.untitled('beforeEach')) {
+                await fake.run(suiteStart);
+            }
             await expect(fake.run('afterEach')).to.be.rejectedWith(HookOrderError);
             await expect(fake.run('second')).to.be.rejectedWith(HookOrderError);
-            // Fails too, rather than waiting for the context of `second`
-            await expect(fake.run('afterSecond')).to.be.rejectedWith(HookOrderError);
+            // Chained from a hook that failed, so it doesn't run, rather than wait for the context of `second`
+            await fake.run('afterSecond');
+            expect(hasAfterSecondRun).to.equal(false);
         });
     });
 
@@ -448,6 +559,44 @@ suite('createChain', () => {
                 'beforeEach hook "inner"',
                 'has not run for this test'
             );
+        });
+
+        suite('afterEach chained from a per-test hook that has not run for the test', () => {
+            test('When the beforeEach hooks of the test reached its suite', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+
+                const inner = chain.beforeEach('inner', () => ({ a: 1 }));
+                hookOf(inner, 'afterEach')('afterEach', () => {});
+                const [suiteStart] = fake.untitled('beforeEach');
+
+                await fake.run(suiteStart!);
+                await expectOutOfScope(
+                    fake.run('afterEach'),
+                    'beforeEach hook "inner"',
+                    'has not run for this test'
+                );
+            });
+
+            test('Does not run when the beforeEach hooks of the test stopped', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+                const ran: string[] = [];
+
+                const inner = chain.beforeEach('inner', () => ({ a: 1 }));
+                const afterEach = hookOf(inner, 'afterEach')('afterEach', () => {
+                    ran.push('afterEach');
+                });
+                hookOf(afterEach, 'afterEach')('afterEach afterEach', () => {
+                    ran.push('afterEach afterEach');
+                });
+
+                // An earlier `beforeEach` hook failed, so neither `inner` nor the start of the suite ran
+                await fake.run('afterEach');
+                await fake.run('afterEach afterEach');
+
+                expect(ran).to.deep.equal([]);
+            });
         });
 
         test('Hooks and tests chained from a before hook whose suite has finished', async () => {
@@ -562,8 +711,30 @@ suite('createChain', () => {
 
                 const root = chain.before('root', () => ({ a: 1 }));
                 hookOf(root, 'after')('after', () => {});
+                const [suiteStart] = fake.untitled('before');
 
+                await fake.run(suiteStart!);
                 await expectOutOfScope(fake.run('after'), 'before hook "root"', 'has not run');
+            });
+
+            test('Does not run when the suite stopped before the hook ran', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+                const ran: string[] = [];
+
+                const root = chain.before('root', () => ({ a: 1 }));
+                const after = hookOf(root, 'after')('after', () => {
+                    ran.push('after');
+                });
+                hookOf(after, 'after')('after after', () => {
+                    ran.push('after after');
+                });
+
+                // An earlier `before` hook failed, so neither `root` nor the start of the suite ran
+                await fake.run('after');
+                await fake.run('after after');
+
+                expect(ran).to.deep.equal([]);
             });
 
             test('Still runs when the suite stopped before recording its start', async () => {
@@ -602,6 +773,22 @@ suite('createChain', () => {
                 await fake.run('second');
 
                 expect(seen).to.deep.equal({ a: 1 });
+            });
+
+            test('Does not run when the hook was skipped', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain(fake.framework);
+                let hasRun = false;
+
+                const root = chain.after('root', () => ({ a: 1 }));
+                hookOf(root, 'after')('second', () => {
+                    hasRun = true;
+                });
+
+                // A `before` hook of the suite failed, so the framework skipped the nested suite of `root`
+                await fake.run('second');
+
+                expect(hasRun).to.equal(false);
             });
 
             test('In a suite that started after it ran', async () => {

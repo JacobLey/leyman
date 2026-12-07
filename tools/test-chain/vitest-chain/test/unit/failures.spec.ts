@@ -51,11 +51,14 @@ describe('Failure cases', () => {
             chain.afterEach(() => ({ abc: 123 })).afterEach(() => {});
 
             const [first, second] = registered.afterEach;
+            const [suiteStart] = registered.beforeEach;
+            const testContext = fakeTestContext();
 
+            await suiteStart!(testContext);
             // Vitest's default `stack` sequence runs afterEach hooks in reverse
-            await expect(second!(fakeTestContext())).rejects.toThrow(HookOrderError);
-            await expect(second!(fakeTestContext())).rejects.toThrow(message);
-            await first!(fakeTestContext());
+            await expect(second!(testContext)).rejects.toThrow(HookOrderError);
+            await expect(second!(testContext)).rejects.toThrow(message);
+            await first!(testContext);
         });
 
         test('afterAll', async () => {
@@ -63,7 +66,9 @@ describe('Failure cases', () => {
             chain.afterAll(() => ({ abc: 123 })).afterAll(() => {});
 
             const [first, second] = registered.afterAll;
+            const [suiteStart] = registered.beforeAll;
 
+            await suiteStart!({});
             await expect(second!({})).rejects.toThrow(HookOrderError);
             await expect(second!({})).rejects.toThrow(message);
             await first!({});
@@ -79,47 +84,58 @@ describe('Failure cases', () => {
         );
     });
 
-    describe('Failed hooks still propagate existing context', () => {
+    describe('Hooks chained from a failed hook do not run', () => {
         test('beforeEach', async () => {
             const { registered, chain } = createFakeVitest();
-            let teardownContext: object | null = null;
-            chain
-                .beforeEach(() => ({ abc: 123 }))
+            const teardownContexts: Record<string, object> = {};
+            const withAbc = chain.beforeEach(() => ({ abc: 123 }));
+            withAbc
                 .beforeEach(() => {
                     throw new Error('<ERROR>');
                 })
                 .afterEach(ctx => {
-                    teardownContext = ctx;
+                    teardownContexts.failed = ctx;
                 });
+            withAbc.afterEach(ctx => {
+                teardownContexts.succeeded = ctx;
+            });
 
             const testContext = fakeTestContext();
             const [first, second] = registered.beforeEach;
             await first!(testContext);
             await expect(second!(testContext)).rejects.toThrow('<ERROR>');
-            await registered.afterEach[0]!(testContext);
+            for (const afterEach of registered.afterEach) {
+                await afterEach(testContext);
+            }
 
-            expect(teardownContext).toEqual({ abc: 123 });
+            expect(teardownContexts).toEqual({ succeeded: { abc: 123 } });
         });
 
         test('beforeAll', async () => {
             const { registered, chain } = createFakeVitest();
-            let teardownContext: object | null = null;
-            chain
-                .beforeAll(() => ({ abc: 123 }))
+            const teardownContexts: Record<string, object> = {};
+            const withAbc = chain.beforeAll(() => ({ abc: 123 }));
+            withAbc
                 .beforeAll(() => {
                     throw new Error('<ERROR>');
                 })
                 .afterAll(ctx => {
-                    teardownContext = ctx;
+                    teardownContexts.failed = ctx;
                 });
+            withAbc.afterAll(ctx => {
+                teardownContexts.succeeded = ctx;
+            });
 
             const [first, second] = registered.beforeAll;
             await first!({});
             await expect(second!({})).rejects.toThrow('<ERROR>');
-            // After the internal hooks that mark the end of each `beforeAll` hook's suite
-            await registered.afterAll.at(-1)!({});
+            // The `beforeAll` hooks stopped at the failure, so the internal ones that record the start of the suite
+            // don't run
+            for (const afterAll of registered.afterAll) {
+                await afterAll({});
+            }
 
-            expect(teardownContext).toEqual({ abc: 123 });
+            expect(teardownContexts).toEqual({ succeeded: { abc: 123 } });
         });
     });
 });

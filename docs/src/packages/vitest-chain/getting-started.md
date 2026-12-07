@@ -80,7 +80,7 @@ describe('Users', () => {
 
 - Chained callbacks receive the context first, then Vitest's usual arguments: the test context for tests and per-test hooks, and the suite for `beforeAll` and `afterAll`. Hooks that aren't chained receive only Vitest's arguments.
 - A hook that returns nothing passes the context on unchanged.
-- If a hook fails, the `afterEach` and `afterAll` hooks chained to it still run, with the context from before the failure.
+- If a hook fails, the hooks chained from it don't run, and Vitest reports only the original failure. Other `afterEach` and `afterAll` hooks still run, as Vitest runs them. See [Failed hooks](/packages/mocha-chain/guides/chaining#failed-hooks).
 
 Chains follow the same rules as mocha-chain's. See [Chaining hooks](/packages/mocha-chain/guides/chaining).
 

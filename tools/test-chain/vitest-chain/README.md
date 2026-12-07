@@ -117,7 +117,7 @@ Top-level ("entrypoint") hooks/tests receive vitest's native arguments. Chained 
 
 Declaring a hook, test, or suite while a hook/test is executing throws an error.
 
-If a hook fails, downstream `afterEach`/`afterAll` hooks still run with the context produced before the failure.
+When a hook fails, vitest still runs the suite's `afterAll` hooks, and the `afterEach` hooks of a test whose `beforeEach` hook failed. `vitest-chain` runs them too, except the ones chained from the hook that failed: the context they're typed to receive doesn't exist, so they don't run, and vitest reports only the original failure. The same goes for hooks chained from a hook that vitest skipped because of the failure, such as a later `beforeAll` in the same suite, and for anything chained from those. So chain a cleanup from the hook that creates what it cleans up: `withDb.afterAll(({ db }) => db.disconnect())` still runs when a later hook chained from `withDb` fails.
 
 ## Also See
 
