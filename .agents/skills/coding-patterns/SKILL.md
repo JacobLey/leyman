@@ -118,7 +118,7 @@ Once a function has many parameters, especially optional ones, switch to a struc
 
 ```ts
 function findImport(
-    fileNames: string | string[],
+    fileNames: string | readonly string[],
     options?: {
         cwd?: string | URL;
         direction?: 'up' | 'down';

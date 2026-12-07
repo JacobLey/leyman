@@ -89,7 +89,7 @@ const load = async (filePath: string): Promise<unknown> => {
  * @throws {Error} if a matching file exists but fails to load (e.g. invalid JSON)
  */
 export const findImport = async (
-    fileName: string | string[],
+    fileName: string | readonly string[],
     options: {
         cwd?: Directory;
         direction?: 'down' | 'up';
@@ -99,7 +99,7 @@ export const findImport = async (
     filePath: string;
     content: unknown;
 } | null> => {
-    const fileNames = Array.isArray(fileName) ? fileName : [fileName];
+    const fileNames = typeof fileName === 'string' ? [fileName] : fileName;
 
     const [cwd, startAt] = await Promise.all([
         parseCwd(options),

@@ -57,6 +57,20 @@ suite('findImport', () => {
             });
         });
 
+        context.test('readonly list', async ({ subJs }) => {
+            const fileNames = ['root.js', 'sub.cjs'] as const;
+            expectTypeOf(FindImport.findImport).toBeCallableWith(fileNames);
+
+            const found = await FindImport.findImport(fileNames, {
+                cwd: Path.join(dataDir, 'sub'),
+            });
+
+            expect(found).to.deep.equal({
+                filePath: Path.join(dataDir, 'sub/sub.cjs'),
+                content: subJs,
+            });
+        });
+
         context.test('startAt', async ({ subJs }) => {
             const found = await FindImport.findImport(['root.js', 'sub.cjs'], {
                 cwd: Path.join(dataDir, 'sub'),
