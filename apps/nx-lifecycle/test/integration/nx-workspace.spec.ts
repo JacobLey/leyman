@@ -1,6 +1,6 @@
 import type { Context } from 'mocha';
 import { execFile } from 'node:child_process';
-import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import Os from 'node:os';
 import Path from 'node:path';
@@ -346,15 +346,17 @@ suite('Nx workspace', () => {
             'Leaves an unexpected error uncaught',
             async function (this: Context, { root, lifecycle }) {
                 this.timeout(60_000);
-                await chmod(Path.join(root, 'packages/a/project.json'), 0o444);
+                // Biome fails on its config as the targets are written, whatever the user's permissions (CI runs as
+                // root, which a read-only project.json wouldn't stop)
+                await writeFile(Path.join(root, 'biome.json'), '{ "formatter": ');
 
                 const thrown: unknown = await expect(lifecycle([])).to.be.rejectedWith(Error);
 
-                // As Node.js prints an error nobody caught
+                // As Node.js prints an error nobody caught, with its stack, rather than a message of the CLI's
                 expect(thrown)
                     .to.have.property('stderr')
-                    .that.contains('triggerUncaughtException')
-                    .and.contains('EACCES');
+                    .that.contains('FormatFileError')
+                    .and.contains('\n    at ');
             }
         );
 
