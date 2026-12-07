@@ -42,6 +42,13 @@ It is private for now, so depend on it from the workspace (`"oauth-dev-server": 
 
 ## Example
 
+<!-- twoslash
+// The authorization request of the client under test
+declare const authorizationUrl: URL;
+// The `verification_uri_complete` of a device authorization response
+declare const verificationUriComplete: string;
+-->
+
 ```ts
 import { approveDevice, followAuthorization, listenDevAuthorizationServer, userTokens } from 'oauth-dev-server';
 
@@ -191,6 +198,12 @@ import { DevOAuthClientProvider } from 'oauth-dev-server/mcp';
 An `OAuthClientProvider` for the [MCP TypeScript SDK](https://www.npmjs.com/package/@modelcontextprotocol/client)'s client, to test an MCP server's authorization end to end: the `401`, discovery (RFC 9728), PKCE, the token, and stepping up to more scopes. It's a public client registered with the dev server, keeping its tokens in memory. When the SDK sends the user to authorize, it plays them with `followAuthorization` and keeps the redirect back for you to finish the authorization with.
 
 Needs `@modelcontextprotocol/client` (an optional peer dependency: the main entry point doesn't).
+
+<!-- twoslash
+import { Client, StreamableHTTPClientTransport, UnauthorizedError } from '@modelcontextprotocol/client';
+import { DevOAuthClientProvider } from 'oauth-dev-server/mcp';
+declare const mcpServerUrl: string;
+-->
 
 ```ts
 const provider = new DevOAuthClientProvider({
