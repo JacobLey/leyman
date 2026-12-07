@@ -14,7 +14,6 @@ const maxMinute = 59;
 const maxPointerAncestors = 99;
 
 const isoDate = fc.integer({ min: minDate, max: maxDate }).map(timestamp => {
-    // eslint-disable-next-line unicorn/prefer-temporal -- Temporal isn't in the Node versions this supports, and a timestamp parses the same everywhere
     const date = new Date(timestamp);
     return date.toISOString();
 });
