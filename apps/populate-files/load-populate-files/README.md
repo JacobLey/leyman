@@ -55,7 +55,7 @@ await loadAndPopulateFiles({ filePath: './config.ts' });
 
 ## Usage
 
-`load-populate-files` is an ESM module. It must be `import`ed. To load from a CJS module, use dynamic import: `const { loadAndPopulateFiles } = await import('load-populate-files');`.
+`load-populate-files` is an ESM module, and requires Node.js 24 or later. It must be `import`ed. To load from a CJS module, use dynamic import: `const { loadAndPopulateFiles } = await import('load-populate-files');`.
 
 Instead of calling `populateFiles()` directly, export file configs from a dedicated config module, then point `loadAndPopulateFiles()` at that file. The config module is loaded with `import()`, so it must be a module Node can run. Node 24 runs a `.ts` file directly by [stripping its types](https://nodejs.org/api/typescript.html#type-stripping), as long as it only uses TypeScript syntax that can be erased (no `enum`, for example), imports other TypeScript files by their `.ts` path, and isn't inside `node_modules`. Otherwise, point at the compiled `.js`. Its default export may be a single config object or an array of configs.
 
@@ -81,7 +81,7 @@ Loads the config exported at `params.filePath` and passes it to [`populateFiles(
 
 **Returns** `Promise<PopulationResponse[]>`, from `populateFiles()`.
 
-**Throws** (rejects) `LoadPopulateFilesError`, with the module's `filePath`, if the module doesn't exist (`Config file not found: <path>`), has no default export, its default export is a function, or it isn't a valid config. Then the message has a line per problem, each at its entry, such as `- [1].filePath: must have required property 'filePath'`. An error the module throws while loading passes through as it is, as does Node's own `ERR_MODULE_NOT_FOUND` error for a module it imports that can't be found. Errors from `populateFiles()` (such as a `PopulateFilesCheckError` with `check`) pass through too.
+**Throws** (rejects) `LoadPopulateFilesError` (exported, with the module's absolute `filePath`) if the module doesn't exist (`Config file not found: <path>`), has no default export, its default export is a function, or it isn't a valid config. Then the message has a line per problem, each at its entry, such as `- [1].filePath: must have required property 'filePath'`. An error the module throws while loading passes through as it is, as does Node's own `ERR_MODULE_NOT_FOUND` error for a module it imports that can't be found. Errors from `populateFiles()` (such as a `PopulateFilesCheckError` with `check`) pass through too.
 
 The CLI prints a `LoadPopulateFilesError`, a failed `--ci` check, or a file it won't overwrite without `--force`, as what to do and the error behind it, without a stack trace, and exits with code 1. Any other error, including one the config module throws, prints its stack trace.
 
