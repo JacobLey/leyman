@@ -85,4 +85,5 @@ A score could fail a build below some threshold, but equivalent mutants make any
 
 - StrykerJS doesn't mutate code inside strings, such as lease-cache's Lua scripts: those get a few whole-script mutants at most, so a score covers the TypeScript only.
 - Only Mocha suites run. A package tested with Vitest can't opt in yet.
+- A value a module builds on first use and keeps, such as juniper-validator's lazily decoded Unicode tables, is built during the first tests a worker runs and kept for every mutant after: ES modules aren't reloaded between mutants. Mutants of the code that builds it never run, and survive wrongly.
 - A spec that imports the code under test only inside a test (`await import()` in the test body) hides StrykerJS's view of which mutants run as modules load, so mutants of top-level definitions survive wrongly. Import at the top of the spec, as tests here do.
