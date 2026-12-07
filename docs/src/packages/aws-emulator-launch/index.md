@@ -40,7 +40,7 @@ const dynamodb = new DynamoDB({
 
 - Each run gets a free port, so parallel test processes each have an emulator of their own and never see each other's tables or queues.
 - Authentication stays on, as it is on AWS, so a request your code forgot to sign fails in tests too.
-- The emulator gets an idle timeout, so one left behind by a crashed test process exits on its own.
+- The emulator is killed when the process that started it exits without stopping it, and gets an idle timeout, so one left behind by a test process killed outright exits on its own.
 - Only the line the emulator logs once it serves requests is read, and the rest of its output is ignored. When it fails to start, the error says why, with the emulator's output.
 - It is a plain async function with no dependencies, so it works with Mocha, Vitest or any other runner.
 - A [Go module](/packages/aws-emulator-launch/guides/go) starts it the same way for Go tests.

@@ -3,7 +3,7 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- aws-emulator-launch`, never by hand.
 ebc02ee8658bfeaf772cbf6ade3008d9f1a493613b1d45c9b6000264ad37ea7c  tools/aws-emulator-launch/go/README.md
-147b946b92a416ed076904e53c7a265487f7722963110e7d3986474de0385eba  tools/aws-emulator-launch/ts/README.md
-6fd7d56381e74c129bd363e44ad20235488f8b101499f760e29c6f8663c4a22e  tools/aws-emulator-launch/ts/dist/aws-emulator-launch.d.ts
+01a45eea61a946a6da4ad1fb078a7cef8ee65baa5d950449aa2e5a70a22c33b4  tools/aws-emulator-launch/ts/README.md
+9efd6112879e9523a8052d1c68b5f24bd2b7f5f98e9ec9cfbebd999ee87ffd4f  tools/aws-emulator-launch/ts/dist/aws-emulator-launch.d.ts
 a005c2c879ad686d3307ba1ba647db209e8c0f947382e9ade23307f8e6afa731  tools/aws-emulator-launch/ts/dist/lib/client-config.d.ts
 fdc87918798ba3f2e7a501ee4a1a8177fcb4c9e48b5853b17bc3b1f42bbb8e89  tools/aws-emulator-launch/ts/dist/lib/errors.d.ts

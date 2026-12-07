@@ -1,7 +1,10 @@
 import type { AwsEmulator } from 'aws-emulator-launch';
 import type { FakeEmulators } from '#test/helpers/fake-emulator.js';
+import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
+import { promisify } from 'node:util';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import {
@@ -29,6 +32,25 @@ const isRunning = (pid: number): boolean => {
     } catch {
         return false;
     }
+};
+
+/**
+ * Whether a process is alive. Unlike {@link isRunning}, a zombie counts as dead: one whose parent exited is left to an
+ * init process to reap, and a container's may never do so.
+ *
+ * @param pid - Its id
+ * @returns `true` while it runs
+ */
+const isAlive = async (pid: number): Promise<boolean> => {
+    let stat: string;
+    try {
+        stat = await readFile(`/proc/${pid}/stat`, 'utf8');
+    } catch {
+        return false;
+    }
+    // The state follows the command, which is in parentheses: https://man7.org/linux/man-pages/man5/proc_pid_stat.5.html
+    const state = stat.slice(stat.lastIndexOf(')') + 2).charAt(0);
+    return state !== 'Z';
 };
 
 suite('launchAwsEmulator with a fake emulator', () => {
@@ -241,6 +263,32 @@ suite('launchAwsEmulator with a fake emulator', () => {
             process.kill(orphan, 'SIGKILL');
         }
     });
+
+    withFakes.test(
+        'Kills it when the process that started it exits without stopping it',
+        async ({ fakes }) => {
+            const { binary, pidFile } = await serving(fakes, 'abandoned', [
+                await fakes.writeFiles('abandoned'),
+            ]);
+
+            await promisify(execFile)(
+                process.execPath,
+                [
+                    '--input-type=module',
+                    '--eval',
+                    `import { launchAwsEmulator } from 'aws-emulator-launch'; await launchAwsEmulator({ binary: ${JSON.stringify(binary)} }); process.exit(0);`,
+                ],
+                // Where the package's name resolves to itself
+                { cwd: path.join(import.meta.dirname, '..', '..') }
+            );
+            const pid = Number(await readFile(pidFile, 'utf8'));
+
+            // Without the kill, the fake emulator outlives the test's timeout
+            while (await isAlive(pid)) {
+                await setTimeout(10);
+            }
+        }
+    );
 
     withFakes.test('Stops it, and waits until it has exited', async ({ fakes }) => {
         const { binary, pidFile } = await serving(fakes, 'stops', [

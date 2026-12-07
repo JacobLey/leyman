@@ -1,3 +1,4 @@
+import type { ChildProcess } from 'node:child_process';
 import type { StartupLine } from '#internal/lib/startup.js';
 import { execFile, spawn } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -34,8 +35,8 @@ export interface LaunchAwsEmulatorOptions {
     readonly binary?: string;
     /**
      * Milliseconds without an API call after which the emulator exits on its own (`--idle-timeout`), so one whose
-     * process died before calling `stop()` doesn't run forever. The emulator takes whole seconds, so this must be a
-     * positive multiple of 1000.
+     * process was killed by a signal before calling `stop()` doesn't run forever. (One whose process exits otherwise is
+     * killed as it exits.) The emulator takes whole seconds, so this must be a positive multiple of 1000.
      *
      * @default 600000
      */
@@ -114,6 +115,24 @@ const maxTimeoutMs = 2_147_483_647;
  * How long `--version` may take, when a start timed out, before the version counts as unknown.
  */
 const versionTimeoutMs = 2000;
+
+/**
+ * Emulators this process started that haven't exited.
+ */
+const running = new Set<ChildProcess>();
+const exitListener = { isAdded: false };
+
+/**
+ * Kills the emulators still running as this process exits, so one it never stopped (it called `process.exit()`, threw
+ * an uncaught exception, or a test runner skipped the cleanup) doesn't run on until its idle timeout. Only killing
+ * works there, as nothing asynchronous runs on `exit`. Node.js runs no `exit` listener for a process killed by a
+ * signal, such as `SIGKILL`: then only the idle timeout ends the emulator.
+ */
+const killRunning = (): void => {
+    for (const child of running) {
+        child.kill('SIGKILL');
+    }
+};
 
 /**
  * Asks the binary its version (`aws-emulator --version` prints `Version: 1.0.290` first).
@@ -226,6 +245,11 @@ export const launchAwsEmulator = async (
         ],
         { stdio: ['ignore', 'pipe', 'pipe'] }
     );
+    running.add(child);
+    if (!exitListener.isAdded) {
+        process.on('exit', killRunning);
+        exitListener.isAdded = true;
+    }
     child.stdout.setEncoding('utf8');
     child.stderr.setEncoding('utf8');
     // 'close' waits for the pipes too, so they're closed a moment after the exit
@@ -238,6 +262,7 @@ export const launchAwsEmulator = async (
     });
     const closed = new Promise<void>(resolve => {
         child.once('close', () => {
+            running.delete(child);
             clearTimeout(waitDelay);
             resolve();
         });
