@@ -1,4 +1,4 @@
-import type { Attribute, ComplexType, Element, SimpleType } from '#internal/lib/schema/ir.js';
+import type { Attribute, ComplexType, Element, SimpleType, Type } from '#internal/lib/schema/ir.js';
 import { builtins } from '#internal/lib/simple/builtins.js';
 import { xmlNamespace } from '#internal/lib/xml/nodes.js';
 import { xsdNamespace } from './located.js';
@@ -22,16 +22,19 @@ export const xsd11Types: ReadonlySet<string> = new Set([
 /**
  * Builds `xs:anyType`, the type of an element declared without one: any attributes, and mixed content of any
  * elements, kept as nodes and validated laxly, against the global declarations of their names when there are
- * any ([XSD 1.1 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema11-1/#builtin-ctd)). It has its name, which
- * `parse` knows it by: every type derives from it, so an `xsi:type` naming another is unsupported, not invalid.
+ * any, or the named types their `xsi:type` names
+ * ([XSD 1.1 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema11-1/#builtin-ctd)). It has its name, which `parse`
+ * knows it by: every type derives from it, so the type an `xsi:type` names only validates an element of it.
  *
  * @param elements - the global element declarations of the schema set
  * @param attributes - its global attribute declarations
+ * @param namedTypes - its named types that aren't abstract
  * @returns the type, a new object each call, so no two schema sets share one
  */
 export const createAnyType = (
     elements: () => readonly Element[],
-    attributes: () => readonly Attribute[]
+    attributes: () => readonly Attribute[],
+    namedTypes: () => readonly Type[]
 ): ComplexType => ({
     kind: 'complex',
     name: 'anyType',
@@ -45,6 +48,7 @@ export const createAnyType = (
                 kind: 'any',
                 processContents: 'lax',
                 declarations: elements,
+                types: namedTypes,
                 minOccurs: 0,
                 maxOccurs: 'unbounded',
             },

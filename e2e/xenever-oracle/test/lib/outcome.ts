@@ -103,7 +103,7 @@ export const parseOutcome = (
     };
     try {
         // Without a declaration, still parsed, with an element of the root's name and any content, so a document
-        // that is not well-formed is an XML error and one with `xsi:type` on its root is unsupported.
+        // that is not well-formed is an XML error.
         parse(
             text,
             element ??

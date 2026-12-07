@@ -478,28 +478,36 @@ const atomicValue = (type: AtomicType): string => {
 };
 
 /**
- * The options object of a wildcard builder, in the order the IR has them, its `declarations` getter as an arrow
- * function returning them. The loader always writes `processContents`, so there is one.
+ * The options object of a wildcard builder, in the order the IR has them, its `declarations` and `types`
+ * getters as arrow functions returning them. The `types` getter is annotated, as a type listed may hold the
+ * wildcard. The loader always writes `processContents`, so there is one.
  *
  * @param wildcard - an `xs:any` or `xs:anyAttribute` in the IR
  * @param declarations - the getter of the global declarations it validates against, if any
  * @param code - prints one of its declarations, building it or naming its const
+ * @param typeCode - prints one of its `types`, naming its const
  * @returns the object literal, `{ ... }`
  */
 const wildcardOptions = <Declaration>(
     wildcard: Any | AnyAttribute,
     declarations: (() => readonly Declaration[]) | undefined,
-    code: (declaration: Declaration) => string
+    code: (declaration: Declaration) => string,
+    typeCode: (type: Type) => string
 ): string => {
     const fields = Object.entries(wildcard)
         .filter(([key]) => key !== 'kind')
-        .map(([key, value]) =>
-            key === 'declarations'
-                ? `declarations: () => [${declarations!()
-                      .map(declaration => code(declaration))
-                      .join(', ')}]`
-                : `${property(key)}: ${literal(value)}`
-        );
+        .map(([key, value]) => {
+            if (key === 'declarations') {
+                return `declarations: () => [${declarations!()
+                    .map(declaration => code(declaration))
+                    .join(', ')}]`;
+            }
+            if (key === 'types') {
+                const types = (value as () => readonly Type[])();
+                return `types: (): x.Type[] => [${types.map(type => typeCode(type)).join(', ')}]`;
+            }
+            return `${property(key)}: ${literal(value)}`;
+        });
     return `{ ${fields.join(', ')} }`;
 };
 
@@ -732,8 +740,11 @@ class Printer {
     #attributeCode(attribute: AnyAttribute | Attribute): string {
         if (attribute.kind === 'anyAttribute') {
             return call('anyAttribute', [
-                wildcardOptions(attribute, attribute.declarations, declaration =>
-                    this.#attributeCode(declaration)
+                wildcardOptions(
+                    attribute,
+                    attribute.declarations,
+                    declaration => this.#attributeCode(declaration),
+                    type => this.#typeCode(type, true)
                 ),
             ]);
         }
@@ -767,7 +778,8 @@ class Printer {
                     particle,
                     particle.declarations,
                     // The loader's wildcards validate against global elements, each a const.
-                    declaration => this.#elementNames.get(declaration)!.value
+                    declaration => this.#elementNames.get(declaration)!.value,
+                    type => this.#typeCode(type, true)
                 ),
             ]);
         }

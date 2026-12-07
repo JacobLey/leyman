@@ -119,6 +119,8 @@ const extensible = x.element(
 
 `declarations` is a function, so it can name elements declared further down.
 
+An element a lax or strict wildcard matches that no declaration declares may still have an `xsi:type`, as in XSD, and is then validated as the type it names: one of the wildcard's `types`, or a built-in type. That satisfies even a strict wildcard, and the element is kept as an `XmlNode` all the same.
+
 ### Types the document chooses
 
 In XSD, a document may give an element a type derived from its own, with an `xsi:type` attribute. An element's `types` lists the named types it may be given, besides its own. On an element of a complex type, they are complex types, and its value then has a `type`, the name of the type it was read as, and is typed as a union to narrow on:
@@ -220,7 +222,7 @@ Every error extends `XeneverError`:
 - `XeneverXmlError`: the document isn't well-formed XML, has a DTD, or uses an undeclared prefix.
 - `XeneverValidationError`: the document doesn't match the schema.
 - `XeneverInvalidSchemaError`: the schema value or XSD breaks the XML Schema rules.
-- `XeneverUnsupportedError`: the XSD uses a construct xenever doesn't support, or the document an `xsi:type` where it doesn't (see [Limits](#limits)).
+- `XeneverUnsupportedError`: the XSD or schema value uses a construct xenever doesn't support (see [Limits](#limits)).
 - `XeneverLoadError`: an XSD file couldn't be read.
 - `XeneverOptionError`: an option names something the schema doesn't have, such as an `ordered` name that is no complex type.
 
@@ -260,7 +262,7 @@ The options:
 - `ordered`: lists the complex types, or elements with an anonymous type, whose children keep their order. Names use Clark notation, `{namespace}local`. A name that matches no such type throws `XeneverOptionError`.
 - `unsafeIgnoreDerivedTypes`: gives no element of a complex type other than `xs:anyType` `types`, so values keep the shape they had in xenever 0.2.0, with no `type`, and an `xsi:type` on such an element may name only its own type. Named types keep their names, elements of simple types and of `xs:anyType` (whose values never change shape) keep their `types`, and substitution groups and abstract declarations load as without it.
 
-The loader is strict. A construct outside the supported subset throws `XeneverUnsupportedError`. Unsupported constructs include `xs:redefine`, notations, chameleon includes and XSD 1.1. A schema that breaks the XML Schema rules throws `XeneverInvalidSchemaError`. Both errors carry the `filePath`, `line`, `column` and `path` of the construct. Each wildcard keeps its `processContents`, with the schema set's global declarations as its `declarations`, so a lax or strict wildcard validates what it matches. An element declared without a type is `xs:anyType`, whose content is lax. Identity constraints keep the prefixes their paths use, from where they are written, in `namespaces`.
+The loader is strict. A construct outside the supported subset throws `XeneverUnsupportedError`. Unsupported constructs include `xs:redefine`, notations, chameleon includes and XSD 1.1. A schema that breaks the XML Schema rules throws `XeneverInvalidSchemaError`. Both errors carry the `filePath`, `line`, `column` and `path` of the construct. Each wildcard keeps its `processContents`, with the schema set's global declarations as its `declarations` and its named types as its `types`, so a lax or strict wildcard validates what it matches. An element declared without a type is `xs:anyType`, whose content is lax. Identity constraints keep the prefixes their paths use, from where they are written, in `namespaces`.
 
 ## Generating TypeScript
 
@@ -329,10 +331,6 @@ Each of these fails with `XeneverUnsupportedError` when the XSD is loaded, at th
 - Enumerations of binary values, QNames and unions, and of lists of them, whose values xenever has no equality for; length facets on QNames.
 - Unicode block escapes in patterns, such as `\p{IsBasicLatin}`, as JavaScript regular expressions have no Unicode blocks.
 - `minOccurs` or `maxOccurs` past `Number.MAX_SAFE_INTEGER`, which a number can't count exactly.
-
-And these fail with `XeneverUnsupportedError` when a document is parsed, at the `xsi:type` attribute:
-
-- `xsi:type` on an element that a lax or strict wildcard matched and no declaration declares.
 
 And this fails with `XeneverUnsupportedError` when generating TypeScript:
 

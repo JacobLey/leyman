@@ -445,6 +445,14 @@ export interface Any extends NamespaceConstraint, Occurs {
      * name declarations defined later.
      */
     readonly declarations?: () => readonly Element[];
+    /**
+     * The named types an `xsi:type` may select for an element it allows that none of `declarations` declares,
+     * unless `processContents` is `skip`. Such an element is validated as the type selected, which may also be
+     * any built-in type, and kept as an {@link XmlNode} all the same
+     * ([XSD 1.0 Part 1 §3.10.1](https://www.w3.org/TR/xmlschema-1/#Wildcard_details)): even a `strict`
+     * wildcard needs no declaration for it. A getter, read when the schema is first used.
+     */
+    readonly types?: () => readonly Type[];
 }
 
 /**

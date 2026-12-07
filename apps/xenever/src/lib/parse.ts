@@ -1,8 +1,14 @@
-import type { XeneverInvalidSchemaError, XeneverXmlError, XmlErrorLocation } from './errors.js';
+import type {
+    XeneverInvalidSchemaError,
+    XeneverUnsupportedError,
+    XeneverXmlError,
+    XmlErrorLocation,
+} from './errors.js';
 import type {
     CompiledAttribute,
     CompiledComplex,
     CompiledElement,
+    CompiledElementWildcard,
     CompiledType,
     CompiledWildcard,
     FixedValue,
@@ -12,10 +18,10 @@ import type { Element, ProcessContents } from './schema/ir.js';
 import type { CompiledSimple } from './simple/compile-simple.js';
 import type { StandardSchemaV1 } from './standard-schema.js';
 import type { XmlAttributeNode, XmlElementNode } from './xml/nodes.js';
-import { XeneverDocumentError, XeneverUnsupportedError, XeneverValidationError } from './errors.js';
+import { XeneverDocumentError, XeneverValidationError } from './errors.js';
 import { IdentityScope } from './identity.js';
-import { builtinType, xsdNamespace } from './schema/builtin-types.js';
-import { anyKey, compileRoot, describeName, expandedName } from './schema/compile.js';
+import { builtinNames, builtinType, xsdNamespace } from './schema/builtin-types.js';
+import { anyKey, anyTypeName, compileRoot, describeName, expandedName } from './schema/compile.js';
 import { expectedLabels, matchingWildcards } from './schema/content.js';
 import { InvalidValueError } from './simple/builtins.js';
 import { compileSimple } from './simple/compile-simple.js';
@@ -395,20 +401,6 @@ const xsiTypeOf = (node: XmlElementNode): XmlAttributeNode | undefined =>
     );
 
 /**
- * Throws that an `xsi:type` is one xenever doesn't support.
- *
- * @param xsiType - the attribute
- * @param where - which elements it isn't supported on
- * @throws {XeneverUnsupportedError} always
- */
-const unsupportedXsiType = (xsiType: XmlAttributeNode, where: string): never => {
-    throw new XeneverUnsupportedError(
-        `\`xsi:type\` on ${where} is not supported (line ${xsiType.location.line}, column ${xsiType.location.column})`,
-        { path: xsiType.path }
-    );
-};
-
-/**
  * The type an element's `xsi:type` selects, before anything else about the element is read: it decides what is
  * valid ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 4). It may name the
  * declared type, one of the declaration's `types`, or a built-in type derived from its type.
@@ -456,6 +448,79 @@ const selectType = (
 const processStrength: Readonly<Record<ProcessContents, number>> = { skip: 0, lax: 1, strict: 2 };
 
 /**
+ * Declarations of elements no declaration declares, by the type their `xsi:type` selects.
+ */
+const undeclaredElements = new WeakMap<CompiledType, CompiledElement>();
+
+/**
+ * What declares an element a wildcard matched that none of its declarations declares, but whose `xsi:type`
+ * names a type: the element is validated as that type
+ * ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), clause 1.2), which may be one of
+ * the wildcards' `types`, or a built-in type. `xs:anyType` validates nothing, as for an element with no
+ * declaration and no `xsi:type`. The declaration has no value constraint and isn't nillable, and the type is
+ * its own, so reading the element validates it as that type.
+ *
+ * @param child - node of the XML tree
+ * @param xsiType - its `xsi:type` attribute
+ * @param wildcards - the wildcards that may have matched it, in model order
+ * @returns the declaration, `null` for `xs:anyType`
+ * @throws {XeneverValidationError} when it isn't a QName, or names a type the wildcards don't allow
+ */
+const undeclared = (
+    child: XmlElementNode,
+    xsiType: XmlAttributeNode,
+    wildcards: readonly CompiledElementWildcard[]
+): CompiledElement | null => {
+    const { namespace, localName } = readValue(
+        typeNameType,
+        xsiType.value,
+        child,
+        at(xsiType),
+        null
+    ) as QNameValue;
+    const name = expandedName(namespace, localName);
+    if (name === anyTypeName) {
+        return null;
+    }
+    const type =
+        wildcards
+            .values()
+            .map(wildcard => wildcard.types.get(name))
+            .find(found => found !== undefined) ??
+        (namespace === xsdNamespace && builtinNames.has(localName)
+            ? builtinType(localName)
+            : undefined);
+    if (!type) {
+        throw new XeneverValidationError(
+            `\`xsi:type\` names ${describeName(namespace, localName)}, which is not a type ${written(child)} may have`,
+            at(xsiType)
+        );
+    }
+    let declaration = undeclaredElements.get(type);
+    if (!declaration) {
+        declaration = {
+            type,
+            name: localName,
+            namespace: null,
+            key: localName,
+            nillable: false,
+            empty: null,
+            emptyNamespaces: new Map(),
+            fixed: null,
+            identity: null,
+            abstract: false,
+            typeName: name,
+            types: null,
+            typesFixed: null,
+            validatesOnly: false,
+            builtins: null,
+        };
+        undeclaredElements.set(type, declaration);
+    }
+    return declaration;
+};
+
+/**
  * Validates an element a wildcard matched, as its `processContents` says
  * ([XSD 1.0 Part 1 §3.10.4](https://www.w3.org/TR/xmlschema-1/#cvc-wildcard)). When several wildcards may have
  * matched it (a model breaking Unique Particle Attribution), the strongest `processContents` applies, and the
@@ -464,12 +529,12 @@ const processStrength: Readonly<Record<ProcessContents, number>> = { skip: 0, la
  * @param child - node of the XML tree
  * @param wildcards - the wildcards that may have matched it, in model order
  * @param state - what reading the document keeps track of
- * @throws {XeneverValidationError} when it isn't valid for its declaration, or a strict wildcard has none
- * @throws {XeneverUnsupportedError} on `xsi:type` where the element has no declaration and isn't skipped
+ * @throws {XeneverValidationError} when it isn't valid for its declaration or the type its `xsi:type` names,
+ * or a strict wildcard has neither
  */
 const checkWildcardElement = (
     child: XmlElementNode,
-    wildcards: readonly CompiledWildcard<CompiledElement>[],
+    wildcards: readonly CompiledElementWildcard[],
     state: DocumentState
 ): void => {
     if (state.skipsWildcards) {
@@ -494,10 +559,16 @@ const checkWildcardElement = (
         readElement(child, declaration, state);
         return;
     }
-    // Without a declaration, `xsi:type` would give the type to validate against.
     const xsiType = xsiTypeOf(child);
     if (xsiType) {
-        unsupportedXsiType(xsiType, 'an element a wildcard matched that has no declaration');
+        // Validated as the type it names instead, which even a strict wildcard accepts for a declaration
+        // ([XSD 1.0 Part 1 §3.10.1](https://www.w3.org/TR/xmlschema-1/#Wildcard_details)).
+        const typed = undeclared(child, xsiType, wildcards);
+        if (typed) {
+            // eslint-disable-next-line @typescript-eslint/no-use-before-define -- `readElement` and this function call each other
+            readElement(child, typed, state);
+        }
+        return;
     }
     if (processContents === 'strict') {
         throw new XeneverValidationError(
@@ -888,7 +959,6 @@ const readUntyped = (
  * @param state - what reading the document keeps track of
  * @returns its value
  * @throws {XeneverValidationError} when it doesn't match the declaration
- * @throws {XeneverUnsupportedError} on an `xsi:type` xenever doesn't support
  */
 const readDeclared = (
     node: XmlElementNode,
@@ -934,7 +1004,6 @@ const readDeclared = (
  * @param state - what reading the document keeps track of
  * @returns its value
  * @throws {XeneverValidationError} when it doesn't match the declaration, or breaks an identity constraint
- * @throws {XeneverUnsupportedError} on an `xsi:type` xenever doesn't support
  */
 const readElement = (
     node: XmlElementNode,
@@ -982,7 +1051,7 @@ const readDocument = (xml: string, root: CompiledElement): unknown => {
 /**
  * Parses an XML document, validated against an element declaration as its root. The first problem found
  * throws: a {@link XeneverXmlError} or {@link XeneverValidationError} with its location in the document, or a
- * {@link XeneverInvalidSchemaError} with its path in the declaration.
+ * {@link XeneverInvalidSchemaError} or {@link XeneverUnsupportedError} with its path in the declaration.
  *
  * @param xml - XML text
  * @param element - declaration of its root element (its `minOccurs` and `maxOccurs` are ignored)
@@ -990,8 +1059,8 @@ const readDocument = (xml: string, root: CompiledElement): unknown => {
  * @throws {XeneverXmlError} when the document is not namespace-well-formed XML, or has a DOCTYPE
  * @throws {XeneverValidationError} when the document doesn't match the declaration
  * @throws {XeneverInvalidSchemaError} when the declaration is not a valid schema value
- * @throws {XeneverUnsupportedError} when the declaration or the document uses something xenever doesn't
- * support, such as `xsi:type` on an element of a simple type
+ * @throws {XeneverUnsupportedError} when the declaration uses something xenever doesn't support, such as a
+ * facet it has no value comparison for
  */
 export const parse = <const E extends Element>(xml: string, element: E): Infer<E> =>
     readDocument(xml, compileRoot(element)) as Infer<E>;
@@ -1026,11 +1095,9 @@ export const standardProps = <E extends Element>(
         try {
             return { value: readDocument(value, root) as Infer<E> };
         } catch (error) {
-            const isIssue =
-                error instanceof XeneverDocumentError || error instanceof XeneverUnsupportedError;
             // Unreachable: anything else is a bug, not an issue with the document.
             /* c8 ignore next 3 */
-            if (!isIssue) {
+            if (!(error instanceof XeneverDocumentError)) {
                 throw error;
             }
             return { issues: [{ message: error.message, path: issuePath(error.path) }] };

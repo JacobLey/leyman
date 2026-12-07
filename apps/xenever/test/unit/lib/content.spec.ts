@@ -1,6 +1,6 @@
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import { parse, x, XeneverUnsupportedError, XeneverValidationError } from 'xenever';
+import { parse, x, XeneverValidationError } from 'xenever';
 
 /**
  * Asserts parsing throws a validation error for the reason matched, at the location given.
@@ -506,15 +506,44 @@ suite('Content', () => {
             expect(parse('<r><note>x</note></r>', skip).children['#any']).to.have.length(1);
         });
 
-        test('Rejects xsi:type on an element validated without a declaration', () => {
+        test('Validates an element without a declaration as the type its xsi:type names', () => {
+            const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
+            const small = x.named('Small', x.int({ maxInclusive: 5 }));
+            const shape = x.complex({ name: 'Shape', attributes: [x.attribute('id', x.int())] });
             for (const processContents of ['lax', 'strict'] as const) {
-                expect(() =>
-                    parse(`<r ${xsi}><other xsi:type="t"/></r>`, wrap(x.any({ processContents })))
-                ).to.throw(
-                    XeneverUnsupportedError,
-                    /^`xsi:type` on an element a wildcard matched that has no declaration is not supported/v
+                const open = wrap(
+                    x.any({ processContents, types: () => [small, shape], maxOccurs: 'unbounded' })
                 );
+                const document = (body: string): string => `<r ${xsi} ${xs}>${body}</r>`;
+                expect(
+                    parse(
+                        document(
+                            '<a xsi:type="Small">5</a><b xsi:type="Shape" id="1"/><c xsi:type="xs:date">2026-12-07</c><d xsi:type="xs:anyType"><e/></d>'
+                        ),
+                        open
+                    ).children['#any']
+                ).to.have.length(4);
+                for (const [body, reason] of [
+                    ['<a xsi:type="Small">6</a>', /maxInclusive/v],
+                    ['<b xsi:type="Shape" id="x"/>', /not a valid int/v],
+                    ['<c xsi:type="xs:date">7</c>', /not a valid date/v],
+                    ['<d xsi:type="Other"/>', /which is not a type `d` may have/v],
+                ] as const) {
+                    expect(() => parse(document(body), open)).to.throw(
+                        XeneverValidationError,
+                        reason
+                    );
+                }
             }
+        });
+
+        test('Leaves xsi:type unread where a wildcard skips what it matches', () => {
+            expect(
+                parse(
+                    `<r ${xsi}><other xsi:type="t"/></r>`,
+                    wrap(x.any({ processContents: 'skip', types: () => [] }))
+                ).children['#any']
+            ).to.have.length(1);
         });
 
         test('Takes the strongest of the wildcards that may match, and any of their declarations', () => {

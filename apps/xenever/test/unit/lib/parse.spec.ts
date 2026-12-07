@@ -1,12 +1,6 @@
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import {
-    parse,
-    x,
-    XeneverUnsupportedError,
-    XeneverValidationError,
-    XeneverXmlError,
-} from 'xenever';
+import { parse, x, XeneverValidationError, XeneverXmlError } from 'xenever';
 
 /**
  * Asserts parsing throws a validation error for the reason matched, at the location given.
@@ -1427,7 +1421,7 @@ suite('parse', () => {
             });
         });
 
-        test('Selects the type of an element a wildcard validates, and rejects one it has no declaration for as unsupported', () => {
+        test('Selects the type of an element a wildcard validates, and of one it has no declaration for', () => {
             const open = x.element(
                 'open',
                 x.complex({
@@ -1455,12 +1449,38 @@ suite('parse', () => {
                 /./v,
                 { path: '/open/any/@radius' }
             );
-            expect(() => parse(`<open ${xsi}><other xsi:type="Shape"/></open>`, open))
-                .to.throw(
-                    XeneverUnsupportedError,
-                    /^`xsi:type` on an element a wildcard matched that has no declaration is not supported/v
+            expectInvalid(
+                () => parse(`<open ${xsi}><other xsi:type="Shape"/></open>`, open),
+                /^`xsi:type` names `Shape`, which is not a type `other` may have/v,
+                { path: '/open/other/@xsi:type' }
+            );
+            const typed = x.element(
+                'open',
+                x.complex({
+                    content: x.sequence([
+                        x.any({
+                            processContents: 'lax',
+                            types: () => [circle],
+                            maxOccurs: 'unbounded',
+                        }),
+                    ]),
+                })
+            );
+            expect(
+                parse(
+                    `<open ${xsi} xmlns:s="urn:shapes"><other xsi:type="s:Circle" radius="1"/></open>`,
+                    typed
                 )
-                .that.includes({ path: '/open/other/@xsi:type' });
+            ).to.have.nested.property('children.#any[0].localName', 'other');
+            expectInvalid(
+                () =>
+                    parse(
+                        `<open ${xsi} xmlns:s="urn:shapes"><other xsi:type="s:Circle" radius="big"/></open>`,
+                        typed
+                    ),
+                /./v,
+                { path: '/open/other/@radius' }
+            );
         });
     });
 
@@ -1691,24 +1711,6 @@ suite('parse', () => {
                     '<n xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="x"/>'
                 )
             ).to.have.nested.property('issues[0].path[1]', '@xsi:type');
-        });
-
-        test('Returns an unsupported xsi:type as an issue', () => {
-            const open = x.element(
-                'n',
-                x.complex({
-                    content: x.sequence([
-                        x.any({ processContents: 'lax', maxOccurs: 'unbounded' }),
-                    ]),
-                })
-            );
-            expect(
-                open['~standard'].validate(
-                    '<n xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><m xsi:type="x"/></n>'
-                )
-            )
-                .to.have.nested.property('issues[0].message')
-                .that.matches(/is not supported/v);
         });
 
         test('Returns an issue for a value that is not a string', () => {

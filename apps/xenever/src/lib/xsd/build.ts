@@ -746,6 +746,15 @@ export class SchemaBuilder {
      * Global attribute declarations, in document order, once every component is built.
      */
     #attributes: readonly Attribute[] | null = null;
+    /**
+     * Named types that aren't abstract, in document order, once every type is filled in.
+     */
+    #concreteTypes: readonly Type[] = [];
+    /**
+     * The `types` of a lax or strict wildcard: every named type that isn't abstract, which an `xsi:type` may
+     * name for an element it matches without a declaration, read once building is done.
+     */
+    readonly #namedTypes: () => readonly Type[];
     #docs: readonly SchemaDocument[] = [];
     readonly #simpleTypes = new Map<XmlElementNode, SimpleType>();
     readonly #complexTypes = new Map<XmlElementNode, Mutable<ComplexType>>();
@@ -787,6 +796,7 @@ export class SchemaBuilder {
     public constructor(tables: SymbolTables, options: BuildOptions) {
         this.#tables = tables;
         this.#options = options;
+        this.#namedTypes = () => this.#concreteTypes;
         this.#simple = new SimpleTypeBuilder({
             simpleByQName: (at, attribute, derivation, text) =>
                 this.#simpleByQName(at, attribute, text, derivation),
@@ -1036,7 +1046,11 @@ export class SchemaBuilder {
         const item = listKinds.get(localName);
         if (localName === 'anyType') {
             const any: Wildcard = { mode: 'any' };
-            type = createAnyType(this.#elementDeclarations(any), this.#attributeDeclarations(any));
+            type = createAnyType(
+                this.#elementDeclarations(any),
+                this.#attributeDeclarations(any),
+                this.#namedTypes
+            );
         } else if (localName === 'anySimpleType') {
             // Any text, as written; only attributes and elements may use it, not restrictions.
             type = { kind: 'string', name: localName, namespace: xsdNamespace };
@@ -1267,6 +1281,7 @@ export class SchemaBuilder {
         const candidates = named
             .map(({ type }) => type)
             .filter(type => type.kind !== 'complex' || type.abstract !== true);
+        this.#concreteTypes = candidates;
         for (const [declaration, at] of this.#declarations) {
             const { type } = declaration;
             if (type.kind === 'complex') {
@@ -2207,6 +2222,7 @@ export class SchemaBuilder {
                       processContents,
                       ...(processContents !== 'skip' && {
                           declarations: this.#elementDeclarations(wildcard.constraint),
+                          types: this.#namedTypes,
                       }),
                       ...occurs,
                   },

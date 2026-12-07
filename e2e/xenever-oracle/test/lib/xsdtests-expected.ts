@@ -201,6 +201,13 @@ export const expectedDisagreements: readonly ExpectedDisagreement[] = [
         ids: ['ElemDecl/typedef00601m/typeDef00601m1_p', 'MS-Additional2006-07-15/addB106'],
     },
     {
+        name: 'libxml2-strict-xsi-type',
+        kind: 'libxml2',
+        reason: 'libxml2 demands a global declaration for an element a strict wildcard matches even when its `xsi:type` names a type to validate it as',
+        spec: 'https://www.w3.org/TR/xmlschema-1/#Wildcard_details',
+        ids: ['MS-Additional2006-07-15/addB116/addB116.v'],
+    },
+    {
         name: 'libxml2-wildcards',
         kind: 'libxml2',
         reason: "libxml2 computes a wildcard's namespaces wrongly for `##other`, unions and intersections",
@@ -750,11 +757,6 @@ export const limits: readonly Limit[] = [
         pattern:
             /^A reference in `xs:all` to an element with a substitution group is not supported/v,
         reason: 'A substitution group head in an `xs:all`, which holds elements only, not the choice of members the reference becomes',
-    },
-    {
-        pattern:
-            /^`xsi:type` on an element a wildcard matched that has no declaration is not supported/v,
-        reason: 'An `xsi:type` on an element a lax or strict wildcard matched without a declaration, where the type named would be all there is to validate against',
     },
     {
         pattern: /^`minOccurs` past \d+ is not supported/v,

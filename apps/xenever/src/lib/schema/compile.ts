@@ -100,6 +100,17 @@ export interface CompiledWildcard<Declaration> {
 }
 
 /**
+ * An element wildcard, ready to match names.
+ */
+export interface CompiledElementWildcard extends CompiledWildcard<CompiledElement> {
+    /**
+     * The types an `xsi:type` may select for an element it matches that none of its declarations declares, by
+     * expanded name.
+     */
+    readonly types: ReadonlyMap<string, CompiledType>;
+}
+
+/**
  * A complex type's child elements: the model they must match, the declaration of each element by expanded
  * name, and each key of `children` in declaration order with whether its value is an array.
  */
@@ -109,7 +120,7 @@ export interface CompiledContent {
     /**
      * Each wildcard of the model, by the id of its symbol.
      */
-    readonly wildcards: ReadonlyMap<string, CompiledWildcard<CompiledElement>>;
+    readonly wildcards: ReadonlyMap<string, CompiledElementWildcard>;
     readonly keys: readonly { readonly key: string; readonly array: boolean }[];
 }
 
@@ -211,7 +222,7 @@ export interface CompiledElement {
 /**
  * Expanded name of `xs:anyType`, which every type derives from.
  */
-const anyTypeName = expandedName(xsdNamespace, 'anyType');
+export const anyTypeName = expandedName(xsdNamespace, 'anyType');
 
 /**
  * Element properties a declaration may have.
@@ -512,13 +523,24 @@ export const compileElement = (declaration: unknown, path: string): CompiledElem
         const isAnyType = compiled.typeName === anyTypeName;
         compiled.validatesOnly = type.kind === 'simple' || isAnyType;
         if (record.types !== undefined) {
+            if (type.kind === 'complex' && compiled.typeName === null) {
+                invalidSchema(
+                    '`types` needs the element to have a simple type, or a complex type with a `name`',
+                    childPath(path, 'types')
+                );
+            }
+            let accepts: TypesKind = { kind: 'simple' };
+            if (isAnyType) {
+                accepts = { kind: 'any' };
+            } else if (type.kind === 'complex') {
+                accepts = { kind: 'complex', key: type.key };
+            }
             // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
             const types = compileTypes(
                 record,
-                type,
+                accepts,
                 compiled.typeName,
-                isAnyType,
-                namespaces,
+                record.fixed === undefined ? null : { lexical: record.fixed as string, namespaces },
                 path
             );
             compiled.types = types.types;
@@ -535,7 +557,7 @@ export const compileElement = (declaration: unknown, path: string): CompiledElem
         if (!isBlocked) {
             let builtins: ReadonlySet<string> | null = null;
             if (isAnyType) {
-                builtins = new Set(builtinNames);
+                builtins = builtinNames;
             } else if (type.kind === 'simple') {
                 builtins = builtinsDerivedFrom(record.type as SimpleType);
             }
@@ -617,24 +639,29 @@ const listNamespaces = (namespaces: readonly (string | null)[]): string =>
         .join(' or ');
 
 /**
- * What the getter of each lazy reference or wildcard returned.
+ * What each getter of each lazy reference, wildcard or element returned.
  */
-const getterResults = new WeakMap<object, unknown>();
+const getterResults = new WeakMap<object, Map<() => unknown, unknown>>();
 
 /**
- * What the getter of a lazy reference or wildcard returns, called once: a cycle ends when compiling reaches a
- * declaration it is already compiling, so a getter that builds a new declaration on each call
+ * What a getter of a lazy reference, wildcard or element returns, called once: a cycle ends when compiling
+ * reaches a declaration it is already compiling, so a getter that builds a new declaration on each call
  * (`() => x.element(...)`) must still give the same one each time.
  *
- * @param owner - the reference or wildcard
- * @param get - its getter
+ * @param owner - the reference, wildcard or element
+ * @param get - one of its getters
  * @returns what the getter returned the first time
  */
 const getterResult = (owner: object, get: () => unknown): unknown => {
-    if (!getterResults.has(owner)) {
-        getterResults.set(owner, get());
+    let results = getterResults.get(owner);
+    if (!results) {
+        results = new Map();
+        getterResults.set(owner, results);
     }
-    return getterResults.get(owner);
+    if (!results.has(get)) {
+        results.set(get, get());
+    }
+    return results.get(get);
 };
 
 /**
@@ -741,8 +768,9 @@ const compileWildcard = <
  * @param type - schema value of the type
  * @param path - path to it
  * @returns its compiled form
+ * @throws {XeneverInvalidSchemaError} when the type, or anything in it, is invalid
  */
-const compileComplex = (type: object, path: string): CompiledComplex => {
+const compileComplexOnce = (type: object, path: string): CompiledComplex => {
     const cached = compiledComplexTypes.get(type);
     if (cached) {
         return cached;
@@ -858,6 +886,38 @@ const compileComplex = (type: object, path: string): CompiledComplex => {
 };
 
 /**
+ * Complex types being compiled, each with what waits for it: a `types` getter of a declaration or wildcard
+ * inside it that lists it, which can't compile it again before it is done.
+ */
+const compilingComplexTypes = new Map<object, ((compiled: CompiledComplex) => void)[]>();
+
+/**
+ * Checks and compiles a complex type, as {@link compileComplexOnce} does, then gives it to what waited for it.
+ * A type reached again through an element inside it (its own, or a recursive one) is compiled again there,
+ * which ends as the element is cached by then; what waits for it gets the outermost one, which is cached last.
+ *
+ * @param type - schema value of the type
+ * @param path - path to it
+ * @returns its compiled form
+ * @throws {XeneverInvalidSchemaError} when the type, or anything in it, is invalid
+ */
+const compileComplex = (type: object, path: string): CompiledComplex => {
+    if (compilingComplexTypes.has(type)) {
+        return compileComplexOnce(type, path);
+    }
+    compilingComplexTypes.set(type, []);
+    try {
+        const compiled = compileComplexOnce(type, path);
+        for (const resume of compilingComplexTypes.get(type)!) {
+            resume(compiled);
+        }
+        return compiled;
+    } finally {
+        compilingComplexTypes.delete(type);
+    }
+};
+
+/**
  * Reads a declaration's `fixed` value as a type `xsi:type` may select reads it. A type without `text` compares
  * no value: mixed content compares `fixed` as written, and element-only or empty content holds no text but
  * whitespace ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 5.2.2.2). An empty
@@ -867,21 +927,20 @@ const compileComplex = (type: object, path: string): CompiledComplex => {
  * @param lexical - the `fixed` value as written
  * @param namespaces - the namespaces it is read with
  * @param type - a type the declaration lists
- * @param fixed - the `fixed` value as each type before it reads it, `null` for none yet
- * @returns `fixed`, with this type's value added when the type has `text` the value is valid for
+ * @param values - the `fixed` value as each type before it reads it, which this type's value is added to when
+ * it has `text` the value is valid for
  * @throws {Error} unreachable: what reading a value throws besides an invalid value
  */
 const readFixedAs = (
     lexical: string,
     namespaces: Namespaces,
     type: CompiledComplex,
-    fixed: Map<CompiledComplex, FixedValue> | null
-): Map<CompiledComplex, FixedValue> | null => {
+    values: Map<CompiledComplex, FixedValue>
+): void => {
     const { text } = type;
     if (text === null) {
-        return fixed;
+        return;
     }
-    const values = fixed ?? new Map<CompiledComplex, FixedValue>();
     try {
         values.set(type, { lexical, value: text.parse(lexical, namespaces) });
     } catch (error) {
@@ -892,32 +951,36 @@ const readFixedAs = (
         }
         // Not valid for this type, so no value of it matches: the document decides whether one occurs.
     }
-    return values;
 };
 
 /**
- * Checks and compiles the `types` of an element declaration, each named, and named as no other type of the
- * element is: for an element of `xs:anyType`, any types; for one of another complex type, which must have a
- * name, complex types, each with a key of its own among them and the declared type; for one of a simple type,
- * simple types and complex types with text. Complex types are never abstract.
+ * Which types a `types` getter may list: any, complex types only (each with a key of its own among them and
+ * `key`, the declared type's), or simple types and complex types with text.
+ */
+type TypesKind =
+    | { readonly kind: 'any' }
+    | { readonly kind: 'complex'; readonly key: string | null }
+    | { readonly kind: 'simple' };
+
+/**
+ * Checks and compiles a `types` getter, of an element declaration or a wildcard: named types, each named as no
+ * other is, and no complex type abstract.
  *
- * @param record - the declaration, which has `types`
- * @param declared - its compiled type
- * @param typeName - expanded name of its type, `null` for a type without one
- * @param isAnyType - whether its type is `xs:anyType`
- * @param namespaces - the namespaces its `default` or `fixed` is read with
- * @param path - path to the declaration
- * @returns the types by expanded name, and the declaration's `fixed` value as each complex type reads it (see
- * `typesFixed`), `null` without one
- * @throws {XeneverInvalidSchemaError} when the declared type is an unnamed complex type, or a listed type is
- * of a kind the element may not have, unnamed, abstract or named as another is
+ * @param record - the declaration or wildcard, which has `types`
+ * @param accepts - which types it may list
+ * @param typeName - expanded name of the element's type, which none may have, `null` for none
+ * @param fixed - the element's `fixed` value and the namespaces it is read with, `null` for none
+ * @param path - path to the declaration or wildcard
+ * @returns the types by expanded name, and the `fixed` value as each complex type reads it (see `typesFixed`),
+ * `null` without one
+ * @throws {XeneverInvalidSchemaError} when a listed type is of a kind it may not list, unnamed, abstract or
+ * named as another is
  */
 const compileTypes = (
     record: Readonly<Record<string, unknown>>,
-    declared: CompiledType,
+    accepts: TypesKind,
     typeName: string | null,
-    isAnyType: boolean,
-    namespaces: Namespaces,
+    fixed: { readonly lexical: string; readonly namespaces: Namespaces } | null,
     path: string
 ): {
     readonly types: ReadonlyMap<string, CompiledType>;
@@ -927,61 +990,46 @@ const compileTypes = (
     if (typeof record.types !== 'function') {
         invalidSchema('Expected `types` to be a function', getterPath);
     }
-    if (typeName === null && declared.kind === 'complex') {
-        return invalidSchema(
-            '`types` needs the element to have a simple type, or a complex type with a `name`',
-            getterPath
-        );
-    }
     const listPath = `${getterPath}()`;
     const list = checkArray(getterResult(record, record.types as () => unknown), listPath);
-    let fixed: Map<CompiledComplex, FixedValue> | null = null;
+    const fixedValues = fixed === null ? null : new Map<CompiledComplex, FixedValue>();
     const names = new Set(typeName === null ? [] : [typeName]);
-    const keys = new Set([declared.kind === 'complex' ? declared.key : null]);
+    const keys = new Set(accepts.kind === 'complex' ? [accepts.key] : []);
     const types = new Map<string, CompiledType>();
-    for (const [index, type] of list.entries()) {
-        const typePath = childPath(listPath, index);
-        const isComplex = (type as { readonly kind?: unknown } | null)?.kind === 'complex';
-        if (!isComplex && !isAnyType && declared.kind === 'complex') {
-            invalidSchema('Expected a complex type', typePath);
-        }
-        let compiled: CompiledType;
+    const add = (compiled: CompiledType, type: unknown, typePath: string): void => {
         let name: { readonly namespace: string | null; readonly localName: string } | null;
-        if (isComplex) {
-            const complex = compileComplex(type as object, typePath);
-            if (declared.kind === 'simple' && complex.text === null) {
+        if (compiled.kind === 'complex') {
+            if (accepts.kind === 'simple' && compiled.text === null) {
                 invalidSchema('Expected a simple type, or a complex type with `text`', typePath);
             }
-            compiled = complex;
             name =
-                complex.name === null
+                compiled.name === null
                     ? null
-                    : { namespace: complex.namespace, localName: complex.name };
-            if (complex.abstract) {
+                    : { namespace: compiled.namespace, localName: compiled.name };
+            if (compiled.abstract) {
                 invalidSchema(
                     'An abstract type can not be selected by `xsi:type`, so can not be listed',
                     typePath
                 );
             }
-            if (record.fixed !== undefined) {
-                fixed = readFixedAs(record.fixed as string, namespaces, complex, fixed);
+            if (fixedValues !== null) {
+                readFixedAs(fixed!.lexical, fixed!.namespaces, compiled, fixedValues);
             }
         } else {
-            compiled = { kind: 'simple', simple: compileSimple(type, typePath) };
             name = simpleTypeName(type as SimpleType);
         }
         if (name === null) {
-            return invalidSchema('A type `xsi:type` may select needs a `name`', typePath);
+            invalidSchema('A type `xsi:type` may select needs a `name`', typePath);
         }
-        const expanded = expandedName(name.namespace, name.localName);
+        const expanded = expandedName(name!.namespace, name!.localName);
         if (names.has(expanded)) {
             invalidSchema(
-                `Type ${describeName(name.namespace, name.localName)} is listed twice, or is the type of the element`,
+                `Type ${describeName(name!.namespace, name!.localName)} is listed twice, or is the type of the element`,
                 typePath
             );
         }
         // Only the value of an element read as the type selected has a `type`.
-        if (!isAnyType && compiled.kind === 'complex' && declared.kind === 'complex') {
+        if (accepts.kind === 'complex' && compiled.kind === 'complex') {
             if (keys.has(compiled.key)) {
                 shapeConflict(
                     `Type key \`${compiled.key!}\` is used by two types of one element; set \`key\` on one`,
@@ -992,8 +1040,30 @@ const compileTypes = (
         }
         names.add(expanded);
         types.set(expanded, compiled);
+    };
+    for (const [index, type] of list.entries()) {
+        const typePath = childPath(listPath, index);
+        const isComplex = (type as { readonly kind?: unknown } | null)?.kind === 'complex';
+        if (!isComplex && accepts.kind === 'complex') {
+            invalidSchema('Expected a complex type', typePath);
+        }
+        const waiting = isComplex ? compilingComplexTypes.get(type as object) : undefined;
+        if (waiting) {
+            // It holds what lists it, so it is added once it is compiled.
+            waiting.push(compiled => {
+                add(compiled, type, typePath);
+            });
+        } else {
+            add(
+                isComplex
+                    ? compileComplex(type as object, typePath)
+                    : { kind: 'simple', simple: compileSimple(type, typePath) },
+                type,
+                typePath
+            );
+        }
     }
-    return { types, fixed };
+    return { types, fixed: fixedValues };
 };
 
 /**
@@ -1059,7 +1129,7 @@ class ContentCompiler {
         { readonly compiled: CompiledElement; readonly raw: unknown }
     >();
     readonly #keys = new Map<string, string>();
-    readonly #wildcards = new Map<string, CompiledWildcard<CompiledElement>>();
+    readonly #wildcards = new Map<string, CompiledElementWildcard>();
 
     /**
      * Compiles a content model.
@@ -1111,13 +1181,20 @@ class ContentCompiler {
                     'notNamespace',
                     'processContents',
                     'declarations',
+                    'types',
                     'minOccurs',
                     'maxOccurs',
                 ],
                 path
             );
             const occurs = checkOccurs(record, path);
-            const wildcard = compileWildcard(record, 'element', path, compileElement);
+            const wildcard: CompiledElementWildcard = {
+                ...compileWildcard(record, 'element', path, compileElement),
+                types:
+                    record.types === undefined
+                        ? new Map()
+                        : compileTypes(record, { kind: 'any' }, null, null, path).types,
+            };
             const id = `#any${this.#wildcards.size + 1}`;
             this.#wildcards.set(id, wildcard);
             const symbol: ModelSymbol = {
@@ -1299,7 +1376,7 @@ const compileContent = (group: unknown, path: string): CompiledContent => {
 
 /**
  * Collects the identity constraints a root declaration may hold, through content models, `x.lazy` references,
- * wildcards' `declarations` and elements' `types`, each declaration and type once. Constraint names are one
+ * wildcards' `declarations` and `types` and elements' `types`, each declaration and type once. Constraint names are one
  * symbol space ([XSD 1.0 Part 1 §3.11.1](https://www.w3.org/TR/xmlschema-1/#Identity-constraint_Definition_details)),
  * which is how a keyref's `refer` names one: node tables are kept by name.
  */
@@ -1431,6 +1508,16 @@ class IdentityCollector {
                 ) as readonly Readonly<Record<string, unknown>>[];
                 for (const [index, declaration] of declarations.entries()) {
                     this.element(declaration, childPath(listPath, index));
+                }
+            }
+            if (record.types !== undefined) {
+                const listPath = `${childPath(path, 'types')}()`;
+                const types = getterResult(
+                    record,
+                    record.types as () => unknown
+                ) as readonly unknown[];
+                for (const [index, type] of types.entries()) {
+                    this.#type(type, childPath(listPath, index));
                 }
             }
         } else if (record.kind === 'lazy') {

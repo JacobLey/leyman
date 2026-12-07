@@ -623,6 +623,34 @@ suite('Schema checks', () => {
     });
 
     suite('Wildcards', () => {
+        test('Rejects types an xsi:type may not select', () => {
+            expectInvalidSchema(
+                withContent(x.sequence([x.any({ types: [] as never })])),
+                /Expected `types` to be a function/v,
+                '/type/content/particles/0/types'
+            );
+            for (const type of [x.complex(), x.complex({ name: 'A', abstract: true })]) {
+                expectInvalidSchema(
+                    withContent(x.sequence([x.any({ types: () => [type] })])),
+                    /needs a `name`|abstract/v,
+                    '/type/content/particles/0/types()/0'
+                );
+            }
+        });
+
+        test('Accepts a type that holds the wildcard listing it', () => {
+            const looped: x.ComplexType = x.complex({
+                name: 'Looped',
+                content: x.sequence([x.any({ types: () => [looped], minOccurs: 0 })]),
+            });
+            expect(
+                parse(
+                    '<a xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><b xsi:type="Looped"><c xsi:type="Looped"/></b></a>',
+                    x.element('a', looped)
+                )
+            ).to.have.nested.property('children.#any[0].localName', 'b');
+        });
+
         test('Rejects both namespace and notNamespace', () => {
             expectInvalidSchema(
                 withContent(x.sequence([x.any({ namespace: ['urn:a'], notNamespace: [null] })])),

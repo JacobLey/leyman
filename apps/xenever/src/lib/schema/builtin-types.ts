@@ -56,11 +56,11 @@ const anySimpleType = 'anySimpleType';
  * Every built-in simple type an `xsi:type` may name, by local name: the atomic ones, the lists and
  * `xs:anySimpleType`.
  */
-export const builtinNames: readonly string[] = [
+export const builtinNames: ReadonlySet<string> = new Set([
     ...Object.keys(builtins),
     ...listKinds.keys(),
     anySimpleType,
-];
+]);
 
 /**
  * The name of a simple type (see {@link SimpleType}'s `name`): its own, or that of the built-in type it is.
