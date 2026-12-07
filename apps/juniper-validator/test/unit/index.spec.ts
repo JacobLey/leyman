@@ -613,6 +613,25 @@ suite('juniper-validator', () => {
         expect(uuid.is('123')).to.equal(false);
     });
 
+    suite("The caller's formats", () => {
+        test('Win over a built-in one of the same name', () => {
+            const date = makeValidator(stringSchema().format('date'), {
+                formats: { date: /^x$/v },
+            });
+            expect(date.is('x')).to.equal(true);
+            expect(date.is('2024-01-01')).to.equal(false);
+
+            const iri = makeValidator(stringSchema().format('iri'), { formats: { iri: true } });
+            expect(iri.is('not an iri')).to.equal(true);
+        });
+
+        test('Are skipped when empty, as Ajv skips them', () => {
+            const date = makeValidator(stringSchema().format('date'), { formats: { date: '' } });
+            expect(date.is('2024-01-01')).to.equal(true);
+            expect(date.is('x')).to.equal(false);
+        });
+    });
+
     test('Leaves the idn- formats to juniper-validator/idn', () => {
         for (const format of ['idn-hostname', 'idn-email']) {
             expect(() => makeValidator(stringSchema().format(format))).to.throw(

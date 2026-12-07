@@ -788,6 +788,23 @@ suite('standaloneModule', () => {
             expect(sku!.is({ word: 'a b' })).to.equal(false);
         });
 
+        test("The caller's format wins over a built-in one of the same name", async () => {
+            const json = objectSchema({
+                properties: {
+                    day: stringSchema().format('date'),
+                    link: stringSchema().format('iri'),
+                },
+            });
+            const options = { formats: { date: /^x$/v, iri: true } } as const;
+            const { custom } = await importStandalone({ schemas: { custom: json }, ajv: options });
+            const runtime = makeValidator(json, options);
+            for (const value of [{ day: 'x', link: 'not an iri' }, { day: '2024-01-01' }]) {
+                expect(custom!.validate(value)).to.deep.equal(runtime.validate(value));
+            }
+            expect(custom!.is({ day: 'x', link: 'not an iri' })).to.equal(true);
+            expect(custom!.is({ day: '2024-01-01' })).to.equal(false);
+        });
+
         test('Rejects formats that are functions, naming them', () => {
             const isOdd = (value: string): boolean => value.length % 2 === 1;
             expect(() =>

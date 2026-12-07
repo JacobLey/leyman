@@ -102,6 +102,18 @@ export const createAjv = (options: ValidatorOptions | undefined, code?: CodeOpti
     // Both add to `ajv` in place and return it typed as Ajv's base class, so `ajv` is kept rather than their result.
     addFormats(ajv);
     ajv.addFormat('iri', iriPattern).addFormat('iri-reference', iriReferencePattern);
+    // They replace any of the caller's formats by the same name, which Ajv added as it was constructed, so those are
+    // added again: a format the caller passes wins, as it does in Ajv. Ajv skips a falsy one, and so does this.
+    // https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/core.ts#L786-L791
+    if (ajvOptions.formats) {
+        const formats = Object.entries(ajvOptions.formats);
+        for (const [name, format] of formats) {
+            // eslint-disable-next-line @typescript-eslint/strict-boolean-expressions -- Ajv's own test, so the formats it skips (an empty string, or an untyped `false` or `undefined`) are the same
+            if (format) {
+                ajv.addFormat(name, format);
+            }
+        }
+    }
     return ajv;
 };
 
