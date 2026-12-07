@@ -457,12 +457,15 @@ An import behaves like a schema with [`define(name)`](#reusing-schemas-with-defi
 
 ## API
 
+Juniper throws a plain `Error` for every mistake it finds at runtime, apart from the `RangeError` for a numeric keyword out of range (see [Generic Schema Methods](#generic-schema-methods)).
+
 ### Helper Types
 
 | Type                  | Interface                                  | Description                                                                                                                                                                                                                                           |
 | --------------------- | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `SchemaType`          | `SchemaType<Schema>` \| `SchemaType<JSON>` | Extracts the TypeScript type from a Juniper class or JSON Schema object.                                                                                                                                                                              |
 | `Schema`              | `Schema<number>`                           | A Juniper Schema instance describing a TypeScript type. Accept it as a parameter to render it, or to pass to `components`, `serializeSpec`, `anyOf` and the like. It can't be passed to `properties` or `arraySchema`; see [Type traps](#type-traps). |
+| `NestableSchema`      | `NestableSchema<number>`                   | A Juniper schema of a TypeScript type that can also be passed to `properties`, `arraySchema` and other builders.                                                                                                                                      |
 | `JsonSchema`          | `JsonSchema<number>`                       | A JSON Schema object describing the specified TypeScript type.                                                                                                                                                                                        |
 | `OpenApi30JsonSchema` | `OpenApi30JsonSchema<number>`              | What `toJSON({ openApi30: true })` returns: no `true`/`false` sub-schemas, and a single `type`, so it can be assigned to OpenAPI libraries' 3.0 schema types (e.g. openapi3-ts's `oas30.SchemaObject`) without a cast.                                |
 | `EmptyObject`         | `EmptyObject`                              | Describes an actually-empty object. Mostly internal but exposed for convenience.                                                                                                                                                                      |
