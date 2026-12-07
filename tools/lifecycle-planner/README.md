@@ -82,7 +82,7 @@ Each lifecycle target in the plan depends only on what comes before it. The task
 
 ## Usage
 
-`lifecycle-planner` is an ESM module. It must be `import`ed. To load it from a CJS module, use dynamic import: `const { planLifecycle } = await import('lifecycle-planner');`.
+`lifecycle-planner` is an ESM module, for Node.js 22.13 or later. It must be `import`ed. To load it from a CJS module, use dynamic import: `const { planLifecycle } = await import('lifecycle-planner');`.
 
 Every function that reads dependencies takes the same `format` as its last argument, and the format sets the type of the dependencies. Generated dependencies (a hook on the hook before it, a bound task on its hook) are plain target names, so `rewriteDependsOn` returns `(Dependency | string)[]`.
 
