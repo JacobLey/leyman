@@ -4,7 +4,7 @@ description: An MCP server that makes a REST API easy for AI agents to use, with
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:2155981a31e5ed809ded6730a8588ca7 Generated from demos/agents/mcp/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/agents/mcp/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:4ab2c6d93fe6b84e25e2b9cd958dad9c Generated from demos/agents/mcp/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/agents/mcp/README.md instead, and the description only here. -->
 
 # MCP server
 
@@ -97,7 +97,7 @@ The server is an OAuth 2.1 resource server, as the MCP spec (2026-07-28) require
 1. A request without a token is a `401` with `WWW-Authenticate: Bearer resource_metadata="…", scope="notes:read"`.
 2. The client reads the Protected Resource Metadata (RFC 9728) at `/.well-known/oauth-protected-resource/mcp`: the resource, its authorization server, and `scopes_supported: ["notes:read"]`, the least that's useful.
 3. It authorizes there (PKCE, `resource` = this server), and sends the token with every request.
-4. The token is verified as a JWT (RFC 9068): signed with one of the issuer's keys (by discovery), issued by it, for this server (`aud`), not expired, with `notes:read`.
+4. The token is verified as a JWT (RFC 9068): signed with one of the issuer's keys (by discovery), issued by it, for this server (`aud`), not expired, for a user (`sub`, which RFC 9068 requires along with `exp` and `client_id`), with `notes:read`.
 5. `add_note` needs `notes:write` too. Without it, the call is a `403` with `error="insufficient_scope", scope="notes:read notes:write"` (every scope the call needs, not only the missing one, as a client may ask for exactly what it's told), and the client steps up: it asks the user again, and retries.
 
 A token for another service is refused, even from the same issuer (such as the token the server got for the API by exchange). So is a service's own token (client credentials), whose subject is its `client_id` rather than a user. A refused token is the caller's mistake, so it isn't reported. When the verifier can't check a token for some other reason (the issuer's keys are unreachable), the request gets a `500` and the error goes to `onError`, because the token may well be fine and the operators need to know.

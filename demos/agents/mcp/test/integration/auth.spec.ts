@@ -293,42 +293,67 @@ suite('Authorization', () => {
             }
         );
 
-        withBroken.test(
-            'Verifies tokens from an issuer with no token endpoint, which only exchanging needs',
-            async ({ url, errors, served, serveWith }) => {
-                // An issuer of its own, with keys and nothing else
-                const { privateKey, publicKey } = await generateKeyPair('ES256');
-                const issuer = await listen();
-                const jwks = {
-                    keys: [{ ...(await exportJWK(publicKey)), kid: 'key', alg: 'ES256' }],
-                };
-                issuer.use(({ url: requested }) =>
-                    Response.json(
-                        URL.parse(requested)?.pathname === '/jwks'
-                            ? jwks
-                            : { issuer: issuer.url, jwks_uri: `${issuer.url}/jwks` }
-                    )
+        /**
+         * An issuer of its own, with keys and nothing else (no token endpoint), signing tokens for the server as the
+         * dev server would, with a subject only when given one.
+         */
+        const withOwnIssuer = withBroken.beforeEach(async ({ url }) => {
+            const { privateKey, publicKey } = await generateKeyPair('ES256');
+            const issuer = await listen();
+            const jwks = {
+                keys: [{ ...(await exportJWK(publicKey)), kid: 'key', alg: 'ES256' }],
+            };
+            issuer.use(({ url: requested }) =>
+                Response.json(
+                    URL.parse(requested)?.pathname === '/jwks'
+                        ? jwks
+                        : { issuer: issuer.url, jwks_uri: `${issuer.url}/jwks` }
+                )
+            );
+            const sign = async (subject?: string): Promise<string> => {
+                const unsigned = new SignJWT({ client_id: agentClientId, scope: 'notes:read' });
+                const claims = unsigned
+                    .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt', kid: 'key' })
+                    .setIssuer(issuer.url)
+                    .setAudience(url)
+                    .setExpirationTime('5m');
+                return (subject === undefined ? claims : claims.setSubject(subject)).sign(
+                    privateKey
                 );
-                try {
-                    serveWith(issuer.url);
-                    const claims = new SignJWT({ client_id: agentClientId, scope: 'notes:read' });
-                    const token = await claims
-                        .setProtectedHeader({ alg: 'ES256', typ: 'at+jwt', kid: 'key' })
-                        .setIssuer(issuer.url)
-                        .setAudience(url)
-                        .setSubject('alice')
-                        .setExpirationTime('5m')
-                        .sign(privateKey);
+            };
+            return { issuer, sign };
+        });
+        withOwnIssuer.afterEach(async ({ issuer }) => {
+            await issuer.close();
+        });
 
-                    const response = await post(`${served.url}/mcp`, {
-                        authorization: `Bearer ${token}`,
-                    });
+        withOwnIssuer.test(
+            'Verifies tokens from an issuer with no token endpoint, which only exchanging needs',
+            async ({ errors, served, serveWith, issuer, sign }) => {
+                serveWith(issuer.url);
 
-                    expect(response.status).to.equal(200);
-                    expect(errors).to.deep.equal([]);
-                } finally {
-                    await issuer.close();
-                }
+                const response = await post(`${served.url}/mcp`, {
+                    authorization: `Bearer ${await sign('alice')}`,
+                });
+
+                expect(response.status).to.equal(200);
+                expect(errors).to.deep.equal([]);
+            }
+        );
+
+        // RFC 9068 requires sub (https://www.rfc-editor.org/rfc/rfc9068#section-2.2), and the API refuses a token
+        // without one: refused here, rather than failing at the authorization server after an exchange
+        withOwnIssuer.test(
+            'Refuses a token with no subject',
+            async ({ errors, served, serveWith, issuer, sign }) => {
+                serveWith(issuer.url);
+
+                const response = await post(`${served.url}/mcp`, {
+                    authorization: `Bearer ${await sign()}`,
+                });
+
+                expect(response.status).to.equal(401);
+                expect(errors).to.deep.equal([]);
             }
         );
 

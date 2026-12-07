@@ -55,7 +55,9 @@ export const jwtVerifier = (options: JwtVerifierOptions): OAuthTokenVerifier => 
                     issuer: options.issuer,
                     audience: options.audience,
                     typ: 'at+jwt',
-                    requiredClaims: ['exp', 'client_id'],
+                    // RFC 9068 requires each (https://www.rfc-editor.org/rfc/rfc9068#section-2.2): `sub` is the user the
+                    // API is called as, and jose checks `exp` only when it's there
+                    requiredClaims: ['sub', 'exp', 'client_id'],
                 });
                 // A client's own token (client credentials: `sub` is its `client_id`, RFC 9068), not a user's
                 if (payload.sub === payload.client_id) {
