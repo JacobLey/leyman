@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- unknown-error`, never by hand.
-4943c64a0a00d80813bc9999cfdb7ebf5cf0c96ac16a93a0ccb840921de49649  tools/unknown-error/README.md
+e0438d14193dde3239f810fafaeea1b803e6712a6dac110c5392ca8df0dbddfa  tools/unknown-error/README.md
 49bf3440e356a9ba6aba9b218efb986af79ad833c33649539dd13a163c74735a  tools/unknown-error/WHY-UNKNOWN-ERROR.md
 7a25606129fb771b9c495d1f3f5b78270e869c1826a81ec733f3972457e754cc  tools/unknown-error/dist/index.d.ts
 13f504d058bb0a22cb8d65a47a3010e7ba6e7f4825b836cd3c6430f85dde574b  tools/unknown-error/dist/lib/to-error.d.ts
