@@ -62,14 +62,11 @@ import type { User } from './api/users.js';
 -->
 
 ```ts
-import type { QueryClient, QueryKey } from '@tanstack/react-query';
 import {
     resource,
     infinite,
     useNormalizedQuery,
     useNormalizedInfiniteQuery,
-    type QueryData,
-    type QueryParams,
 } from 'normalized-react-query';
 import { getUser, listUsers } from './api/users.js';
 
@@ -93,7 +90,7 @@ const listUsersInfinite = infinite<void, User[], number>({
     }))
 );
 
-const useExample = (queryClient: QueryClient) => {
+const useExample = () => {
     // All three refer to the same cache entry — no collision, no double-fetch.
     const first = useNormalizedQuery(fetchUser, { id: 123 });
     const second = useNormalizedQuery(fetchUser, { id: 123 }); // served from cache
@@ -128,7 +125,7 @@ Creates a type-safe, singleton reference to a non-paginated query. The key and q
 | `params.key`     | `TQueryKey \| ((params: TParams) => TQueryKey)`                                                    | —       | Required. A static key or function computing the key from params.                                                                       |
 | `params.queryFn` | `(options: QueryFunctionContextWithParams<TParams, ...>, queryClient?) => Promise<TData> \| TData` | —       | Required. The cached query function. Receives the params as `options.params`, plus standard TanStack context (`signal`, `queryKey`, …). |
 
-Type parameters are inferred from `key` and `queryFn`, or given explicitly as `resource<TParams, TData>(...)`.
+Type parameters are inferred from `key` and `queryFn` (annotate the key function's argument, e.g. `({ id }: { id: number })`), or given explicitly as `resource<TParams, TData>(...)`. Given explicitly, the key isn't inferred and is typed `readonly unknown[]` unless passed as a third type argument.
 
 **Returns** `Resource<TParams, TData>` — a resource instance.
 
@@ -255,7 +252,9 @@ Creates a type-safe, singleton reference to an infinite (paginated) query, backe
 | `params.getNextPageParam`     | `(params: { lastPage, allPages, lastPageParam, allPageParams }) => TPageParam \| null \| undefined`            | —           | Required. Returns the next page param, or `null`/`undefined` when there are no more pages. |
 | `params.getPreviousPageParam` | `(params: { firstPage, allPages, firstPageParam, allPageParams }) => TPageParam \| null \| undefined`          | `undefined` | Optional. Enables backwards pagination.                                                    |
 
-**Returns** `Infinite<TParams, TPageParam, TData>` — an infinite instance.
+Type parameters are inferred, or given explicitly as `infinite<TParams, TData, TPageParam>(...)`, in that order.
+
+**Returns** `Infinite<TParams, TPageParam, TData>` — an infinite instance. The `Infinite` type takes `TPageParam` before `TData`, unlike `infinite()`, so annotate with `typeof` where you can. A propagated resource or infinite query has its propagated data as the next type argument (`Resource<TParams, TData, TPropagatedData>`).
 
 #### `Infinite` instance methods
 
