@@ -108,6 +108,10 @@ With [mocha-chain](https://www.npmjs.com/package/mocha-chain), all of that lives
 
 `test/helpers/database.ts`:
 
+<!-- twoslash
+/// <reference types="node" />
+-->
+
 ```ts
 import { readFile } from 'node:fs/promises';
 import { before } from 'mocha-chain';
@@ -141,6 +145,39 @@ export const withDatabase = () => {
 The per-test hooks are inside `withDatabase()` rather than at the top level, where they would be root hooks too, and would clone a database for every test in the run, whether it needs one or not.
 
 `test/items.spec.ts`:
+
+<!-- twoslash
+/// <reference types="node" />
+// @filename: helpers/database.ts
+import { readFile } from 'node:fs/promises';
+import { before } from 'mocha-chain';
+import { PgDolly } from 'pg-dolly';
+
+const schema = await readFile(new URL('../../schema.sql', import.meta.url), 'utf8');
+
+// At the top level of a module, a hook applies to every test in the run: a root hook, run once per process
+const withDolly = before(async () => {
+    const dolly = await PgDolly.connect();
+    return { dolly, template: await dolly.template(schema) };
+});
+withDolly.after(async ({ dolly }) => {
+    await dolly.close();
+});
+
+/**
+ * A database of its own for each test of the suite it's called in. A failed test's is kept.
+ */
+export const withDatabase = () => {
+    const withClone = withDolly.beforeEach(async ({ template }) => ({ database: await template.clone() }));
+    withClone.afterEach(function ({ database }) {
+        if (this.currentTest?.state === 'failed') {
+            database.keep();
+        }
+    });
+    return withClone;
+};
+// @filename: items.spec.ts
+-->
 
 ```ts
 import { once } from 'node:events';
@@ -188,6 +225,13 @@ The docs site shows the same with [Mocha and Vitest](https://jacobley.github.io/
 
 Data most tests need (reference rows, a default account) shouldn't go in `schema.sql`, which holds what the migrations build. Pass it as a seed instead. It runs once, after the schema, and every clone starts with it. It runs on a connection of its own, as a test's would, so unqualified names resolve with the database's `search_path`, even after a dumped schema empties it for its own session:
 
+<!-- twoslash
+/// <reference types="node" />
+import { readFile } from 'node:fs/promises';
+import type { PgDolly } from 'pg-dolly';
+declare const dolly: PgDolly;
+-->
+
 ```ts
 const template = await dolly.template(await readFile('schema.sql', 'utf8'), {
     seed: await readFile('test/seed.sql', 'utf8'),
@@ -226,6 +270,10 @@ docker run -e POSTGRES_PASSWORD=postgres -p 5432:5432 postgres:18 \
 - `close()` drops the run's clones, except those kept. `connect()` drops the clones of runs that ended without closing, templates no run has used for `retainMs`, and kept clones that old.
 
 To drop a prefix's kept clones and templates now, rather than after `retainMs`, connect with `retainMs: 0` and close again. That leaves only what a run still going is using:
+
+<!-- twoslash
+import { PgDolly } from 'pg-dolly';
+-->
 
 ```ts
 const dolly = await PgDolly.connect({ prefix: 'pg_dolly', retainMs: 0 });
