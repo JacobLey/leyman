@@ -182,12 +182,12 @@ That matters for cheap checks with narrow `inputs`, such as a lint that only rea
 npx turbo-lifecycle [--config-file lifecycle.json] [--cwd .] [--check] [--dry-run]
 ```
 
-| Flag              | Type      | Default          | Description                                                                 |
-| ----------------- | --------- | ---------------- | --------------------------------------------------------------------------- |
-| `--config-file`   | `string`  | `lifecycle.json` | Config file with `stages` and `bindings`, relative to `--cwd`.              |
-| `--cwd`           | `string`  | `.`              | The workspace root, where `turbo.json` is. A package directory is an error. |
-| `--check`, `--ci` | `boolean` | `true` in CI     | Write nothing, and fail listing the files that are out of date.             |
-| `--dry-run`       | `boolean` | `false`          | Print which files would change, and write nothing.                          |
+| Flag              | Type      | Default          | Description                                                                                |
+| ----------------- | --------- | ---------------- | ------------------------------------------------------------------------------------------ |
+| `--config-file`   | `string`  | `lifecycle.json` | Config file with `stages` and `bindings`, relative to `--cwd`.                             |
+| `--cwd`           | `string`  | `.`              | The workspace root, where `turbo.json` is. A package directory is an error.                |
+| `--check`, `--ci` | `boolean` | `true` in CI     | Write nothing, and fail listing the files that are out of date. `--no-check` writes in CI. |
+| `--dry-run`       | `boolean` | `false`          | Print which files would change, and write nothing.                                         |
 
 It prints each file it updates. Every file is read and checked before any is written, and if writing or formatting one fails, every file written is restored, so an error leaves the workspace as it was.
 
