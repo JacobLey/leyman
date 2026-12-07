@@ -5,6 +5,7 @@
     "biome": {},
     "eslint": {},
     "check-package": {},
+    "readme-typecheck": {},
     "update-ts-references": {},
     "tsc": {},
     "tsc-test": {},

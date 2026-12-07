@@ -56,6 +56,9 @@ Juniper writes the `format` keyword as given, and does not check it. If a schema
 
 ## Example
 
+<!-- twoslash
+declare function getUserInput(): unknown;
+-->
 ```ts
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import { SchemaType, stringSchema, objectSchema } from 'juniper';
@@ -142,6 +145,9 @@ console.log(schema2.toJSON()); // { type: 'integer', multipleOf: 5 }
 
 Juniper is designed to be used with TypeScript. It can be used from JavaScript, but much of its value, including type inference and the compile-time checks on schemas, needs TypeScript. Many schema restrictions are enforced only by the types:
 
+<!-- twoslash
+// @errors: 2322 2345 2349
+-->
 ```ts
 import { booleanSchema, objectSchema } from 'juniper';
 
@@ -295,6 +301,18 @@ tree.toJSON();
 
 OpenAPI keeps shared schemas in `components.schemas`. `components()` collects every definition reachable from the given schemas, ready to place there. With `openApi30: true`, references already point at `#/components/schemas/`. For OpenAPI 3.1 (JSON Schema 2020-12), pass `definitionsPath`.
 
+<!-- twoslash
+import { numberSchema, objectSchema, stringSchema } from 'juniper';
+const user = objectSchema({
+    properties: { id: numberSchema(), name: stringSchema() },
+    required: ['id', 'name'],
+}).define('User');
+const newUser = user.omit(['id']).define('NewUser');
+const post = objectSchema({
+    properties: { title: stringSchema(), author: user },
+    required: ['title', 'author'],
+}).define('Post');
+-->
 ```ts
 import { components } from 'juniper';
 
@@ -321,6 +339,13 @@ const spec = {
 
 Or write the spec with schemas in place, and let `serializeSpec()` serialize them and fill `components.schemas`. The dialect follows `openapi`, and no schema has to be listed, so no `$ref` can dangle:
 
+<!-- twoslash
+import { numberSchema, objectSchema, stringSchema } from 'juniper';
+const user = objectSchema({
+    properties: { id: numberSchema(), name: stringSchema() },
+    required: ['id', 'name'],
+}).define('User');
+-->
 ```ts
 import { serializeSpec } from 'juniper';
 
@@ -458,8 +483,14 @@ Every schema can be created three ways:
 
 All three are equivalent. Every constructor takes a single options object. Every parameter is optional and can also be set via a method of the same name:
 
+<!-- twoslash
+import { StringSchema, stringSchema } from 'juniper';
+-->
 ```ts
-stringSchema({ maxLength: 5 }) == StringSchema.create().maxLength(5) == new StringSchema({}).maxLength(5)
+// All the same schema
+stringSchema({ maxLength: 5 });
+StringSchema.create().maxLength(5);
+new StringSchema({}).maxLength(5);
 ```
 
 Not every property can be set in the constructor. Some must be set with a method, because of limits on what TypeScript can infer. Schema constructors make heavy use of TypeScript generics. These generics are internal and may change without announcement. The exception is `CustomSchema`, whose type is provided via the generic parameter.
@@ -933,6 +964,18 @@ Keys are checked against the schema's properties, so a typo is a compile error. 
 
 `required()` with no keys marks every property as required, the inverse of `partial()`:
 
+<!-- twoslash
+import { numberSchema, objectSchema, stringSchema } from 'juniper';
+const user = objectSchema({
+    properties: {
+        id: numberSchema(),
+        name: stringSchema(),
+        email: stringSchema(),
+    },
+    required: ['id', 'name'],
+    additionalProperties: false,
+});
+-->
 ```ts
 // { id: number; name: string; email: string }
 const fullUser = user.required();
@@ -940,6 +983,18 @@ const fullUser = user.required();
 
 **Combining schemas with `extend`:** Add the properties of another object schema, such as fields shared by many resources. Duplicate properties are a compile error, and `required` is combined.
 
+<!-- twoslash
+import { numberSchema, objectSchema, stringSchema } from 'juniper';
+const user = objectSchema({
+    properties: {
+        id: numberSchema(),
+        name: stringSchema(),
+        email: stringSchema(),
+    },
+    required: ['id', 'name'],
+    additionalProperties: false,
+});
+-->
 ```ts
 const timestamps = objectSchema({
     properties: { createdAt: stringSchema(), updatedAt: stringSchema() },
@@ -954,6 +1009,9 @@ Unlike `allOf`, `additionalProperties` applies to the combined properties, so `s
 
 **Discriminated unions:** Pass `discriminator` to `oneOf` to name the property that tells the branches apart. Every branch must require it, as a string enum of one value that no other branch uses, or it's a compile error. The output gets OpenAPI's `discriminator` keyword:
 
+<!-- twoslash
+import { booleanSchema, enumSchema, numberSchema, objectSchema } from 'juniper';
+-->
 ```ts
 const cat = objectSchema({
     properties: { kind: enumSchema({ enum: ['cat'] as const }), lives: numberSchema() },
@@ -1137,11 +1195,11 @@ Reports a schema built inside a function, or in a class instance field, rather t
 import { objectSchema, stringSchema } from 'juniper';
 
 // ❌ built on every request
-const handler = (body: unknown) => objectSchema({ properties: { name: stringSchema() } });
+const badHandler = (body: unknown) => objectSchema({ properties: { name: stringSchema() } });
 
 // ✅ built once
 const bodySchema = objectSchema({ properties: { name: stringSchema() } });
-const handler = (body: unknown) => bodySchema;
+const goodHandler = (body: unknown) => bodySchema;
 ```
 
 It checks calls to the schema factories (`objectSchema()`, `ObjectSchema.create()`, `defineRecursive()`, ...) imported from `juniper`. Schemas built in a `defineRecursive` callback, or in a function called immediately at module scope, are fine, since those run once. Methods called on an existing schema (`.toJSON()`, `.pick()`, ...) aren't checked.
