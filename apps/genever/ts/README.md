@@ -143,6 +143,14 @@ npx genever openapi.yaml -o src/api-types.ts
 
 A document with `paths` also gets `Paths` (by path, then method) and `Operations` (by `operationId`) types, in the shape [openapi-typescript](https://openapi-ts.dev/) generates: each operation's `parameters` by location, `requestBody`, and `responses` by status code with `headers` and `content` by media type.
 
+<!-- twoslash
+interface Paths {
+    '/users/{id}': { get: { responses: { 200: { content: { 'application/json': { readonly id: string } } } } } };
+}
+interface Operations {
+    createUser: { requestBody: { content: { 'application/json': { readonly name: string } } } };
+}
+-->
 ```ts
 type User = Paths['/users/{id}']['get']['responses'][200]['content']['application/json'];
 type NewUser = Operations['createUser']['requestBody']['content']['application/json'];
@@ -150,6 +158,15 @@ type NewUser = Operations['createUser']['requestBody']['content']['application/j
 
 Two generic types, keyed by `operationId`, put an operation's types in the shape a typed client or server passes around. A misspelled `operationId` is a type error:
 
+<!-- twoslash
+interface User { readonly id: string }
+interface NewUser { readonly name: string }
+interface ApiError { readonly message: string }
+type OperationInput<Id extends 'createUser'> = { readonly body: NewUser } & { readonly path: { orgId: string } };
+type OperationResult<Id extends 'createUser'> =
+    | { readonly status: 201; readonly body: User }
+    | { readonly status: 400; readonly body: ApiError };
+-->
 ```ts
 // { readonly body: NewUser } & { readonly path: { orgId: string } }: each part only if the operation has it
 type Create = OperationInput<'createUser'>;
