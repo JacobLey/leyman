@@ -941,7 +941,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none mocha --recursive \"$PWD/dist-test/unit/**/*.spec.*js\" && ${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/portable-coverage.mjs store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit"
+          "rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none mocha --recursive \"$PWD/dist-test/unit/**/*.spec.*js\" {args} && ${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/portable-coverage.mjs store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit"
         ],
         "parallel": true,
         "color": true,
@@ -963,7 +963,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none mocha --timeout 10000 --recursive \"$PWD/dist-test/integration/**/*.spec.*js\" && ${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/portable-coverage.mjs store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration"
+          "rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none mocha --timeout 10000 --recursive \"$PWD/dist-test/integration/**/*.spec.*js\" {args} && ${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/portable-coverage.mjs store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/integration"
         ],
         "parallel": true,
         "color": true,
@@ -985,7 +985,7 @@
       "executor": "nx:run-commands",
       "options": {
         "commands": [
-          "rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none vitest run --config node_modules/@leyman/configs/vitest.config.js --root . && ${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/portable-coverage.mjs store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit"
+          "rm -rf $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=$NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none vitest run --config node_modules/@leyman/configs/vitest.config.js --root . {args} && ${NX_WORKSPACE_ROOT}/leyman/nx-plugin/scripts/portable-coverage.mjs store $NX_WORKSPACE_ROOT/.coverage/project/{projectName}/tmp/unit"
         ],
         "parallel": true,
         "color": true,

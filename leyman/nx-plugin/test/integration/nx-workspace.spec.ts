@@ -22,7 +22,7 @@ const nxBin = Path.join(
 const nxLifecycleRoot = Path.dirname(require.resolve('nx-lifecycle/package.json'));
 
 // Keeps PATH for shell commands, but isolates from the Nx run executing these tests
-const env = {
+const env: Record<string, string | undefined> = {
     ...Object.fromEntries(
         // eslint-disable-next-line n/no-process-env -- A copy of the environment, without the outer run's NX_ variables
         Object.entries(process.env).filter(([key]) => !key.startsWith('NX_'))
@@ -165,6 +165,66 @@ suite('Nx workspace', () => {
             expect(Object.keys(a.targets))
                 .to.include('lint')
                 .and.not.include.members(['biome', 'eslint']);
+        }
+    );
+
+    withWorkspace.test(
+        "Passes a test target's arguments to the runner, not the coverage store",
+        async function (this: Context, { root, writeNxJson }) {
+            this.timeout(60_000);
+            // Stand-ins that record the arguments they get, one per line
+            const record = async (path: string): Promise<void> => {
+                await mkdir(Path.dirname(path), { recursive: true });
+                await writeFile(path, `#!/bin/sh\nprintf '%s\\n' "$@" > "${path}.args"\n`, {
+                    mode: 0o755,
+                });
+            };
+            await record(Path.join(root, 'bin/c8'));
+            await record(Path.join(root, 'scripts/portable-coverage.mjs'));
+            await writeNxJson({
+                scripts: Path.join(root, 'scripts'),
+                // Hashed by its files, since this workspace doesn't install them
+                inputs: { configs: [], tools: ['{workspaceRoot}/scripts/*'] },
+            });
+            await writeJson(Path.join(root, 'packages/a/project.json'), {
+                name: 'a',
+                targets: {
+                    tsc: {},
+                    'coverage-report': { cache: false },
+                    'mocha-unit-test': { options: { args: '--exit' } },
+                },
+            });
+
+            await execFileAsync(
+                process.execPath,
+                [nxBin, 'run', 'a:mocha-unit-test', '--', '--grep', 'two words'],
+                {
+                    cwd: root,
+                    env: {
+                        ...env,
+                        PATH: `${Path.join(root, 'bin')}${Path.delimiter}${env.PATH ?? ''}`,
+                    },
+                }
+            );
+
+            const argsOf = async (path: string): Promise<string[]> => {
+                const recorded = await readFile(`${path}.args`, 'utf8');
+                return recorded.split('\n').slice(0, -1);
+            };
+            const c8Args = await argsOf(Path.join(root, 'bin/c8'));
+            expect(c8Args.slice(-6)).to.deep.equal([
+                'mocha',
+                '--recursive',
+                Path.join(root, 'packages/a/dist-test/unit/**/*.spec.*js'),
+                '--grep',
+                'two words',
+                '--exit',
+            ]);
+            const storeArgs = await argsOf(Path.join(root, 'scripts/portable-coverage.mjs'));
+            expect(storeArgs).to.deep.equal([
+                'store',
+                Path.join(root, '.coverage/project/a/tmp/unit'),
+            ]);
         }
     );
 

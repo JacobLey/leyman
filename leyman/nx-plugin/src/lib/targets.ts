@@ -23,6 +23,8 @@ const quote = (argument: string): string => {
 // Nx's tokens, replaced in commands, inputs and outputs per project
 const projectName = '{projectName}';
 const workspaceRoot = '{workspaceRoot}';
+// nx:run-commands' token for the target's arguments, replaced when the task runs
+const forwardedArgs = '{args}';
 
 // The shell expands it, so a workspace can run another `tsc`
 // eslint-disable-next-line no-template-curly-in-string -- Not a template: the shell's syntax
@@ -116,6 +118,10 @@ export const targetConfigurations = (
      * include the workspace's path: a result cached elsewhere then still matches the files here, once
      * `coverage-report` restores the root.
      *
+     * Nx replaces `{args}` with the target's `args` option and the arguments passed on the command line, and
+     * appends them nowhere else, so they reach the runner rather than the coverage store after it
+     * (https://github.com/nrwl/nx/blob/19a9e5f4e525b517faa4b1ab086781c9d158957d/packages/nx/src/executors/run-commands/run-commands.impl.ts#L329-L354).
+     *
      * @param kind - `unit` or `integration`, the directory of the tests and of their coverage
      * @param command - the runner's command
      * @returns the target, cached by the tests and builds it runs
@@ -125,7 +131,7 @@ export const targetConfigurations = (
         return {
             ...runCommands(
                 [
-                    `rm -rf ${directory} && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=${directory} --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none ${command} && ${script('portable-coverage')} store ${directory}`,
+                    `rm -rf ${directory} && NODE_OPTIONS=--enable-source-maps c8 --temp-directory=${directory} --src=$NX_WORKSPACE_ROOT --clean=false --reporter=none ${command} ${forwardedArgs} && ${script('portable-coverage')} store ${directory}`,
                 ],
                 { parallel: true }
             ),
