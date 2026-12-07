@@ -51,7 +51,7 @@ console.log(defaultImport(await import('./a.cjs'))); // 123
 
 ## Usage
 
-`default-import` is an ESM module. It must be `import`ed. To load from a CJS module, use dynamic import: `const { defaultImport } = await import('default-import');`.
+`default-import` is an ESM module, for Node.js 22.12 or later. It must be `import`ed. To load from a CJS module, use dynamic import: `const { defaultImport } = await import('default-import');`.
 
 `defaultImport()` is idempotent, so it is safe to call on values that are already correctly typed default exports.
 
