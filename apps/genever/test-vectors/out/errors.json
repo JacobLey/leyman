@@ -1231,6 +1231,18 @@
       },
       "pointer": "#/$defs/B/$ref"
     },
+    "$ref against a relative root $id": {
+      "schema": {
+        "$id": "sub/root.json",
+        "$ref": "b.json",
+        "$defs": {
+          "B": {
+            "$id": "https://genever.invalid/sub/sub/b.json"
+          }
+        }
+      },
+      "pointer": "#/$ref"
+    },
     "$dynamicRef": {
       "options": {
         "strict": false

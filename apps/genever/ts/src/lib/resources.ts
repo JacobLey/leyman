@@ -423,7 +423,9 @@ export const indexDocument = (
         (typeof rootId === 'string' ? resolveUri(rootId, baseUri)?.uri : null) ?? baseUri;
     const indexer = new Indexer(documentUri, root);
     for (const { pointer, schema } of schemas) {
-        indexer.visit(schema, pointer, documentUri, isDraft04);
+        // The root's own `$id` resolves against the URI the document was read from, and the components of an OpenAPI
+        // document against the document's
+        indexer.visit(schema, pointer, pointer === '#' ? baseUri : documentUri, isDraft04);
     }
     for (const uri of files.keys().toArray().toSorted(compareCodeUnits)) {
         indexer.visitFile(uri, files.get(uri)!);

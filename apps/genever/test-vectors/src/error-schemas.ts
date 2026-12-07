@@ -443,6 +443,16 @@ export const unsupportedSchemas: Readonly<Record<string, ErrorCase>> = {
         schema: { $defs: { B: { $id: 'https://example.test/b', $ref: 'other.json' } } },
         pointer: '#/$defs/B/$ref',
     },
+    // The root's `$id` resolves once, against the default base URI, to https://genever.invalid/sub/root.json, so
+    // `b.json` is https://genever.invalid/sub/b.json, not the definition
+    '$ref against a relative root $id': {
+        schema: {
+            $id: 'sub/root.json',
+            $ref: 'b.json',
+            $defs: { B: { $id: 'https://genever.invalid/sub/sub/b.json' } },
+        },
+        pointer: '#/$ref',
+    },
     $dynamicRef: {
         options: { strict: false },
         schema: { $dynamicRef: '#node' },

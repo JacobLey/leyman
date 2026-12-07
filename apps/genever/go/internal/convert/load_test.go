@@ -295,6 +295,22 @@ func TestLoadDraft04(t *testing.T) {
 	}
 }
 
+// A relative root `$id` resolves once, against the URI its file was read from, as do the references beside it.
+func TestLoadRelativeRootID(t *testing.T) {
+	t.Parallel()
+
+	base := writeFiles(t, map[string]string{
+		"a.json":     `{"$id": "sub/a.json", "$ref": "b.json"}`,
+		"sub/b.json": `{"type": "string"}`,
+	})
+
+	types := loadTypes(t, `{"$id": "sub/root.json", "$ref": "b.json"}`, base+"root.json", noLoading())
+	expectTypeNames(t, types, "Schema", "B")
+
+	types = loadTypes(t, `{"$ref": "a.json"}`, base+"root.json", noLoading())
+	expectTypeNames(t, types, "Schema", "A", "B")
+}
+
 func TestLoadFailures(t *testing.T) {
 	t.Parallel()
 

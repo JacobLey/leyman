@@ -381,7 +381,14 @@ func indexFiles(
 	}}
 
 	for _, schema := range schemas {
-		if err := walker.visit(schema.schema, schema.pointer, documentURI, isDraft04); err != nil {
+		// The root's own `$id` resolves against the URI the document was read from, and the components of an OpenAPI
+		// document against the document's
+		parentBaseURI := documentURI
+		if schema.pointer == "#" {
+			parentBaseURI = baseURI
+		}
+
+		if err := walker.visit(schema.schema, schema.pointer, parentBaseURI, isDraft04); err != nil {
 			return documentIndex{}, err //nolint:exhaustruct // Unused with an error
 		}
 	}

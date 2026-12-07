@@ -1,6 +1,6 @@
 /* eslint-disable no-template-curly-in-string -- expected types are TypeScript source, with template literal types */
 import type { TmpDirContext } from './lib/fixtures.js';
-import { readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect } from '@leyman/expect';
@@ -90,6 +90,33 @@ suite('external references', () => {
             Pet: 'string',
         });
     });
+
+    withTmpDir.test("a relative root $id resolves once, against the input's path", async ctx => {
+        await ctx.writeJson('input.json', { $id: 'sub/input.json', $ref: 'b.json' });
+        await mkdir(ctx.resolve('sub'));
+        await ctx.writeJson('sub/b.json', { type: 'string' });
+
+        expectTypes(await generateTo(ctx.resolve('input.json'), ctx.resolve('input.ts')), {
+            Schema: 'B',
+            B: 'string',
+        });
+    });
+
+    withTmpDir.test(
+        "a loaded file's relative root $id resolves once, against its path",
+        async ctx => {
+            await ctx.writeJson('input.json', { $ref: 'a.json' });
+            await ctx.writeJson('a.json', { $id: 'sub/a.json', $ref: 'b.json' });
+            await mkdir(ctx.resolve('sub'));
+            await ctx.writeJson('sub/b.json', { type: 'string' });
+
+            expectTypes(await generateTo(ctx.resolve('input.json'), ctx.resolve('input.ts')), {
+                Schema: 'A',
+                A: 'B',
+                B: 'string',
+            });
+        }
+    );
 
     withTmpDir.test('a file that refers back to the input', async ctx => {
         const source = await generateTo(data('cycle.json'), ctx.resolve('cycle.ts'));

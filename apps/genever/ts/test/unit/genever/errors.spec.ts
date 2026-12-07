@@ -578,6 +578,8 @@ suite('errors', () => {
                 'Only references within the same document are supported, found "other.json#/$defs/A" (at #/$ref)',
             '$ref to another document in a definition of only $id and $ref':
                 'Only references within the same document are supported, found "other.json" (at #/$defs/B/$ref)',
+            '$ref against a relative root $id':
+                'Only references within the same document are supported, found "b.json" (at #/$ref)',
             $dynamicRef: '"$dynamicRef" is not supported (at #/$dynamicRef)',
         };
 
