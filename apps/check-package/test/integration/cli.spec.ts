@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { rm } from 'node:fs/promises';
+import { mkdir, rm } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite, test } from 'mocha-chain';
@@ -223,17 +223,35 @@ suite('cli', () => {
             }
         );
 
+        withWorkspace.test('Prints that the package directory is missing', async ({ resolve }) => {
+            const thrown: unknown = await expect(
+                execFileAsync('./bin.mjs', ['--cwd', resolve('missing')])
+            ).to.be.rejectedWith(Error);
+
+            expect(thrown).to.have.property('code', 1);
+            expect(thrown).to.have.property(
+                'stderr',
+                `Directory not found: ${resolve('missing')}\n`
+            );
+        });
+
         withWorkspace.test(
             "Leaves an error that isn't the check's uncaught",
-            async ({ resolve }) => {
+            async ({ cwd, resolve, writeFiles }) => {
+                await writeFiles(goodPackage());
+                await rm(resolve('pkg/package.json'));
+                await mkdir(resolve('pkg/package.json'));
+
                 const thrown: unknown = await expect(
-                    execFileAsync('./bin.mjs', ['--cwd', resolve('missing')])
+                    execFileAsync('./bin.mjs', ['--cwd', cwd])
                 ).to.be.rejectedWith(Error);
 
+                // Node.js's dump of an uncaught error (a file system error has no stack frames), not a message
+                expect(thrown).to.have.property('code', 1);
                 expect(thrown)
                     .to.have.property('stderr')
-                    .that.includes('Directory not found')
-                    .and.includes('\n    at ');
+                    .that.includes('triggerUncaughtException')
+                    .and.includes('EISDIR: illegal operation on a directory');
             }
         );
     });

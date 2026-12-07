@@ -7,6 +7,7 @@ import Path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseCwd } from 'parse-cwd';
 import { declarationProblems } from './declarations.js';
+import { CheckPackageDirectoryError } from './errors.js';
 import { floorProblems } from './floor.js';
 import { lintProblems } from './lint.js';
 import { pack } from './pack.js';
@@ -107,6 +108,66 @@ const toPath = (path: string | URL): string =>
     path instanceof URL ? fileURLToPath(path) : Path.resolve(path);
 
 /**
+ * Whether a file system error says the path doesn't exist: `ENOTDIR` when a parent in it is a file.
+ *
+ * @param error - thrown by the file system
+ * @returns whether the path is missing
+ */
+const isMissing = (error: unknown): boolean =>
+    error instanceof Error &&
+    'code' in error &&
+    (error.code === 'ENOENT' || error.code === 'ENOTDIR');
+
+type PackageJson = FloorPackageJson & Partial<Record<(typeof entryPointFields)[number], unknown>>;
+
+/**
+ * Finds the package directory, as `parseCwd` does, and reads its `package.json`.
+ *
+ * @param directory - the package directory, or a file in it
+ * @returns the directory, and its `package.json`
+ * @rejects {CheckPackageDirectoryError} when the directory doesn't exist, or its `package.json` is missing or isn't
+ * a JSON object
+ * @rejects {Error} any other file system error, such as permission denied
+ */
+const readPackage = async (
+    directory: string | URL | undefined
+): Promise<{ cwd: string; packageJson: PackageJson }> => {
+    let cwd: string;
+    try {
+        cwd = await parseCwd(directory);
+    } catch (error) {
+        // `parseCwd` rejects with its own message, the file system error as its cause, for a missing directory
+        if (error instanceof Error && isMissing(error.cause)) {
+            throw new CheckPackageDirectoryError(error.message, { cause: error });
+        }
+        throw error;
+    }
+    const path = Path.join(cwd, 'package.json');
+    let text: string;
+    try {
+        text = await readFile(path, 'utf8');
+    } catch (error) {
+        if (isMissing(error)) {
+            throw new CheckPackageDirectoryError(`No package.json in ${cwd}`, { cause: error });
+        }
+        throw error;
+    }
+    let packageJson: unknown;
+    try {
+        packageJson = JSON.parse(text);
+    } catch (error) {
+        throw new CheckPackageDirectoryError(
+            `${path} is not valid JSON: ${(error as Error).message}`,
+            { cause: error }
+        );
+    }
+    if (typeof packageJson !== 'object' || packageJson === null || Array.isArray(packageJson)) {
+        throw new CheckPackageDirectoryError(`${path} is not a JSON object`);
+    }
+    return { cwd, packageJson };
+};
+
+/**
  * Checks a package exactly as it would be published. Packs it with the workspace's package manager,
  * then runs publint and Are The Types Wrong on the tarball, type checks its published declarations
  * strictly, checks its support floor against `@types/node` and its runtime dependencies, checks each
@@ -119,21 +180,19 @@ const toPath = (path: string | URL): string =>
  *
  * @param options - the package, and how to check it
  * @returns the problems found, and publint's suggestions and the peer range exceptions
- * @throws {Error} a `CheckPackageError` when the check itself can't run: no workspace root or package
- * manager, packing fails, or no `tsc` for a package that publishes declarations
+ * @throws {Error} a `CheckPackageError` when the check itself can't run: the package directory or its
+ * `package.json` is missing or unreadable as JSON, no workspace root or package manager, packing fails, or no `tsc`
+ * for a package that publishes declarations
  */
 export const checkPackage = async (
     options: CheckPackageOptions = {}
 ): Promise<CheckPackageResult> => {
-    const cwd = await parseCwd(options.cwd);
+    const { cwd, packageJson } = await readPackage(options.cwd);
     const { packWith, root } = await resolveRoot({
         cwd,
         packWith: options.packWith,
         root: options.root === undefined ? undefined : toPath(options.root),
     });
-    const packageJson = JSON.parse(
-        await readFile(Path.join(cwd, 'package.json'), 'utf8')
-    ) as FloorPackageJson & Partial<Record<(typeof entryPointFields)[number], unknown>>;
     const notPublished = new Set([...defaultNotPublished, ...(options.notPublished ?? [])]);
 
     const packDir = await mkdtemp(Path.join(tmpdir(), 'check-package-'));

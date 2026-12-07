@@ -5,6 +5,16 @@
 export abstract class CheckPackageError extends Error {}
 
 /**
+ * The package directory isn't a package: it doesn't exist, or its `package.json` is missing or isn't a JSON object.
+ */
+export class CheckPackageDirectoryError extends CheckPackageError {
+    public constructor(message: string, options?: ErrorOptions) {
+        super(message, options);
+        this.name = 'CheckPackageDirectoryError';
+    }
+}
+
+/**
  * The workspace root, or the package manager to pack with, can't be found or doesn't fit.
  */
 export class CheckPackageRootError extends CheckPackageError {

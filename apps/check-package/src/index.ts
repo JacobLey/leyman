@@ -4,6 +4,7 @@ export {
     checkPackage,
 } from './lib/check-package.js';
 export {
+    CheckPackageDirectoryError,
     CheckPackageError,
     CheckPackagePackError,
     CheckPackageRootError,

@@ -2,6 +2,7 @@ import { mkdir, rm, symlink } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
 import {
     checkPackage,
+    CheckPackageDirectoryError,
     CheckPackageError,
     CheckPackagePackError,
     CheckPackageRootError,
@@ -1029,6 +1030,87 @@ suite('checkPackage', () => {
                 await expect(
                     checkPackage({ cwd, profile: 'esm-only', tsc: oddTsc })
                 ).to.be.rejectedWith(CheckPackageTscError, "Can't tell the version");
+            }
+        );
+    });
+
+    suite('Package directory', () => {
+        withWorkspace.test('Throws for a missing directory', async ({ resolve }) => {
+            await expect(checkPackage({ cwd: resolve('missing'), tsc })).to.be.rejectedWith(
+                CheckPackageDirectoryError,
+                `Directory not found: ${resolve('missing')}`
+            );
+        });
+
+        withWorkspace.test(
+            'Throws without a package.json',
+            async ({ cwd, resolve, writeFiles }) => {
+                await writeFiles(goodPackage());
+                await rm(resolve('pkg/package.json'));
+
+                await expect(checkPackage({ cwd, tsc })).to.be.rejectedWith(
+                    CheckPackageDirectoryError,
+                    `No package.json in ${cwd}`
+                );
+            }
+        );
+
+        withWorkspace.test(
+            'Throws for a package.json that is not JSON',
+            async ({ cwd, resolve, writeFiles }) => {
+                await writeFiles({ ...goodPackage(), 'pkg/package.json': '{ "name": ' });
+
+                const thrown: unknown = await expect(checkPackage({ cwd, tsc })).to.be.rejectedWith(
+                    CheckPackageDirectoryError
+                );
+                expect(thrown)
+                    .to.have.property('message')
+                    .that.matches(/^\S+ is not valid JSON: /v)
+                    .and.contains(resolve('pkg/package.json'));
+                expect(thrown).to.have.property('cause').that.is.an.instanceOf(SyntaxError);
+            }
+        );
+
+        for (const json of ['null', '[]', '"pkg"']) {
+            withWorkspace.test(
+                `Throws for a package.json of ${json}`,
+                async ({ cwd, resolve, writeFiles }) => {
+                    await writeFiles({ ...goodPackage(), 'pkg/package.json': json });
+
+                    await expect(checkPackage({ cwd, tsc })).to.be.rejectedWith(
+                        CheckPackageDirectoryError,
+                        `${resolve('pkg/package.json')} is not a JSON object`
+                    );
+                }
+            );
+        }
+
+        withWorkspace.test(
+            "Leaves an error finding the directory that isn't a missing one as it is",
+            async ({ resolve }) => {
+                // A link to itself, which `stat` can't follow, whatever the user's permissions
+                await symlink('loop', resolve('loop'));
+
+                const thrown: unknown = await expect(
+                    checkPackage({ cwd: resolve('loop'), tsc })
+                ).to.be.rejectedWith(Error);
+                expect(thrown).to.not.be.an.instanceOf(CheckPackageError);
+                expect(thrown).to.have.property('code', 'ELOOP');
+            }
+        );
+
+        withWorkspace.test(
+            'Leaves other file system errors as they are',
+            async ({ cwd, resolve, writeFiles }) => {
+                await writeFiles(goodPackage());
+                await rm(resolve('pkg/package.json'));
+                await mkdir(resolve('pkg/package.json'));
+
+                const thrown: unknown = await expect(checkPackage({ cwd, tsc })).to.be.rejectedWith(
+                    Error
+                );
+                expect(thrown).to.not.be.an.instanceOf(CheckPackageError);
+                expect(thrown).to.have.property('code', 'EISDIR');
             }
         );
     });
