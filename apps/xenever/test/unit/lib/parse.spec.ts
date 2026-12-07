@@ -1427,26 +1427,6 @@ suite('parse', () => {
             });
         });
 
-        test('Rejects another type on an element of xs:anyType as unsupported', () => {
-            const anyType = x.complex({
-                name: 'anyType',
-                namespace: 'http://www.w3.org/2001/XMLSchema',
-                mixed: true,
-                content: x.sequence([]),
-            });
-            const anything = x.element('anything', anyType);
-            const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
-            expect(parse(`<anything ${xsi} ${xs} xsi:type="xs:anyType">a</anything>`, anything))
-                .to.have.property('children')
-                .that.deep.equals([{ name: '#text', value: 'a' }]);
-            expect(() => parse(`<anything ${xsi} ${xs} xsi:type="xs:int">1</anything>`, anything))
-                .to.throw(
-                    XeneverUnsupportedError,
-                    /^`xsi:type` on an element of `xs:anyType` is not supported \(line 1, column/v
-                )
-                .that.includes({ path: '/anything/@xsi:type' });
-        });
-
         test('Selects the type of an element a wildcard validates, and rejects one it has no declaration for as unsupported', () => {
             const open = x.element(
                 'open',
@@ -1481,6 +1461,142 @@ suite('parse', () => {
                     /^`xsi:type` on an element a wildcard matched that has no declaration is not supported/v
                 )
                 .that.includes({ path: '/open/other/@xsi:type' });
+        });
+    });
+
+    suite('xsi:type on an element of xs:anyType', () => {
+        const xsi = 'xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"';
+        const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
+        const dated = x.element('item', x.date());
+        const anyType = x.complex({
+            name: 'anyType',
+            namespace: 'http://www.w3.org/2001/XMLSchema',
+            mixed: true,
+            attributes: [x.anyAttribute({ processContents: 'lax' })],
+            content: x.sequence([
+                x.any({
+                    processContents: 'lax',
+                    declarations: () => [dated],
+                    minOccurs: 0,
+                    maxOccurs: 'unbounded',
+                }),
+            ]),
+        });
+        const orderType = x.complex({
+            name: 'Order',
+            attributes: [x.attribute('id', x.id())],
+            content: x.sequence([x.element('item', x.int(), { maxOccurs: 'unbounded' })]),
+        });
+        const codeType = x.named('Code', x.token({ maxLength: 2 }));
+        const anything = x.element('anything', anyType, { types: () => [orderType, codeType] });
+
+        test('Accepts its own type, and reads anything laxly without an xsi:type', () => {
+            expect(parse(`<anything ${xsi} ${xs} xsi:type="xs:anyType">a</anything>`, anything))
+                .to.have.property('children')
+                .that.deep.equals([{ name: '#text', value: 'a' }]);
+            expectInvalid(
+                () => parse(`<anything><item>1</item></anything>`, anything),
+                /not a valid date/v,
+                { path: '/anything/item' }
+            );
+        });
+
+        test('Validates as a complex type it lists, reading what it holds unvalidated', () => {
+            const document = (text: string): string =>
+                `<anything ${xsi} xsi:type="Order" id="a"><item>${text}</item></anything>`;
+            expect(parse(document('1'), anything)).to.deep.equal({
+                attributes: { '#any': [{ namespace: null, localName: 'id', value: 'a' }] },
+                children: [
+                    {
+                        name: '#any',
+                        value: {
+                            kind: 'element',
+                            namespace: null,
+                            localName: 'item',
+                            attributes: [],
+                            children: [{ kind: 'text', text: '1' }],
+                            inScopeNamespaces: {
+                                xml: 'http://www.w3.org/XML/1998/namespace',
+                                xsi: 'http://www.w3.org/2001/XMLSchema-instance',
+                            },
+                        },
+                    },
+                ],
+            });
+            expectInvalid(() => parse(document('x'), anything), /not a valid int/v, {
+                path: '/anything/item',
+            });
+        });
+
+        test('Validates as a simple type it lists, or any built-in type', () => {
+            expect(parse(`<anything ${xsi} xsi:type="Code">ab</anything>`, anything)).to.deep.equal(
+                {
+                    attributes: {},
+                    children: [{ name: '#text', value: 'ab' }],
+                }
+            );
+            expectInvalid(
+                () => parse(`<anything ${xsi} xsi:type="Code">abc</anything>`, anything),
+                /has length 3/v,
+                { path: '/anything' }
+            );
+            expect(
+                parse(`<anything ${xsi} ${xs} xsi:type="xs:int">1</anything>`, anything)
+            ).to.deep.equal({ attributes: {}, children: [{ name: '#text', value: '1' }] });
+            for (const document of [
+                `<anything ${xsi} ${xs} xsi:type="xs:int">a</anything>`,
+                `<anything ${xsi} ${xs} xsi:type="xs:int" a="1">1</anything>`,
+                `<anything ${xsi} ${xs} xsi:type="xs:int"><item>1</item></anything>`,
+            ]) {
+                expect(() => parse(document, anything)).to.throw(XeneverValidationError);
+            }
+        });
+
+        test('Reads the text of an xs:anyType written with text', () => {
+            const textual = x.element(
+                'anything',
+                x.complex({
+                    name: 'anyType',
+                    namespace: 'http://www.w3.org/2001/XMLSchema',
+                    text: x.string(),
+                })
+            );
+            expect(
+                parse(`<anything ${xsi} ${xs} xsi:type="xs:int"> 1 </anything>`, textual)
+            ).to.deep.equal({ attributes: {}, text: ' 1 ' });
+        });
+
+        test('Rejects a type it neither lists nor has as a built-in type', () => {
+            const blocked = x.element('anything', anyType, { blockBuiltins: true });
+            for (const [document, element] of [
+                [`<anything ${xsi} xsi:type="Other">1</anything>`, anything],
+                [`<anything ${xsi} ${xs} xsi:type="xs:int">1</anything>`, blocked],
+            ] as const) {
+                expectInvalid(
+                    () => parse(document, element),
+                    /which is not a type `anything` may have/v,
+                    { path: '/anything/@xsi:type' }
+                );
+            }
+        });
+
+        test('Records the IDs of the type selected', () => {
+            const list = x.element(
+                'list',
+                x.complex({
+                    content: x.sequence([
+                        x.element('anything', anyType, {
+                            types: () => [orderType],
+                            maxOccurs: 'unbounded',
+                        }),
+                    ]),
+                })
+            );
+            const ordered = '<anything xsi:type="Order" id="a"><item>1</item></anything>';
+            const document = `<list ${xsi}>${ordered}${ordered}</list>`;
+            expectInvalid(() => parse(document, list), /already the ID/v, {
+                path: '/list/anything[2]/@id',
+            });
         });
     });
 
@@ -1578,18 +1694,17 @@ suite('parse', () => {
         });
 
         test('Returns an unsupported xsi:type as an issue', () => {
-            const anything = x.element(
+            const open = x.element(
                 'n',
                 x.complex({
-                    name: 'anyType',
-                    namespace: 'http://www.w3.org/2001/XMLSchema',
-                    mixed: true,
-                    content: x.sequence([x.any({ minOccurs: 0, maxOccurs: 'unbounded' })]),
+                    content: x.sequence([
+                        x.any({ processContents: 'lax', maxOccurs: 'unbounded' }),
+                    ]),
                 })
             );
             expect(
-                anything['~standard'].validate(
-                    '<n xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:type="x"/>'
+                open['~standard'].validate(
+                    '<n xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><m xsi:type="x"/></n>'
                 )
             )
                 .to.have.nested.property('issues[0].message')

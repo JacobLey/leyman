@@ -11,7 +11,10 @@ export const LineItem = x.complex({
     name: 'line-item',
     namespace: 'urn:example:names',
     content: x.choice(
-        [x.element('sku', x.token()), x.element('note', x.string(), { types: () => [Default] })],
+        [
+            x.element('sku', x.token()),
+            x.element('note', x.string(), { types: (): x.Type[] => [Default] }),
+        ],
         { maxOccurs: 'unbounded' }
     ),
     ordered: true,
@@ -47,7 +50,7 @@ export const Catalog = x.complex({
         x.element('line-item', LineItem, { maxOccurs: 'unbounded' }),
         x.element('default', Default, { minOccurs: 0 }),
         x.element('other', LineItem_3, { minOccurs: 0 }),
-        x.element('count', x.integer({ bigint: true }), { types: () => [LineItem_2] }),
+        x.element('count', x.integer({ bigint: true }), { types: (): x.Type[] => [LineItem_2] }),
     ]),
 });
 
@@ -75,7 +78,7 @@ export const catalog: x.ElementSchema<'catalog', Catalog_2> = x.element('catalog
 export type Class = string;
 export const class_2: x.ElementSchema<'class', Class> = x.element('class', x.string(), {
     namespace: 'urn:example:names',
-    types: () => [Default],
+    types: (): x.Type[] => [Default],
 });
 
 /**

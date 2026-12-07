@@ -15,6 +15,7 @@ import type {
 } from '#internal/lib/schema/ir.js';
 import type { XsdSchemaSet } from '#internal/lib/xsd/build.js';
 import { XeneverUnsupportedError } from '#internal/lib/errors.js';
+import { xsdNamespace } from '#internal/lib/schema/builtin-types.js';
 import { allocate, camelCase, Names, pascalCase } from './names.js';
 
 /**
@@ -205,11 +206,22 @@ const identityCode = (constraint: IdentityConstraint): string =>
     ]);
 
 /**
+ * Whether an element is read as the type its `xsi:type` selects, so its value has a `type` when it has
+ * `types`: its type is complex, and not `xs:anyType`, which every type derives from.
+ *
+ * @param element - an element declaration
+ * @returns whether it is
+ */
+const isReadAsTypes = (element: Element): boolean =>
+    element.type.kind === 'complex' &&
+    !(element.type.name === 'anyType' && element.type.namespace === xsdNamespace);
+
+/**
  * The options object of an element builder, in the order the IR has them, its identity constraints built by
- * their builders, and its `types` getter as an arrow function returning them. For an element of a complex type,
- * the getter's return type is annotated with the key and printed value of each type, as a lazy reference's
- * is: a type may contain an element it is itself one of the `types` of, and TypeScript can't infer a const
- * from its own initializer.
+ * their builders, and its `types` getter as an arrow function returning them. The getter's return type is
+ * annotated, as a lazy reference's is: a type may contain an element it is itself one of the `types` of, and
+ * TypeScript can't infer a const from its own initializer. Where the element is read as the type selected, the
+ * annotation has the key and printed value of each type; otherwise it is `x.Type[]`.
  *
  * @param element - an element declaration
  * @param typeCode - prints one of its `types`, naming its const
@@ -233,9 +245,9 @@ const elementOptions = (
             if (key === 'types') {
                 const types = (value as NonNullable<Element['types']>)();
                 const code = `[${types.map(type => typeCode(type)).join(', ')}]`;
-                if (element.type.kind !== 'complex') {
-                    // Simple types hold no elements, so the getter's type is never circular.
-                    return `types: () => ${code}`;
+                if (!isReadAsTypes(element)) {
+                    // A type listed may hold the element, which `x.Type` breaks the cycle of.
+                    return `types: (): x.Type[] => ${code}`;
                 }
                 const annotations = (types as readonly ComplexType[]).map(
                     type =>
@@ -840,9 +852,9 @@ class Printer {
             return 'never';
         }
         let values: string[];
-        // An element of a simple type keeps its type's value whatever `xsi:type` selects.
-        if (element.types && element.type.kind === 'complex') {
-            values = [element.type, ...(element.types() as readonly ComplexType[])]
+        // An element of a simple type or of `xs:anyType` keeps its type's value whatever `xsi:type` selects.
+        if (element.types && isReadAsTypes(element)) {
+            values = [element.type as ComplexType, ...(element.types() as readonly ComplexType[])]
                 .filter(type => isConcrete(type))
                 .map(
                     type =>

@@ -146,6 +146,11 @@ class IdTable {
 interface DocumentState {
     readonly ids: IdTable;
     identity: IdentityScope | null;
+    /**
+     * Whether wildcards validate nothing they match, as when reading the value of an element of `xs:anyType`
+     * that the type its `xsi:type` names already validated.
+     */
+    readonly skipsWildcards: boolean;
 }
 
 /**
@@ -312,15 +317,16 @@ const checkWildcardAttribute = (
  *
  * @param node - node of the XML tree
  * @param type - its complex type, or `null` for a simple type, which has no attributes
- * @param ids - the document's `ID`s and `IDREF`s
+ * @param state - what reading the document keeps track of
  * @returns the value of `attributes`, keys in declaration order, then `#any`
  * @throws {XeneverValidationError} when an attribute isn't allowed or valid, or a required one is missing
  */
 const readAttributes = (
     node: XmlElementNode,
     type: CompiledComplex | null,
-    ids: IdTable
+    state: DocumentState
 ): Record<string, unknown> => {
+    const { ids } = state;
     const values = new Map<string, unknown>();
     const wildcardMatches: XmlAttribute[] = [];
     for (const attribute of node.attributes) {
@@ -334,7 +340,9 @@ const readAttributes = (
         if (declaration) {
             values.set(declaration.key, readAttribute(attribute, declaration, node, ids));
         } else if (type?.anyAttribute?.allows(attribute.namespace) === true) {
-            checkWildcardAttribute(attribute, type.anyAttribute, node, ids);
+            if (!state.skipsWildcards) {
+                checkWildcardAttribute(attribute, type.anyAttribute, node, ids);
+            }
             wildcardMatches.push(toXmlAttribute(attribute));
         } else {
             throw new XeneverValidationError(
@@ -403,15 +411,13 @@ const unsupportedXsiType = (xsiType: XmlAttributeNode, where: string): never => 
 /**
  * The type an element's `xsi:type` selects, before anything else about the element is read: it decides what is
  * valid ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 4). It may name the
- * declared type, one of the declaration's `types`, or a built-in type derived from its simple type.
+ * declared type, one of the declaration's `types`, or a built-in type derived from its type.
  *
  * @param node - node of the XML tree
  * @param xsiType - its `xsi:type` attribute
  * @param declaration - what declares it
  * @returns the type to validate the element as
  * @throws {XeneverValidationError} when it isn't a QName, or names a type the declaration doesn't allow
- * @throws {XeneverUnsupportedError} when it names another type on an element of `xs:anyType`, which every
- * type derives from
  */
 const selectType = (
     node: XmlElementNode,
@@ -437,9 +443,6 @@ const selectType = (
             : undefined);
     if (selected) {
         return selected;
-    }
-    if (type.kind === 'complex' && type.name === 'anyType' && type.namespace === xsdNamespace) {
-        return unsupportedXsiType(xsiType, 'an element of `xs:anyType`');
     }
     throw new XeneverValidationError(
         `\`xsi:type\` names ${describeName(namespace, localName)}, which is not a type ${written(node)} may have`,
@@ -469,6 +472,9 @@ const checkWildcardElement = (
     wildcards: readonly CompiledWildcard<CompiledElement>[],
     state: DocumentState
 ): void => {
+    if (state.skipsWildcards) {
+        return;
+    }
     let processContents: ProcessContents = 'skip';
     for (const wildcard of wildcards) {
         if (processStrength[wildcard.processContents] > processStrength[processContents]) {
@@ -795,11 +801,11 @@ const readAs = (
     state.identity?.record(node, declaration, type, isNilled);
     if (isNilled) {
         // Validated, but a nil element's value is `null` alone.
-        readAttributes(node, complex, ids);
+        readAttributes(node, complex, state);
         return null;
     }
     if (type.kind === 'simple') {
-        readAttributes(node, null, ids);
+        readAttributes(node, null, state);
         return readText(
             node,
             declaration,
@@ -808,11 +814,12 @@ const readAs = (
             ids
         );
     }
-    const attributes = readAttributes(node, type, ids);
+    const attributes = readAttributes(node, type, state);
     // An element that `xsi:type` may select the type of says which it was read as.
-    const value: Record<string, unknown> = declaration.hasTypeKey
-        ? { type: type.key, attributes }
-        : { attributes };
+    const value: Record<string, unknown> =
+        declaration.types && !declaration.validatesOnly
+            ? { type: type.key, attributes }
+            : { attributes };
     const content = withFallback(node, declaration);
     if (type.content) {
         if (declaration.fixed) {
@@ -844,8 +851,34 @@ const readAs = (
 };
 
 /**
+ * Reads an element of `xs:anyType` as its own type once the type its `xsi:type` names has validated it: its
+ * attributes and content as they are, unvalidated, with no `ID`s or identity constraints of their own, as
+ * the type named may declare what they hold otherwise than the global declarations `xs:anyType` would
+ * validate them against.
+ *
+ * @param node - node of the XML tree
+ * @param declaration - what declares it
+ * @param declared - its type
+ * @returns its value
+ */
+const readUntyped = (
+    node: XmlElementNode,
+    declaration: CompiledElement,
+    declared: CompiledComplex
+): Record<string, unknown> => {
+    const state: DocumentState = { ids: new IdTable(), identity: null, skipsWildcards: true };
+    const value: Record<string, unknown> = { attributes: readAttributes(node, declared, state) };
+    if (declared.content) {
+        value.children = readChildren(withFallback(node, declaration), declared, state);
+    } else if (declared.text) {
+        value.text = readTextValue(node, declaration, declared.text, null);
+    }
+    return value;
+};
+
+/**
  * Reads an element as its declaration says, without its identity constraints. An `xsi:type` on an element of
- * a simple type validates the element, which is then read as its own type, so its value keeps its shape: a
+ * a simple type, or of `xs:anyType`, validates the element, which is then read as its own type, so its value keeps its shape: a
  * type derived from a simple type accepts only what the type itself does
  * ([XSD 1.0 Part 2 §4.1.6](https://www.w3.org/TR/xmlschema-2/#dt-restriction)), but may read it as another
  * value, as `xs:int` reads `01` as the number `1` where `xs:decimal` reads the string `'1'`.
@@ -882,11 +915,14 @@ const readDeclared = (
     }
     const declared = declaration.type;
     const value = readAs(node, declaration, type, state);
-    // A nil element is `null` whatever its type. Otherwise its `ID`s and `IDREF`s are those of the type
-    // selected, already recorded.
-    return value === null || type === declared || declared.kind !== 'simple'
-        ? value
-        : readTextValue(node, declaration, declared.simple, null);
+    // A nil element is `null` whatever its type.
+    if (value === null || type === declared || !declaration.validatesOnly) {
+        return value;
+    }
+    // Its `ID`s and `IDREF`s are those of the type selected, already recorded.
+    return declared.kind === 'simple'
+        ? readTextValue(node, declaration, declared.simple, null)
+        : readUntyped(node, declaration, declared);
 };
 
 /**
@@ -937,7 +973,7 @@ const readDocument = (xml: string, root: CompiledElement): unknown => {
             at(node)
         );
     }
-    const state: DocumentState = { ids: new IdTable(), identity: null };
+    const state: DocumentState = { ids: new IdTable(), identity: null, skipsWildcards: false };
     const value = readElement(node, root, state);
     state.ids.checkReferences();
     return value;

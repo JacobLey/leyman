@@ -11,7 +11,7 @@ export const Repeated = x.complex({
     name: 'Repeated',
     namespace: 'urn:example:content',
     content: x.choice(
-        [x.element('a', x.string()), x.element('b', x.int(), { types: () => [Small] })],
+        [x.element('a', x.string()), x.element('b', x.int(), { types: (): x.Type[] => [Small] })],
         { maxOccurs: 'unbounded' }
     ),
 });
@@ -229,7 +229,21 @@ export const anything: x.ElementSchema<'anything', Anything> = x.element(
             }),
         ]),
     }),
-    { namespace: 'urn:example:content' }
+    {
+        namespace: 'urn:example:content',
+        types: (): x.Type[] => [
+            Repeated,
+            Shapes,
+            Branches,
+            Small,
+            Mixed,
+            Odd,
+            Positive,
+            Measure,
+            Length,
+            Values,
+        ],
+    }
 );
 
 /**

@@ -8,7 +8,12 @@ import { XeneverUnsupportedError } from '#internal/lib/errors.js';
 import { InvalidValueError } from '#internal/lib/simple/builtins.js';
 import { compileSimple } from '#internal/lib/simple/compile-simple.js';
 import { ncNamePattern } from '#internal/lib/simple/names.js';
-import { builtinsDerivedFrom, simpleTypeName } from './builtin-types.js';
+import {
+    builtinNames,
+    builtinsDerivedFrom,
+    simpleTypeName,
+    xsdNamespace,
+} from './builtin-types.js';
 import {
     checkArray,
     checkInteger,
@@ -184,13 +189,14 @@ export interface CompiledElement {
      */
     readonly types: ReadonlyMap<string, CompiledType> | null;
     /**
-     * Whether its value has a `type`: it has `types`, and a complex type, which `xsi:type` selects the type it
-     * is read as of. A simple type selected only validates the element.
+     * Whether a type `xsi:type` selects only validates the element, which is still read as its own type: its
+     * type is simple, or `xs:anyType`. Otherwise the element is read as the type selected, and its value has
+     * a `type` when it has `types`.
      */
-    readonly hasTypeKey: boolean;
+    readonly validatesOnly: boolean;
     /**
      * Local names of the built-in types an `xsi:type` may select besides those of `types`: those derived from
-     * its simple type, unless `blockBuiltins` rules them out. `null` for none.
+     * its simple type, or all for `xs:anyType`, unless `blockBuiltins` rules them out. `null` for none.
      */
     readonly builtins: ReadonlySet<string> | null;
     /**
@@ -201,6 +207,11 @@ export interface CompiledElement {
      */
     readonly typesFixed: ReadonlyMap<CompiledComplex, FixedValue> | null;
 }
+
+/**
+ * Expanded name of `xs:anyType`, which every type derives from.
+ */
+const anyTypeName = expandedName(xsdNamespace, 'anyType');
 
 /**
  * Element properties a declaration may have.
@@ -473,7 +484,7 @@ export const compileElement = (declaration: unknown, path: string): CompiledElem
         typeName: null,
         types: null,
         typesFixed: null,
-        hasTypeKey: false,
+        validatesOnly: false,
         builtins: null,
     };
     compiledElements.set(record, compiled);
@@ -496,21 +507,30 @@ export const compileElement = (declaration: unknown, path: string): CompiledElem
     }
     compiled.typeName =
         typeName === null ? null : expandedName(typeName.namespace, typeName.localName);
+    const isAnyType = compiled.typeName === anyTypeName;
+    compiled.validatesOnly = type.kind === 'simple' || isAnyType;
     if (record.types !== undefined) {
         // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
-        const types = compileTypes(record, type, compiled.typeName, namespaces, path);
+        const types = compileTypes(record, type, compiled.typeName, isAnyType, namespaces, path);
         compiled.types = types.types;
         compiled.typesFixed = types.fixed;
-        compiled.hasTypeKey = type.kind === 'complex';
     }
     const blockPath = childPath(path, 'blockBuiltins');
     const isBlocked = isFlagged(record.blockBuiltins, blockPath);
-    if (type.kind === 'complex' && record.blockBuiltins !== undefined) {
-        invalidSchema('`blockBuiltins` needs the element to have a simple type', blockPath);
+    if (!compiled.validatesOnly && record.blockBuiltins !== undefined) {
+        invalidSchema(
+            '`blockBuiltins` needs the element to have a simple type, or `xs:anyType`',
+            blockPath
+        );
     }
-    if (!isBlocked && type.kind === 'simple') {
-        const builtins = builtinsDerivedFrom(record.type as SimpleType);
-        compiled.builtins = builtins.size === 0 ? null : builtins;
+    if (!isBlocked) {
+        let builtins: ReadonlySet<string> | null = null;
+        if (isAnyType) {
+            builtins = new Set(builtinNames);
+        } else if (type.kind === 'simple') {
+            builtins = builtinsDerivedFrom(record.type as SimpleType);
+        }
+        compiled.builtins = builtins?.size === 0 ? null : builtins;
     }
     return compiled;
 };
@@ -863,24 +883,26 @@ const readFixedAs = (
 
 /**
  * Checks and compiles the `types` of an element declaration, each named, and named as no other type of the
- * element is: for an element of a complex type, which must have a name, complex types, each with a key of its
- * own among them and the declared type; for an element of a simple type, simple types and complex types with
- * text. Complex types are never abstract.
+ * element is: for an element of `xs:anyType`, any types; for one of another complex type, which must have a
+ * name, complex types, each with a key of its own among them and the declared type; for one of a simple type,
+ * simple types and complex types with text. Complex types are never abstract.
  *
  * @param record - the declaration, which has `types`
  * @param declared - its compiled type
  * @param typeName - expanded name of its type, `null` for a type without one
+ * @param isAnyType - whether its type is `xs:anyType`
  * @param namespaces - the namespaces its `default` or `fixed` is read with
  * @param path - path to the declaration
  * @returns the types by expanded name, and the declaration's `fixed` value as each complex type reads it (see
  * `typesFixed`), `null` without one
  * @throws {XeneverInvalidSchemaError} when the declared type is an unnamed complex type, or a listed type is
- * of the other kind, unnamed, abstract or named as another is
+ * of a kind the element may not have, unnamed, abstract or named as another is
  */
 const compileTypes = (
     record: Readonly<Record<string, unknown>>,
     declared: CompiledType,
     typeName: string | null,
+    isAnyType: boolean,
     namespaces: Namespaces,
     path: string
 ): {
@@ -906,7 +928,7 @@ const compileTypes = (
     for (const [index, type] of list.entries()) {
         const typePath = childPath(listPath, index);
         const isComplex = (type as { readonly kind?: unknown } | null)?.kind === 'complex';
-        if (!isComplex && declared.kind === 'complex') {
+        if (!isComplex && !isAnyType && declared.kind === 'complex') {
             invalidSchema('Expected a complex type', typePath);
         }
         let compiled: CompiledType;
@@ -944,7 +966,8 @@ const compileTypes = (
                 typePath
             );
         }
-        if (compiled.kind === 'complex') {
+        // Only the value of an element read as the type selected has a `type`.
+        if (!isAnyType && compiled.kind === 'complex' && declared.kind === 'complex') {
             if (keys.has(compiled.key)) {
                 shapeConflict(
                     `Type key \`${compiled.key!}\` is used by two types of one element; set \`key\` on one`,

@@ -192,7 +192,6 @@ suite('loadXsd polymorphism', () => {
                 <xs:element name="other" type="t:Other"/>
                 <xs:element name="later" type="t:Later"/>
                 <xs:element name="text" type="xs:string"/>
-                <xs:element name="anything"/>
                 <xs:element name="anonymous"><xs:complexType/></xs:element>`,
                 tns
             );
@@ -201,7 +200,25 @@ suite('loadXsd polymorphism', () => {
                 null,
                 null,
                 null,
-                null,
+            ]);
+        });
+
+        test('Lists every named type that is not abstract for an element of xs:anyType', async () => {
+            const { elements } = await loadSchema(
+                `${family}<xs:simpleType name="Code"><xs:restriction base="xs:token"/></xs:simpleType>
+                <xs:complexType name="Extended"><xs:complexContent><xs:extension base="xs:anyType"/></xs:complexContent></xs:complexType>
+                <xs:element name="anything"/>
+                <xs:element name="blocked" type="xs:anyType" block="restriction"/>`,
+                tns
+            );
+            expect(
+                elements.map(element => [typesOf(element), element.blockBuiltins])
+            ).to.deep.equal([
+                [
+                    ['Later', 'Base', 'Derived', 'Narrow', 'Shown', 'Other', 'Code', 'Extended'],
+                    undefined,
+                ],
+                [['Extended'], true],
             ]);
         });
 
@@ -437,15 +454,17 @@ suite('loadXsd polymorphism', () => {
             );
         });
 
-        test('Rejects an xsi:type naming another type on an element of xs:anyType as unsupported', async () => {
-            const { elements } = await loadSchema('<xs:element name="anything"/>');
+        test('Validates an element of xs:anyType as the type named, reading it untyped', async () => {
+            const { elements } = await loadSchema(
+                '<xs:element name="anything"/><xs:complexType name="Empty"/>'
+            );
             const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
-            expect(() =>
-                parse(`<anything ${xsi} ${xs} xsi:type="xs:string">a</anything>`, elements[0]!)
-            ).to.throw(XeneverUnsupportedError, /^`xsi:type` on an element of `xs:anyType`/v);
             expect(
-                parse(`<anything ${xsi} ${xs} xsi:type="xs:anyType">a</anything>`, elements[0]!)
-            ).to.have.property('children');
+                parse(`<anything ${xsi} ${xs} xsi:type="xs:string">a</anything>`, elements[0]!)
+            ).to.deep.equal({ attributes: {}, children: [{ name: '#text', value: 'a' }] });
+            expect(() =>
+                parse(`<anything ${xsi} xsi:type="Empty">a</anything>`, elements[0]!)
+            ).to.throw(XeneverValidationError, /must be empty/v);
         });
 
         test('Reports types of one element whose names differ only by namespace as a limit', async () => {

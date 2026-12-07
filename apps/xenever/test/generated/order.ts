@@ -44,19 +44,22 @@ export const Address = x.complex({
     content: x.sequence([
         x.element('name', x.string(), {
             namespace: 'urn:example:order',
-            types: () => [Currency, Status, USState, SKU],
+            types: (): x.Type[] => [Currency, Status, USState, SKU],
         }),
         x.element('street', x.string(), {
             namespace: 'urn:example:order',
             maxOccurs: 'unbounded',
-            types: () => [Currency, Status, USState, SKU],
+            types: (): x.Type[] => [Currency, Status, USState, SKU],
         }),
         x.element('city', x.string(), {
             namespace: 'urn:example:order',
-            types: () => [Currency, Status, USState, SKU],
+            types: (): x.Type[] => [Currency, Status, USState, SKU],
         }),
         x.element('state', USState, { namespace: 'urn:example:order' }),
-        x.element('zip', Zip, { namespace: 'urn:example:order', types: () => [ShortZip] }),
+        x.element('zip', Zip, {
+            namespace: 'urn:example:order',
+            types: (): x.Type[] => [ShortZip],
+        }),
     ]),
 });
 
@@ -121,7 +124,7 @@ export const Items = x.complex({
                 content: x.sequence([
                     x.element('productName', x.string(), {
                         namespace: 'urn:example:order',
-                        types: () => [Currency, Status, USState, SKU],
+                        types: (): x.Type[] => [Currency, Status, USState, SKU],
                     }),
                     x.element('quantity', x.positiveInteger({ maxExclusive: 100 }), {
                         namespace: 'urn:example:order',
@@ -153,7 +156,7 @@ export const Note = x.complex({
             namespace: 'urn:example:order',
             minOccurs: 0,
             maxOccurs: 'unbounded',
-            types: () => [Currency, Status, USState, SKU],
+            types: (): x.Type[] => [Currency, Status, USState, SKU],
         }),
     ]),
     mixed: true,
@@ -209,7 +212,7 @@ export const PurchaseOrderType = x.complex({
             namespace: 'urn:example:order',
             nillable: true,
             minOccurs: 0,
-            types: () => [Currency, Status, USState, SKU],
+            types: (): x.Type[] => [Currency, Status, USState, SKU],
         }),
         x.choice([
             x.element('giftWrap', x.boolean(), { namespace: 'urn:example:order' }),
@@ -279,5 +282,5 @@ export type Comment = string | null;
 export const comment: x.ElementSchema<'comment', Comment> = x.element('comment', x.string(), {
     namespace: 'urn:example:order',
     nillable: true,
-    types: () => [Currency, Status, USState, SKU],
+    types: (): x.Type[] => [Currency, Status, USState, SKU],
 });

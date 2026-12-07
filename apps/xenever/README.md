@@ -153,7 +153,7 @@ An element's `default` or `fixed` value is read by the type the element is read 
 
 A type with `abstract: true` is never what an element is read as: an element of that type needs an `xsi:type` naming one of its `types`, and the abstract type is left out of the union. When two types an element may have differ only by namespace, give one a `key`, which is then its `type`.
 
-An element of a simple type keeps its value's shape whatever `xsi:type` names: it is validated as the type named, and read as its own type. It may be given a built-in type derived from its own, such as `xs:token` on an element of `xs:string`, unless it has `blockBuiltins: true`. Its `types` may list named simple types derived from its own, which `x.named` names, and named complex types with `text` that extend it with attributes. A simple type with neither a name nor facets is the built-in type of its kind, so `x.string()` is `xs:string`:
+An element of a simple type keeps its value's shape whatever `xsi:type` names: it is validated as the type named, and read as its own type. It may be given a built-in type derived from its own, such as `xs:token` on an element of `xs:string`, unless it has `blockBuiltins: true`. Its `types` may list named simple types derived from its own, which `x.named` names, and named complex types with `text` that extend it with attributes. A simple type with neither a name nor facets is the built-in type of its kind, so `x.string()` is `xs:string`.
 
 <!-- twoslash
 import { parse, x } from 'xenever';
@@ -168,6 +168,8 @@ parse(
 );
 // ' AB ': valid as a `Code`, and read as an `xs:string`
 ```
+
+An element of `xs:anyType` (the complex type named `anyType` in the XML Schema namespace) keeps its untyped value the same way. Every type derives from `xs:anyType`, so it may be given any built-in type, unless it has `blockBuiltins: true`, and any type its `types` lists, simple or complex. What the type named validates isn't validated again by the global declarations its wildcards have.
 
 `types` is a function, so it can list types declared further down. A type that holds an element it may itself be the type of, such as a group of shapes that is a shape, can't be inferred from its own initializer: annotate the getter's return type with `x.ComplexOf<Key, Value>`, as `x.ElementOf` does for `x.lazy`. Generated files always do.
 
@@ -245,7 +247,7 @@ Elements and types come back in document order. The first file comes first, then
 
 A reference to the head of a substitution group becomes an `x.choice`, with the reference's `minOccurs` and `maxOccurs`, of the head and every member of its group that may stand for it, in document order. An abstract head or member is left out, as are the members its `block` rules out. Each member keeps its own name as its key in `children`, so the value says which element the document used. As with any repeated `choice`, keyed `children` don't keep how members interleave: `<circle/><square/><circle/>` reads as two `circle`s and a `square`. When the order matters, list the type holding them in the `ordered` option (`--ordered` in the CLI), and its children are a list in document order. A member must have a type derived from its head's, by a method the head's `final` allows.
 
-Each named type keeps its `name` and `namespace`, and a complex type `abstract` when it is. An element whose type has other types derived from it gets them as its [`types`](#types-the-document-chooses), in document order, so the value of an element of a complex type has a `type`. Abstract types are left out, as are those derived by a method that the element's `block`, or its type's, rules out. An element of a simple type whose `block` lists `restriction` gets `blockBuiltins`, as every built-in type derives by restriction.
+Each named type keeps its `name` and `namespace`, and a complex type `abstract` when it is. An element whose type has other types derived from it gets them as its [`types`](#types-the-document-chooses), in document order, so the value of an element of a complex type other than `xs:anyType` has a `type`. An element of `xs:anyType` gets every named type. Abstract types are left out, as are those derived by a method that the element's `block`, or its type's, rules out. An element of a simple type or of `xs:anyType` whose `block` lists `restriction` gets `blockBuiltins`, as every built-in type derives by restriction.
 
 Files are only ever read from local paths, through `readFile`, which defaults to the file system. A `schemaLocation` that is a URL needs a `catalog` entry, and nothing is fetched. The XML namespace (`xml:lang` and the rest) is built in.
 
@@ -256,7 +258,7 @@ The options:
 - `catalog`: maps a location or namespace to a local path.
 - `bigint`: makes `xs:integer`, `xs:long` and the other big integer types `bigint`.
 - `ordered`: lists the complex types, or elements with an anonymous type, whose children keep their order. Names use Clark notation, `{namespace}local`. A name that matches no such type throws `XeneverOptionError`.
-- `unsafeIgnoreDerivedTypes`: gives no element of a complex type `types`, so values keep the shape they had in xenever 0.2.0, with no `type`, and an `xsi:type` on such an element may name only its own type. Named types keep their names, elements of simple types (whose values never change shape) keep their `types`, and substitution groups and abstract declarations load as without it.
+- `unsafeIgnoreDerivedTypes`: gives no element of a complex type other than `xs:anyType` `types`, so values keep the shape they had in xenever 0.2.0, with no `type`, and an `xsi:type` on such an element may name only its own type. Named types keep their names, elements of simple types and of `xs:anyType` (whose values never change shape) keep their `types`, and substitution groups and abstract declarations load as without it.
 
 The loader is strict. A construct outside the supported subset throws `XeneverUnsupportedError`. Unsupported constructs include `xs:redefine`, notations, chameleon includes and XSD 1.1. A schema that breaks the XML Schema rules throws `XeneverInvalidSchemaError`. Both errors carry the `filePath`, `line`, `column` and `path` of the construct. Each wildcard keeps its `processContents`, with the schema set's global declarations as its `declarations`, so a lax or strict wildcard validates what it matches. An element declared without a type is `xs:anyType`, whose content is lax. Identity constraints keep the prefixes their paths use, from where they are written, in `namespaces`.
 
@@ -330,7 +332,6 @@ Each of these fails with `XeneverUnsupportedError` when the XSD is loaded, at th
 
 And these fail with `XeneverUnsupportedError` when a document is parsed, at the `xsi:type` attribute:
 
-- `xsi:type` naming another type on an element of `xs:anyType`, which every type derives from.
 - `xsi:type` on an element that a lax or strict wildcard matched and no declaration declares.
 
 And this fails with `XeneverUnsupportedError` when generating TypeScript:

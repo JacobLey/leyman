@@ -510,16 +510,19 @@ export interface Element extends Occurs {
      * of the type it was read as.
      *
      * On an element of a simple type, they are named simple types, and named complex types with `text`
-     * (derived by extension, adding attributes), and the type selected only validates the element: its value is
-     * read as its own type, so its shape never changes.
+     * (derived by extension, adding attributes). On an element of `xs:anyType` (the complex type named
+     * `anyType` in the XML Schema namespace), they are any named types, as every type derives from it. On
+     * either, the type selected only validates the element: its value is read as its own type, so its shape
+     * never changes.
      */
     readonly types?: () => readonly Type[];
     /**
-     * Whether an `xsi:type` may name no built-in type derived from the element's simple type, only its own
-     * type and its `types`. Without it, an `xsi:type` on an element of a simple type may name any built-in type
-     * derived from it, such as `xs:token` on an element of `xs:string`
-     * ([XSD 1.0 Part 1 §3.14.6](https://www.w3.org/TR/xmlschema-1/#cos-st-derived-ok)). Every built-in type
-     * derives by restriction, so it is XSD's `block="restriction"`.
+     * Whether an `xsi:type` may name no built-in type derived from the element's type, only its own type and
+     * its `types`. Without it, an `xsi:type` on an element of a simple type may name any built-in type derived
+     * from it, such as `xs:token` on an element of `xs:string`
+     * ([XSD 1.0 Part 1 §3.14.6](https://www.w3.org/TR/xmlschema-1/#cos-st-derived-ok)), and on an element of
+     * `xs:anyType` any built-in type. Every built-in type derives by restriction, so it is XSD's
+     * `block="restriction"`. Only on an element of a simple type or of `xs:anyType`.
      */
     readonly blockBuiltins?: boolean;
 }

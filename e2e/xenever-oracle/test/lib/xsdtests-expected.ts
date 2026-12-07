@@ -752,10 +752,6 @@ export const limits: readonly Limit[] = [
         reason: 'A substitution group head in an `xs:all`, which holds elements only, not the choice of members the reference becomes',
     },
     {
-        pattern: /^`xsi:type` on an element of `xs:anyType` is not supported/v,
-        reason: 'An `xsi:type` naming another type on an element of `xs:anyType`, which every type derives from, so `types` would list them all',
-    },
-    {
         pattern:
             /^`xsi:type` on an element a wildcard matched that has no declaration is not supported/v,
         reason: 'An `xsi:type` on an element a lax or strict wildcard matched without a declaration, where the type named would be all there is to validate against',

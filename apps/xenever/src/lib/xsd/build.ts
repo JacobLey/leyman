@@ -142,7 +142,7 @@ export interface BuildOptions {
      */
     readonly ordered: ReadonlyMap<XmlElementNode, string>;
     /**
-     * Whether to give elements of complex types no `types` (`unsafeIgnoreDerivedTypes`).
+     * Whether to give elements of complex types other than `xs:anyType` no `types` (`unsafeIgnoreDerivedTypes`).
      */
     readonly ignoreDerivedTypes: boolean;
 }
@@ -1257,8 +1257,9 @@ export class SchemaBuilder {
      * abstract, by no method that its `block` or its type's lists. For an element of a simple type, they are
      * the types derived from it by no method its `block` lists: simple types, unless it lists `restriction`, by
      * which every simple type derives ([§3.14.6](https://www.w3.org/TR/xmlschema-1/#cos-st-derived-ok), clause
-     * 2.1), and complex types with simple content. Listing `restriction` also gives it `blockBuiltins`, when a
-     * built-in type derives from its type.
+     * 2.1), and complex types with simple content. For an element of `xs:anyType`, they are every named type
+     * that isn't abstract, derived by no method its `block` lists. Listing `restriction` also gives either
+     * `blockBuiltins`, when a built-in type derives from its type.
      *
      * @param named - the named types, in document order
      */
@@ -1271,7 +1272,7 @@ export class SchemaBuilder {
             if (type.kind === 'complex') {
                 this.#assignComplexTypes(declaration, type, at, candidates);
             } else {
-                this.#assignSimpleTypes(declaration, type, at, candidates);
+                this.#assignValidatingTypes(declaration, type, at, candidates);
             }
         }
     }
@@ -1290,9 +1291,14 @@ export class SchemaBuilder {
         at: Located,
         candidates: readonly Type[]
     ): void {
+        if (type === this.#builtins.get('anyType')) {
+            // Every type derives from it, and it has no `block` of its own.
+            this.#assignValidatingTypes(declaration, type, at, candidates);
+            return;
+        }
         const origin = this.#origins.get(type);
-        // Only a named type has types derived from it; `xs:anyType`, which all derive from, has no origin.
-        if (this.#options.ignoreDerivedTypes || !origin || type.name === undefined) {
+        // Only a named type has types derived from it.
+        if (!origin || this.#options.ignoreDerivedTypes || type.name === undefined) {
             return;
         }
         const block = new Set([
@@ -1306,16 +1312,17 @@ export class SchemaBuilder {
     }
 
     /**
-     * Gives an element declaration of a simple type its `types`, or `blockBuiltins` (see `#assignTypes`).
+     * Gives an element declaration of a simple type or of `xs:anyType` its `types`, and `blockBuiltins` (see
+     * `#assignTypes`).
      *
      * @param declaration - an element declaration built
-     * @param type - the simple type it declares
+     * @param type - the type it declares
      * @param at - the `xs:element` whose `block` applies to it
      * @param candidates - the named types that aren't abstract, in document order
      */
-    #assignSimpleTypes(
+    #assignValidatingTypes(
         declaration: Mutable<Element>,
-        type: SimpleType,
+        type: Type,
         at: Located,
         candidates: readonly Type[]
     ): void {
@@ -1324,7 +1331,8 @@ export class SchemaBuilder {
         if (getter) {
             declaration.types = getter;
         }
-        if (block.has('restriction') && builtinsDerivedFrom(type).size > 0) {
+        const hasBuiltins = type.kind === 'complex' || builtinsDerivedFrom(type).size > 0;
+        if (hasBuiltins && block.has('restriction')) {
             declaration.blockBuiltins = true;
         }
     }
@@ -1352,8 +1360,8 @@ export class SchemaBuilder {
         }
         let getter = getters.get(blockKey);
         if (getter === undefined) {
-            // A simple type derives from no complex type.
-            const isComplex = type.kind === 'complex';
+            // A simple type derives from no complex type but `xs:anyType`.
+            const isComplex = type.kind === 'complex' && type !== this.#builtins.get('anyType');
             const types = candidates.filter(
                 candidate =>
                     candidate !== type &&
