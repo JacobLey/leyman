@@ -3,6 +3,7 @@ import type * as Derive from './types.js';
 import { hkdf, pbkdf2 } from 'node:crypto';
 import { promisify } from 'node:util';
 import { decode } from '#encode';
+import { checkDeriveAlgorithm, checkHashAlgorithm } from '#internal/iso/lib/options.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
 import { BITS_PER_BYTE } from './defaults.js';
 import { hkdfKeySize, keySize, pbkdf2Iterations } from './options.js';
@@ -14,7 +15,9 @@ const hashAlgorithm = ({ algorithm, size }: HashAlgorithm): string =>
     algorithm === 'SHA1' ? 'sha1' : `sha${size}`;
 
 export const deriveKey: (typeof Derive)['deriveKey'] = async ({ secret, salt }, options = {}) => {
+    checkDeriveAlgorithm(options.algorithm);
     const hashOption = options.hash ?? defaultHash;
+    checkHashAlgorithm(hashOption);
     const digest = hashAlgorithm(hashOption);
 
     if (options.algorithm === 'HKDF') {

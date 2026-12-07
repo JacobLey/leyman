@@ -6,6 +6,7 @@ import { decrypt, encrypt } from '#encrypt';
 import { fixBytes, padBytes } from '#internal/iso/lib/bytes-length.js';
 import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
 import { curves, derivePublicKey, isOnCurve, NOT_ON_CURVE } from '#internal/iso/lib/math.js';
+import { checkCurve, checkEncryption } from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { decompressEccPublicKey } from './compression.js';
@@ -57,6 +58,7 @@ const checkPublicKey = (publicKey: Uint8ArrayBuffer, curve: Curve): void => {
 export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = async (
     curve = defaultCurve
 ) => {
+    checkCurve(curve);
     const ecdh = await crypto.subtle.generateKey(curveToKeyParams(curve), true, ['deriveKey']);
     const key = await crypto.subtle.exportKey('jwk', ecdh.privateKey);
     return padBytes(decode({ text: key.d!, encoding: 'base64url' }), eccMeta(curve).bytes);
@@ -96,6 +98,7 @@ export const generateEccPublicKey: (typeof Ecc)['generateEccPublicKey'] = (
     privateKey,
     curve = defaultCurve
 ) => {
+    checkCurve(curve);
     const { x, y } = getPublicKey(privateKey, curve);
     const { bytes } = eccMeta(curve);
     const decodedX = decode({ text: x.toString(HEX_SIZE), encoding: 'hex' });
@@ -184,6 +187,8 @@ export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (
     { data, publicKey, privateKey },
     { curve = defaultCurve, encryption = defaultEncryption, additionalData } = {}
 ) => {
+    checkCurve(curve);
+    checkEncryption(encryption);
     const secretKey = await eccSecret({ curve, privateKey, publicKey });
 
     const secret = await eccKey(secretKey.secret, curve, encryption);
@@ -206,6 +211,8 @@ export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (
     { encrypted, iv, publicKey, privateKey },
     { curve = defaultCurve, encryption = defaultEncryption, additionalData } = {}
 ) => {
+    checkCurve(curve);
+    checkEncryption(encryption);
     const { secret } = await eccSecret({ curve, privateKey, publicKey });
 
     return decrypt(

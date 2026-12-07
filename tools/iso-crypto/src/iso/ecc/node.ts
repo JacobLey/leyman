@@ -6,6 +6,7 @@ import { decode } from '#encode';
 import { decrypt, encrypt } from '#encrypt';
 import { padBytes } from '#internal/iso/lib/bytes-length.js';
 import { IsoCryptoInputError, platformError } from '#internal/iso/lib/errors.js';
+import { checkCurve, checkEncryption } from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { eccKey } from './key.js';
@@ -55,6 +56,7 @@ const computeSecret = (ecdh: ECDH, publicKey: InputText, curve: Curve): Uint8Arr
 export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = async (
     curve = defaultCurve
 ): Promise<Uint8ArrayBuffer> => {
+    checkCurve(curve);
     const ecdh = getECDH(curve);
     const { bytes } = eccMeta(curve);
     ecdh.generateKeys();
@@ -63,12 +65,17 @@ export const generateEccPrivateKey: (typeof Ecc)['generateEccPrivateKey'] = asyn
 export const generateEccPublicKey: (typeof Ecc)['generateEccPublicKey'] = (
     privateKey,
     curve = defaultCurve
-) => withPrivateKey(privateKey, curve).getPublicKey(null, 'compressed');
+) => {
+    checkCurve(curve);
+    return withPrivateKey(privateKey, curve).getPublicKey(null, 'compressed');
+};
 
 export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (
     { data, publicKey, privateKey },
     { curve = defaultCurve, encryption = defaultEncryption, additionalData } = {}
 ) => {
+    checkCurve(curve);
+    checkEncryption(encryption);
     const ecdh = withPrivateKey(privateKey, curve);
     const sharedSecret = computeSecret(ecdh, publicKey, curve);
     const encrypted = await encrypt(
@@ -88,6 +95,8 @@ export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (
     { encrypted, iv, publicKey, privateKey },
     { curve = defaultCurve, encryption = defaultEncryption, additionalData } = {}
 ) => {
+    checkCurve(curve);
+    checkEncryption(encryption);
     const ecdh = withPrivateKey(privateKey, curve);
     const sharedSecret = computeSecret(ecdh, publicKey, curve);
     return decrypt(

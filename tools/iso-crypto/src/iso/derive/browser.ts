@@ -1,6 +1,7 @@
 import type { HashAlgorithm } from '#internal/iso/lib/types.js';
 import type * as Derive from './types.js';
 import { decode } from '#encode';
+import { checkDeriveAlgorithm, checkHashAlgorithm } from '#internal/iso/lib/options.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
 import { hkdfKeySize, keySize, pbkdf2Iterations } from './options.js';
 
@@ -10,7 +11,9 @@ const hashAlgorithm = ({ algorithm, size }: HashAlgorithm): string =>
     algorithm === 'SHA1' ? 'SHA-1' : `SHA-${size}`;
 
 export const deriveKey: (typeof Derive)['deriveKey'] = async ({ secret, salt }, options = {}) => {
+    checkDeriveAlgorithm(options.algorithm);
     const hashOption = options.hash ?? defaultHash;
+    checkHashAlgorithm(hashOption);
     const hash = hashAlgorithm(hashOption);
     const name = options.algorithm ?? 'PBKDF2';
     const size =

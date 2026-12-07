@@ -348,10 +348,10 @@ Many methods in this module deal with "private" or "secret" values. Proper handl
 
 Every failure throws, or rejects with, one of two classes. Node.js and every browser throw the same class with the same message:
 
-| Class                      | Thrown for                                                                                                                                                                                                                                                                                                                                                                       |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `IsoCryptoInputError`      | Input iso-crypto can't use: invalid hex or base64, an IV of the wrong size, additional data outside GCM, a key size, iteration count or byte count out of range, a hash shorter than a GCM key, AES-192 where the platform lacks it, a raw key of the wrong size, an empty HMAC secret, a private key outside the curve's range, or a public key that isn't a point on the curve |
-| `IsoCryptoDecryptionError` | Content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, or CBC content that isn't whole blocks or has invalid padding                                                                                                                                                                    |
+| Class                      | Thrown for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `IsoCryptoInputError`      | Input iso-crypto can't use: an option outside its type (a hash, encryption, curve, encoding or key derivation algorithm it doesn't support, or a `randomBytes` size that isn't a number), input that isn't `InputText`, invalid hex or base64, an IV of the wrong size, additional data outside GCM, a key size, iteration count or byte count out of range, a hash shorter than a GCM key, AES-192 where the platform lacks it, a raw key of the wrong size, an empty HMAC secret, a private key outside the curve's range, or a public key that isn't a point on the curve |
+| `IsoCryptoDecryptionError` | Content that doesn't decrypt: GCM content, IV, secret or additional data that differ from what was encrypted, GCM content shorter than its tag, or CBC content that isn't whole blocks or has invalid padding                                                                                                                                                                                                                                                                                                                                                                |
 
 Both extend `IsoCryptoError`, which extends `Error`, so `instanceof IsoCryptoError` catches either. Messages say what was wrong without repeating the input, so they never contain a key or secret.
 
@@ -374,7 +374,7 @@ const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown
 });
 ```
 
-`verifyHmac` resolves `false` for a signature that doesn't match, and only rejects for input it can't use. Options outside their types, such as an unknown hash name from untyped code, aren't checked, and throw whatever the platform throws.
+`verifyHmac` resolves `false` for a signature that doesn't match, and only rejects for input it can't use. An option outside its type, such as an unknown hash name from untyped code or a cast, is checked like any other input: it throws an `IsoCryptoInputError`, or rejects with one from a function that returns a promise, not whatever the platform throws.
 
 ## Upgrading to 4.0
 
@@ -394,7 +394,7 @@ const decrypted = await decrypt({ encrypted, iv, secret }).catch((error: unknown
   | GCM content shorter than its tag                                       | `DOMException` `OperationError`                                                                   | `IsoCryptoDecryptionError` |
   | CBC content that isn't whole blocks, or has invalid padding            | Node.js `Error` (`ERR_OSSL_*`), Web Crypto `OperationError`                                       | `IsoCryptoDecryptionError` |
 
-  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser:
+  To keep iso-crypto 3's errors while you migrate, import from `iso-crypto/unsafe-legacy-errors` instead of `iso-crypto`. It has the same exports, and its functions throw iso-crypto 3's errors. Where its two builds differed, they throw what Node.js threw, so a `RangeError` for input iso-crypto 3 accepted in the browser. An option outside its type, which iso-crypto 3 didn't check, throws a `TypeError`:
 
   ```ts
   import { decrypt, encrypt } from 'iso-crypto/unsafe-legacy-errors';

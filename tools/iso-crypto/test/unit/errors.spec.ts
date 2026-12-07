@@ -26,7 +26,20 @@ import { unsafeLegacyErrors } from '#internal/iso/lib/legacy-errors.js';
 import * as BrowserRandom from '#internal/iso/random/browser.js';
 import * as NodeRandom from '#internal/iso/random/node.js';
 
+/**
+ * Functions both builds share, rather than one of each.
+ */
+const common = {
+    compressEccPublicKey: IsoCrypto.compressEccPublicKey,
+    decode: IsoCrypto.decode,
+    decodeObject: IsoCrypto.decodeObject,
+    decompressEccPublicKey: IsoCrypto.decompressEccPublicKey,
+    encode: IsoCrypto.encode,
+    encodeObject: IsoCrypto.encodeObject,
+};
+
 interface Build {
+    common: typeof common;
     derive: typeof Derive;
     ecc: typeof Ecc;
     encrypt: typeof Encrypt;
@@ -38,6 +51,7 @@ type BuildName = 'Browser' | 'Node';
 
 const builds: Readonly<Record<BuildName, Build>> = {
     Browser: {
+        common,
         derive: BrowserDerive,
         ecc: BrowserEcc,
         encrypt: BrowserEncrypt,
@@ -46,6 +60,7 @@ const builds: Readonly<Record<BuildName, Build>> = {
         random: BrowserRandom,
     },
     Node: {
+        common,
         derive: NodeDerive,
         ecc: NodeEcc,
         encrypt: NodeEncrypt,
@@ -147,6 +162,21 @@ const privateKeyRejected: Readonly<Record<BuildName, Outcome>> = {
     Node: platform(RangeError, { code: 'ERR_CRYPTO_INVALID_KEYTYPE' }),
 };
 const publicKeyRejectedByNode = platform(Error, { code: 'ERR_CRYPTO_ECDH_INVALID_PUBLIC_KEY' });
+
+// Messages for an option outside its type, as untyped code or a cast passes it
+const invalidHash =
+    "Hash must be 'raw', { algorithm: 'SHA1' } or { algorithm: 'SHA2', size: 256, 384 or 512 }";
+const invalidHashAlgorithm =
+    "Hash must be { algorithm: 'SHA1' } or { algorithm: 'SHA2', size: 256, 384 or 512 }";
+const invalidEncryption =
+    "Encryption must be { cipher: 'AES', mode: 'CBC' or 'CTR', size: 128, 192 or 256 } " +
+    "or { cipher: 'AES', mode: 'GCM', size: 128 or 256 }";
+const invalidCurve = "Curve must be 'p256', 'p384' or 'p521'";
+const invalidEncoding = "Encoding must be 'base64', 'base64url', 'hex' or 'utf8'";
+const invalidInput =
+    "Input must be a string, a Uint8Array, { text: string, encoding: 'base64', 'base64url', 'hex' or 'utf8' } " +
+    "or { text: Uint8Array, encoding: 'raw' }";
+const invalidOption = both(own(TypeError, {}));
 
 /**
  * Every kind of failure, and what each build throws for it.
@@ -363,6 +393,237 @@ const failures: readonly Failure[] = [
         },
     },
     {
+        name: 'An unknown hash name',
+        error: IsoCryptoInputError,
+        message: invalidHash,
+        run: async build => build.hash.hash('data', { algorithm: 'MD5' } as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'A SHA2 size that is not supported',
+        error: IsoCryptoInputError,
+        message: invalidHash,
+        run: async build => build.hash.hash('data', { algorithm: 'SHA2', size: 224 } as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'A SHA1 size other than 160',
+        error: IsoCryptoInputError,
+        message: invalidHash,
+        run: async build => build.hash.hash('data', { algorithm: 'SHA1', size: 256 } as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'A hash that is not an object',
+        error: IsoCryptoInputError,
+        message: invalidHash,
+        run: async build => build.hash.hash('data', 'sha256' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An HMAC hash of raw',
+        error: IsoCryptoInputError,
+        message: invalidHashAlgorithm,
+        run: async build => build.hmac.hmac({ data: 'data', secret }, { hash: 'raw' as never }),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown HMAC hash name to verify with',
+        error: IsoCryptoInputError,
+        message: invalidHashAlgorithm,
+        run: async build =>
+            build.hmac.verifyHmac(
+                { secret, data: 'data', signature: '' },
+                { hash: { algorithm: 'MD5' } as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown key derivation hash name',
+        error: IsoCryptoInputError,
+        message: invalidHashAlgorithm,
+        run: async build =>
+            build.derive.deriveKey(
+                { secret, salt: 'salt' },
+                { algorithm: 'HKDF', hash: { algorithm: 'MD5' } as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown key derivation algorithm',
+        error: IsoCryptoInputError,
+        message: "Key derivation algorithm must be 'PBKDF2' or 'HKDF'",
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, { algorithm: 'scrypt' as never }),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'A key size that is not a number',
+        error: IsoCryptoInputError,
+        message: 'Key size must be a positive multiple of 8 bits, got a value of type string',
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, { size: '256' as never }),
+        outcomes: both(own(RangeError, {})),
+    },
+    {
+        name: 'PBKDF2 iterations that are not a number',
+        error: IsoCryptoInputError,
+        message: 'PBKDF2 iterations must be a positive integer, got a value of type bigint',
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, { iterations: 1000n as never }),
+        outcomes: both(own(RangeError, {})),
+    },
+    {
+        name: 'A number of random bytes that is not a number',
+        error: IsoCryptoInputError,
+        message: 'Random byte count must be from 0 to 2147483647, got a value of type string',
+        run: async build => build.random.randomBytes('16' as never),
+        outcomes: both(own(RangeError, {})),
+    },
+    {
+        name: 'An unknown encryption mode',
+        error: IsoCryptoInputError,
+        message: invalidEncryption,
+        run: async build =>
+            build.encrypt.encrypt(
+                { data: 'data', secret },
+                { encryption: { cipher: 'AES', size: 256, mode: 'ECB' } as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'A 192-bit GCM key',
+        error: IsoCryptoInputError,
+        message: invalidEncryption,
+        run: async build =>
+            build.encrypt.encrypt(
+                { data: 'data', secret },
+                { encryption: { cipher: 'AES', size: 192, mode: 'GCM' } as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown cipher',
+        error: IsoCryptoInputError,
+        message: invalidEncryption,
+        run: async build =>
+            build.encrypt.decrypt(
+                { encrypted: new Uint8Array(16), iv: new Uint8Array(16), secret },
+                { encryption: { cipher: 'DES', size: 256, mode: 'CBC' } as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown hash name to fit an encryption key',
+        error: IsoCryptoInputError,
+        message: invalidHash,
+        run: async build =>
+            build.encrypt.decrypt(
+                { encrypted: new Uint8Array(32), iv: new Uint8Array(12), secret },
+                { hash: { algorithm: 'MD5' } as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown curve to generate a private key on',
+        error: IsoCryptoInputError,
+        message: invalidCurve,
+        run: async build => build.ecc.generateEccPrivateKey('secp256k1' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown curve to generate a public key on',
+        error: IsoCryptoInputError,
+        message: invalidCurve,
+        run: async build => build.ecc.generateEccPublicKey(privateKey, 'p224' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown curve to encrypt on',
+        error: IsoCryptoInputError,
+        message: invalidCurve,
+        run: async build =>
+            build.ecc.eccEncrypt(
+                { data: 'data', privateKey, publicKey },
+                { curve: 'P-256' as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown ECDH encryption',
+        error: IsoCryptoInputError,
+        message: invalidEncryption,
+        run: async build =>
+            build.ecc.eccDecrypt(
+                { privateKey, publicKey, encrypted: new Uint8Array(16), iv: new Uint8Array(16) },
+                { encryption: { cipher: 'AES', size: 512, mode: 'CTR' } as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown curve to compress a public key for',
+        error: IsoCryptoInputError,
+        message: invalidCurve,
+        run: build => build.common.compressEccPublicKey(publicKey, 'p999' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown curve to decompress a public key for',
+        error: IsoCryptoInputError,
+        message: invalidCurve,
+        run: build => build.common.decompressEccPublicKey(publicKey, {} as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown encoding to encode with',
+        error: IsoCryptoInputError,
+        message: invalidEncoding,
+        run: build => build.common.encode('data', 'binary' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown encoding to encode an empty object with',
+        error: IsoCryptoInputError,
+        message: invalidEncoding,
+        run: build => build.common.encodeObject({}, 'raw' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An unknown encoding to decode an empty object with',
+        error: IsoCryptoInputError,
+        message: invalidEncoding,
+        run: build => build.common.decodeObject({}, 'latin1' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Text with an unknown encoding',
+        error: IsoCryptoInputError,
+        message: invalidInput,
+        run: async build => build.hash.hash({ text: 'data', encoding: 'latin1' } as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Text with the raw encoding',
+        error: IsoCryptoInputError,
+        message: invalidInput,
+        run: build => build.common.decode({ text: 'data', encoding: 'raw' } as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Input that is not text',
+        error: IsoCryptoInputError,
+        message: invalidInput,
+        run: async build => build.hmac.hmac({ data: 123 as never, secret }),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Input of null',
+        error: IsoCryptoInputError,
+        message: invalidInput,
+        run: build => build.common.decode(null as never),
+        outcomes: invalidOption,
+    },
+    {
         name: 'Tampered GCM content',
         error: IsoCryptoDecryptionError,
         message: gcmFailed,
@@ -552,6 +813,69 @@ suite('Errors', () => {
             });
         });
     }
+
+    suite('An option outside its type', () => {
+        test('Throws synchronously from a function that returns a value', () => {
+            expect(() => IsoCrypto.encode('data', 'binary' as never)).to.throw(
+                IsoCryptoInputError,
+                invalidEncoding
+            );
+            expect(() => IsoCrypto.decode(null as never)).to.throw(
+                IsoCryptoInputError,
+                invalidInput
+            );
+            for (const build of Object.values(builds)) {
+                expect(() => build.ecc.generateEccPublicKey(privateKey, 'p224' as never)).to.throw(
+                    IsoCryptoInputError,
+                    invalidCurve
+                );
+            }
+            expect(() => Legacy.encode('data', 'binary' as never)).to.throw(
+                TypeError,
+                invalidEncoding
+            );
+        });
+
+        test('Rejects, without throwing, from a function that returns a promise', async () => {
+            for (const build of Object.values(builds)) {
+                const result = build.hash.hash('data', { algorithm: 'MD5' } as never);
+                await expect(result).to.be.rejectedWith(IsoCryptoInputError, invalidHash);
+            }
+        });
+
+        test('Accepts every value of its type', async () => {
+            for (const build of Object.values(builds)) {
+                const hashes = await Promise.all(
+                    (
+                        [
+                            'raw',
+                            { algorithm: 'SHA1' },
+                            { algorithm: 'SHA1', size: 160 },
+                            { algorithm: 'SHA2', size: 256 },
+                            { algorithm: 'SHA2', size: 384 },
+                            { algorithm: 'SHA2', size: 512 },
+                        ] as const
+                    ).map(async algorithm => build.hash.hash('data', algorithm))
+                );
+                expect(hashes.map(({ byteLength }) => byteLength)).to.deep.equal([
+                    4, 20, 20, 32, 48, 64,
+                ]);
+                const publicKeys = (['p256', 'p384', 'p521'] as const).map(curve =>
+                    build.ecc.generateEccPublicKey(new Uint8Array([7]), curve)
+                );
+                expect(publicKeys.map(({ byteLength }) => byteLength)).to.deep.equal([33, 49, 67]);
+            }
+            const decoded = (['base64', 'base64url', 'hex', 'utf8'] as const).map(encoding =>
+                IsoCrypto.decode({ text: IsoCrypto.encode('data', encoding), encoding })
+            );
+            expect(decoded.map(bytes => IsoCrypto.encode(bytes))).to.deep.equal(
+                Array.from({ length: 4 }, () => 'data')
+            );
+            expect(IsoCrypto.decode({ text: new Uint8Array(1), encoding: 'raw' })).to.deep.equal(
+                new Uint8Array(1)
+            );
+        });
+    });
 
     suite('In the browser', () => {
         afterEach(() => {

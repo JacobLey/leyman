@@ -6,6 +6,7 @@ import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
 import { checkTagLength, decryptionError } from '#internal/iso/lib/decrypt-errors.js';
 import { IsoCryptoInputError, platformError } from '#internal/iso/lib/errors.js';
 import { fitKey } from '#internal/iso/lib/fit-key.js';
+import { checkEncryption, checkHash } from '#internal/iso/lib/options.js';
 import { encryptionMeta } from '#internal/iso/lib/size-meta.js';
 import { defaultEncryption, defaultHash } from '#internal/iso/lib/types.js';
 import { randomBytes } from '#random';
@@ -60,6 +61,8 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (
     { data, secret },
     { encryption = defaultEncryption, hash: hashAlgorithm = defaultHash, additionalData } = {}
 ) => {
+    checkEncryption(encryption);
+    checkHash(hashAlgorithm);
     const sizes = encryptionMeta(encryption);
     const algorithm = encryptionToAlgorithm(encryption);
     const aad = decodeAdditionalData(encryption, additionalData);
@@ -95,6 +98,8 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (
     { encrypted, iv, secret },
     { encryption = defaultEncryption, hash: hashAlgorithm = defaultHash, additionalData } = {}
 ) => {
+    checkEncryption(encryption);
+    checkHash(hashAlgorithm);
     const algorithm = encryptionToAlgorithm(encryption);
     const aad = decodeAdditionalData(encryption, additionalData);
 

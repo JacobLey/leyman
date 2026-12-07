@@ -1,6 +1,7 @@
 import type { Encoding, InputText, Uint8ArrayBuffer } from './lib/types.js';
 import { IsoCryptoInputError, ownError, platformError } from './lib/errors.js';
 import { inputToEncoding } from './lib/input-to-encoding.js';
+import { checkEncoding, checkInputText } from './lib/options.js';
 import { defaultEncoding } from './lib/types.js';
 
 const BITS_PER_HEX = 4;
@@ -99,10 +100,11 @@ const fromHex = (str: string): Uint8ArrayBuffer => {
  *
  * @param input - text to decode
  * @returns decoded
- * @throws {IsoCryptoInputError} for hex text with characters other than 0-9 and a-f (in either case), or text that
- * isn't valid base64 or base64url
+ * @throws {IsoCryptoInputError} for input that isn't `InputText`, hex text with characters other than 0-9 and a-f (in
+ * either case), or text that isn't valid base64 or base64url
  */
 export const decode = (input: InputText): Uint8ArrayBuffer => {
+    checkInputText(input);
     const { encoding, text } = inputToEncoding(input);
 
     if (encoding === 'raw') {
@@ -120,11 +122,14 @@ export const decode = (input: InputText): Uint8ArrayBuffer => {
  * @param input - content to encoded
  * @param [encoding] - encoding to use, defaults to UTF-8
  * @returns encoded
+ * @throws {IsoCryptoInputError} for an encoding other than `base64`, `base64url`, `hex` or `utf8`, or input `decode`
+ * refuses
  */
 export const encode = (
     input: InputText,
     encoding: Encoding | undefined = defaultEncoding
 ): string => {
+    checkEncoding(encoding);
     const buffer = decode(input);
 
     if (encoding === 'utf8') {

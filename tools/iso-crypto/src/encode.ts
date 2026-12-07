@@ -1,6 +1,11 @@
 import type { Encoding, Uint8ArrayBuffer } from './iso/lib/types.js';
 import { decode, encode } from '#encode';
+import { checkEncoding } from './iso/lib/options.js';
 import { defaultEncoding } from './iso/lib/types.js';
+
+/**
+ * @import { IsoCryptoInputError } from './iso/lib/errors.js'
+ */
 
 export { decode, encode, type Encoding };
 
@@ -28,11 +33,14 @@ type Decoded<T extends PropertiesOf<T, Uint8ArrayBuffer>> = Replace<string, T>;
  * @param obj - map of key to string
  * @param [encoding] - encoding of strings, defaults to UTF-8
  * @returns same interface as input, with Uint8Array
+ * @throws {IsoCryptoInputError} for an encoding other than `base64`, `base64url`, `hex` or `utf8`, even when the object
+ * is empty, or a value `decode` refuses
  */
 export const decodeObject = <T extends PropertiesOf<T, string>>(
     obj: T,
     encoding: Encoding = defaultEncoding
 ): Encoded<T> => {
+    checkEncoding(encoding);
     const result: Partial<Encoded<T>> = {};
     // An optional property is absent rather than `undefined`, so every value present is text
     for (const [key, text] of Object.entries(obj as Readonly<Record<string, string>>)) {
@@ -49,11 +57,14 @@ export const decodeObject = <T extends PropertiesOf<T, string>>(
  * @param obj - map of key to Uint8Array
  * @param [encoding] - encoding to use, defaults to UTF-8
  * @returns same interface as input, with strings
+ * @throws {IsoCryptoInputError} for an encoding other than `base64`, `base64url`, `hex` or `utf8`, even when the object
+ * is empty, or a value `encode` refuses
  */
 export const encodeObject = <T extends PropertiesOf<T, Uint8ArrayBuffer>>(
     obj: T,
-    encoding?: Encoding
+    encoding: Encoding = defaultEncoding
 ): Decoded<T> => {
+    checkEncoding(encoding);
     const result: Partial<Decoded<T>> = {};
     // An optional property is absent rather than `undefined`, so every value present is bytes
     for (const [key, arr] of Object.entries(obj as Readonly<Record<string, Uint8ArrayBuffer>>)) {

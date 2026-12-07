@@ -2,6 +2,7 @@ import type { HashAlgorithm, InputText } from '#internal/iso/lib/types.js';
 import type * as Hmac from './types.js';
 import { decode } from '#encode';
 import { decodeHmacSecret } from '#internal/iso/lib/hmac-secret.js';
+import { checkHashAlgorithm } from '#internal/iso/lib/options.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
 
 const { crypto } = globalThis;
@@ -13,14 +14,16 @@ const importKey = async (
     secret: InputText,
     hash: HashAlgorithm,
     usage: KeyUsage
-): Promise<CryptoKey> =>
-    crypto.subtle.importKey(
+): Promise<CryptoKey> => {
+    checkHashAlgorithm(hash);
+    return crypto.subtle.importKey(
         'raw',
         decodeHmacSecret(secret),
         { name: 'HMAC', hash: hashAlgorithm(hash) },
         false,
         [usage]
     );
+};
 
 export const hmac: (typeof Hmac)['hmac'] = async (
     { data, secret },

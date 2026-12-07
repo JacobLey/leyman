@@ -302,6 +302,78 @@ const failures: readonly Failure[] = [
             }),
     },
     {
+        name: 'An unknown hash name',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.hash('data', { algorithm: 'MD5' } as never),
+    },
+    {
+        name: 'An HMAC hash of raw',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.hmac({ data: 'data', secret: 'secret' }, { hash: 'raw' as never }),
+    },
+    {
+        name: 'An unknown key derivation algorithm',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso =>
+            iso.deriveKey({ secret: 'secret', salt: 'salt' }, { algorithm: 'scrypt' as never }),
+    },
+    {
+        name: 'An unknown encryption mode',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso =>
+            iso.encrypt(
+                { data: 'data', secret: 'secret' },
+                { encryption: { cipher: 'AES', size: 256, mode: 'ECB' } as never }
+            ),
+    },
+    {
+        name: 'A 192-bit GCM key',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso =>
+            iso.decrypt(
+                { encrypted: new Uint8Array(32), iv: new Uint8Array(12), secret: 'secret' },
+                { encryption: { cipher: 'AES', size: 192, mode: 'GCM' } as never }
+            ),
+    },
+    {
+        name: 'An unknown curve',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.generateEccPrivateKey('secp256k1' as never),
+    },
+    {
+        name: 'An unknown encoding',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.encode('data', 'binary' as never),
+    },
+    {
+        name: 'Text with an unknown encoding',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.hash({ text: 'data', encoding: 'latin1' } as never),
+    },
+    {
+        name: 'A number of random bytes that is not a number',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso => iso.randomBytes('16' as never),
+    },
+    {
         name: 'Tampered GCM content',
         error: 'IsoCryptoDecryptionError',
         cause: 'OperationError',

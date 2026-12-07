@@ -1,5 +1,6 @@
 import type { HashAlgorithm } from '#internal/iso/lib/types.js';
 import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
+import { received } from '#internal/iso/lib/options.js';
 import { Sizes } from '#internal/iso/lib/types.js';
 import { BITS_PER_BYTE, defaultIterations, defaultSize } from './defaults.js';
 
@@ -31,7 +32,7 @@ export const keySize = (size: number | undefined = defaultSize): number => {
     if (!Number.isSafeInteger(size) || size <= 0 || size % BITS_PER_BYTE !== 0) {
         throw ownError(
             IsoCryptoInputError,
-            `Key size must be a positive multiple of 8 bits, got ${size}`,
+            `Key size must be a positive multiple of 8 bits, got ${received(size)}`,
             message => new RangeError(message)
         );
     }
@@ -78,7 +79,7 @@ export const pbkdf2Iterations = (iterations: number | undefined = defaultIterati
     if (!Number.isSafeInteger(iterations) || iterations <= 0) {
         throw ownError(
             IsoCryptoInputError,
-            `PBKDF2 iterations must be a positive integer, got ${iterations}`,
+            `PBKDF2 iterations must be a positive integer, got ${received(iterations)}`,
             message => new RangeError(message)
         );
     }

@@ -1,0 +1,5 @@
+---
+"iso-crypto": patch
+---
+
+Every option is checked against its type when called, so a value outside it, such as an unknown hash name from untyped JavaScript or a cast, throws an `IsoCryptoInputError` (or rejects with one, from a function that returns a promise) with the same message on Node.js and in every browser. It used to throw whatever `node:crypto` or Web Crypto threw, which differed, or was taken for another value: `encode` with an unknown encoding returned base64url, `decode` read text with an unknown encoding as base64, and `deriveKey` on Node.js ran PBKDF2 for an unknown algorithm. The options checked are hashes (including `size`, and `raw` only where hashing can be skipped), encryptions (including AES-GCM's 128 or 256 bits), curves, encodings, `deriveKey`'s `algorithm`, `InputText` itself, and `randomBytes`' size and `deriveKey`'s `size` and `iterations`, which must be numbers. `iso-crypto/unsafe-legacy-errors` throws a `TypeError` for an option outside its type, as iso-crypto 3 didn't check them.
