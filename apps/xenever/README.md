@@ -102,6 +102,9 @@ A `default` or `fixed` value is written as text, as in an XSD, and a `fixed` val
 
 A wildcard validates what it matches as its `processContents` says, as XSD does, while the value keeps its untyped shape. The default is `'strict'`: each element needs one of the wildcard's `declarations`, the global declarations it may match by name, and is validated against it. `'lax'` validates only the elements that have a declaration, and `'skip'` validates nothing:
 
+<!-- twoslash
+import { x } from 'xenever';
+-->
 ```ts
 const note = x.element('note', x.string());
 const extensible = x.element(
@@ -120,6 +123,9 @@ const extensible = x.element(
 
 In XSD, a document may give an element a type derived from its own, with an `xsi:type` attribute. An element's `types` lists the named complex types it may be given, besides its own. Its value then has a `type`, the name of the type it was read as, and is typed as a union to narrow on:
 
+<!-- twoslash
+import { parse, x } from 'xenever';
+-->
 ```ts
 const Shape = x.complex({ name: 'Shape', attributes: [x.attribute('id', x.token())] });
 const Circle = x.complex({
@@ -161,6 +167,9 @@ An element can declare keys, as XSD's `xs:key`, `xs:unique` and `xs:keyref` do. 
 
 `options` takes a `namespace` for the constraint's name, and `namespaces`, the prefixes its paths use, mapped to namespace names.
 
+<!-- twoslash
+import { parse, x } from 'xenever';
+-->
 ```ts
 const sku = x.key('sku', 'item', ['@sku']);
 const order = x.element(
@@ -203,6 +212,9 @@ Document errors have `line`, `column`, `offset` and `path` (such as `/order/item
 
 `loadXsd` reads an XSD, along with every file it includes and imports, into the same schema values the `x` builders make. Each global element is ready for `parse`, and each named type is one shared object wherever it's used.
 
+<!-- twoslash
+declare const xml: string;
+-->
 ```ts
 import { parse } from 'xenever';
 import { loadXsd } from 'xenever/xsd';
@@ -210,7 +222,7 @@ import { loadXsd } from 'xenever/xsd';
 const { elements, types } = await loadXsd('schemas/order.xsd', {
     catalog: { 'https://example.com/common.xsd': 'schemas/common.xsd' },
 });
-const order = parse(xml, elements[0]);
+const order = parse(xml, elements[0]!);
 ```
 
 Elements and types come back in document order. The first file comes first, then the files it includes and imports, depth first. An element whose type contains itself becomes an `x.lazy` reference. Groups and attribute groups are inlined.
