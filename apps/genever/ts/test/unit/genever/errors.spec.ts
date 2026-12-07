@@ -283,6 +283,69 @@ suite('errors', () => {
                 'Only OpenAPI 3.0 and 3.1 documents are supported, found "3.2.0"',
             ],
             [
+                'a minProperties that is not a count',
+                { type: 'object', minProperties: 'x' },
+                GeneverInvalidSchemaError,
+                '#/minProperties',
+                'Must be a non-negative integer',
+            ],
+            [
+                'a negative maxProperties',
+                { type: 'object', maxProperties: -1 },
+                GeneverInvalidSchemaError,
+                '#/maxProperties',
+                'Must be a non-negative integer',
+            ],
+            [
+                'a minContains that is not a count',
+                { type: 'array', contains: {}, minContains: 'a' },
+                GeneverInvalidSchemaError,
+                '#/minContains',
+                'Must be a non-negative integer',
+            ],
+            [
+                'a maxContains that is not a count',
+                { type: 'array', contains: {}, maxContains: 'a' },
+                GeneverInvalidSchemaError,
+                '#/maxContains',
+                'Must be a non-negative integer',
+            ],
+            [
+                'a bad keyword in additionalProperties',
+                { type: 'object', additionalProperties: { type: 'string', minLength: -1 } },
+                GeneverInvalidSchemaError,
+                '#/additionalProperties/minLength',
+                'Must be a non-negative integer',
+            ],
+            [
+                'a bad keyword in propertyNames',
+                { type: 'object', propertyNames: { minLength: -1 } },
+                GeneverInvalidSchemaError,
+                '#/propertyNames/minLength',
+                'Must be a non-negative integer',
+            ],
+            [
+                'a bad keyword in not',
+                { type: 'string', not: { minLength: -1 } },
+                GeneverInvalidSchemaError,
+                '#/not/minLength',
+                'Must be a non-negative integer',
+            ],
+            [
+                'a discriminator without a propertyName in plain JSON Schema',
+                { type: 'object', discriminator: {} },
+                GeneverInvalidSchemaError,
+                '#/discriminator/propertyName',
+                'discriminator must have a propertyName',
+            ],
+            [
+                'dependentRequired of something other than names',
+                { type: 'object', dependentRequired: { a: { type: 'object' } } },
+                GeneverInvalidSchemaError,
+                '#/dependentRequired/a',
+                'Must be an array of strings',
+            ],
+            [
                 'an OpenAPI keyword in plain JSON Schema',
                 { type: 'string', example: 'x' },
                 GeneverStrictModeError,
@@ -338,6 +401,18 @@ suite('errors', () => {
                 expect(() => genever(schema)).not.to.throw();
             });
         }
+
+        test('a boolean minimum, even in OpenAPI 3.0', () => {
+            // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
+            const error = assert.throws(() =>
+                genever({ type: 'number', minimum: true }, { openApi30: true })
+            ) as unknown;
+            expect(error).to.be.instanceOf(GeneverInvalidSchemaError);
+            expect(error).to.include({
+                pointer: '#/minimum',
+                message: 'Must be a number (at #/minimum)',
+            });
+        });
 
         test('$recursiveRef is unsupported, even outside strict mode', () => {
             // eslint-disable-next-line @typescript-eslint/no-confusing-void-expression -- Chai's `assert.throws` returns the error it caught, though its type says `void`
