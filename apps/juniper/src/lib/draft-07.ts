@@ -190,8 +190,8 @@ const convert = (schema: unknown): unknown => {
             'contains',
         ])
     ) {
-        output[Object.hasOwn(input, 'prefixItems') ? 'additionalItems' : 'items'] =
-            unevaluatedItems;
+        // After `prefixItems`, this becomes `additionalItems` below
+        output.items = unevaluatedItems;
     }
 
     // `items` applies to the items after `prefixItems`, which draft-07 calls `additionalItems`

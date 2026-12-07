@@ -55,6 +55,51 @@ suite('draft-07', () => {
         });
     });
 
+    test('Converts the subschemas of every keyword that holds them', () => {
+        const sub = { prefixItems: [{ type: 'string' }] };
+        const converted = { items: [{ type: 'string' }] };
+        expect(
+            toDraft07(
+                customSchema({
+                    additionalProperties: sub,
+                    allOf: [sub],
+                    anyOf: [sub],
+                    contains: sub,
+                    contentSchema: sub,
+                    dependentSchemas: { a: sub },
+                    else: sub,
+                    if: sub,
+                    items: sub,
+                    not: sub,
+                    oneOf: [sub],
+                    patternProperties: { '^a': sub },
+                    properties: { a: sub },
+                    propertyNames: sub,
+                    then: sub,
+                })
+            )
+        ).to.deep.equal({
+            additionalProperties: converted,
+            allOf: [converted],
+            anyOf: [converted],
+            contains: converted,
+            contentSchema: converted,
+            dependencies: { a: converted },
+            else: converted,
+            if: converted,
+            items: converted,
+            not: converted,
+            oneOf: [converted],
+            patternProperties: { '^a': converted },
+            properties: { a: converted },
+            propertyNames: converted,
+            then: converted,
+        });
+        expect(
+            toDraft07(customSchema({ unevaluatedItems: sub, unevaluatedProperties: sub }))
+        ).to.deep.equal({ additionalProperties: converted, items: converted });
+    });
+
     suite('prefixItems', () => {
         test('Tuple', () => {
             const schema = tupleSchema().prefixItem(stringSchema()).prefixItem(numberSchema());
@@ -116,6 +161,11 @@ suite('draft-07', () => {
             );
         });
 
+        test('minContains and maxContains without contains are kept', () => {
+            const schema = customSchema({ minContains: 0, maxContains: 2 });
+            expect(toDraft07(schema)).to.deep.equal({ minContains: 0, maxContains: 2 });
+        });
+
         test('maxContains has no draft-07 form', () => {
             const schema = arraySchema({ maxContains: 2 }).contains(stringSchema());
             expect(() => toDraft07(schema)).to.throw(
@@ -165,6 +215,17 @@ suite('draft-07', () => {
                 { c: 3 },
             ]);
         });
+
+        test('dependentRequired alone', () => {
+            const schema = objectSchema({
+                properties: { a: numberSchema(), b: numberSchema() },
+            }).dependentRequired('a', ['b']);
+            expect(toDraft07(schema)).to.deep.equal({
+                type: 'object',
+                properties: { a: { type: 'number' }, b: { type: 'number' } },
+                dependencies: { a: ['b'] },
+            });
+        });
     });
 
     suite('unevaluatedProperties', () => {
@@ -196,6 +257,23 @@ suite('draft-07', () => {
             });
             expectSameValidation(schema, [{ a: 1, b: 2 }]);
         });
+
+        const applicators = {
+            $ref: '#/$defs/A',
+            anyOf: [true],
+            dependentSchemas: { a: true },
+            if: true,
+            oneOf: [true],
+        };
+        for (const [keyword, value] of Object.entries(applicators)) {
+            test(`No draft-07 form beside ${keyword}`, () => {
+                const schema = customSchema({ [keyword]: value, unevaluatedProperties: false });
+                expect(() => toDraft07(schema)).to.throw(
+                    Error,
+                    'JSON Schema target: "draft-07" does not support "unevaluatedProperties" here'
+                );
+            });
+        }
 
         test('Dropped when true', () => {
             const schema = objectSchema().unevaluatedProperties(true);
@@ -321,6 +399,7 @@ suite('draft-07', () => {
                     c: { $ref: '#/properties/$defs' },
                     d: { $ref: '#/properties/$defs/$defs/a' },
                     e: { $ref: '#/allOf/0/$defs/a' },
+                    f: { $ref: '#/items/$defs/a' },
                 },
                 $defs: { A: { properties: { b: { type: 'string' } } } },
             });
@@ -331,6 +410,7 @@ suite('draft-07', () => {
                     c: { $ref: '#/properties/$defs' },
                     d: { $ref: '#/properties/$defs/definitions/a' },
                     e: { $ref: '#/allOf/0/definitions/a' },
+                    f: { $ref: '#/items/definitions/a' },
                 },
                 definitions: { A: { properties: { b: { type: 'string' } } } },
             });
@@ -369,13 +449,63 @@ suite('draft-07', () => {
             });
             expectSameValidation(schema, ['a', 'abcd', 'b', 1]);
         });
+
+        test('Moves into a new allOf', () => {
+            const schema = customSchema({
+                $ref: '#/$defs/Name',
+                maxLength: 3,
+                $defs: { Name: { type: 'string' } },
+            });
+            expect(toDraft07(schema)).to.deep.equal({
+                maxLength: 3,
+                allOf: [{ $ref: '#/definitions/Name' }],
+                definitions: { Name: { type: 'string' } },
+            });
+        });
+
+        test('Stays beside annotations', () => {
+            const annotations = {
+                $comment: 'A comment',
+                default: 'a',
+                deprecated: true,
+                description: '#/$defs/Name',
+                examples: ['a'],
+                readOnly: true,
+                title: 'Name',
+                writeOnly: true,
+            };
+            const schema = customSchema({
+                $ref: '#/$defs/Name',
+                $schema: 'https://json-schema.org/draft/2020-12/schema',
+                ...annotations,
+                $defs: { Name: { type: 'string' } },
+            });
+            expect(toDraft07(schema)).to.deep.equal({
+                $ref: '#/definitions/Name',
+                $schema: 'https://json-schema.org/draft-07/schema#',
+                ...annotations,
+                definitions: { Name: { type: 'string' } },
+            });
+        });
     });
 
-    test('Keywords with no draft-07 form', () => {
-        const schema = customSchema({ $dynamicRef: '#node' });
-        expect(() => toDraft07(schema)).to.throw(
-            Error,
-            'JSON Schema target: "draft-07" does not support "$dynamicRef" here'
-        );
-    });
+    for (const keyword of [
+        '$anchor',
+        '$dynamicAnchor',
+        '$dynamicRef',
+        '$recursiveAnchor',
+        '$recursiveRef',
+        '$vocabulary',
+    ]) {
+        test(`${keyword} has no draft-07 form`, () => {
+            const schema = customSchema({ [keyword]: '#node' });
+            // Unlike `.to.throw(Error, message)`, which passes when `undefined` is thrown
+            expect(() => toDraft07(schema))
+                .to.throw(Error)
+                .with.property(
+                    'message',
+                    `JSON Schema target: "draft-07" does not support "${keyword}" here`
+                );
+        });
+    }
 });
