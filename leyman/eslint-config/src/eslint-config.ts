@@ -768,6 +768,10 @@ export default async function makeEslintConfigForPackage({
         'sonarjs/no-duplicate-string': 'off',
         // Doesn't see tests registered through a chain, e.g. mocha-chain's `beforeEach(...).test(...)`
         'sonarjs/no-empty-test-file': 'off',
+        // Counts pnpm-workspace.yaml's `packages` globs as dependency names, so a negated one (`!**/test/**`) matches
+        // every import, and it reads a `#` subpath import as an empty package name. `import-x/no-extraneous-dependencies`
+        // checks each import against the package's own manifest, and an undeclared package doesn't resolve under pnpm.
+        'sonarjs/no-implicit-dependencies': 'off',
         // Namespace imports (`import * as`) are allowed
         'sonarjs/no-wildcard-import': 'off',
         // Suggests chai property assertions (`.to.be.null`), which no-unused-expressions forbids
