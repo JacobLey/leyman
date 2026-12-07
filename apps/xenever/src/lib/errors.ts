@@ -210,7 +210,7 @@ export class XeneverInvalidSchemaError extends XeneverSchemaError {
 }
 
 /**
- * The schema is valid, but uses a construct xenever doesn't support, e.g. a substitution group in an XSD.
+ * The schema is valid, but uses a construct xenever doesn't support, e.g. `xs:redefine` in an XSD.
  */
 export class XeneverUnsupportedError extends XeneverSchemaError {
     /**

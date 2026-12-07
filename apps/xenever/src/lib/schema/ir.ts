@@ -3,7 +3,8 @@ import type { XmlAttribute, XmlNode } from './infer.js';
 /**
  * The schema IR: plain, JSON-serializable data tagged by `kind`, which the `x` builders return and `parse`
  * reads. A hand-written `as const` literal of the same shape works too. The only functions are getters read when
- * the schema is first used: `x.lazy`'s, for recursion, and a wildcard's `declarations`.
+ * the schema is first used: `x.lazy`'s, for recursion, a wildcard's `declarations`, and the `types` of an element
+ * or wildcard.
  */
 
 /**

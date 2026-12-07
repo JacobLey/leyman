@@ -171,11 +171,24 @@ parse(
 // ' AB ': valid as a `Code`, and read as an `xs:string`
 ```
 
-An element of `xs:anyType` (the complex type named `anyType` in the XML Schema namespace) keeps its untyped value the same way. Every type derives from `xs:anyType`, so it may be given any built-in type, unless it has `blockBuiltins: true`, and any type its `types` lists, simple or complex. What the type named validates isn't validated again by the global declarations its wildcards have.
+An element of `xs:anyType` (the complex type named `anyType` in the XML Schema namespace) keeps its untyped value the same way. Every type derives from `xs:anyType`, so it may be given any built-in type, unless it has `blockBuiltins: true`, and any type its `types` lists, simple or complex. What the type named validates isn't validated again by the global declarations its wildcards have. `parse` knows `xs:anyType` by its name alone, so when you write it with the builders, give it the content `loadXsd` does, with `declarations` and `types` on its wildcards for what they should validate:
+
+<!-- twoslash
+import { x } from 'xenever';
+-->
+```ts
+const anyType = x.complex({
+    name: 'anyType',
+    namespace: 'http://www.w3.org/2001/XMLSchema',
+    mixed: true,
+    attributes: [x.anyAttribute({ processContents: 'lax' })],
+    content: x.sequence([x.any({ processContents: 'lax', minOccurs: 0, maxOccurs: 'unbounded' })]),
+});
+```
 
 `types` is a function, so it can list types declared further down. A type that holds an element it may itself be the type of, such as a group of shapes that is a shape, can't be inferred from its own initializer: annotate the getter's return type with `x.ComplexOf<Key, Value>`, as `x.ElementOf` does for `x.lazy`. Generated files always do.
 
-Each element built with `x.element` also implements [Standard Schema](https://standardschema.dev/) (`StandardSchemaV1<string, T>`), so a library that takes one can validate an XML string with it.
+Each element built with `x.element` also implements [Standard Schema](https://standardschema.dev/) (`StandardSchemaV1<string, T>`), so a library that takes one can validate an XML string with it. Its `validate` returns the document's problems as issues, and throws the schema value's own errors as `parse` does.
 
 ## Identity constraints
 
@@ -226,7 +239,7 @@ Every error extends `XeneverError`:
 - `XeneverLoadError`: an XSD file couldn't be read.
 - `XeneverOptionError`: an option names something the schema doesn't have, such as an `ordered` name that is no complex type.
 
-Document errors have `line`, `column`, `offset` and `path` (such as `/order/item[2]/quantity`), also repeated at the end of the message. `parse` throws the first problem it finds.
+Document errors have `line`, `column`, `offset` and `path` (such as `/order/item[2]/quantity`), also repeated at the end of the message. `parse` throws the first problem it finds. Schema errors have a `path`: a JSON Pointer into the schema value (such as `/type/facets/minInclusive`), or for an XSD the path to the construct, with its `filePath`, `line` and `column`. `XeneverDocumentError` and `XeneverSchemaError` are the base classes of the two kinds, so one `instanceof` covers each.
 
 ## `xenever/xsd`
 
