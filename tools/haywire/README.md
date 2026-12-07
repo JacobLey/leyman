@@ -1594,7 +1594,7 @@ Every specific error is exported too, with the details of the failure as propert
 
 All other errors thrown by Haywire will extend this class, and it is the most low level version.
 
-It is also thrown directly when requesting an instance from a container that has been [disposed](#disposing-containers).
+It is abstract, so a request to a container that has been [disposed](#disposing-containers) throws its subclass `HaywireContainerDisposedError`.
 
 #### `HaywireModuleValidationError`
 
