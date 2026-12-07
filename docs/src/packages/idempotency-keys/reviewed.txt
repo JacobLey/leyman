@@ -4,7 +4,7 @@
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- idempotency-keys`, never by hand.
 f24cd254001ad7812a404348f889b9f5676af3509ba30b5f9ddd3c0a215709d9  tools/idempotency-keys/SPEC.md
 e50b5af2c7f15fcbfd87f3d12d2ad60e5f61616f838f6d18ebe20c7c8eac72e6  tools/idempotency-keys/go/README.md
-394999f1140ddba56be827d7aa22472e17f4d0823e0abdc9cfecd46fc7a29377  tools/idempotency-keys/ts/README.md
+1c53f771b65cd5f623f6eea161b0b7cfb64efb62465469eb8c7cb0163c651f0b  tools/idempotency-keys/ts/README.md
 af05cea4ad67a3025b7187e7427fd588bbf5e79124b1f31933a1160b757b4a97  tools/idempotency-keys/ts/dist/dynamodb.d.ts
 f9dfc12d8f5106bd49f4c94afc997b8132ca3a90f1a8b00210b970fa66bccd62  tools/idempotency-keys/ts/dist/idempotency-keys.d.ts
 06690cbc2f8fe4ad5420426b800145a37e48e8baabc46a6c8eec3c76f80ee241  tools/idempotency-keys/ts/dist/lib/attempt.d.ts

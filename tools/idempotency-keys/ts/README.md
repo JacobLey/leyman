@@ -233,7 +233,7 @@ The [test helpers](https://github.com/JacobLey/leyman/blob/main/tools/idempotenc
 
 | Option               | Type                                    | Default                | Description                                                                                                                                                                                                                                                                                                      |
 | -------------------- | --------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `store`              | `IdempotencyStore`                      | —                      | Required. A `PostgresStore`, a `ValkeyStore`, or [your own](#writing-a-store).                                                                                                                                                                                                                                   |
+| `store`              | `IdempotencyStore`                      | —                      | Required. A `PostgresStore`, a `DynamoDbStore`, a `ValkeyStore`, or [your own](#writing-a-store).                                                                                                                                                                                                                |
 | `notifier`           | `IdempotencyNotifier`                   | none                   | Wakes waiting requests, on this server and others, when a key's request ends. Without one, they only poll.                                                                                                                                                                                                       |
 | `ttlMs`              | `number`                                | `86_400_000` (24 h)    | How long a key lasts from when it was claimed.                                                                                                                                                                                                                                                                   |
 | `leaseMs`            | `number`                                | `60_000`               | How long a request may run, from its claim or last `attempt.renew()`, before another may take over. Longer than your slowest handler (or the longest time between renewals), so a slow request never runs twice. Below `ttlMs`.                                                                                  |
@@ -257,7 +257,7 @@ Reads the request's `Idempotency-Key`, runs `run(request)` at most once per key,
 | `options.required`  | `boolean`                                 | Whether a request without a key is a `400`. `false` by default. |
 | `run`               | `(request: Request) => Promise<Response>` | Runs the request.                                               |
 
-**Returns** `Promise<Response>`: `run`'s response, a replay (with `Idempotent-Replayed: true`), or a problem. **Rejects** when the store fails before `run`, so a request never runs unprotected, or with `run`'s error (the key stays held until its lease runs out). Once `run` has a response, `handle()` returns it even if it then can't be stored or released, and reports that failure to `onError`.
+**Returns** `Promise<Response>`: `run`'s response, a replay (with `Idempotent-Replayed: true`), or a problem. **Rejects** when the store fails before `run`, so a request never runs unprotected, with `run`'s error (the key stays held until its lease runs out), or with `IdempotencyKeysOptionError` for an empty or not well-formed `scope` or `operation` (checked once the request has a key). Once `run` has a response, `handle()` returns it even if it then can't be stored or released, and reports that failure to `onError`.
 
 The request's body must be unread: `handle()` **rejects** with `IdempotencyKeysBodyUsedError` otherwise, since it couldn't fingerprint it. It reads the whole body, so put a body-size limit before it. It reads each response whole to store it, so a streamed response is buffered before it is sent.
 
@@ -279,9 +279,11 @@ Claims a key. A completed request's response is replayed, and a running one is w
 **Returns** `Promise<BeginResult>`, one of:
 
 - `{ outcome: 'run', attempt }`: the request holds the key. End it with `attempt.respond(response)`, which resolves to `'stored'` or `'released'` (by the policy), or `'lost'` (its lease ran out and another request took over, so nothing changed), and rejects with `IdempotencyKeysResponseError` for a response a replay couldn't send (a status that isn't a whole number from 200 to 599, or a body on a `204`, `205` or `304`; the store isn't touched and the attempt still holds the key, so respond again or release it); or with `attempt.release()`, which resolves to whether it released. While it runs, `attempt.renew()` renews its lease, and resolves to `false` once another request took over, the attempt ended or the key expired.
-- `{ outcome: 'replay', response }`: the stored `{ status, headers, body }`, `headers` as `[name, value]` pairs with repeated names kept, and `body` as bytes.
+- `{ outcome: 'replay', response }`: the stored `{ status, headers, body }`, `headers` as `[name, value]` pairs with names in lower case and repeated names kept, and `body` as bytes.
 - `{ outcome: 'conflict' }`: still running after `waitMs`.
 - `{ outcome: 'mismatch' }`: the key was used on a different request.
+
+**Rejects** with `IdempotencyKeysOptionError` when `scope`, `operation` or `key` is empty or not well-formed Unicode, and with the store's error.
 
 A stored response keeps its headers except `Connection`, `Content-Length`, `Keep-Alive`, `Transfer-Encoding` and `Idempotent-Replayed`, which describe one transfer rather than the response. `begin()` returns a replay's response as stored, so send it with `Idempotent-Replayed: true` added, as `handle()` does.
 
@@ -296,7 +298,7 @@ From `idempotency-keys/postgres`, like `createTableSql` and `PostgresNotifier`.
 | `client` | `PostgresQueryable` | —                    | Required. Anything with `query(text, values)` returning `{ rows, rowCount }`, as a `pg` `Pool` does. |
 | `table`  | `string`            | `'idempotency_keys'` | The table, quoted as given.                                                                          |
 
-The table name is quoted as given, so it is case-exact, can't name a schema (it is found through `search_path`), and is at most 63 bytes (Postgres's limit, past which it would silently truncate); the channel of `PostgresNotifier` follows the same rules.
+The table name is quoted as given, so it is case-exact, can't name a schema (it is found through `search_path`), and is at most 63 bytes (Postgres's limit, past which it would silently truncate); the channel of `PostgresNotifier` follows the same rules. An empty or longer name throws `IdempotencyKeysOptionError` from the constructor and `createTableSql()`, and `PostgresNotifier.listen()` rejects with it.
 
 A claim is one `INSERT ... ON CONFLICT` statement, so it is exclusive and durable. Every time is Postgres's `clock_timestamp()` (not `now()`, which is fixed for a transaction), so servers with drifting clocks agree on every lease, and a response that comes after its key expired isn't stored.
 
