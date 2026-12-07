@@ -34,6 +34,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
   - [dryRun](#dryrun)
 - [CLI](#cli)
   - [explain](#explain)
+  - [Errors](#errors)
 - [Compared to alternatives](#compared-to-alternatives)
 
 ## Install
@@ -377,6 +378,25 @@ my-lib
 ```
 
 Stages and bindings come from the [plugin](#plugin) options in `nx.json`, or else from `--config-file` (default `lifecycle.json`). Bound targets and their other dependencies come from the project as Nx resolves it, after `targetDefaults` and `project.json`.
+
+### Errors
+
+The CLI exits with code 1, and prints a message naming the file and what to change, when:
+
+- the config file is missing, isn't JSON, or doesn't match the schema;
+- its stages and bindings can't work together, or a `project.json` target has the name of a lifecycle target;
+- `--cwd` doesn't exist;
+- `nx.json` or a `project.json` isn't valid, or can't be read.
+
+With `--check`, files out of date are an error too, and the message lists each one:
+
+```
+These files are out of date with the lifecycle config. Run nx-lifecycle without --check to update them:
+  /workspace/nx.json
+  /workspace/packages/my-lib/project.json
+```
+
+The executor fails with the same messages.
 
 ## Compared to alternatives
 

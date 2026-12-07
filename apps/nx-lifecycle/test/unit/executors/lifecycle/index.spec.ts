@@ -6,6 +6,7 @@ import { stub, verifyAndRestore } from 'sinon';
 import { expect } from '@leyman/expect';
 import { afterEach, beforeEach, suite } from 'mocha-chain';
 import lifecycle from '#internal/executors/lifecycle/index.js';
+import { NxLifecycleError } from '#internal/lifecycle/errors.js';
 
 const stages = {
     build: {
@@ -146,7 +147,14 @@ suite('lifecycle executor', () => {
 
             await expect(
                 lifecycle({ stages, bindings, check: true }, ctx.context)
-            ).to.be.rejectedWith(Error, `File ${ctx.nxJsonPath} is not up to date`);
+            ).to.be.rejectedWith(
+                NxLifecycleError,
+                [
+                    'These files are out of date with the lifecycle config. Run nx-lifecycle without --check to update them:',
+                    `  ${ctx.nxJsonPath}`,
+                    `  ${ctx.projectJsonPath}`,
+                ].join('\n')
+            );
 
             expect(await readFile(ctx.projectJsonPath, 'utf8')).to.equal(before);
         });
@@ -187,7 +195,7 @@ suite('lifecycle executor', () => {
 
             await expect(
                 lifecycle({ stages, bindings, check: false }, ctx.context)
-            ).to.be.rejectedWith(Error, 'Failed to parse nx.json');
+            ).to.be.rejectedWith(NxLifecycleError, 'Failed to parse nx.json: ');
         });
 
         withWorkspace.test('Fails on invalid project.json', async ctx => {
@@ -195,7 +203,21 @@ suite('lifecycle executor', () => {
 
             await expect(
                 lifecycle({ stages, bindings, check: false }, ctx.context)
-            ).to.be.rejectedWith(Error, `Failed to parse ${ctx.projectJsonPath}`);
+            ).to.be.rejectedWith(NxLifecycleError, `Failed to parse ${ctx.projectJsonPath}: `);
+        });
+
+        withWorkspace.test('Fails on a target with the name of a lifecycle target', async ctx => {
+            await writeJson(ctx.projectJsonPath, {
+                name: 'a',
+                targets: { compile: {}, build: { command: 'echo' } },
+            });
+
+            await expect(
+                lifecycle({ stages, bindings, check: false }, ctx.context)
+            ).to.be.rejectedWith(
+                NxLifecycleError,
+                'Overlap in lifecycle hook and project.json target: build'
+            );
         });
 
         withWorkspace.test('Fails on project.json that is not JSON', async ctx => {
@@ -235,7 +257,10 @@ suite('lifecycle executor', () => {
 
             await expect(
                 lifecycle({ stages, bindings, check: false }, ctx.context)
-            ).to.be.rejectedWith(Error, 'EISDIR');
+            ).to.be.rejectedWith(
+                NxLifecycleError,
+                `${ctx.projectJsonPath} is not a readable file: EISDIR`
+            );
         });
     });
 
@@ -269,8 +294,44 @@ suite('lifecycle executor', () => {
             await writeJson(Path.join(ctx.root, 'lifecycle.json'), {});
 
             await expect(lifecycle({ cwd: ctx.root }, ctx.context)).to.be.rejectedWith(
-                Error,
-                `Invalid config loaded from ${Path.join(ctx.root, 'lifecycle.json')}`
+                NxLifecycleError,
+                'lifecycle.json is not a valid lifecycle config: '
+            );
+        });
+
+        withWorkspace.test('Fails on a config file that is not JSON', async ctx => {
+            await writeFile(Path.join(ctx.root, 'lifecycle.json'), '{');
+
+            await expect(lifecycle({ cwd: ctx.root }, ctx.context)).to.be.rejectedWith(
+                NxLifecycleError,
+                'lifecycle.json is not a valid lifecycle config: '
+            );
+        });
+
+        withWorkspace.test('Fails on a missing config file', async ctx => {
+            await expect(
+                lifecycle({ cwd: ctx.root, configFile: 'missing.json' }, ctx.context)
+            ).to.be.rejectedWith(
+                NxLifecycleError,
+                `missing.json not found in ${ctx.root}. Create it with your stages and bindings, or set configFile (--config-file) to its path`
+            );
+        });
+
+        withWorkspace.test('Fails on a config file that cannot be read', async ctx => {
+            await mkdir(Path.join(ctx.root, 'lifecycle.json'));
+
+            await expect(lifecycle({ cwd: ctx.root }, ctx.context)).to.be.rejectedWith(
+                NxLifecycleError,
+                `${Path.join(ctx.root, 'lifecycle.json')} is not a readable file: EISDIR`
+            );
+        });
+
+        withWorkspace.test('Fails on a missing cwd', async ctx => {
+            await expect(
+                lifecycle({ cwd: Path.join(ctx.root, 'missing') }, ctx.context)
+            ).to.be.rejectedWith(
+                NxLifecycleError,
+                'Set cwd (--cwd) to the directory the config file is in'
             );
         });
     });

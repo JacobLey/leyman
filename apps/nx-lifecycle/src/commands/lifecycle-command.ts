@@ -2,6 +2,7 @@ import type { Command, LifecycleCommandInput } from './lib/types.js';
 import { createProjectGraphAsync, workspaceRoot } from '@nx/devkit';
 import { isCI } from 'ci-info';
 import { bind } from 'haywire';
+import { NxLifecycleError } from '#internal/lifecycle/errors.js';
 import { lifecycleInternal } from '#internal/lifecycle/lifecycle-internal.js';
 import { commandId } from './lib/types.js';
 
@@ -43,21 +44,32 @@ export const lifecycleCommand: Command<LifecycleCommandExtendedInput> = {
             .strict(),
     handler: async options => {
         const projectGraph = await createProjectGraphAsync();
-        await lifecycleInternal(
-            {
-                configFile: options.configFile,
-                cwd: options.cwd,
-                check: options.ci,
-                dryRun: options.dryRun,
-            },
-            {
-                root: workspaceRoot,
-                projects: Object.values(projectGraph.nodes).map(node => ({
-                    name: node.name,
-                    root: node.data.root,
-                })),
+        try {
+            await lifecycleInternal(
+                {
+                    configFile: options.configFile,
+                    cwd: options.cwd,
+                    check: options.ci,
+                    dryRun: options.dryRun,
+                },
+                {
+                    root: workspaceRoot,
+                    projects: Object.values(projectGraph.nodes).map(node => ({
+                        name: node.name,
+                        root: node.data.root,
+                    })),
+                }
+            );
+        } catch (err) {
+            // A problem in the config or the workspace's files: the message says what to change, so a stack trace is
+            // only noise
+            if (err instanceof NxLifecycleError) {
+                console.error(err.message);
+                process.exitCode = 1;
+                return;
             }
-        );
+            throw err;
+        }
     },
 };
 

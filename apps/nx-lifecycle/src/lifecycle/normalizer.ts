@@ -4,7 +4,9 @@ import { readFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { isCI } from 'ci-info';
 import { parseCwd } from 'parse-cwd';
-import { isLifecycleOptions } from './schema.js';
+import { getErrorMessage, hasCode } from 'unknown-error';
+import { NxLifecycleError } from './errors.js';
+import { lifecycleOptionsValidator } from './schema.js';
 
 export interface NormalizedOptions {
     check: boolean;
@@ -24,26 +26,57 @@ export interface NormalizedOptions {
  *
  * @param options - options, or where to load them from
  * @returns stages and bindings, with any options passed directly
- * @rejects {Error} when the config file is invalid
+ * @rejects {NxLifecycleError} when `cwd` doesn't exist, or the config file is missing or invalid
  */
 export const loadOptions = async (options: LifecycleOptionsOrConfig): Promise<LifecycleOptions> => {
     if ('stages' in options) {
         return options;
     }
 
-    const cwd = await parseCwd(options.cwd);
-    const configFile = Path.join(cwd, options.configFile ?? './lifecycle.json');
-
-    const loadedConfig = await readFile(configFile, 'utf8');
-    const parsedConfig: unknown = JSON.parse(loadedConfig);
-
-    if (isLifecycleOptions(parsedConfig)) {
-        return {
-            ...parsedConfig,
-            ...options,
-        };
+    let cwd: string;
+    try {
+        cwd = await parseCwd(options.cwd);
+    } catch (err) {
+        throw new NxLifecycleError(
+            `${getErrorMessage(err)}. Set cwd (--cwd) to the directory the config file is in`,
+            { cause: err }
+        );
     }
-    throw new Error(`Invalid config loaded from ${configFile}`);
+    const configPath = Path.join(cwd, options.configFile ?? './lifecycle.json');
+    const file = Path.relative(cwd, configPath);
+
+    let text: string;
+    try {
+        text = await readFile(configPath, 'utf8');
+    } catch (err) {
+        if (hasCode(err, 'ENOENT')) {
+            throw new NxLifecycleError(
+                `${file} not found in ${cwd}. Create it with your stages and bindings, or set configFile (--config-file) to its path`,
+                { cause: err }
+            );
+        }
+        throw new NxLifecycleError(
+            `${configPath} is not a readable file: ${getErrorMessage(err)}`,
+            {
+                cause: err,
+            }
+        );
+    }
+
+    let parsedConfig: unknown;
+    try {
+        parsedConfig = JSON.parse(text);
+        lifecycleOptionsValidator.assert(parsedConfig);
+    } catch (err) {
+        throw new NxLifecycleError(
+            `${file} is not a valid lifecycle config: ${getErrorMessage(err)}`,
+            { cause: err }
+        );
+    }
+    return {
+        ...parsedConfig,
+        ...options,
+    };
 };
 
 /**

@@ -1,6 +1,6 @@
 import type { Context } from 'mocha';
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import Os from 'node:os';
 import Path from 'node:path';
@@ -277,9 +277,9 @@ suite('Nx workspace', () => {
                     nx(['run', 'workspace:lifecycle', '--output-style=static'], { ci: true })
                 ).to.be.rejectedWith(Error)) as { stdout: string; stderr: string };
 
-                expect(thrown.stdout + thrown.stderr).to.include(
-                    `File ${Path.join(root, 'nx.json')} is not up to date`
-                );
+                expect(thrown.stdout + thrown.stderr)
+                    .to.include('These files are out of date with the lifecycle config.')
+                    .and.include(Path.join(root, 'nx.json'));
                 expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
             }
         );
@@ -321,7 +321,7 @@ suite('Nx workspace', () => {
 
                 expect(thrown)
                     .to.have.property('stderr')
-                    .that.includes(`File ${Path.join(root, 'nx.json')} is not up to date`);
+                    .that.includes('These files are out of date with the lifecycle config.');
                 expect(await readFile(Path.join(root, 'nx.json'), 'utf8')).to.equal('{}');
             }
         );
@@ -335,11 +335,43 @@ suite('Nx workspace', () => {
                     lifecycle(['--config-file', './does-not-exist.json'])
                 ).to.be.rejectedWith(Error);
 
+                expect(thrown).to.have.property(
+                    'stderr',
+                    `does-not-exist.json not found in ${root}. Create it with your stages and bindings, or set configFile (--config-file) to its path\n`
+                );
+            }
+        );
+
+        withConfig.test(
+            'Leaves an unexpected error uncaught',
+            async function (this: Context, { root, lifecycle }) {
+                this.timeout(60_000);
+                await chmod(Path.join(root, 'packages/a/project.json'), 0o444);
+
+                const thrown: unknown = await expect(lifecycle([])).to.be.rejectedWith(Error);
+
+                // As Node.js prints an error nobody caught
                 expect(thrown)
                     .to.have.property('stderr')
-                    .that.includes(
-                        `ENOENT: no such file or directory, open '${Path.join(root, 'does-not-exist.json')}'`
-                    );
+                    .that.contains('triggerUncaughtException')
+                    .and.contains('EACCES');
+            }
+        );
+
+        withConfig.test(
+            'Fails to explain without a config file',
+            async function (this: Context, { root, lifecycle }) {
+                this.timeout(60_000);
+                await rm(Path.join(root, 'lifecycle.json'));
+
+                const thrown: unknown = await expect(
+                    lifecycle(['explain', 'a'])
+                ).to.be.rejectedWith(Error);
+
+                expect(thrown).to.have.property(
+                    'stderr',
+                    `lifecycle.json not found in ${root}. Create it with your stages and bindings, or set configFile (--config-file) to its path\n`
+                );
             }
         );
 
@@ -386,9 +418,17 @@ suite('Nx workspace', () => {
                     Error
                 );
 
-                expect(thrown)
-                    .to.have.property('stderr')
-                    .that.includes(`File ${Path.join(root, 'nx.json')} is not up to date`);
+                // Every stale file, and no stack trace
+                expect(thrown).to.have.property(
+                    'stderr',
+                    [
+                        'These files are out of date with the lifecycle config. Run nx-lifecycle without --check to update them:',
+                        `  ${Path.join(root, 'nx.json')}`,
+                        `  ${Path.join(root, 'packages/a/project.json')}`,
+                        `  ${Path.join(root, 'packages/b/project.json')}`,
+                        '',
+                    ].join('\n')
+                );
             }
         );
     });

@@ -1,4 +1,5 @@
 import type { SchemaType } from 'juniper';
+import type { JuniperValidator } from 'juniper-validator';
 import type { LifecycleConfig } from 'lifecycle-planner';
 import type { DependsOn } from '#schemas';
 import { booleanSchema, customSchema, mergeSchema, objectSchema, stringSchema } from 'juniper';
@@ -47,9 +48,10 @@ const lifecycleOptionsSchema = checkAndDryRunSchema
     .additionalProperties(false);
 export type LifecycleOptions = SchemaType<typeof lifecycleOptionsSchema>;
 export const lifecycleOptions = lifecycleOptionsSchema.toJSON({ schema: true });
-export const isLifecycleOptions = makeValidator(lifecycleOptions, {
-    formats: { 'uri-reference': true },
-}).is;
+export const lifecycleOptionsValidator: JuniperValidator<LifecycleOptions> = makeValidator(
+    lifecycleOptions,
+    { formats: { 'uri-reference': true } }
+);
 
 const lifecycleOptionsOrConfigSchema = mergeSchema().oneOf([
     lifecycleOptionsSchema,

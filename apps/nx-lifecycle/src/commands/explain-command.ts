@@ -34,6 +34,7 @@ interface NxJsonPlugins {
  * @param options.cwd - directory the config file is resolved from
  * @param options.configFile - config file, used when `nx.json` does not register the plugin
  * @returns lifecycle targets and bindings
+ * @rejects {Error} when the config file is missing or invalid, or its stages and bindings are inconsistent
  */
 const loadPlan = async ({
     cwd,
@@ -84,18 +85,18 @@ export const explainCommand: Command<ExplainCommandExtendedInput> = {
             .strict(),
     handler: async options => {
         const graph = await createProjectGraphAsync();
-        const plan = await loadPlan(options);
 
         let explanation: LifecycleExplanation;
         try {
             explanation = explainLifecycle({
-                plan,
+                plan: await loadPlan(options),
                 graph,
                 project: options.project,
                 ...(options.stage !== undefined && { stage: options.stage }),
             });
         } catch (err) {
-            // Only a mistyped project or stage, which a stack trace would bury
+            // A problem in the config, or a mistyped project or stage: the message says what to change, so a stack trace
+            // would only bury it
             console.error(getErrorMessage(err));
             process.exitCode = 1;
             return;

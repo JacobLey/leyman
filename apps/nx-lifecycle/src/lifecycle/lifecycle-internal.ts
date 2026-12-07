@@ -5,8 +5,9 @@ import type { NxContext } from './types.js';
 import { readFile, writeFile } from 'node:fs/promises';
 import { deepEqual } from 'fast-equals';
 import { formatFiles } from 'format-file';
-import { hasCode } from 'unknown-error';
+import { getErrorMessage, hasCode } from 'unknown-error';
 import { assertNxJson, assertProjectJson } from '#schemas';
+import { NxLifecycleError } from './errors.js';
 import { normalizeOptions } from './normalizer.js';
 import { processNxAndProjectJsons } from './processor.js';
 
@@ -36,7 +37,12 @@ const loadJsonConfigs = async ({
                 if (hasCode(err, 'ENOENT')) {
                     return null;
                 }
-                throw err;
+                throw new NxLifecycleError(
+                    `${path} is not a readable file: ${getErrorMessage(err)}`,
+                    {
+                        cause: err,
+                    }
+                );
             }
         }),
     ]);
@@ -46,7 +52,9 @@ const loadJsonConfigs = async ({
         parsedNxJson = JSON.parse(rawNxJson);
         assertNxJson(parsedNxJson);
     } catch (err) {
-        throw new Error('Failed to parse nx.json', { cause: err });
+        throw new NxLifecycleError(`Failed to parse nx.json: ${getErrorMessage(err)}`, {
+            cause: err,
+        });
     }
 
     return {
@@ -63,7 +71,9 @@ const loadJsonConfigs = async ({
                     data = JSON.parse(rawData);
                     assertProjectJson(data);
                 } catch (err) {
-                    throw new Error(`Failed to parse ${path}`, { cause: err });
+                    throw new NxLifecycleError(`Failed to parse ${path}: ${getErrorMessage(err)}`, {
+                        cause: err,
+                    });
                 }
 
                 return {
@@ -112,16 +122,20 @@ const saveJsonConfigs = async ({
     }[] = [];
 
     for (const { path, data, processed } of jsons) {
-        if (deepEqual(data, processed)) {
-            continue;
+        if (!deepEqual(data, processed)) {
+            filesToUpdate.push({
+                path,
+                processed,
+            });
         }
-        if (options.check) {
-            throw new Error(`File ${path} is not up to date`);
-        }
-        filesToUpdate.push({
-            path,
-            processed,
-        });
+    }
+    if (options.check && filesToUpdate.length > 0) {
+        throw new NxLifecycleError(
+            [
+                'These files are out of date with the lifecycle config. Run nx-lifecycle without --check to update them:',
+                ...filesToUpdate.map(({ path }) => `  ${path}`),
+            ].join('\n')
+        );
     }
 
     for (const { path } of filesToUpdate) {
@@ -152,6 +166,7 @@ const saveJsonConfigs = async ({
  *
  * @param options - options provided directly, or where to load them from
  * @param context - workspace root and projects
+ * @rejects {NxLifecycleError} for a problem in the config or the workspace's files, or files out of date with `check`
  */
 export const lifecycleInternal = async (
     options: LifecycleOptionsOrConfig,
@@ -166,11 +181,18 @@ export const lifecycleInternal = async (
         projectJsons.map(({ data }) => data)
     );
 
-    const { processedNxJson, processedProjectJsons } = processNxAndProjectJsons({
-        nxJson: nxJson.data,
-        projectJsons: projectJsons.map(({ data }) => data),
-        options: normalized,
-    });
+    let processed: ReturnType<typeof processNxAndProjectJsons>;
+    try {
+        processed = processNxAndProjectJsons({
+            nxJson: nxJson.data,
+            projectJsons: projectJsons.map(({ data }) => data),
+            options: normalized,
+        });
+    } catch (err) {
+        // Only stages and bindings that can't work together, or a lifecycle target clashing with one of the user's
+        throw new NxLifecycleError(getErrorMessage(err), { cause: err });
+    }
+    const { processedNxJson, processedProjectJsons } = processed;
 
     await saveJsonConfigs({
         jsons: [
