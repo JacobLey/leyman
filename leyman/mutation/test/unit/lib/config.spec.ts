@@ -65,6 +65,14 @@ suite('mutationConfig', () => {
         expect(paths).to.deep.equal(mutationPaths({ packageName: 'my-package', tempRoot }));
     });
 
+    withPackage.test('Runs as many test runners as asked', async ({ packageRoot, write }) => {
+        await write('test/unit/a.spec.ts');
+
+        const { options } = await mutationConfig({ packageRoot, tempRoot, concurrency: 2 });
+
+        expect(options.concurrency).to.equal(2);
+    });
+
     withPackage.test('Builds with the package node_modules', async ({ packageRoot, write }) => {
         await write('test/unit/a.spec.ts');
 

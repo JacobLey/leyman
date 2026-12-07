@@ -43,6 +43,11 @@ export default class Cli extends EntryScript {
                                 type: 'string',
                                 array: true,
                             },
+                            concurrency: {
+                                describe:
+                                    'Test runner processes (default 4): fewer on a machine shared with other heavy work',
+                                type: 'number',
+                            },
                         })
                         .strict(),
                 async options => {
@@ -52,6 +57,7 @@ export default class Cli extends EntryScript {
                             packageRoot: process.cwd(),
                             tempRoot: os.tmpdir(),
                             mutate: options.mutate,
+                            concurrency: options.concurrency,
                         });
                     } catch (error) {
                         if (error instanceof MutationConfigError) {

@@ -29,7 +29,7 @@ const rebuilt = ['/dist', '/dist-test'];
 /**
  * StrykerJS runs are CPU heavy: four workers keep a run quick without taking over the machine.
  */
-const workers = 4;
+const defaultWorkers = 4;
 
 /**
  * StrykerJS's mutant switching puts every mutant in the source at once, and that doesn't type-check, so the sandbox
@@ -134,6 +134,7 @@ const readPackageName = async (packageRoot: string): Promise<string> => {
  * @param params.tempRoot - the directory holding every package's runs, such as the OS's temporary directory
  * @param params.mutate - files to mutate instead of all of `src/`, as StrykerJS's `mutate` takes them
  * (`src/lib/foo.ts`, or `src/lib/foo.ts:10-20` for a range of lines)
+ * @param params.concurrency - test runner processes, 4 by default: fewer on a machine shared with other heavy work
  * @returns the options, and where the run puts its sandbox and reports
  * @rejects {MutationConfigError} when the package has no `package.json`, no name, or no test suite
  */
@@ -141,10 +142,12 @@ export const mutationConfig = async ({
     packageRoot,
     tempRoot,
     mutate = ['src/**/*.{ts,mts,cts}', '!src/**/*.d.{ts,mts,cts}'],
+    concurrency: workers = defaultWorkers,
 }: {
     readonly packageRoot: string;
     readonly tempRoot: string;
     readonly mutate?: readonly string[] | undefined;
+    readonly concurrency?: number | undefined;
 }): Promise<{ readonly options: StrykerOptions; readonly paths: MutationPaths }> => {
     const name = await readPackageName(packageRoot);
 
