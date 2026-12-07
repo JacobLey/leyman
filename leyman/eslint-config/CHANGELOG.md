@@ -1,5 +1,15 @@
 # @leyman/eslint-config
 
+## 0.7.0
+
+### Minor Changes
+
+- ff8fc26: - Update dependencies: @typescript-eslint/eslint-plugin@8.74.0, @typescript-eslint/parser@8.74.0, @typescript-eslint/utils@8.74.0. Turns on the new `@typescript-eslint/no-unsafe-class-instance-assignment`, which reports a value used where a class instance is expected but not built by its constructor (an object literal, or a cast).
+
+### Patch Changes
+
+- 685b427: - Update dependencies: eslint-plugin-sonarjs@4.2.3
+
 ## 0.6.1
 
 ### Patch Changes

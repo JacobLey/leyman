@@ -1,5 +1,16 @@
 # juniper-validator
 
+## 0.8.0
+
+### Minor Changes
+
+- 1dd48dc: Add `standaloneModule({ schemas, typesFrom?, ajv? })`, which generates the source of a module of pre-built validators at build time with Ajv's standalone code, and its declarations, typed by the schemas. Runtime imports that module instead of compiling with Ajv, so it loads in a fraction of the time and runs where `new Function` isn't allowed. Each schema is compiled on its own, as `makeValidator` compiles it, so each export is a `JuniperValidator` with the same results, issues and `assert` messages as `makeValidator`'s for that schema, and schemas in one module don't see each other. Generated code imports only the new `juniper-validator/standalone` entry point (and `juniper-validator/idn` when its formats are passed), which holds `fromStandalone` and the runtime helpers it needs, and never loads Ajv's compiler or Juniper. The output is the same whatever order the schemas are given in. A format that is a function or an object (other than `idnFormats`), a keyword with a `validate` or `compile` function, Ajv code options the generator sets itself, the `$comment` option and `$async` schemas throw, since generated code can't hold them, and so do a schema that isn't an object, an `$id` holding `*/` and a `__proto__` key in a schema, including the schemas of Ajv's `schemas` option. With `typesFrom`, each export is typed by that module's export of the same name, and by `never` when it can't be resolved. `ValidatorOptions`, the type of `makeValidator`'s options, is exported too.
+
+### Patch Changes
+
+- 960e664: With Ajv's `coerceTypes` option, `validate()` returns the coerced value when the value itself is coerced: `validate('10')` against a number schema returns `10`, not `'10'`, and with `coerceTypes: 'array'`, `validate('a')` returns `['a']`. `is()` and `assert()` can't replace the value they're given, so they no longer accept a value that only matches once coerced: `is('10')` returns `false`, and `assert('10')` throws, pointing to `validate()`. Values inside an object or array were already coerced in place, and still are.
+- a04a562: `makeValidator` throws for a `__proto__` key that Ajv would handle differently from what the schema says. Ajv skips a `__proto__` key in `properties`, `patternProperties` and `dependencies`, so a schema for a property named `__proto__` was never checked. With `useDefaults`, a property's `default` holding a `__proto__` key inserted a value whose prototype was set instead of a property (ajv-validator/ajv#2679). Both apply to every schema Ajv compiles for the validator, including each one a `$ref` reaches. A `__proto__` key anywhere else, such as in a `const`, an `enum`, an annotation or `dependentRequired`, validates correctly and is still accepted.
+
 ## 0.7.0
 
 ### Minor Changes

@@ -1,6 +1,6 @@
 {
   "name": "juniper-validator",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "StandardSchema-compliant validator for Juniper schemas.",
   "engines": {
     "node": ">=22.13.0"
