@@ -1,5 +1,17 @@
 # @leyman/nx-plugin
 
+## 0.6.3
+
+### Patch Changes
+
+- Updated dependencies [960e664]
+- Updated dependencies [8a761cf]
+- Updated dependencies [1dd48dc]
+- Updated dependencies [a04a562]
+- Updated dependencies [06df311]
+  - juniper-validator@0.8.0
+  - juniper@2.10.0
+
 ## 0.6.2
 
 ### Patch Changes

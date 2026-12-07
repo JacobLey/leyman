@@ -1,5 +1,17 @@
 # nx-lifecycle
 
+## 1.5.2
+
+### Patch Changes
+
+- Updated dependencies [960e664]
+- Updated dependencies [8a761cf]
+- Updated dependencies [1dd48dc]
+- Updated dependencies [a04a562]
+- Updated dependencies [06df311]
+  - juniper-validator@0.8.0
+  - juniper@2.10.0
+
 ## 1.5.1
 
 ### Patch Changes
