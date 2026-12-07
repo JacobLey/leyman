@@ -3,6 +3,7 @@
   "name": "@leyman/constant-consistent-hash-test-vectors",
   "targets": {
     "biome": {},
+    "readme-typecheck": {},
     "gofmt": {},
     "rustfmt": {},
     "sync-injected": {},

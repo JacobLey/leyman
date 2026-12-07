@@ -7,6 +7,7 @@
   "targets": {
     "biome": {},
     "eslint": {},
+    "readme-typecheck": {},
     "update-ts-references": {},
     "tsc": {
       "options": {

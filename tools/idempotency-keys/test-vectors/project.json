@@ -3,6 +3,7 @@
   "name": "@leyman/idempotency-keys-test-vectors",
   "targets": {
     "biome": {},
+    "readme-typecheck": {},
     "sync-injected": {},
     "install:_": {},
     "install": {},

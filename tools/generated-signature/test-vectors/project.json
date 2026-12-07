@@ -3,6 +3,7 @@
   "name": "@leyman/generated-signature-test-vectors",
   "targets": {
     "biome": {},
+    "readme-typecheck": {},
     "sync-injected": {},
     "install:_": {},
     "install": {},

@@ -4,6 +4,7 @@
   "targets": {
     "biome": {},
     "eslint": {},
+    "readme-typecheck": {},
     "drizzle-kit-check": {},
     "schema-snapshot": {
       "options": {

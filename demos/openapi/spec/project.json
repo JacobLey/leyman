@@ -5,6 +5,7 @@
     "biome": {},
     "gofmt": {},
     "eslint": {},
+    "readme-typecheck": {},
     "update-ts-references": {},
     "tsc": {},
     "populate-files": {},
