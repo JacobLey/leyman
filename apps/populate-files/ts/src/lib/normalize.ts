@@ -21,35 +21,47 @@ import { parseCwd } from 'parse-cwd';
  * the same on every machine, and then formatted by the project's formatter, if one is installed.
  *
  * @param content - raw content
+ * @param cwd - directory the project's formatter config is found from
  * @returns bytes to write
  * @rejects {FormatFileError} if the formatter fails on the JSON
  */
-const parseContent = async (content: FileContent): Promise<Uint8Array> => {
+const parseContent = async (content: FileContent, cwd: string): Promise<Uint8Array> => {
     if (content instanceof Uint8Array) {
         return content;
     }
     const str =
         typeof content === 'string'
             ? content
-            : await formatText(`${JSON.stringify(content, null, 2)}\n`, { ext: '.json' });
+            : await formatText(`${JSON.stringify(content, null, 2)}\n`, { ext: '.json', cwd });
 
     return stringToUint8Array(str);
 };
+
+interface Directories {
+    /**
+     * `cwd`, parsed: where the formatter config is found from.
+     */
+    readonly cwd: string;
+    /**
+     * Directory relative file paths resolve from.
+     */
+    readonly targetDir: string;
+}
 
 /**
  * Load and parse a file's content. Signed content stays a string, since it is merged with the
  * existing file and signed before writing.
  *
  * @param params - raw file params
- * @param targetDirPromise - directory relative file paths resolve from
+ * @param directoriesPromise - directories the params are resolved from
  * @returns normalized file params
  * @rejects {TypeError} if signed content isn't a string
  */
 const normalizeParams = async (
     params: PopulateFileParams,
-    targetDirPromise: Promise<string>
+    directoriesPromise: Promise<Directories>
 ): Promise<NormalizedParams> => {
-    const [targetDir, content] = await Promise.all([targetDirPromise, params.content]);
+    const [{ cwd, targetDir }, content] = await Promise.all([directoriesPromise, params.content]);
     const filePath = Path.resolve(targetDir, params.filePath);
     const inputs = params.manifestInputs ? { inputs: params.manifestInputs } : {};
     if (params.signed === true) {
@@ -58,18 +70,25 @@ const normalizeParams = async (
         }
         return { filePath, content, signed: true, ...inputs };
     }
-    return { filePath, content: await parseContent(content), signed: false, ...inputs };
+    return { filePath, content: await parseContent(content, cwd), signed: false, ...inputs };
 };
 
-const resolveTargetDir = async (options: PopulateOptions): Promise<string> =>
-    Path.resolve(await parseCwd(options.cwd), options.targetDir ?? '.');
+const resolveDirectories = async (options: PopulateOptions): Promise<Directories> => {
+    const cwd = await parseCwd(options.cwd);
+    return { cwd, targetDir: Path.resolve(cwd, options.targetDir ?? '.') };
+};
 
 // Relative to `cwd`, like `targetDir`, so it can sit outside the target directory.
-const resolveManifestPath = async ({
-    cwd,
-    manifest = null,
-}: PopulateOptions): Promise<string | null> =>
-    manifest === null ? null : Path.resolve(await parseCwd(cwd), manifest);
+const resolveManifestPath = async (
+    directoriesPromise: Promise<Directories>,
+    manifest: string | null = null
+): Promise<string | null> => {
+    if (manifest === null) {
+        return null;
+    }
+    const { cwd } = await directoriesPromise;
+    return Path.resolve(cwd, manifest);
+};
 
 const shouldCheck = (check?: boolean | null): boolean => check ?? isCI;
 const isDryRun = (dryRun?: boolean | null): boolean => dryRun === true;
@@ -85,9 +104,10 @@ export const normalizeFileParams = async (
     params: PopulateFileParams,
     options: PopulateOptions = {}
 ): Promise<NormalizedFileParams> => {
+    const directoriesPromise = resolveDirectories(options);
     const [normalized, manifestPath] = await Promise.all([
-        normalizeParams(params, resolveTargetDir(options)),
-        resolveManifestPath(options),
+        normalizeParams(params, directoriesPromise),
+        resolveManifestPath(directoriesPromise, options.manifest),
     ]);
     return {
         ...normalized,
@@ -143,11 +163,11 @@ export const normalizeFilesParams = async (
     options: PopulateOptions = {}
 ): Promise<NormalizedFilesParams> => {
     const isClean = shouldClean(options);
-    const targetDirPromise = resolveTargetDir(options);
-    const [targetDir, files, manifestPath] = await Promise.all([
-        targetDirPromise,
-        Promise.all(params.map(async param => normalizeParams(param, targetDirPromise))),
-        resolveManifestPath(options),
+    const directoriesPromise = resolveDirectories(options);
+    const [{ targetDir }, files, manifestPath] = await Promise.all([
+        directoriesPromise,
+        Promise.all(params.map(async param => normalizeParams(param, directoriesPromise))),
+        resolveManifestPath(directoriesPromise, options.manifest),
     ]);
 
     // Written in parallel, so the same path twice would race

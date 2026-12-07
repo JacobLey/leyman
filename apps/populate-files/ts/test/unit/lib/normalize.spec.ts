@@ -1,5 +1,7 @@
+import { writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { isCI } from 'ci-info';
+import { dir } from 'tmp-promise';
 import { stringToUint8Array } from 'uint8array-extras';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
@@ -31,6 +33,28 @@ suite('normalize', () => {
                 force: false,
                 manifestPath: null,
             });
+        });
+
+        test('Formats an object with the config found from cwd', async () => {
+            const tmpDir = await dir({ unsafeCleanup: true });
+            try {
+                await writeFile(
+                    Path.join(tmpDir.path, 'biome.json'),
+                    JSON.stringify({
+                        formatter: { indentStyle: 'space', indentWidth: 4 },
+                        json: { formatter: { lineWidth: 1 } },
+                    })
+                );
+
+                const { content } = await normalizeFileParams(
+                    { filePath: 'file.json', content: { foo: 'bar' } },
+                    { cwd: tmpDir.path }
+                );
+
+                expect(content).to.deep.equal(stringToUint8Array('{\n    "foo": "bar"\n}\n'));
+            } finally {
+                await tmpDir.cleanup();
+            }
         });
 
         test('Options are optional', async () => {
