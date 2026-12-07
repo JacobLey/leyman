@@ -1,7 +1,7 @@
 import { expectTypeOf } from 'expect-type';
 import * as mocha from 'mocha';
 import { expect } from '@leyman/expect';
-import { beforeEach, suite } from 'mocha-chain';
+import { beforeEach, suite, test } from 'mocha-chain';
 
 const order: number[] = [];
 
@@ -121,5 +121,17 @@ suite('beforeEach', () => {
 
     mocha.after(() => {
         expect(order).to.deep.equal([1, 2, 3, 4, 5, 6, 7, 8]);
+    });
+
+    suite('Aliases', () => {
+        const contextualBeforeEach = beforeEach(() => ({ abc: 123 }));
+
+        test('Chains under every name Mocha gives a hook or test', () => {
+            expect(contextualBeforeEach.setup).to.equal(contextualBeforeEach.beforeEach);
+            expect(contextualBeforeEach.it).to.equal(contextualBeforeEach.test);
+            expect(contextualBeforeEach.specify).to.equal(contextualBeforeEach.test);
+            expect(contextualBeforeEach.xit).to.equal(contextualBeforeEach.test.skip);
+            expect(contextualBeforeEach.teardown).to.equal(contextualBeforeEach.afterEach);
+        });
     });
 });
