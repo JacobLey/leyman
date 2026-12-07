@@ -156,17 +156,17 @@ const duration = (option: string, value: number, minimum: 0 | 1): number => {
 };
 
 /**
- * Checks that a scope, operation or key, when given, isn't empty and is well-formed Unicode.
+ * Checks that a scope, operation or key, when given, isn't empty. `computeIdentity()` checks that it is well-formed
+ * Unicode.
  *
  * @param option - Name of the value, for the error
  * @param value - Scope, operation or key
- * @throws {IdempotencyKeysOptionError} When empty, or with a lone surrogate
+ * @throws {IdempotencyKeysOptionError} When empty
  */
 const checkPart = (option: string, value: string | undefined): void => {
     if (value === '') {
         throw new IdempotencyKeysOptionError(option, value, 'must not be empty');
     }
-    wellFormed(option, value);
 };
 
 /**
