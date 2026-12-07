@@ -4,7 +4,7 @@ description: A Standard Webhooks receiver that checks signatures in constant tim
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:aa638d0f2ccb84fcb76fcf10b26539b8 Generated from demos/webhook-receiver/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/webhook-receiver/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:4734766da7c8f44f3f08a3f86ec4c061 Generated from demos/webhook-receiver/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/webhook-receiver/README.md instead, and the description only here. -->
 
 # Webhook receiver
 
@@ -23,7 +23,8 @@ It's a worked example rather than a package, and isn't published.
 A receiver for one sender, keeping event ids for 7 days:
 
 ```ts
-declare const process: { env: Record<string, string> };
+// The reader's environment, typed as `NodeJS.ProcessEnv` would be once they declare these variables
+declare const process: { env: { BILLING_WEBHOOK_SECRET: string; BILLING_QUEUE_URL: string } };
 // ---cut---
 import { DynamoDB } from '@aws-sdk/client-dynamodb';
 import { SQS } from '@aws-sdk/client-sqs';

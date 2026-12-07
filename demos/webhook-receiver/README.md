@@ -13,7 +13,8 @@ It's a worked example rather than a package, and isn't published.
 A receiver for one sender, keeping event ids for 7 days:
 
 <!-- twoslash
-declare const process: { env: Record<string, string> };
+// The reader's environment, typed as `NodeJS.ProcessEnv` would be once they declare these variables
+declare const process: { env: { BILLING_WEBHOOK_SECRET: string; BILLING_QUEUE_URL: string } };
 -->
 ```ts
 import { DynamoDB } from '@aws-sdk/client-dynamodb';
