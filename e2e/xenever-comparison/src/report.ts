@@ -538,6 +538,5 @@ export const writeReport = async (path: string, options: ReportOptions): Promise
 export const environmentOptions = (): ReportOptions => ({
     // eslint-disable-next-line n/no-process-env -- The only way CI can say which commit it is
     commit: process.env.COMPARISON_COMMIT ?? 'local',
-    // eslint-disable-next-line unicorn/prefer-temporal, unicorn/no-unreadable-new-expression -- Temporal isn't in the Node version this runs on
-    generatedAt: new Date().toISOString(),
+    generatedAt: Temporal.Now.instant().toString({ smallestUnit: 'millisecond' }),
 });
