@@ -37,6 +37,16 @@ const withContent = (content: unknown): unknown => root({ content });
 
 suite('Schema checks', () => {
     suite('Elements', () => {
+        test('Rejects an invalid declaration each time it is compiled', () => {
+            const invalid = withContent({ kind: 'sequence', particles: [{ kind: 'nope' }] });
+            const wrapped = withContent({ kind: 'sequence', particles: [invalid] });
+            for (const declaration of [invalid, wrapped, invalid]) {
+                expect(() => parse('<a/>', declaration as x.Element)).to.throw(
+                    XeneverInvalidSchemaError
+                );
+            }
+        });
+
         test('Rejects what is not an object', () => {
             expectInvalidSchema(null, /Expected an object \(at \/\)/v, '/');
             expectInvalidSchema([], /Expected an object/v, '/');

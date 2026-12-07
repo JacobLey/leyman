@@ -488,49 +488,63 @@ export const compileElement = (declaration: unknown, path: string): CompiledElem
         builtins: null,
     };
     compiledElements.set(record, compiled);
-    // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
-    const type = compileType(record.type, childPath(path, 'type'));
-    compiled.type = type;
-    const text = type.kind === 'simple' ? type.simple : type.text;
-    const { fallback, namespaces, fixed } =
-        type.kind === 'complex' && type.mixed
-            ? compileMixedConstraint(record, type.content!, path)
-            : compileValueConstraint(record, text, path);
-    compiled.empty = fallback;
-    compiled.emptyNamespaces = namespaces;
-    compiled.fixed = fixed;
-    let typeName: { readonly namespace: string | null; readonly localName: string } | null;
-    if (type.kind === 'complex') {
-        typeName = type.name === null ? null : { namespace: type.namespace, localName: type.name };
-    } else {
-        typeName = simpleTypeName(record.type as SimpleType);
-    }
-    compiled.typeName =
-        typeName === null ? null : expandedName(typeName.namespace, typeName.localName);
-    const isAnyType = compiled.typeName === anyTypeName;
-    compiled.validatesOnly = type.kind === 'simple' || isAnyType;
-    if (record.types !== undefined) {
+    try {
         // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
-        const types = compileTypes(record, type, compiled.typeName, isAnyType, namespaces, path);
-        compiled.types = types.types;
-        compiled.typesFixed = types.fixed;
-    }
-    const blockPath = childPath(path, 'blockBuiltins');
-    const isBlocked = isFlagged(record.blockBuiltins, blockPath);
-    if (!compiled.validatesOnly && record.blockBuiltins !== undefined) {
-        invalidSchema(
-            '`blockBuiltins` needs the element to have a simple type, or `xs:anyType`',
-            blockPath
-        );
-    }
-    if (!isBlocked) {
-        let builtins: ReadonlySet<string> | null = null;
-        if (isAnyType) {
-            builtins = new Set(builtinNames);
-        } else if (type.kind === 'simple') {
-            builtins = builtinsDerivedFrom(record.type as SimpleType);
+        const type = compileType(record.type, childPath(path, 'type'));
+        compiled.type = type;
+        const text = type.kind === 'simple' ? type.simple : type.text;
+        const { fallback, namespaces, fixed } =
+            type.kind === 'complex' && type.mixed
+                ? compileMixedConstraint(record, type.content!, path)
+                : compileValueConstraint(record, text, path);
+        compiled.empty = fallback;
+        compiled.emptyNamespaces = namespaces;
+        compiled.fixed = fixed;
+        let typeName: { readonly namespace: string | null; readonly localName: string } | null;
+        if (type.kind === 'complex') {
+            typeName =
+                type.name === null ? null : { namespace: type.namespace, localName: type.name };
+        } else {
+            typeName = simpleTypeName(record.type as SimpleType);
         }
-        compiled.builtins = builtins?.size === 0 ? null : builtins;
+        compiled.typeName =
+            typeName === null ? null : expandedName(typeName.namespace, typeName.localName);
+        const isAnyType = compiled.typeName === anyTypeName;
+        compiled.validatesOnly = type.kind === 'simple' || isAnyType;
+        if (record.types !== undefined) {
+            // eslint-disable-next-line @typescript-eslint/no-use-before-define -- Types and elements nest each other
+            const types = compileTypes(
+                record,
+                type,
+                compiled.typeName,
+                isAnyType,
+                namespaces,
+                path
+            );
+            compiled.types = types.types;
+            compiled.typesFixed = types.fixed;
+        }
+        const blockPath = childPath(path, 'blockBuiltins');
+        const isBlocked = isFlagged(record.blockBuiltins, blockPath);
+        if (!compiled.validatesOnly && record.blockBuiltins !== undefined) {
+            invalidSchema(
+                '`blockBuiltins` needs the element to have a simple type, or `xs:anyType`',
+                blockPath
+            );
+        }
+        if (!isBlocked) {
+            let builtins: ReadonlySet<string> | null = null;
+            if (isAnyType) {
+                builtins = new Set(builtinNames);
+            } else if (type.kind === 'simple') {
+                builtins = builtinsDerivedFrom(record.type as SimpleType);
+            }
+            compiled.builtins = builtins?.size === 0 ? null : builtins;
+        }
+    } catch (error) {
+        // A declaration is only kept once it compiles, so compiling it again throws again.
+        compiledElements.delete(record);
+        throw error;
     }
     return compiled;
 };
