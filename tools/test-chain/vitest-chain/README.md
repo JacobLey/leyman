@@ -42,6 +42,18 @@ ESM only, for Node.js 22.12 or later. `vitest` is a required peer dependency.
 
 ## Example
 
+<!-- twoslash
+interface User {
+    id: string;
+}
+declare function connect(): Promise<{
+    createUser: () => Promise<User>;
+    findUser: (id: string) => Promise<User | null>;
+    deleteUser: (id: string) => Promise<void>;
+    disconnect: () => Promise<void>;
+}>;
+-->
+
 ```ts
 import { beforeAll, describe } from 'vitest-chain';
 import { expect } from 'vitest';
