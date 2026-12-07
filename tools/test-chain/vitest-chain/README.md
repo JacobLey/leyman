@@ -38,7 +38,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 npm i --save-dev vitest-chain vitest
 ```
 
-ESM only, for Node.js 22.12 or later. `vitest` is a required peer dependency.
+ESM only, for Node.js 22.12 or later. `vitest` (5 or later) is a required peer dependency.
 
 ## Example
 
@@ -108,7 +108,7 @@ A hook or test chained from a hook whose context isn't available to it fails wit
 
 Each hook returns an object of chained hooks/tests, which receive the merged context returned by all previous hooks in the chain as their first parameter. Returning nothing (`undefined` or `null`) leaves the context unchanged.
 
-A hook returns a plain object, a `Promise` of one, or nothing. Only the object's own enumerable properties are copied into the context, so return `{ db }` rather than a class instance (`return db`), whose methods would be missing from the context. A number or a string, and an array, function, `Map`, `Set`, `Date` or `RegExp`, is a type error. Types can't tell a class instance from a plain object, so a hook that returns one (or any object whose prototype isn't `Object.prototype` or `null`) fails with `HookContextError`. A hook written as an arrow function without braces (`beforeEach(() => db.clear())`) returns whatever that call returns, and merges it, so use braces when the hook shouldn't add context. If two hooks return the same key, the later value replaces the earlier at runtime, but the type is the intersection of both (`never` for unrelated types).
+A hook returns a plain object, a `Promise` of one, or nothing. Only the object's own enumerable properties are copied into the context, so return `{ db }` rather than a class instance (`return db`), whose methods would be missing from the context. A number, string or boolean is a type error, and so is an array, function, `Map`, `Set`, `Date` or `RegExp`, or a `Promise` of one. A `Promise` of a number, string or boolean is not, and fails with `HookContextError` when the hook runs. Types can't tell a class instance from a plain object either, so a hook that returns one (or any object whose prototype isn't `Object.prototype` or `null`) fails with `HookContextError` too. A hook written as an arrow function without braces (`beforeEach(() => db.clear())`) returns whatever that call returns, and merges it, so use braces when the hook shouldn't add context. With braces left out, `beforeEach(() => db.insert(user))` fails when `insert` resolves to a boolean. If two hooks return the same key, the later value replaces the earlier at runtime, but the type is the intersection of both (`never` for unrelated types).
 
 A test may return anything, as in Vitest, which awaits a promise and ignores any other value, so an expression body such as `({ list }) => expect(list).toHaveLength(3)` is a valid test.
 

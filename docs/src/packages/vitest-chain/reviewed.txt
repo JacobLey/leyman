@@ -6,8 +6,8 @@
 05ae55043969f98769a3da0f43edcf340e35c0e2d7607a8e4bc36a684f348306  tools/test-chain/test-chain-core/dist/lib/chain.d.ts
 d0545fe1b794c3b77d398f867d43be5341638875faf6ba83d39125eff934995a  tools/test-chain/test-chain-core/dist/lib/errors.d.ts
 2df39bbc07f74692939dfb81d1098626f7e53322c2048b9b06e4aa4fe47b206f  tools/test-chain/test-chain-core/dist/lib/framework.d.ts
-5d6793eee63982ca0f059be1fe94b6b2c63be43f6080a62ac2e35cf3336b5331  tools/test-chain/test-chain-core/dist/lib/merge-context.d.ts
+e16522bc2bc2ea2815ac735b8697264f6d85c42c4bc6ccf2a1f1f7128b8cfc50  tools/test-chain/test-chain-core/dist/lib/merge-context.d.ts
 f52af273f86560159a57f30ac49c03cb9e1374ed1e0bbb9a97730507cb439f56  tools/test-chain/test-chain-core/dist/lib/wrappers.d.ts
-4aa3d6e7b46c00d1caf7da864a50eb45d522e150a70e0c588b5760d2c7903a18  tools/test-chain/vitest-chain/README.md
+86158ee175cd5e247401c77f0cbc0d9d2cda8c0a82c6280d6b77aa8ad544dc66  tools/test-chain/vitest-chain/README.md
 10299a14900490040227f8d5ca8fafc3f54571a5fc0a7ed05b916fea4c62045d  tools/test-chain/vitest-chain/dist/index.d.ts
 02f3d3e65e375dd41889716179483e33b9d714bb28afa1da0a24241ac6d1b8c7  tools/test-chain/vitest-chain/dist/lib/types.d.ts
