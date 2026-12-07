@@ -82,7 +82,8 @@ export const createChain = <Key extends object>(
     framework: ChainFramework<Key>
 ): ChainEntrypoints => {
     const { methods, names } = framework;
-    // Hooks are named in errors by the framework's first name for their kind (e.g. Vitest's `beforeAll`).
+    // Hooks are named in errors by the framework's first name for their kind (e.g. Vitest's `beforeAll`). An
+    // `afterEach` or `after` hook can only be chained from under one of its names, so its fallback never shows.
     const hookName = {
         before: nameOf(names.before, 'before'),
         beforeEach: nameOf(names.beforeEach, 'beforeEach'),

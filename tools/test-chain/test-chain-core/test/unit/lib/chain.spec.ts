@@ -635,17 +635,36 @@ suite('createChain', () => {
             await expectOutOfScope(fake.run('test'), 'before hook "root"', 'has not run');
         });
 
-        test('Hooks are named by the canonical name when the framework has none', async () => {
-            const fake = createFakeFramework();
-            const chain = createChain({
-                ...fake.framework,
-                names: { ...fake.framework.names, before: [] },
+        suite('Hooks are named by the canonical name when the framework has none', () => {
+            test('before', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain({
+                    ...fake.framework,
+                    names: { ...fake.framework.names, before: [] },
+                });
+
+                const root = chain.before(() => ({ a: 1 }));
+                testOf(root, 'test')('test', () => {});
+
+                await expectOutOfScope(fake.run('test'), 'before hook', 'has not run');
             });
 
-            const root = chain.before(() => ({ a: 1 }));
-            testOf(root, 'test')('test', () => {});
+            test('beforeEach', async () => {
+                const fake = createFakeFramework();
+                const chain = createChain({
+                    ...fake.framework,
+                    names: { ...fake.framework.names, beforeEach: [] },
+                });
 
-            await expectOutOfScope(fake.run('test'), 'before hook', 'has not run');
+                const root = chain.beforeEach(() => ({ a: 1 }));
+                testOf(root, 'test')('test', () => {});
+
+                await expectOutOfScope(
+                    fake.run('test'),
+                    'beforeEach hook',
+                    'has not run for this test'
+                );
+            });
         });
 
         suite('after chained from a before hook', () => {

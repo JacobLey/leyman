@@ -1,6 +1,6 @@
 import { suite, test } from 'mocha';
 import { expect } from '@leyman/expect';
-import { HookOrderError } from 'test-chain-core';
+import { HookContextError, HookOrderError } from 'test-chain-core';
 import { withoutContext } from '#internal/lib/wrappers.js';
 
 suite('wrappers', () => {
@@ -36,6 +36,13 @@ suite('wrappers', () => {
             const error = new HookOrderError('<MESSAGE>', { cause });
             expect(error.message).to.equal('<MESSAGE>');
             expect(error.cause).to.equal(cause);
+        });
+    });
+
+    suite('HookContextError', () => {
+        test('Is named for logs and stack traces', () => {
+            const error = new HookContextError('a number');
+            expect(error.name).to.equal('HookContextError');
         });
     });
 });
