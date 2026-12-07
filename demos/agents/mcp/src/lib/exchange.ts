@@ -100,8 +100,9 @@ const parseExchanged = (issuer: string, body: unknown): Exchanged => {
  * Each agent token's exchange is kept until it nears expiry, and requests in the meantime wait for the same one;
  * expired ones are dropped as new ones come in. When the API refuses one before then (its keys rotated, say),
  * `renew` exchanges the agent's token again, once for every request refused the same token: requests that come
- * later get the renewed one. An exchange whose response doesn't say when its token expires (no `expires_in`) is used
- * only by the requests that waited for it, and isn't kept: the next request exchanges again.
+ * later get the renewed one, until it nears expiry too. An exchange whose response doesn't say when its token
+ * expires (no `expires_in`) is used only by the requests that waited for it, and isn't kept: the next request
+ * exchanges again.
  *
  * @param options - The issuer, the server's credentials, and the API it calls
  * @returns The credentials for an agent's token, for `bearer`: `token` and `renew` reject with a
@@ -173,8 +174,8 @@ export const tokenExchange = (
         },
         renew: async refused => {
             const known = exchanged.get(agentToken);
-            // Renewed already, by a request refused before this one
-            if (known !== undefined && known.token !== refused) {
+            // Renewed already, by a request refused before this one, and not expired since
+            if (known !== undefined && known.token !== refused && known.expiresAt > Date.now()) {
                 return known.token;
             }
             exchanged.delete(agentToken);

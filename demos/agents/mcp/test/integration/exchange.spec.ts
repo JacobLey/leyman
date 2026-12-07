@@ -247,6 +247,28 @@ suite('tokenExchange', () => {
         );
 
         withIssuer.test(
+            'Renews a refused token again when the renewed one nears expiry',
+            async ({ exchanges, answer, exchange }) => {
+                // Only the clock: requests still run in real time
+                const clock = sinon.useFakeTimers({ now: Date.now(), toFake: ['Date'] });
+                try {
+                    answer({ access_token: 'first', expires_in: 60 });
+                    expect(await exchange('agent').token()).to.equal('first');
+                    answer({ access_token: 'renewed', expires_in: 60 });
+                    expect(await exchange('agent').renew('first')).to.equal('renewed');
+
+                    // A request refused the first token, arriving once the renewed one is within 30 seconds of expiry
+                    clock.tick(31_000);
+                    answer({ access_token: 'again', expires_in: 60 });
+                    expect(await exchange('agent').renew('first')).to.equal('again');
+                    expect(exchanges).to.have.length(3);
+                } finally {
+                    clock.restore();
+                }
+            }
+        );
+
+        withIssuer.test(
             'Rejects an answer without an access_token',
             async ({ answer, exchange }) => {
                 for (const body of [
