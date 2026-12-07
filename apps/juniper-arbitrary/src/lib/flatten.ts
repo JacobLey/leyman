@@ -328,7 +328,6 @@ const cross = (left: readonly Branch[], right: readonly Branch[]): readonly Bran
  *
  * @param index - the root schema's resources, which `$ref`s are looked up in
  * @param node - schema to resolve
- * @param path - path of the schema, for errors
  * @param [inheritedBase] - base URI around the schema, for one not in the root
  * @param [activeRefs] - URIs of the `$ref`s being resolved. Meeting one again before descending into a value means it adds nothing
  * @returns branches, empty if nothing can match
@@ -336,7 +335,6 @@ const cross = (left: readonly Branch[], right: readonly Branch[]): readonly Bran
 export const flatten = (
     index: SchemaIndex,
     node: SchemaNode,
-    path: string,
     inheritedBase: string = index.rootBase,
     activeRefs: ReadonlySet<string> = new Set()
 ): readonly Branch[] => {
@@ -349,10 +347,10 @@ export const flatten = (
     }
 
     const base = index.baseOf(node, inheritedBase);
-    const flattenAt = (child: SchemaNode, childPath: string): readonly Branch[] =>
-        flatten(index, child, childPath, base, activeRefs);
-    const flattenAll = (nodes: readonly SchemaNode[], keyword: string): readonly Branch[] =>
-        nodes.flatMap((child, position) => flattenAt(child, `${path}/${keyword}/${position}`));
+    const flattenAt = (child: SchemaNode): readonly Branch[] =>
+        flatten(index, child, base, activeRefs);
+    const flattenAll = (nodes: readonly SchemaNode[]): readonly Branch[] =>
+        nodes.flatMap(child => flattenAt(child));
     const steps: (readonly Branch[])[] = [];
 
     if (node.$ref !== undefined) {
@@ -362,29 +360,24 @@ export const flatten = (
         } else if (activeRefs.has(resolved.uri)) {
             steps.push([]);
         } else {
-            steps.push(
-                flatten(index, resolved.node, path, base, new Set([...activeRefs, resolved.uri]))
-            );
+            steps.push(flatten(index, resolved.node, base, new Set([...activeRefs, resolved.uri])));
         }
     }
     if (node.allOf) {
-        for (const [position, child] of node.allOf.entries()) {
-            steps.push(flattenAt(child, `${path}/allOf/${position}`));
+        for (const child of node.allOf) {
+            steps.push(flattenAt(child));
         }
     }
     if (node.anyOf) {
-        steps.push(flattenAll(node.anyOf, 'anyOf'));
+        steps.push(flattenAll(node.anyOf));
     }
     if (node.oneOf) {
-        steps.push(flattenAll(node.oneOf, 'oneOf'));
+        steps.push(flattenAll(node.oneOf));
     }
     if (node.if !== undefined) {
         steps.push([
-            ...cross(
-                flattenAt(node.if, `${path}/if`),
-                flattenAt(node.then ?? true, `${path}/then`)
-            ),
-            ...flattenAt(node.else ?? true, `${path}/else`),
+            ...cross(flattenAt(node.if), flattenAt(node.then ?? true)),
+            ...flattenAt(node.else ?? true),
         ]);
     }
     // Either the key is absent, or it is present and brings its dependencies with it
@@ -400,10 +393,7 @@ export const flatten = (
         for (const [key, dependent] of Object.entries(node.dependentSchemas)) {
             steps.push([
                 { ...emptyBranch, properties: new Map([[key, [false]]]) },
-                ...cross(
-                    [{ ...emptyBranch, required: new Set([key]) }],
-                    flattenAt(dependent, `${path}/dependentSchemas/${key}`)
-                ),
+                ...cross([{ ...emptyBranch, required: new Set([key]) }], flattenAt(dependent)),
             ]);
         }
     }

@@ -267,7 +267,7 @@ export class Builder {
     }
 
     #buildUncached(node: SchemaNode, path: string): Built | Unmatched {
-        const outcomes = flatten(this.#index, node, path).flatMap(branch =>
+        const outcomes = flatten(this.#index, node).flatMap(branch =>
             this.#buildBranch(branch, path)
         );
         const results = outcomes.filter((outcome): outcome is BuiltType => !isUnmatched(outcome));
