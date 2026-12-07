@@ -1,5 +1,6 @@
 # MAIN_CHECKOUT, WORKTREES_DIR, CLAUDE_SHARED, REPO_NAME and WORKTREE_NAME come from `.devcontainer/.env`, written by `initialize.sh`
-# (the devcontainer `initializeCommand`). So does TUNNEL_HOST, when you add it there (it's kept across rewrites).
+# (the devcontainer `initializeCommand`). So does any other variable you add there, such as TUNNEL_HOST: the rewrite keeps
+# every line it doesn't write.
 
 services:
   leyman:
