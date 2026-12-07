@@ -286,11 +286,37 @@ suite('punycode', () => {
             expect(() => Punycode.decode('\u0081')).to.throw(RangeError, 'Invalid input');
             expect(() => Punycode.decode('ls8h=')).to.throw(RangeError, 'Invalid input');
         });
+        test('Throws RangeError: Invalid input on characters next to the digit ranges', () => {
+            for (const input of ['/a', ':a', '@a', '[a', '`a', '{a']) {
+                expect(() => Punycode.decode(input)).to.throw(RangeError, 'Invalid input');
+            }
+        });
+        test('Throws RangeError: Invalid input when an integer is cut off', () => {
+            expect(() => Punycode.decode('z')).to.throw(RangeError, 'Invalid input');
+        });
         test('Throws RangeError: Overflow: input needs wider integers to process', () => {
             expect(() => Punycode.decode('99999999a')).to.throw(
                 RangeError,
                 'Overflow: input needs wider integers to process'
             );
+        });
+        test('Throws RangeError: Overflow when an integer passes 0x7FFFFFFF', () => {
+            // Encodes 0x7FFFFFFF + 1000
+            expect(() => Punycode.decode('a-hy26146o')).to.throw(
+                RangeError,
+                'Overflow: input needs wider integers to process'
+            );
+        });
+        test('Throws RangeError: Overflow when a code point passes 0x7FFFFFFF', () => {
+            // Encodes 0x7FFFFFFF - 50, a valid integer that moves the code point past 0x7FFFFFFF
+            expect(() => Punycode.decode('h316146o')).to.throw(
+                RangeError,
+                'Overflow: input needs wider integers to process'
+            );
+        });
+        test('Decodes the highest code point after a long run of basic code points', () => {
+            const decoded = `${'a'.repeat(300)}\u{10FFFF}`;
+            expect(Punycode.decode(Punycode.encode(decoded))).to.equal(decoded);
         });
     });
 
@@ -300,6 +326,25 @@ suite('punycode', () => {
                 expect(Punycode.encode(decoded)).to.equal(encoded);
             });
         }
+
+        // With 2046 basic code points before it, a code point adds about 2047 times its distance from
+        // the last one to the encoder's state, which must stay within 0x7FFFFFFF
+        test('Encodes a code point as far from the last as 0x7FFFFFFF allows', () => {
+            const decoded = `${'a'.repeat(2046)}\u{10020C}`;
+            expect(Punycode.decode(Punycode.encode(decoded))).to.equal(decoded);
+        });
+        test('Throws RangeError: Overflow when the distance between code points passes 0x7FFFFFFF', () => {
+            expect(() => Punycode.encode(`\u{100081}\u{80}${'a'.repeat(2046)}`)).to.throw(
+                RangeError,
+                'Overflow: input needs wider integers to process'
+            );
+        });
+        test('Throws RangeError: Overflow when counting the code points before one passes 0x7FFFFFFF', () => {
+            expect(() => Punycode.encode(`${'a'.repeat(2046)}\u{100280}`)).to.throw(
+                RangeError,
+                'Overflow: input needs wider integers to process'
+            );
+        });
     });
 
     suite('toUnicode', () => {
