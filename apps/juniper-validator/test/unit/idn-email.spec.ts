@@ -47,6 +47,8 @@ const invalidAddresses = [
     'user@[IPv6:1:2:3:4:5:6:7]',
     // `::` stands for at least two groups
     'user@[IPv6:1:2:3:4:5:6:7::]',
+    'user@[IPv6:1:2:3:4:5:6::7]',
+    'user@[IPv6:::1:2:3:4:5:6:7]',
     'user@[IPv6:1:2:3:4:5::192.0.2.1]',
     // IANA registers no other tag
     'user@[IPv7:1]',

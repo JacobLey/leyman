@@ -32,6 +32,7 @@ const contextualRules: readonly [
             // Nothing before or after
             '\u{200C}क',
             'क\u{200C}',
+            'ب\u{200C}',
             // A right-joining letter before
             'ا\u{200C}ب',
             // A non-joining character after
@@ -42,7 +43,8 @@ const contextualRules: readonly [
     ['A.2 ZERO WIDTH JOINER', ['क\u{94D}\u{200D}ष'], ['क\u{200D}ष', '\u{200D}क']],
     ['A.3 MIDDLE DOT', ['l·l', 'L·L'], ['l·', '·l', 'a·l', 'l·a']],
     ['A.4 GREEK LOWER NUMERAL SIGN (KERAIA)', ['α͵β'], ['α͵a', 'α͵']],
-    ['A.5 HEBREW PUNCTUATION GERESH', ['א׳ב'], ['׳ב']],
+    // After an Arabic letter, the name still meets the Bidi rule
+    ['A.5 HEBREW PUNCTUATION GERESH', ['א׳ב'], ['׳ב', 'ب׳']],
     ['A.6 HEBREW PUNCTUATION GERSHAYIM', ['א״ב'], ['״ב']],
     ['A.7 KATAKANA MIDDLE DOT', ['ぁ・', 'ァ・ァ', '丈・'], ['a・b', '・']],
     ['A.8 ARABIC-INDIC DIGITS', ['ب٠١'], ['ب٠۱']],
@@ -60,6 +62,15 @@ const bidiNames: readonly [description: string, name: string, valid: boolean][] 
     ['A right-to-left label ending in a neutral', 'אʹ', false],
     ['A left-to-right label ending in a neutral, in a Bidi domain name', 'aʹ.א', false],
     ['A left-to-right label ending in a neutral, alone', 'aʹ', true],
+    ['A right-to-left label with a hyphen and a neutral inside', 'ب-ʹب', true],
+    ['A right-to-left label with a left-to-right letter inside', 'بaب', false],
+    ['A left-to-right label ending in a letter, in a Bidi domain name', 'a.ب', true],
+    [
+        'A left-to-right label with a hyphen, a neutral, a joiner and a mark, in a Bidi domain name',
+        'q\u{301}-ʹक\u{94D}\u{200D}ष.ب',
+        true,
+    ],
+    ['A left-to-right label with a right-to-left letter inside', 'aبa', false],
 ];
 
 /**
@@ -96,6 +107,8 @@ const lengths: readonly [description: string, name: string, valid: boolean][] = 
     ['A U-label whose A-label is 64 octets', 'ü'.repeat(58), false],
     // Long enough to overflow Punycode's integers, were it encoded
     ['A U-label of thousands of characters', '𠀀'.repeat(5000), false],
+    ['A U-label of thousands of ASCII characters and one other', `${'a'.repeat(3000)}ü`, false],
+    ['A U-label too long for Punycode to encode', `${'a'.repeat(3000)}\u{10FFFD}`, false],
     [
         'A name of 253 octets',
         ['a'.repeat(63), 'a'.repeat(63), 'a'.repeat(63), 'a'.repeat(61)].join('.'),

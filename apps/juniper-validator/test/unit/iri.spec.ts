@@ -19,12 +19,26 @@ const iris = [
     "http://-.~_!$&'()*+,;=:%40:80%2f::::::@example.com",
     'http://[2001:0db8:85a3:0000:0000:8a2e:0370:7334]',
     'http://[2001:db8::1]',
+    // Each form of an IPv6 address with `::`, by how many groups precede it
+    'http://[::1:2:3:4:5:6:7]',
+    'http://[1::2:3:4:5:6:7]',
+    'http://[1:2::3:4:5:6:7]',
+    'http://[1:2:3::4:5:6:7]',
+    'http://[1:2:3:4::5:6:7]',
+    'http://[1:2:3:4:5::6:7]',
+    'http://[1:2:3:4:5:6:7::]',
+    'http://[::ffff:192.168.0.1]',
     'http://[v1.fe]/',
     'http://192.168.0.1/p',
     'urn:example:resource',
     'file:/etc/hosts',
     'mailto:',
     'http://ƒøø.ßår/𐌀',
+    // A character of each range of planes 4 to 14 in `ucschar`
+    'http://example.org/\u{40000}\u{5FFFD}\u{60000}',
+    'http://example.org/\u{70000}\u{8FFFD}\u{90000}',
+    'http://example.org/\u{A0000}\u{BFFFD}\u{C0000}',
+    'http://example.org/\u{D0000}\u{EFFFD}',
     'http://ƒøø.ßår/?q=\u{F0000}',
 ];
 
