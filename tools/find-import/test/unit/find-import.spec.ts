@@ -1,4 +1,5 @@
-import { mkdir, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import Path from 'node:path';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
@@ -91,6 +92,36 @@ suite('findImport', () => {
                     startAt: Path.join(dataDir, 'sub'),
                 })
             ).to.equal(null);
+        });
+
+        test('cwd beside startAt finds nothing', async () => {
+            const parent = await mkdtemp(Path.join(tmpdir(), 'find-import-'));
+            try {
+                const [cwd, startAt] = [Path.join(parent, 'cwd'), Path.join(parent, 'start')];
+                await Promise.all([mkdir(cwd), mkdir(startAt)]);
+                await writeFile(Path.join(cwd, 'found.json'), '{}');
+
+                expect(await FindImport.findImport('found.json', { cwd, startAt })).to.equal(null);
+            } finally {
+                await rm(parent, { recursive: true, force: true });
+            }
+        });
+
+        test('Searches up to the root by default', async () => {
+            // Outside process.cwd(), which must not limit the search
+            const parent = await mkdtemp(Path.join(tmpdir(), 'find-import-'));
+            try {
+                const cwd = Path.join(parent, 'sub');
+                await mkdir(cwd);
+                await writeFile(Path.join(parent, 'found.json'), '{ "found": true }');
+
+                expect(await FindImport.findImport('found.json', { cwd })).to.deep.equal({
+                    filePath: Path.join(parent, 'found.json'),
+                    content: { found: true },
+                });
+            } finally {
+                await rm(parent, { recursive: true, force: true });
+            }
         });
 
         context.test('directory', async ({ subJs }) => {
