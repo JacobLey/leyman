@@ -523,6 +523,11 @@ suite('makeArbitrary', () => {
             'recursive contains': defineRecursive<unknown[]>('Holder', self =>
                 arraySchema(self).contains(self).minContains(0)
             ),
+            'recursive prefix items': customSchema({
+                type: 'array',
+                prefixItems: [{ $ref: '#' }, { type: 'number' }],
+                items: false,
+            }),
             tree,
         };
 
@@ -946,6 +951,19 @@ suite('makeArbitrary', () => {
             expect(
                 values.some(value => value.children.some(child => child.children.length > 0))
             ).to.equal(true);
+        });
+
+        test('recursion through prefix items goes more than one level', () => {
+            const values = sample(
+                customSchema({
+                    type: 'array',
+                    prefixItems: [{ $ref: '#' }, { type: 'number' }],
+                    items: false,
+                }) as Schema<unknown[]>
+            );
+            expect(values.some(value => Array.isArray(value[0]) && value[0].length > 0)).to.equal(
+                true
+            );
         });
 
         test('prefix items may stop short, as their type says', () => {

@@ -465,7 +465,15 @@ export class Builder {
                 : anyLength;
         }
 
-        const prefixArbitrary = fc.tuple(...prefix.map(built => built.arbitrary));
+        const prefixArbitraries = prefix.map(built => built.arbitrary);
+        // A tuple counts no depth, so recursion through a prefix item only stops where the prefix
+        // is offered at its shortest first
+        const prefixArbitrary = prefix.some(built => built.recursive)
+            ? this.#limitDepth(
+                  fc.tuple(...prefixArbitraries.slice(0, minItems)),
+                  fc.tuple(...prefixArbitraries)
+              )
+            : fc.tuple(...prefixArbitraries);
         const containedArbitrary: fc.Arbitrary<unknown[]> = contained
             ? fc.array(contained.arbitrary, {
                   minLength: required,
@@ -483,7 +491,8 @@ export class Builder {
                 fc.nat()
             )
             .map(([first, rest, held, cut, rotation]) => {
-                const tail = [...rest, ...held];
+                // Nothing follows a prefix stopped short at the depth limit
+                const tail = first.length < prefix.length ? [] : [...rest, ...held];
                 // Prefix items may stop short, down to `minItems`, but not with anything after them
                 const head = tail.length > 0 ? first : first.slice(0, Math.max(cut, minItems));
                 const offset = tail.length > 0 ? rotation % tail.length : 0;
