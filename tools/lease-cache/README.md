@@ -47,7 +47,7 @@ Guides and the full reference are on the [docs site](https://jacobley.github.io/
 npm i lease-cache
 ```
 
-ESM only, for Node.js. It has no dependencies, so you bring your own Valkey or Redis client.
+ESM only, for Node.js 22.12 or later. It has no dependencies, so you bring your own Valkey or Redis client.
 
 ## Example
 
