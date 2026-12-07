@@ -155,7 +155,6 @@ export const installableLatest = (
         return { version: latest, reason: 'undated' };
     }
     const reasonOf = (version: string): InstallableReason =>
-        // eslint-disable-next-line unicorn/prefer-temporal -- Temporal isn't in Node.js 22, the floor, and npm's ISO 8601 times parse the same everywhere
         Date.parse(time[version] ?? '') <= publishedBy ? 'aged' : 'exempt';
     const installable = Object.keys(packument.versions ?? {}).filter(
         version => reasonOf(version) === 'aged' || exclusions.includes(version)

@@ -27,7 +27,6 @@ const registry =
                   versions: Object.fromEntries(Object.keys(ages).map(version => [version, {}])),
                   time: Object.fromEntries(
                       Object.entries(ages).map(([version, days]) => {
-                          // eslint-disable-next-line unicorn/prefer-temporal -- Temporal isn't in Node.js 22, the floor the tests also run on
                           const published = new Date(now - days * msPerDay);
                           return [version, published.toISOString()];
                       })
