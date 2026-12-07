@@ -16,8 +16,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { _ } from 'ajv/dist/2020.js';
+import { useFunc } from 'ajv/dist/compile/util.js';
+import quoteModule from 'ajv/dist/runtime/quote.js';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
+import { defaultImport } from 'default-import';
 import {
     arraySchema,
     defineRecursive,
@@ -31,6 +34,8 @@ import { idnFormats } from 'juniper-validator/idn';
 import { formats, fromStandalone } from 'juniper-validator/standalone';
 import { suite, test } from 'mocha-chain';
 import { importStandalone } from '#test/helpers/standalone.js';
+
+const quote = defaultImport(quoteModule);
 
 const user = objectSchema({
     properties: {
@@ -456,7 +461,31 @@ suite('standaloneModule', () => {
                     schemas: { later: { $async: true, type: 'number' } },
                 })
             ).to.throw(
-                'Ajv\'s code for them needs `require("ajv/dist/runtime/validation_error").default`'
+                Error,
+                "juniper-validator doesn't support `$async` schemas: Ajv validates one asynchronously, returning a Promise, but a JuniperValidator's `is`, `assert` and `validate` return their result as they're called"
+            );
+        });
+
+        test("Code needing a runtime helper of Ajv's that generated code can't import is not supported", () => {
+            // The length of the string as JSON, quoted and escaped
+            const maxJsonLength = {
+                keyword: 'maxJsonLength',
+                type: 'string',
+                schemaType: 'number',
+                code: (cxt: KeywordCxt) => {
+                    cxt.fail(
+                        _`${useFunc(cxt.gen, quote)}(${cxt.data}).length > ${cxt.schema as number}`
+                    );
+                },
+            } as const;
+            const json = { type: 'string', maxJsonLength: 4 } as const;
+            const runtime = makeValidator(json, { keywords: [maxJsonLength] });
+            expect(runtime.is('ab')).to.equal(true);
+            expect(runtime.is('a\n')).to.equal(false);
+            expect(() =>
+                standaloneModule({ schemas: { short: json }, ajv: { keywords: [maxJsonLength] } })
+            ).to.throw(
+                "standaloneModule doesn't support these schemas: Ajv's code for them needs `require(\"ajv/dist/runtime/quote\").default`, which generated code can't import"
             );
         });
     });

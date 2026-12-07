@@ -111,8 +111,8 @@ const identifierPattern = /^[\p{ID_Start}$_][\p{ID_Continue}$\u{200C}\u{200D}]*$
 
 /**
  * Ajv's runtime helpers that its code for a JSON Schema may `require`, by module and property, and the export of
- * `juniper-validator/standalone` that replaces each. Any other is a feature generated code can't support, such as
- * `$async` schemas (`validation_error`), so it throws.
+ * `juniper-validator/standalone` that replaces each. Any other is a feature generated code can't support, so it
+ * throws.
  */
 const runtimeHelpers: ReadonlyMap<string, string> = new Map([
     ['ajv/dist/runtime/equal.default', 'isDeepEqual'],
@@ -374,7 +374,7 @@ const validateCode = (
             const helper = runtimeHelpers.get(`${module as string}.${property as string}`);
             if (helper === undefined) {
                 throw new Error(
-                    `standaloneModule doesn't support these schemas: Ajv's code for them needs \`${match}\`, which generated code can't import (an \`$async\` schema, for one)`
+                    `standaloneModule doesn't support these schemas: Ajv's code for them needs \`${match}\`, which generated code can't import`
                 );
             }
             return `${names.standalone}.${helper}`;

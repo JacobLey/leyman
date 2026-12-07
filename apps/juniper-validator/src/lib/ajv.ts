@@ -143,19 +143,30 @@ const strictModeHints = (
 /**
  * Compile a schema, explaining the strict mode errors in `strictModeHints`.
  *
+ * An `$async` schema throws: Ajv compiles it to a function returning a Promise, but a `JuniperValidator` returns its
+ * result as it's called, so `is` would return the Promise (truthy) for any value. Only an `$async` root compiles to an
+ * async validator: under any other, Ajv itself throws for an `$async` subschema, a `$ref` to one, and an async keyword
+ * or format.
+ *
  * @param ajv - Ajv instance
  * @param json - JSON Schema
  * @param passIdnFormats - how to pass `idnFormats` to the function that compiles, for the hint when they're missing
  * @returns validator
- * @throws {Error} when Ajv rejects the schema
+ * @throws {Error} when Ajv rejects the schema, or for an `$async` schema
+ * @see https://ajv.js.org/guide/async-validation.html
+ *
+ * @see https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/validate/index.ts#L183-L185
+ *
+ * @see https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/vocabularies/core/ref.ts#L71
  */
 export const compile = (
     ajv: Ajv2020,
     json: AnySchema,
     passIdnFormats: string
 ): ReturnType<Ajv2020['compile']> => {
+    let validate: ReturnType<Ajv2020['compile']>;
     try {
-        return ajv.compile(json);
+        validate = ajv.compile(json);
     } catch (error) {
         const message = error instanceof Error ? error.message : '';
         const hint = strictModeHints(passIdnFormats).find(([pattern]) => pattern.test(message));
@@ -164,4 +175,12 @@ export const compile = (
         }
         throw error;
     }
+    // Set only on an async validator
+    // https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/index.ts#L178
+    if ('$async' in validate) {
+        throw new Error(
+            "juniper-validator doesn't support `$async` schemas: Ajv validates one asynchronously, returning a Promise, but a JuniperValidator's `is`, `assert` and `validate` return their result as they're called"
+        );
+    }
+    return validate;
 };

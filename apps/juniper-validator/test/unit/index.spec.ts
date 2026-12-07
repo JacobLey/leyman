@@ -494,6 +494,53 @@ suite('juniper-validator', () => {
         });
     });
 
+    suite('$async schemas', () => {
+        const message =
+            "juniper-validator doesn't support `$async` schemas: Ajv validates one asynchronously, returning a Promise, but a JuniperValidator's `is`, `assert` and `validate` return their result as they're called";
+
+        test('Rejects an $async root', () => {
+            expect(() => makeValidator({ $async: true, type: 'number' })).to.throw(Error, message);
+            expect(() =>
+                makeValidator({
+                    $async: true,
+                    $ref: '#/$defs/count',
+                    $defs: { count: { $async: true, type: 'number' } },
+                })
+            ).to.throw(Error, message);
+        });
+
+        test('Accepts $async: false', () => {
+            const sync = makeValidator({ $async: false, type: 'number' });
+            expect(sync.is(5)).to.equal(true);
+            expect(sync.is('5')).to.equal(false);
+        });
+
+        test('Ajv rejects an $async subschema under a root that is not', () => {
+            const count = { $async: true, type: 'number' } as const;
+            expect(() => makeValidator({ anyOf: [count] })).to.throw('async schema in sync schema');
+            expect(() => makeValidator({ $ref: '#/$defs/count', $defs: { count } })).to.throw(
+                'async schema in sync schema'
+            );
+            expect(() =>
+                makeValidator({ $ref: 'count' }, { schemas: { count: { $id: 'count', ...count } } })
+            ).to.throw('async schema in sync schema');
+            expect(() =>
+                makeValidator(
+                    { type: 'number', even: true },
+                    {
+                        keywords: [
+                            {
+                                keyword: 'even',
+                                async: true,
+                                validate: async (_schema: unknown, data: number) => data % 2 === 0,
+                            },
+                        ],
+                    }
+                )
+            ).to.throw('async keyword in sync schema');
+        });
+    });
+
     suite('Coercion', () => {
         const coerceMessage =
             "Value only matches schema once coerced (Ajv's `coerceTypes` option), which replaces the value itself: use `validate()`, which returns the coerced value";
