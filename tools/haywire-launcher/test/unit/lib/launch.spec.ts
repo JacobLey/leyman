@@ -286,7 +286,11 @@ suite('launch', () => {
                 const thrown: unknown = await expect(
                     launch(container, cli, { dispose: true }).main([])
                 ).to.be.rejectedWith(SuppressedError);
-                expect(thrown).to.include({ error: disposeError, suppressed: mainError });
+                expect(thrown).to.include({
+                    error: disposeError,
+                    suppressed: mainError,
+                    message: 'Disposing the container failed, after main() failed',
+                });
             }
         );
 
