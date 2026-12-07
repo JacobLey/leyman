@@ -54,6 +54,10 @@ Functions throw `RangeError` for malformed Punycode: `decode` and `toUnicode` fo
 
 In an email address, everything up to the first `@` is the local part, left as it is, and the rest is the domain. That differs from punycode.js when there's more than one `@`: it keeps only what's between the first and second `@` as the domain, and drops the rest.
 
+<!-- twoslash
+import { toASCII } from 'punycode-esm';
+-->
+
 ```ts
 toASCII('a@b@c.ñ'); // 'a@b@c.xn--ida', where punycode.js returns 'a@b'
 ```
@@ -92,6 +96,10 @@ Converts a string of Unicode symbols (a single domain label) to a Punycode strin
 
 **Returns** `string` — the Punycode-encoded ASCII label.
 
+<!-- twoslash
+import { encode } from 'punycode-esm';
+-->
+
 ```ts
 encode('mañana'); // 'maana-pta'
 encode('☃-⌘');   // '--dqo34k'
@@ -111,6 +119,10 @@ Converts a Punycode string of ASCII-only symbols (a single domain label) to a st
 
 **Returns** `string` — the decoded Unicode label.
 
+<!-- twoslash
+import { decode } from 'punycode-esm';
+-->
+
 ```ts
 decode('maana-pta'); // 'mañana'
 decode('--dqo34k');  // '☃-⌘'
@@ -129,6 +141,10 @@ Converts a Unicode domain name or email address to its Punycode (ASCII) represen
 | `string`  | `string` | —       | Required. A Unicode domain name or email address. |
 
 **Returns** `string` — the ASCII-compatible encoding of the domain or email.
+
+<!-- twoslash
+import { toASCII } from 'punycode-esm';
+-->
 
 ```ts
 toASCII('mañana.com');                     // 'xn--maana-pta.com'
@@ -150,6 +166,10 @@ Converts a Punycode domain name or email address to Unicode. Only Punycode-encod
 
 **Returns** `string` — the Unicode representation of the domain or email.
 
+<!-- twoslash
+import { toUnicode } from 'punycode-esm';
+-->
+
 ```ts
 toUnicode('xn--maana-pta.com');                          // 'mañana.com'
 toUnicode('xn----dqo34k.com');                           // '☃-⌘.com'
@@ -170,6 +190,10 @@ Creates an array of Unicode code point values from a string. Surrogate pairs (as
 
 **Returns** `number[]` — array of Unicode code point integers.
 
+<!-- twoslash
+import { ucs2Decode } from 'punycode-esm';
+-->
+
 ```ts
 ucs2Decode('abc');           // [0x61, 0x62, 0x63]
 ucs2Decode('\uD834\uDF06');  // [0x1D306]
@@ -188,6 +212,10 @@ Creates a string from an array of Unicode code point values.
 | `codePoints` | `readonly number[]` | —       | Required. Array of Unicode code point integers. |
 
 **Returns** `string` — the UCS-2 encoded string.
+
+<!-- twoslash
+import { ucs2Encode } from 'punycode-esm';
+-->
 
 ```ts
 ucs2Encode([0x61, 0x62, 0x63]); // 'abc'
