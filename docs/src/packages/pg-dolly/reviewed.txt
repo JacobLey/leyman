@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- pg-dolly`, never by hand.
-36418e88cfdfa97972722812a1fe3e6668d37243e860141f6e40404768edb07b  tools/pg-dolly/README.md
+949555028fdd779fd9439ba47af4a11ab8a65e661507b23a96fcde7d89415502  tools/pg-dolly/README.md
 d353ca2efa3a0c595abb7a24b810ee205cea5f60c8adc34be5b63bb503c8a58a  tools/pg-dolly/WHY-PG-DOLLY.md
 21dcc4a196ba4ebe9d0cc68922e0ec5177b91fc6848e10bec6d40e8c8345fdde  tools/pg-dolly/dist/lib/dump-schema.d.ts
 59ce2bf250e34977b816da812d7dd2f644e45226f81ddd9041fc5803755c86a6  tools/pg-dolly/dist/lib/errors.d.ts

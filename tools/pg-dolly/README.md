@@ -43,7 +43,7 @@ The name comes from Dolly the sheep. The design follows Go's [pgtestdb](https://
 npm i --save-dev pg-dolly
 ```
 
-ESM only, for Node.js. Its one dependency is [`pg`](https://www.npmjs.com/package/pg), for its own admin connection. Tests connect with whatever client the project uses.
+ESM only, for Node.js 22.12 or later. Its one dependency is [`pg`](https://www.npmjs.com/package/pg), for its own admin connection. Tests connect with whatever client the project uses. The examples below use `pg` for that too, so they need `pg` (and `@types/pg`) installed in the project itself.
 
 It needs a Postgres server in `DATABASE_URL` (e.g. `postgres://postgres:postgres@localhost:5432/postgres`), as a user that can create databases. Without one, it fails rather than skipping the tests.
 
