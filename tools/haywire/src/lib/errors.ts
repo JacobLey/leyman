@@ -97,6 +97,10 @@ export class HaywireBindingNotFoundError extends HaywireModuleValidationError {
  */
 export abstract class HaywireContainerValidationError extends HaywireError {}
 
+// The rules `container.check()` applies to a cycle, so the message says how to fix one
+const cycleHint =
+    'A cycle needs a dependency marked `.deferred()`, and one that closes through a supplier also needs a singleton on it, or a request scope with every supplier on it propagating scope';
+
 /**
  * Error thrown when a circular dependency is discovered in the container.
  * This is effectively a "Chicken and Egg" problem where providers have dependencies on eachother
@@ -114,7 +118,7 @@ export class HaywireCircularDependencyError extends HaywireContainerValidationEr
         super(
             `Circular dependencies detected in container: ${sortedChains
                 .map(({ message }) => message)
-                .join(', ')}`
+                .join(', ')}. ${cycleHint}`
         );
         this.name = 'HaywireCircularDependencyError';
         this.circularChains = sortedChains.map(({ chain }) => chain);

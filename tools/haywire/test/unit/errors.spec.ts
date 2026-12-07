@@ -4,6 +4,10 @@ import * as publicErrors from 'haywire';
 import { suite, test } from 'mocha-chain';
 import * as errors from '#errors';
 
+// The fix `HaywireCircularDependencyError` suggests, after the cycles
+const cycleHint =
+    'A cycle needs a dependency marked `.deferred()`, and one that closes through a supplier also needs a singleton on it, or a request scope with every supplier on it propagating scope';
+
 suite('errors', () => {
     test('Every error class is exported', () => {
         const errorClasses = Object.entries(errors).filter(([name]) => name.startsWith('Haywire'));
@@ -85,7 +89,7 @@ suite('errors', () => {
             [a, b],
         ]);
         expect(error.message).to.equal(
-            'Circular dependencies detected in container: A->B, A->B->C'
+            `Circular dependencies detected in container: A->B, A->B->C. ${cycleHint}`
         );
         expect(error.circularChains).to.deep.equal([
             [a, b],

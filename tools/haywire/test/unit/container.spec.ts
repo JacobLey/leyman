@@ -35,6 +35,10 @@ import {
     HaywireUndefinedResponseError,
 } from '#errors';
 
+// The fix `HaywireCircularDependencyError` suggests, after the cycles
+const cycleHint =
+    'A cycle needs a dependency marked `.deferred()`, and one that closes through a supplier also needs a singleton on it, or a request scope with every supplier on it propagating scope';
+
 const catchThrown = async (fn: () => unknown): Promise<unknown> => {
     try {
         await fn();
@@ -330,7 +334,8 @@ suite('container', () => {
                     .that.contains({
                         message: [
                             'Circular dependencies detected in container:',
-                            ['Chicken->Egg', 'LinkedList(nullable, undefinable)'].join(', '),
+                            `${['Chicken->Egg', 'LinkedList(nullable, undefinable)'].join(', ')}.`,
+                            cycleHint,
                         ].join(' '),
                     });
             });
@@ -393,11 +398,12 @@ suite('container', () => {
                     .that.contains({
                         message: [
                             'Circular dependencies detected in container:',
-                            [
+                            `${[
                                 'Chicken(named: AsyncSupplier)->Egg(named: AsyncSupplier, supplier(async))',
                                 'Chicken(supplier(sync))->Egg',
                                 'LinkedList(undefinable, supplier(sync, propagating))',
-                            ].join(', '),
+                            ].join(', ')}.`,
+                            cycleHint,
                         ].join(' '),
                     });
             });
@@ -462,11 +468,12 @@ suite('container', () => {
                     .that.contains({
                         message: [
                             'Circular dependencies detected in container:',
-                            [
+                            `${[
                                 'A->B(deferred)->C(supplier(async, propagating))->E(supplier(async))',
                                 'A(supplier(async, propagating))->B(deferred)',
                                 'A(supplier(sync, propagating))->B(deferred)->C(supplier(async, propagating))->D',
-                            ].join(', '),
+                            ].join(', ')}.`,
+                            cycleHint,
                         ].join(' '),
                     });
             });
@@ -505,8 +512,7 @@ suite('container', () => {
                 })
                     .to.throw(HaywireCircularDependencyError)
                     .that.contains({
-                        message:
-                            'Circular dependencies detected in container: B(undefinable)->C->E(supplier(sync))',
+                        message: `Circular dependencies detected in container: B(undefinable)->C->E(supplier(sync)). ${cycleHint}`,
                     });
             });
 
@@ -527,8 +533,7 @@ suite('container', () => {
                 })
                     .to.throw(HaywireCircularDependencyError)
                     .that.contains({
-                        message:
-                            'Circular dependencies detected in container: A->haywire-id(named: list, list)',
+                        message: `Circular dependencies detected in container: A->haywire-id(named: list, list). ${cycleHint}`,
                     });
             });
         });
