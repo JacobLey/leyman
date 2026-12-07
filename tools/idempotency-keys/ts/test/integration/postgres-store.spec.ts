@@ -1,11 +1,11 @@
 import type { PostgresQueryable } from 'idempotency-keys/postgres';
-import { readFile } from 'node:fs/promises';
 import { setTimeout } from 'node:timers/promises';
 import { expect } from '@leyman/expect';
 import { computeIdentity, IdempotencyKeysOptionError } from 'idempotency-keys';
 import { createTableSql, PostgresStore } from 'idempotency-keys/postgres';
 import { suite, test } from 'mocha-chain';
 import { withDatabase } from '#test/helpers/database.js';
+import { readSpec } from '#test/helpers/vectors.js';
 
 const fingerprint = 'f'.repeat(64);
 const otherFingerprint = 'e'.repeat(64);
@@ -30,13 +30,13 @@ const claim = async (
 
 suite('PostgresStore', () => {
     test('Creates the table of the spec by default', async () => {
-        const spec = await readFile(new URL('../../../SPEC.md', import.meta.url), 'utf8');
+        const spec = await readSpec();
         const ddl = /```sql\n(?<ddl>CREATE TABLE[^`]+)```/v.exec(spec)!.groups!.ddl!;
         expect(createTableSql().replace('"idempotency_keys"', 'idempotency_keys')).to.equal(ddl);
     });
 
     test('Runs the statements of the spec', async () => {
-        const spec = await readFile(new URL('../../../SPEC.md', import.meta.url), 'utf8');
+        const spec = await readSpec();
         const section = spec.slice(spec.indexOf('### Postgres'), spec.indexOf('### Valkey'));
         // Each statement in the section's SQL blocks but the table's DDL, with whitespace collapsed
         const statements = section

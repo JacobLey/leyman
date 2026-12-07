@@ -1,13 +1,13 @@
 import type { DynamoDB } from '@aws-sdk/client-dynamodb';
 import type { DynamoDbConnection, DynamoDbUpdateItemInput } from 'idempotency-keys/dynamodb';
 import { randomBytes } from 'node:crypto';
-import { readFile } from 'node:fs/promises';
 import { setTimeout } from 'node:timers/promises';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { createTableInput, DynamoDbStore, updateTimeToLiveInput } from 'idempotency-keys/dynamodb';
 import { suite, test } from 'mocha-chain';
 import { withDynamoDb } from '#test/helpers/dynamodb.js';
+import { readSpec } from '#test/helpers/vectors.js';
 
 const fingerprint = 'f'.repeat(64);
 const otherFingerprint = 'e'.repeat(64);
@@ -60,7 +60,7 @@ class ConditionFailedError extends Error {
  * @returns Each fenced expression
  */
 const specExpressions = async (): Promise<string[]> => {
-    const spec = await readFile(new URL('../../../SPEC.md', import.meta.url), 'utf8');
+    const spec = await readSpec();
     const section = spec.slice(spec.indexOf('### DynamoDB'), spec.indexOf('## Notifiers'));
     return section
         .matchAll(/^```\n(?<expression>.*?)\n```$/gmsv)
@@ -106,7 +106,7 @@ suite('DynamoDbStore', () => {
     });
 
     test('Creates the table of the spec by default', async () => {
-        const spec = await readFile(new URL('../../../SPEC.md', import.meta.url), 'utf8');
+        const spec = await readSpec();
         expect(spec).to.include('`idempotency_keys` unless configured');
         expect(createTableInput()).to.deep.equal({
             TableName: 'idempotency_keys',
