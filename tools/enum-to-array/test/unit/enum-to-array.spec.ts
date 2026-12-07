@@ -249,6 +249,15 @@ suite('enumToArray', () => {
         expectTypeOf(EnumToArray.enumToValues(Duplicates)).toEqualTypeOf<
             (Duplicates.FOR | Duplicates.FORE | Duplicates.ONE | Duplicates.TOO)[]
         >();
+        expect(EnumToArray.enumToValues(Duplicates)).to.deep.equal([
+            Duplicates.ONE,
+            Duplicates.WON,
+            Duplicates.TOO,
+            Duplicates.TWO,
+            Duplicates.FOUR,
+            Duplicates.FOR,
+            Duplicates.FORE,
+        ]);
         expect(EnumToArray.enumToValues(Duplicates, { unique: true })).to.deep.equal([
             Duplicates.ONE,
             Duplicates.TOO,
@@ -489,6 +498,21 @@ suite('enumToArray', () => {
             ('ap-south-1' | 'eu-west-1' | 'us-east-1')[]
         >();
         expectTypeOf(EnumToArray.enumToKeys(regions)).toEqualTypeOf<('1' | 'eu' | 'us')[]>();
+    });
+
+    test('Only a string value can be a reverse mapping', () => {
+        // Each number names the other's key, as a reverse mapping's string would
+        expect(EnumToArray.enumToArray({ 1: 2, 2: 1 })).to.deep.equal([
+            { key: '1', value: 2 },
+            { key: '2', value: 1 },
+        ]);
+    });
+
+    test('A string naming no member is no reverse mapping', () => {
+        // The missing member reads as `undefined`, which stringifies to the key
+        expect(EnumToArray.enumToArray({ undefined: 'missing' })).to.deep.equal([
+            { key: 'undefined', value: 'missing' },
+        ]);
     });
 
     test('Empty enum', () => {
