@@ -83,7 +83,7 @@ suite('schema', () => {
 
     suite('keywords', () => {
         suite('options', () => {
-            suite('success', () => {
+            test('success', () => {
                 const json = numberSchema({
                     title: '<title>',
                     description: '<description>',

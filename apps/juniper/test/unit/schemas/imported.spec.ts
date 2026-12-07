@@ -234,17 +234,19 @@ suite('ImportedSchema', () => {
 
     suite('standardSchema', () => {
         for (const [name, definitions] of Object.entries(zodDefinitions)) {
-            const schema = standardSchema(sourceOf(zod[name as keyof typeof zod]), 'Zod');
+            // Built in each test rather than when the suite loads, where a failure would stop every suite
+            const load = (): ImportedSchema<unknown> =>
+                standardSchema(sourceOf(zod[name as keyof typeof zod]), 'Zod');
 
             test(`Zod ${name} as draft 2020-12`, () => {
-                expect(schema.toJSON()).to.deep.equal({
+                expect(load().toJSON()).to.deep.equal({
                     $ref: '#/$defs/Zod',
                     $defs: definitions('#/$defs/'),
                 });
             });
 
             test(`Zod ${name} as draft-07`, () => {
-                expect(draft07(schema)).to.deep.equal({
+                expect(draft07(load())).to.deep.equal({
                     $ref: '#/definitions/Zod',
                     definitions: definitions('#/definitions/'),
                 });
@@ -499,27 +501,25 @@ suite('ImportedSchema', () => {
 
     suite('importedSchema', () => {
         for (const [name, definitions] of Object.entries(documentDefinitions)) {
-            const schema = importedSchema(
-                documents[name as keyof typeof documentDefinitions],
-                'Doc'
-            );
+            const load = (): ImportedSchema<unknown> =>
+                importedSchema(documents[name as keyof typeof documentDefinitions], 'Doc');
 
             test(`${name} as draft 2020-12`, () => {
-                expect(schema.toJSON()).to.deep.equal({
+                expect(load().toJSON()).to.deep.equal({
                     $ref: '#/$defs/Doc',
                     $defs: definitions('#/$defs/'),
                 });
             });
 
             test(`${name} as draft-07`, () => {
-                expect(draft07(schema)).to.deep.equal({
+                expect(draft07(load())).to.deep.equal({
                     $ref: '#/definitions/Doc',
                     definitions: definitions('#/definitions/'),
                 });
             });
 
             test(`${name} compiles with Ajv`, () => {
-                expect(compile(schema.toJSON())).to.be.a('function');
+                expect(compile(load().toJSON())).to.be.a('function');
             });
         }
 

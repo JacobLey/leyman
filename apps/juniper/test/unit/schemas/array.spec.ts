@@ -472,7 +472,7 @@ suite('ArraySchema', () => {
         });
     });
 
-    suite('prefixItems', () => {
+    test('prefixItems', () => {
         const schema = arraySchema().prefixItem(stringSchema());
 
         expectTypeOf<SchemaType<typeof schema>>().toEqualTypeOf<[string?, ...unknown[]]>();

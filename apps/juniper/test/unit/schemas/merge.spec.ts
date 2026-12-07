@@ -252,7 +252,7 @@ suite('MergeSchema', () => {
     });
 
     suite('ref', () => {
-        suite('success', () => {
+        test('success', () => {
             const schema = mergeSchema()
                 .oneOf([stringSchema().startsWith('abc'), numberSchema()])
                 .anyOf([
