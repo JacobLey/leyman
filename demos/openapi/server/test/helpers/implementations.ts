@@ -51,7 +51,7 @@ withBuild.after(async ({ directory }) => {
  * How a server checks tokens: a fixed list, or JWTs from an issuer.
  */
 export type Authentication =
-    | { readonly issuer: string; readonly audience: string }
+    | { readonly issuer: string; readonly audience: string; readonly fetchTimeoutMs?: number }
     | { readonly tokens: readonly StaticToken[] };
 
 export interface StartOptions {
@@ -156,6 +156,9 @@ export const startGo = async (
         }
     } else {
         args.push('--jwt-issuer', authentication.issuer, '--jwt-audience', authentication.audience);
+        if (authentication.fetchTimeoutMs !== undefined) {
+            args.push('--jwt-fetch-timeout', `${authentication.fetchTimeoutMs}ms`);
+        }
     }
     if (protectedResource) {
         args.push('--resource', protectedResource.resource);

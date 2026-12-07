@@ -14,7 +14,18 @@ export interface JwtAuthenticatorOptions {
      * service, even from the same issuer, is not.
      */
     readonly audience: string;
+    /**
+     * How long each request to the issuer (its discovery document, its keys) may take, its body included, after which
+     * it fails (a `500`), so an issuer that never answers can't hold requests forever. 5 seconds by default, as
+     * `jose`'s `createRemoteJWKSet` and the Go server's `FetchTimeout`.
+     */
+    readonly fetchTimeoutMs?: number;
 }
+
+/**
+ * `JwtAuthenticatorOptions.fetchTimeoutMs`'s default.
+ */
+const defaultFetchTimeoutMs = 5000;
 
 /**
  * What `jose` throws for a token that's wrong: expired, for another audience or issuer, badly signed, malformed, or
@@ -45,11 +56,14 @@ const isTokenError = (error: unknown): boolean => tokenErrors.some(type => error
  * The issuer's signing keys, from its discovery document.
  *
  * @param issuer - The authorization server
+ * @param timeoutMs - How long each request to it may take
  * @returns Its JSON Web Key Set, fetched (and refreshed) as tokens need it
  * @rejects {NotesAuthorizationServerError} When the document is missing, or names another issuer
  */
-const discoverKeys = async (issuer: string): Promise<JWTVerifyGetKey> => {
-    const response = await fetch(`${issuer.replace(/\/$/v, '')}/.well-known/openid-configuration`);
+const discoverKeys = async (issuer: string, timeoutMs: number): Promise<JWTVerifyGetKey> => {
+    const response = await fetch(`${issuer.replace(/\/$/v, '')}/.well-known/openid-configuration`, {
+        signal: AbortSignal.timeout(timeoutMs),
+    });
     if (!response.ok) {
         throw new NotesAuthorizationServerError(issuer, `discovery answered ${response.status}`);
     }
@@ -64,15 +78,16 @@ const discoverKeys = async (issuer: string): Promise<JWTVerifyGetKey> => {
             'discovery named another issuer, or no keys'
         );
     }
-    return createRemoteJWKSet(new URL(metadata.jwks_uri));
+    return createRemoteJWKSet(new URL(metadata.jwks_uri), { timeoutDuration: timeoutMs });
 };
 
 // eslint-disable-next-line jsdoc/require-rejects -- The authenticator it returns rejects, not this function
 /**
  * Accepts JWT access tokens (RFC 9068) from an authorization server: signed by one of its keys, issued by it, for
- * this API, not expired, and with every scope the operation needs, as its subject (`sub`), which is a user: a client's own token is refused. The keys are discovered on the first request, and
- * again after a discovery fails. Only a token that's wrong is `invalid`: an issuer that can't be reached (its
- * discovery, or its keys) rejects (a `500`, reported), since it says nothing about the token.
+ * this API, not expired, and with every scope the operation needs, as its subject (`sub`), which is a user: a client's
+ * own token is refused. The keys are discovered on the first request, and again after a discovery fails or times out.
+ * Only a token that's wrong is `invalid`: an issuer that can't be reached or doesn't answer in time (its discovery, or
+ * its keys) rejects (a `500`, reported), since it says nothing about the token.
  *
  * @param options - The issuer, and this API's audience
  * @returns Checks a token against an operation's scopes
@@ -80,7 +95,7 @@ const discoverKeys = async (issuer: string): Promise<JWTVerifyGetKey> => {
 export const jwtAuthenticator = (options: JwtAuthenticatorOptions): Authenticator => {
     let discovery: Promise<JWTVerifyGetKey> | null = null;
     const keys = async (): Promise<JWTVerifyGetKey> => {
-        discovery ??= discoverKeys(options.issuer);
+        discovery ??= discoverKeys(options.issuer, options.fetchTimeoutMs ?? defaultFetchTimeoutMs);
         try {
             return await discovery;
         } catch (error) {

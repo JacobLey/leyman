@@ -1,6 +1,7 @@
 import type { ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { ListeningAuthorizationServer } from 'oauth-dev-server';
+import type { Started } from '#test/helpers/implementations.js';
 import { once } from 'node:events';
 import { createServer } from 'node:http';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -71,6 +72,23 @@ const serviceToken = async (server: ListeningAuthorizationServer): Promise<strin
     });
     const { access_token: token } = (await response.json()) as { readonly access_token: string };
     return token;
+};
+
+/**
+ * Lists notes with a user's token.
+ *
+ * @param served - The server
+ * @param authorization - Where the user signs in
+ * @returns The response's status
+ */
+const listStatus = async (
+    served: Started,
+    authorization: ListeningAuthorizationServer
+): Promise<number> => {
+    const response = await fetch(`${served.url}/notes`, {
+        headers: { authorization: `Bearer ${await userToken(authorization)}` },
+    });
+    return response.status;
 };
 
 /**
@@ -382,10 +400,13 @@ for (const implementation of implementations) {
                     services: [],
                     accountId: 'dev-user',
                 });
-                const serveWith = async (issuer: string) =>
+                const serveWith = async (
+                    issuer: string,
+                    options: { readonly fetchTimeoutMs?: number } = {}
+                ) =>
                     implementation.start({
                         databaseUrl: database.url,
-                        authentication: { issuer, audience },
+                        authentication: { issuer, audience, ...options },
                     });
                 return { authorization, serveWith };
             });
@@ -399,17 +420,8 @@ for (const implementation of implementations) {
                     // Nothing is served there: a 404
                     const served = await serveWith(`${authorization.issuer}/nowhere`);
                     try {
-                        const list = async (): Promise<number> => {
-                            const response = await fetch(`${served.url}/notes`, {
-                                headers: {
-                                    authorization: `Bearer ${await userToken(authorization)}`,
-                                },
-                            });
-                            return response.status;
-                        };
-
-                        expect(await list()).to.equal(500);
-                        expect(await list()).to.equal(500);
+                        expect(await listStatus(served, authorization)).to.equal(500);
+                        expect(await listStatus(served, authorization)).to.equal(500);
                         const errors = await served.close();
                         expect(errors).to.have.length(2);
                         expect(errors[0]?.message).to.include('discovery answered 404');
@@ -477,6 +489,71 @@ for (const implementation of implementations) {
                     }
                 }
             );
+            withIssuer.test(
+                'Fails, and tries again, when the issuer never answers',
+                async ({ authorization, serveWith }) => {
+                    // Takes each request, and never answers it
+                    const issuer = createServer();
+                    issuer.listen(0, '127.0.0.1');
+                    await once(issuer, 'listening');
+                    const asked: string[] = [];
+                    issuer.on('request', (request: { readonly url: string }) => {
+                        asked.push(request.url);
+                    });
+                    const served = await serveWith(
+                        `http://127.0.0.1:${(issuer.address() as AddressInfo).port}`,
+                        { fetchTimeoutMs: 50 }
+                    );
+                    try {
+                        expect(await listStatus(served, authorization)).to.equal(500);
+                        // Not left waiting on the first discovery
+                        expect(await listStatus(served, authorization)).to.equal(500);
+                        expect(await served.close()).to.have.length(2);
+                        expect(asked).to.deep.equal([
+                            '/.well-known/openid-configuration',
+                            '/.well-known/openid-configuration',
+                        ]);
+                    } finally {
+                        await served.close();
+                        issuer.close();
+                        issuer.closeAllConnections();
+                    }
+                }
+            );
+
+            withIssuer.test(
+                'Fails when its keys never answer',
+                async ({ authorization, serveWith }) => {
+                    // Discovery answers, and the keys never do
+                    const issuer = createServer();
+                    issuer.listen(0, '127.0.0.1');
+                    await once(issuer, 'listening');
+                    const url = `http://127.0.0.1:${(issuer.address() as AddressInfo).port}`;
+                    issuer.on('request', (request, response: ServerResponse) => {
+                        if (request.url !== '/jwks') {
+                            response
+                                .writeHead(200, { 'content-type': 'application/json' })
+                                .end(JSON.stringify({ issuer: url, jwks_uri: `${url}/jwks` }));
+                        }
+                    });
+                    const served = await serveWith(url, { fetchTimeoutMs: 50 });
+                    try {
+                        const response = await fetch(`${served.url}/notes`, {
+                            headers: {
+                                authorization: `Bearer ${await userToken(authorization)}`,
+                            },
+                        });
+
+                        expect(response.status).to.equal(500);
+                        expect(await served.close()).to.have.length(1);
+                    } finally {
+                        await served.close();
+                        issuer.close();
+                        issuer.closeAllConnections();
+                    }
+                }
+            );
+
             withIssuer.test(
                 'Fails, rather than refusing the token, when its keys answer an error',
                 async ({ authorization, serveWith }) => {
