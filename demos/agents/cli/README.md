@@ -15,7 +15,7 @@ agent ──shell──► notes CLI ──(the user's token)──► notes API
 
 A CLI does for an agent with a shell what MCP does for one that connects to services. In both, the plumbing stays on the tool's side, and the CLI costs an agent one command line in and one line per result out.
 
-The API points to its authorization server (Protected Resource Metadata, RFC 9728), so the CLI only needs the API's URL, and works with any standard authorization server. The [dev OAuth server](../../../tools/oauth-dev-server) runs the real flow locally, and Keycloak or a hosted provider could replace it by changing URLs.
+The API points to its authorization server (Protected Resource Metadata, RFC 9728), so the CLI only needs the API's URL. The [dev OAuth server](../../../tools/oauth-dev-server) runs the real flow locally. Another provider can replace it only if it issues what the API expects: RFC 9068 tokens with audiences from `resource`, and loopback redirects on any port, which most need configuring for. See [Replacing it](../../../tools/oauth-dev-server/README.md#replacing-it) for what that takes.
 
 The CLI logs in as the user (by authorization code with PKCE, or with a device code) and asks for a token for the API only (`resource`). It refreshes the token itself, so an agent doesn't handle tokens at all. The API shows each user only their own notes.
 

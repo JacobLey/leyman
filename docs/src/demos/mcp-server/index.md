@@ -4,7 +4,7 @@ description: An MCP server that makes a REST API easy for AI agents to use, with
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:4ab2c6d93fe6b84e25e2b9cd958dad9c Generated from demos/agents/mcp/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/agents/mcp/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:02ec1fe9731cf38760157bbb6225f100 Generated from demos/agents/mcp/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/agents/mcp/README.md instead, and the description only here. -->
 
 # MCP server
 
@@ -29,7 +29,7 @@ The tools are shaped around tasks rather than copied from the endpoints. They re
 
 Every hop has its own token, all for the same user. The agent gets a token for the MCP server, and the MCP server exchanges it (RFC 8693) for a token for the API, for the same user and with no more scopes (`act` says the server is acting for the user). No token is passed along as is, and each server checks that a token was issued for it (`aud`). The API shows each user only their own notes, whether they came through MCP or the CLI.
 
-The authorization server is a standard one. The [dev OAuth server](https://github.com/JacobLey/leyman/tree/main/tools/oauth-dev-server) runs the real flow locally, and a Keycloak sidecar or a hosted provider could replace it by changing URLs.
+The [dev OAuth server](https://github.com/JacobLey/leyman/tree/main/tools/oauth-dev-server) runs the real flow locally. Another provider can replace it only if it issues what the servers expect: RFC 9068 tokens with `client_id`, audiences from `resource`, and token exchange, which most need configuring for, and some can't do. See [Replacing it](https://github.com/JacobLey/leyman/blob/main/tools/oauth-dev-server/README.md#replacing-it) for what that takes.
 
 This is a worked example rather than a package, and it isn't published. It's still a full package (lint, types, 100% coverage), tested against the real notes API, Postgres and the dev OAuth server.
 
@@ -130,7 +130,7 @@ The exchanged token for each agent token is kept until 30 seconds before it expi
 | `mcpConfigId`     | the app     | `resourceUrl`, `issuer`, `allowedHosts`, `onError`                                      |
 | `mcpAppId`        | `mcpModule` | the Hono app                                                                            |
 
-Another authorization server (Keycloak, a hosted provider) is a different `issuer`; another way to verify tokens (introspection) is another `OAuthTokenVerifier` for `tokenVerifierId`.
+Another authorization server (Keycloak, a hosted provider) is a different `issuer`, if it issues the tokens above; another way to verify tokens (introspection) is another `OAuthTokenVerifier` for `tokenVerifierId`.
 
 ## Testing
 

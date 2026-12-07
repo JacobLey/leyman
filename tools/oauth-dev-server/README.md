@@ -306,10 +306,11 @@ A name under `localhost` (`app.localhost`) counts as this machine. It always res
 A client or resource server tested against it depends on nothing here but URLs and standards: an issuer, its metadata, and the JWTs it signs. Moving to Keycloak or a hosted provider means registering the same clients, resources and scopes there and pointing the issuer at it, as long as the provider issues what the verifier expects. Not every provider does by default:
 
 - RFC 9068 access tokens (`typ: at+jwt`), with `scope` as a space-separated string, and `client_id`. Keycloak sends `typ: JWT` unless a client opts in, Entra and Okta put scopes in `scp`, and Keycloak puts the client in `azp` on users' tokens.
-- Token exchange (RFC 8693). Keycloak 26.2+ supports it, Okta does, and Entra has its own on-behalf-of flow instead.
+- Token exchange (RFC 8693), with the target named by `resource`. Keycloak 26.2+ supports it, but takes the target as `audience`, Okta supports it, and Entra has its own on-behalf-of flow instead.
 - Resource indicators (RFC 8707), so that `aud` is the server the token is for. They are experimental in Keycloak 26.x. Elsewhere `aud` comes from configured audience mappers, and client credentials may ignore `resource`.
 - Discovery at `/.well-known/openid-configuration` appended to the issuer, and the authorization server's metadata.
 - Loopback redirects on any port (RFC 8252) for native clients, which providers support unevenly.
+- A service's own token told apart from a user's by its `sub` being its `client_id` (see [Clients](#clients)). Keycloak gives a service account a user id of its own as `sub`, so its tokens would pass for a user's, and a resource server there needs another way to tell them apart.
 
 ## Notes on oidc-provider
 
