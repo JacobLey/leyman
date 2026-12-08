@@ -23,18 +23,19 @@ export const parseJsonc = (text: string, file: string): unknown => {
 };
 
 /**
- * Indentation and line endings of the file, so inserted text matches the lines around it.
+ * Indentation of the file, so inserted text matches the lines around it. Line endings need no option: jsonc-parser's
+ * formatter takes the document's own, and `\n` in a document without any (`getEOL`,
+ * https://github.com/microsoft/node-jsonc-parser/blob/v3.3.1/src/impl/format.ts).
  *
  * @param text - file content
  * @returns options for `jsonc-parser`'s `modify`
  */
 const detectFormatting = (text: string): FormattingOptions => {
     const indent = /^(?<indent>[\t ]+)\S/mv.exec(text)?.groups?.indent ?? '  ';
-    const eol = text.includes('\r\n') ? '\r\n' : '\n';
     // With tabs, each level is one tab whatever the tab size
     return indent.startsWith('\t')
-        ? { insertSpaces: false, tabSize: 1, eol }
-        : { insertSpaces: true, tabSize: indent.length, eol };
+        ? { insertSpaces: false, tabSize: 1 }
+        : { insertSpaces: true, tabSize: indent.length };
 };
 
 /**

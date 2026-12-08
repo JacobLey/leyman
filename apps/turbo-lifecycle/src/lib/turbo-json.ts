@@ -227,7 +227,8 @@ export const processRootTurboJson = ({
         if (staleTasks.has(key)) {
             editor.set(['tasks', key], undefined);
         } else if (lifecycleTarget) {
-            if (key !== taskName || !isGenerated(task)) {
+            // A generated `pkg#task` entry is stale (findStaleTasks), so only a task of the user's gets here
+            if (!isGenerated(task)) {
                 throw new TurboLifecycleError(
                     `Task ${key} in ${root.file} has the name of the ${describeTarget(lifecycleTarget)}, which turbo-lifecycle generates. Rename the task, or bind it to the stage instead`
                 );
