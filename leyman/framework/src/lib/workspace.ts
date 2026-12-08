@@ -172,13 +172,8 @@ export const readWorkspace = async (root: string): Promise<Workspace> => {
     const pnpmWorkspace = yaml === undefined ? undefined : parseDocument(yaml);
 
     const patterns = workspacePatterns(packageJson, pnpmWorkspace);
-    const manifests = await globFiles(
-        patterns.map(pattern =>
-            pattern.startsWith('!')
-                ? `!${pattern.slice(1)}/package.json`
-                : `${pattern}/package.json`
-        )
-    );
+    // A negated pattern stays negated: `!dir` becomes `!dir/package.json`
+    const manifests = await globFiles(patterns.map(pattern => `${pattern}/package.json`));
     const packages = await Promise.all(
         manifests.map(async manifest => {
             const dir = Path.posix.dirname(manifest);

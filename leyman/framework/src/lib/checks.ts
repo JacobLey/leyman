@@ -110,8 +110,14 @@ const typescriptPackages = async (workspace: Workspace): Promise<readonly Worksp
     return found;
 };
 
-const isPublic = ({ dir, packageJson }: WorkspacePackage, workspace: Workspace): boolean =>
-    packageJson.private !== true && (dir !== '.' || workspace.packages.length === 1);
+/**
+ * Whether a package is published. Only called with {@link typescriptPackages}, which already leaves out a root that
+ * lists other packages.
+ *
+ * @param workspacePackage - a TypeScript package
+ * @returns true unless it is private
+ */
+const isPublic = ({ packageJson }: WorkspacePackage): boolean => packageJson.private !== true;
 
 const firstExisting = async (
     workspace: Workspace,
@@ -191,9 +197,7 @@ const checkPackageCheck: Check = {
     run: async workspace => {
         const problems: string[] = [];
         const typescript = await typescriptPackages(workspace);
-        const packages = typescript.filter(workspacePackage =>
-            isPublic(workspacePackage, workspace)
-        );
+        const packages = typescript.filter(workspacePackage => isPublic(workspacePackage));
         if (packages.length === 0) {
             return { skipped: 'no public package has a tsconfig.json' };
         }
@@ -321,7 +325,7 @@ const tsconfigCheck: Check = {
                 problems.push(`${dir}: @leyman/configs isn't installed`);
             } else if (
                 floor !== undefined &&
-                isPublic(workspacePackage, workspace) &&
+                isPublic(workspacePackage) &&
                 !shared.includes(`@leyman/configs/tsconfig.node-${floor}.json`)
             ) {
                 problems.push(
@@ -676,11 +680,12 @@ const isSectionNoted = (document: Document, path: readonly string[]): boolean =>
     const parent = (
         path.length === 1 ? document.contents : document.getIn(path.slice(0, -1), true)
     ) as YAMLMap;
-    const pair = parent.items.find(item => keyOf(item) === path.at(-1));
+    // The section was found under this key
+    const pair = parent.items.find(item => keyOf(item) === path.at(-1))!;
     // A comment above a map's first key belongs to the map
     return (
-        hasComment(pair?.key) ||
-        hasComment(pair?.value) ||
+        hasComment(pair.key) ||
+        hasComment(pair.value) ||
         (pair === parent.items[0] && hasComment(parent))
     );
 };
