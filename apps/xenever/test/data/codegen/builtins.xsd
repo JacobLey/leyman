@@ -1,0 +1,131 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- An attribute of each built-in type, enumerated dates (which match by value, so stay strings), lists, unions and text content. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="values">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="measure" type="Measure"/>
+      </xs:sequence>
+      <xs:attribute name="anyURI" type="xs:anyURI"/>
+      <xs:attribute name="base64Binary" type="xs:base64Binary"/>
+      <xs:attribute name="boolean" type="xs:boolean"/>
+      <xs:attribute name="byte" type="xs:byte"/>
+      <xs:attribute name="date" type="xs:date"/>
+      <xs:attribute name="dateTime" type="xs:dateTime"/>
+      <xs:attribute name="decimal" type="xs:decimal"/>
+      <xs:attribute name="double" type="xs:double"/>
+      <xs:attribute name="duration" type="xs:duration"/>
+      <xs:attribute name="ENTITY" type="xs:ENTITY"/>
+      <xs:attribute name="float" type="xs:float"/>
+      <xs:attribute name="gDay" type="xs:gDay"/>
+      <xs:attribute name="gMonth" type="xs:gMonth"/>
+      <xs:attribute name="gMonthDay" type="xs:gMonthDay"/>
+      <xs:attribute name="gYear" type="xs:gYear"/>
+      <xs:attribute name="gYearMonth" type="xs:gYearMonth"/>
+      <xs:attribute name="hexBinary" type="xs:hexBinary"/>
+      <xs:attribute name="ID" type="xs:ID"/>
+      <xs:attribute name="IDREF" type="xs:IDREF"/>
+      <xs:attribute name="int" type="xs:int"/>
+      <xs:attribute name="integer" type="xs:integer"/>
+      <xs:attribute name="language" type="xs:language"/>
+      <xs:attribute name="long" type="xs:long"/>
+      <xs:attribute name="Name" type="xs:Name"/>
+      <xs:attribute name="NCName" type="xs:NCName"/>
+      <xs:attribute name="negativeInteger" type="xs:negativeInteger"/>
+      <xs:attribute name="NMTOKEN" type="xs:NMTOKEN"/>
+      <xs:attribute name="nonNegativeInteger" type="xs:nonNegativeInteger"/>
+      <xs:attribute name="nonPositiveInteger" type="xs:nonPositiveInteger"/>
+      <xs:attribute name="normalizedString" type="xs:normalizedString"/>
+      <xs:attribute name="positiveInteger" type="xs:positiveInteger"/>
+      <xs:attribute name="QName" type="xs:QName"/>
+      <xs:attribute name="short" type="xs:short"/>
+      <xs:attribute name="string" type="xs:string"/>
+      <xs:attribute name="time" type="xs:time"/>
+      <xs:attribute name="token" type="xs:token"/>
+      <xs:attribute name="unsignedByte" type="xs:unsignedByte"/>
+      <xs:attribute name="unsignedInt" type="xs:unsignedInt"/>
+      <xs:attribute name="unsignedLong" type="xs:unsignedLong"/>
+      <xs:attribute name="unsignedShort" type="xs:unsignedShort"/>
+      <xs:attribute name="dateEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:date">
+            <xs:enumeration value="2026-01-01"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="dateTimeEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:dateTime">
+            <xs:enumeration value="2026-01-01T00:00:00"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="durationEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:duration">
+            <xs:enumeration value="P1D"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="gDayEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:gDay">
+            <xs:enumeration value="---01"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="gMonthEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:gMonth">
+            <xs:enumeration value="--01"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="gMonthDayEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:gMonthDay">
+            <xs:enumeration value="--01-01"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="gYearEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:gYear">
+            <xs:enumeration value="2026"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="gYearMonthEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:gYearMonth">
+            <xs:enumeration value="2026-01"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="timeEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:time">
+            <xs:enumeration value="00:00:00"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="numbers">
+        <xs:simpleType>
+          <xs:list itemType="xs:int"/>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="numberOrWord">
+        <xs:simpleType>
+          <xs:union memberTypes="xs:int xs:token"/>
+        </xs:simpleType>
+      </xs:attribute>
+    </xs:complexType>
+  </xs:element>
+  <xs:complexType name="Measure">
+    <xs:simpleContent>
+      <xs:extension base="xs:decimal">
+        <xs:attribute name="unit" type="xs:token"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+</xs:schema>

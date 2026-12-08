@@ -38,6 +38,40 @@ suite('xeneverFile', () => {
         expect(result.output).to.equal(ctx.resolve('schema.ts'));
     });
 
+    withTmpDir.test('replaces only the extension of the input with .ts', async ctx => {
+        await ctx.write('schemas.xsd/main.xsd', await ctx.read('main.xsd'));
+        await ctx.write('schemas.xsd/common.xsd', await ctx.read('common.xsd'));
+
+        const result = await xeneverFile('schemas.xsd/main.xsd', { cwd: ctx.tmpDir.path });
+
+        expect(result.output).to.equal(ctx.resolve('schemas.xsd/main.ts'));
+    });
+
+    withTmpDir.test('passes unsafeIgnoreDerivedTypes to the loader', async ctx => {
+        await ctx.write(
+            'derived.xsd',
+            `<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+  <xs:element name="shape" type="Shape"/>
+  <xs:complexType name="Shape"/>
+  <xs:complexType name="Circle"><xs:complexContent><xs:extension base="Shape"/></xs:complexContent></xs:complexType>
+</xs:schema>
+`
+        );
+        const options = { unsafeIgnoreDerivedTypes: true } as const;
+
+        await xeneverFile(ctx.resolve('derived.xsd'));
+        expect(await ctx.read('derived.ts')).to.equal(
+            await formatText(generate(await loadXsd(ctx.resolve('derived.xsd'))).text, {
+                ext: '.ts',
+            })
+        );
+        await xeneverFile(ctx.resolve('derived.xsd'), options);
+
+        const ignoring = generate(await loadXsd(ctx.resolve('derived.xsd'), options)).text;
+        expect(ignoring).not.to.equal(generate(await loadXsd(ctx.resolve('derived.xsd'))).text);
+        expect(await ctx.read('derived.ts')).to.equal(await formatText(ignoring, { ext: '.ts' }));
+    });
+
     withTmpDir.test('passes bigint and ordered to the loader', async ctx => {
         const options = { bigint: true, ordered: ['order'] } as const;
 
