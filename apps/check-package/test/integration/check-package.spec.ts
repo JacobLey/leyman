@@ -617,6 +617,39 @@ suite('checkPackage', () => {
 
     suite('Peer ranges', () => {
         withWorkspace.test(
+            'Reports peers and dependencies in code-unit order',
+            async ({ cwd, writeFiles }) => {
+                const plugin = JSON.stringify({
+                    peerDependencies: { 'z-host': '^1', 'a-host': '^1' },
+                });
+                await writeFiles({
+                    ...goodPackage({
+                        dependencies: { 'z-plugin': '^1', 'a-plugin': '^1' },
+                        peerDependencies: { 'z-host': '>=1', 'a-host': '>=1' },
+                    }),
+                    'node_modules/z-plugin/package.json': plugin,
+                    'node_modules/a-plugin/package.json': plugin,
+                    'node_modules/z-host/package.json': JSON.stringify({}),
+                    'node_modules/a-host/package.json': JSON.stringify({}),
+                });
+
+                const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                expect(problems).to.deep.equal(
+                    [
+                        { host: 'a-host', dependency: 'a-plugin' },
+                        { host: 'a-host', dependency: 'z-plugin' },
+                        { host: 'z-host', dependency: 'a-plugin' },
+                        { host: 'z-host', dependency: 'z-plugin' },
+                    ].map(
+                        ({ host, dependency }) =>
+                            `peerDependencies: ${host} is ">=1", which allows versions outside ${dependency}'s "^1". Narrow it to fit.`
+                    )
+                );
+            }
+        );
+
+        withWorkspace.test(
             'Reports a peer range wider than a dependency allows',
             async ({ cwd, writeFiles }) => {
                 await writeFiles({
@@ -977,7 +1010,9 @@ suite('checkPackage', () => {
 
                 await expect(
                     checkPackage({ cwd, profile: 'esm-only', tsc: resolve('missing/tsc') })
-                ).to.be.rejectedWith(CheckPackageTscError, 'ENOENT');
+                )
+                    .to.be.rejectedWith(CheckPackageTscError, 'ENOENT')
+                    .and.eventually.have.property('name', 'CheckPackageTscError');
             }
         );
 
@@ -995,9 +1030,20 @@ suite('checkPackage', () => {
                     ].join('\n')
                 );
 
-                await expect(
+                const thrown: unknown = await expect(
                     checkPackage({ cwd, profile: 'esm-only', tsc: crashingTsc })
-                ).to.be.rejectedWith(CheckPackageTscError, 'exit code 134');
+                ).to.be.rejectedWith(CheckPackageTscError);
+
+                expect(thrown)
+                    .to.have.property('message')
+                    .that.matches(
+                        /^tsc .+ failed \(exit code 134\) without reporting errors, with /v
+                    )
+                    .and.includes(' --noEmit --pretty false --strict ')
+                    .and.satisfies((message: string) =>
+                        message.endsWith(`with ${crashingTsc}: out of memory`)
+                    );
+                expect(thrown).to.have.property('cause').that.has.property('code', 134);
             }
         );
 
@@ -1015,9 +1061,31 @@ suite('checkPackage', () => {
                     ].join('\n')
                 );
 
+                await expect(checkPackage({ cwd, profile: 'esm-only', tsc: killedTsc }))
+                    .to.be.rejectedWith(CheckPackageTscError, 'signal SIGKILL')
+                    // Nothing on stderr to add
+                    .and.eventually.have.property('message')
+                    .that.satisfies((message: string) => message.endsWith(`with ${killedTsc}`));
+            }
+        );
+
+        withWorkspace.test(
+            'Throws for a tsc that prints only blank lines',
+            async ({ cwd, writeFiles, writeScript }) => {
+                await writeFiles(goodPackage());
+                const blankTsc = await writeScript(
+                    'bin/tsc',
+                    [
+                        '#!/bin/sh',
+                        'if [ "$1" = "--version" ]; then echo "Version 6.0.0"; exit 0; fi',
+                        'echo "  "',
+                        'exit 2',
+                    ].join('\n')
+                );
+
                 await expect(
-                    checkPackage({ cwd, profile: 'esm-only', tsc: killedTsc })
-                ).to.be.rejectedWith(CheckPackageTscError, 'signal SIGKILL');
+                    checkPackage({ cwd, profile: 'esm-only', tsc: blankTsc })
+                ).to.be.rejectedWith(CheckPackageTscError, 'exit code 2');
             }
         );
 
@@ -1036,11 +1104,25 @@ suite('checkPackage', () => {
 
     suite('Package directory', () => {
         withWorkspace.test('Throws for a missing directory', async ({ resolve }) => {
-            await expect(checkPackage({ cwd: resolve('missing'), tsc })).to.be.rejectedWith(
-                CheckPackageDirectoryError,
-                `Directory not found: ${resolve('missing')}`
-            );
+            await expect(checkPackage({ cwd: resolve('missing'), tsc }))
+                .to.be.rejectedWith(
+                    CheckPackageDirectoryError,
+                    `Directory not found: ${resolve('missing')}`
+                )
+                .and.eventually.include({ name: 'CheckPackageDirectoryError' })
+                .and.have.nested.property('cause.cause.code', 'ENOENT');
         });
+
+        withWorkspace.test(
+            'Throws for a directory under a file',
+            async ({ resolve, writeFiles }) => {
+                await writeFiles(goodPackage());
+
+                await expect(
+                    checkPackage({ cwd: resolve('pkg/package.json/inner'), tsc })
+                ).to.be.rejectedWith(CheckPackageDirectoryError);
+            }
+        );
 
         withWorkspace.test(
             'Throws without a package.json',
@@ -1048,10 +1130,10 @@ suite('checkPackage', () => {
                 await writeFiles(goodPackage());
                 await rm(resolve('pkg/package.json'));
 
-                await expect(checkPackage({ cwd, tsc })).to.be.rejectedWith(
-                    CheckPackageDirectoryError,
-                    `No package.json in ${cwd}`
-                );
+                await expect(checkPackage({ cwd, tsc }))
+                    .to.be.rejectedWith(CheckPackageDirectoryError, `No package.json in ${cwd}`)
+                    .and.eventually.have.property('cause')
+                    .that.has.property('code', 'ENOENT');
             }
         );
 
@@ -1133,10 +1215,9 @@ suite('checkPackage', () => {
             await writeFiles(goodPackage());
             await rm(resolve('pnpm-lock.yaml'));
 
-            await expect(checkPackage({ cwd, tsc })).to.be.rejectedWith(
-                CheckPackageRootError,
-                'No lockfile found'
-            );
+            await expect(checkPackage({ cwd, tsc }))
+                .to.be.rejectedWith(CheckPackageRootError, 'No lockfile found')
+                .and.eventually.have.property('name', 'CheckPackageRootError');
         });
 
         withWorkspace.test(
@@ -1147,6 +1228,20 @@ suite('checkPackage', () => {
                 await expect(checkPackage({ root: resolve('other'), cwd, tsc })).to.be.rejectedWith(
                     CheckPackageRootError,
                     'is not inside the workspace root'
+                );
+            }
+        );
+
+        withWorkspace.test(
+            'Throws for a root inside the package',
+            async ({ cwd, resolve, writeFiles }) => {
+                await writeFiles(goodPackage());
+
+                await expect(
+                    checkPackage({ root: resolve('pkg/dist'), cwd, tsc })
+                ).to.be.rejectedWith(
+                    CheckPackageRootError,
+                    `${cwd} is not inside the workspace root ${resolve('pkg/dist')}.`
                 );
             }
         );
@@ -1181,6 +1276,18 @@ suite('checkPackage', () => {
 
                 await expect(checkPackage({ root: resolve('.'), cwd, tsc })).to.be.rejectedWith(
                     CheckPackageRootError,
+                    `Can't tell which package manager to pack with from ${resolve('.')}. Pass --pack-with (npm or pnpm).`
+                );
+            }
+        );
+
+        withWorkspace.test(
+            "Throws for a root given that doesn't tell the package manager",
+            async ({ cwd, resolve, writeFiles }) => {
+                await writeFiles(goodPackage());
+
+                await expect(checkPackage({ root: resolve('pkg'), cwd, tsc })).to.be.rejectedWith(
+                    CheckPackageRootError,
                     'Pass --pack-with'
                 );
             }
@@ -1211,6 +1318,8 @@ suite('checkPackage', () => {
                 CheckPackagePackError,
                 `pnpm pack failed (exit code 1) in ${cwd}: `
             );
+            expect(thrown).to.include({ name: 'CheckPackagePackError' });
+            expect(thrown).to.have.property('message').that.does.not.match(/\s$/v);
             expect(thrown).to.have.property('cause').that.has.property('code', 1);
         });
 
