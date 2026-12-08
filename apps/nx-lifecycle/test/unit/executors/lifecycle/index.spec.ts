@@ -193,17 +193,53 @@ suite('lifecycle executor', () => {
         withWorkspace.test('Fails on invalid nx.json', async ctx => {
             await writeJson(ctx.nxJsonPath, { targetDefaults: 123 });
 
-            await expect(
-                lifecycle({ stages, bindings, check: false }, ctx.context)
-            ).to.be.rejectedWith(NxLifecycleError, 'Failed to parse nx.json: ');
+            await expect(lifecycle({ stages, bindings, check: false }, ctx.context))
+                .to.be.rejectedWith(NxLifecycleError, 'Failed to parse nx.json: ')
+                .and.eventually.have.property('cause');
+        });
+
+        withWorkspace.test('Validates the targets of project.json', async ctx => {
+            const invalid = [
+                'echo',
+                { executor: 1 },
+                { configurations: { __lifecycle: {}, production: {} } },
+                { configurations: { __lifecycle: { mode: 'x' } } },
+            ];
+            for (const compile of invalid) {
+                await writeJson(ctx.projectJsonPath, { name: 'a', targets: { compile } });
+                await expect(
+                    lifecycle({ stages, bindings, check: false, dryRun: true }, ctx.context)
+                ).to.be.rejectedWith(NxLifecycleError, `Failed to parse ${ctx.projectJsonPath}: `);
+            }
+
+            const valid = [{ production: {} }, {}, { __lifecycle: {} }];
+            // Other settings of nx.json are its own
+            await writeJson(ctx.nxJsonPath, { namedInputs: {} });
+            for (const configurations of valid) {
+                await writeJson(ctx.projectJsonPath, {
+                    name: 'a',
+                    targets: { compile: { configurations } },
+                });
+                expect(
+                    await lifecycle({ stages, bindings, check: false, dryRun: true }, ctx.context)
+                ).to.deep.equal({ success: true });
+            }
+        });
+
+        withWorkspace.test('Passes a check of files up to date', async ctx => {
+            await lifecycle({ stages, bindings, check: false }, ctx.context);
+
+            expect(await lifecycle({ stages, bindings, check: true }, ctx.context)).to.deep.equal({
+                success: true,
+            });
         });
 
         withWorkspace.test('Fails on invalid project.json', async ctx => {
             await writeJson(ctx.projectJsonPath, { targets: 123 });
 
-            await expect(
-                lifecycle({ stages, bindings, check: false }, ctx.context)
-            ).to.be.rejectedWith(NxLifecycleError, `Failed to parse ${ctx.projectJsonPath}: `);
+            await expect(lifecycle({ stages, bindings, check: false }, ctx.context))
+                .to.be.rejectedWith(NxLifecycleError, `Failed to parse ${ctx.projectJsonPath}: `)
+                .and.eventually.have.property('cause');
         });
 
         withWorkspace.test('Fails on a target with the name of a lifecycle target', async ctx => {
@@ -212,12 +248,12 @@ suite('lifecycle executor', () => {
                 targets: { compile: {}, build: { command: 'echo' } },
             });
 
-            await expect(
-                lifecycle({ stages, bindings, check: false }, ctx.context)
-            ).to.be.rejectedWith(
-                NxLifecycleError,
-                'Overlap in lifecycle hook and project.json target: build'
-            );
+            await expect(lifecycle({ stages, bindings, check: false }, ctx.context))
+                .to.be.rejectedWith(
+                    NxLifecycleError,
+                    'Overlap in lifecycle hook and project.json target: build'
+                )
+                .and.eventually.have.property('cause');
         });
 
         withWorkspace.test('Fails on project.json that is not JSON', async ctx => {
@@ -255,12 +291,12 @@ suite('lifecycle executor', () => {
             await rm(ctx.projectJsonPath);
             await mkdir(ctx.projectJsonPath);
 
-            await expect(
-                lifecycle({ stages, bindings, check: false }, ctx.context)
-            ).to.be.rejectedWith(
-                NxLifecycleError,
-                `${ctx.projectJsonPath} is not a readable file: EISDIR`
-            );
+            await expect(lifecycle({ stages, bindings, check: false }, ctx.context))
+                .to.be.rejectedWith(
+                    NxLifecycleError,
+                    `${ctx.projectJsonPath} is not a readable file: EISDIR`
+                )
+                .and.eventually.have.property('cause');
         });
     });
 
@@ -293,46 +329,55 @@ suite('lifecycle executor', () => {
         withWorkspace.test('Fails on invalid config', async ctx => {
             await writeJson(Path.join(ctx.root, 'lifecycle.json'), {});
 
-            await expect(lifecycle({ cwd: ctx.root }, ctx.context)).to.be.rejectedWith(
-                NxLifecycleError,
-                'lifecycle.json is not a valid lifecycle config: '
-            );
+            await expect(lifecycle({ cwd: ctx.root }, ctx.context))
+                .to.be.rejectedWith(
+                    NxLifecycleError,
+                    'lifecycle.json is not a valid lifecycle config: '
+                )
+                .and.eventually.have.property('cause');
         });
 
         withWorkspace.test('Fails on a config file that is not JSON', async ctx => {
             await writeFile(Path.join(ctx.root, 'lifecycle.json'), '{');
 
-            await expect(lifecycle({ cwd: ctx.root }, ctx.context)).to.be.rejectedWith(
-                NxLifecycleError,
-                'lifecycle.json is not a valid lifecycle config: '
-            );
+            await expect(lifecycle({ cwd: ctx.root }, ctx.context))
+                .to.be.rejectedWith(
+                    NxLifecycleError,
+                    'lifecycle.json is not a valid lifecycle config: '
+                )
+                .and.eventually.have.property('cause');
         });
 
         withWorkspace.test('Fails on a missing config file', async ctx => {
-            await expect(
-                lifecycle({ cwd: ctx.root, configFile: 'missing.json' }, ctx.context)
-            ).to.be.rejectedWith(
-                NxLifecycleError,
-                `missing.json not found in ${ctx.root}. Create it with your stages and bindings, or set configFile (--config-file) to its path`
-            );
+            await expect(lifecycle({ cwd: ctx.root, configFile: 'missing.json' }, ctx.context))
+                .to.be.rejectedWith(
+                    NxLifecycleError,
+                    `missing.json not found in ${ctx.root}. Create it with your stages and bindings, or set configFile (--config-file) to its path`
+                )
+                .and.eventually.have.property('cause');
         });
 
         withWorkspace.test('Fails on a config file that cannot be read', async ctx => {
             await mkdir(Path.join(ctx.root, 'lifecycle.json'));
 
-            await expect(lifecycle({ cwd: ctx.root }, ctx.context)).to.be.rejectedWith(
-                NxLifecycleError,
-                `${Path.join(ctx.root, 'lifecycle.json')} is not a readable file: EISDIR`
-            );
+            await expect(lifecycle({ cwd: ctx.root }, ctx.context))
+                .to.be.rejectedWith(
+                    NxLifecycleError,
+                    `${Path.join(ctx.root, 'lifecycle.json')} is not a readable file: EISDIR`
+                )
+                .and.eventually.have.property('cause');
         });
 
         withWorkspace.test('Fails on a missing cwd', async ctx => {
+            await expect(lifecycle({ cwd: Path.join(ctx.root, 'missing') }, ctx.context))
+                .to.be.rejectedWith(
+                    NxLifecycleError,
+                    'Set cwd (--cwd) to the directory the config file is in'
+                )
+                .and.eventually.have.property('name', 'NxLifecycleError');
             await expect(
                 lifecycle({ cwd: Path.join(ctx.root, 'missing') }, ctx.context)
-            ).to.be.rejectedWith(
-                NxLifecycleError,
-                'Set cwd (--cwd) to the directory the config file is in'
-            );
+            ).to.be.rejected.and.eventually.have.property('cause');
         });
     });
 });

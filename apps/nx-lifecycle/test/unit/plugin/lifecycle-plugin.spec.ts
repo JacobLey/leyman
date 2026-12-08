@@ -253,13 +253,15 @@ suite('LifecyclePlugin', () => {
                     } as unknown as LifecyclePluginOptions,
                     ctx.context
                 )
-            ).to.be.rejectedWith(
-                Error,
-                [
-                    'Invalid nx-lifecycle plugin options in nx.json:',
-                    '- options/stages/build/hooks must be array',
-                ].join('\n')
-            );
+            )
+                .to.be.rejectedWith(
+                    Error,
+                    [
+                        'Invalid nx-lifecycle plugin options in nx.json:',
+                        '- options/stages/build/hooks must be array',
+                    ].join('\n')
+                )
+                .and.eventually.have.property('cause');
         });
 
         withWorkspace.test('Fails on inconsistent stages', async ctx => {
@@ -369,6 +371,24 @@ suite('LifecyclePlugin', () => {
                 Error,
                 'Invalid nx-lifecycle plugin options in nx.json'
             );
+            expect(() =>
+                createDependencies(
+                    { stages: {} } as unknown as LifecyclePluginOptions,
+                    contextFor({})
+                )
+            ).to.throw(Error, "- options must have required property 'bindings'");
+            expect(() =>
+                createDependencies(
+                    { bindings: {} } as unknown as LifecyclePluginOptions,
+                    contextFor({})
+                )
+            ).to.throw(Error, "- options must have required property 'stages'");
+            expect(() =>
+                createDependencies(
+                    { ...options, extra: true } as unknown as LifecyclePluginOptions,
+                    contextFor({})
+                )
+            ).to.throw(Error, '- options must NOT have additional properties');
         });
 
         suite('Fails on unwired targets', () => {

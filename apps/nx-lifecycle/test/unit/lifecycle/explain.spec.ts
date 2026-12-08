@@ -135,6 +135,94 @@ suite('explain', () => {
         ]);
     });
 
+    test("Runs only a stage's own project's stages before it", () => {
+        const deployPlan = planLifecycle({
+            stages: {
+                package: {},
+                deploy: { dependsOn: ['^package', { target: 'package', projects: ['b'] }] },
+            },
+            bindings: {},
+        });
+
+        const { stages } = explainLifecycle({
+            graph,
+            plan: deployPlan,
+            project: 'a',
+            stage: 'deploy',
+        });
+
+        expect(stages.map(({ name }) => name)).to.deep.equal(['deploy']);
+    });
+
+    test("Lists a bound target's dependency on its hook in other projects", () => {
+        const hookGraph: ProjectGraph = {
+            nodes: {
+                a: node('a', {
+                    tsc: {
+                        dependsOn: [
+                            'build:pre',
+                            '^build:pre',
+                            { target: 'build:pre', projects: ['c'] },
+                        ],
+                    },
+                }),
+            },
+            dependencies: {},
+        };
+
+        const { stages } = explainLifecycle({
+            plan,
+            graph: hookGraph,
+            project: 'a',
+            stage: 'build',
+        });
+
+        expect(stages.find(stage => stage.name === 'build')!.hooks).to.deep.include({
+            name: 'build:run',
+            targets: [
+                {
+                    name: 'tsc',
+                    dependsOn: [{ label: '^build:pre', upstream: [] }, { label: 'c:build:pre' }],
+                },
+            ],
+        });
+    });
+
+    test('Finds upstream projects through cycles, never the project itself', () => {
+        // `a` <-> `b` <-> `c` -> `d`, and only `a` and `d` build
+        const cycleGraph: ProjectGraph = {
+            nodes: {
+                a: node('a', { build: {} }),
+                b: node('b'),
+                c: node('c'),
+                d: node('d', { build: {} }),
+            },
+            dependencies: {
+                a: [{ source: 'a', target: 'b', type: 'static' }],
+                b: [
+                    { source: 'b', target: 'a', type: 'static' },
+                    { source: 'b', target: 'c', type: 'static' },
+                ],
+                c: [
+                    { source: 'c', target: 'b', type: 'static' },
+                    { source: 'c', target: 'd', type: 'static' },
+                ],
+            },
+        };
+
+        const { stages } = explainLifecycle({
+            plan,
+            graph: cycleGraph,
+            project: 'a',
+            stage: 'build',
+        });
+
+        expect(stages.find(stage => stage.name === 'build')!.dependsOn).to.deep.include({
+            label: '^build',
+            upstream: ['d'],
+        });
+    });
+
     test('Fails on an unknown project', () => {
         expect(() => explainLifecycle({ plan, graph, project: 'unknown' })).to.throw(
             'Project unknown not found'
