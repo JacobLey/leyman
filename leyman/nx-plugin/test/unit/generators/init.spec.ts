@@ -1,5 +1,5 @@
 import type { Tree } from '@nx/devkit';
-import { lstat, mkdir, mkdtemp, readFile, readlink, rm } from 'node:fs/promises';
+import { lstat, mkdir, mkdtemp, readFile, readlink, realpath, rm } from 'node:fs/promises';
 import Os from 'node:os';
 import Path from 'node:path';
 import { readJson, readNxJson, updateNxJson, writeJson } from '@nx/devkit';
@@ -330,12 +330,11 @@ suite('initGenerator', () => {
     });
 
     test("Matches this repository's lifecycle", async () => {
-        // Compiled to `dist-test/unit/generators/`
+        // From where the package's node_modules really is: a copy of the package with only node_modules linked, such
+        // as StrykerJS's sandbox, has no parent directory of its own
+        const nodeModules = await realpath(new URL('../../../node_modules', import.meta.url));
         const lifecycle = JSON.parse(
-            await readFile(
-                Path.join(import.meta.dirname, '../../../../main/lifecycle.json'),
-                'utf8'
-            )
+            await readFile(Path.join(nodeModules, '../../main/lifecycle.json'), 'utf8')
         ) as { stages: unknown; bindings: Record<string, string> };
 
         expect(lifecycle.stages).to.deep.equal(lifecycleStages);
