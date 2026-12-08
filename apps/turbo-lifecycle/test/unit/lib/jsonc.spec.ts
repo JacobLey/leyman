@@ -46,6 +46,12 @@ suite('jsonc', () => {
             editor.set(['a'], [1]);
 
             expect(editor.text).to.equal('{\n  "a": [\n    1\n  ]\n}');
+
+            // Spaces within the line aren't indentation
+            const spaced = new JsoncEditor('{ "a": 1 }');
+            spaced.set(['b'], [2]);
+
+            expect(spaced.text).to.equal('{\n  "a": 1,\n  "b": [\n    2\n  ]\n}');
         });
 
         suite('setList', () => {
@@ -54,6 +60,13 @@ suite('jsonc', () => {
                 editor.setList(['a'], ['x'], ['x', 'y']);
 
                 expect(editor.text).to.equal('{\n  "a": [\n    // x\n    "x",\n    "y"\n  ]\n}\n');
+            });
+
+            test('Appends after every element there is', () => {
+                const editor = new JsoncEditor('{\n  "a": [\n    "x",\n    "y"\n  ]\n}\n');
+                editor.setList(['a'], ['x', 'y'], ['x', 'y', 'z']);
+
+                expect(JSON.parse(editor.text)).to.deep.equal({ a: ['x', 'y', 'z'] });
             });
 
             test('Replaces a list that loses elements', () => {

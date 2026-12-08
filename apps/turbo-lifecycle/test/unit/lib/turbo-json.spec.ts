@@ -10,6 +10,7 @@ import {
     processPackageTurboJson,
     processRootTurboJson,
     turboDependencyFormat,
+    validateTurboNames,
 } from '#internal/lib/turbo-json.js';
 
 const plan = planLifecycle(
@@ -76,15 +77,73 @@ suite('turbo-json', () => {
         });
     });
 
+    suite('validateTurboNames', () => {
+        test('Accepts plain names', () => {
+            expect(() => {
+                validateTurboNames(
+                    {
+                        stages: { build: { hooks: ['pre'] }, test: {} },
+                        bindings: { tsc: 'build:pre' },
+                    },
+                    'lifecycle.json'
+                );
+            }).to.not.throw();
+        });
+
+        test("Rejects a stage, hook or binding with Turborepo's syntax", () => {
+            expect(() => {
+                validateTurboNames({ stages: { 'web#build': {} }, bindings: {} }, 'lifecycle.json');
+            }).to.throw(
+                TurboLifecycleError,
+                'Invalid lifecycle.json: stage web#build has # or ^ in its name, which Turborepo reads as a package or dependency. Rename the stage'
+            );
+            expect(() => {
+                validateTurboNames(
+                    { stages: { build: { hooks: ['^pre'] } }, bindings: {} },
+                    'lifecycle.json'
+                );
+            }).to.throw(
+                TurboLifecycleError,
+                'Invalid lifecycle.json: hook ^pre of stage build has # or ^ in its name, which Turborepo reads as a package or dependency. Rename the hook'
+            );
+            expect(() => {
+                validateTurboNames(
+                    { stages: {}, bindings: { 'web#tsc': 'build' } },
+                    'lifecycle.json'
+                );
+            }).to.throw(
+                TurboLifecycleError,
+                'Invalid lifecycle.json: binding web#tsc names a package or dependency, not a task. Bind the plain task name tsc: a root web#tsc entry in turbo.json gets its hook automatically'
+            );
+            expect(() => {
+                validateTurboNames({ stages: {}, bindings: { '^tsc': 'build' } }, 'lifecycle.json');
+            })
+                .to.throw(
+                    TurboLifecycleError,
+                    'Invalid lifecycle.json: binding ^tsc names a package or dependency, not a task. Bind the plain task name tsc: a root pkg#tsc entry in turbo.json gets its hook automatically'
+                )
+                .with.property('name', 'TurboLifecycleError');
+        });
+    });
+
     suite('parseTurboJson', () => {
         test('Reads a file without tasks', () => {
-            expect(parseTurboJson('turbo.json', '{}').tasks).to.deep.equal({});
+            expect(parseTurboJson('turbo.json', '{}'))
+                .to.include({ extends: false })
+                .and.deep.include({ tasks: {} });
+        });
+
+        test('Reads whether a package turbo.json extends another', () => {
+            expect(
+                parseTurboJson('packages/a/turbo.json', '{ "extends": ["//"] }').extends
+            ).to.equal(true);
         });
 
         test('Rejects a dependsOn that is not a list of strings', () => {
-            expect(() =>
-                parseTurboJson('turbo.json', turboJson({ build: { dependsOn: 'tsc' } }))
-            ).to.throw(TurboLifecycleError, 'turbo.json is not a valid turbo.json');
+            expect(() => parseTurboJson('turbo.json', turboJson({ build: { dependsOn: 'tsc' } })))
+                .to.throw(TurboLifecycleError, 'turbo.json is not a valid turbo.json')
+                .that.has.property('cause')
+                .that.is.instanceOf(Error);
         });
 
         test('Rejects invalid JSONC', () => {
@@ -105,9 +164,15 @@ suite('turbo-json', () => {
 
         test('Leaves an up to date file as it was', () => {
             const text = turboJson({ lint: { outputs: [] }, ...boundTasks, ...generated });
-            const root = parseTurboJson('turbo.json', text);
+            // However it is laid out
+            const oneLine = JSON.stringify(JSON.parse(text));
 
-            expect(processRootTurboJson({ root, plan, staleTasks: new Set() })).to.equal(text);
+            for (const unchanged of [text, oneLine]) {
+                const root = parseTurboJson('turbo.json', unchanged);
+                expect(processRootTurboJson({ root, plan, staleTasks: new Set() })).to.equal(
+                    unchanged
+                );
+            }
         });
 
         test('Updates a generated task in place', () => {
@@ -142,13 +207,19 @@ suite('turbo-json', () => {
                         },
                         'web#build': { description: `${MARKER} copied by hand` },
                         lint: { dependsOn: ['build:post', '^lint'] },
+                        clean: { dependsOn: ['build:post'] },
                         ...boundTasks,
                         ...generated,
                     })
                 )
             ).to.deep.equal({
                 $schema: 'https://turborepo.dev/schema.json',
-                tasks: { lint: { dependsOn: ['^lint'] }, ...boundTasks, ...generated },
+                tasks: {
+                    lint: { dependsOn: ['^lint'] },
+                    clean: { dependsOn: [] },
+                    ...boundTasks,
+                    ...generated,
+                },
             });
         });
 

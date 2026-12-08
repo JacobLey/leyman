@@ -48,7 +48,9 @@ const tasks = new Map(
         task('app#prepare', []),
         task('app#codegen', ['app#build:_'], '<NONEXISTENT>'),
         task('app#build:pre', ['app#build:_', 'app#codegen'], '<NONEXISTENT>'),
-        task('app#compile', ['app#build:pre', 'app#prepare', 'ui#compile']),
+        // A hook of the same name in another package is a dependency like any other
+        task('ui#build:pre', [], '<NONEXISTENT>'),
+        task('app#compile', ['app#build:pre', 'app#prepare', 'ui#compile', 'ui#build:pre']),
         task('app#build:run', ['app#build:pre', 'app#compile'], '<NONEXISTENT>'),
         task('app#build', ['app#build:run'], '<NONEXISTENT>'),
         task('app#test:_', ['app#build', 'web#build'], '<NONEXISTENT>'),
@@ -98,7 +100,7 @@ suite('viewDryRun', () => {
 
     test('Lists the other dependencies of a bound task, in the same package by task name', () => {
         expect(view.explainBoundTarget('compile', plan.boundTargets.get('compile')!)).to.deep.equal(
-            [{ label: 'prepare' }, { label: 'ui#compile' }]
+            [{ label: 'prepare' }, { label: 'ui#compile' }, { label: 'ui#build:pre' }]
         );
     });
 
@@ -113,7 +115,7 @@ suite('viewDryRun', () => {
                 '   after: ^build (ui, utils); //#codegen',
                 '   build:pre (nothing bound)',
                 '   build:run',
-                '     compile (also after: prepare; ui#compile)',
+                '     compile (also after: prepare; ui#compile; ui#build:pre)',
                 '',
                 '2. test',
                 '   after: build; web#build',
