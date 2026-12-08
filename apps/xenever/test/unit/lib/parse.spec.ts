@@ -38,6 +38,10 @@ const order = x.element(
 
 suite('parse', () => {
     suite('Values', () => {
+        test('Reads an empty element of a string type as the empty string', () => {
+            expect(parse('<s/>', x.element('s', x.string()))).to.equal('');
+        });
+
         test('Reads a simple-typed root as its value', () => {
             expect(parse('<price> 01.50 </price>', x.element('price', x.decimal()))).to.equal(
                 '1.5'
@@ -885,6 +889,55 @@ suite('parse', () => {
                 /"1.5" is not a valid int/v,
                 { path: '/n' }
             );
+        });
+
+        test('Accepts every built-in type derived from the declared one', () => {
+            for (const [declared, derived, text] of [
+                [x.token(), 'language', 'en'],
+                [x.token(), 'NMTOKEN', 'a'],
+                [x.ncName(), 'ENTITY', 'a'],
+                [x.integer(), 'nonPositiveInteger', '-1'],
+                [x.nonPositiveInteger(), 'negativeInteger', '-1'],
+                [x.short(), 'byte', '1'],
+                [x.integer(), 'nonNegativeInteger', '1'],
+                [x.nonNegativeInteger(), 'unsignedLong', '1'],
+                [x.unsignedLong(), 'unsignedInt', '1'],
+                [x.unsignedInt(), 'unsignedShort', '1'],
+                [x.unsignedShort(), 'unsignedByte', '1'],
+                [x.nonNegativeInteger(), 'positiveInteger', '1'],
+            ] as const) {
+                expect(
+                    () =>
+                        parse(
+                            `<n ${xsi} ${xs} xsi:type="xs:${derived}">${text}</n>`,
+                            x.element('n', declared)
+                        ),
+                    derived
+                ).not.to.throw();
+            }
+            const ids = x.element(
+                'r',
+                x.complex({
+                    content: x.sequence([x.element('i', x.id()), x.element('n', x.ncName())]),
+                })
+            );
+            expect(() =>
+                parse(`<r ${xsi} ${xs}><i>a</i><n xsi:type="xs:IDREF">a</n></r>`, ids)
+            ).not.to.throw();
+        });
+
+        test('Rejects xs:list or xs:union for an anonymous list or union', () => {
+            for (const [type, name] of [
+                [x.list(x.int()), 'list'],
+                [x.union([x.int()]), 'union'],
+            ] as const) {
+                expectInvalid(
+                    () =>
+                        parse(`<n ${xsi} ${xs} xsi:type="xs:${name}">1</n>`, x.element('n', type)),
+                    /which is not a type `n` may have/v,
+                    { path: '/n/@xsi:type' }
+                );
+            }
         });
 
         test('Rejects a built-in type name in another namespace', () => {

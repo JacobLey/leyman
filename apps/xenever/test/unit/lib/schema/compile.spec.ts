@@ -127,6 +127,97 @@ suite('Schema checks', () => {
             );
         });
 
+        test('Rejects a declaration without a name, a type or a string value constraint', () => {
+            expectInvalidSchema(
+                { kind: 'element', type: { kind: 'int' } },
+                /^Name undefined is not an NCName/v,
+                '/name'
+            );
+            expectInvalidSchema(
+                { kind: 'element', name: 'a', type: 'int' },
+                /^Expected an object/v,
+                '/type'
+            );
+            expectInvalidSchema(
+                { kind: 'element', name: 'a', type: null },
+                /^Expected an object/v,
+                '/type'
+            );
+            expectInvalidSchema(
+                { kind: 'element', name: 'a', type: { kind: 'int' }, fixed: 1 },
+                /^Expected a string/v,
+                '/fixed'
+            );
+        });
+
+        test('Accepts an attribute whose use is optional', () => {
+            const declaration = root({
+                attributes: [x.attribute('b', x.int(), { use: 'optional' })],
+            });
+            expect(parse('<a/>', declaration as x.Element)).to.deep.equal({ attributes: {} });
+        });
+
+        test('Rejects what is not an object among particles and attributes', () => {
+            expectInvalidSchema(
+                withContent({ kind: 'sequence', particles: [null] }),
+                /^Expected an object/v,
+                '/type/content/particles/0'
+            );
+            expectInvalidSchema(
+                withContent({ kind: 'all', particles: [null] }),
+                /^An `all` group holds only elements and wildcards/v,
+                '/type/content/particles/0'
+            );
+            expectInvalidSchema(
+                root({ attributes: [null] }),
+                /^Expected an object/v,
+                '/type/attributes/0'
+            );
+        });
+
+        test('Locates invalid ordered and text properties', () => {
+            expectInvalidSchema(
+                root({ content: x.sequence([]), ordered: 1 }),
+                /^Expected a boolean/v,
+                '/type/ordered'
+            );
+            expectInvalidSchema(
+                root({ text: { kind: 'nope' } }),
+                /Unknown simple type kind/v,
+                '/type/text'
+            );
+        });
+
+        test('Rejects an element declared twice differently, however deep the difference', () => {
+            const inner = (maxOccurs: number): x.ComplexType =>
+                x.complex({
+                    content: x.sequence([x.element('b', x.int(), { minOccurs: 0, maxOccurs })]),
+                });
+            for (const [first, second] of [
+                [
+                    x.element('a', x.int({ maxInclusive: 1 })),
+                    x.element('a', x.int({ maxInclusive: 2 })),
+                ],
+                [x.element('a', inner(1)), x.element('a', inner(2))],
+            ] as const) {
+                expectInvalidSchema(
+                    withContent(x.sequence([first, second])),
+                    /^Element `a` is declared twice in one content model, with different types/v,
+                    '/type/content/particles/1'
+                );
+            }
+            expectInvalidSchema(
+                withContent(
+                    x.sequence([
+                        x.element('a', x.int()),
+                        x.element('a', x.int(), { nillable: true }),
+                    ])
+                ),
+                /^Element `a` is declared twice in one content model with the same type but otherwise differently/v,
+                '/type/content/particles/1'
+            );
+        });
+
         test('Rejects an unknown type', () => {
             expectInvalidSchema(
                 { kind: 'element', name: 'a', type: { kind: 'text' } },

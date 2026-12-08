@@ -456,6 +456,69 @@ suite('Content', () => {
         });
     });
 
+    suite('Counted and grouped particles', () => {
+        test('Keeps each branch of a choice of counts of one element', () => {
+            const counted = x.element(
+                'r',
+                x.complex({
+                    content: x.choice([
+                        x.element('a', x.int(), { minOccurs: 1, maxOccurs: 2 }),
+                        x.element('a', x.int(), { minOccurs: 4, maxOccurs: 5 }),
+                    ]),
+                })
+            );
+            for (const count of [1, 2, 4, 5]) {
+                expect(
+                    () => parse(`<r>${'<a>1</a>'.repeat(count)}</r>`, counted),
+                    String(count)
+                ).not.to.throw();
+            }
+            expectInvalid(
+                () => parse(`<r>${'<a>1</a>'.repeat(3)}</r>`, counted),
+                /is missing `a`/v,
+                {
+                    path: '/r',
+                }
+            );
+        });
+
+        test('Keeps each branch of a choice of sequences, one a prefix of the other', () => {
+            const element = (name: string): x.Element => x.element(name, x.int());
+            const prefixed = x.element(
+                'r',
+                x.complex({
+                    content: x.choice([
+                        x.sequence([element('a'), element('b')]),
+                        x.sequence([element('a'), element('b'), element('c')]),
+                    ]),
+                })
+            );
+            expect(() => parse('<r><a>1</a><b>1</b></r>', prefixed)).not.to.throw();
+            expect(() => parse('<r><a>1</a><b>1</b><c>1</c></r>', prefixed)).not.to.throw();
+        });
+
+        test('Needs the elements of a required all group', () => {
+            const all = x.element('r', x.complex({ content: x.all([x.element('a', x.int())]) }));
+            expect(parse('<r><a>1</a></r>', all).children).to.deep.equal({ a: 1 });
+            expectInvalid(() => parse('<r/>', all), /^Element `r` is missing `a`/v, { path: '/r' });
+        });
+
+        test('Names a wildcard excluding no namespace as any element', () => {
+            expectInvalid(
+                () =>
+                    parse(
+                        '<r/>',
+                        x.element(
+                            'r',
+                            x.complex({ content: x.sequence([x.any({ notNamespace: [] })]) })
+                        )
+                    ),
+                /^Element `r` is missing any element \(at/v,
+                { path: '/r' }
+            );
+        });
+    });
+
     suite('Wildcard processContents', () => {
         const note = x.element('note', x.int());
         const flag = x.attribute('flag', x.boolean(), { namespace: 'urn:f', fixed: 'true' });

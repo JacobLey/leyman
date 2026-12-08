@@ -219,6 +219,12 @@ suite('Identity constraint schema values', () => {
                 '/identity/0/name',
             ],
             [
+                'a missing name',
+                [{ kind: 'key', selector: 'b', fields: ['@c'] }],
+                /^Name undefined is not an NCName/v,
+                '/identity/0/name',
+            ],
+            [
                 'an empty namespace',
                 [{ kind: 'key', name: 'k', namespace: '', selector: 'b', fields: ['@c'] }],
                 /^A namespace name must not be empty/v,
@@ -243,6 +249,18 @@ suite('Identity constraint schema values', () => {
                 '/identity/0/selector',
             ],
             [
+                'an empty selector',
+                [x.key('k', '', ['@c'])],
+                /^Selector "" is not in the XPath subset of identity constraints: Expected a name test, not the end/v,
+                '/identity/0/selector',
+            ],
+            [
+                'an empty field',
+                [x.key('k', 'b', [''])],
+                /^Field "" is not in the XPath subset of identity constraints: Expected a name test, not the end/v,
+                '/identity/0/fields/0',
+            ],
+            [
                 'a field with a prefix `namespaces` does not bind',
                 [x.key('k', 'b', ['@p:c'])],
                 /^Field "@p:c" is not in the XPath subset of identity constraints: The prefix `p` is not bound to a namespace/v,
@@ -259,6 +277,18 @@ suite('Identity constraint schema values', () => {
                 [{ kind: 'key', name: 'k', selector: 'b', fields: ['@c'], namespaces: null }],
                 /^Expected an object/v,
                 '/identity/0/namespaces',
+            ],
+            [
+                'namespaces that are a string',
+                [{ kind: 'key', name: 'k', selector: 'b', fields: ['@c'], namespaces: 'p' }],
+                /^Expected an object/v,
+                '/identity/0/namespaces',
+            ],
+            [
+                'a prefix bound to something other than a string',
+                [{ kind: 'key', name: 'k', selector: 'b', fields: ['@c'], namespaces: { p: 1 } }],
+                /^Expected an NCName prefix bound to a namespace name/v,
+                '/identity/0/namespaces/p',
             ],
             [
                 'a prefix bound to an empty namespace name',
@@ -421,6 +451,53 @@ suite('Identity constraint schema values', () => {
                 ),
                 /^The unique `id` is declared twice, differently/v,
                 '/type/content/particles/0/type/content/particles/0/identity/0'
+            );
+        });
+
+        test('Finds constraints only the types of an element or a wildcard hold', () => {
+            const holder = x.complex({
+                name: 'Holder',
+                content: x.sequence([item('b', { identity: [x.unique('id', 'b', ['@id'])] })]),
+            });
+            expectInvalidSchema(
+                holding(
+                    [item('e', { type: x.complex({ name: 'Base' }), types: () => [holder] })],
+                    [x.key('id', 'b', ['@id'])]
+                ),
+                /^The unique `id` is declared twice, differently/v,
+                '/type/content/particles/0/types()/0/content/particles/0/identity/0'
+            );
+            expectInvalidSchema(
+                holding([x.any({ types: () => [holder] })], [x.key('id', 'b', ['@id'])]),
+                /^The unique `id` is declared twice, differently/v,
+                '/type/content/particles/0/types()/0/content/particles/0/identity/0'
+            );
+        });
+
+        test('Tells apart constraints of one name with other fields or another key', () => {
+            const key = x.key('k', 'b', ['@id']);
+            const other = x.key('o', 'b', ['@id']);
+            expectInvalidSchema(
+                holding(
+                    [
+                        item('as', { identity: [x.unique('u', 'b', ['@id'])] }),
+                        item('bs', { identity: [x.unique('u', 'b', ['@other'])] }),
+                    ],
+                    []
+                ),
+                /^The unique `u` is declared twice, differently/v,
+                '/type/content/particles/1/identity/0'
+            );
+            expectInvalidSchema(
+                holding(
+                    [
+                        item('as', { identity: [x.keyref('r', key, 'b', ['@id'])] }),
+                        item('bs', { identity: [x.keyref('r', other, 'b', ['@id'])] }),
+                    ],
+                    [key, other]
+                ),
+                /^The keyref `r` is declared twice, differently/v,
+                '/type/content/particles/1/identity/0'
             );
         });
 

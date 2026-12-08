@@ -482,7 +482,7 @@ suite('Identity constraints', () => {
                 'r',
                 x.complex({
                     content: x.sequence([
-                        x.element('i', x.int(), { nillable: true, maxOccurs: 'unbounded' }),
+                        x.element('i', x.string(), { nillable: true, maxOccurs: 'unbounded' }),
                     ]),
                 }),
                 { identity: [x.unique('u', 'i', ['.'])] }
@@ -665,6 +665,141 @@ suite('Identity constraints', () => {
         });
     });
 
+    suite('Reaching nodes', () => {
+        test('Selects descendants under every child, the first included', () => {
+            expectInvalid(
+                () =>
+                    parse(
+                        '<r><i k="1"><c>1</c></i><i k="2"><c>1.0</c></i></r>',
+                        withItems([x.unique('u', './/c', ['.'])])
+                    ),
+                /has the values \("1\.0"\) of `\/r\/i\[1\]\/c` too/v,
+                { path: '/r/i[2]/c' }
+            );
+        });
+
+        test('Selects child elements only, not text, with `*`', () => {
+            const mixed = x.element('r', x.complex({ mixed: true, content: x.sequence([item]) }), {
+                identity: [x.unique('u', '*', ['@k'])],
+            });
+            expectInvalid(() => parse('<r>t<i k="1"/>t<i k="1"/></r>', mixed), /has the values/v, {
+                path: '/r/i[2]',
+            });
+        });
+
+        test('Finds no simple type for what a skip wildcard matched', () => {
+            const skipped = x.element(
+                'r',
+                x.complex({
+                    attributes: [
+                        x.anyAttribute({
+                            processContents: 'skip',
+                            declarations: () => [x.attribute('v', x.int())],
+                        }),
+                    ],
+                    content: x.sequence([x.any({ processContents: 'skip', minOccurs: 0 })]),
+                }),
+                { identity: [x.unique('u', '.', ['@v']), x.unique('w', 'x', ['.'])] }
+            );
+            expectInvalid(
+                () => parse('<r v="1"/>', skipped),
+                /selects `\/r\/@v`, which has no simple type/v,
+                {
+                    path: '/r/@v',
+                }
+            );
+            expectInvalid(
+                () => parse('<r><x>1</x></r>', skipped),
+                /selects `\/r\/x`, which has no simple type/v,
+                {
+                    path: '/r/x',
+                }
+            );
+        });
+
+        test('Leaves out a nil field, and reads an empty one as empty text', () => {
+            const element = x.element(
+                'r',
+                x.complex({
+                    content: x.sequence([
+                        x.element(
+                            'i',
+                            x.complex({
+                                content: x.sequence([
+                                    x.element('v', x.string(), { nillable: true }),
+                                ]),
+                            }),
+                            { maxOccurs: 'unbounded' }
+                        ),
+                    ]),
+                }),
+                { identity: [x.unique('u', 'i', ['v'])] }
+            );
+            const nil = `<v xmlns:xsi="${xsi}" xsi:nil="true"/>`;
+            expect(() => parse(`<r><i>${nil}</i><i>${nil}</i></r>`, element)).not.to.throw();
+            expectInvalid(
+                () => parse('<r><i><v/></i><i><v/></i></r>', element),
+                /has the values \(""\)/v,
+                {
+                    path: '/r/i[2]',
+                }
+            );
+        });
+
+        test('Selects elements by namespace as well as local name', () => {
+            expect(() =>
+                parse(
+                    '<r><i k="1"/><i k="1"/></r>',
+                    withItems([x.unique('u', 'p:i', ['@k'], { namespaces: { p: 'urn:p' } })])
+                )
+            ).not.to.throw();
+        });
+
+        test('Reads xsi attributes as their own types', () => {
+            const nillable = x.element(
+                'r',
+                x.complex({
+                    content: x.sequence([
+                        x.element('i', x.string(), { nillable: true, maxOccurs: 'unbounded' }),
+                    ]),
+                }),
+                {
+                    identity: [
+                        x.unique('u', 'i', ['@xsi:type'], { namespaces: { xsi } }),
+                        x.unique('n', 'i', ['@xsi:nil'], { namespaces: { xsi } }),
+                        x.unique('s', 'i', ['@xsi:schemaLocation'], { namespaces: { xsi } }),
+                        x.unique('l', 'i', ['@xsi:noNamespaceSchemaLocation'], {
+                            namespaces: { xsi },
+                        }),
+                    ],
+                }
+            );
+            const xs = 'http://www.w3.org/2001/XMLSchema';
+            for (const [first, second] of [
+                ['xsi:type="xs:token"', 'xsi:type="p:token"'],
+                ['xsi:nil="true"', 'xsi:nil="1"'],
+                ['xsi:schemaLocation="a  b"', 'xsi:schemaLocation="a b"'],
+                ['xsi:noNamespaceSchemaLocation=" a"', 'xsi:noNamespaceSchemaLocation="a"'],
+            ] as const) {
+                expectInvalid(
+                    () =>
+                        parse(
+                            `<r xmlns:xsi="${xsi}" xmlns:xs="${xs}" xmlns:p="${xs}"><i ${first}/><i ${second}/></r>`,
+                            nillable
+                        ),
+                    /has the values/v,
+                    { path: '/r/i[2]' }
+                );
+            }
+        });
+
+        test('Selects only the attributes present, or with a default, with `@*`', () => {
+            expect(() =>
+                parse('<r><i k="1"/><i k="2"/></r>', withItems([x.unique('u', 'i', ['@*'])]))
+            ).not.to.throw();
+        });
+    });
+
     suite('keyref', () => {
         const groupKey = x.key('k', 'i', ['@k']);
         const ref = x.element('ref', x.complex({ attributes: [x.attribute('k', x.int())] }), {
@@ -786,6 +921,30 @@ suite('Identity constraints', () => {
                     element
                 )
             ).not.to.throw();
+        });
+
+        test('Leaves out values its children conflict on, beside values of its own', () => {
+            expectInvalid(
+                () =>
+                    parse(
+                        '<r><g><g><i k="1"/></g><g><i k="1"/></g><i k="2"/></g><ref k="1"/></r>',
+                        root
+                    ),
+                /match nothing/v,
+                { path: '/r/ref' }
+            );
+        });
+
+        test('Leaves out every value siblings conflict on, when a larger table takes them in', () => {
+            expectInvalid(
+                () =>
+                    parse(
+                        '<r><g><g><i k="1"/><i k="5"/></g><g><i k="1"/></g><g><i k="5"/><i k="6"/><i k="7"/></g></g><ref k="1"/></r>',
+                        root
+                    ),
+                /match nothing/v,
+                { path: '/r/ref' }
+            );
         });
 
         test("Takes an element's own values over its children's conflicting ones", () => {
