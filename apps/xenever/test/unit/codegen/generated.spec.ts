@@ -1,10 +1,10 @@
 import { copyFile, readFile, writeFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { dir } from 'tmp-promise';
 import { expect } from '@leyman/expect';
 import { formatText } from 'format-file';
 import { before, suite, test } from 'mocha-chain';
-import { dir } from 'tmp-promise';
 import { generate, loadXsd } from 'xenever/xsd';
 import { codegenFixtures } from './fixtures.js';
 
