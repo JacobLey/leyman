@@ -75,11 +75,6 @@ export interface CompiledSimple {
      */
     readonly identityKey: (text: string, namespaces: Namespaces) => string;
     /**
-     * Whether a value of the type may be a `QName`, which a value written in the schema (an enumeration or a
-     * default) can't resolve.
-     */
-    readonly hasQName: boolean;
-    /**
      * Whether the type is `ID` or restricts it, so a value is unique in its document and no declaration may
      * give it a `default` or `fixed`.
      */
@@ -672,7 +667,6 @@ const compileAtomic = (type: Readonly<Record<string, unknown>>, path: string): C
 
     const idKind = kind === 'ID' || kind === 'IDREF' ? kind : null;
     return {
-        hasQName: kind === 'QName',
         isId: kind === 'ID',
         hasIds: idKind !== null,
         isEqual: isSameValue,
@@ -818,7 +812,6 @@ const compileDate = (type: Readonly<Record<string, unknown>>, path: string): Com
     }
 
     return {
-        hasQName: false,
         isId: false,
         hasIds: false,
         isEqual: (a, b) => compare(order.read(a as string), order.read(b as string)) === 0,
@@ -949,7 +942,6 @@ const compileList = (type: Readonly<Record<string, unknown>>, path: string): Com
             const texts = lexical === '' ? [] : lexical.split(' ');
             return `list ${JSON.stringify(texts.map(itemText => item.identityKey(itemText, namespaces)))}`;
         },
-        hasQName: item.hasQName,
         isId: false,
         hasIds: item.hasIds,
         parse: (text, namespaces, ids) => {
@@ -984,7 +976,6 @@ const compileUnion = (type: Readonly<Record<string, unknown>>, path: string): Co
     const facets = readFacets(type.facets, 'union', path);
     const checkPatterns = compilePatterns(facets.pattern, childPath(path, 'facets'));
     return {
-        hasQName: members.some(member => member.hasQName),
         // A union of `ID` doesn't restrict it.
         isId: false,
         hasIds: members.some(member => member.hasIds),
