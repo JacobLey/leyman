@@ -707,6 +707,24 @@ suite('Identity constraints', () => {
             );
         });
 
+        test('Leaves out a value two children have below an element with no constraints of its own', () => {
+            const wrapper = x.element('w', x.complex({ content: x.sequence([group]) }));
+            const element = x.element(
+                'r',
+                x.complex({ content: x.sequence([wrapper, group, ref]) }),
+                {
+                    identity: [x.keyref('ref', groupKey, 'ref', ['@k'])],
+                }
+            );
+            // `w` leaves out the value its two groups have, so the third group's is not a conflict.
+            expect(() =>
+                parse(
+                    '<r><w><g><i k="1"/></g><g><i k="1"/></g></w><g><i k="1"/></g><ref k="1"/></r>',
+                    element
+                )
+            ).not.to.throw();
+        });
+
         test("Takes an element's own values over its children's conflicting ones", () => {
             expect(() =>
                 parse(

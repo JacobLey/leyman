@@ -279,7 +279,7 @@ suite('loadXsd files', () => {
             await expectSchemaError(
                 loadFiles({ [mainPath]: '<xs:schema' }),
                 XeneverInvalidSchemaError,
-                /^The schema is not well-formed XML: /v,
+                /^The schema is not well-formed XML: Not well-formed XML: Unclosed start tag for element `xs:schema` \(at \/ in /v,
                 { filePath: mainPath, line: 1 }
             );
         });

@@ -833,6 +833,22 @@ suite('parse', () => {
             );
         });
 
+        test('Reads attributes in no namespace named as xsi attributes', () => {
+            const element = x.element(
+                'n',
+                x.complex({
+                    attributes: [
+                        x.attribute('type', x.int()),
+                        x.attribute('nil', x.int()),
+                        x.attribute('schemaLocation', x.string()),
+                    ],
+                })
+            );
+            expect(parse('<n type="1" nil="2" schemaLocation="s"/>', element)).to.deep.equal({
+                attributes: { type: 1, nil: 2, schemaLocation: 's' },
+            });
+        });
+
         test('Rejects other xsi attributes as undeclared', () => {
             expectInvalid(
                 () => parse(`<n ${xsi} xsi:other="x">1</n>`, x.element('n', x.int())),
@@ -868,6 +884,35 @@ suite('parse', () => {
                 () => parse(`<n ${xsi} ${xs} xsi:type="xs:int">1.5</n>`, decimal),
                 /"1.5" is not a valid int/v,
                 { path: '/n' }
+            );
+        });
+
+        test('Rejects a built-in type name in another namespace', () => {
+            expectInvalid(
+                () =>
+                    parse(
+                        `<n ${xsi} xmlns:o="urn:o" xsi:type="o:int">1</n>`,
+                        x.element('n', x.decimal())
+                    ),
+                /which is not a type `n` may have/v,
+                { path: '/n/@xsi:type' }
+            );
+        });
+
+        test('Compares a fixed value as the built-in type selected reads it', () => {
+            const decimal = x.element('n', x.decimal(), { fixed: '1' });
+            expect(parse(`<n ${xsi} ${xs} xsi:type="xs:int">01</n>`, decimal)).to.equal('1');
+            expectInvalid(
+                () => parse(`<n ${xsi} ${xs} xsi:type="xs:int">2</n>`, decimal),
+                /^Element `n` must be "1"/v,
+                { path: '/n' }
+            );
+        });
+
+        test('Reads a nil element as null whatever type is selected', () => {
+            const decimal = x.element('n', x.decimal(), { nillable: true });
+            expect(parse(`<n ${xsi} ${xs} xsi:type="xs:int" xsi:nil="true"/>`, decimal)).to.equal(
+                null
             );
         });
 
@@ -1584,6 +1629,38 @@ suite('parse', () => {
             expect(
                 parse(`<anything ${xsi} ${xs} xsi:type="xs:int"> 1 </anything>`, textual)
             ).to.deep.equal({ attributes: {}, text: ' 1 ' });
+        });
+
+        test('Reads an empty xs:anyType as attributes alone', () => {
+            const empty = x.element(
+                'anything',
+                x.complex({ name: 'anyType', namespace: 'http://www.w3.org/2001/XMLSchema' })
+            );
+            expect(
+                parse(`<anything ${xsi} ${xs} xsi:type="xs:string">a</anything>`, empty)
+            ).to.deep.equal({ attributes: {} });
+        });
+
+        test('Leaves what the type selected holds unvalidated by its own wildcards', () => {
+            const strictAnyType = x.complex({
+                name: 'anyType',
+                namespace: 'http://www.w3.org/2001/XMLSchema',
+                mixed: true,
+                attributes: [
+                    x.anyAttribute({
+                        processContents: 'lax',
+                        declarations: () => [x.attribute('id', x.int())],
+                    }),
+                ],
+                content: x.sequence([
+                    x.any({ processContents: 'lax', minOccurs: 0, maxOccurs: 'unbounded' }),
+                ]),
+            });
+            const element = x.element('anything', strictAnyType, { types: () => [orderType] });
+            expect(
+                parse(`<anything ${xsi} xsi:type="Order" id="a"><item>1</item></anything>`, element)
+                    .attributes
+            ).to.deep.equal({ '#any': [{ namespace: null, localName: 'id', value: 'a' }] });
         });
 
         test('Rejects a type it neither lists nor has as a built-in type', () => {

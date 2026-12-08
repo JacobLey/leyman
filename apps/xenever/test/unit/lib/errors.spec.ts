@@ -92,6 +92,26 @@ suite('errors', () => {
         });
     });
 
+    suite('Base classes', () => {
+        test('Name a subclass that sets no name of its own', () => {
+            /* eslint-disable unicorn/custom-error-definition -- Subclasses that leave the name to the base */
+            class CustomError extends XeneverError {}
+            class CustomDocumentError extends XeneverDocumentError {}
+            class CustomSchemaError extends XeneverSchemaError {}
+            /* eslint-enable unicorn/custom-error-definition */
+            const errors = [
+                new CustomError('Bad'),
+                new CustomDocumentError('Bad', location),
+                new CustomSchemaError('Bad', { path: '/' }),
+            ];
+            expect(errors.map(error => error.name)).to.deep.equal([
+                'XeneverError',
+                'XeneverDocumentError',
+                'XeneverSchemaError',
+            ]);
+        });
+    });
+
     suite('XeneverLoadError', () => {
         test('Ends its message with the file path', () => {
             const error = new XeneverLoadError('Not found', { filePath: '/schemas/order.xsd' });

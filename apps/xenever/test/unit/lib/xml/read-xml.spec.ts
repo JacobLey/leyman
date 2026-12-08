@@ -134,6 +134,11 @@ suite('readXml', () => {
             expect(childElement(childElement(root, 2), 0).path).to.equal('/order/item[2]/sku');
         });
 
+        test('Numbers element names without counting processing instructions with that target', () => {
+            const root = readXml('<order><?item x?><item><sku/></item></order>');
+            expect(childElement(root, 0).path).to.equal('/order/item');
+        });
+
         test('Writes paths with prefixes', () => {
             const root = readXml('<p:a xmlns:p="urn:p"><p:b p:c="1"/></p:a>');
             expect(childElement(root, 0).attributes[0]!.path).to.equal('/p:a/p:b/@p:c');
@@ -384,6 +389,31 @@ suite('readXml', () => {
                 offset: 3,
                 path: '/',
             });
+            // Found past quoted attribute values, not left to the tokenizer.
+            expectXmlError(`<a b="cd" c='ef'><!DOCTYPE a></a>`, /^A DOCTYPE is not allowed/v, {
+                line: 1,
+                column: 18,
+                offset: 17,
+                path: '/',
+            });
+        });
+
+        test('A DOCTYPE after whitespace is an error', () => {
+            expectXmlError('\n<!DOCTYPE a><a/>', /DOCTYPE is not allowed/v, {
+                line: 2,
+                column: 1,
+                offset: 1,
+                path: '/',
+            });
+        });
+
+        test('A DOCTYPE after a comment ending in `<?` is an error', () => {
+            expectXmlError('<!-- <? --><!DOCTYPE a><a/>', /DOCTYPE is not allowed/v, {
+                line: 1,
+                column: 12,
+                offset: 11,
+                path: '/',
+            });
         });
 
         test('DOCTYPE text in a comment, CDATA section or processing instruction is not a DOCTYPE', () => {
@@ -397,6 +427,12 @@ suite('readXml', () => {
                     location: { line: 1, column: 44, offset: 43 },
                 },
             ]);
+            // A `>` doesn't end any of them.
+            expect(
+                readXml(
+                    '<!-- > <!DOCTYPE a> --><?pi > <!DOCTYPE a> ?><a><![CDATA[ > <!DOCTYPE a> ]]></a>'
+                ).children
+            ).to.have.length(1);
         });
     });
 

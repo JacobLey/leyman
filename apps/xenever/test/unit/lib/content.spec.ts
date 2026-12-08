@@ -560,6 +560,58 @@ suite('Content', () => {
             expectInvalid(() => parse('<r><other/></r>', either), /strict wildcard/v, {
                 path: '/r/other',
             });
+            const strictFirst = wrap(
+                x.choice([
+                    x.any({ processContents: 'strict', declarations: () => [note] }),
+                    x.any({ processContents: 'skip' }),
+                ])
+            );
+            expectInvalid(() => parse('<r><other/></r>', strictFirst), /strict wildcard/v, {
+                path: '/r/other',
+            });
+        });
+
+        test('Takes the type xsi:type names from whichever wildcard that may match lists it', () => {
+            const small = x.named('Small', x.int({ maxInclusive: 5 }));
+            const shape = x.complex({ name: 'Shape', attributes: [x.attribute('id', x.int())] });
+            const either = wrap(
+                x.choice([
+                    x.any({ processContents: 'lax', types: () => [small] }),
+                    x.any({ processContents: 'lax', types: () => [shape] }),
+                ])
+            );
+            expectInvalid(
+                () => parse(`<r ${xsi}><b xsi:type="Shape" id="x"/></r>`, either),
+                /not a valid int/v,
+                { path: '/r/b/@id' }
+            );
+        });
+
+        // Each test below names a built-in type no other test gives an element without a declaration: the
+        // declaration made for one is kept for the next element of its type, even in the next test.
+        test('Rejects a built-in type name in another namespace for an element without a declaration', () => {
+            expectInvalid(
+                () =>
+                    parse(
+                        `<r ${xsi} xmlns:o="urn:o"><c xsi:type="o:gMonthDay">--12-07</c></r>`,
+                        wrap(x.any({ processContents: 'lax' }))
+                    ),
+                /which is not a type `c` may have/v,
+                { path: '/r/c/@xsi:type' }
+            );
+        });
+
+        test('Rejects xsi:nil on an element without a declaration', () => {
+            const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
+            expectInvalid(
+                () =>
+                    parse(
+                        `<r ${xsi} ${xs}><c xsi:type="xs:gYear" xsi:nil="true"/></r>`,
+                        wrap(x.any({ processContents: 'lax' }))
+                    ),
+                /^Element `c` is not nillable/v,
+                { path: '/r/c/@xsi:nil' }
+            );
         });
 
         test('Is strict by default for attributes, so an attribute needs a declaration', () => {
