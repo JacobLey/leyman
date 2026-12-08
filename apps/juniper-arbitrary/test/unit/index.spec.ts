@@ -172,6 +172,30 @@ const idRefs: Readonly<Record<string, Schema<unknown>>> = {
     }),
 };
 
+// The same `{ $ref: '#/$defs/v' }` in two resources, where it means a string in one and a number in the other
+const refInTwoResources = customSchema({
+    type: 'array',
+    prefixItems: [{ $ref: 'a.json' }, { $ref: 'b.json' }],
+    items: false,
+    minItems: 2,
+    $defs: {
+        a: {
+            $id: 'a.json',
+            type: 'object',
+            properties: { p: { $ref: '#/$defs/v' } },
+            required: ['p'],
+            $defs: { v: { type: 'string' } },
+        },
+        b: {
+            $id: 'b.json',
+            type: 'object',
+            properties: { p: { $ref: '#/$defs/v' } },
+            required: ['p'],
+            $defs: { v: { type: 'number' } },
+        },
+    },
+});
+
 suite('makeArbitrary', () => {
     suite('Only generates valid values', () => {
         const cases: Readonly<Record<string, Schema<unknown>>> = {
@@ -529,6 +553,111 @@ suite('makeArbitrary', () => {
                 items: false,
             }),
             tree,
+            // Schemas that only have values at the edge of what they allow, so building throws if
+            // the edge is missed
+            'one integer past the safe ones': numberSchema()
+                .type('integer')
+                .minimum(2 ** 60)
+                .maximum(2 ** 60),
+            'contains in an array of one item': customSchema({
+                type: 'array',
+                contains: { const: 1 },
+                maxItems: 1,
+            }),
+            'exactly as many properties as allowed': objectSchema()
+                .minProperties(2)
+                .maxProperties(2),
+            'number made integer by allOf': customSchema({
+                type: 'number',
+                allOf: [{ type: 'integer' }],
+            }),
+            'enum beside allOf': customSchema({ enum: [1, 2, 'a'], allOf: [{ type: 'number' }] }),
+            'as many unique items as an enum has values': arraySchema(
+                enumSchema({ enum: ['a', 'b'] })
+            )
+                .uniqueItems(true)
+                .minItems(2),
+            'more items than a type has values, without uniqueItems': arraySchema(booleanSchema())
+                .minItems(3)
+                .maxItems(3),
+            'unique items that cannot exist': customSchema({
+                type: 'array',
+                items: false,
+                uniqueItems: true,
+            }),
+            'a required property beside a pattern it does not match': customSchema({
+                type: 'object',
+                properties: { a: { type: 'string' } },
+                required: ['a'],
+                patternProperties: { '^x': { type: 'number' } },
+            }),
+            'an unknown keyword holding null': customSchema({ type: 'number', 'x-note': null }),
+            // Generated from at random, none of these would turn up a value: each is aimed at
+            'narrow oneOf branches': customSchema({
+                oneOf: [
+                    { type: 'string', pattern: '^a{5}$' },
+                    { type: 'integer', minimum: 1000, maximum: 1001 },
+                ],
+            }),
+            'narrow if, then and else': customSchema({
+                if: { type: 'string' },
+                // eslint-disable-next-line unicorn/no-thenable -- JSON Schema's `if` keyword
+                then: { pattern: '^a{5}$' },
+                else: { type: 'integer', minimum: 1000, maximum: 1001 },
+            }),
+            'narrow dependent schemas': customSchema({
+                type: 'object',
+                properties: { a: { const: 'x' } },
+                required: ['a'],
+                dependentSchemas: { a: { required: ['b'], properties: { b: { const: 'y' } } } },
+            }),
+            'a large array of items only the validator checks': customSchema({
+                type: 'array',
+                items: { $ref: '#/$defs/odd' },
+                minItems: 30,
+                $defs: {
+                    odd: { type: 'integer', minimum: 0, maximum: 1000, not: { multipleOf: 2 } },
+                },
+            }),
+            // Each dependency doubles the ways to satisfy the schema: a million, unless cut short
+            'many conditionals': customSchema({
+                type: 'object',
+                dependentRequired: Object.fromEntries(
+                    Array.from({ length: 20 }, (_, index) => [`k${index}`, [`v${index}`]])
+                ),
+            }),
+            'the same reference in two resources': refInTwoResources,
+            'several multipleOf, one a multiple of the others': customSchema({
+                type: 'number',
+                allOf: [{ multipleOf: 1 }, { multipleOf: 1000 }],
+                minimum: 0,
+                maximum: 1e6,
+            }),
+            'a required key a Unicode pattern of another allOf branch covers': customSchema({
+                type: 'object',
+                required: ['É'],
+                allOf: [
+                    {
+                        additionalProperties: { type: 'string' },
+                        patternProperties: { [String.raw`^\p{Lu}$`]: {} },
+                    },
+                    { properties: { É: { type: 'number' } } },
+                ],
+            }),
+            'a reference inside an $id, beside a check only the validator makes': customSchema({
+                type: 'object',
+                properties: {
+                    a: {
+                        $id: 'a.json',
+                        type: 'object',
+                        properties: { p: { $ref: '#/$defs/v', not: { const: 0 } } },
+                        required: ['p'],
+                        $defs: { v: { type: 'number' } },
+                    },
+                },
+                required: ['a'],
+                $defs: { v: { type: 'string' } },
+            }),
         };
 
         for (const [name, schema] of Object.entries(cases)) {
@@ -603,7 +732,8 @@ suite('makeArbitrary', () => {
                 // Thousands of values, as about 1 in 1000 drawn has them
                 this.timeout(10_000);
                 const schema = stringSchema().format(format);
-                const values = fc.sample(makeArbitrary(schema), { numRuns: 5000, seed: 7 });
+                // A seed whose values have some, both hostnames and email addresses
+                const values = fc.sample(makeArbitrary(schema), { numRuns: 5000, seed: 42 });
                 for (const value of values) {
                     const labels = domainOf(value).split('.');
                     expect(
@@ -750,6 +880,133 @@ suite('makeArbitrary', () => {
                 .allOf(numberSchema().type('integer').maximum(6)),
             tree,
             ...idRefs,
+            'the same reference in two resources': refInTwoResources,
+            'bounds both inclusive and exclusive': customSchema({
+                type: 'integer',
+                minimum: 0,
+                exclusiveMinimum: 0,
+                maximum: 2,
+                exclusiveMaximum: 2,
+            }),
+            'multiple of with exclusive bounds on multiples': numberSchema()
+                .multipleOf(7)
+                .exclusiveMinimum(7)
+                .exclusiveMaximum(70),
+            'odd multiples past the safe integers': numberSchema()
+                .multipleOf(3)
+                .minimum(2 ** 60),
+            'odd multiples past the safe integers, closely bounded': numberSchema()
+                .multipleOf(3)
+                .minimum(2 ** 60)
+                .maximum(2 ** 60 + 2 ** 12),
+            'odd multiples below the safe integers': numberSchema()
+                .multipleOf(3)
+                .maximum(-(2 ** 60)),
+            'fractional multiples past the safe integers': numberSchema()
+                .multipleOf(0.5)
+                .minimum(2 ** 60),
+            'multiples past the safe integers': numberSchema().multipleOf(1e20).minimum(1e20),
+            'unbounded number': numberSchema(),
+            'number with only an upper bound': numberSchema().maximum(0),
+            'number with only a lower bound': numberSchema().minimum(0),
+            'enum values of other types': customSchema({
+                enum: [null, 1, 1.5, 'a', [], {}, true],
+                type: ['null', 'integer', 'array'],
+            }),
+            'pattern with a Unicode property': stringSchema().pattern(String.raw`^\p{Lu}{3}$`),
+            'prefix items and rest': arraySchema(stringSchema()).prefixItem(numberSchema()),
+            'prefix with maxItems': arraySchema(stringSchema())
+                .prefixItem(numberSchema())
+                .prefixItem(numberSchema())
+                .maxItems(1),
+            'contains with maxItems': arraySchema(numberSchema())
+                .contains(numberSchema().minimum(1000))
+                .maxItems(2),
+            'prefix and contains with maxItems': arraySchema(numberSchema())
+                .prefixItem(stringSchema())
+                .contains(numberSchema().minimum(1000))
+                .maxItems(3),
+            'required without a declaration': customSchema({
+                type: 'object',
+                required: ['a'],
+                additionalProperties: { type: 'number' },
+            }),
+            'required keys at maxProperties': objectSchema({
+                properties: { a: numberSchema(), b: numberSchema() },
+                required: ['a'],
+            }).maxProperties(1),
+            'required keys below maxProperties': objectSchema({
+                properties: { a: numberSchema(), b: numberSchema(), c: numberSchema() },
+                required: ['a'],
+            })
+                .additionalProperties(false)
+                .maxProperties(2),
+            'recursive prefix items with items after': customSchema({
+                type: 'array',
+                prefixItems: [{ $ref: '#' }, { type: 'number' }],
+                items: { type: 'string' },
+            }),
+            'pattern and typed additional properties': customSchema({
+                type: 'object',
+                patternProperties: { '^[a-m]': { type: 'number' } },
+                additionalProperties: { type: 'string' },
+            }),
+            'a declared key a Unicode pattern covers': customSchema({
+                type: 'object',
+                properties: { É: {} },
+                required: ['É'],
+                patternProperties: { [String.raw`^\p{Lu}$`]: { type: 'number' } },
+            }),
+            'minProperties beyond required and optional': objectSchema({
+                properties: { a: numberSchema(), b: numberSchema() },
+                required: ['a'],
+            })
+                .additionalProperties(numberSchema())
+                .minProperties(4),
+            // Every keyword allOf merges, each value only valid if the merge kept the stricter one
+            'allOf string lengths': customSchema({
+                allOf: [{ type: 'string', maxLength: 6 }, { maxLength: 3 }],
+            }),
+            'allOf exclusive bounds': customSchema({
+                allOf: [
+                    { type: 'number', exclusiveMinimum: 0, exclusiveMaximum: 10 },
+                    { exclusiveMinimum: 5, exclusiveMaximum: 6 },
+                ],
+            }),
+            'allOf multipleOf': customSchema({ allOf: [{ type: 'integer' }, { multipleOf: 3 }] }),
+            'allOf format': customSchema({ allOf: [{ type: 'string' }, { format: 'date' }] }),
+            'allOf maxItems': customSchema({
+                allOf: [
+                    { type: 'array', items: { type: 'integer' }, maxItems: 5 },
+                    { maxItems: 2 },
+                ],
+            }),
+            'allOf contains': customSchema({
+                allOf: [{ type: 'array', items: { type: 'integer' } }, { contains: { const: 1 } }],
+            }),
+            'allOf uniqueItems': customSchema({
+                allOf: [
+                    { type: 'array', items: { type: 'integer', minimum: 0, maximum: 3 } },
+                    { uniqueItems: true },
+                ],
+            }),
+            'allOf minProperties': customSchema({
+                allOf: [
+                    {
+                        type: 'object',
+                        properties: { a: {}, b: {} },
+                        additionalProperties: false,
+                        minProperties: 1,
+                    },
+                    { minProperties: 2 },
+                ],
+            }),
+            'allOf propertyNames': customSchema({
+                allOf: [
+                    { type: 'object', additionalProperties: { type: 'number' } },
+                    { propertyNames: { pattern: '^k' } },
+                ],
+            }),
         };
         for (const [name, schema] of Object.entries(cases)) {
             test(name, () => {
@@ -760,7 +1017,227 @@ suite('makeArbitrary', () => {
                 const values = fc.sample(arbitrary, { numRuns: 200, seed: 42 });
                 for (const value of values) {
                     expect(validate(value), JSON.stringify(value)).to.equal(true);
+                    // Not `Infinity`, which JSON writes as `null`
+                    // eslint-disable-next-line unicorn/prefer-structured-clone -- JSON is the point
+                    expect(JSON.parse(JSON.stringify(value))).to.deep.equal(value);
                 }
+            });
+        }
+
+        // Each part checked costs a validator and retries, and each part left unchecked must be
+        // generated exactly, or values a collection holds many of rarely all come out valid
+        const checkedParts: Readonly<
+            Record<string, readonly [Schema<unknown>, readonly string[]]>
+        > = {
+            'string lengths': [stringSchema().minLength(2).maxLength(4), []],
+            pattern: [stringSchema().pattern('^[a-z]+$'), []],
+            'pattern and length': [stringSchema().pattern('^[a-z]+$').maxLength(3), ['#']],
+            'two patterns': [stringSchema().pattern('^a').pattern('b$'), ['#']],
+            lookahead: [stringSchema().pattern('^(?=a).+$'), ['#']],
+            format: [stringSchema().format('date'), []],
+            'format and pattern': [stringSchema().format('date').pattern('^2'), ['#']],
+            'format and length': [stringSchema().format('date').maxLength(10), ['#']],
+            'two formats': [
+                customSchema({ type: 'string', allOf: [{ format: 'date' }, { format: 'time' }] }),
+                ['#'],
+            ],
+            'two formats with no generator': [
+                customSchema({
+                    type: 'string',
+                    allOf: [{ format: 'password' }, { format: 'binary' }],
+                }),
+                ['#'],
+            ],
+            integers: [numberSchema().type('integer').minimum(0).maximum(5), []],
+            'multiple of': [numberSchema().multipleOf(7), []],
+            'fractional multiple of': [numberSchema().multipleOf(0.1), ['#']],
+            'two multiples': [
+                customSchema({ type: 'number', allOf: [{ multipleOf: 2 }, { multipleOf: 3 }] }),
+                ['#'],
+            ],
+            'integers past the safe ones': [
+                numberSchema()
+                    .type('integer')
+                    .minimum(2 ** 60),
+                [],
+            ],
+            'odd multiples past the safe integers': [
+                numberSchema()
+                    .multipleOf(3)
+                    .minimum(2 ** 60),
+                ['#'],
+            ],
+            number: [numberSchema().minimum(0), []],
+            enum: [enumSchema({ enum: [1, 2] }), ['#']],
+            contains: [arraySchema(numberSchema()).contains(numberSchema().minimum(5)), []],
+            'two contains': [
+                customSchema({
+                    type: 'array',
+                    allOf: [{ contains: { type: 'number' } }, { contains: { minimum: 5 } }],
+                }),
+                ['#'],
+            ],
+            maxContains: [
+                arraySchema(numberSchema()).contains(numberSchema().minimum(5)).maxContains(2),
+                ['#'],
+            ],
+            'maxContains in allOf': [
+                customSchema({
+                    type: 'array',
+                    allOf: [{ contains: { minimum: 5 } }, { maxContains: 2 }],
+                }),
+                ['#'],
+            ],
+            'unique items': [arraySchema(numberSchema()).uniqueItems(true), []],
+            'unique items after a prefix': [
+                arraySchema(numberSchema()).prefixItem(stringSchema()).uniqueItems(true),
+                ['#'],
+            ],
+            'unique items with contains': [
+                arraySchema(numberSchema()).contains(numberSchema().minimum(5)).uniqueItems(true),
+                ['#'],
+            ],
+            object: [objectSchema({ properties: { a: numberSchema() }, required: ['a'] }), []],
+            'pattern properties': [
+                customSchema({ type: 'object', patternProperties: { '^x': { type: 'number' } } }),
+                ['#'],
+            ],
+            'property names': [
+                customSchema({ type: 'object', propertyNames: { pattern: '^k' } }),
+                ['#/propertyNames'],
+            ],
+            'two property names': [
+                customSchema({
+                    type: 'object',
+                    allOf: [
+                        { propertyNames: { pattern: '^k' } },
+                        { propertyNames: { maxLength: 3 } },
+                    ],
+                }),
+                ['#/propertyNames', '#'],
+            ],
+            'more properties than declared in a closed object': [
+                customSchema({
+                    type: 'object',
+                    properties: { a: {} },
+                    additionalProperties: false,
+                    minProperties: 2,
+                }),
+                ['#'],
+            ],
+            not: [customSchema({ type: 'number', not: { const: 0 } }), ['#']],
+            oneOf: [customSchema({ oneOf: [{ type: 'number' }, { type: 'string' }] }), ['#']],
+            if: [
+                // eslint-disable-next-line unicorn/no-thenable -- JSON Schema's `if` keyword
+                customSchema({ if: { type: 'number' }, then: { minimum: 0 } }),
+                ['#'],
+            ],
+            unevaluatedItems: [customSchema({ type: 'array', unevaluatedItems: false }), ['#']],
+            unevaluatedProperties: [
+                customSchema({ type: 'object', unevaluatedProperties: false }),
+                ['#'],
+            ],
+            $dynamicRef: [
+                customSchema({
+                    $dynamicAnchor: 'a',
+                    type: 'array',
+                    items: { $dynamicRef: '#a' },
+                }),
+                ['#/items'],
+            ],
+            'allOf items then prefix': [
+                customSchema({
+                    allOf: [{ items: { type: 'number' } }, { prefixItems: [{ type: 'number' }] }],
+                }),
+                ['#'],
+            ],
+            'allOf prefix then items': [
+                customSchema({
+                    allOf: [{ prefixItems: [{ type: 'number' }] }, { items: { type: 'number' } }],
+                }),
+                ['#'],
+            ],
+            'allOf additional then pattern properties': [
+                customSchema({
+                    type: 'object',
+                    allOf: [
+                        { additionalProperties: { type: 'number' } },
+                        { patternProperties: { '^x': { type: 'number' } } },
+                    ],
+                }),
+                ['#'],
+            ],
+            'allOf pattern then additional properties': [
+                customSchema({
+                    type: 'object',
+                    allOf: [
+                        { patternProperties: { '^x': { type: 'number' } } },
+                        { additionalProperties: { type: 'number' } },
+                    ],
+                }),
+                ['#'],
+            ],
+            'multiples past the safe integers': [
+                numberSchema().multipleOf(1e20).minimum(1e20),
+                ['#'],
+            ],
+            'pattern and minLength': [stringSchema().pattern('^[a-z]+$').minLength(2), ['#']],
+            'a pattern fast-check cannot generate from': [
+                stringSchema().pattern(String.raw`^(a)\1$`),
+                ['#'],
+            ],
+            'an unknown format': [stringSchema().format('made-up'), []],
+            'anyOf of exact and inexact parts': [
+                customSchema({
+                    anyOf: [{ type: 'number' }, { type: 'string', not: { const: '' } }],
+                }),
+                ['#'],
+            ],
+            'allOf items twice': [
+                customSchema({
+                    allOf: [
+                        { type: 'array', items: { type: 'number' } },
+                        { items: { minimum: 0 } },
+                    ],
+                }),
+                [],
+            ],
+            'a format beside anything': [
+                customSchema({ type: 'string', format: 'date', anyOf: [true] }),
+                [],
+            ],
+            'closed object': [
+                objectSchema().properties({ a: numberSchema() }).additionalProperties(false),
+                [],
+            ],
+            'more properties than declared, typed': [
+                objectSchema().additionalProperties(numberSchema()).minProperties(2),
+                [],
+            ],
+            'allOf prefix items': [
+                customSchema({ allOf: [{ type: 'array' }, { prefixItems: [{ type: 'number' }] }] }),
+                [],
+            ],
+            'allOf of exact parts': [
+                customSchema({
+                    allOf: [{ type: 'object' }, { properties: { a: { type: 'number' } } }],
+                }),
+                [],
+            ],
+        };
+        for (const [name, [schema, paths]] of Object.entries(checkedParts)) {
+            test(`checks only what it cannot aim true at: ${name}`, () => {
+                const root = schema.toJSON() as SchemaNode;
+                const checked = new Set<string>();
+                const builder = new Builder({
+                    root,
+                    validatorFor: (_node, path) => {
+                        checked.add(path);
+                        return () => true;
+                    },
+                });
+                fc.sample(builder.build(root, '#'), { numRuns: 50, seed: 42 });
+                expect([...checked]).to.have.members(paths);
             });
         }
 
@@ -797,9 +1274,35 @@ suite('makeArbitrary', () => {
                 again: { $id: 'https://example.com/a.json', type: 'string' },
                 fragment: { $id: '#not-a-resource', type: 'null' },
                 text: { const: { $id: 'https://example.com/data.json' } },
+                enumerated: { enum: [{ $id: 'https://example.com/enum.json' }] },
+                defaulted: { default: { $id: 'https://example.com/default.json' } },
+                exemplified: { examples: [{ $id: 'https://example.com/examples.json' }] },
+                'a/b~c': { type: 'boolean' },
+                dynamic: { $dynamicAnchor: 'dynamic' },
+                badAnchors: { anyOf: [{ $anchor: '1starts-with-a-digit' }, { $anchor: 'ends!' }] },
+                lists: {
+                    allOf: [{ $id: 'https://example.com/allOf.json' }],
+                    anyOf: [{ $id: 'https://example.com/anyOf.json' }],
+                    oneOf: [{ $id: 'https://example.com/oneOf.json' }],
+                    prefixItems: [{ $id: 'https://example.com/prefixItems.json' }],
+                    items: [{ $id: 'https://example.com/items.json' }],
+                },
+                single: {
+                    not: { $id: 'https://example.com/not.json' },
+                    additionalProperties: { $id: 'https://example.com/additional.json' },
+                },
+                // Schemas named like keywords whose values are data
+                maps: {
+                    properties: { const: { $id: 'https://example.com/properties.json' } },
+                    patternProperties: { const: { $id: 'https://example.com/pattern.json' } },
+                    dependentSchemas: { const: { $id: 'https://example.com/dependent.json' } },
+                    definitions: { const: { $id: 'https://example.com/definitions.json' } },
+                    $defs: { const: { $id: 'https://example.com/defs.json' } },
+                },
             },
-        } satisfies SchemaNode;
-        const index = new SchemaIndex(root);
+        };
+        // Some of it is data in keywords the type leaves out, and `items` in its old form, a list
+        const index = new SchemaIndex(root as SchemaNode);
 
         test('pointers into lists', () => {
             expect(index.resolve('#/$defs/list/prefixItems/0', index.rootBase)?.node).to.equal(
@@ -807,10 +1310,47 @@ suite('makeArbitrary', () => {
             );
         });
 
+        test('pointers with escaped characters', () => {
+            expect(index.resolve('#/$defs/a~1b~0c', index.rootBase)?.node).to.equal(
+                root.$defs['a/b~c']
+            );
+        });
+
         test('anchors in an $id, the first of the same $id winning', () => {
             expect(index.resolve('https://example.com/a.json#top', index.rootBase)?.node).to.equal(
                 root.$defs.resource
             );
+            expect(index.resolve('https://example.com/a.json', index.rootBase)?.node).to.equal(
+                root.$defs.resource
+            );
+        });
+
+        test('dynamic anchors', () => {
+            expect(index.resolve('#dynamic', index.rootBase)?.node).to.equal(root.$defs.dynamic);
+        });
+
+        test('$ids in lists of schemas, maps of them and single schemas', () => {
+            const { lists, maps, single } = root.$defs;
+            const expected: Readonly<Record<string, object>> = {
+                'allOf.json': lists.allOf[0]!,
+                'anyOf.json': lists.anyOf[0]!,
+                'oneOf.json': lists.oneOf[0]!,
+                'prefixItems.json': lists.prefixItems[0]!,
+                'items.json': lists.items[0]!,
+                'not.json': single.not,
+                'additional.json': single.additionalProperties,
+                'properties.json': maps.properties.const,
+                'pattern.json': maps.patternProperties.const,
+                'dependent.json': maps.dependentSchemas.const,
+                'definitions.json': maps.definitions.const,
+                'defs.json': maps.$defs.const,
+            };
+            for (const [file, node] of Object.entries(expected)) {
+                expect(
+                    index.resolve(`https://example.com/${file}`, index.rootBase)?.node,
+                    file
+                ).to.equal(node);
+            }
         });
 
         test('not what is missing or malformed', () => {
@@ -822,6 +1362,11 @@ suite('makeArbitrary', () => {
                 '#/$defs/%E0%A4%A',
                 '#not-a-resource',
                 'https://example.com/data.json',
+                'https://example.com/enum.json',
+                'https://example.com/default.json',
+                'https://example.com/examples.json',
+                '#1starts-with-a-digit',
+                '#ends!',
             ]) {
                 expect(index.resolve(ref, index.rootBase), ref).to.equal(null);
             }
@@ -984,6 +1529,353 @@ suite('makeArbitrary', () => {
             expect(new Set(sample(schema).map(value => value.length))).to.deep.equal(
                 new Set([1, 2])
             );
+        });
+
+        test('both ends of a range of integers or multiples', () => {
+            const ranges: readonly (readonly [Schema<number>, readonly number[]])[] = [
+                [numberSchema().type('integer').exclusiveMinimum(0.5).maximum(3.5), [1, 3]],
+                [numberSchema().type('integer').minimum(0.5).exclusiveMaximum(3.5), [1, 3]],
+                [numberSchema().multipleOf(7).minimum(7).maximum(70), [7, 70]],
+                [numberSchema().multipleOf(7).minimum(-70).maximum(-7), [-70, -7]],
+                [
+                    numberSchema().multipleOf(0.5).exclusiveMinimum(0).exclusiveMaximum(2),
+                    [0.5, 1.5],
+                ],
+            ];
+            for (const [schema, ends] of ranges) {
+                expect(sample(schema), JSON.stringify(schema)).to.include.members(ends);
+            }
+        });
+
+        test('every type when untyped', () => {
+            const typeOf = (value: unknown): string => {
+                if (value === null) {
+                    return 'null';
+                }
+                return Array.isArray(value) ? 'array' : typeof value;
+            };
+            // Anything, and anything merged with `true`
+            for (const schema of [mergeSchema(), customSchema({ anyOf: [true] })]) {
+                const values = sample(schema);
+                expect(new Set(values.map(value => typeOf(value)))).to.deep.equal(
+                    new Set(['array', 'boolean', 'null', 'number', 'object', 'string'])
+                );
+                expect(values).to.include('');
+            }
+        });
+
+        test('repeated items without uniqueItems', () => {
+            const values = sample(
+                customSchema({
+                    type: 'array',
+                    items: { type: 'boolean' },
+                    anyOf: [true],
+                }) as Schema<boolean[]>
+            );
+            const hasRepeats = (value: readonly boolean[]): boolean => {
+                const distinct = new Set(value);
+                return distinct.size < value.length;
+            };
+            expect(values.some(value => hasRepeats(value))).to.equal(true);
+        });
+
+        test('unions deep in nested arrays take every type', () => {
+            // Six levels of arrays, the depth at which recursion would stop
+            let nested: Record<string, unknown> = { type: ['null', 'boolean', 'number'] };
+            for (let level = 0; level < 6; level++) {
+                nested = { type: 'array', items: nested, minItems: 1, maxItems: 2 };
+            }
+            const leaves = (value: unknown): unknown[] =>
+                Array.isArray(value) ? value.flatMap(item => leaves(item)) : [value];
+            const types = new Set(
+                sample(customSchema(nested)).flatMap(value =>
+                    leaves(value).map(leaf => (leaf === null ? 'null' : typeof leaf))
+                )
+            );
+            expect(types).to.deep.equal(new Set(['boolean', 'null', 'number']));
+        });
+
+        test('a few undeclared properties in open objects, more where they are typed', () => {
+            const undeclaredCounts = (schema: Schema<object>): Set<number> =>
+                new Set(sample(schema).map(value => Object.keys(value).length));
+            expect(Math.max(...undeclaredCounts(objectSchema()))).to.equal(3);
+            expect(
+                Math.max(...undeclaredCounts(objectSchema().additionalProperties(numberSchema())))
+            ).to.be.greaterThan(3);
+            expect(
+                Math.max(
+                    ...undeclaredCounts(
+                        customSchema({
+                            type: 'object',
+                            patternProperties: { '^x': { type: 'number' } },
+                            additionalProperties: false,
+                        })
+                    )
+                )
+            ).to.equal(3);
+        });
+
+        test('undeclared keys of any kind', () => {
+            const keys = sample(objectSchema()).flatMap(value => Object.keys(value));
+            expect(keys.some(key => Number.isNaN(Number(key)))).to.equal(true);
+        });
+
+        test("enum values of the schema's types, and only those", () => {
+            const values = sample(
+                customSchema({
+                    enum: [null, 1, 1.5, 'a', [], {}, true],
+                    type: ['null', 'integer', 'array'],
+                })
+            );
+            expect(new Set(values.map(value => JSON.stringify(value)))).to.deep.equal(
+                new Set(['null', '1', '[]'])
+            );
+        });
+
+        test('both sides of an if without then or else', () => {
+            const typesOf = (schema: Schema<unknown>): Set<string> =>
+                new Set(sample(schema).map(value => typeof value));
+            expect(
+                typesOf(customSchema({ if: { type: 'number' }, else: { type: 'string' } }))
+            ).to.deep.equal(new Set(['number', 'string']));
+            expect(
+                // eslint-disable-next-line unicorn/no-thenable -- JSON Schema's `if` keyword
+                typesOf(customSchema({ if: { type: 'number' }, then: { minimum: 5 } }))
+            ).to.include('string');
+        });
+
+        test('recursion through optional properties stops at the depth limit', () => {
+            const schema = defineRecursive<object>('Pair', self =>
+                objectSchema().properties({ left: self, right: self }).additionalProperties(false)
+            );
+            const depthOf = (value: object): number =>
+                1 + Math.max(0, ...Object.values(value).map(child => depthOf(child as object)));
+            const depths = fc
+                .sample(makeArbitrary(schema), { numRuns: 500, seed: 42 })
+                .map(value => depthOf(value));
+            // Four levels of optional properties, then the object without them
+            expect(Math.max(...depths)).to.equal(5);
+        });
+
+        test('a key with dependent schemas both present and absent', () => {
+            const values = sample(
+                customSchema({
+                    type: 'object',
+                    properties: { a: { type: 'number' } },
+                    dependentSchemas: { a: { required: ['b'] } },
+                }) as Schema<Record<string, unknown>>
+            );
+            expect(new Set(values.map(value => Object.hasOwn(value, 'a')))).to.deep.equal(
+                new Set([true, false])
+            );
+        });
+
+        test('lengths across a minLength and twice it, for a format with no maxLength', () => {
+            const values = sample(stringSchema().format('hostname').minLength(20));
+            const lengths = new Set(
+                values.map(value => value.length).filter(length => length <= 40)
+            );
+            expect(lengths.size).to.be.greaterThan(8);
+        });
+
+        test('dates and times across the years written with four digits', () => {
+            const years = sample(stringSchema().format('date-time')).map(value =>
+                Number(value.slice(0, 4))
+            );
+            expect(Math.min(...years)).to.be.lessThan(1000);
+            expect(Math.max(...years)).to.be.greaterThan(9000);
+        });
+
+        test('durations of everyday sizes', () => {
+            const parts = sample(stringSchema().format('duration')).map(value =>
+                /^P(?<days>\d+)DT(?<hours>\d+)H(?<minutes>\d+)M$/v.exec(value)!.slice(1).map(Number)
+            );
+            const most = [0, 1, 2].map(index => Math.max(...parts.map(part => part[index]!)));
+            expect(most[0]).to.be.within(900, 999);
+            expect(most[1]).to.equal(23);
+            expect(most[2]).to.equal(59);
+        });
+
+        test('values of the formats the validator does not check', () => {
+            const kinds: Readonly<Record<string, RegExp>> = {
+                'idn-hostname': /^[\da-z][\d\-.a-z]*$/iv,
+                'idn-email': /^[^@]+@[\da-z][\d\-.a-z]*$/iv,
+                iri: /^https?:\/\//v,
+            };
+            for (const [format, kind] of Object.entries(kinds)) {
+                const values = sample(stringSchema().format(format));
+                for (const value of values) {
+                    expect(value, format).to.match(kind);
+                }
+            }
+        });
+
+        test('lengthened email addresses within the limits of RFC 5321', () => {
+            const values = [
+                ...sample(stringSchema().format('email').minLength(300)),
+                ...sample(stringSchema().format('email').minLength(80).maxLength(80)),
+            ];
+            for (const value of values) {
+                const at = value.lastIndexOf('@');
+                const domain = value.slice(at + 1);
+                expect(at, value).to.be.at.most(64);
+                expect(domain.length, value).to.be.at.most(253);
+                for (const label of domain.split('.')) {
+                    expect(label.length, value).to.be.at.most(63);
+                }
+            }
+        });
+
+        test('JSON pointers with escaped ~ and /', () => {
+            const values = sample(stringSchema().format('json-pointer'));
+            expect(values.some(value => value.includes('~0'))).to.equal(true);
+            expect(values.some(value => value.includes('~1'))).to.equal(true);
+        });
+
+        test('base64 for a base64 content encoding', () => {
+            const values = sample(stringSchema().contentEncoding('base64'));
+            for (const value of values) {
+                expect(value).to.match(
+                    /^(?:[\d+\/A-Za-z]{4})*(?:[\d+\/A-Za-z]{2}==|[\d+\/A-Za-z]{3}=)?$/v
+                );
+            }
+        });
+    });
+
+    suite('Aims at what it can only check', () => {
+        // How many values the generators offer, on average, for each one a validator accepts
+        const attemptsPerValue = (schema: Schema<unknown>): number => {
+            const root = schema.toJSON() as SchemaNode;
+            let attempts = 0;
+            const builder = new Builder({
+                root,
+                validatorFor: node => {
+                    const validate = compile(customSchema(node as Record<string, unknown>));
+                    return value => {
+                        attempts++;
+                        return validate(value);
+                    };
+                },
+            });
+            const numRuns = 100;
+            fc.sample(builder.build(root, '#'), { numRuns, seed: 42 });
+            return attempts / numRuns;
+        };
+
+        // Each with about twice the attempts it takes, which a generator that stopped aiming at
+        // the schema would far exceed
+        const cases: Readonly<Record<string, readonly [Schema<unknown>, number]>> = {
+            'a pattern and maxLength': [stringSchema().pattern('^a+$').maxLength(3), 2],
+            'several patterns': [
+                stringSchema().startsWith('foo').contains('mid').endsWith('bar'),
+                2,
+            ],
+            'startsWith and a pattern anchored the same way': [
+                stringSchema().startsWith('C-').pattern('^C-[A-Z]{3}[0-9]{2}$'),
+                2,
+            ],
+            'endsWith and a pattern anchored at both ends': [
+                stringSchema().endsWith('99').pattern('^C-[A-Z]{3}[0-9]{2}$'),
+                2,
+            ],
+            'contains and a pattern anchored at both ends': [
+                stringSchema().contains('X').pattern('^C-[A-Z]{3}[0-9]{2}$'),
+                12,
+            ],
+            'a format and startsWith with a hyphen': [
+                stringSchema().format('date').startsWith('2024-0'),
+                2.5,
+            ],
+            'a format and two startsWith': [
+                stringSchema().format('date').startsWith('2024-0').startsWith('2'),
+                2.5,
+            ],
+            'a format and startsWith': [stringSchema().format('ipv4').startsWith('10.'), 4.5],
+            'a format and endsWith': [stringSchema().format('hostname').endsWith('.com'), 2.5],
+            'a format, endsWith and maxLength': [
+                stringSchema().format('email').endsWith('@company.example').maxLength(30),
+                6,
+            ],
+            'a format and a pattern its values satisfy': [
+                stringSchema().format('date').pattern('^[0-9-]+$'),
+                1.5,
+            ],
+            'a format checked by a function and a pattern': [
+                stringSchema().format('date-time').pattern('Z$'),
+                1.5,
+            ],
+            'a format and a short maxLength': [stringSchema().format('email').maxLength(12), 2.5],
+            'a format and a shorter maxLength': [stringSchema().format('email').maxLength(8), 11],
+            'a format past its longest local part': [
+                stringSchema().format('email').minLength(300),
+                1.5,
+            ],
+            'a URI between lengths': [stringSchema().format('uri').minLength(30).maxLength(40), 2],
+            'a URI of one length': [stringSchema().format('uri').minLength(24).maxLength(24), 2],
+            'a hostname one character longer than drawn': [
+                stringSchema().format('hostname').minLength(6).maxLength(6),
+                6,
+            ],
+            'a hostname of one length': [
+                stringSchema().format('hostname').minLength(24).maxLength(24),
+                1.5,
+            ],
+            'a hostname past one label': [
+                stringSchema().format('hostname').minLength(66).maxLength(66),
+                1.5,
+            ],
+            'a hostname near its longest': [stringSchema().format('hostname').minLength(250), 1.5],
+            'an email address of one length': [
+                stringSchema().format('email').minLength(80).maxLength(80),
+                2.5,
+            ],
+            'a JSON pointer of one length': [
+                stringSchema().format('json-pointer').minLength(24).maxLength(24),
+                2.5,
+            ],
+            'a JSON pointer': [
+                customSchema({ type: 'string', format: 'json-pointer', not: { const: '' } }),
+                2,
+            ],
+            'a relative JSON pointer between lengths': [
+                stringSchema().format('relative-json-pointer').minLength(30).maxLength(40),
+                2.5,
+            ],
+            'base64 between lengths': [
+                stringSchema().format('byte').minLength(5).maxLength(12),
+                1.5,
+            ],
+            'a pattern and a long minLength': [stringSchema().pattern('^[a-z]+$').minLength(60), 3],
+            'a pattern and a minLength only the largest size reaches': [
+                stringSchema().pattern('^[a-z]+$').minLength(300),
+                3,
+            ],
+            'a hostname of several added labels': [
+                stringSchema().format('hostname').minLength(200).maxLength(200),
+                2,
+            ],
+            'a format and two endsWith': [
+                stringSchema().format('date').endsWith('-15').endsWith('5'),
+                2,
+            ],
+        };
+        for (const [name, [schema, most]] of Object.entries(cases)) {
+            test(name, () => {
+                expect(attemptsPerValue(schema)).to.be.at.most(most);
+            });
+        }
+
+        test('the same values from a seed, however many times the schema is built', () => {
+            // Each aimed by a fixed-seed sample of its candidates
+            for (const schema of [
+                stringSchema().format('email').maxLength(12),
+                stringSchema().startsWith('C-').pattern('^C-[A-Z]{3}[0-9]{2}$'),
+            ]) {
+                const settings = { numRuns: 50, seed: 42 };
+                expect(fc.sample(makeArbitrary(schema), settings)).to.deep.equal(
+                    fc.sample(makeArbitrary(schema), settings)
+                );
+            }
         });
     });
 
@@ -1207,6 +2099,10 @@ suite('makeArbitrary', () => {
                 customSchema({ type: 'object', properties: { a: { minLength: 1e20 } } }),
                 'A string of at least 100000000000000000000 is more than the 100000 a generated value holds (at #/properties/a)',
             ],
+            'exactly more characters than the limit': [
+                customSchema({ type: 'string', minLength: 1e20, maxLength: 1e20 }),
+                'A string of at least 100000000000000000000 is more than the 100000 a generated value holds (at #)',
+            ],
         };
         for (const [name, [schema, message]] of Object.entries(tooLarge)) {
             test(`when building: ${name}`, () => {
@@ -1221,10 +2117,13 @@ suite('makeArbitrary', () => {
         });
 
         test('a minimum of a type no value has', () => {
-            const arbitrary = makeArbitrary(
-                customSchema({ type: ['null', 'string'], minProperties: 1e20, minItems: 1e20 })
-            );
-            expect(fc.sample(arbitrary, { numRuns: 5, seed: 42 })).to.include(null);
+            for (const schema of [
+                customSchema({ type: ['null', 'string'], minProperties: 1e20, minItems: 1e20 }),
+                customSchema({ type: ['null', 'number'], minLength: 1e20 }),
+            ]) {
+                const arbitrary = makeArbitrary(schema);
+                expect(fc.sample(arbitrary, { numRuns: 5, seed: 42 })).to.include(null);
+            }
         });
 
         const rarelyMatches: Readonly<Record<string, Schema<unknown>>> = {
@@ -1296,9 +2195,13 @@ suite('makeArbitrary', () => {
                     },
                 },
             });
-            expect(() => fc.sample(makeArbitrary(schema), { numRuns: 200, seed: 42 })).to.throw(
-                UnsatisfiableSchemaError
-            );
+            expect(() => fc.sample(makeArbitrary(schema), { numRuns: 200, seed: 42 }))
+                .to.throw(
+                    UnsatisfiableSchemaError,
+                    /^Recursion never bottoms out \(at #\/properties\/b\//v
+                )
+                .with.property('path')
+                .that.matches(/^#\/properties\/b\//v);
         });
 
         test('error names the part of the schema', () => {
@@ -1358,6 +2261,21 @@ suite('makeArbitrary', () => {
                     required: ['a'],
                 }),
                 '#/properties/a',
+            ],
+            'anyOf branches failing on the same part': [
+                objectSchema({
+                    properties: {
+                        a: mergeSchema().anyOf([
+                            objectSchema({ properties: { b: neverSchema() }, required: ['b'] }),
+                            objectSchema({
+                                properties: { b: neverSchema() },
+                                required: ['b'],
+                            }).minProperties(1),
+                        ]),
+                    },
+                    required: ['a'],
+                }),
+                '#/properties/a/properties/b',
             ],
             'a definition reached first where it is optional': [
                 customSchema({
@@ -1476,8 +2394,26 @@ suite('makeArbitrary', () => {
 
         test('errors share a base class', () => {
             expect(() => makeArbitrary(neverSchema()))
-                .to.throw(JuniperArbitraryError)
+                .to.throw(JuniperArbitraryError, 'Nothing can match this schema (at #)')
                 .with.property('name', 'UnsatisfiableSchemaError');
+        });
+
+        test('contradictory lengths past the size limit say nothing matches', () => {
+            expect(() =>
+                makeArbitrary(customSchema({ type: 'string', minLength: 1e20, maxLength: 1 }))
+            ).to.throw(UnsatisfiableSchemaError, 'Nothing can match this schema (at #)');
+        });
+
+        test('undeclared keys propertyNames leaves no room for', () => {
+            const schema = customSchema({
+                type: 'object',
+                properties: { a: {} },
+                propertyNames: { enum: ['a'] },
+                minProperties: 2,
+            });
+            expect(() => fc.sample(makeArbitrary(schema), { numRuns: 1, seed: 42 }))
+                .to.throw(UnsatisfiableSchemaError)
+                .with.property('path', '#/propertyNames');
         });
 
         test('a reference outside the schema', () => {
@@ -1565,6 +2501,11 @@ suite('makeArbitrary', () => {
                 expect(scalarValue.canShrinkWithoutContext(value), String(value)).to.equal(false);
             }
         });
+
+        test('shrink a value given, last to the one before it, past the surrogates', () => {
+            const shrunk = [...scalarValue.shrink('\u{E001}', undefined)].map(({ value }) => value);
+            expect(shrunk.at(-1)).to.equal('\u{E000}');
+        });
     });
 
     suite('Unconstrained strings', () => {
@@ -1576,6 +2517,40 @@ suite('makeArbitrary', () => {
 
         test('often hold punctuation that escaping trips on', () => {
             expect(share(/[",]/v)).to.be.greaterThan(0.03);
+        });
+
+        test('are six in ten printable ASCII characters and one in ten control characters', () => {
+            const characters = fc.sample(stringUnit, { numRuns: 10_000, seed: 42 });
+            const shareOf = (pattern: RegExp): number =>
+                characters.filter(character => pattern.test(character)).length / characters.length;
+            expect(shareOf(/^[\u{20}-\u{7E}]$/v)).to.be.within(0.55, 0.65);
+            expect(shareOf(/^\p{Cc}$/v)).to.be.within(0.05, 0.15);
+        });
+
+        test('shrink printable characters through printable characters, to a space', () => {
+            const shrunk = [...stringUnit.shrink('b', undefined)].map(({ value }) => value);
+            expect(shrunk[0]).to.equal(' ');
+            for (const value of shrunk) {
+                expect(value).to.match(/^[\u{20}-\u{7E}]$/v);
+            }
+            expect([...stringUnit.shrink(' ', undefined)]).to.deep.equal([]);
+        });
+
+        test('shrink a character given, last to the one before it', () => {
+            const before: Readonly<Record<string, string>> = {
+                b: 'a',
+                '\u{1}': '\0',
+                '\t': '\b',
+                é: 'è',
+                '\u{E001}': '\u{E000}',
+                '😀': '\u{1F5FF}',
+            };
+            for (const [value, previous] of Object.entries(before)) {
+                const shrunk = [...stringUnit.shrink(value, undefined)].map(
+                    shrinkValue => shrinkValue.value
+                );
+                expect(shrunk.at(-1), value).to.equal(previous);
+            }
         });
 
         test('hold control characters', () => {
