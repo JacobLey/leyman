@@ -73,6 +73,17 @@ suite('audit', () => {
         );
     });
 
+    test('Titles each check, with its fix', async () => {
+        const report = await auditRepo({});
+
+        for (const { title, fix } of report.checks) {
+            expect(title).to.not.equal('');
+            expect(fix).to.not.equal('');
+        }
+        const titles = new Set(report.checks.map(({ title }) => title));
+        expect(titles.size).to.equal(report.checks.length);
+    });
+
     test('Meets no tier in a repository with nothing', async () => {
         const report = await auditRepo(
             {
@@ -144,6 +155,55 @@ suite('audit', () => {
         expect(problemsOf(report)).to.deep.equal({
             'eslint-config': ["packages/pub: eslint.config.js doesn't use @leyman/eslint-config"],
         });
+    });
+
+    test('Leaves out a root that lists the other packages', async () => {
+        const report = await auditRepo({
+            'pnpm-workspace.yaml': (fullRepo['pnpm-workspace.yaml'] as string).replace(
+                'packages:\n',
+                'packages:\n  - .\n'
+            ),
+        });
+
+        expect(problemsOf(report)).to.deep.equal({
+            'project-json': ['.: no targets in project.json'],
+        });
+    });
+
+    test('Finds public packages that run no check-package', async () => {
+        const report = await auditRepo({
+            'packages/pub/project.json': {},
+            'packages/pub/package.json': {
+                name: 'pub',
+                engines: { node: '>=22' },
+                devDependencies: { '@leyman/configs': '^0.1.0' },
+                scripts: { test: 'mocha' },
+            },
+        });
+
+        expect(problemsOf(report)).to.deep.equal({
+            'check-package': ['packages/pub: nothing runs check-package'],
+            'project-json': ['packages/pub: no targets in project.json'],
+        });
+    });
+
+    test('Reads the floor only from a plain >= range', async () => {
+        const published = (node: string): Files => ({
+            'packages/pub/package.json': {
+                name: 'pub',
+                engines: { node },
+                devDependencies: { '@leyman/configs': '^0.1.0' },
+            },
+            'packages/pub/tsconfig.json': { extends: '@leyman/configs/tsconfig.node-24.json' },
+        });
+
+        expect(problemsOf(await auditRepo(published(' >=22.10.1 ')))).to.deep.equal({
+            tsconfig: [
+                "packages/pub: engines.node is  >=22.10.1 , but tsconfig.json doesn't extend @leyman/configs/tsconfig.node-22.json",
+            ],
+        });
+        expect(problemsOf(await auditRepo(published('^20 || >=22')))).to.deep.equal({});
+        expect(problemsOf(await auditRepo(published('>=22 <26')))).to.deep.equal({});
     });
 
     test('Accepts check-package from a script', async () => {
@@ -260,6 +320,9 @@ suite('audit', () => {
             ['minimumReleaseAge: 1.5\n', 'minimumReleaseAge is 1.5'],
             ["minimumReleaseAge: 'week'\n", 'minimumReleaseAge is "week"'],
             ['minimumReleaseAge: true\n', 'minimumReleaseAge is true'],
+            ["minimumReleaseAge: ' 10'\n", 'minimumReleaseAge is " 10"'],
+            ["minimumReleaseAge: '10 '\n", 'minimumReleaseAge is "10 "'],
+            ["minimumReleaseAge: ['5']\n", 'minimumReleaseAge is ["5"]'],
         ];
         for (const [setting, problem] of invalid) {
             test(`Reports ${setting.trim()}, which pnpm rejects`, async () => {
@@ -412,6 +475,22 @@ suite('audit', () => {
         });
     });
 
+    test('Reads extends lists, and coverage from the options of @leyman/nx-plugin alone', async () => {
+        const report = await auditRepo({
+            'biome.json': { extends: [42, './local.json', '@leyman/configs/biome.base.json'] },
+            'nx.json': {
+                plugins: [
+                    { plugin: '@leyman/nx-plugin' },
+                    { plugin: '@leyman/other', options: { coverage: { lines: 50 } } },
+                    'nx-lifecycle/plugin',
+                ],
+            },
+            'packages/private/.c8rc.json': 'null',
+        });
+
+        expect(problemsOf(report)).to.deep.equal({});
+    });
+
     test('Finds lowered thresholds wherever c8 reads them', async () => {
         const report = await auditRepo({
             'package.json': {
@@ -423,6 +502,7 @@ suite('audit', () => {
             '.c8rc': { lines: 90 },
             '.nycrc.json': { 'check-coverage': false },
             'packages/.nycrc': { statements: 99 },
+            'packages/data/.c8rc': { lines: 1 },
             'packages/pub/.c8rc.json': { branches: 80 },
             'test/data/.c8rc': { lines: 0 },
         });
@@ -433,6 +513,7 @@ suite('audit', () => {
                 '.c8rc: lines at 90%',
                 '.nycrc.json: turns check-coverage off',
                 'packages/.nycrc: statements at 99%',
+                'packages/data/.c8rc: lines at 1%',
                 'packages/pub/.c8rc.json: branches at 80%',
             ],
         });
@@ -458,10 +539,19 @@ suite('audit', () => {
         const script = await auditRepo(
             pub({ test: 'c8 -c node_modules/@leyman/configs/c8rc.json mocha' })
         );
+        const lastInScript = await auditRepo(pub({ test: 'pnpm exec c8' }));
+        const key = await auditRepo({
+            ...pub({}),
+            'packages/pub/package.json': fullRepo['packages/pub/package.json'],
+        });
+        const file = await auditRepo({ ...pub({}), 'packages/private/.c8rc.json': {} });
         const neither = await auditRepo(pub({ test: 'mocha', lint: 'check-package' }));
 
         expect(skippedOf(plugin).coverage).to.equal(undefined);
         expect(skippedOf(script).coverage).to.equal(undefined);
+        expect(skippedOf(lastInScript).coverage).to.equal(undefined);
+        expect(skippedOf(key).coverage).to.equal(undefined);
+        expect(skippedOf(file).coverage).to.equal(undefined);
         expect(skippedOf(neither).coverage).to.equal('nothing runs c8');
     });
 
@@ -487,6 +577,25 @@ suite('audit', () => {
         });
 
         expect(problemsOf(report)).to.deep.equal({});
+    });
+
+    test('Finds lifecycle.json and dagger.json at the root, but not in node_modules', async () => {
+        const nxJson = { plugins: ['@leyman/nx-plugin'] };
+        const root = await auditRepo({
+            'nx.json': nxJson,
+            'lifecycle.json': {},
+            'dagger/dagger.json': null,
+            'dagger.json': {},
+        });
+        const installed = await auditRepo({
+            'nx.json': nxJson,
+            'node_modules/nx-lifecycle/lifecycle.json': {},
+        });
+
+        expect(problemsOf(root)).to.deep.equal({});
+        expect(problemsOf(installed)).to.deep.equal({
+            lifecycle: ['nx.json has no nx-lifecycle plugin, and no project has a lifecycle.json'],
+        });
     });
 
     test('Finds gaps in the Nx setup', async () => {
@@ -527,6 +636,28 @@ suite('audit', () => {
         });
     });
 
+    test('Reads a Dockerfile as Docker does', async () => {
+        const report = await auditRepo({
+            '.devcontainer/Dockerfile': `ARG TAG=1
+#arg TAG=2
+ARG  QUOTED='a'b'
+FROM  --platform=linux/amd64  node:$TAG  AS  build
+#from evil:1
+FROM build
+FROM base:\${QUOTED}
+`,
+            '.devcontainer/docker-compose.yml': `services:\n  a:\n    image: \${REGISTRY-docker.io}/valkey:9\n`,
+        });
+
+        expect(problemsOf(report)).to.deep.equal({
+            'images-pinned': [
+                '.devcontainer/Dockerfile: node:1',
+                ".devcontainer/Dockerfile: base:a'b",
+                '.devcontainer/docker-compose.yml: docker.io/valkey:9',
+            ],
+        });
+    });
+
     test("Finds the devcontainer.json's own image without a digest", async () => {
         const report = await auditRepo({
             '.devcontainer/devcontainer.json': { image: 'mcr.microsoft.com/devcontainers/base' },
@@ -546,14 +677,31 @@ suite('audit', () => {
             '.devcontainer/docker-compose.yml': null,
         });
 
+        const hidden = await auditRepo({
+            '.devcontainer/devcontainer.json': null,
+            '.devcontainer/Dockerfile': null,
+            '.devcontainer/docker-compose.yml': null,
+            '.devcontainer/.env': '',
+        });
+
         expect(skippedOf(report)).to.deep.equal({
             'images-pinned': 'no image in .devcontainer',
         });
+        expect(skippedOf(hidden)['images-pinned']).to.equal('no image in .devcontainer');
     });
 
     test('Finds workarounds without a note', async () => {
         const report = await auditRepo({
-            'package.json': { name: 'workspace', private: true, pnpm: { overrides: {} } },
+            'package.json': {
+                name: 'workspace',
+                private: true,
+                pnpm: {
+                    overrides: {},
+                    patchedDependencies: {},
+                    packageExtensions: {},
+                    peerDependencyRules: {},
+                },
+            },
             'packages/ignored/package.json': null,
             'pnpm-workspace.yaml': `packages:
   - packages/*
@@ -579,6 +727,9 @@ peerDependencyRules:
         expect(problemsOf(report)).to.deep.equal({
             workarounds: [
                 "package.json pnpm.overrides: can't hold a note, move it to pnpm-workspace.yaml",
+                "package.json pnpm.patchedDependencies: can't hold a note, move it to pnpm-workspace.yaml",
+                "package.json pnpm.packageExtensions: can't hold a note, move it to pnpm-workspace.yaml",
+                "package.json pnpm.peerDependencyRules: can't hold a note, move it to pnpm-workspace.yaml",
                 'overrides: a',
                 'overrides: d',
                 'peerDependencyRules.ignoreMissing: f',

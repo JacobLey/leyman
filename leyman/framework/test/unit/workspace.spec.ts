@@ -9,7 +9,7 @@ suite('workspace', () => {
     test('Parses JSON with comments and trailing commas', () => {
         expect(
             parseJsonc(`{
-    // A comment
+    // A "comment"
     "a": "// not a comment, \\"quoted\\"", /* another */
     "b": [1, 2,],
 }`)

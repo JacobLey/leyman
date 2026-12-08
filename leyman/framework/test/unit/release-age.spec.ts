@@ -75,6 +75,16 @@ suite('release-age', () => {
             ).to.deep.equal({ version: '2.0.0', reason: 'aged' });
         });
 
+        test('Counts a version published at the cutoff as old enough', () => {
+            expect(
+                installableLatest(
+                    packument('2.0.0', { '2.0.0': '2026-11-10T00:00:00Z' }),
+                    publishedBy,
+                    []
+                )
+            ).to.deep.equal({ version: '2.0.0', reason: 'aged' });
+        });
+
         test('Is latest, exempt, when minimumReleaseAgeExclude names it', () => {
             expect(
                 installableLatest(
@@ -184,16 +194,17 @@ suite('release-age', () => {
         test('Skips prereleases of a lower major, and releases when latest is a prerelease', () => {
             expect(
                 installableLatest(
-                    packument('3.0.0-rc.2', {
+                    packument('3.1.0-rc.2', {
                         '2.0.0-rc.0': old,
                         '2.9.0': old,
-                        '3.0.0-rc.1': old,
-                        '3.0.0-rc.2': recent,
+                        '3.0.0': old,
+                        '3.1.0-rc.1': old,
+                        '3.1.0-rc.2': recent,
                     }),
                     publishedBy,
                     []
                 )
-            ).to.deep.equal({ version: '3.0.0-rc.1', reason: 'aged' });
+            ).to.deep.equal({ version: '3.1.0-rc.1', reason: 'aged' });
         });
 
         test('Skips a prerelease of a lower major when latest is a release', () => {
