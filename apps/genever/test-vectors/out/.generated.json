@@ -29,7 +29,7 @@
       "hash": "v1:3c7ba6c13582201baaa8b321b41db67c"
     },
     "fixtures/definitions.json": {
-      "hash": "v1:c71febd0f73241d752eead1245025460"
+      "hash": "v1:9e9c41e986fd254acab02911818cefe4"
     },
     "fixtures/dependentRequired.json": {
       "hash": "v1:778c650eef49ab835ab90dcc0b2246b8"
@@ -125,7 +125,7 @@
       "hash": "v1:bdc18e65b2274851c092fbfcd704af2b"
     },
     "fixtures/recursive.json": {
-      "hash": "v1:aa37b552cea1339caf3d3447d3bbf1db"
+      "hash": "v1:b34fadfc41e36e75d5a417aed0e80c67"
     },
     "fixtures/singleEnum.json": {
       "hash": "v1:86f2a5d97f176c4f94d72d12385f84d0"
