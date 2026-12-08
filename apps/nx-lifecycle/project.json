@@ -14,6 +14,26 @@
     "coverage-report": {},
     "populate-files": {},
     "sync-injected": {},
+    "mutation-test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        "^build",
+        {
+          "projects": [
+            "@leyman/mutation"
+          ],
+          "target": "build"
+        }
+      ],
+      "options": {
+        "commands": [
+          "leyman-mutation"
+        ],
+        "color": true,
+        "cwd": "{projectRoot}"
+      }
+    },
     "install:_": {},
     "install": {},
     "prepare:_": {},
