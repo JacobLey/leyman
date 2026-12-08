@@ -11,6 +11,7 @@ import { builtinRules } from 'eslint/use-at-your-own-risk';
 import { after, before, suite, test } from 'mocha';
 import configGenerator, { nonDeprecatedRules } from '#internal/eslint-config.js';
 import { importPlugin } from '#internal/lib/plugins.js';
+import { fakePlugin } from '#test/data/eslint/fake-plugin.js';
 
 const globalsOf = async (options: { node?: boolean }) => {
     const config = await configGenerator({
@@ -114,9 +115,12 @@ suite('nonDeprecatedRules', () => {
                     kept: rule,
                     deprecated: { ...rule, meta: { deprecated: true } },
                     css: { ...rule, meta: { languages: ['css/css'] } },
+                    any: { ...rule, meta: { languages: ['*'] } },
+                    js: { ...rule, meta: { languages: ['css/css', 'js/js'] } },
+                    legacy: Object.assign(() => ({}), rule),
                 },
             })
-        ).to.deep.equal({ 'plugin/kept': 'error' });
+        ).to.deep.equal({ 'plugin/kept': 'error', 'plugin/any': 'error', 'plugin/js': 'error' });
     });
 });
 
@@ -166,9 +170,14 @@ suite('configGenerator import resolution', () => {
  *
  * @param files - Contents, by path in the package
  * @param packageJson - Extra `package.json` fields
+ * @param plugins - Plugins for the config to turn on
  * @returns ESLint for the package, and a function removing it
  */
-const packageEslint = async (files: Readonly<Record<string, string>>, packageJson: object = {}) => {
+const packageEslint = async (
+    files: Readonly<Record<string, string>>,
+    packageJson: object = {},
+    plugins: readonly ESLint.Plugin[] = []
+) => {
     const directory = await mkdtemp(Path.join(tmpdir(), 'eslint-config-'));
     for (const [file, contents] of Object.entries(files)) {
         await mkdir(Path.dirname(Path.join(directory, file)), { recursive: true });
@@ -177,6 +186,7 @@ const packageEslint = async (files: Readonly<Record<string, string>>, packageJso
     const config = await configGenerator({
         configUrl: pathToFileURL(Path.join(directory, 'eslint.config.js')).href,
         packageJson: { name: 'fake', version: '1.0.0', ...packageJson },
+        plugins,
     });
     const eslint = new ESLint({ cwd: directory, overrideConfigFile: true, overrideConfig: config });
     return {
@@ -193,6 +203,41 @@ const packageEslint = async (files: Readonly<Record<string, string>>, packageJso
         remove: async () => rm(directory, { recursive: true }),
     };
 };
+
+// Each builds its own config: StrykerJS counts what a suite's `before` hook runs toward the test before it
+suite('configGenerator options', function (this: Suite) {
+    this.timeout(10_000);
+
+    test('Rejects an invalid package.json', async () => {
+        const [result] = await Promise.allSettled([
+            configGenerator({ configUrl: import.meta.url, packageJson: { version: '1.0.0' } }),
+        ]);
+        expect(result)
+            .to.have.nested.property('reason.message')
+            .that.includes('Not a valid package.json file');
+    });
+
+    test('Turns on the plugins given, outside tests', async () => {
+        const eslint = await packageEslint({}, {}, [fakePlugin]);
+        const [source, tests] = await Promise.all(
+            ['src/a.ts', 'test/a.spec.ts'].map(async file => eslint.rulesFor(file))
+        );
+        await eslint.remove();
+        expect(source!['fake/no-foo']?.[0]).to.equal(2);
+        expect(tests).to.not.have.property('fake/no-foo');
+    });
+
+    test('Gives a core rule the setting of the type-aware rule replacing it under another name', async () => {
+        const eslint = await packageEslint({});
+        const [js, ts] = await Promise.all(
+            ['src/a.js', 'src/a.ts'].map(async file => eslint.rulesFor(file))
+        );
+        await eslint.remove();
+        expect(js!['@typescript-eslint/only-throw-error']?.[0]).to.equal(0);
+        expect(js!['no-throw-literal']?.[0]).to.equal(2);
+        expect(ts!['no-throw-literal']?.[0]).to.equal(0);
+    });
+});
 
 suite('configGenerator per file', function (this: Suite) {
     this.timeout(30_000);

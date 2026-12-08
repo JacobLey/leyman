@@ -36,6 +36,9 @@ suite('getNodeRange', () => {
         expect(() => getNodeRange({ name: 'fake', engines: { node: '22.x' } })).to.throw(
             'engines.node must be ">=<version>" to name a floor, not "22.x"'
         );
+        expect(() => getNodeRange({ name: 'fake', engines: { node: '^20 || >=22' } })).to.throw(
+            'engines.node must be ">=<version>" to name a floor, not "^20 || >=22"'
+        );
     });
 });
 

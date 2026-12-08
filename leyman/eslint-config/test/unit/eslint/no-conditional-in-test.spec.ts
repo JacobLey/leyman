@@ -1,4 +1,5 @@
-import { RuleTester } from 'eslint';
+import { expect } from 'chai';
+import { Linter, RuleTester } from 'eslint';
 import { suite, test } from 'mocha';
 import { leymanPlugin } from '#internal/lib/plugins.js';
 
@@ -111,4 +112,23 @@ ruleTester.run('leyman/no-conditional-in-test', leymanPlugin.rules['no-condition
             errors: [{ messageId: 'conditional' }],
         },
     ],
+});
+
+suite('leyman/no-conditional-in-test messages', () => {
+    test('Names the branch, and how to assert an error instead of catching it', () => {
+        const linter = new Linter();
+        const messages = linter
+            .verify("test('a', () => { if (a) {} try { b(); } catch {} });", [
+                {
+                    plugins: { leyman: leymanPlugin },
+                    rules: { 'leyman/no-conditional-in-test': 'error' },
+                },
+            ])
+            .map(({ message }) => message);
+        expect(messages).to.have.length(2);
+        expect(messages[0]).to.include('A test runs one path, so has no `if`.');
+        expect(messages[1]).to.include(
+            'A test asserts the error it expects, rather than catching it.'
+        );
+    });
 });

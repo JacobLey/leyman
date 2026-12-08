@@ -11,7 +11,9 @@ const lint = (config: Linter.Config): (string | null)[] => {
 
 suite('packagePluginConfig', () => {
     test('Turns on recommended rules under the namespace', () => {
-        expect(lint(packagePluginConfig(fakePlugin, ['**/*.js']))).to.deep.equal(['fake/no-foo']);
+        const config = packagePluginConfig(fakePlugin, ['**/*.js']);
+        expect(lint(config)).to.deep.equal(['fake/no-foo']);
+        expect(config.ignores).to.deep.equal([]);
     });
 
     test('Only applies to the given files', () => {
@@ -29,13 +31,18 @@ suite('packagePluginConfig', () => {
     });
 
     test('Requires a namespace, without a name', () => {
-        expect(() => packagePluginConfig({ rules: {} }, ['**/*.js'])).to.throw(TypeError);
+        expect(() => packagePluginConfig({ rules: {} }, ['**/*.js']))
+            .to.throw(TypeError)
+            .with.property('message', 'ESLint plugin <unnamed> has no meta.namespace');
     });
 
     test('Requires a recommended config', () => {
         expect(() => packagePluginConfig({ ...fakePlugin, configs: {} }, ['**/*.js'])).to.throw(
             TypeError
         );
+        expect(() => packagePluginConfig({ meta: fakePlugin.meta, rules: {} }, ['**/*.js']))
+            .to.throw(TypeError)
+            .with.property('message', 'ESLint plugin fake has no flat configs.recommended object');
     });
 
     test('Rejects an array recommended config', () => {

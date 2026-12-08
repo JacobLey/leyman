@@ -33,6 +33,21 @@ suite('assertIsPackageJson', () => {
             .that.includes("must have required property 'name'");
     });
 
+    test('Name and engines.node must be strings, in an engines object', () => {
+        for (const [packageJson, path] of [
+            [{ name: 1 }, '/name'],
+            [{ name: '<name>', engines: '>=22' }, '/engines'],
+            [{ name: '<name>', engines: { node: 22 } }, '/engines/node'],
+        ] as const) {
+            expect(() => {
+                assertIsPackageJson(packageJson);
+            })
+                .to.throw(Error, 'Not a valid package.json file')
+                .with.property('message')
+                .that.includes(`"instancePath": "${path}"`);
+        }
+    });
+
     test('Dependency versions must be strings', () => {
         expect(() => {
             assertIsPackageJson({
