@@ -1,7 +1,10 @@
-import { readFile, writeFile } from 'node:fs/promises';
+import { copyFile, readFile, writeFile } from 'node:fs/promises';
+import Path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { expect } from '@leyman/expect';
 import { formatText } from 'format-file';
-import { suite, test } from 'mocha-chain';
+import { before, suite, test } from 'mocha-chain';
+import { dir } from 'tmp-promise';
 import { generate, loadXsd } from 'xenever/xsd';
 import { codegenFixtures } from './fixtures.js';
 
@@ -33,13 +36,30 @@ const refresh = async (path: string, committed: string | null, text: string): Pr
 };
 
 suite('Generated fixtures', () => {
+    // Formatted with the Biome config the workspace extends, from a directory of its own, so the text is the
+    // same wherever the package is tested from, such as a mutation-testing sandbox outside the workspace.
+    const withFormatter = before(async () => {
+        const directory = await dir({ unsafeCleanup: true });
+        await copyFile(
+            fileURLToPath(import.meta.resolve('@leyman/configs/biome.base.json')),
+            Path.join(directory.path, 'biome.json')
+        );
+        return { directory };
+    });
+
+    withFormatter.after(async ({ directory }) => {
+        await directory.cleanup();
+    });
+
     for (const { name, xsd, options } of codegenFixtures) {
         // The committed output is what the test type check reads, so a stale one would check the wrong code. A
         // test that finds it stale rewrites it and fails: rerun the tests to check the new output.
-        test(`test/generated/${name}.ts is up to date`, async () => {
+        withFormatter.test(`test/generated/${name}.ts is up to date`, async ({ directory }) => {
             const path = `test/generated/${name}.ts`;
             const generated = await formatText(generate(await loadXsd(xsd, options)).text, {
                 ext: '.ts',
+                cwd: directory.path,
+                formatter: 'biome',
             });
             const committed = await readIfExists(path);
             await refresh(path, committed, generated);
