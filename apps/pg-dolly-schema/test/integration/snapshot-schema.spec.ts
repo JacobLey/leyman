@@ -33,6 +33,7 @@ suite('snapshotSchema', () => {
                 readonly check?: boolean;
                 readonly migrate?: string;
                 readonly data?: readonly string[];
+                readonly cwd?: string;
             } = {}
         ) => snapshotSchema({ migrate, cwd: project.path, prefix, ...options }),
         schema: Path.join(project.path, 'schema.sql'),
@@ -131,18 +132,30 @@ suite('snapshotSchema', () => {
     );
 
     withSnapshot.test('Fails when the migrate command fails', async ({ snapshot }) => {
-        await expect(snapshot({ check: false, migrate: 'exit 3' })).to.be.rejectedWith(
-            PgDollySchemaMigrateError,
-            'exit code 3'
-        );
+        await expect(snapshot({ check: false, migrate: 'exit 3' }))
+            .to.be.rejectedWith(PgDollySchemaMigrateError, 'exit code 3')
+            .and.eventually.have.property('name', 'PgDollySchemaMigrateError');
     });
 
     withSnapshot.test(
         'Fails when the migrate command leaves the database empty',
         async ({ snapshot }) => {
-            await expect(snapshot({ check: false, migrate: 'true' })).to.be.rejectedWith(
-                PgDollySchemaEmptyError
-            );
+            await expect(snapshot({ check: false, migrate: 'true' }))
+                .to.be.rejectedWith(PgDollySchemaEmptyError)
+                .and.eventually.include({
+                    name: 'PgDollySchemaEmptyError',
+                    message:
+                        'Migrate command left the database empty: true. It must migrate the database in DATABASE_URL.',
+                });
+        }
+    );
+
+    withSnapshot.test(
+        'Fails when the migrate command cannot start',
+        async ({ project, snapshot }) => {
+            await expect(snapshot({ check: false, cwd: Path.join(project.path, 'missing') }))
+                .to.be.rejectedWith(Error)
+                .and.eventually.include({ code: 'ENOENT' });
         }
     );
 
