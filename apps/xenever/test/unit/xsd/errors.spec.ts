@@ -1,7 +1,7 @@
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { XeneverInvalidSchemaError, XeneverSchemaError, XeneverUnsupportedError } from 'xenever';
-import { expectSchemaError, loadFiles, loadSchema, mainPath } from './helpers.js';
+import { expectSchemaError, loadFiles, loadSchema, mainPath, xs } from './helpers.js';
 
 const tns = 'targetNamespace="urn:t" xmlns:t="urn:t"';
 
@@ -1111,6 +1111,292 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
         XeneverInvalidSchemaError,
         /^Only a built-in type may restrict `xs:anySimpleType`, the text of the base type/v,
     ],
+    [
+        'the unsupported element xs:override',
+        '<xs:element name="a"><xs:override/></xs:element>',
+        XeneverUnsupportedError,
+        /^`xs:override` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported element xs:notation',
+        '<xs:element name="a"><xs:notation/></xs:element>',
+        XeneverUnsupportedError,
+        /^Notations are not supported/v,
+    ],
+    [
+        'the unsupported element xs:assert',
+        '<xs:element name="a"><xs:assert/></xs:element>',
+        XeneverUnsupportedError,
+        /^`xs:assert` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported element xs:assertion',
+        '<xs:element name="a"><xs:assertion/></xs:element>',
+        XeneverUnsupportedError,
+        /^`xs:assertion` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported element xs:openContent',
+        '<xs:element name="a"><xs:openContent/></xs:element>',
+        XeneverUnsupportedError,
+        /^`xs:openContent` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported element xs:defaultOpenContent',
+        '<xs:element name="a"><xs:defaultOpenContent/></xs:element>',
+        XeneverUnsupportedError,
+        /^`xs:defaultOpenContent` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported element xs:explicitTimezone',
+        '<xs:element name="a"><xs:explicitTimezone/></xs:element>',
+        XeneverUnsupportedError,
+        /^`xs:explicitTimezone` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported attribute targetNamespace',
+        '<xs:element name="a" targetNamespace="x"/>',
+        XeneverUnsupportedError,
+        /^`targetNamespace` on a local declaration \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported attribute defaultAttributes',
+        '<xs:element name="a" defaultAttributes="x"/>',
+        XeneverUnsupportedError,
+        /^`defaultAttributes` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported attribute defaultAttributesApply',
+        '<xs:element name="a" defaultAttributesApply="x"/>',
+        XeneverUnsupportedError,
+        /^`defaultAttributesApply` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported attribute xpathDefaultNamespace',
+        '<xs:element name="a" xpathDefaultNamespace="x"/>',
+        XeneverUnsupportedError,
+        /^`xpathDefaultNamespace` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported attribute notNamespace',
+        '<xs:element name="a" notNamespace="x"/>',
+        XeneverUnsupportedError,
+        /^`notNamespace` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the unsupported attribute notQName',
+        '<xs:element name="a" notQName="x"/>',
+        XeneverUnsupportedError,
+        /^`notQName` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the XSD 1.1 type xs:anyAtomicType',
+        '<xs:element name="a" type="xs:anyAtomicType"/>',
+        XeneverUnsupportedError,
+        /^`xs:anyAtomicType` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the XSD 1.1 type xs:dayTimeDuration',
+        '<xs:element name="a" type="xs:dayTimeDuration"/>',
+        XeneverUnsupportedError,
+        /^`xs:dayTimeDuration` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the XSD 1.1 type xs:error',
+        '<xs:element name="a" type="xs:error"/>',
+        XeneverUnsupportedError,
+        /^`xs:error` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'the XSD 1.1 type xs:yearMonthDuration',
+        '<xs:element name="a" type="xs:yearMonthDuration"/>',
+        XeneverUnsupportedError,
+        /^`xs:yearMonthDuration` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'two annotations of one element',
+        '<xs:element name="a"><xs:annotation/><xs:annotation/></xs:element>',
+        XeneverInvalidSchemaError,
+        /^`xs:annotation` is not allowed here in `xs:element`/v,
+    ],
+    [
+        'a count with more than digits',
+        withParticles('<xs:element name="a" maxOccurs="1x"/>'),
+        XeneverInvalidSchemaError,
+        /^`maxOccurs` must be a non-negative integer/v,
+    ],
+    [
+        'maxOccurs below minOccurs on a group or a wildcard',
+        '<xs:element name="e"><xs:complexType><xs:sequence minOccurs="2" maxOccurs="1"><xs:any minOccurs="2" maxOccurs="1"/></xs:sequence></xs:complexType></xs:element>',
+        XeneverInvalidSchemaError,
+        /^`maxOccurs` is less than `minOccurs`/v,
+    ],
+    [
+        'fractionDigits on xs:integer',
+        simpleType(
+            '<xs:restriction base="xs:integer"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:int',
+        simpleType('<xs:restriction base="xs:int"><xs:fractionDigits value="1"/></xs:restriction>'),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:short',
+        simpleType(
+            '<xs:restriction base="xs:short"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:byte',
+        simpleType(
+            '<xs:restriction base="xs:byte"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:nonNegativeInteger',
+        simpleType(
+            '<xs:restriction base="xs:nonNegativeInteger"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:positiveInteger',
+        simpleType(
+            '<xs:restriction base="xs:positiveInteger"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:nonPositiveInteger',
+        simpleType(
+            '<xs:restriction base="xs:nonPositiveInteger"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:negativeInteger',
+        simpleType(
+            '<xs:restriction base="xs:negativeInteger"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:unsignedLong',
+        simpleType(
+            '<xs:restriction base="xs:unsignedLong"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:unsignedInt',
+        simpleType(
+            '<xs:restriction base="xs:unsignedInt"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:unsignedShort',
+        simpleType(
+            '<xs:restriction base="xs:unsignedShort"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'fractionDigits on xs:unsignedByte',
+        simpleType(
+            '<xs:restriction base="xs:unsignedByte"><xs:fractionDigits value="1"/></xs:restriction>'
+        ),
+        XeneverInvalidSchemaError,
+        /^`fractionDigits` is fixed by the base type/v,
+    ],
+    [
+        'both default and fixed on an element',
+        '<xs:element name="a" type="xs:int" default="1" fixed="1"/>',
+        XeneverInvalidSchemaError,
+        /^A declaration has either `default` or `fixed`, not both/v,
+    ],
+    [
+        'a default on a required attribute',
+        withAttributes('<xs:attribute name="b" type="xs:int" use="required" default="1"/>'),
+        XeneverInvalidSchemaError,
+        /^An attribute with a `default` must be optional/v,
+    ],
+    [
+        'an element reference with type',
+        `<xs:element name="a" type="xs:int"/>${withParticles('<xs:element ref="t:a" type="xs:int"/>')}`,
+        XeneverInvalidSchemaError,
+        /^An element reference can not have `type`/v,
+    ],
+    [
+        'an element reference with nillable',
+        `<xs:element name="a" type="xs:int"/>${withParticles('<xs:element ref="t:a" nillable="true"/>')}`,
+        XeneverInvalidSchemaError,
+        /^An element reference can not have `nillable`/v,
+    ],
+    [
+        'an element reference with default',
+        `<xs:element name="a" type="xs:int"/>${withParticles('<xs:element ref="t:a" default="1"/>')}`,
+        XeneverInvalidSchemaError,
+        /^An element reference can not have `default`/v,
+    ],
+    [
+        'an element reference with fixed',
+        `<xs:element name="a" type="xs:int"/>${withParticles('<xs:element ref="t:a" fixed="1"/>')}`,
+        XeneverInvalidSchemaError,
+        /^An element reference can not have `fixed`/v,
+    ],
+    [
+        'an element reference with form',
+        `<xs:element name="a" type="xs:int"/>${withParticles('<xs:element ref="t:a" form="qualified"/>')}`,
+        XeneverInvalidSchemaError,
+        /^An element reference can not have `form`/v,
+    ],
+    [
+        'an element reference with block',
+        `<xs:element name="a" type="xs:int"/>${withParticles('<xs:element ref="t:a" block="#all"/>')}`,
+        XeneverInvalidSchemaError,
+        /^An element reference can not have `block`/v,
+    ],
+    [
+        'an attribute reference with type',
+        `<xs:attribute name="a" type="xs:int"/>${withAttributes('<xs:attribute ref="t:a" type="xs:int"/>')}`,
+        XeneverInvalidSchemaError,
+        /^An attribute reference can not have `type`/v,
+    ],
+    [
+        'an attribute reference with form',
+        `<xs:attribute name="a" type="xs:int"/>${withAttributes('<xs:attribute ref="t:a" form="qualified"/>')}`,
+        XeneverInvalidSchemaError,
+        /^An attribute reference can not have `form`/v,
+    ],
+    [
+        'an unknown block keyword',
+        '<xs:element name="a" block="bogus"/>',
+        XeneverInvalidSchemaError,
+        /^`block` must be `#all` or a list of `extension`, `restriction` and `substitution`/v,
+    ],
+    [
+        'an unknown final keyword on an element',
+        '<xs:element name="a" final="bogus"/>',
+        XeneverInvalidSchemaError,
+        /^`final` must be `#all` or a list of `extension` and `restriction`/v,
+    ],
 ];
 
 suite('loadXsd errors', () => {
@@ -1214,6 +1500,38 @@ suite('loadXsd errors', () => {
                 path: '/xs:schema/xs:complexType/xs:sequence/xs:element',
             }
         );
+    });
+
+    test('Accepts ids, the largest count, a looser whiteSpace on normalizedString and optional defaults', async () => {
+        await loadFiles({
+            [mainPath]: `<xs:schema xmlns:xs="${xs}" ${tns} id="s">
+  <xs:annotation id="a"><xs:documentation/></xs:annotation>
+  <xs:include schemaLocation="common.xsd" id="i"/>
+  <xs:simpleType name="List" id="l"><xs:list itemType="xs:int" id="li"/></xs:simpleType>
+  <xs:simpleType name="Union" id="u"><xs:union memberTypes="xs:int" id="un"/></xs:simpleType>
+  <xs:simpleType name="Text" final="list" id="t">
+    <xs:restriction base="xs:normalizedString" id="r">
+      <xs:whiteSpace value="replace" id="w"/>
+      <xs:maxLength value="5" fixed="true" id="m"/>
+      <xs:pattern value=".*" id="p"/>
+    </xs:restriction>
+  </xs:simpleType>
+  <xs:group name="G" id="g"><xs:all id="al"><xs:element name="x"/></xs:all></xs:group>
+  <xs:element name="g"><xs:complexType><xs:group ref="t:G" id="gr"/></xs:complexType></xs:element>
+  <xs:element name="e">
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="a" maxOccurs="9007199254740991">
+          <xs:simpleType id="local"><xs:restriction base="xs:int"/></xs:simpleType>
+        </xs:element>
+      </xs:sequence>
+      <xs:attribute name="b" type="xs:int" default="1"/>
+      <xs:attribute name="c" type="xs:int" use="optional" default="1"/>
+    </xs:complexType>
+  </xs:element>
+</xs:schema>`,
+            '/schemas/common.xsd': `<xs:schema xmlns:xs="${xs}" ${tns}/>`,
+        });
     });
 
     test('Checks named types no element uses', async () => {
