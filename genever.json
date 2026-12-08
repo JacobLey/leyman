@@ -1,6 +1,6 @@
 {
-  "commit": "be75a54aeb8e751821c5c65bf3f376f78eacc3fc",
-  "generatedAt": "2026-12-06T18:52:44.124Z",
+  "commit": "01b53bafe860d2e8f704ecc6fff81cc5733eac61",
+  "generatedAt": "2026-12-08T00:01:22.927Z",
   "suites": {
     "jsonSchema": [
       {
@@ -147,7 +147,7 @@
     {
       "name": "genever",
       "packageName": "genever",
-      "version": "0.12.0",
+      "version": "0.12.1",
       "results": {
         "jsonSchema": {
           "typeErrors": [],
@@ -176,7 +176,7 @@
             true,
             true
           ],
-          "generateMs": 64.96341899999993
+          "generateMs": 92.94276300000001
         },
         "openApi": {
           "typeErrors": [],
@@ -192,7 +192,7 @@
             true,
             true
           ],
-          "generateMs": 78.43417
+          "generateMs": 116.56767500000001
         }
       }
     },
@@ -228,7 +228,7 @@
             true,
             false
           ],
-          "generateMs": 188.555208
+          "generateMs": 263.94189800000004
         }
       }
     },
@@ -264,7 +264,7 @@
             true,
             false
           ],
-          "generateMs": 370.8996629999997
+          "generateMs": 494.6544619999995
         }
       }
     },
@@ -394,7 +394,7 @@
             true,
             true
           ],
-          "generateMs": 199.33172399999967
+          "generateMs": 242.76004400000056
         }
       }
     }
