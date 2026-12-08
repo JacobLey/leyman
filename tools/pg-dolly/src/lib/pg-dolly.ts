@@ -148,7 +148,6 @@ interface DatabaseRow {
 interface DatabaseState {
     readonly datistemplate: boolean;
     readonly datallowconn: boolean;
-    readonly datconnlimit: number;
     readonly comment: string | null;
 }
 
@@ -179,10 +178,6 @@ const runLength = 12;
  * Changing how templates are built changes every hash, so no template built the old way is reused.
  */
 const hashVersion = 'pg-dolly:1';
-/**
- * `datconnlimit` of a database a `DROP DATABASE` was interrupted in the middle of.
- */
-const invalidConnLimit = -2;
 
 /**
  * Hash of a schema's SQL, its seed and the settings it is built with, which names their template.
@@ -237,16 +232,6 @@ const parseMarker = (comment: string | null, prefix: string): Marker | null => {
         return null;
     }
 };
-
-/**
- * Whether a database must stop being a template before it can be dropped. One left invalid by an interrupted drop
- * can't be altered, only dropped.
- *
- * @param database - Its state
- * @returns Whether it is a template that can still be altered
- */
-const isAlterableTemplate = (database: DatabaseState): boolean =>
-    database.datistemplate && database.datconnlimit !== invalidConnLimit;
 
 /**
  * Whether a database is left over, and the lock that shows nothing uses it.
@@ -454,7 +439,7 @@ export class PgDolly {
             const isReusable = existing?.datistemplate === true && !existing.datallowconn;
             if (!isReusable) {
                 if (existing) {
-                    await this.#drop(name, isAlterableTemplate(existing));
+                    await this.#drop(name, existing.datistemplate);
                 }
                 await this.#build(name, sql, seed);
             }
@@ -583,7 +568,7 @@ export class PgDolly {
                 // Another run may have dropped (or rebuilt) it between the listing and the lock
                 const current = await this.#database(datname);
                 if (current?.comment === comment) {
-                    await this.#drop(datname, isAlterableTemplate(current));
+                    await this.#drop(datname, current.datistemplate);
                 }
             } finally {
                 await this.#unlock(...lock);
@@ -606,7 +591,7 @@ export class PgDolly {
 
     async #database(name: string): Promise<DatabaseState | null> {
         const { rows } = await this.#query<DatabaseState>(
-            `SELECT datistemplate, datallowconn, datconnlimit, shobj_description(oid, 'pg_database') AS comment
+            `SELECT datistemplate, datallowconn, shobj_description(oid, 'pg_database') AS comment
             FROM pg_database WHERE datname = $1`,
             [name]
         );
@@ -617,7 +602,9 @@ export class PgDolly {
      * Drops a database. `FORCE` ends any connections left open, e.g. by a crashed test.
      *
      * @param name - Database name
-     * @param isTemplate - Whether it is a template, which can't be dropped until it stops being one
+     * @param isTemplate - Whether it is a template, which can't be dropped until it stops being one. One left invalid by
+     * an interrupted drop, which Postgres refuses to alter, never is: a template stops being one before it is dropped,
+     * and Postgres refuses to start dropping one that hasn't.
      */
     async #drop(name: string, isTemplate: boolean): Promise<void> {
         if (isTemplate) {
