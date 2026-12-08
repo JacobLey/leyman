@@ -149,6 +149,19 @@ suite('syncTargets', () => {
         }
     );
 
+    withWorkspace.test('Removes a declaration of a target turned off', async ({ root }) => {
+        await syncTargets({
+            root,
+            projects,
+            options: { targets: { biome: false } },
+            optionsSource: 'test',
+            check: false,
+        });
+
+        const { targets } = await readJson(root, 'packages/b/project.json');
+        expect(targets).to.not.have.property('biome');
+    });
+
     withWorkspace.test('Writes nothing once up to date', async ({ root }) => {
         await syncTargets({ root, projects, options: {}, optionsSource: 'test', check: false });
 

@@ -32,6 +32,16 @@ suite('targetConfigurations', () => {
         expect(targets['sync-injected']).to.not.have.property('dependsOn');
     });
 
+    test('Passes both check-package flags', () => {
+        const targets = targetConfigurations(
+            resolveOptions({ checkPackage: { profile: 'esm-only' } })
+        );
+
+        expect(commands(targets['check-package'])).to.deep.equal([
+            'check-package --profile esm-only --floor-tsconfig @leyman/configs/tsconfig.node-{major}.json',
+        ]);
+    });
+
     test('Runs scripts from a directory, with the options given', () => {
         const targets = targetConfigurations(
             resolveOptions({

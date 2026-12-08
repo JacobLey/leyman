@@ -28,7 +28,9 @@ suite('assertOptions', () => {
     test('Lists the top-level options for an unknown one', () => {
         expect(() => {
             assertOptions({ unknown: true }, 'nx.json');
-        }).to.throw(/^- options\/unknown is not an option\. options takes: targets, configs, /mv);
+        }).to.throw(
+            /^- options\/unknown is not an option\. options takes: targets, configs, scripts, coverage, checkPackage, inputs, namedInputs$/mv
+        );
     });
 
     test('Gives other problems as the schema states them', () => {

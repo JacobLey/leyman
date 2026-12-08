@@ -278,6 +278,92 @@ suite('packageGenerator', () => {
         }
     );
 
+    withTree.test("Takes the options of the plugin's entry in nx.json", async ({ tree }) => {
+        updateNxJson(tree, {
+            plugins: [
+                'nx-lifecycle/plugin',
+                { plugin: '@nx/js', options: { targets: { biome: { name: 'other' } } } },
+                {
+                    plugin: '@leyman/nx-plugin',
+                    options: { targets: { biome: { name: 'format' } } },
+                },
+            ],
+        });
+
+        await packageGenerator(tree, {
+            directory: 'packages/a',
+            description: 'A.',
+            test: 'none',
+            skipInstall: true,
+        });
+
+        expect(readWritten(tree, 'packages/a/project.json').targets).to.have.property('format');
+    });
+
+    withTree.test(
+        'Lays out a package in a directory given with a slash, beside other files',
+        async ({ tree }) => {
+            tree.write('packages/my.github.io/notes.md', '');
+            writeJson(tree, 'packages/b/project.json', {
+                $schema: '../../tools/schema.json',
+                name: 'b',
+            });
+            tree.write('node_modules/nx/package.json', '{}');
+
+            await packageGenerator(tree, {
+                directory: 'packages/my.github.io/',
+                description: 'Published.',
+                published: true,
+                test: 'none',
+                repository: 'https://github.com/owner/my.github.io',
+                devDependencies: ['typescript', 'eslint', '@leyman/expect'],
+                skipInstall: true,
+            });
+
+            const packageJson = readWritten(tree, 'packages/my.github.io/package.json');
+            expect(packageJson.repository).to.deep.equal({
+                type: 'git',
+                url: 'git+https://github.com/owner/my.github.io.git',
+                directory: 'packages/my.github.io',
+            });
+            expect(Object.keys(packageJson.devDependencies)).to.deep.equal([
+                '@biomejs/biome',
+                '@leyman/configs',
+                '@leyman/eslint-config',
+                '@leyman/expect',
+                '@swc/cli',
+                '@swc/core',
+                '@types/node',
+                'eslint',
+                'typescript',
+            ]);
+            // No LICENSE in the workspace to copy
+            expect(tree.exists('packages/my.github.io/LICENSE')).to.equal(false);
+            expect(readWritten(tree, 'packages/my.github.io/project.json').$schema).to.equal(
+                '../../tools/schema.json'
+            );
+        }
+    );
+
+    withTree.test(
+        "Copies the workspace's LICENSE only into a published package",
+        async ({ tree }) => {
+            // Without plugins, the options are the defaults
+            updateNxJson(tree, {});
+            tree.write('LICENSE', 'MIT License');
+
+            const install = await packageGenerator(tree, {
+                directory: 'packages/private',
+                description: 'Private.',
+                test: 'none',
+                skipInstall: true,
+            });
+
+            expect(install).to.equal(undefined);
+            expect(tree.exists('packages/private/LICENSE')).to.equal(false);
+        }
+    );
+
     withTree.test('Fails on a dependency without a version', async ({ tree }) => {
         tree.write('pnpm-workspace.yaml', '');
         tree.delete('nx.json');
@@ -312,5 +398,13 @@ suite('packageGenerator', () => {
                 config: 'nx-plugin.json',
             })
         ).to.eventually.be.rejectedWith(/^Invalid @leyman\/nx-plugin options in nx-plugin\.json/v);
+
+        updateNxJson(tree, {
+            plugins: [{ plugin: '@leyman/nx-plugin', options: { unknown: true } }],
+        });
+
+        await expect(
+            packageGenerator(tree, { directory: 'packages/x', description: 'X.' })
+        ).to.eventually.be.rejectedWith(/^Invalid @leyman\/nx-plugin options in nx\.json/v);
     });
 });

@@ -169,12 +169,14 @@ suite('initGenerator', () => {
             expect(tree.exists('pnpm-workspace.yaml')).to.equal(false);
             // Ignores everything already
             expect(read(tree, '.gitignore')).to.equal(ignored);
+            expect(readJson(tree, 'biome.json')).to.deep.equal({});
         }
     );
 
     withTree.test('Binds renamed targets, without those turned off', async ({ tree }) => {
         updateNxJson(tree, {
             plugins: [
+                '@nx/js/typescript',
                 {
                     plugin: '@leyman/nx-plugin',
                     options: { targets: { biome: { name: 'format' }, eslint: false } },
@@ -186,11 +188,11 @@ suite('initGenerator', () => {
 
         await initGenerator(tree, { skill: false, skipInstall: true });
 
-        const lifecycle = readNxJson(tree)!.plugins![1] as {
+        const lifecycle = readNxJson(tree)!.plugins![2] as {
             options: { bindings: Record<string, string> };
         };
         expect(lifecycle.options.bindings).to.include({ format: 'prepare:format' });
-        expect(lifecycle.options.bindings).to.not.have.any.keys('biome', 'eslint');
+        expect(lifecycle.options.bindings).to.not.have.any.keys('biome', 'eslint', 'undefined');
         expect(read(tree, 'pnpm-workspace.yaml')).to.equal(
             `${catalogYaml}dedupeInjectedDeps: true\n# Install workspace dependencies as copies of their published files, like a package from the registry.\n# Builds keep the copies current (\`sync-injected\`).\ninjectWorkspacePackages: true\n# Install scripts of the packages the targets run, which they don't need\nallowBuilds:\n  '@swc/core': false\n  nx: false\n`
         );
@@ -198,13 +200,46 @@ suite('initGenerator', () => {
 
     withTree.test('Keeps a pnpm-workspace.yaml that injects already', async ({ tree }) => {
         updateNxJson(tree, { plugins: [{ plugin: '@leyman/nx-plugin' }] });
-        const yaml = `${catalogYaml}injectWorkspacePackages: true\ndedupeInjectedDeps: false\nallowBuilds:\n  '@swc/core': true\n  nx: false\n`;
+        // Without a final newline
+        const yaml = `${catalogYaml}injectWorkspacePackages: true\ndedupeInjectedDeps: false\nallowBuilds:\n  '@swc/core': true\n  nx: false`;
         tree.write('pnpm-workspace.yaml', yaml);
 
         await initGenerator(tree, { lifecycle: false, skill: false, skipInstall: true });
 
         expect(read(tree, 'pnpm-workspace.yaml')).to.equal(yaml);
         expect(readNxJson(tree)!.plugins).to.deep.equal([{ plugin: '@leyman/nx-plugin' }]);
+    });
+
+    withTree.test('Adds only the entries an allowBuilds lacks', async ({ tree }) => {
+        updateNxJson(tree, { plugins: [{ plugin: '@leyman/nx-plugin' }] });
+        const yaml = `${catalogYaml}injectWorkspacePackages: true\ndedupeInjectedDeps: false\nallowBuilds:\n  nx: true\n`;
+        tree.write('pnpm-workspace.yaml', yaml);
+
+        await initGenerator(tree, { lifecycle: false, skill: false, skipInstall: true });
+
+        expect(read(tree, 'pnpm-workspace.yaml')).to.equal(`${yaml}  '@swc/core': false\n`);
+    });
+
+    withTree.test('Adds to .gitignore only the lines it lacks', async ({ tree }) => {
+        const everything =
+            ' node_modules\r\ndist\r\ndist-test\r\n/.coverage\r\n/.package-surface\r\n/.nx/cache\r\n/.nx/workspace-data';
+        tree.write('.gitignore', everything);
+
+        await initGenerator(tree, { lifecycle: false, skill: false, skipInstall: true });
+
+        expect(read(tree, '.gitignore')).to.equal(everything);
+
+        tree.write('.gitignore', 'node_modules\n');
+
+        await initGenerator(tree, { lifecycle: false, skill: false, skipInstall: true });
+
+        expect(read(tree, '.gitignore')).to.equal(
+            'node_modules\ndist\ndist-test\n/.coverage\n/.package-surface\n/.nx/cache\n/.nx/workspace-data\n'
+        );
+    });
+
+    withTree.test('Installs unless told to skip it', async ({ tree }) => {
+        expect(await initGenerator(tree, { lifecycle: false, skill: false })).to.be.a('function');
     });
 
     withTree.test("Takes Nx's plugins at the catalog's version of nx", async ({ tree }) => {
@@ -365,6 +400,20 @@ suite('initGenerator', () => {
             expect(agentsSkills.isDirectory()).to.equal(true);
             expect(await readlink(Path.join(root, '.claude/skills'))).to.equal('../.agents/skills');
         });
+
+        withRoot.test(
+            'Links .claude/skills into a .claude already there',
+            async ({ tree, root }) => {
+                await mkdir(Path.join(root, '.claude'));
+
+                const task = await initGenerator(tree, { skipInstall: true });
+                await task!();
+
+                expect(await readlink(Path.join(root, '.claude/skills'))).to.equal(
+                    '../.agents/skills'
+                );
+            }
+        );
 
         withRoot.test('Leaves alone what is already there', async ({ tree, root }) => {
             await mkdir(Path.join(root, '.claude/skills/own'), { recursive: true });

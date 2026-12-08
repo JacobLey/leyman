@@ -39,7 +39,8 @@ suite('targets executor', () => {
         expect(projectJson).to.deep.equal({ name: 'a', targets: { format: {} } });
     });
 
-    withWorkspace.test('Checks in CI, unless told otherwise', async ({ context }) => {
+    withWorkspace.test('Checks in CI, unless told otherwise', async ({ root, context }) => {
+        const projectJsonPath = Path.join(root, 'packages/a/project.json');
         // eslint-disable-next-line n/no-process-env -- The default follows CI
         const original = process.env.CI;
         try {
@@ -49,9 +50,12 @@ suite('targets executor', () => {
                 targetsExecutor({ config: 'tools/main/nx-plugin.json' }, context)
             ).to.eventually.be.rejectedWith('Not up to date');
 
-            // eslint-disable-next-line n/no-process-env, require-atomic-updates -- The default follows CI; tests run one at a time
-            process.env.CI = 'false';
-            await targetsExecutor({ config: 'tools/main/nx-plugin.json' }, context);
+            for (const notCi of ['false', '0', '']) {
+                await writeFile(projectJsonPath, JSON.stringify({ name: 'a' }));
+                // eslint-disable-next-line n/no-process-env -- The default follows CI
+                process.env.CI = notCi;
+                await targetsExecutor({ config: 'tools/main/nx-plugin.json' }, context);
+            }
             await targetsExecutor({ config: 'tools/main/nx-plugin.json', check: true }, context);
         } finally {
             // eslint-disable-next-line n/no-process-env, require-atomic-updates -- The default follows CI; tests run one at a time
