@@ -137,7 +137,13 @@ suite('PgDolly', () => {
             });
 
             test('Fails without a server to connect to', async () => {
-                await expect(PgDolly.connect()).to.be.rejectedWith(PgDollyMissingUrlError);
+                await expect(PgDolly.connect())
+                    .to.be.rejectedWith(PgDollyMissingUrlError)
+                    .and.eventually.include({
+                        name: 'PgDollyMissingUrlError',
+                        message:
+                            'No Postgres server to connect to: set DATABASE_URL, or pass the `url` option',
+                    });
             });
         });
 
@@ -158,16 +164,30 @@ suite('PgDolly', () => {
         });
 
         test('Rejects a prefix that cannot start a database name', async () => {
-            await expect(PgDolly.connect({ prefix: 'Not-Valid' })).to.be.rejectedWith(
-                PgDollyPrefixError
-            );
+            await expect(PgDolly.connect({ prefix: 'Not-Valid' }))
+                .to.be.rejectedWith(PgDollyPrefixError)
+                .and.eventually.include({
+                    name: 'PgDollyPrefixError',
+                    prefix: 'Not-Valid',
+                    message:
+                        'Invalid prefix "Not-Valid": use 1-20 lowercase letters, digits and underscores, starting with a letter',
+                });
         });
+
+        for (const prefix of ['valid-not', 'a'.repeat(21)]) {
+            test(`Rejects a prefix that only starts like one: ${prefix}`, async () => {
+                await expect(PgDolly.connect({ prefix })).to.be.rejectedWith(PgDollyPrefixError);
+            });
+        }
 
         for (const retainMs of [Number.NaN, -1, Number.POSITIVE_INFINITY]) {
             test(`Rejects a retainMs of ${retainMs}`, async () => {
-                await expect(
-                    PgDolly.connect({ prefix: uniquePrefix(), retainMs })
-                ).to.be.rejectedWith(PgDollyRetainMsError);
+                await expect(PgDolly.connect({ prefix: uniquePrefix(), retainMs }))
+                    .to.be.rejectedWith(PgDollyRetainMsError)
+                    .and.eventually.include({
+                        name: 'PgDollyRetainMsError',
+                        message: `Invalid retainMs ${retainMs}: use a finite number of milliseconds of at least 0`,
+                    });
             });
         }
 
@@ -399,11 +419,55 @@ suite('PgDolly', () => {
             }
         );
 
-        withPrefix.test('Tries a failed build again', async ({ open }) => {
+        withPrefix.test('Tries a failed build again', async ({ server, prefix, open }) => {
             const dolly = await open();
-            await expect(dolly.template('CREATE TABLE broken (')).to.be.rejectedWith(Error);
+            // Fails until the flag database exists
+            const sql = `DO $$ BEGIN
+                IF NOT EXISTS (SELECT FROM pg_database WHERE datname = '${prefix}_flag') THEN
+                    RAISE EXCEPTION 'not yet';
+                END IF;
+            END $$;`;
+            await expect(dolly.template(sql)).to.be.rejectedWith(Error, 'not yet');
+            await server.query(`CREATE DATABASE ${prefix}_flag`);
 
-            await expect(dolly.template('CREATE TABLE broken (')).to.be.rejectedWith(Error);
+            await dolly.template(sql);
+        });
+
+        withPrefix.test(
+            'Marks the database it builds in, for a later run to sweep',
+            async ({ prefix, open }) => {
+                const dolly = await open();
+
+                await dolly.template(`DO $$ BEGIN
+                IF (
+                    SELECT shobj_description(oid, 'pg_database')::jsonb
+                    FROM pg_database WHERE datname = current_database()
+                ) @> '{"pgDolly": 1, "prefix": "${prefix}", "kind": "build"}' IS NOT TRUE THEN
+                    RAISE EXCEPTION 'not marked';
+                END IF;
+            END $$;`);
+            }
+        );
+
+        withPrefix.test('Hashes a seed apart from the schema', async ({ open }) => {
+            const dolly = await open();
+            const seeded = await dolly.template('CREATE TABLE a ();', {
+                seed: 'CREATE TABLE b ();',
+            });
+            const joined = await dolly.template('CREATE TABLE a ();CREATE TABLE b ();');
+
+            expect(seeded.name).to.not.equal(joined.name);
+        });
+
+        withPrefix.test('Hashes the same settings in any order the same', async ({ open }) => {
+            const [first, second] = await Promise.all([
+                open({ settings: { statement_timeout: '0', search_path: 'public' } }),
+                open({ settings: { search_path: 'public', statement_timeout: '0' } }),
+            ]);
+
+            const [a, b] = await Promise.all([first.template(schema), second.template(schema)]);
+
+            expect(a.name).to.equal(b.name);
         });
 
         withPrefix.test('Builds other templates after a failed one', async ({ open }) => {
@@ -443,11 +507,17 @@ suite('PgDolly', () => {
             expect(await query(b.url, 'SELECT * FROM item')).to.deep.equal([]);
         });
 
-        withTemplate.test('Names clones with the prefix', async ({ prefix, template }) => {
-            const database = await template.clone();
+        withTemplate.test(
+            'Names clones with the prefix and the run',
+            async ({ prefix, template }) => {
+                const database = await template.clone();
 
-            expect(database.name.startsWith(`${prefix}_`)).to.equal(true);
-        });
+                // The form a later run sweeps by name when a crash left the clone unmarked
+                expect(database.name).to.match(
+                    new RegExp(String.raw`^${prefix}_[\da-f]{12}_\d+$`, 'v')
+                );
+            }
+        );
 
         withTemplate.test(
             'Gives the URL of the server, with the clone as database',
@@ -550,8 +620,24 @@ suite('PgDolly', () => {
 
         withTemplate.test('Keeps the clones kept', async ({ server, dolly, template }) => {
             const [kept, dropped] = await Promise.all([template.clone(), template.clone()]);
-            kept.keep();
-            kept.keep();
+            const writes: unknown[] = [];
+            const writeToStderr: typeof process.stderr.write = process.stderr.write.bind(
+                process.stderr
+            );
+            process.stderr.write = (chunk: unknown): boolean => {
+                writes.push(chunk);
+                return true;
+            };
+            try {
+                kept.keep();
+                kept.keep();
+            } finally {
+                process.stderr.write = writeToStderr;
+            }
+
+            expect(writes).to.deep.equal([
+                `pg-dolly: kept database "${kept.name}" for inspection\n`,
+            ]);
 
             await dolly.close();
 
@@ -567,7 +653,12 @@ suite('PgDolly', () => {
         withTemplate.test('Refuses templates once closed', async ({ dolly }) => {
             await dolly.close();
 
-            await expect(dolly.template(schema)).to.be.rejectedWith(PgDollyClosedError);
+            await expect(dolly.template(schema))
+                .to.be.rejectedWith(PgDollyClosedError)
+                .and.eventually.include({
+                    name: 'PgDollyClosedError',
+                    message: 'PgDolly is closed',
+                });
         });
 
         withTemplate.test('Refuses clones once closed', async ({ dolly, template }) => {
@@ -705,6 +796,17 @@ suite('PgDolly', () => {
             expect(await server.database(name)).to.equal(undefined);
         });
 
+        withPrefix.test('Lets a later run use a template name it dropped', async ({ open }) => {
+            const run = await open();
+            const { name } = await run.template(schema);
+            await run.close();
+            await open({ retainMs: 0 });
+
+            const later = await open();
+
+            expect(await later.template(schema)).to.have.property('name', name);
+        });
+
         withPrefix.test('Leaves a template a run is using', async ({ server, open }) => {
             const run = await open();
             const { name } = await run.template(schema);
@@ -740,13 +842,25 @@ suite('PgDolly', () => {
                 await server.query(
                     `COMMENT ON DATABASE ${prefix}_other_prefix IS '${otherPrefix}'`
                 );
+                // A marker's fields without its version
+                await server.query(`CREATE DATABASE ${prefix}_unversioned`);
+                await server.query(
+                    `COMMENT ON DATABASE ${prefix}_unversioned IS '${JSON.stringify({ prefix, kind: 'clone', run: '0'.repeat(12) })}'`
+                );
+                // Named as pg-dolly names a database, but commented by someone else
+                await server.query(`CREATE DATABASE ${prefix}_${'0'.repeat(12)}_1`);
+                await server.query(
+                    `COMMENT ON DATABASE ${prefix}_${'0'.repeat(12)}_1 IS 'not json'`
+                );
 
                 await open({ retainMs: 0 });
 
                 expect(await server.names(prefix)).to.deep.equal([
+                    `${prefix}_${'0'.repeat(12)}_1`,
                     `${prefix}_not_json`,
                     `${prefix}_other_prefix`,
                     `${prefix}_unmarked`,
+                    `${prefix}_unversioned`,
                 ]);
             }
         );

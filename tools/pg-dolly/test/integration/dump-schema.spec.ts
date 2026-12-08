@@ -1,6 +1,9 @@
+import { chmod, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import Path from 'node:path';
 import { inspect } from 'node:util';
 import { expect } from '@leyman/expect';
-import { before, suite, test } from 'mocha-chain';
+import { before, beforeEach, suite, test } from 'mocha-chain';
 import { dumpSchema, PgDolly, PgDollyDumpError } from 'pg-dolly';
 import { connect, Server, uniquePrefix } from '#test/helpers/server.js';
 
@@ -205,20 +208,24 @@ suite('dumpSchema', () => {
                     dumpSchema(database.url, { data: ['public.missing'] })
                 ).to.be.rejectedWith(PgDollyDumpError);
 
-                expect(error).to.include({ exitCode: 1 });
+                expect(error).to.include({ name: 'PgDollyDumpError', exitCode: 1 });
                 expect(error)
                     .to.have.property('message')
-                    .that.includes('pg_dump failed (exit code 1)')
-                    .and.includes('no matching tables were found');
+                    .that.matches(/^pg_dump failed \(exit code 1\): /v)
+                    .and.includes('no matching tables were found')
+                    .and.does.not.match(/\s$/v);
             }
         );
 
         test('Rejects what is not a URL, without repeating it', async () => {
             const error: unknown = await expect(
                 dumpSchema('host=postgres password=secret_word')
-            ).to.be.rejectedWith(PgDollyDumpError, 'must be a postgres:// URL');
+            ).to.be.rejectedWith(PgDollyDumpError);
 
-            expect(error).to.include({ exitCode: null });
+            expect(error).to.include({
+                exitCode: null,
+                message: 'pg_dump failed: the database must be a postgres:// URL',
+            });
             expect(inspect(error)).to.not.include('secret_word');
         });
 
@@ -320,6 +327,124 @@ suite('dumpSchema', () => {
                 );
 
                 expect(dump).to.equal(await dumpSchema(roleDatabase.url));
+            }
+        );
+    });
+
+    suite('With a stand-in pg_dump', () => {
+        /**
+         * A `pg_dump` first on the PATH that records how it was run, and prints what it is given.
+         */
+        const withStandIn = beforeEach(async () => {
+            const directory = await mkdtemp(Path.join(tmpdir(), 'pg-dolly-pg-dump-'));
+            const pgDump = Path.join(directory, 'pg_dump');
+            await writeFile(
+                pgDump,
+                [
+                    '#!/usr/bin/env node',
+                    "const { appendFileSync } = require('node:fs');",
+                    'const { env } = process;',
+                    'const run = { args: process.argv.slice(2), password: env.PGPASSWORD };',
+                    "appendFileSync(env.STAND_IN_RUNS, JSON.stringify(run) + '\\n');",
+                    "process.stdout.write(env.STAND_IN_STDOUT ?? '');",
+                    "process.stderr.write(env.STAND_IN_STDERR ?? '');",
+                    "process.exitCode = Number(env.STAND_IN_EXIT ?? '0');",
+                    '',
+                ].join('\n')
+            );
+            await chmod(pgDump, 0o755);
+            const runs = Path.join(directory, 'runs.jsonl');
+            const withStandInEnvironment = async <T>(
+                variables: Readonly<Record<string, string>>,
+                fn: () => Promise<T>
+            ): Promise<T> =>
+                withEnvironment(
+                    {
+                        // eslint-disable-next-line n/no-process-env -- Keeps node on the PATH
+                        PATH: `${directory}${Path.delimiter}${process.env.PATH ?? ''}`,
+                        STAND_IN_RUNS: runs,
+                        ...variables,
+                    },
+                    fn
+                );
+            const readRuns = async (): Promise<{ args: string[]; password?: string }[]> => {
+                const text = await readFile(runs, 'utf8');
+                return text
+                    .trim()
+                    .split('\n')
+                    .map(line => JSON.parse(line) as { args: string[]; password?: string });
+            };
+            return { directory, withStandInEnvironment, readRuns };
+        });
+        withStandIn.afterEach(async ({ directory }) => {
+            await rm(directory, { recursive: true, force: true });
+        });
+
+        withStandIn.test(
+            'Passes the password in PGPASSWORD, and the other parameters in the URL',
+            async ({ withStandInEnvironment, readRuns }) => {
+                await withStandInEnvironment({}, async () =>
+                    dumpSchema(
+                        // eslint-disable-next-line sonarjs/no-hardcoded-passwords -- No server checks them
+                        'postgres://user:first_word@host:1/db?password=second_word&&sslmode=disable&application_name=x'
+                    )
+                );
+
+                expect(await readRuns()).to.deep.equal([
+                    {
+                        args: [
+                            '--schema-only',
+                            '--no-owner',
+                            '--no-privileges',
+                            '--no-tablespaces',
+                            '--dbname=postgres://user@host:1/db?sslmode=disable&application_name=x',
+                        ],
+                        // eslint-disable-next-line sonarjs/no-hardcoded-passwords -- No server checks it
+                        password: 'second_word',
+                    },
+                ]);
+            }
+        );
+
+        withStandIn.test(
+            'Drops the lines that vary, and the blank lines around them',
+            async ({ withStandInEnvironment }) => {
+                const dump = await withStandInEnvironment(
+                    {
+                        STAND_IN_STDOUT: [
+                            'SET a = 1;',
+                            '',
+                            '',
+                            '-- Dumped from database version 17.0',
+                            '',
+                            '',
+                            "SELECT '-- Dumped by pg_dump version 17.0';",
+                        ].join('\n'),
+                    },
+                    async () => dumpSchema('postgres://user@host:1/db')
+                );
+
+                expect(dump).to.equal(
+                    "SET a = 1;\n\nSELECT '-- Dumped by pg_dump version 17.0';\n"
+                );
+            }
+        );
+
+        withStandIn.test(
+            'Gives what pg_dump printed when it fails, without the newline',
+            async ({ withStandInEnvironment }) => {
+                const error = await withStandInEnvironment(
+                    { STAND_IN_EXIT: '2', STAND_IN_STDERR: 'pg_dump: error: boom\n' },
+                    async (): Promise<unknown> =>
+                        expect(dumpSchema('postgres://user@host:1/db')).to.be.rejectedWith(
+                            PgDollyDumpError
+                        )
+                );
+
+                expect(error).to.include({
+                    exitCode: 2,
+                    message: 'pg_dump failed (exit code 2): pg_dump: error: boom',
+                });
             }
         );
     });
