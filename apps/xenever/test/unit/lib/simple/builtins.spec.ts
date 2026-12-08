@@ -46,6 +46,38 @@ const expectInvalid = (
 };
 
 suite('Built-in types', () => {
+    test('Names the type a text is not valid for', () => {
+        for (const [type, text] of [
+            [x.language(), 'en_US'],
+            [x.nmtoken(), 'a b'],
+            [x.name(), '1a'],
+            [x.ncName(), 'a:b'],
+            [x.id(), 'a:b'],
+            [x.idref(), 'a:b'],
+            [x.entity(), 'a:b'],
+            [x.float(), 'x'],
+            [x.double(), 'x'],
+            [x.dateTime(), 'x'],
+            [x.date(), 'x'],
+            [x.time(), 'x'],
+            [x.gYearMonth(), 'x'],
+            [x.gYear(), 'x'],
+            [x.gMonthDay(), 'x'],
+            [x.gDay(), 'x'],
+            [x.gMonth(), 'x'],
+            [x.duration(), 'x'],
+            [x.base64Binary(), 'A'],
+            [x.hexBinary(), 'A'],
+            [x.qname(), '1a'],
+        ] as const) {
+            expectInvalid(
+                type,
+                [text],
+                new RegExp(String.raw`^${JSON.stringify(text)} is not a valid ${type.kind} \(`, 'v')
+            );
+        }
+    });
+
     suite('Strings', () => {
         test('string keeps whitespace', () => {
             expectValues(x.string(), [
@@ -63,7 +95,10 @@ suite('Built-in types', () => {
         });
 
         test('language is a language tag', () => {
-            expectValues(x.language(), [[' en-US ', 'en-US']]);
+            expectValues(x.language(), [
+                [' en-US ', 'en-US'],
+                ['es-419', 'es-419'],
+            ]);
             expectInvalid(x.language(), ['en_US', 'toolonglanguage', '']);
         });
 
@@ -123,7 +158,10 @@ suite('Built-in types', () => {
             expectInvalid(x.nonNegativeInteger(), ['-1']);
             expectInvalid(x.negativeInteger(), ['0']);
             expectInvalid(x.nonPositiveInteger(), ['1']);
-            expectValues(x.integer(), [['-9007199254740991', -9_007_199_254_740_991]]);
+            expectValues(x.integer(), [
+                ['-9007199254740991', -9_007_199_254_740_991],
+                ['9007199254740991', 9_007_199_254_740_991],
+            ]);
         });
 
         test('Rejects a value outside the safe range as a number', () => {
@@ -139,6 +177,16 @@ suite('Built-in types', () => {
                 ['9223372036854775807', 9_223_372_036_854_775_807n],
                 ['-00', 0n],
             ]);
+            for (const [type, text, value] of [
+                [x.integer({ bigint: true }), '1', 1n],
+                [x.unsignedLong({ bigint: true }), '1', 1n],
+                [x.nonNegativeInteger({ bigint: true }), '1', 1n],
+                [x.positiveInteger({ bigint: true }), '1', 1n],
+                [x.nonPositiveInteger({ bigint: true }), '-1', -1n],
+                [x.negativeInteger({ bigint: true }), '-1', -1n],
+            ] as const) {
+                expect(read(type, text), type.kind).to.equal(value);
+            }
         });
     });
 
@@ -169,6 +217,9 @@ suite('Built-in types', () => {
                 ['+INF', Number.POSITIVE_INFINITY],
                 ['-INF', Number.NEGATIVE_INFINITY],
                 ['5.', 5],
+                ['12', 12],
+                ['.12', 0.12],
+                ['1e12', 1e12],
             ]);
             expect(Number.isNaN(read(x.double(), 'NaN'))).to.equal(true);
         });
@@ -178,7 +229,7 @@ suite('Built-in types', () => {
         });
 
         test('Rejects what is not a float', () => {
-            expectInvalid(x.double(), ['inf', '-NaN', '1e', '', 'Infinity']);
+            expectInvalid(x.double(), ['inf', '-NaN', '1e', '', 'Infinity', 'x1']);
         });
     });
 
@@ -202,7 +253,10 @@ suite('Built-in types', () => {
                 ['0000-02-29T00:00:00', '0000-02-29T00:00:00'],
                 ['2000-02-29T00:00:00.5-13:59', '2000-02-29T00:00:00.5-13:59'],
             ]);
-            expectValues(x.date(), [['2026-04-30', '2026-04-30']]);
+            expectValues(x.date(), [
+                ['2026-04-30', '2026-04-30'],
+                ['2024-02-29', '2024-02-29'],
+            ]);
             expectValues(x.time(), [['23:59:59.999', '23:59:59.999']]);
             expectValues(x.gYear(), [['12026', '12026']]);
             expectValues(x.gYearMonth(), [['2026-11Z', '2026-11Z']]);

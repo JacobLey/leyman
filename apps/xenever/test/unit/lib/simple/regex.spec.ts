@@ -78,6 +78,52 @@ suite('compilePattern', () => {
         expectMatches(String.raw`\p{Lu}\P{Lu}`, ['Ab'], ['AB', 'ab']);
     });
 
+    test('Knows every category', () => {
+        for (const category of [
+            'C',
+            'Cc',
+            'Cf',
+            'Cn',
+            'Co',
+            'L',
+            'Ll',
+            'Lm',
+            'Lo',
+            'Lt',
+            'Lu',
+            'M',
+            'Mc',
+            'Me',
+            'Mn',
+            'N',
+            'Nd',
+            'Nl',
+            'No',
+            'P',
+            'Pc',
+            'Pd',
+            'Pe',
+            'Pf',
+            'Pi',
+            'Po',
+            'Ps',
+            'S',
+            'Sc',
+            'Sk',
+            'Sm',
+            'So',
+            'Z',
+            'Zl',
+            'Zp',
+            'Zs',
+        ]) {
+            expect(
+                () => compilePattern(String.raw`\p{${category}}`, '/p'),
+                category
+            ).not.to.throw();
+        }
+    });
+
     test('Supports character classes', () => {
         expectMatches('[a-c_]', ['a', 'b', '_'], ['d']);
         expectMatches('[^a-c]', ['d'], ['a']);
@@ -87,6 +133,8 @@ suite('compilePattern', () => {
         expectMatches(String.raw`[\p{Lu}]`, ['A'], ['a']);
         expectMatches('[+--]', ['+', ',', '-'], ['a']);
         expectMatches('[$^]', ['$', '^'], ['a']);
+        expectMatches('[^a]', ['^'], ['a']);
+        expectMatches('[a-a]', ['a'], ['b']);
     });
 
     test('Supports class subtraction', () => {
@@ -103,22 +151,33 @@ suite('compilePattern', () => {
     test('Rejects invalid patterns', () => {
         expectInvalid('(a', /ends early at character 3/v);
         expectInvalid('a)', /has an unmatched `\)`/v);
-        expectInvalid('*', /has an unescaped `\*`/v);
+        expectInvalid('*', /has an unescaped `\*` at character 1/v);
         expectInvalid('a**', /has an unescaped `\*`/v);
         expectInvalid(']', /has an unescaped `\]`/v);
         expectInvalid('a{', /expects a number in a quantifier/v);
         expectInvalid('a{,2}', /expects a number in a quantifier/v);
         expectInvalid('a{2,1}', /maximum is below its minimum/v);
-        expectInvalid('a{1x}', /expects `\}`/v);
-        expectInvalid(String.raw`\b`, /unknown escape `\\b`/v);
-        expectInvalid(String.raw`[\b]`, /unknown escape `\\b` in a character class/v);
+        expectInvalid('a{1x}', /expects `\}` at character 4/v);
+        expectInvalid(String.raw`\b`, /unknown escape `\\b` at character 2/v);
+        expectInvalid(
+            String.raw`[\b]`,
+            /unknown escape `\\b` in a character class at character 3/v
+        );
         expectInvalid(String.raw`\p{Foo}`, /unknown category `Foo`/v);
         expectInvalid(String.raw`\p{L`, /ends early/v);
         expectInvalid(String.raw`\pL`, /expects `\{`/v);
         expectInvalid('[]', /empty character class/v);
         expectInvalid('[a', /ends early/v);
-        expectInvalid('[a[b]', /unescaped `\[` in a character class/v);
-        expectInvalid('[a-c-e]', /`-` that is neither a range nor at either end/v);
+        expectInvalid('[a[b]', /unescaped `\[` in a character class at character 3/v);
+        expectInvalid('[ab[c]]', /unescaped `\[` in a character class/v);
+        expectInvalid('[-[a]]', /unescaped `\[` in a character class/v);
+        expectInvalid('[a-[b]c]', /expects `\]`/v);
+        expectInvalid(
+            '[a-c-e]',
+            /`-` that is neither a range nor at either end of a character class at character 5/v
+        );
+        expectInvalid('[a-b--c]', /`-` that is neither a range nor at either end/v);
+        expectInvalid(String.raw`[\d-z]`, /`-` that is neither a range nor at either end/v);
         expectInvalid('[a--b]', /`-` that is neither a range nor at either end/v);
         expectInvalid(String.raw`[a-\d]`, /range ending in a multi-character escape/v);
         expectInvalid('[z-a]', /range whose end is before its start/v);

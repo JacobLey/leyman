@@ -146,6 +146,11 @@ suite('Schema checks', () => {
                 /must not be or contain a list/v,
                 '/type/item'
             );
+            expectInvalidSchema(
+                x.element('a', x.list(x.union([x.int(), x.list(x.int())]))),
+                /must not be or contain a list/v,
+                '/type/item'
+            );
         });
 
         test('Rejects a union without members', () => {
@@ -315,6 +320,11 @@ suite('Schema checks', () => {
                     { kind: 'element', name: 'a', type: { kind: 'int', name: 'a:b' } },
                     /is not an NCName/v,
                     '/type/name'
+                );
+                expectInvalidSchema(
+                    { kind: 'element', name: 'a', type: { kind: 'int', name: 'b', namespace: '' } },
+                    /A namespace name must not be empty/v,
+                    '/type/namespace'
                 );
             });
 

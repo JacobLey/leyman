@@ -786,6 +786,16 @@ suite('Content', () => {
                 path: '/r/@v',
             });
             expectInvalid(() => parse('<r v="1"/>', listed), /must be "1 2"/v, { path: '/r/@v' });
+            const unionOfList = x.element(
+                'r',
+                x.complex({
+                    attributes: [x.attribute('v', x.union([x.list(x.int())]), { fixed: '1 2' })],
+                })
+            );
+            expect(parse('<r v="01 2"/>', unionOfList).attributes.v).to.deep.equal([1, 2]);
+            expectInvalid(() => parse('<r v="1 3"/>', unionOfList), /must be "1 2"/v, {
+                path: '/r/@v',
+            });
         });
 
         test('Compares a fixed date as a value, and keeps it as written', () => {

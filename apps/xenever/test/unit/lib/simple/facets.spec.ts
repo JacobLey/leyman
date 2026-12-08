@@ -99,6 +99,20 @@ suite('Facets', () => {
             expectInvalid(x.int({ pattern: '0\\d' }), '7', /does not match/v);
         });
 
+        test('Applies to every family of types', () => {
+            for (const [type, match, miss] of [
+                [x.float({ pattern: '1\\.0' }), '1.0', '1'],
+                [x.boolean({ pattern: 'true' }), 'true', '1'],
+                [x.date({ pattern: '.*Z' }), '2026-01-01Z', '2026-01-01'],
+                [x.hexBinary({ pattern: '[a-f]*' }), 'ab', 'AB'],
+                [x.base64Binary({ pattern: '[A-Z]*' }), 'AAAA', 'aaaa'],
+                [x.qname({ pattern: 'a' }), 'a', 'b'],
+            ] as const) {
+                expect(() => read(type, match), type.kind).not.to.throw();
+                expectInvalid(type, miss, /does not match the pattern/v);
+            }
+        });
+
         test('Checks lists and unions as written', () => {
             expectInvalid(x.list(x.int(), { pattern: '\\d' }), '1 2', /"1 2" does not match/v);
             expect(read(x.union([x.int()], { pattern: '\\d' }), ' 1 ')).to.equal(1);
@@ -185,6 +199,47 @@ suite('Facets', () => {
             expect(read(local, '2026-01-01T09:59:59Z')).to.equal('2026-01-01T09:59:59Z');
             expectInvalid(local, '2026-01-01T10:00:00Z', /outside `maxInclusive`/v);
             expectInvalid(local, '2026-01-02T14:00:01Z', /outside `maxInclusive`/v);
+            const localMin = x.dateTime({ minInclusive: '2026-01-02T00:00:00' });
+            expect(read(localMin, '2026-01-02T14:00:01Z')).to.equal('2026-01-02T14:00:01Z');
+            expectInvalid(localMin, '2026-01-02T14:00:00Z', /outside `minInclusive`/v);
+            expectInvalid(localMin, '2026-01-01T10:00:00Z', /outside `minInclusive`/v);
+        });
+
+        test('Counts the days of each month and year, BCE included', () => {
+            // The same instant either side of a day boundary, so every day between is counted.
+            for (const [before, after] of [
+                ['2023-02-28T23:00:00-02:00', '2023-03-01T01:00:00Z'],
+                ['2024-02-29T23:00:00-02:00', '2024-03-01T01:00:00Z'],
+                ['2100-02-28T23:00:00-02:00', '2100-03-01T01:00:00Z'],
+                ['2000-02-29T23:00:00-02:00', '2000-03-01T01:00:00Z'],
+                ['2023-03-31T23:00:00-02:00', '2023-04-01T01:00:00Z'],
+                ['2023-04-30T23:00:00-02:00', '2023-05-01T01:00:00Z'],
+                ['1999-12-31T23:00:00-02:00', '2000-01-01T01:00:00Z'],
+                ['-0001-12-31T23:00:00-02:00', '0000-01-01T01:00:00Z'],
+                ['-0400-02-29T23:00:00-02:00', '-0400-03-01T01:00:00Z'],
+                ['-0401-02-28T23:00:00-02:00', '-0401-03-01T01:00:00Z'],
+                ['2023-01-01T24:00:00Z', '2023-01-02T00:00:00Z'],
+            ] as const) {
+                expect(read(x.dateTime({ enumeration: [after] }), before)).to.equal(before);
+            }
+        });
+
+        test('Orders the values of each type by every field', () => {
+            for (const [type, lower, higher] of [
+                [x.date({ minExclusive: '2026-01-05' }), '2026-01-05', '2026-02-05'],
+                [x.time({ minExclusive: '22:00:00' }), '22:00:00', '23:00:00'],
+                [x.gYear({ minExclusive: '2025' }), '2025', '2026'],
+                [x.gYearMonth({ minExclusive: '2023-11' }), '2023-11', '2023-12'],
+                [x.gMonth({ minExclusive: '--11' }), '--11', '--12'],
+            ] as const) {
+                expect(read(type, higher), higher).to.equal(higher);
+                expectInvalid(type, lower, /outside `minExclusive`/v);
+            }
+        });
+
+        test('Accepts equal inclusive bounds', () => {
+            const type = x.date({ minInclusive: '2026-01-01', maxInclusive: '2026-01-01' });
+            expect(read(type, '2026-01-01')).to.equal('2026-01-01');
         });
 
         test('Fills the fields a type lacks', () => {
@@ -220,6 +275,10 @@ suite('Facets', () => {
             expectInvalid(type, 'P30D', /"P30D" is outside `minInclusive` "P1M"/v);
             expectInvalid(type, 'P365DT0.000001S', /outside `maxInclusive`/v);
             expectInvalid(type, '-P1M', /outside `minInclusive`/v);
+            // Longer than February, and shorter than the other months.
+            expectInvalid(x.duration({ minExclusive: 'P29D' }), 'P1M', /outside `minExclusive`/v);
+            // Months that end in January or February count from the year before.
+            expect(read(x.duration({ maxExclusive: 'P1Y' }), 'P4M')).to.equal('P4M');
             expect(read(x.duration({ enumeration: ['P1Y', '-PT1M'] }), '-PT60S')).to.equal(
                 '-PT60S'
             );
@@ -420,11 +479,21 @@ suite('Facets', () => {
                 /Expected an integer/v,
                 '/type/facets/minLength'
             );
+            expectInvalidSchema(
+                x.string({ maxLength: -1 }),
+                /Expected an integer of at least 0/v,
+                '/type/facets/maxLength'
+            );
         });
 
         test('Rejects length with minLength or maxLength', () => {
             expectInvalidSchema(
                 x.string({ length: 1, maxLength: 2 }),
+                /`length` can't be combined/v,
+                '/type/facets'
+            );
+            expectInvalidSchema(
+                x.string({ length: 1, minLength: 0 }),
                 /`length` can't be combined/v,
                 '/type/facets'
             );
@@ -436,6 +505,7 @@ suite('Facets', () => {
                 /`minLength` is greater than `maxLength`/v,
                 '/type/facets'
             );
+            expect(read(x.string({ minLength: 2, maxLength: 2 }), 'ab')).to.equal('ab');
         });
 
         test('Rejects both inclusive and exclusive bounds', () => {
@@ -541,7 +611,7 @@ suite('Facets', () => {
             );
             expectInvalidSchema(
                 x.double({ minInclusive: '1' } as never),
-                /Expected a number/v,
+                /Expected a number \(at/v,
                 '/type/facets/minInclusive'
             );
         });
@@ -557,6 +627,31 @@ suite('Facets', () => {
                 /`fractionDigits` is greater/v,
                 '/type/facets'
             );
+            expectInvalidSchema(
+                x.decimal({ fractionDigits: -1 }),
+                /Expected an integer of at least 0/v,
+                '/type/facets/fractionDigits'
+            );
+            expect(read(x.decimal({ totalDigits: 2, fractionDigits: 2 }), '0.12')).to.equal('0.12');
+        });
+
+        test('Rejects a whiteSpace weaker than collapse on each string type that collapses', () => {
+            for (const type of [
+                x.language({ whiteSpace: 'replace' }),
+                x.nmtoken({ whiteSpace: 'replace' }),
+                x.name({ whiteSpace: 'replace' }),
+                x.ncName({ whiteSpace: 'replace' }),
+                x.id({ whiteSpace: 'replace' }),
+                x.idref({ whiteSpace: 'replace' }),
+                x.entity({ whiteSpace: 'replace' }),
+                x.anyUri({ whiteSpace: 'replace' }),
+            ]) {
+                expectInvalidSchema(
+                    type,
+                    /`whiteSpace` must be one of `collapse` \(at/v,
+                    '/type/facets/whiteSpace'
+                );
+            }
         });
 
         test('Rejects a whiteSpace weaker than the type', () => {
@@ -595,7 +690,7 @@ suite('Facets', () => {
             );
             expectInvalidSchema(
                 x.float({ enumeration: [0.1] }),
-                /0\.1 is not in the form/v,
+                /0\.1 is not in the form parsing returns \(0\.10000000149011612\)/v,
                 '/type/facets/enumeration/0'
             );
         });
@@ -624,6 +719,11 @@ suite('Facets', () => {
                 /Expected an array/v,
                 '/type/facets/pattern'
             );
+        });
+
+        test('Locates an invalid pattern', () => {
+            expectInvalidSchema(x.string({ pattern: '[' }), /./v, '/type/facets/pattern');
+            expectInvalidSchema(x.union([x.int()], { pattern: '[' }), /./v, '/type/facets/pattern');
         });
 
         test('Rejects bigint on a type that is always a number', () => {

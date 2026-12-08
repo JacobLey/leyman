@@ -220,6 +220,22 @@ suite('Identity constraints', () => {
             ['QNames of different namespaces', x.qname(), 'p:a', 'a'],
             ['lists of different lengths', x.list(x.int()), '1', '1 1'],
             ['union values of different members', x.union([x.int(), x.string()]), '1', 'a'],
+            ['dates a second apart', x.dateTime(), '2026-01-01T00:00:00Z', '2026-01-01T00:00:01Z'],
+            [
+                'dates without timezones a second apart',
+                x.dateTime(),
+                '2026-01-01T00:00:00',
+                '2026-01-01T00:00:01',
+            ],
+            ['dates of different months', x.date(), '2026-01-05', '2026-02-05'],
+            ['times a fraction of a second apart', x.time(), '00:00:01.5', '00:00:01'],
+            ['times of different hours', x.time(), '01:00:00', '02:00:00'],
+            ['different years', x.gYear(), '2025', '2026'],
+            ['different months', x.gMonth(), '--01', '--02'],
+            ['durations of different days', x.duration(), 'P1D', 'P2D'],
+            ['hex binary of different octets', x.hexBinary(), 'ab', 'ac'],
+            ['base64 binary of different octets', x.base64Binary(), 'AQID', 'AQIE'],
+            ['lists of one length with different items', x.list(x.int()), '1 2', '1 3'],
         ] as const) {
             test(`Tells apart ${description}`, () => {
                 expect(isDuplicate(type, a, b)).to.equal(false);
@@ -242,6 +258,53 @@ suite('Identity constraints', () => {
                 /has the values \("1"\) of `\/r\/a` too/v,
                 { path: '/r/b' }
             );
+        });
+
+        test('Equates values of every type derived from string or decimal', () => {
+            for (const [base, derived, text] of [
+                [x.string(), x.language(), 'en'],
+                [x.string(), x.nmtoken(), 'en'],
+                [x.string(), x.name(), 'en'],
+                [x.string(), x.idref(), 'en'],
+                [x.string(), x.entity(), 'en'],
+                [x.decimal(), x.short(), '1'],
+                [x.decimal(), x.unsignedLong(), '1'],
+                [x.decimal(), x.unsignedInt(), '1'],
+                [x.decimal(), x.unsignedShort(), '1'],
+                [x.decimal(), x.nonNegativeInteger(), '1'],
+                [x.decimal(), x.nonPositiveInteger(), '-1'],
+                [x.decimal(), x.negativeInteger(), '-1'],
+            ] as const) {
+                const root = x.element(
+                    'r',
+                    x.complex({
+                        content: x.sequence([
+                            x.element('a', x.complex({ attributes: [x.attribute('v', base)] })),
+                            x.element('b', x.complex({ attributes: [x.attribute('v', derived)] })),
+                        ]),
+                    }),
+                    { identity: [x.unique('u', 'a | b', ['@v'])] }
+                );
+                expectInvalid(
+                    () => parse(`<r><a v="${text}"/><b v="${text}"/></r>`, root),
+                    /has the values/v,
+                    { path: '/r/b' }
+                );
+            }
+        });
+
+        test('Tells apart a string and a boolean of one text', () => {
+            const root = x.element(
+                'r',
+                x.complex({
+                    content: x.sequence([
+                        x.element('a', x.complex({ attributes: [x.attribute('v', x.string())] })),
+                        x.element('b', x.complex({ attributes: [x.attribute('v', x.boolean())] })),
+                    ]),
+                }),
+                { identity: [x.unique('u', 'a | b', ['@v'])] }
+            );
+            expect(() => parse('<r><a v="true"/><b v="true"/></r>', root)).not.to.throw();
         });
 
         for (const [description, first, second] of [
