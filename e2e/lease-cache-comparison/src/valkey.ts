@@ -7,6 +7,32 @@ import { Redis } from 'ioredis';
  */
 export const valkeyUrl = 'redis://valkey:6379/7';
 
+const ignore = (): void => {};
+
+/**
+ * Check Valkey answers, before a report runs.
+ *
+ * @param url - Valkey to check
+ * @rejects {Error} When it doesn't, with its error as the cause
+ */
+export const assertReachable = async (url: string): Promise<void> => {
+    const connection = new Redis(url, {
+        lazyConnect: true,
+        enableOfflineQueue: false,
+        maxRetriesPerRequest: 0,
+        retryStrategy: () => null,
+    });
+    connection.on('error', ignore);
+    try {
+        await connection.connect();
+        await connection.ping();
+    } catch (error) {
+        throw new Error(`Valkey isn't reachable at ${url}`, { cause: error });
+    } finally {
+        connection.disconnect();
+    }
+};
+
 /**
  * A port nothing listens on, standing in for Valkey being down: connecting is refused at once, every time.
  *

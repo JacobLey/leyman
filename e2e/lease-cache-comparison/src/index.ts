@@ -18,5 +18,5 @@ export type {
     StampedeResult,
     UnavailableResult,
 } from './scenarios.js';
-export { stampedeSize } from './scenarios.js';
-export { valkeyUrl } from './valkey.js';
+export { stampedeLeaseMs, stampedeSize } from './scenarios.js';
+export { assertReachable, unreachableUrl, valkeyUrl } from './valkey.js';

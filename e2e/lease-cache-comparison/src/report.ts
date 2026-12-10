@@ -19,10 +19,11 @@ import {
     invalidation,
     messageOf,
     stampede,
+    stampedeLeaseMs,
     stampedeSize,
     unavailable,
 } from './scenarios.js';
-import { valkeyUrl } from './valkey.js';
+import { assertReachable, valkeyUrl } from './valkey.js';
 
 /**
  * A scenario that threw, such as a library rejecting or stalling where the scenario needs a value. A result like any
@@ -70,6 +71,10 @@ export interface LibraryReport {
      * The other packages its setup needs, and their versions.
      */
     readonly with: readonly { readonly packageName: string; readonly version: string }[];
+    /**
+     * The option it is set up with for Valkey being down, or `null` where it has none.
+     */
+    readonly unavailableOption: string | null;
     readonly results: Results;
     /**
      * Its results in the order of the report's `rows`.
@@ -88,6 +93,10 @@ export interface Report {
         readonly readsPerInstance: number;
         readonly ttlMs: number;
         readonly leaseMs: number;
+        /**
+         * The `leaseMs` of lease-cache in the stampede, longer than its load is held back.
+         */
+        readonly stampedeLeaseMs: number;
         readonly pollMs: number;
         readonly waitMs: number;
         readonly stallMs: number;
@@ -118,7 +127,13 @@ export interface ReportOptions {
     readonly stallMs?: number;
 }
 
-const defaultStallMs = 2000;
+/**
+ * Long enough that lease-cache's slowest scenario, the crash (`leaseMs`, then a load), fits many times over on a slow
+ * runner.
+ */
+const defaultStallMs = 5000;
+
+const millisecondsPerSecond = 1000;
 
 /**
  * How a promise that didn't resolve reads in a cell.
@@ -127,7 +142,9 @@ const defaultStallMs = 2000;
  * @returns how it reads in a cell
  */
 const outcomeCell = (outcome: Exclude<Outcome<unknown>, { outcome: 'resolved' }>): string =>
-    outcome.outcome === 'rejected' ? `Rejects (${outcome.error})` : 'Stalls, until Valkey is back';
+    outcome.outcome === 'rejected'
+        ? `Rejects (${outcome.error})`
+        : `Still pending after ${outcome.afterMs / millisecondsPerSecond} s`;
 
 /**
  * The table's rows, each with how a library's results read in it.
@@ -144,7 +161,9 @@ const rows: readonly (Row & {
         cell: ({ loads, reads, returned }: StampedeResult) => {
             const text = `${loads} ${loads === 1 ? 'load' : 'loads'}`;
             const failed = reads - returned;
-            return failed === 0 ? text : `${text} (${failed} of ${reads} reads failed)`;
+            return failed === 0
+                ? text
+                : `${text} (${failed} of ${reads} reads didn't return the value)`;
         },
     },
     {
@@ -159,15 +178,10 @@ const rows: readonly (Row & {
     {
         id: 'crash',
         title: 'Next read after the loading instance crashes',
-        description:
-            'The instance loading a key crashes before its load returns. What a read on another instance does.',
+        description: `The instance loading a key crashes before its load returns, and a read on another instance follows. When that read's load started, from the start of the crashed read, whose lease-cache lease runs out after ${leaseCacheTiming.leaseMs} ms. And whether it cached what it loaded.`,
         scenario: 'crash',
-        cell: ({ waitedForLease, cached }: CrashResult) => {
-            const loads = waitedForLease
-                ? 'Waits for the lease to run out, then loads'
-                : 'Loads at once';
-            return `${loads}${cached ? ' and caches' : ', without caching'}`;
-        },
+        cell: ({ loadDelayMs, cached }: CrashResult) =>
+            `Loads ${loadDelayMs} ms after the crashed read began${cached ? ', and caches' : ', without caching'}`,
     },
     {
         id: 'unavailable-read',
@@ -263,7 +277,7 @@ const versionOf = async (packageName: string): Promise<string> => {
 
 /**
  * Run every library through the scenarios. A library failing or stalling is a result: only a problem with the
- * comparison itself throws.
+ * comparison itself throws, such as Valkey not being reachable.
  *
  * @param options - what it needs beyond the results
  * @returns report to publish
@@ -274,6 +288,8 @@ export const createReport = async ({
     libraries = [leaseCacheLibrary, ...alternativeLibraries],
     stallMs = defaultStallMs,
 }: ReportOptions): Promise<Report> => {
+    // Without Valkey, every cell would be a failure, which is a broken run rather than a result
+    await assertReachable(valkeyUrl);
     const run = randomUUID();
     const reports: LibraryReport[] = [];
     // One at a time, so no library's load on Valkey slows another's
@@ -293,6 +309,7 @@ export const createReport = async ({
                     version: await versionOf(packageName),
                 }))
             ),
+            unavailableOption: library.unavailableOption,
             cells: cellsOf(results),
             results,
         });
@@ -300,7 +317,13 @@ export const createReport = async ({
     return {
         generatedAt,
         commit,
-        settings: { ...stampedeSize, ttlMs, ...leaseCacheTiming, stallMs },
+        settings: {
+            ...stampedeSize,
+            ttlMs,
+            ...leaseCacheTiming,
+            stampedeLeaseMs: stampedeLeaseMs(stallMs),
+            stallMs,
+        },
         rows: rows.map(({ id, title, description }) => ({ id, title, description })),
         libraries: reports,
     };

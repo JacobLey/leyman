@@ -47,6 +47,11 @@ export interface InstanceOptions {
      * Called when a read waits on another reader's load, for a library that says so.
      */
     readonly onWait?: () => void;
+    /**
+     * The `leaseMs` of lease-cache, for a scenario that needs a lease other than `leaseCacheTiming`'s. The other
+     * libraries take no lease.
+     */
+    readonly leaseMs?: number;
 }
 
 /**
@@ -66,6 +71,10 @@ export interface Library {
      * Other npm packages its setup needs, such as its Valkey client or store.
      */
     readonly with: readonly string[];
+    /**
+     * The option it is set up with for Valkey being down, as its documentation gives it, or `null` where it has none.
+     */
+    readonly unavailableOption: string | null;
     readonly connect: (options: InstanceOptions) => Promise<CacheInstance>;
 }
 
@@ -75,12 +84,13 @@ export interface Library {
 export const ttlMs = 60_000;
 
 /**
- * Timing of lease-cache. The lease is short, so the crash scenario doesn't wait long for it to run out, and `waitMs` is
- * longer, so a reader takes over the lease rather than giving up on it.
+ * Timing of lease-cache. The lease is short, so the crash scenario doesn't wait long for it to run out. `waitMs` is
+ * longer than any load a scenario holds back (at most the report's `stallMs`, 5 seconds by default) and than the
+ * stampede's lease, so a reader waits on the load rather than giving up on it, and takes over a lease that ran out.
  */
 const leaseMs = 500;
 const pollMs = 10;
-const waitMs = 5000;
+const waitMs = 20_000;
 export const leaseCacheTiming = { leaseMs, pollMs, waitMs } as const;
 
 /**
@@ -120,19 +130,28 @@ const ioredisConnection = async (url: string, name: string): Promise<Redis> => {
 };
 
 /**
- * The library the comparison is about, with `onUnavailable` so reads keep working while Valkey is down.
+ * The library the comparison is about, with `onUnavailable` so reads keep working while Valkey is down. Without it, a
+ * read rejects with Valkey's error.
  */
 export const leaseCacheLibrary: Library = {
     name: 'lease-cache',
     packageName: 'lease-cache',
     with: ['ioredis'],
-    connect: async ({ url, prefix, name, onWait }: InstanceOptions): Promise<CacheInstance> => {
+    unavailableOption: 'onUnavailable',
+    connect: async ({
+        url,
+        prefix,
+        name,
+        onWait,
+        leaseMs: lease = leaseMs,
+    }: InstanceOptions): Promise<CacheInstance> => {
         const connection = await ioredisConnection(url, name);
         const cache = new LeaseCache({
             connection,
             prefix,
             ttlMs,
             ...leaseCacheTiming,
+            leaseMs: lease,
             onWait: () => onWait?.(),
             onUnavailable: ignore,
         });
@@ -154,10 +173,13 @@ export const alternativeLibraries: readonly Library[] = [
         name: 'BentoCache',
         packageName: 'bentocache',
         with: ['ioredis'],
+        unavailableOption: 'suppressL2Errors: true',
         connect: async ({ url, prefix, name }: InstanceOptions): Promise<CacheInstance> => {
             const connection = await ioredisConnection(url, name);
             const bento = new BentoCache({
                 default: 'valkey',
+                // On by default only with a memory tier in front (https://bentocache.dev/docs/options#suppressl2errors)
+                suppressL2Errors: true,
                 stores: {
                     valkey: bentostore().useL2Layer(redisDriver({ connection, prefix })),
                 },
@@ -175,10 +197,18 @@ export const alternativeLibraries: readonly Library[] = [
         name: 'cache-manager',
         packageName: 'cache-manager',
         with: ['keyv', '@keyv/redis'],
+        unavailableOption: 'throwOnErrors: false',
         connect: async ({ url, prefix, name }: InstanceOptions): Promise<CacheInstance> => {
             const keyv = createKeyv(
                 { url, name },
-                { namespace: prefix, connectionTimeout: keyvConnectionTimeoutMs }
+                {
+                    namespace: prefix,
+                    connectionTimeout: keyvConnectionTimeoutMs,
+                    // The default, given here as it is what `@keyv/redis` documents for Valkey being down: an error is
+                    // emitted, and the command returns nothing rather than reject
+                    // (https://github.com/jaredwray/keyv/tree/main/packages/redis#gracefully-handling-errors-and-timeouts)
+                    throwOnErrors: false,
+                }
             );
             keyv.on('error', ignore);
             const cache = createCache({ stores: [keyv], ttl: ttlMs });
@@ -197,6 +227,8 @@ export const alternativeLibraries: readonly Library[] = [
         name: 'cachified',
         packageName: '@epic-web/cachified',
         with: ['cachified-redis-adapter', 'redis'],
+        // Neither cachified nor its Redis adapter has an option for the cache failing
+        unavailableOption: null,
         connect: async ({ url, prefix, name }: InstanceOptions): Promise<CacheInstance> => {
             // Rejects a command while disconnected, as the ioredis connections do
             const client = createClient({ url, name, disableOfflineQueue: true });

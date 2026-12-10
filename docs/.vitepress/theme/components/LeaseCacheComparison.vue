@@ -6,6 +6,7 @@ interface LibraryReport {
     packageName: string;
     version: string;
     with: { packageName: string; version: string }[];
+    unavailableOption: string | null;
     cells: { text: string }[];
 }
 interface Report {
@@ -16,6 +17,7 @@ interface Report {
         readsPerInstance: number;
         ttlMs: number;
         leaseMs: number;
+        stampedeLeaseMs: number;
         pollMs: number;
         waitMs: number;
         stallMs: number;
@@ -69,15 +71,20 @@ const ranOn = computed(() => report.value && new Date(report.value.generatedAt).
         <ul>
             <li v-for="library in report.libraries" :key="library.name">
                 <a :href="`https://www.npmjs.com/package/${library.packageName}`">{{ library.name }}</a>
-                {{ library.version }}, with {{ setupOf(library) }}
+                {{ library.version }}, with {{ setupOf(library) }}.
+                <template v-if="library.unavailableOption">
+                    With Valkey down: <code>{{ library.unavailableOption }}</code>.
+                </template>
+                <template v-else>Has no option for Valkey being down.</template>
             </li>
         </ul>
         <p>
-            lease-cache runs with <code>leaseMs: {{ report.settings.leaseMs }}</code>,
-            <code>pollMs: {{ report.settings.pollMs }}</code> and
+            lease-cache runs with <code>leaseMs: {{ report.settings.leaseMs }}</code> (and
+            <code>{{ report.settings.stampedeLeaseMs }}</code> in the stampede, longer than its load is held
+            back), <code>pollMs: {{ report.settings.pollMs }}</code> and
             <code>waitMs: {{ report.settings.waitMs }}</code>, and every library caches for
             {{ report.settings.ttlMs / 1000 }} seconds. A promise still pending after
-            {{ report.settings.stallMs / 1000 }} seconds is reported as stalled.
+            {{ report.settings.stallMs / 1000 }} seconds is reported as such.
         </p>
 
         <h2>Results</h2>

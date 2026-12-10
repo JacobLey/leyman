@@ -1,6 +1,5 @@
 import type { CacheInstance, InstanceOptions, Library } from './libraries.js';
 import { performance } from 'node:perf_hooks';
-import { leaseCacheTiming } from './libraries.js';
 import { commandCounter, unreachableUrl } from './valkey.js';
 
 /**
@@ -29,7 +28,13 @@ export interface ScenarioContext {
 export type Outcome<T> =
     | { readonly outcome: 'rejected'; readonly error: string }
     | { readonly outcome: 'resolved'; readonly value: T }
-    | { readonly outcome: 'stalled' };
+    | {
+          readonly outcome: 'stalled';
+          /**
+           * How long it was waited on, still pending.
+           */
+          readonly afterMs: number;
+      };
 
 /**
  * Instances in the stampede, and reads each makes at once.
@@ -40,6 +45,15 @@ export const stampedeSize = {
     instances: stampedeInstances,
     readsPerInstance: stampedeReads,
 } as const;
+
+/**
+ * The lease of lease-cache in the stampede: longer than the load is held back (at most `stallMs`), so it can't run out
+ * and let a second load start, however slowly the instances start.
+ *
+ * @param stallMs - how long the stampede may hold its load back
+ * @returns its `leaseMs`
+ */
+export const stampedeLeaseMs = (stallMs: number): number => stallMs * 2;
 
 const ignore = (): void => {};
 
@@ -63,7 +77,7 @@ const settle = async <T>(promise: Promise<T>, ms: number): Promise<Outcome<T>> =
     let timer: ReturnType<typeof setTimeout> | undefined;
     const stalled = new Promise<Outcome<T>>(resolve => {
         timer = setTimeout(() => {
-            resolve({ outcome: 'stalled' });
+            resolve({ outcome: 'stalled', afterMs: ms });
         }, ms);
     });
     try {
@@ -193,6 +207,7 @@ export const stampede = async (
             onWait: () => {
                 markStarted(index);
             },
+            leaseMs: stampedeLeaseMs(context.stallMs),
         })),
         async opened => {
             const reads = opened.flatMap((instance, index) =>
@@ -277,10 +292,10 @@ export const invalidation = async (
  */
 export interface CrashResult {
     /**
-     * Whether it waited for the crashed instance's lease to run out before loading (at least half of lease-cache's
-     * `leaseMs`, where loading at once takes a few milliseconds).
+     * Milliseconds from the crashed instance starting its read to the next read starting its load, rounded down.
+     * lease-cache's lease, taken by the crashed read, runs out `leaseMs` after it started.
      */
-    readonly waitedForLease: boolean;
+    readonly loadDelayMs: number;
     /**
      * Whether what it loaded was cached for the read after it.
      */
@@ -293,17 +308,19 @@ export interface CrashResult {
  *
  * @param library - what to run
  * @param context - where it runs
- * @returns whether the next read waited, and whether it cached its value
+ * @returns how long after the crashed read the next one loaded, and whether it cached its value
  */
 export const crash = async (library: Library, context: ScenarioContext): Promise<CrashResult> => {
-    const holderLoading = Promise.withResolvers<number>();
+    const holderLoading = Promise.withResolvers<void>();
     return withInstances(library, context, [{}, {}], async ([holder, next]) => {
+        // Before the read, so lease-cache's lease can't be taken before it
+        const holderReadAt = performance.now();
         // Never settles, as its load never returns
         void holder!.get('crash', async () => {
-            holderLoading.resolve(performance.now());
+            holderLoading.resolve();
             return new Promise<string>(ignore);
         });
-        const holderLoadedAt = await within(holderLoading.promise, context.stallMs);
+        await within(holderLoading.promise, context.stallMs);
         await holder!.close();
 
         let loadedAt = Number.NaN;
@@ -319,7 +336,7 @@ export const crash = async (library: Library, context: ScenarioContext): Promise
             context.stallMs
         );
         return {
-            waitedForLease: loadedAt - holderLoadedAt >= leaseCacheTiming.leaseMs / 2,
+            loadDelayMs: Math.floor(loadedAt - holderReadAt),
             cached: again === 'loaded',
         };
     });
