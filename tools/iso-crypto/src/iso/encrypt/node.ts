@@ -7,12 +7,7 @@ import { hash } from '#hash';
 import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
 import { checkTagLength, decryptionError } from '#internal/iso/lib/decrypt-errors.js';
 import { fitKey } from '#internal/iso/lib/fit-key.js';
-import {
-    checkEncryption,
-    checkHash,
-    checkOptions,
-    checkParams,
-} from '#internal/iso/lib/options.js';
+import { checkOptions, checkParams, readEncryption, readHash } from '#internal/iso/lib/options.js';
 import { encryptionMeta, GCM_TAG_BYTES } from '#internal/iso/lib/size-meta.js';
 import { defaultEncryption, defaultHash } from '#internal/iso/lib/types.js';
 import { randomBytes } from '#random';
@@ -46,12 +41,12 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (params, options = {})
     const { data, secret } = checkParams(params, "encrypt's params");
     checkOptions(options, "encrypt's options");
     const {
-        encryption = defaultEncryption,
-        hash: hashAlgorithm = defaultHash,
+        encryption: encryptionOption = defaultEncryption,
+        hash: hashOption = defaultHash,
         additionalData,
     } = options;
-    checkEncryption(encryption);
-    checkHash(hashAlgorithm);
+    const encryption = readEncryption(encryptionOption);
+    const hashAlgorithm = readHash(hashOption);
     const sizes = encryptionMeta(encryption);
     const aad = decodeAdditionalData(encryption, additionalData);
 
@@ -85,12 +80,12 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (params, options = {})
     const { encrypted, iv, secret } = checkParams(params, "decrypt's params");
     checkOptions(options, "decrypt's options");
     const {
-        encryption = defaultEncryption,
-        hash: hashAlgorithm = defaultHash,
+        encryption: encryptionOption = defaultEncryption,
+        hash: hashOption = defaultHash,
         additionalData,
     } = options;
-    checkEncryption(encryption);
-    checkHash(hashAlgorithm);
+    const encryption = readEncryption(encryptionOption);
+    const hashAlgorithm = readHash(hashOption);
     const aad = decodeAdditionalData(encryption, additionalData);
     const hashedSecret = await hash(secret, hashAlgorithm);
     const key = fitKey(hashedSecret, encryption, hashAlgorithm);

@@ -8,7 +8,6 @@ import type {
     Encryption,
     Hash,
     HashAlgorithm,
-    InputText,
     Uint8ArrayBuffer,
 } from './types.js';
 import { IsoCryptoInputError, ownError } from './errors.js';
@@ -123,7 +122,7 @@ const bufferByteLength = intrinsicGetter(ArrayBuffer.prototype, 'byteLength')!;
  * @param value - value the caller passed
  * @returns true for a `Uint8Array`
  */
-export const isUint8Array = (value: unknown): value is Uint8Array =>
+const isUint8Array = (value: unknown): value is Uint8Array =>
     apply(typedArrayName, value, []) === 'Uint8Array';
 
 /**
@@ -174,7 +173,7 @@ const invalidBytes = (message: string): IsoCryptoInputError =>
  * @returns bytes to read
  * @throws {IsoCryptoInputError} for bytes backed by a `SharedArrayBuffer` or a detached `ArrayBuffer`
  */
-export const toOwnBytes = (bytes: Uint8Array): Uint8ArrayBuffer => {
+const toOwnBytes = (bytes: Uint8Array): Uint8ArrayBuffer => {
     const buffer = apply(viewedBuffer, bytes, []) as ArrayBuffer;
     if (isShared(buffer)) {
         throw invalidBytes('a SharedArrayBuffer, which Web Crypto refuses');
@@ -189,27 +188,35 @@ export const toOwnBytes = (bytes: Uint8Array): Uint8ArrayBuffer => {
 };
 
 /**
- * Check text the caller passed as `InputText`.
+ * `InputText` as iso-crypto reads it: text and its encoding, or bytes to read as they are.
+ */
+export type ReadInputText =
+    | { readonly text: string; readonly encoding: Encoding }
+    | { readonly text: Uint8ArrayBuffer; readonly encoding: 'raw' };
+
+/**
+ * Read text the caller passed as `InputText`, once: each property of an object is read a single time, and what was
+ * checked is what is returned, so a getter can't give the check one value and the caller another.
  *
  * @param input - input the caller passed
+ * @returns the text and its encoding, with bytes as `toOwnBytes` returns them
  * @throws {IsoCryptoInputError} unless it is a string, a `Uint8Array` (of any realm), text with an encoding, or bytes
  * with `raw`, and for bytes `toOwnBytes` refuses
  */
-export const checkInputText: (input: unknown) => asserts input is InputText = input => {
+export const readInputText = (input: unknown): ReadInputText => {
     if (typeof input === 'string') {
-        return;
+        return { text: input, encoding: 'utf8' };
     }
     if (isUint8Array(input)) {
-        toOwnBytes(input);
-        return;
+        return { text: toOwnBytes(input), encoding: 'raw' };
     }
     if (isObject(input)) {
-        if (input.encoding === 'raw' && isUint8Array(input.text)) {
-            toOwnBytes(input.text);
-            return;
+        const { text, encoding } = input;
+        if (encoding === 'raw' && isUint8Array(text)) {
+            return { text: toOwnBytes(text), encoding };
         }
-        if (typeof input.text === 'string' && encodings.has(input.encoding)) {
-            return;
+        if (typeof text === 'string' && encodings.has(encoding)) {
+            return { text, encoding: encoding as Encoding };
         }
     }
     throw invalidOption(
@@ -219,39 +226,54 @@ export const checkInputText: (input: unknown) => asserts input is InputText = in
 };
 
 const sha2Sizes = new Set<unknown>([Sizes.KEY_256, Sizes.KEY_384, Sizes.KEY_512]);
-const isHashAlgorithm = (hash: unknown): boolean => {
+/**
+ * A copy of a hash algorithm, from a single read of each property.
+ *
+ * @param hash - hash the caller passed
+ * @returns the copy, or `null` unless it is SHA1, or SHA2 of a supported size
+ */
+const copyHashAlgorithm = (hash: unknown): HashAlgorithm | null => {
     if (!isObject(hash)) {
-        return false;
+        return null;
     }
-    if (hash.algorithm === 'SHA1') {
-        return hash.size === undefined || hash.size === Sizes.KEY_160;
+    const { algorithm, size } = hash;
+    if (algorithm === 'SHA1') {
+        return size === undefined || size === Sizes.KEY_160 ? { algorithm } : null;
     }
-    return hash.algorithm === 'SHA2' && sha2Sizes.has(hash.size);
+    return algorithm === 'SHA2' && sha2Sizes.has(size)
+        ? { algorithm, size: size as Extract<HashAlgorithm, { algorithm: 'SHA2' }>['size'] }
+        : null;
 };
 const HASH_ALGORITHMS = "{ algorithm: 'SHA1' } or { algorithm: 'SHA2', size: 256, 384 or 512 }";
 
 /**
- * Check a hash algorithm, where hashing can't be skipped.
+ * Read a hash algorithm, where hashing can't be skipped.
  *
  * @param hash - hash the caller passed
+ * @returns a copy of it, which is all that is read after
  * @throws {IsoCryptoInputError} unless it is SHA1, or SHA2 of a supported size
  */
-export const checkHashAlgorithm: (hash: unknown) => asserts hash is HashAlgorithm = hash => {
-    if (!isHashAlgorithm(hash)) {
+export const readHashAlgorithm = (hash: unknown): HashAlgorithm => {
+    const copy = copyHashAlgorithm(hash);
+    if (copy === null) {
         throw invalidOption(`Hash must be ${HASH_ALGORITHMS}`);
     }
+    return copy;
 };
 
 /**
- * Check a hash, which may be `raw` to skip hashing.
+ * Read a hash, which may be `raw` to skip hashing.
  *
  * @param hash - hash the caller passed
+ * @returns `raw`, or a copy of the hash algorithm, which is all that is read after
  * @throws {IsoCryptoInputError} unless it is `raw`, SHA1, or SHA2 of a supported size
  */
-export const checkHash: (hash: unknown) => asserts hash is Hash = hash => {
-    if (hash !== 'raw' && !isHashAlgorithm(hash)) {
+export const readHash = (hash: unknown): Hash => {
+    const copy = hash === 'raw' ? hash : copyHashAlgorithm(hash);
+    if (copy === null) {
         throw invalidOption(`Hash must be 'raw', ${HASH_ALGORITHMS}`);
     }
+    return copy;
 };
 
 const gcmSizes = new Set<unknown>([Sizes.KEY_128, Sizes.KEY_256]);
@@ -259,27 +281,29 @@ const gcmSizes = new Set<unknown>([Sizes.KEY_128, Sizes.KEY_256]);
 const aesSizes = new Set<unknown>([...gcmSizes, Sizes.KEY_192]);
 
 /**
- * Check an encryption algorithm.
+ * Read an encryption algorithm.
  *
  * @param encryption - encryption the caller passed
+ * @returns a copy of it, from a single read of each property, which is all that is read after
  * @throws {IsoCryptoInputError} unless it is AES-CBC or AES-CTR of 128, 192 or 256 bits, or AES-GCM of 128 or 256
  */
-export const checkEncryption: (encryption: unknown) => asserts encryption is Encryption =
-    encryption => {
+export const readEncryption = (encryption: unknown): Encryption => {
+    if (isObject(encryption)) {
+        const { cipher, mode, size } = encryption;
         const isValid =
-            isObject(encryption) &&
-            encryption.cipher === 'AES' &&
-            (encryption.mode === 'GCM'
-                ? gcmSizes.has(encryption.size)
-                : (encryption.mode === 'CBC' || encryption.mode === 'CTR') &&
-                  aesSizes.has(encryption.size));
-        if (!isValid) {
-            throw invalidOption(
-                "Encryption must be { cipher: 'AES', mode: 'CBC' or 'CTR', size: 128, 192 or 256 } " +
-                    "or { cipher: 'AES', mode: 'GCM', size: 128 or 256 }"
-            );
+            cipher === 'AES' &&
+            (mode === 'GCM'
+                ? gcmSizes.has(size)
+                : (mode === 'CBC' || mode === 'CTR') && aesSizes.has(size));
+        if (isValid) {
+            return { cipher, mode, size } as Encryption;
         }
-    };
+    }
+    throw invalidOption(
+        "Encryption must be { cipher: 'AES', mode: 'CBC' or 'CTR', size: 128, 192 or 256 } " +
+            "or { cipher: 'AES', mode: 'GCM', size: 128 or 256 }"
+    );
+};
 
 /**
  * Check an elliptic curve.

@@ -1,8 +1,13 @@
 import type { HashAlgorithm, InputText } from '#internal/iso/lib/types.js';
-import type { HkdfOptions } from './types.js';
+import type { HkdfOptions, Pbkdf2Options } from './types.js';
 import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
-import { received } from '#internal/iso/lib/options.js';
-import { Sizes } from '#internal/iso/lib/types.js';
+import {
+    checkDeriveAlgorithm,
+    checkOptions,
+    readHashAlgorithm,
+    received,
+} from '#internal/iso/lib/options.js';
+import { defaultHash, Sizes } from '#internal/iso/lib/types.js';
 import { BITS_PER_BYTE, defaultIterations, defaultSize } from './defaults.js';
 
 /**
@@ -29,7 +34,7 @@ const PBKDF2_MAX_ITERATIONS = 2_147_483_647;
  * @returns key size in bits
  * @throws {IsoCryptoInputError} unless the size is a positive multiple of 8
  */
-export const keySize = (size: number | undefined = defaultSize): number => {
+const keySize = (size: number | undefined = defaultSize): number => {
     if (!Number.isSafeInteger(size) || size <= 0 || size % BITS_PER_BYTE !== 0) {
         throw ownError(
             IsoCryptoInputError,
@@ -50,7 +55,7 @@ export const keySize = (size: number | undefined = defaultSize): number => {
  * @returns key size in bits
  * @throws {IsoCryptoInputError} unless the size is a positive multiple of 8, and at most 255 blocks of the hash
  */
-export const hkdfKeySize = (size: number | undefined, hash: HashAlgorithm): number => {
+const hkdfKeySize = (size: number | undefined, hash: HashAlgorithm): number => {
     const bits = keySize(size);
     const { hashBits, hashName } =
         hash.algorithm === 'SHA1'
@@ -76,7 +81,7 @@ export const hkdfKeySize = (size: number | undefined, hash: HashAlgorithm): numb
  * @returns PBKDF2 iterations
  * @throws {IsoCryptoInputError} unless the count is a positive integer, at most 2,147,483,647
  */
-export const pbkdf2Iterations = (iterations: number | undefined = defaultIterations): number => {
+const pbkdf2Iterations = (iterations: number | undefined = defaultIterations): number => {
     if (!Number.isSafeInteger(iterations) || iterations <= 0) {
         throw ownError(
             IsoCryptoInputError,
@@ -95,10 +100,50 @@ export const pbkdf2Iterations = (iterations: number | undefined = defaultIterati
 };
 
 /**
- * HKDF's info, which defaults to none (`''`) for `undefined` alone, so `null` reaches `decode` and is refused like any
- * other input outside `InputText`.
- *
- * @param options - options of a derivation with HKDF
- * @returns info to decode
+ * `deriveKey`'s options, as both builds use them.
  */
-export const hkdfInfo = ({ info = '' }: Readonly<HkdfOptions>): InputText => info;
+export type DeriveOptions =
+    | {
+          readonly algorithm: 'HKDF';
+          readonly hash: HashAlgorithm;
+          readonly size: number;
+          readonly info: InputText;
+      }
+    | {
+          readonly algorithm: 'PBKDF2';
+          readonly hash: HashAlgorithm;
+          readonly size: number;
+          readonly iterations: number;
+      };
+
+/**
+ * Read `deriveKey`'s options, once: each option is read a single time, and what was checked is what is returned, so a
+ * getter can't give the check one value and the derivation another.
+ *
+ * A default is for `undefined` alone, so `null` is refused like any other value outside the option's type.
+ *
+ * @param options - options the caller passed, or `{}` for none
+ * @returns the options, with defaults
+ * @throws {IsoCryptoInputError} for options that aren't an object, or an option outside its type
+ */
+export const readDeriveOptions = (options: HkdfOptions | Pbkdf2Options): DeriveOptions => {
+    checkOptions(options, "deriveKey's options");
+    const {
+        algorithm,
+        hash: hashOption = defaultHash,
+        size,
+        iterations,
+        info = '',
+    } = options as Omit<HkdfOptions, 'algorithm'> &
+        Omit<Pbkdf2Options, 'algorithm'> & { algorithm?: unknown };
+    checkDeriveAlgorithm(algorithm);
+    const hash = readHashAlgorithm(hashOption);
+    return algorithm === 'HKDF'
+        ? { algorithm, hash, info, size: hkdfKeySize(size, hash) }
+        : {
+              hash,
+              algorithm: 'PBKDF2',
+              size: keySize(size),
+              iterations: pbkdf2Iterations(iterations),
+          };
+};

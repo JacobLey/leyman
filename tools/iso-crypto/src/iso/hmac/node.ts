@@ -3,7 +3,7 @@ import type * as Hmac from './types.js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { decode } from '#encode';
 import { decodeHmacSecret } from '#internal/iso/lib/hmac-secret.js';
-import { checkHashAlgorithm, checkOptions, checkParams } from '#internal/iso/lib/options.js';
+import { checkOptions, checkParams, readHashAlgorithm } from '#internal/iso/lib/options.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
 
 const hashAlgorithm = ({ algorithm, size }: HashAlgorithm): string =>
@@ -13,8 +13,9 @@ export const hmac: (typeof Hmac)['hmac'] = async (params, options = {}) => {
     const { data, secret } = checkParams(params, "hmac's params");
     checkOptions(options, "hmac's options");
     const { hash = defaultHash } = options;
-    checkHashAlgorithm(hash);
-    return createHmac(hashAlgorithm(hash), decodeHmacSecret(secret)).update(decode(data)).digest();
+    return createHmac(hashAlgorithm(readHashAlgorithm(hash)), decodeHmacSecret(secret))
+        .update(decode(data))
+        .digest();
 };
 
 export const verifyHmac: (typeof Hmac)['verifyHmac'] = async (params, options = {}) => {

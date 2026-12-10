@@ -197,6 +197,27 @@ const detached = (): Uint8Array<ArrayBuffer> => {
     return bytes;
 };
 
+/**
+ * An object whose property gives one value the first time it is read, and another every time after, as a getter can.
+ *
+ * @param properties - the object's other properties
+ * @param key - property that changes
+ * @param first - value of the first read
+ * @param then - value of every read after
+ * @returns the object
+ */
+const changing = (properties: object, key: string, first: unknown, then: unknown): never => {
+    let isRead = false;
+    return Object.defineProperty({ ...properties }, key, {
+        enumerable: true,
+        get: () => {
+            const value = isRead ? then : first;
+            isRead = true;
+            return value;
+        },
+    }) as never;
+};
+
 const tamperedGcm = async (build: Build, alter: (encrypted: Uint8Array) => void) => {
     const { encrypted, iv } = await build.encrypt.encrypt(
         { data: 'Rosslyn Chapel', secret },
@@ -1457,6 +1478,72 @@ suite('Errors', () => {
                     // SHA256 of 01 02 03
                     '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81'
                 );
+            }
+        });
+
+        test('Reads each property of an input or option once', async () => {
+            const bytes = new Uint8Array([1, 2]);
+            const shared = new Uint8Array(new SharedArrayBuffer(2));
+            expect(
+                IsoCrypto.encode(
+                    IsoCrypto.decode(changing({ encoding: 'raw' }, 'text', bytes, 'text')),
+                    'hex'
+                )
+            ).to.equal('0102');
+            expect(
+                IsoCrypto.encode(
+                    IsoCrypto.decode(changing({ text: '0102' }, 'encoding', 'hex', 'raw')),
+                    'hex'
+                )
+            ).to.equal('0102');
+            for (const build of Object.values(builds)) {
+                const sha256 = IsoCrypto.encode(await build.hash.hash(bytes), 'hex');
+                expect(
+                    IsoCrypto.encode(
+                        await build.hash.hash(changing({ encoding: 'raw' }, 'text', bytes, shared)),
+                        'hex'
+                    )
+                ).to.equal(sha256);
+                expect(
+                    IsoCrypto.encode(
+                        await build.hash.hash(
+                            bytes,
+                            changing({ algorithm: 'SHA2' }, 'size', 256, 512)
+                        ),
+                        'hex'
+                    )
+                ).to.equal(sha256);
+                const signature = await build.hmac.hmac(
+                    { data: bytes, secret },
+                    { hash: changing({ algorithm: 'SHA2' }, 'size', 256, 512) }
+                );
+                expect(signature.byteLength).to.equal(32);
+
+                const encrypted = await build.encrypt.encrypt(
+                    { data: bytes, secret },
+                    { encryption: changing({ cipher: 'AES', size: 256 }, 'mode', 'CBC', 'GCM') }
+                );
+                const decrypted = await build.encrypt.decrypt(
+                    { ...encrypted, secret },
+                    { encryption: cbc }
+                );
+                expect(IsoCrypto.encode(decrypted, 'hex')).to.equal('0102');
+
+                const derived = await build.derive.deriveKey(
+                    { secret, salt: 'salt' },
+                    changing({ iterations: 1 }, 'algorithm', 'PBKDF2', 'HKDF')
+                );
+                expect(IsoCrypto.encode(derived, 'hex')).to.equal(
+                    IsoCrypto.encode(
+                        await build.derive.deriveKey({ secret, salt: 'salt' }, { iterations: 1 }),
+                        'hex'
+                    )
+                );
+                const derivedByDefault = await build.derive.deriveKey(
+                    { secret, salt: 'salt' },
+                    changing({ iterations: 1 }, 'algorithm', undefined, 'ECDH')
+                );
+                expect(derivedByDefault).to.deep.equal(derived);
             }
         });
 

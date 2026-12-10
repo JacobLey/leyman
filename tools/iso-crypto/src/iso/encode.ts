@@ -1,7 +1,6 @@
 import type { Encoding, InputText, Uint8ArrayBuffer } from './lib/types.js';
 import { IsoCryptoInputError, ownError, platformError } from './lib/errors.js';
-import { inputToEncoding } from './lib/input-to-encoding.js';
-import { checkEncoding, checkInputText, toOwnBytes } from './lib/options.js';
+import { checkEncoding, readInputText } from './lib/options.js';
 import { defaultEncoding } from './lib/types.js';
 
 const BITS_PER_HEX = 4;
@@ -104,11 +103,10 @@ const fromHex = (str: string): Uint8ArrayBuffer => {
  * either case), or text that isn't valid base64 or base64url
  */
 export const decode = (input: InputText): Uint8ArrayBuffer => {
-    checkInputText(input);
-    const { encoding, text } = inputToEncoding(input);
+    const { encoding, text } = readInputText(input);
 
     if (encoding === 'raw') {
-        return toOwnBytes(text);
+        return text;
     }
     if (encoding === 'utf8') {
         return encoder.encode(text);

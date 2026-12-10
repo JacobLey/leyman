@@ -8,9 +8,9 @@ import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
 import { curves, derivePublicKey, isOnCurve, NOT_ON_CURVE } from '#internal/iso/lib/math.js';
 import {
     checkCurve,
-    checkEncryption,
     checkOptions,
     checkParams,
+    readEncryption,
 } from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
@@ -191,9 +191,13 @@ const eccSecret = async ({
 export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (params, options = {}) => {
     const { data, publicKey, privateKey } = checkParams(params, "eccEncrypt's params");
     checkOptions(options, "eccEncrypt's options");
-    const { curve = defaultCurve, encryption = defaultEncryption, additionalData } = options;
+    const {
+        curve = defaultCurve,
+        encryption: encryptionOption = defaultEncryption,
+        additionalData,
+    } = options;
     checkCurve(curve);
-    checkEncryption(encryption);
+    const encryption = readEncryption(encryptionOption);
     const secretKey = await eccSecret({ curve, privateKey, publicKey });
 
     const secret = await eccKey(secretKey.secret, curve, encryption);
@@ -215,9 +219,13 @@ export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (params, options = {
 export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (params, options = {}) => {
     const { encrypted, iv, publicKey, privateKey } = checkParams(params, "eccDecrypt's params");
     checkOptions(options, "eccDecrypt's options");
-    const { curve = defaultCurve, encryption = defaultEncryption, additionalData } = options;
+    const {
+        curve = defaultCurve,
+        encryption: encryptionOption = defaultEncryption,
+        additionalData,
+    } = options;
     checkCurve(curve);
-    checkEncryption(encryption);
+    const encryption = readEncryption(encryptionOption);
     const { secret } = await eccSecret({ curve, privateKey, publicKey });
 
     return decrypt(

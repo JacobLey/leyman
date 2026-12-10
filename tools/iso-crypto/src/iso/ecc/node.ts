@@ -8,9 +8,9 @@ import { padBytes } from '#internal/iso/lib/bytes-length.js';
 import { IsoCryptoInputError, platformError } from '#internal/iso/lib/errors.js';
 import {
     checkCurve,
-    checkEncryption,
     checkOptions,
     checkParams,
+    readEncryption,
 } from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
@@ -80,9 +80,13 @@ export const generateEccPublicKey: (typeof Ecc)['generateEccPublicKey'] = (
 export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (params, options = {}) => {
     const { data, publicKey, privateKey } = checkParams(params, "eccEncrypt's params");
     checkOptions(options, "eccEncrypt's options");
-    const { curve = defaultCurve, encryption = defaultEncryption, additionalData } = options;
+    const {
+        curve = defaultCurve,
+        encryption: encryptionOption = defaultEncryption,
+        additionalData,
+    } = options;
     checkCurve(curve);
-    checkEncryption(encryption);
+    const encryption = readEncryption(encryptionOption);
     const ecdh = withPrivateKey(privateKey, curve);
     const sharedSecret = computeSecret(ecdh, publicKey, curve);
     const encrypted = await encrypt(
@@ -101,9 +105,13 @@ export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (params, options = {
 export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (params, options = {}) => {
     const { encrypted, iv, publicKey, privateKey } = checkParams(params, "eccDecrypt's params");
     checkOptions(options, "eccDecrypt's options");
-    const { curve = defaultCurve, encryption = defaultEncryption, additionalData } = options;
+    const {
+        curve = defaultCurve,
+        encryption: encryptionOption = defaultEncryption,
+        additionalData,
+    } = options;
     checkCurve(curve);
-    checkEncryption(encryption);
+    const encryption = readEncryption(encryptionOption);
     const ecdh = withPrivateKey(privateKey, curve);
     const sharedSecret = computeSecret(ecdh, publicKey, curve);
     return decrypt(

@@ -671,6 +671,46 @@ const inPage = async (page: Page, run: Failure['run']): Promise<FailureDescripti
         `(${describeFailure.toString()})(globalThis.isoCrypto, ${run.toString()})`
     );
 
+/**
+ * Calls with inputs and options whose properties give one value the first time they are read, and another after, as
+ * a getter can. Sent to the page as source, so it uses nothing but its argument.
+ *
+ * @param iso - iso-crypto, of the browser or Node.js build
+ * @returns what each call returns, as hex
+ */
+const readOnce = async (iso: typeof NodeIsoCrypto): Promise<string[]> => {
+    const changing = (properties: object, key: string, first: unknown, then: unknown): never => {
+        let isRead = false;
+        return Object.defineProperty({ ...properties }, key, {
+            enumerable: true,
+            get: () => {
+                const value = isRead ? then : first;
+                isRead = true;
+                return value;
+            },
+        }) as never;
+    };
+    const bytes = new Uint8Array([1, 2]);
+    return [
+        iso.encode(iso.decode(changing({ encoding: 'raw' }, 'text', bytes, 'text')), 'hex'),
+        iso.encode(await iso.hash(bytes, changing({ algorithm: 'SHA2' }, 'size', 256, 512)), 'hex'),
+        iso.encode(
+            await iso.deriveKey(
+                { secret: 'secret', salt: 'salt' },
+                changing({ iterations: 1 }, 'algorithm', undefined, 'ECDH')
+            ),
+            'hex'
+        ),
+        iso.encode(
+            await iso.deriveKey(
+                { secret: 'secret', salt: 'salt' },
+                changing({ iterations: 1 }, 'algorithm', 'PBKDF2', 'HKDF')
+            ),
+            'hex'
+        ),
+    ];
+};
+
 const nodeIsoCrypto: IsoCrypto = { ...NodeIsoCrypto, unsafeLegacyErrors: NodeLegacy };
 
 suite('iso-crypto in the browser', () => {
@@ -810,6 +850,29 @@ suite('iso-crypto in the browser', () => {
                     });
 
                     expect(hashed).to.equal(hex(await NodeIsoCrypto.hash(new Uint8Array(2))));
+                }
+            );
+
+            withPage.test(
+                'Reads each property of an input or option once, as Node.js does',
+                async ({ page }) => {
+                    const inBrowser = await page.evaluate<string[]>(
+                        `(${readOnce.toString()})(globalThis.isoCrypto)`
+                    );
+                    const pbkdf2 = hex(
+                        await NodeIsoCrypto.deriveKey(
+                            { secret: 'secret', salt: 'salt' },
+                            { iterations: 1 }
+                        )
+                    );
+
+                    expect(inBrowser).to.deep.equal(await readOnce(NodeIsoCrypto));
+                    expect(inBrowser).to.deep.equal([
+                        '0102',
+                        hex(await NodeIsoCrypto.hash(new Uint8Array([1, 2]))),
+                        pbkdf2,
+                        pbkdf2,
+                    ]);
                 }
             );
 
