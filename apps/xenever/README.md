@@ -87,12 +87,12 @@ const value = parse(
 
 The schema decides the shape of a value, whatever the document holds:
 
-- An element of a simple type is its value: `string`, `number`, `boolean`, a literal union for an enumeration of strings or numbers, an array for a list.
+- An element of a simple type is its value: `string`, `number`, `boolean`, a literal union for an enumeration of strings or numbers, an array for a list. A QName is `{ namespace, localName }` (`namespace` is `null` for no namespace), and binary values are strings as written.
 - An element of a complex type is `{ attributes }`, plus `children` when it has child elements or `text` when it has simple content. `attributes` is always there, `{}` when the type has none, so adding an attribute to a type doesn't change its shape.
 - Children are keyed by local name, in declaration order. `maxOccurs` above 1 is an array, even for one occurrence, and `minOccurs="0"` is an optional key, absent when the element is. A `choice` is a union of objects.
 - With `ordered: true` on the complex type, and always for `mixed`, children are a list of `{ name, value }` in document order, with `{ name: '#text', value }` for text in mixed content.
 - An empty element (no text or children at all) with a `default` or `fixed` reads as that value. In mixed content, whose content must then be able to be empty, that is a list of one `#text` entry, and `fixed` is compared as written: the element may have no child elements, and its text must be the value exactly.
-- `xs:decimal` is a canonical string (`9.50` reads as `'9.5'`). Big integer types are a `number`, and a value past `Number.MAX_SAFE_INTEGER` is an error, unless the type is `x.integer({ bigint: true })`. `float` and `double` read `INF`, `-INF` and `NaN`. Dates, times and durations stay strings as written, even when enumerated: their facets compare values, so `2026-11-12Z` matches an enumerated `2026-11-12+00:00`. A value without a timezone may be up to 14 hours either side of one with a timezone, so a range facet rejects it when that could put it on either side of the bound, and `P1M` neither is nor isn't below `P30D`.
+- `xs:decimal` is a canonical string (`9.50` reads as `'9.5'`). Big integer types are a `number`, and a value past `Number.MAX_SAFE_INTEGER` is an error, unless the type is `x.integer({ bigint: true })`. `float` and `double` read `INF`, `-INF` and `NaN`. Dates, times and durations stay strings as written, even when enumerated: their facets compare values, so `2026-11-12Z` matches an enumerated `2026-11-12+00:00`. A value without a timezone may be up to 14 hours either side of one with a timezone, so a range facet rejects it when that could put it on either side of the bound, and `P1M` neither is nor isn't below `P30D`. Two durations are equal, in enumerations, `fixed` values and keys, when they reach the same instant from each of XSD 1.0's four reference dateTimes: `P1Y` equals `P12M`, and `P400Y` equals `P146097D`, but `P1Y` doesn't equal `P365D`.
 - An element declared `abstract: true` is never in a document. It is an error as the root, matches nothing in a content model, and its value's type is `never`.
 - `xsi:nil="true"` on a `nillable` element is `null`. Elements an `x.any()` wildcard matches are kept as untyped `XmlNode` trees under `'#any'`, and attributes an `x.anyAttribute()` matches as `XmlAttribute`s under `attributes['#any']`.
 
@@ -245,7 +245,7 @@ Document errors have `line`, `column`, `offset` and `path` (such as `/order/item
 
 ## `xenever/xsd`
 
-`loadXsd` reads an XSD, along with every file it includes and imports, into the same schema values the `x` builders make. Each global element is ready for `parse`, and each named type is one shared object wherever it's used.
+`loadXsd` reads an XSD, along with every file it includes and imports, into the same schema values the `x` builders make. Each global element is ready for `parse`, and each named type is one shared object wherever it's used. TypeScript can't see the schema of a file read at runtime, so `parse` returns `unknown` for a loaded element: [generate TypeScript](#generating-typescript) for typed values.
 
 <!-- twoslash
 declare const xml: string;
@@ -287,7 +287,7 @@ Loading an XSD at runtime gives you a schema, but not types: the compiler can't 
 xenever schemas/order.xsd
 ```
 
-That writes `schemas/order.ts`, next to the XSD. For a schema like this one:
+That writes `schemas/order.ts`, next to the XSD, formatted with the project's Biome or Prettier when it has one (through [`format-file`](https://www.npmjs.com/package/format-file)). For a schema like this one:
 
 ```xml
 <xs:element name="order" type="Order"/>
@@ -325,15 +325,16 @@ Names come from the XSD. Types are PascalCase and element consts camelCase. When
 The options:
 
 - `-o <path>`: where to write the file, instead of next to the XSD.
-- `--ci` (or `--check`): fail if the file is out of date, without writing it. This is on by default in CI, and `--no-ci` turns it off there.
+- `--ci` (or `--check`): fail if the file is out of date, without writing it. This is on by default in CI, as [`ci-info`](https://www.npmjs.com/package/ci-info) detects it, and `--no-ci` turns it off there.
 - `--dry-run`: don't write the file.
 - `--signed`: sign the file with [`generated-signature`](https://www.npmjs.com/package/generated-signature), and refuse to overwrite it once someone edits it. `--force` overwrites it anyway.
-- `--manifest <path>`: record the file in a manifest, with a hash of every XSD read.
+- `--manifest <path>`: record the file in a manifest, with a hash of every XSD read. As with `--signed`, a file the manifest doesn't list, or that was edited, isn't overwritten without `--force`.
+- `--cwd <path>`: the directory the input, `-o`, `--manifest` and `--catalog` paths resolve from, instead of the current one.
 - `--bigint` and `--ordered <name>`: the `loadXsd` options of the same name. Repeat `--ordered` for each type.
 - `--unsafe-ignore-derived-types`: the `loadXsd` option `unsafeIgnoreDerivedTypes`.
 - `--catalog <location>=<path>`: a local path for a `schemaLocation` or import namespace. Repeat it for each one.
 
-The same is available as an API, from `xenever/xsd`: `xeneverFile(path, options)` writes the file, and `generate(set)` returns the TypeScript for a schema set without touching the disk.
+The same is available as an API, from `xenever/xsd`: `xeneverFile(path, options)` writes the file and resolves to `{ output, updated }` (with `check`, a stale file rejects with populate-files' `PopulateFilesCheckError`), and `generate(set)` returns the TypeScript for a schema set without touching the disk.
 
 ## Limits
 
