@@ -119,6 +119,31 @@ export const newerKeywords: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Keywords strict mode allows beside a `$ref` in a dialect that ignores them (drafts before 2019-09 and OpenAPI 3.0):
+ * annotations, and keywords that name the schema or hold others rather than constrain the value. Ignoring them doesn't
+ * change the type, while any other keyword beside the `$ref` looks like it constrains the value, and doesn't.
+ */
+export const besideRefKeywords: ReadonlySet<string> = new Set([
+    '$anchor',
+    '$comment',
+    '$defs',
+    '$id',
+    '$schema',
+    'default',
+    'definitions',
+    'deprecated',
+    'description',
+    'example',
+    'examples',
+    'externalDocs',
+    'id',
+    'readOnly',
+    'title',
+    'writeOnly',
+    'xml',
+]);
+
+/**
  * Keywords OpenAPI (3.0 and 3.1) adds to its schemas. None of them change the type.
  */
 export const openApiKeywords: ReadonlySet<string> = new Set([

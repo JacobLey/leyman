@@ -547,6 +547,8 @@ suite('errors', () => {
             'keyword draft-07 lacks':
                 'Unknown keyword "unevaluatedProperties" (at #/unevaluatedProperties)',
             'keyword OpenAPI 3.0 lacks': 'Unknown keyword "prefixItems" (at #/prefixItems)',
+            'keyword beside $ref in draft-07':
+                'Keyword "maxLength" beside "$ref" is ignored in draft-07 (at #/properties/a/maxLength)',
             'discriminator mapping in code unit order':
                 'discriminator mapping "a" refers to a schema that does not exist (at #/components/schemas/Pet/discriminator/mapping/a)',
             'OpenAPI 3.0 keyword': 'Unknown keyword "nullable" (at #/nullable)',

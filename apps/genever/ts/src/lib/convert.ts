@@ -8,6 +8,7 @@ import {
     GeneverUnsupportedError,
 } from './errors.js';
 import {
+    besideRefKeywords,
     genericKeywords,
     newerKeywords,
     openApi30Keywords,
@@ -941,36 +942,74 @@ export class Converter {
      * @param scope - context inherited from parent schemas
      * @returns types of the schema, or `null` if it may be any type
      * @throws {GeneverInvalidSchemaError} if `type` is invalid
-     * @throws {GeneverStrictModeError} if a keyword is unknown or does not apply, in strict mode
+     * @throws {GeneverStrictModeError} if a keyword is unknown, does not apply or is ignored, in strict mode
      * @throws {GeneverUnsupportedError} if a keyword is not supported
      */
     #types(schema: SchemaObject, pointer: string, scope: Scope): readonly JsonType[] | null {
-        const types = readTypes(schema.type, pointer) ?? scope.types;
+        const types =
+            readTypes(
+                this.#isBesideRef(schema, 'type', pointer) ? undefined : schema.type,
+                pointer
+            ) ?? scope.types;
         const families = new Set<'array' | 'number' | 'object' | 'string'>();
 
         for (const keyword of visitOrder(schema)) {
-            const keywordPointer = childPointer(pointer, keyword);
-            if (unsupportedKeywords.has(keyword)) {
-                throw new GeneverUnsupportedError(`"${keyword}" is not supported`, {
-                    pointer: keywordPointer,
-                });
-            }
-            if (this.#lacksNewer(keyword, pointer)) {
-                this.#strictError(`Unknown keyword "${keyword}"`, keywordPointer);
-                continue;
-            }
-            const family = typeKeywords.get(keyword);
+            const family = this.#checkKeyword(schema, keyword, pointer, types);
             if (family) {
                 families.add(family);
-                this.#checkFamily(keyword, family, types, keywordPointer);
-            } else if (!this.#isKnownKeyword(keyword, pointer)) {
-                this.#strictError(`Unknown keyword "${keyword}"`, keywordPointer);
             }
         }
 
         // A schema without a type accepts every type. Its keywords constrain only their own,
         // so (outside strict mode, which requires a type) list every type for them to apply to
         return types ?? (families.size > 0 ? everyType : null);
+    }
+
+    /**
+     * Check, in strict mode, that a keyword of a schema is known in its dialect, isn't ignored, and applies to one of
+     * the schema's types.
+     *
+     * @param schema - schema with the keyword
+     * @param keyword - keyword to check
+     * @param pointer - JSON Pointer to the schema
+     * @param types - types of the schema, or `null` if any
+     * @returns the type the keyword applies to, if it is a type keyword the dialect reads
+     * @throws {GeneverStrictModeError} if the keyword is unknown, does not apply or is ignored, in strict mode
+     * @throws {GeneverUnsupportedError} if the keyword is not supported
+     */
+    #checkKeyword(
+        schema: SchemaObject,
+        keyword: string,
+        pointer: string,
+        types: readonly JsonType[] | null
+    ): 'array' | 'number' | 'object' | 'string' | undefined {
+        const keywordPointer = childPointer(pointer, keyword);
+        if (this.#isBesideRef(schema, keyword, pointer)) {
+            if (!keyword.startsWith('x-') && !besideRefKeywords.has(keyword)) {
+                this.#strictError(
+                    `Keyword "${keyword}" beside "$ref" is ignored in ${this.#olderDialect(pointer)!}`,
+                    keywordPointer
+                );
+            }
+            return undefined;
+        }
+        if (unsupportedKeywords.has(keyword)) {
+            throw new GeneverUnsupportedError(`"${keyword}" is not supported`, {
+                pointer: keywordPointer,
+            });
+        }
+        const family = typeKeywords.get(keyword);
+        if (
+            this.#lacksNewer(keyword, pointer) ||
+            (!family && !this.#isKnownKeyword(keyword, pointer))
+        ) {
+            this.#strictError(`Unknown keyword "${keyword}"`, keywordPointer);
+            return undefined;
+        }
+        if (family) {
+            this.#checkFamily(keyword, family, types, keywordPointer);
+        }
+        return family;
     }
 
     /**
@@ -1014,6 +1053,21 @@ export class Converter {
     }
 
     /**
+     * The dialect of a schema if it is one before JSON Schema 2019-09: OpenAPI 3.0 (based on draft-04), or a draft its
+     * `$schema` (or a parent's) names.
+     *
+     * @param pointer - JSON Pointer to the schema
+     * @returns name of the dialect, or `null` for 2020-12
+     */
+    #olderDialect(pointer: string): string | null {
+        if (this.#dialectOf(pointer) === 'openapi-3.0') {
+            return 'OpenAPI 3.0';
+        }
+        const draft = draftOf(this.#index!, pointer);
+        return draft === 'draft-2020-12' ? null : draft;
+    }
+
+    /**
      * Whether a keyword is one JSON Schema added in 2019-09 or 2020-12 (see `newerKeywords`), which the schema's dialect
      * lacks: a draft before 2019-09, by its `$schema`, or OpenAPI 3.0.
      *
@@ -1022,26 +1076,43 @@ export class Converter {
      * @returns true if the dialect lacks it
      */
     #lacksNewer(keyword: string, pointer: string): boolean {
+        return newerKeywords.has(keyword) && this.#olderDialect(pointer) !== null;
+    }
+
+    /**
+     * Whether a keyword is beside a `$ref` that replaces the whole schema, as it does before 2019-09, so validators of
+     * the dialect ignore it: draft-04 (https://datatracker.ietf.org/doc/html/draft-pbryan-zyp-json-ref-03#section-3),
+     * draft-06 (https://datatracker.ietf.org/doc/html/draft-wright-json-schema-01#section-8), draft-07
+     * (https://json-schema.org/draft-07/draft-handrews-json-schema-01#rfc.section.8.3) and OpenAPI 3.0's Reference Object
+     * (https://spec.openapis.org/oas/v3.0.3#reference-object). From 2019-09, `$ref` applies beside its siblings.
+     *
+     * @param schema - schema object
+     * @param keyword - keyword of the schema
+     * @param pointer - JSON Pointer to the schema
+     * @returns true if validators of the dialect ignore it
+     */
+    #isBesideRef(schema: SchemaObject, keyword: string, pointer: string): boolean {
         return (
-            newerKeywords.has(keyword) &&
-            (this.#dialectOf(pointer) === 'openapi-3.0' ||
-                draftOf(this.#index!, pointer) !== 'draft-2020-12')
+            keyword !== '$ref' && schema.$ref !== undefined && this.#olderDialect(pointer) !== null
         );
     }
 
     /**
-     * A schema without the keywords its dialect lacks (see `#lacksNewer`), which validators of the dialect ignore.
+     * A schema without the keywords validators of its dialect ignore: those it lacks (see `#lacksNewer`), and those
+     * beside a `$ref` (see `#isBesideRef`).
      *
      * @param schema - schema object
      * @param pointer - JSON Pointer to the schema
      * @returns the schema, or a copy without those keywords
      */
     #inDialect(schema: SchemaObject, pointer: string): SchemaObject {
+        const isIgnored = (keyword: string): boolean =>
+            this.#lacksNewer(keyword, pointer) || this.#isBesideRef(schema, keyword, pointer);
         const keywords = Object.keys(schema);
-        return keywords.some(keyword => this.#lacksNewer(keyword, pointer))
+        return keywords.some(keyword => isIgnored(keyword))
             ? Object.fromEntries(
                   keywords
-                      .filter(keyword => !this.#lacksNewer(keyword, pointer))
+                      .filter(keyword => !isIgnored(keyword))
                       .map(keyword => [keyword, schema[keyword]])
               )
             : schema;

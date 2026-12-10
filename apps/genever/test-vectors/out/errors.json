@@ -1003,6 +1003,25 @@
       },
       "pointer": "#/prefixItems"
     },
+    "keyword beside $ref in draft-07": {
+      "schema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "type": "object",
+        "properties": {
+          "a": {
+            "$ref": "#/definitions/S",
+            "title": "A",
+            "maxLength": 2
+          }
+        },
+        "definitions": {
+          "S": {
+            "type": "string"
+          }
+        }
+      },
+      "pointer": "#/properties/a/maxLength"
+    },
     "discriminator mapping in code unit order": {
       "schema": {
         "openapi": "3.1.0",

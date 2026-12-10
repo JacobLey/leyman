@@ -305,12 +305,14 @@ func (c *converter) convert(value jsonv.Value, pointer string, inherited scope) 
 		return nil, err
 	}
 
-	types, err := c.check(schema, pointer, inherited)
+	known := c.inDialect(schema, pointer)
+
+	types, err := c.check(schema, known, pointer, inherited)
 	if err != nil {
 		return nil, err
 	}
 
-	schema = c.inDialect(schema, pointer)
+	schema = known
 
 	own, err := c.propertyTypes(schema, pointer)
 	if err != nil {
@@ -338,19 +340,20 @@ func (c *converter) convert(value jsonv.Value, pointer string, inherited scope) 
 	return c.nullable(schema, pointer, converted)
 }
 
-// check checks a schema's keywords, values and discriminator, and returns its types, or nil for any.
-func (c *converter) check(schema *jsonv.Object, pointer string, inherited scope) ([]jsonType, error) {
-	types, err := c.types(schema, pointer, inherited)
+// check checks a schema's keywords, and the values and discriminator of known, the schema without the keywords its
+// dialect ignores (see inDialect), and returns its types, or nil for any.
+func (c *converter) check(schema, known *jsonv.Object, pointer string, inherited scope) ([]jsonType, error) {
+	types, err := c.types(schema, known, pointer, inherited)
 	if err != nil {
 		return nil, err
 	}
 
-	if err := c.checkValues(schema, pointer, types); err != nil {
+	if err := c.checkValues(known, pointer, types); err != nil {
 		return nil, err
 	}
 
-	if discriminator, ok := schema.Get("discriminator"); ok {
-		if err := c.checkDiscriminator(schema, discriminator, pointer); err != nil {
+	if discriminator, ok := known.Get("discriminator"); ok {
+		if err := c.checkDiscriminator(known, discriminator, pointer); err != nil {
 			return nil, err
 		}
 	}

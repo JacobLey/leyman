@@ -295,9 +295,10 @@ func isApplicable(family, valueType jsonType) bool {
 	return valueType == family || (valueType == typeInteger && family == typeNumber)
 }
 
-// types checks every keyword of a schema is known and applies to its types, and returns its types, or nil for any.
-func (c *converter) types(schema *jsonv.Object, pointer string, inherited scope) ([]jsonType, error) {
-	types, err := readTypes(schema, pointer)
+// types checks every keyword of a schema is known, applies to its types and isn't ignored, and returns the types of
+// known, the schema without the keywords its dialect ignores (see inDialect), or nil for any.
+func (c *converter) types(schema, known *jsonv.Object, pointer string, inherited scope) ([]jsonType, error) {
+	types, err := readTypes(known, pointer)
 	if err != nil {
 		return nil, err
 	}
@@ -309,11 +310,7 @@ func (c *converter) types(schema *jsonv.Object, pointer string, inherited scope)
 	hasFamily := false
 
 	for _, keyword := range schema.SortedKeys() {
-		if unsupportedKeywords[keyword] {
-			return nil, gerr.Unsupported(quote(keyword)+" is not supported", childPointer(pointer, keyword))
-		}
-
-		isTyped, err := c.checkKeyword(keyword, types, pointer)
+		isTyped, err := c.checkKeyword(schema, keyword, types, pointer)
 		if err != nil {
 			return nil, err
 		}
@@ -330,13 +327,17 @@ func (c *converter) types(schema *jsonv.Object, pointer string, inherited scope)
 	return types, nil
 }
 
-// checkKeyword checks, in strict mode, that a keyword of a schema is known in its dialect and applies to one of its
-// types, and reports whether it is a type keyword.
-func (c *converter) checkKeyword(keyword string, types []jsonType, pointer string) (bool, error) {
+// checkKeyword checks that a keyword of a schema is supported, and, in strict mode, that it is known in its dialect,
+// isn't ignored and applies to one of its types, and reports whether it is a type keyword the dialect reads.
+func (c *converter) checkKeyword(schema *jsonv.Object, keyword string, types []jsonType, pointer string) (bool, error) {
 	keywordPointer := childPointer(pointer, keyword)
 	family, isTyped := typeKeywords[keyword]
 
 	switch {
+	case c.isBesideRef(schema, keyword, pointer):
+		return false, c.checkBesideRef(keyword, pointer)
+	case unsupportedKeywords[keyword]:
+		return false, gerr.Unsupported(quote(keyword)+" is not supported", keywordPointer)
 	case c.lacksNewer(keyword, pointer) || (!isTyped && !c.isKnownKeyword(keyword, pointer)):
 		return false, c.strictError("Unknown keyword "+quote(keyword), keywordPointer)
 	case isTyped:
@@ -346,24 +347,67 @@ func (c *converter) checkKeyword(keyword string, types []jsonType, pointer strin
 	}
 }
 
+// olderDialect is the name of the dialect of a schema if it is one before JSON Schema 2019-09: OpenAPI 3.0 (based on
+// draft-04), or a draft its `$schema` (or a parent's) names. It is empty for 2020-12.
+func (c *converter) olderDialect(pointer string) string {
+	if c.dialectOf(pointer) == OpenAPI30 {
+		return "OpenAPI 3.0"
+	}
+
+	if schemaDraft := c.index.draftOf(pointer); schemaDraft != draft202012 {
+		return string(schemaDraft)
+	}
+
+	return ""
+}
+
 // lacksNewer reports whether a keyword is one JSON Schema added in 2019-09 or 2020-12 (see newerKeywords), which the
 // schema's dialect lacks: a draft before 2019-09, by its `$schema`, or OpenAPI 3.0.
 func (c *converter) lacksNewer(keyword, pointer string) bool {
-	return newerKeywords[keyword] && (c.dialectOf(pointer) == OpenAPI30 || c.index.draftOf(pointer) != draft202012)
+	return newerKeywords[keyword] && c.olderDialect(pointer) != ""
 }
 
-// inDialect is a schema without the keywords its dialect lacks (see lacksNewer), which validators of the dialect
-// ignore: the schema itself, or a copy without them.
+// isBesideRef reports whether a keyword is beside a `$ref` that replaces the whole schema, as it does before 2019-09, so
+// validators of the dialect ignore it: draft-04
+// (https://datatracker.ietf.org/doc/html/draft-pbryan-zyp-json-ref-03#section-3), draft-06
+// (https://datatracker.ietf.org/doc/html/draft-wright-json-schema-01#section-8), draft-07
+// (https://json-schema.org/draft-07/draft-handrews-json-schema-01#rfc.section.8.3) and OpenAPI 3.0's Reference Object
+// (https://spec.openapis.org/oas/v3.0.3#reference-object). From 2019-09, `$ref` applies beside its siblings.
+func (c *converter) isBesideRef(schema *jsonv.Object, keyword, pointer string) bool {
+	_, hasRef := schema.Get("$ref")
+
+	return keyword != "$ref" && hasRef && c.olderDialect(pointer) != ""
+}
+
+// checkBesideRef fails, in strict mode, on a keyword beside a `$ref` that the schema's dialect ignores (see isBesideRef),
+// unless it is an annotation or a keyword that names the schema or holds others (see besideRefKeywords).
+func (c *converter) checkBesideRef(keyword, pointer string) error {
+	if strings.HasPrefix(keyword, "x-") || besideRefKeywords[keyword] {
+		return nil
+	}
+
+	return c.strictError(
+		"Keyword "+quote(keyword)+" beside "+quote("$ref")+" is ignored in "+c.olderDialect(pointer),
+		childPointer(pointer, keyword),
+	)
+}
+
+// inDialect is a schema without the keywords validators of its dialect ignore: those it lacks (see lacksNewer), and
+// those beside a `$ref` (see isBesideRef). It is the schema itself, or a copy without them.
 func (c *converter) inDialect(schema *jsonv.Object, pointer string) *jsonv.Object {
+	isIgnored := func(keyword string) bool {
+		return c.lacksNewer(keyword, pointer) || c.isBesideRef(schema, keyword, pointer)
+	}
+
 	keywords := schema.Keys()
-	if !slices.ContainsFunc(keywords, func(keyword string) bool { return c.lacksNewer(keyword, pointer) }) {
+	if !slices.ContainsFunc(keywords, isIgnored) {
 		return schema
 	}
 
 	known := jsonv.NewObject()
 
 	for _, keyword := range keywords {
-		if !c.lacksNewer(keyword, pointer) {
+		if !isIgnored(keyword) {
 			value, _ := schema.Get(keyword)
 			known.Set(keyword, value)
 		}

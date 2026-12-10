@@ -1,0 +1,5 @@
+---
+"genever": patch
+---
+
+The keywords beside a `$ref` are ignored in a schema whose `$schema` is draft-04, draft-06 or draft-07, or inside one, and in OpenAPI 3.0, as the `$ref` replaces the whole schema in those dialects ([draft-07 §8.3](https://json-schema.org/draft-07/draft-handrews-json-schema-01#rfc.section.8.3), [OpenAPI 3.0.3 Reference Object](https://spec.openapis.org/oas/v3.0.3#reference-object)). So of `{ "$schema": "http://json-schema.org/draft-07/schema#", "properties": { "a": { "$ref": "#/definitions/N", "type": "string" } }, "definitions": { "N": { "type": "number" } } }`, `a` is `N`, where it was `never`, though a draft-07 validator accepts `{ "a": 1 }`. In OpenAPI 3.0, `nullable: true` beside a `$ref` no longer adds `null`, as validators ignore it there too; `{ "allOf": [{ "$ref": "#/components/schemas/A" }], "nullable": true }` is still `A | null`. Strict mode fails on each such keyword, as in `Keyword "maxLength" beside "$ref" is ignored in draft-07`, but not on annotations, keywords starting with `x-`, or those that name the schema or hold others (`$schema`, `$id`, `$comment`, `definitions`, `$defs`), as ignoring them changes nothing.

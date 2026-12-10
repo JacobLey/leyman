@@ -92,4 +92,22 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         schema: { type: 'array', items: { type: 'number' }, maxItems: 0 },
         samples: [[]],
     },
+    // Draft-07 ignores the keywords beside a `$ref`, which replaces the whole schema
+    refSiblingsDraft07: {
+        schema: {
+            // eslint-disable-next-line unicorn/prefer-https -- Draft-07's own $schema is http
+            $schema: 'http://json-schema.org/draft-07/schema#',
+            type: 'object',
+            properties: {
+                closed: {
+                    $ref: '#/definitions/Open',
+                    properties: { a: { type: 'string' } },
+                    additionalProperties: false,
+                },
+                typed: { $ref: '#/definitions/Number', enum: ['a'] },
+            },
+            definitions: { Open: { type: 'object' }, Number: { type: 'number' } },
+        },
+        samples: [{}, { closed: { a: 'a', b: 1 } }, { closed: { a: 1 }, typed: 1 }],
+    },
 };

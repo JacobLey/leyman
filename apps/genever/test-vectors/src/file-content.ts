@@ -1,6 +1,7 @@
 /* eslint-disable import-x/no-extraneous-dependencies -- The whole file is only loaded by the populate-files target */
 import type { Schema } from 'juniper';
 import type { PopulateFileParams } from 'load-populate-files';
+import { Ajv } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import * as fc from 'fast-check';
 import { components } from 'juniper';
@@ -26,6 +27,13 @@ const samplesOf = (schema: Schema<unknown>): unknown[] =>
     fc.sample(makeArbitrary(schema), { numRuns: sampleCount, seed });
 
 const ajv = new Ajv2020({ strict: false });
+// Draft-07 ignores the keywords beside a `$ref` (https://json-schema.org/draft-07/draft-handrews-json-schema-01#rfc.section.8.3),
+// which Ajv only does with `ignoreKeywordsWithRef`, and even then it still applies `type`. It logs each schema that has
+// them, so its logger is off.
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- Ajv's only way to ignore the keywords beside a $ref
+const ajvDraft07 = new Ajv({ strict: false, ignoreKeywordsWithRef: true, logger: false });
+// eslint-disable-next-line unicorn/prefer-https -- Draft-07's own $schema is http
+const draft07 = 'http://json-schema.org/draft-07/schema#';
 
 /**
  * Check every sample is valid, as they are written by hand.
@@ -41,7 +49,9 @@ const validSamples = (
     schema: unknown,
     samples: readonly unknown[]
 ): readonly unknown[] => {
-    const validate = ajv.compile(schema as object);
+    const validate = (
+        (schema as { $schema?: unknown }).$schema === draft07 ? ajvDraft07 : ajv
+    ).compile(schema as object);
     for (const sample of samples) {
         if (!validate(sample)) {
             throw new Error(`Sample ${JSON.stringify(sample)} of ${name} is invalid`);

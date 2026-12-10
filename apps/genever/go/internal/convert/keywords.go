@@ -125,6 +125,17 @@ var newerKeywords = setOf(
 	keywordUnevaluatedProperties,
 )
 
+// besideRefKeywords are the keywords strict mode allows beside a `$ref` in a dialect that ignores them (drafts before
+// 2019-09 and OpenAPI 3.0): annotations, and keywords that name the schema or hold others rather than constrain the
+// value. Ignoring them doesn't change the type, while any other keyword beside the `$ref` looks like it constrains the
+// value, and doesn't.
+//
+//nolint:gochecknoglobals // Never changed
+var besideRefKeywords = setOf(
+	"$anchor", "$comment", keywordDefs, "$id", "$schema", "default", "definitions", "deprecated", "description",
+	"example", "examples", "externalDocs", "id", "readOnly", "title", "writeOnly", "xml",
+)
+
 // openAPIKeywords are the keywords OpenAPI (3.0 and 3.1) adds to its schemas. None of them change the type.
 //
 //nolint:gochecknoglobals // Never changed

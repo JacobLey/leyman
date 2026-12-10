@@ -125,11 +125,14 @@ suite('references', () => {
         );
     });
 
+    // OpenAPI 3.0 ignores the keywords beside a `$ref`, but not those beside an `allOf` of one
     test('reference with other keywords', () => {
         expectGenerated(
             {
                 type: 'object',
-                properties: { a: { $ref: '#/$defs/A', description: 'An A', nullable: true } },
+                properties: {
+                    a: { allOf: [{ $ref: '#/$defs/A' }], description: 'An A', nullable: true },
+                },
                 $defs: { A: { type: 'string' } },
             },
             { Schema: '{ a?: A | null }', A: 'string' },

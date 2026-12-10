@@ -1,0 +1,46 @@
+{
+  "schema": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+      "closed": {
+        "$ref": "#/definitions/Open",
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      "typed": {
+        "$ref": "#/definitions/Number",
+        "enum": [
+          "a"
+        ]
+      }
+    },
+    "definitions": {
+      "Open": {
+        "type": "object"
+      },
+      "Number": {
+        "type": "number"
+      }
+    }
+  },
+  "samples": [
+    {},
+    {
+      "closed": {
+        "a": "a",
+        "b": 1
+      }
+    },
+    {
+      "closed": {
+        "a": 1
+      },
+      "typed": 1
+    }
+  ]
+}
