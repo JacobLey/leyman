@@ -9,7 +9,7 @@
 d99ae5c8e0331d2a39cf1fe0d17cbd974a18930e9e87862f02f92401084e0c22  apps/xenever/dist/lib/errors.d.ts
 d7084f22517270842dbb1f9c9197f154bb003727efca7306ec975cd2cf7ef666  apps/xenever/dist/lib/parse.d.ts
 cbbfcd3d09dfcea6e630adf4c24dd2346d38310f1d4bf50b4b8cfea26d79765a  apps/xenever/dist/lib/schema/builders.d.ts
-6e3b30829512d5d81e9984ff5244df36a675dce2a3aece05147a095d2a504a92  apps/xenever/dist/lib/schema/infer.d.ts
+a779d827a2a115fbbbe3dab871d478e7d9259fcd5743af98257d10666cb52aa8  apps/xenever/dist/lib/schema/infer.d.ts
 4f302659fcea2137b9976607f6522659ce748221df761af061ff6a5319d9b458  apps/xenever/dist/lib/schema/ir.d.ts
 ce921e4f0cd2158211351dcd4a6bdd7220c552f66725923b94be7f96d26f2299  apps/xenever/dist/lib/standard-schema.d.ts
 eaed2b5563df51466e0fea54867e4e0a9990c0b1cd1097ca9f092ec38b0352fb  apps/xenever/dist/lib/x.d.ts

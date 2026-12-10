@@ -15,6 +15,7 @@ import type {
     ModelGroup,
     Particle,
     SimpleType,
+    Type,
     UnionType,
 } from './ir.js';
 
@@ -636,10 +637,10 @@ interface AnyTypeName {
 /**
  * What `parse` returns for an element: its simple value, or an object of attributes and content; `null`
  * too when nillable. With `types` on an element of a complex type, a union over its type and each of them,
- * told apart by `type`; an element of a simple type or of `xs:anyType` keeps its own type's value whatever
- * `xsi:type` selects. An abstract
- * element is never in a document, and an element of an abstract type without `types` never valid, so they
- * have no value.
+ * told apart by `type`: the complex types its getter returns, so one typed `x.Type[]`, as the getter of an
+ * element of a simple type is, still gives the declared type's `type`. An element of a simple type or of
+ * `xs:anyType` keeps its own type's value whatever `xsi:type` selects. An abstract element is never in a
+ * document, and an element of an abstract type without `types` never valid, so they have no value.
  *
  * @template E - an element declaration
  */
@@ -649,10 +650,10 @@ export type ElementValue<E> = E extends { readonly abstract: true }
       ?
             | (E extends { readonly nillable: infer N } ? (true extends N ? null : never) : never)
             | (T extends ComplexType
-                  ? E extends { readonly types: () => infer A extends readonly ComplexType[] }
+                  ? E extends { readonly types: () => infer A extends readonly Type[] }
                       ? T extends AnyTypeName
                           ? ComplexValue<T>
-                          : TypedValue<A[number] | T>
+                          : TypedValue<Extract<A[number], ComplexType> | T>
                       : T extends { readonly abstract: true }
                         ? never
                         : ComplexValue<T>

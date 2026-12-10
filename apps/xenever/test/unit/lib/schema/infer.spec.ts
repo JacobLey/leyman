@@ -503,6 +503,19 @@ suite('Infer', () => {
             >();
         });
 
+        test('An element whose types getter returns x.Type[] still says its type', () => {
+            const typed = x.element('e', shape, { types: (): x.Type[] => [circle] });
+            const readonlyTyped = x.element('e', shape, {
+                types: (): readonly x.Type[] => [circle],
+            });
+            const complexTyped = x.element('e', shape, {
+                types: (): x.ComplexType[] => [circle],
+            });
+            expectTypeOf(inferred(typed)).toEqualTypeOf(inferred(complexTyped));
+            expectTypeOf(inferred(readonlyTyped)).toEqualTypeOf(inferred(complexTyped));
+            expectTypeOf(inferred(typed).type).toEqualTypeOf<'Shape'>();
+        });
+
         test('An element without types keeps the value of its type', () => {
             expectTypeOf(inferred(x.element('e', shape))).toEqualTypeOf<{
                 attributes: { id?: string };
