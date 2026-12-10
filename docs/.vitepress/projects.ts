@@ -531,6 +531,7 @@ export const packages: readonly Package[] = [
             },
             { text: 'Reference', items: [{ text: 'API', link: 'reference/api' }] },
             { text: 'Why lease-cache', link: 'why' },
+            { text: 'Comparison', link: 'comparison' },
         ],
     },
     {

@@ -61,7 +61,7 @@ Leases are how memcache at Facebook solves the same problems ([Scaling Memcache 
 | Load finishing after an invalidation                       | not cached  | cached until it expires              |
 | Memory tier, stale-while-revalidate on expiry, many stores | ❌          | ✅                                   |
 
-See [Why lease-cache](/packages/lease-cache/why) for the full comparison.
+The [comparison](/packages/lease-cache/comparison) runs lease-cache and these libraries through the same scenarios every night, and [Why lease-cache](/packages/lease-cache/why) covers what the report doesn't.
 
 ## Related
 

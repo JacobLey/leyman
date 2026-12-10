@@ -5,6 +5,7 @@ import CategoryCards from './components/CategoryCards.vue';
 import DemoCards from './components/DemoCards.vue';
 import GeneverComparison from './components/GeneverComparison.vue';
 import InfrastructureCards from './components/InfrastructureCards.vue';
+import LeaseCacheComparison from './components/LeaseCacheComparison.vue';
 import PackageCards from './components/PackageCards.vue';
 import ProjectHeader from './components/ProjectHeader.vue';
 import ProjectRelated from './components/ProjectRelated.vue';
@@ -20,6 +21,7 @@ export default {
         app.component('DemoCards', DemoCards);
         app.component('GeneverComparison', GeneverComparison);
         app.component('InfrastructureCards', InfrastructureCards);
+        app.component('LeaseCacheComparison', LeaseCacheComparison);
         app.component('PackageCards', PackageCards);
         app.component('ProjectHeader', ProjectHeader);
         app.component('ProjectRelated', ProjectRelated);
