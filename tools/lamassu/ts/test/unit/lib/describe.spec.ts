@@ -1,0 +1,55 @@
+import { expect } from '@leyman/expect';
+import { suite, test } from 'mocha-chain';
+import { analyze } from '#internal/lib/analyze.js';
+import { describeCompiled } from '#internal/lib/describe.js';
+import { domainDocument } from '#test/helpers/domain.js';
+
+suite('describeCompiled', () => {
+    test('Describes what the analyzer derived, as plain data', () => {
+        const description = describeCompiled(analyze(domainDocument, {}));
+        // eslint-disable-next-line unicorn/prefer-structured-clone -- the JSON round trip is the assertion: the description must survive serialization, which structuredClone doesn't check
+        expect(JSON.parse(JSON.stringify(description))).to.deep.equal(description);
+        expect(description.required).to.deep.equal({
+            viewerFacts: ['suspended'],
+            rowFacts: { document: ['legalHold'] },
+            loaders: [],
+        });
+        expect(description.delegationDepth).to.equal(1);
+        expect(description.resources.folder?.tiers).to.deep.equal([
+            { tier: 1, kind: 'viewer', name: 'memberWorkspaces' },
+            { tier: 2, kind: 'viewer', name: 'adminOrgs' },
+            { tier: 3, kind: 'viewer', name: 'suspended' },
+            { tier: 4, kind: 'row', name: 'orgAncestors', key: ['orgId'] },
+        ]);
+        expect(description.resources.attachment?.tiers).to.deep.equal([
+            {
+                tier: 1,
+                kind: 'visible',
+                name: 'visible(document.body, via documentId)',
+                view: 'document.body',
+                via: ['documentId'],
+                self: false,
+            },
+        ]);
+        expect(description.resources.attachment?.views.content).to.deep.equal({
+            columns: ['id', 'documentId', 'filename'],
+            allow: [
+                {
+                    name: 'documentBody',
+                    tier: 1,
+                    columns: ['documentId'],
+                    copySafe: true,
+                    code: false,
+                },
+            ],
+            deny: [
+                { name: 'malware', tier: 0, columns: ['malware'], copySafe: false, code: false },
+            ],
+        });
+        expect(description.resources.document?.near.map(rule => rule.name)).to.deep.equal([
+            'author',
+            'member',
+            'orgMember',
+        ]);
+    });
+});
