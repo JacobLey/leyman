@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- genever`, never by hand.
-f4ff7e4372afdece2df12ead754b440f35f2e1fca1f62875c5b1f2eecb52123d  apps/genever/go/README.md
+bdf8b52691d49276c8ac10f98224b9493bc4e566034d2b4998b481c478465fb5  apps/genever/go/README.md
 c389424ea23c1ab16c1b76f0ae2862e7817e2132aec1d2d96b5004ba7bb2a34f  apps/genever/ts/README.md
 78345dd8a11a994e5d38f1d1f134b3032394d3a6b9b09948883df4fa4a93244f  apps/genever/ts/WHY-GENEVER.md
 bfa17005dc9bc087d51a96981d0e545397e7fb8e4381f07fd9b83105e96c9f87  apps/genever/ts/dist/genever-file.d.ts
