@@ -9,6 +9,7 @@ A schema can be valid JSON Schema and still be a mistake. Validators ignore thes
 ## Keywords that do nothing
 
 - An unknown keyword, such as a misspelled `maxLenght`. Keywords starting with `x-` are allowed, as are OpenAPI's keywords in an OpenAPI document or with `openApi30`.
+- A keyword JSON Schema added in 2019-09 or 2020-12, such as `unevaluatedProperties` or `prefixItems`, in a schema whose `$schema` is draft-07 or earlier, or in OpenAPI 3.0, which don't have it.
 - A type specific keyword in a schema without a `type`, or whose `type` it doesn't apply to, such as `maxLength` on a number. Subschemas of `allOf`, `anyOf`, `oneOf`, `if`/`then`/`else` and `not` inherit their parent's type.
 - A `required` property that isn't in `properties`, of the schema or a parent.
 - `then` or `else` without `if`.

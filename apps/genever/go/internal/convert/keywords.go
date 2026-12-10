@@ -24,6 +24,7 @@ const (
 	keywordAllOf                 = "allOf"
 	keywordDefs                  = "$defs"
 	keywordDependencies          = "dependencies"
+	keywordDependentRequired     = "dependentRequired"
 	keywordDependentSchemas      = "dependentSchemas"
 	keywordElse                  = "else"
 	keywordExclusiveMaximum      = "exclusiveMaximum"
@@ -66,7 +67,7 @@ var typeKeywords = map[string]jsonType{
 	"multipleOf":                 typeNumber,
 	keywordAdditionalProperties:  typeObject,
 	keywordDependencies:          typeObject,
-	"dependentRequired":          typeObject,
+	keywordDependentRequired:     typeObject,
 	keywordDependentSchemas:      typeObject,
 	"maxProperties":              typeObject,
 	"minProperties":              typeObject,
@@ -109,6 +110,19 @@ var unsupportedKeywords = setOf("$dynamicRef", "$recursiveRef")
 var approximateKeywords = setOf(
 	"$dynamicRef", "$recursiveRef", "$ref", keywordAllOf, keywordAnyOf, keywordElse, "if", "not", keywordOneOf,
 	keywordThen,
+)
+
+// newerKeywords are the keywords JSON Schema added in 2019-09 and 2020-12 that change the type (or that strict mode
+// checks), which drafts before them and OpenAPI 3.0 (based on draft-04) don't have. Their validators ignore them, as
+// Ajv's draft-07 vocabularies do, so genever does too:
+// https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/vocabularies/draft7.ts#L8-L15.
+// The keywords draft-06 and draft-07 added stay known in older drafts, as Ajv's applicator and validation vocabularies
+// apply them in every draft.
+//
+//nolint:gochecknoglobals // Never changed
+var newerKeywords = setOf(
+	keywordDependentRequired, keywordDependentSchemas, "maxContains", "minContains", keywordPrefixItems, "unevaluatedItems",
+	keywordUnevaluatedProperties,
 )
 
 // openAPIKeywords are the keywords OpenAPI (3.0 and 3.1) adds to its schemas. None of them change the type.

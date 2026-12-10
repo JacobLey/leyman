@@ -47,7 +47,7 @@ func numberBound(inclusive, exclusive bound, direction float64) rangeBound {
 // number is the type of a schema's numbers, or integers.
 func (c *converter) number(schema *jsonv.Object, pointer string, valueType jsonType) (*model.Type, error) {
 	// OpenAPI 3.0 and draft-04 mark `minimum` and `maximum` exclusive with booleans
-	isBooleanAllowed := c.dialectOf(pointer) == OpenAPI30 || c.index.isDraft04(pointer)
+	isBooleanAllowed := c.dialectOf(pointer) == OpenAPI30 || c.index.draftOf(pointer) == draft04
 	bounds := map[string]bound{}
 
 	for _, keyword := range []string{keywordMinimum, keywordExclusiveMinimum, keywordMaximum, keywordExclusiveMaximum} {
@@ -309,22 +309,16 @@ func (c *converter) types(schema *jsonv.Object, pointer string, inherited scope)
 	hasFamily := false
 
 	for _, keyword := range schema.SortedKeys() {
-		keywordPointer := childPointer(pointer, keyword)
 		if unsupportedKeywords[keyword] {
-			return nil, gerr.Unsupported(quote(keyword)+" is not supported", keywordPointer)
+			return nil, gerr.Unsupported(quote(keyword)+" is not supported", childPointer(pointer, keyword))
 		}
 
-		if family, ok := typeKeywords[keyword]; ok {
-			hasFamily = true
-
-			err = c.checkFamily(keyword, family, types, keywordPointer)
-		} else if !c.isKnownKeyword(keyword, pointer) {
-			err = c.strictError("Unknown keyword "+quote(keyword), keywordPointer)
-		}
-
+		isTyped, err := c.checkKeyword(keyword, types, pointer)
 		if err != nil {
 			return nil, err
 		}
+
+		hasFamily = hasFamily || isTyped
 	}
 
 	// A schema without a type accepts every type. Its keywords constrain only their own, so (outside strict mode,
@@ -336,13 +330,55 @@ func (c *converter) types(schema *jsonv.Object, pointer string, inherited scope)
 	return types, nil
 }
 
+// checkKeyword checks, in strict mode, that a keyword of a schema is known in its dialect and applies to one of its
+// types, and reports whether it is a type keyword.
+func (c *converter) checkKeyword(keyword string, types []jsonType, pointer string) (bool, error) {
+	keywordPointer := childPointer(pointer, keyword)
+	family, isTyped := typeKeywords[keyword]
+
+	switch {
+	case c.lacksNewer(keyword, pointer) || (!isTyped && !c.isKnownKeyword(keyword, pointer)):
+		return false, c.strictError("Unknown keyword "+quote(keyword), keywordPointer)
+	case isTyped:
+		return true, c.checkFamily(keyword, family, types, keywordPointer)
+	default:
+		return false, nil
+	}
+}
+
+// lacksNewer reports whether a keyword is one JSON Schema added in 2019-09 or 2020-12 (see newerKeywords), which the
+// schema's dialect lacks: a draft before 2019-09, by its `$schema`, or OpenAPI 3.0.
+func (c *converter) lacksNewer(keyword, pointer string) bool {
+	return newerKeywords[keyword] && (c.dialectOf(pointer) == OpenAPI30 || c.index.draftOf(pointer) != draft202012)
+}
+
+// inDialect is a schema without the keywords its dialect lacks (see lacksNewer), which validators of the dialect
+// ignore: the schema itself, or a copy without them.
+func (c *converter) inDialect(schema *jsonv.Object, pointer string) *jsonv.Object {
+	keywords := schema.Keys()
+	if !slices.ContainsFunc(keywords, func(keyword string) bool { return c.lacksNewer(keyword, pointer) }) {
+		return schema
+	}
+
+	known := jsonv.NewObject()
+
+	for _, keyword := range keywords {
+		if !c.lacksNewer(keyword, pointer) {
+			value, _ := schema.Get(keyword)
+			known.Set(keyword, value)
+		}
+	}
+
+	return known
+}
+
 // isKnownKeyword reports whether a keyword that applies to every type is known, in the schema's dialect.
 func (c *converter) isKnownKeyword(keyword, pointer string) bool {
 	dialect := c.dialectOf(pointer)
 
 	return strings.HasPrefix(keyword, "x-") ||
 		// Draft-04 names a schema's resource with `id`
-		(keyword == "id" && c.index.isDraft04(pointer)) ||
+		(keyword == "id" && c.index.draftOf(pointer) == draft04) ||
 		genericKeywords[keyword] ||
 		// Also in plain JSON Schema: Juniper emits it for discriminated `oneOf`s, and Ajv supports it
 		keyword == "discriminator" ||

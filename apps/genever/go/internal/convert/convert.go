@@ -310,6 +310,8 @@ func (c *converter) convert(value jsonv.Value, pointer string, inherited scope) 
 		return nil, err
 	}
 
+	schema = c.inDialect(schema, pointer)
+
 	own, err := c.propertyTypes(schema, pointer)
 	if err != nil {
 		return nil, err

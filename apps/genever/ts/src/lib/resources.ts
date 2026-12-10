@@ -48,9 +48,29 @@ export const schemaMapKeywords = [
 ] as const;
 
 /**
- * `$schema` of draft-04, which names a schema's resource with `id` rather than `$id`.
+ * `$schema` of a draft before 2019-09: draft-04, which names a schema's resource with `id` rather than `$id`, draft-06 or
+ * draft-07. Each lacks the keywords 2019-09 and 2020-12 added (see `newerKeywords`).
  */
-const draft04Schema = /^https?:\/\/json-schema\.org\/draft-04\/(?:hyper-)?schema#?$/v;
+const olderDraftSchema =
+    /^https?:\/\/json-schema\.org\/(?<draft>draft-0[467])\/(?:hyper-)?schema#?$/v;
+
+/**
+ * Which draft of JSON Schema a schema is read as: one before 2019-09 that its `$schema` (or a parent's) names, or else
+ * 2020-12.
+ */
+export type Draft = 'draft-04' | 'draft-06' | 'draft-07' | 'draft-2020-12';
+
+/**
+ * The draft a schema declares by its `$schema`, or `null` if it declares none. Any other `$schema` is read as 2020-12.
+ *
+ * @param schema - schema object
+ * @returns draft of the schema, and every schema it contains, or `null` to inherit its parent's
+ */
+export const declaredDraft = (schema: Readonly<Record<string, unknown>>): Draft | null =>
+    typeof schema.$schema === 'string'
+        ? ((olderDraftSchema.exec(schema.$schema)?.groups!.draft as Draft | undefined) ??
+          'draft-2020-12')
+        : null;
 
 /**
  * Whether a schema declares itself draft-04 by its `$schema`, or `null` if it declares no dialect.
@@ -58,8 +78,10 @@ const draft04Schema = /^https?:\/\/json-schema\.org\/draft-04\/(?:hyper-)?schema
  * @param schema - schema object
  * @returns whether the schema, and every schema it contains, is draft-04, or `null` to inherit its parent's
  */
-export const declaresDraft04 = (schema: Readonly<Record<string, unknown>>): boolean | null =>
-    typeof schema.$schema === 'string' ? draft04Schema.test(schema.$schema) : null;
+export const declaresDraft04 = (schema: Readonly<Record<string, unknown>>): boolean | null => {
+    const draft = declaredDraft(schema);
+    return draft === null ? null : draft === 'draft-04';
+};
 
 /**
  * Keyword that names a schema's resource: `$id`, or `id` in draft-04.
@@ -122,9 +144,10 @@ export interface DocumentIndex {
      */
     readonly baseUris: ReadonlyMap<string, string>;
     /**
-     * JSON Pointers of the schemas that are draft-04, by their own or a parent's `$schema`.
+     * Draft of each schema before 2019-09, by its own or a parent's `$schema`, keyed by its JSON Pointer. Others are
+     * 2020-12.
      */
-    readonly draft04: ReadonlySet<string>;
+    readonly olderDrafts: ReadonlyMap<string, Draft>;
     /**
      * Schemas named by `$anchor` (or `$dynamicAnchor`), keyed by base URI and anchor, e.g. `https://a.com/b.json#name`.
      */
@@ -232,7 +255,7 @@ const followPointer = (target: Target, pointer: string): Target | null => {
 class Indexer {
     readonly #anchors = new Map<string, Target>();
     readonly #baseUris = new Map<string, string>();
-    readonly #draft04 = new Set<string>();
+    readonly #olderDrafts = new Map<string, Draft>();
     readonly #references = new Map<string, string>();
     readonly #resources = new Map<string, Target>();
 
@@ -249,7 +272,7 @@ class Indexer {
         return {
             anchors: this.#anchors,
             baseUris: this.#baseUris,
-            draft04: this.#draft04,
+            olderDrafts: this.#olderDrafts,
             references: this.#references,
             resources: this.#resources,
         };
@@ -261,23 +284,23 @@ class Indexer {
      * @param schema - schema to index
      * @param pointer - JSON Pointer to the schema
      * @param parentBaseUri - base URI of the schema's parent
-     * @param isParentDraft04 - whether the schema's parent is draft-04
+     * @param parentDraft - draft of the schema's parent
      * @throws {GeneverInvalidSchemaError} if an identifier is invalid or declared twice
      */
     public visit(
         schema: unknown,
         pointer: string,
         parentBaseUri: string,
-        isParentDraft04: boolean
+        parentDraft: Draft
     ): void {
         if (!isSchemaObject(schema)) {
             return;
         }
-        const isDraft04 = declaresDraft04(schema) ?? isParentDraft04;
-        if (isDraft04) {
-            this.#draft04.add(pointer);
+        const draft = declaredDraft(schema) ?? parentDraft;
+        if (draft !== 'draft-2020-12') {
+            this.#olderDrafts.set(pointer, draft);
         }
-        const baseUri = this.#identify(schema, pointer, parentBaseUri, isDraft04);
+        const baseUri = this.#identify(schema, pointer, parentBaseUri, draft === 'draft-04');
         this.#baseUris.set(pointer, baseUri);
         const reference = typeof schema.$ref === 'string' ? resolveUri(schema.$ref, baseUri) : null;
         const referenced = reference ? `${reference.uri}#${reference.fragment}` : null;
@@ -289,7 +312,7 @@ class Indexer {
         for (const keyword of schemaKeywords) {
             const value = schema[keyword];
             if (isSchemaObject(value)) {
-                this.visit(value, childPointer(pointer, keyword), baseUri, isDraft04);
+                this.visit(value, childPointer(pointer, keyword), baseUri, draft);
             }
         }
         for (const keyword of schemaArrayKeywords) {
@@ -300,7 +323,7 @@ class Indexer {
             const keywordPointer = childPointer(pointer, keyword);
             for (const [i, member] of value.entries()) {
                 if (isSchemaObject(member)) {
-                    this.visit(member, childPointer(keywordPointer, i), baseUri, isDraft04);
+                    this.visit(member, childPointer(keywordPointer, i), baseUri, draft);
                 }
             }
         }
@@ -313,7 +336,7 @@ class Indexer {
             for (const key of visitOrder(value)) {
                 const member = value[key];
                 if (isSchemaObject(member)) {
-                    this.visit(member, childPointer(keywordPointer, key), baseUri, isDraft04);
+                    this.visit(member, childPointer(keywordPointer, key), baseUri, draft);
                 }
             }
         }
@@ -331,7 +354,7 @@ class Indexer {
         addTarget(this.#resources, uri, { pointer, schema: file.document }, pointer);
         this.#baseUris.set(pointer, uri);
         for (const { pointer: schemaPointer, schema } of file.schemas) {
-            this.visit(schema, `${uri}${schemaPointer}`, uri, false);
+            this.visit(schema, `${uri}${schemaPointer}`, uri, 'draft-2020-12');
         }
     }
 
@@ -425,7 +448,12 @@ export const indexDocument = (
     for (const { pointer, schema } of schemas) {
         // The root's own `$id` resolves against the URI the document was read from, and the components of an OpenAPI
         // document against the document's
-        indexer.visit(schema, pointer, pointer === '#' ? baseUri : documentUri, isDraft04);
+        indexer.visit(
+            schema,
+            pointer,
+            pointer === '#' ? baseUri : documentUri,
+            isDraft04 ? 'draft-04' : 'draft-2020-12'
+        );
     }
     for (const uri of files.keys().toArray().toSorted(compareCodeUnits)) {
         indexer.visitFile(uri, files.get(uri)!);
@@ -450,14 +478,14 @@ const indexedAncestor = (index: DocumentIndex, pointer: string): string => {
 };
 
 /**
- * Whether a schema is draft-04, by its own or a parent's `$schema`.
+ * Draft of a schema, by its own or a parent's `$schema`.
  *
  * @param index - index of the document
  * @param pointer - JSON Pointer to the schema
- * @returns true if the schema is draft-04
+ * @returns draft of the schema
  */
-export const isDraft04Schema = (index: DocumentIndex, pointer: string): boolean =>
-    index.draft04.has(indexedAncestor(index, pointer));
+export const draftOf = (index: DocumentIndex, pointer: string): Draft =>
+    index.olderDrafts.get(indexedAncestor(index, pointer)) ?? 'draft-2020-12';
 
 /**
  * Resolve a `$ref`, against the base URI of the schema it is in.

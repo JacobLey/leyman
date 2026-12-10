@@ -56,14 +56,12 @@ func TestInvalidSchema(t *testing.T) {
 		"prefixItems is not an array":                       `{ "type": "array", "prefixItems": {} }`,
 		"dependentRequired is not an object":                `{ "type": "object", "dependentRequired": [] }`,
 		"dependentRequired is not strings":                  `{ "type": "object", "dependentRequired": { "a": [1] } }`,
-		"nullable is not a boolean":                         `{ "type": "string", "nullable": "yes" }`,
 		"minLength is not an integer":                       `{ "type": "string", "minLength": "a" }`,
 		"maxLength is not an integer":                       `{ "type": "string", "maxLength": "a" }`,
 		"maxItems is negative":                              `{ "type": "array", "maxItems": -1 }`,
 		"minProperties is negative":                         `{ "type": "object", "minProperties": -1 }`,
 		"maxProperties is negative":                         `{ "type": "object", "maxProperties": -1 }`,
 		"minimum is not a number":                           `{ "type": "number", "minimum": "1" }`,
-		"exclusiveMaximum is not a boolean":                 `{ "type": "number", "exclusiveMaximum": "1" }`,
 		"discriminator is not an object":                    `{ "type": "object", "discriminator": 1 }`,
 		"discriminator has no propertyName":                 `{ "type": "object", "discriminator": {} }`,
 		"discriminator mapping is not object":               `{ "type": "object", "required": ["a"], "properties": { "a": true }, "discriminator": { "propertyName": "a", "mapping": 1 } }`,
@@ -124,14 +122,30 @@ func TestAliasDoesNotResolve(t *testing.T) {
 	}
 }
 
+// TestInvalidOpenAPI30Schema checks the keywords only OpenAPI 3.0 has, or reads differently, are invalid there.
+func TestInvalidOpenAPI30Schema(t *testing.T) {
+	t.Parallel()
+
+	runInvalidIn(t, openAPI30(), map[string]string{
+		"nullable is not a boolean":         `{ "type": "string", "nullable": "yes" }`,
+		"exclusiveMaximum is not a boolean": `{ "type": "number", "exclusiveMaximum": "1" }`,
+	})
+}
+
 func runInvalid(t *testing.T, invalid map[string]string) {
+	t.Helper()
+
+	runInvalidIn(t, strict(), invalid)
+}
+
+func runInvalidIn(t *testing.T, options convert.Options, invalid map[string]string) {
 	t.Helper()
 
 	for name, schema := range invalid {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 
-			if err := convertError(t, schema, openAPI30()); !errors.Is(err, gerr.ErrInvalidSchema) {
+			if err := convertError(t, schema, options); !errors.Is(err, gerr.ErrInvalidSchema) {
 				t.Errorf("got %v", err)
 			}
 		})

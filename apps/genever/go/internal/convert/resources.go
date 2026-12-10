@@ -34,16 +34,43 @@ var schemaMapKeywords = []string{
 }
 
 var (
-	draft04Schema = regexp.MustCompile(`^https?://json-schema\.org/draft-04/(?:hyper-)?schema#?$`)
-	anchorName    = regexp.MustCompile(`^[A-Z_a-z][\w\-.]*$`)
+	// olderDraftSchema is the `$schema` of a draft before 2019-09: draft-04, which names a schema's resource with `id`
+	// rather than `$id`, draft-06 or draft-07. Each lacks the keywords 2019-09 and 2020-12 added (see newerKeywords).
+	olderDraftSchema = regexp.MustCompile(`^https?://json-schema\.org/(draft-0[467])/(?:hyper-)?schema#?$`)
+	anchorName       = regexp.MustCompile(`^[A-Z_a-z][\w\-.]*$`)
 )
+
+// A draft is the draft of JSON Schema a schema is read as: one before 2019-09 that its `$schema` (or a parent's)
+// names, or else 2020-12.
+type draft string
+
+const (
+	draft04     draft = "draft-04"
+	draft202012 draft = "draft-2020-12"
+)
+
+// declaredDraft is the draft a schema declares by its `$schema`, and whether it declares one at all. Any other
+// `$schema` is read as 2020-12.
+func declaredDraft(schema *jsonv.Object) (draft, bool) {
+	value, _ := schema.Get("$schema")
+
+	uri, ok := value.(string)
+	if !ok {
+		return draft202012, false
+	}
+
+	if match := olderDraftSchema.FindStringSubmatch(uri); match != nil {
+		return draft(match[1]), true
+	}
+
+	return draft202012, true
+}
 
 // declaresDraft04 reports whether a schema's `$schema` is draft-04, and then whether it has a `$schema` at all.
 func declaresDraft04(schema *jsonv.Object) (bool, bool) {
-	value, _ := schema.Get("$schema")
-	uri, ok := value.(string)
+	declared, ok := declaredDraft(schema)
 
-	return ok && draft04Schema.MatchString(uri), ok
+	return declared == draft04, ok
 }
 
 // idKeywordOf is the keyword naming a schema's resource: draft-04's `id`, unless it has a `$id`.
@@ -65,8 +92,9 @@ type target struct {
 type documentIndex struct {
 	// baseURIs is the base URI of each schema with one of its own (the root, and each resource), by JSON Pointer.
 	baseURIs map[string]string
-	// draft04 holds the JSON Pointers of the schemas read as draft-04.
-	draft04 map[string]bool
+	// olderDrafts is the draft of each schema before 2019-09, by its own or a parent's `$schema`, by JSON Pointer.
+	// Others are 2020-12.
+	olderDrafts map[string]draft
 	// anchors are the schemas named by `$anchor`, by absolute URI with the anchor as fragment.
 	anchors map[string]target
 	// resources are the schemas named by a URI: the document, and each `$id`.
@@ -171,22 +199,22 @@ type indexer struct {
 }
 
 // visit indexes a schema and every schema in it.
-func (x *indexer) visit(value jsonv.Value, pointer, parentBaseURI string, isParentDraft04 bool) error {
+func (x *indexer) visit(value jsonv.Value, pointer, parentBaseURI string, parentDraft draft) error {
 	schema, ok := value.(*jsonv.Object)
 	if !ok {
 		return nil
 	}
 
-	isDraft04, isDeclared := declaresDraft04(schema)
+	schemaDraft, isDeclared := declaredDraft(schema)
 	if !isDeclared {
-		isDraft04 = isParentDraft04
+		schemaDraft = parentDraft
 	}
 
-	if isDraft04 {
-		x.index.draft04[pointer] = true
+	if schemaDraft != draft202012 {
+		x.index.olderDrafts[pointer] = schemaDraft
 	}
 
-	baseURI, err := x.identify(schema, pointer, parentBaseURI, isDraft04)
+	baseURI, err := x.identify(schema, pointer, parentBaseURI, schemaDraft == draft04)
 	if err != nil {
 		return err
 	}
@@ -195,7 +223,7 @@ func (x *indexer) visit(value jsonv.Value, pointer, parentBaseURI string, isPare
 	x.addReference(schema, pointer, baseURI)
 
 	for _, child := range subschemas(schema, pointer) {
-		if err := x.visit(child.schema, child.pointer, baseURI, isDraft04); err != nil {
+		if err := x.visit(child.schema, child.pointer, baseURI, schemaDraft); err != nil {
 			return err
 		}
 	}
@@ -212,7 +240,7 @@ func (x *indexer) visitFile(uri string, file OpenAPIFile) error {
 	x.index.baseURIs[pointer] = uri
 
 	for _, schema := range file.schemas {
-		if err := x.visit(schema.schema, uri+schema.pointer, uri, false); err != nil {
+		if err := x.visit(schema.schema, uri+schema.pointer, uri, draft202012); err != nil {
 			return err
 		}
 	}
@@ -372,13 +400,18 @@ func indexFiles(
 	documentURI := documentURIOf(root, baseURI)
 
 	walker := &indexer{index: documentIndex{
-		baseURIs:  map[string]string{"#": documentURI},
-		draft04:   map[string]bool{},
-		anchors:   map[string]target{},
-		resources: map[string]target{documentURI: {schema: root, pointer: "#"}},
+		baseURIs:    map[string]string{"#": documentURI},
+		olderDrafts: map[string]draft{},
+		anchors:     map[string]target{},
+		resources:   map[string]target{documentURI: {schema: root, pointer: "#"}},
 		// Found as the document is visited
 		references: nil,
 	}}
+
+	parentDraft := draft202012
+	if isDraft04 {
+		parentDraft = draft04
+	}
 
 	for _, schema := range schemas {
 		// The root's own `$id` resolves against the URI the document was read from, and the components of an OpenAPI
@@ -388,7 +421,7 @@ func indexFiles(
 			parentBaseURI = baseURI
 		}
 
-		if err := walker.visit(schema.schema, schema.pointer, parentBaseURI, isDraft04); err != nil {
+		if err := walker.visit(schema.schema, schema.pointer, parentBaseURI, parentDraft); err != nil {
 			return documentIndex{}, err //nolint:exhaustruct // Unused with an error
 		}
 	}
@@ -434,9 +467,13 @@ func (i documentIndex) indexedAncestor(pointer string) string {
 	return ancestor
 }
 
-// isDraft04 reports whether the schema at a JSON Pointer is read as draft-04.
-func (i documentIndex) isDraft04(pointer string) bool {
-	return i.draft04[i.indexedAncestor(pointer)]
+// draftOf is the draft the schema at a JSON Pointer is read as.
+func (i documentIndex) draftOf(pointer string) draft {
+	if older, ok := i.olderDrafts[i.indexedAncestor(pointer)]; ok {
+		return older
+	}
+
+	return draft202012
 }
 
 // resolveReference resolves a `$ref` of the schema at schemaPointer to the schema it refers to.

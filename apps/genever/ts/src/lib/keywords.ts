@@ -101,6 +101,24 @@ export const genericKeywords: ReadonlySet<string> = new Set([
 export const unsupportedKeywords: ReadonlySet<string> = new Set(['$dynamicRef', '$recursiveRef']);
 
 /**
+ * Keywords JSON Schema added in 2019-09 and 2020-12 that change the type (or that strict mode checks), which drafts
+ * before them and OpenAPI 3.0 (based on draft-04) don't have. Their validators ignore them, as Ajv's draft-07
+ * vocabularies do, so genever does too:
+ * https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/vocabularies/draft7.ts#L8-L15.
+ * The keywords draft-06 and draft-07 added stay known in older drafts, as Ajv's applicator and validation vocabularies
+ * apply them in every draft.
+ */
+export const newerKeywords: ReadonlySet<string> = new Set([
+    'dependentRequired',
+    'dependentSchemas',
+    'maxContains',
+    'minContains',
+    'prefixItems',
+    'unevaluatedItems',
+    'unevaluatedProperties',
+]);
+
+/**
  * Keywords OpenAPI (3.0 and 3.1) adds to its schemas. None of them change the type.
  */
 export const openApiKeywords: ReadonlySet<string> = new Set([

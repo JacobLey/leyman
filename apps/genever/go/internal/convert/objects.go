@@ -547,7 +547,7 @@ func (c *converter) dependents(schema *jsonv.Object, pointer string, sub scope) 
 
 	objectScope := scope{properties: sub.properties, types: []jsonType{typeObject}, unguarded: sub.unguarded}
 
-	for _, keyword := range []string{"dependentRequired", keywordDependentSchemas, keywordDependencies} {
+	for _, keyword := range []string{keywordDependentRequired, keywordDependentSchemas, keywordDependencies} {
 		value, ok := schema.Get(keyword)
 		if !ok {
 			continue

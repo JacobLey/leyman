@@ -544,6 +544,9 @@ suite('errors', () => {
             '$ref to the root of an OpenAPI document':
                 'Unknown keyword "components" (at #/components)',
             'unknown keywords in code unit order': 'Unknown keyword "bar" (at #/bar)',
+            'keyword draft-07 lacks':
+                'Unknown keyword "unevaluatedProperties" (at #/unevaluatedProperties)',
+            'keyword OpenAPI 3.0 lacks': 'Unknown keyword "prefixItems" (at #/prefixItems)',
             'discriminator mapping in code unit order':
                 'discriminator mapping "a" refers to a schema that does not exist (at #/components/schemas/Pet/discriminator/mapping/a)',
             'OpenAPI 3.0 keyword': 'Unknown keyword "nullable" (at #/nullable)',

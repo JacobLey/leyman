@@ -9,6 +9,7 @@ import {
 } from './errors.js';
 import {
     genericKeywords,
+    newerKeywords,
     openApi30Keywords,
     openApiKeywords,
     typeKeywords,
@@ -32,7 +33,7 @@ import {
     readSchemaArray,
     readTypes,
 } from './read-keyword.js';
-import { indexDocument, inputSchemas, isDraft04Schema, resolveReference } from './resources.js';
+import { draftOf, indexDocument, inputSchemas, resolveReference } from './resources.js';
 import {
     booleanType,
     exclude,
@@ -954,6 +955,10 @@ export class Converter {
                     pointer: keywordPointer,
                 });
             }
+            if (this.#lacksNewer(keyword, pointer)) {
+                this.#strictError(`Unknown keyword "${keyword}"`, keywordPointer);
+                continue;
+            }
             const family = typeKeywords.get(keyword);
             if (family) {
                 families.add(family);
@@ -1008,12 +1013,46 @@ export class Converter {
         return file?.dialect ?? this.#options.dialect;
     }
 
+    /**
+     * Whether a keyword is one JSON Schema added in 2019-09 or 2020-12 (see `newerKeywords`), which the schema's dialect
+     * lacks: a draft before 2019-09, by its `$schema`, or OpenAPI 3.0.
+     *
+     * @param keyword - keyword of the schema
+     * @param pointer - JSON Pointer to the schema
+     * @returns true if the dialect lacks it
+     */
+    #lacksNewer(keyword: string, pointer: string): boolean {
+        return (
+            newerKeywords.has(keyword) &&
+            (this.#dialectOf(pointer) === 'openapi-3.0' ||
+                draftOf(this.#index!, pointer) !== 'draft-2020-12')
+        );
+    }
+
+    /**
+     * A schema without the keywords its dialect lacks (see `#lacksNewer`), which validators of the dialect ignore.
+     *
+     * @param schema - schema object
+     * @param pointer - JSON Pointer to the schema
+     * @returns the schema, or a copy without those keywords
+     */
+    #inDialect(schema: SchemaObject, pointer: string): SchemaObject {
+        const keywords = Object.keys(schema);
+        return keywords.some(keyword => this.#lacksNewer(keyword, pointer))
+            ? Object.fromEntries(
+                  keywords
+                      .filter(keyword => !this.#lacksNewer(keyword, pointer))
+                      .map(keyword => [keyword, schema[keyword]])
+              )
+            : schema;
+    }
+
     #isKnownKeyword(keyword: string, pointer: string): boolean {
         const dialect = this.#dialectOf(pointer);
         return (
             keyword.startsWith('x-') ||
             // Draft-04 names a schema's resource with `id`
-            (keyword === 'id' && isDraft04Schema(this.#index!, pointer)) ||
+            (keyword === 'id' && draftOf(this.#index!, pointer) === 'draft-04') ||
             genericKeywords.has(keyword) ||
             // Also in plain JSON Schema: Juniper emits it for discriminated `oneOf`s, and Ajv supports it
             keyword === 'discriminator' ||
@@ -1044,8 +1083,9 @@ export class Converter {
         if (schema === false) {
             return neverType;
         }
-        const object = readObject(schema, pointer);
-        const types = this.#types(object, pointer, scope);
+        const read = readObject(schema, pointer);
+        const types = this.#types(read, pointer, scope);
+        const object = this.#inDialect(read, pointer);
         this.#checkValues(object, pointer, types);
         if (object.discriminator !== undefined) {
             checkDiscriminator(object.discriminator, childPointer(pointer, 'discriminator'));
@@ -1227,7 +1267,7 @@ export class Converter {
                 childPointer(pointer, keyword),
                 // OpenAPI 3.0 and draft-04 mark `minimum` and `maximum` exclusive with booleans
                 (this.#dialectOf(pointer) === 'openapi-3.0' ||
-                    isDraft04Schema(this.#index!, pointer)) &&
+                    draftOf(this.#index!, pointer) === 'draft-04') &&
                     keyword.startsWith('exclusive')
             );
         const lower = numberBound(read('minimum'), read('exclusiveMinimum'), 1);
