@@ -3,7 +3,7 @@ import { mkdir, rm } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
 import { beforeEach, suite, test } from 'mocha-chain';
-import { createWorkspace, goodPackage, tsc } from './lib/fixtures.js';
+import { createWorkspace, goodPackage, npmStandIn, tsc } from './lib/fixtures.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -86,11 +86,7 @@ suite('cli', () => {
             async ({ cwd, resolve, writeFiles, writeScript }) => {
                 await writeFiles({ ...goodPackage(), 'package-lock.json': '{}' });
                 await rm(resolve('pnpm-lock.yaml'));
-                // A stand-in for npm, which prints `pack --json` output as an array, and fails if pnpm does
-                await writeScript(
-                    'bin/npm',
-                    '#!/bin/sh\nout=$(pnpm "$@") || exit $?\nprintf "[%s]" "$out"\n'
-                );
+                await writeScript('bin/npm', npmStandIn);
 
                 const result = await execFileAsync(
                     './bin.mjs',
@@ -120,11 +116,7 @@ suite('cli', () => {
                     'node_modules/host/package.json': JSON.stringify({}),
                 });
                 await rm(resolve('pnpm-lock.yaml'));
-                // The same stand-in for npm as above
-                await writeScript(
-                    'bin/npm',
-                    '#!/bin/sh\nout=$(pnpm "$@") || exit $?\nprintf "[%s]" "$out"\n'
-                );
+                await writeScript('bin/npm', npmStandIn);
 
                 // eslint-disable-next-line n/no-process-env -- The CLI finds npm on PATH, so the stand-in goes first
                 const env = { ...process.env, PATH: `${resolve('bin')}:${process.env.PATH ?? ''}` };

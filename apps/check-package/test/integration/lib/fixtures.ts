@@ -31,6 +31,43 @@ export const goodPackage = (overrides: Record<string, unknown> = {}): Record<str
     'pkg/dist/index.d.ts': 'export declare const answer: number;\n',
 });
 
+/**
+ * Runs with environment variables set, then restores them: for what the package and the tools it runs
+ * read from the environment, such as the package manager on `PATH` and the temporary directory in
+ * `TMPDIR`.
+ *
+ * @param env - the variables to set
+ * @param run - what to run with them
+ * @returns what `run` resolves to
+ */
+export const withEnv = async <T>(
+    env: Readonly<Record<string, string>>,
+    run: () => Promise<T>
+): Promise<T> => {
+    // eslint-disable-next-line n/no-process-env -- What the tests change, and restore
+    const environment = process.env;
+    const previous = Object.keys(env).map(name => [name, environment[name]] as const);
+    Object.assign(environment, env);
+    try {
+        return await run();
+    } finally {
+        for (const [name, value] of previous) {
+            if (value === undefined) {
+                // eslint-disable-next-line @typescript-eslint/no-dynamic-delete -- Unset as it was
+                delete environment[name];
+            } else {
+                environment[name] = value;
+            }
+        }
+    }
+};
+
+/**
+ * A stand-in for npm, which isn't installed here: runs pnpm, failing when it does, and prints its
+ * `pack --json` output as npm does, in an array.
+ */
+export const npmStandIn = '#!/bin/sh\nout=$(pnpm "$@") || exit $?\nprintf "[%s]" "$out"\n';
+
 export interface WorkspaceContext {
     tmpDir: DirectoryResult;
     /**
