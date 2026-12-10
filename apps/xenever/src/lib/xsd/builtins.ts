@@ -22,7 +22,8 @@ export const xsd11Types: ReadonlySet<string> = new Set([
 /**
  * Builds `xs:anyType`, the type of an element declared without one: any attributes, and mixed content of any
  * elements, kept as nodes and validated laxly, against the global declarations of their names when there are
- * any, or the named types their `xsi:type` names
+ * any, or the named types their `xsi:type` names, or as `xs:anyType` itself, so a declared element is validated
+ * however deep it is
  * ([XSD 1.1 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema11-1/#builtin-ctd)). It has its name, which `parse`
  * knows it by: every type derives from it, so the type an `xsi:type` names only validates an element of it.
  *
@@ -35,26 +36,30 @@ export const createAnyType = (
     elements: () => readonly Element[],
     attributes: () => readonly Attribute[],
     namedTypes: () => readonly Type[]
-): ComplexType => ({
-    kind: 'complex',
-    name: 'anyType',
-    namespace: xsdNamespace,
-    mixed: true,
-    attributes: [{ kind: 'anyAttribute', processContents: 'lax', declarations: attributes }],
-    content: {
-        kind: 'sequence',
-        particles: [
-            {
-                kind: 'any',
-                processContents: 'lax',
-                declarations: elements,
-                types: namedTypes,
-                minOccurs: 0,
-                maxOccurs: 'unbounded',
-            },
-        ],
-    },
-});
+): ComplexType => {
+    const anyType: ComplexType = {
+        kind: 'complex',
+        name: 'anyType',
+        namespace: xsdNamespace,
+        mixed: true,
+        attributes: [{ kind: 'anyAttribute', processContents: 'lax', declarations: attributes }],
+        content: {
+            kind: 'sequence',
+            particles: [
+                {
+                    kind: 'any',
+                    processContents: 'lax',
+                    declarations: elements,
+                    types: namedTypes,
+                    anyType: () => anyType,
+                    minOccurs: 0,
+                    maxOccurs: 'unbounded',
+                },
+            ],
+        },
+    };
+    return anyType;
+};
 
 /**
  * Builds the attributes of the XML namespace, as `xml.xsd` declares them

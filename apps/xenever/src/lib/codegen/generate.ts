@@ -483,14 +483,15 @@ const atomicValue = (type: AtomicType): string => {
 };
 
 /**
- * The options object of a wildcard builder, in the order the IR has them, its `declarations` and `types`
- * getters as arrow functions returning them. The `types` getter is annotated, as a type listed may hold the
- * wildcard. The loader always writes `processContents`, so there is one.
+ * The options object of a wildcard builder, in the order the IR has them, its `declarations`, `types` and
+ * `anyType` getters as arrow functions returning them. The `types` and `anyType` getters are annotated, as a
+ * type they return may hold the wildcard. The loader always writes `processContents`, so there is one.
  *
  * @param wildcard - an `xs:any` or `xs:anyAttribute` in the IR
  * @param declarations - the getter of the global declarations it validates against, if any
  * @param code - prints one of its declarations, building it or naming its const
- * @param typeCode - prints one of its `types`, naming its const; absent for an attribute wildcard, which has none
+ * @param typeCode - prints one of its `types`, or its `anyType`, naming its const; absent for an attribute
+ * wildcard, which has neither
  * @returns the object literal, `{ ... }`
  */
 const wildcardOptions = <Declaration>(
@@ -511,7 +512,9 @@ const wildcardOptions = <Declaration>(
                 const types = (value as () => readonly Type[])();
                 return `types: (): x.Type[] => [${types.map(type => typeCode!(type)).join(', ')}]`;
             }
-            return `${property(key)}: ${literal(value)}`;
+            return key === 'anyType'
+                ? `anyType: (): x.ComplexType => ${typeCode!((value as () => ComplexType)())}`
+                : `${property(key)}: ${literal(value)}`;
         });
     return `{ ${fields.join(', ')} }`;
 };
@@ -587,14 +590,24 @@ class Printer {
      * Anonymous complex types being printed, to find one that contains itself.
      */
     readonly #printing = new Set<ComplexType>();
+    /**
+     * Identifiers taken by values (consts) and by TypeScript types, for `xs:anyType`'s, allocated once used.
+     */
+    readonly #valueIdentifiers = new Names('value');
+    readonly #typeIdentifiers = new Names('type');
+    /**
+     * `xs:anyType`, once a type or wildcard uses it: it is printed as a const before every other, as types and
+     * elements may use it, and its own wildcard names it.
+     */
+    #anyType: ComplexType | null = null;
 
     /**
      * @param set - global elements and named types to print
      */
     public constructor(set: XsdSchemaSet) {
         this.#set = set;
-        const values = new Names('value');
-        const types = new Names('type');
+        const values = this.#valueIdentifiers;
+        const types = this.#typeIdentifiers;
         for (const { name, type } of set.types) {
             this.#typeNames.set(type, allocate(pascalCase(name), [values, types]));
         }
@@ -638,7 +651,19 @@ class Printer {
                 ].join('\n')
             );
         }
-        return `import { x } from 'xenever';\n\n${declarations.join('\n\n')}\n`;
+        // Printed last, once the rest has used it, and placed first, as the rest may use it.
+        const anyType = this.#anyType;
+        const printed = anyType
+            ? [
+                  [
+                      docComment(`The type \`${clark(xsdNamespace, 'anyType')}\`.`),
+                      `export interface ${this.#typeNames.get(anyType)!} ${this.#complexValue(anyType)}`,
+                      `export const ${this.#typeNames.get(anyType)!} = ${this.#typeCode(anyType, false)};`,
+                  ].join('\n'),
+                  ...declarations,
+              ]
+            : declarations;
+        return `import { x } from 'xenever';\n\n${printed.join('\n\n')}\n`;
     }
 
     /**
@@ -671,6 +696,29 @@ class Printer {
     }
 
     /**
+     * The identifier of a type's const and TypeScript type: a named type's, or `xs:anyType`'s, which the loader
+     * builds as it is used rather than listing it among the named types, so it is given one when first used.
+     *
+     * @param type - a simple or complex type
+     * @returns the identifier, `undefined` for an anonymous type
+     */
+    #nameOf(type: Type): string | undefined {
+        const named = this.#typeNames.get(type);
+        if (
+            named !== undefined ||
+            type.kind !== 'complex' ||
+            type.name !== 'anyType' ||
+            type.namespace !== xsdNamespace
+        ) {
+            return named;
+        }
+        const identifier = allocate('AnyType', [this.#valueIdentifiers, this.#typeIdentifiers]);
+        this.#typeNames.set(type, identifier);
+        this.#anyType = type;
+        return identifier;
+    }
+
+    /**
      * Code building a type: its builder, or the const of a named type used inside another.
      *
      * @param type - a simple or complex type
@@ -678,7 +726,7 @@ class Printer {
      * @returns the expression
      */
     #typeCode(type: Type, isReference: boolean): string {
-        const named = this.#typeNames.get(type);
+        const named = this.#nameOf(type);
         if (isReference && named !== undefined) {
             return named;
         }
@@ -844,7 +892,7 @@ class Printer {
      * @returns the TypeScript type
      */
     #typeValue(type: Type): string {
-        const named = this.#typeNames.get(type);
+        const named = this.#nameOf(type);
         if (named !== undefined) {
             return named;
         }

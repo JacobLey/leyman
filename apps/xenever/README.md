@@ -123,7 +123,9 @@ const extensible = x.element(
 
 `declarations` is a function, so it can name elements declared further down.
 
-An element a lax or strict wildcard matches that no declaration declares may still have an `xsi:type`, as in XSD, and is then validated as the type it names: one of the wildcard's `types`, or a built-in type. That satisfies even a strict wildcard, and the element is kept as an `XmlNode` all the same.
+An element a lax or strict wildcard matches that no declaration declares may still have an `xsi:type`, as in XSD, and is then validated as the type it names: one of the wildcard's `types`, a built-in type, or `xs:anyType` (below). That satisfies even a strict wildcard, and the element is kept as an `XmlNode` all the same.
+
+In XSD, a lax wildcard validates an element it has no declaration for, and no `xsi:type`, as `xs:anyType`, whose own lax wildcards then validate the element's attributes and children against the global declarations of their names, and so on down ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), lax assessment). Give the wildcard `anyType`, a function returning `xs:anyType` (below), to do the same, and a declared element is validated however deep it is, whatever namespaces the wildcard allows. `loadXsd` always does. Without `anyType`, what such an element holds is not validated.
 
 ### Types the document chooses
 
@@ -175,18 +177,25 @@ parse(
 // ' AB ': valid as a `Code`, and read as an `xs:string`
 ```
 
-An element of `xs:anyType` (the complex type named `anyType` in the XML Schema namespace) keeps its untyped value the same way. Every type derives from `xs:anyType`, so it may be given any built-in type, unless it has `blockBuiltins: true`, and any type its `types` lists, simple or complex. What the type named validates isn't validated again by the global declarations its wildcards have. `parse` knows `xs:anyType` by its name alone, so when you write it with the builders, give it the content `loadXsd` does, with `declarations` and `types` on its wildcards for what they should validate. A type of that name without it would drop what the type `xsi:type` names validated, so it throws `XeneverInvalidSchemaError`:
+An element of `xs:anyType` (the complex type named `anyType` in the XML Schema namespace) keeps its untyped value the same way. Every type derives from `xs:anyType`, so it may be given any built-in type, unless it has `blockBuiltins: true`, and any type its `types` lists, simple or complex. What the type named validates isn't validated again by the global declarations its wildcards have. `parse` knows `xs:anyType` by its name alone, so when you write it with the builders, give it the content `loadXsd` does, with `declarations`, `types` and `anyType` on its wildcards for what they should validate. A type of that name without it would drop what the type `xsi:type` names validated, so it throws `XeneverInvalidSchemaError`:
 
 <!-- twoslash
 import { x } from 'xenever';
 -->
 ```ts
-const anyType = x.complex({
+const anyType: x.ComplexType = x.complex({
     name: 'anyType',
     namespace: 'http://www.w3.org/2001/XMLSchema',
     mixed: true,
     attributes: [x.anyAttribute({ processContents: 'lax' })],
-    content: x.sequence([x.any({ processContents: 'lax', minOccurs: 0, maxOccurs: 'unbounded' })]),
+    content: x.sequence([
+        x.any({
+            processContents: 'lax',
+            anyType: () => anyType,
+            minOccurs: 0,
+            maxOccurs: 'unbounded',
+        }),
+    ]),
 });
 ```
 
@@ -279,7 +288,7 @@ The options:
 - `ordered`: lists the complex types, or elements with an anonymous type, whose children keep their order. Names use Clark notation, `{namespace}local`. A name that matches no such type throws `XeneverOptionError`.
 - `unsafeIgnoreDerivedTypes`: gives no element of a complex type other than `xs:anyType` `types`, so values keep the shape they had in xenever 0.2.0, with no `type`, and an `xsi:type` on such an element may name only its own type. Named types keep their names, elements of simple types and of `xs:anyType` (whose values never change shape) keep their `types`, and substitution groups and abstract declarations load as without it.
 
-The loader is strict. A construct outside the supported subset throws `XeneverUnsupportedError`. Unsupported constructs include `xs:redefine`, notations, chameleon includes and XSD 1.1. A schema that breaks the XML Schema rules throws `XeneverInvalidSchemaError`. Both errors carry the `filePath`, `line`, `column` and `path` of the construct. Each wildcard keeps its `processContents`, with the schema set's global declarations as its `declarations` and its named types as its `types`, so a lax or strict wildcard validates what it matches. An element declared without a type is `xs:anyType`, whose content is lax. Identity constraints keep the prefixes their paths use, from where they are written, in `namespaces`, as do the enumerations of types whose values may be QNames, in their `namespaces` facet.
+The loader is strict. A construct outside the supported subset throws `XeneverUnsupportedError`. Unsupported constructs include `xs:redefine`, notations, chameleon includes and XSD 1.1. A schema that breaks the XML Schema rules throws `XeneverInvalidSchemaError`. Both errors carry the `filePath`, `line`, `column` and `path` of the construct. Each wildcard keeps its `processContents`, with the schema set's global declarations as its `declarations`, its named types as its `types` and `xs:anyType` as its `anyType`, so a lax or strict wildcard validates what it matches, and a lax one the declared elements and attributes inside an element it has no declaration for. An element declared without a type is `xs:anyType`, whose content is lax. Identity constraints keep the prefixes their paths use, from where they are written, in `namespaces`, as do the enumerations of types whose values may be QNames, in their `namespaces` facet.
 
 ## Generating TypeScript
 

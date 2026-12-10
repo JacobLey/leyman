@@ -1,6 +1,6 @@
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import { parse, x, XeneverValidationError } from 'xenever';
+import { parse, x, XeneverInvalidSchemaError, XeneverValidationError } from 'xenever';
 
 /**
  * Asserts parsing throws a validation error for the reason matched, at the location given.
@@ -598,6 +598,126 @@ suite('Content', () => {
                     );
                 }
             }
+        });
+
+        suite('Lax assessment as xs:anyType', () => {
+            const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
+            const size = x.attribute('size', x.int(), { namespace: 'urn:f' });
+            const anyType: x.ComplexType = x.complex({
+                name: 'anyType',
+                namespace: 'http://www.w3.org/2001/XMLSchema',
+                mixed: true,
+                attributes: [
+                    x.anyAttribute({ processContents: 'lax', declarations: () => [size] }),
+                ],
+                content: x.sequence([
+                    x.any({
+                        processContents: 'lax',
+                        declarations: () => [note],
+                        anyType: () => anyType,
+                        minOccurs: 0,
+                        maxOccurs: 'unbounded',
+                    }),
+                ]),
+            });
+            const document = (body: string): string =>
+                `<r ${xsi} ${xs} xmlns:f="urn:f" xmlns:o="urn:o">${body}</r>`;
+
+            test('Validates the declared elements and attributes an undeclared element holds, however deep', () => {
+                // Limited to `urn:o`, where `note` and `f:size` aren't: `xs:anyType` validates them all the same.
+                const lax = wrap(
+                    x.any({ processContents: 'lax', namespace: ['urn:o'], anyType: () => anyType })
+                );
+                expect(
+                    parse(document('<o:a f:size="1"><o:b><note>1</note></o:b>t</o:a>'), lax)
+                        .children['#any']
+                ).to.have.length(1);
+                expectInvalid(
+                    () => parse(document('<o:a><o:b><note>x</note></o:b></o:a>'), lax),
+                    /not a valid int/v,
+                    { path: '/r/o:a/o:b/note' }
+                );
+                expectInvalid(
+                    () => parse(document('<o:a><o:b f:size="x"/></o:a>'), lax),
+                    /not a valid int/v,
+                    { path: '/r/o:a/o:b/@f:size' }
+                );
+            });
+
+            test('Validates as xs:anyType an element whose xsi:type names it, even for a strict wildcard', () => {
+                const strict = wrap(x.any({ anyType: () => anyType }));
+                expectInvalid(
+                    () =>
+                        parse(document('<o:a xsi:type="xs:anyType"><note>x</note></o:a>'), strict),
+                    /not a valid int/v,
+                    { path: '/r/o:a/note' }
+                );
+                expectInvalid(
+                    () => parse(document('<o:a/>'), strict),
+                    /`o:a` is not declared, which the strict wildcard matching it needs/v,
+                    { path: '/r/o:a' }
+                );
+            });
+
+            test('Takes `anyType` from whichever wildcard that may match has it', () => {
+                const either = wrap(
+                    x.choice([
+                        x.any({ processContents: 'lax' }),
+                        x.any({ processContents: 'lax', anyType: () => anyType }),
+                    ])
+                );
+                expectInvalid(
+                    () => parse(document('<o:a><note>x</note></o:a>'), either),
+                    /not a valid int/v,
+                    { path: '/r/o:a/note' }
+                );
+            });
+
+            test('Validates nothing an undeclared element holds without `anyType`', () => {
+                const lax = wrap(x.any({ processContents: 'lax', declarations: () => [note] }));
+                expect(
+                    parse(document('<o:a xsi:type="xs:anyType"><note>x</note></o:a>'), lax)
+                        .children['#any']
+                ).to.have.length(1);
+                expect(
+                    parse(document('<o:a f:size="x"><note>x</note></o:a>'), lax).children['#any']
+                ).to.have.length(1);
+            });
+
+            test('Rejects an `anyType` that is not a function returning xs:anyType', () => {
+                expect(() => parse('<r/>', wrap(x.any({ anyType: anyType as never }))))
+                    .to.throw(XeneverInvalidSchemaError, /^Expected `anyType` to be a function/v)
+                    .that.includes({ path: '/type/content/particles/0/anyType' });
+                for (const wrong of [
+                    null,
+                    x.string(),
+                    x.complex({ name: 'anyType' }),
+                    x.complex({ name: 'other', namespace: 'http://www.w3.org/2001/XMLSchema' }),
+                ]) {
+                    expect(() => parse('<r/>', wrap(x.any({ anyType: () => wrong as never }))))
+                        .to.throw(
+                            XeneverInvalidSchemaError,
+                            /^Expected `xs:anyType`: a complex type named `anyType` in the XML Schema namespace/v
+                        )
+                        .that.includes({ path: '/type/content/particles/0/anyType()' });
+                }
+                expect(() =>
+                    parse(
+                        '<r/>',
+                        wrap(
+                            x.any({
+                                anyType: () =>
+                                    x.complex({
+                                        name: 'anyType',
+                                        namespace: 'http://www.w3.org/2001/XMLSchema',
+                                    }),
+                            })
+                        )
+                    )
+                )
+                    .to.throw(XeneverInvalidSchemaError, /needs `xs:anyType`'s content/v)
+                    .that.includes({ path: '/type/content/particles/0/anyType()' });
+            });
         });
 
         test('Leaves xsi:type unread where a wildcard skips what it matches', () => {

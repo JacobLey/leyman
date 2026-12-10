@@ -82,8 +82,8 @@ export const expectSchemaError = async (
 };
 
 /**
- * Copies a value of the IR without the `declarations` and `types` getters of its wildcards, which a deep
- * equality would compare by identity.
+ * Copies a value of the IR without the `declarations`, `types` and `anyType` getters of its wildcards, which a
+ * deep equality would compare by identity.
  *
  * @param value - a value of the IR
  * @returns the copy
@@ -97,7 +97,7 @@ export const withoutDeclarations = (value: unknown): unknown => {
     }
     return Object.fromEntries(
         Object.entries(value)
-            .filter(([key]) => key !== 'declarations' && key !== 'types')
+            .filter(([key]) => !['declarations', 'types', 'anyType'].includes(key))
             .map(([key, item]) => [key, withoutDeclarations(item)])
     );
 };

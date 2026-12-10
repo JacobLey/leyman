@@ -731,6 +731,10 @@ export class SchemaBuilder {
      * name for an element it matches without a declaration, read once building is done.
      */
     readonly #namedTypes: () => readonly Type[];
+    /**
+     * `xs:anyType`, which wildcards laxly validate what no declaration declares as.
+     */
+    readonly #anyType: () => ComplexType;
     #docs: readonly SchemaDocument[] = [];
     readonly #simpleTypes = new Map<XmlElementNode, SimpleType>();
     readonly #complexTypes = new Map<XmlElementNode, Mutable<ComplexType>>();
@@ -773,6 +777,7 @@ export class SchemaBuilder {
         this.#tables = tables;
         this.#options = options;
         this.#namedTypes = () => this.#concreteTypes;
+        this.#anyType = () => this.#builtin('anyType') as ComplexType;
         this.#simple = new SimpleTypeBuilder({
             simpleByQName: (at, attribute, derivation, text) =>
                 this.#simpleByQName(at, attribute, text, derivation),
@@ -2199,6 +2204,7 @@ export class SchemaBuilder {
                       ...(processContents !== 'skip' && {
                           declarations: this.#elementDeclarations(wildcard.constraint),
                           types: this.#namedTypes,
+                          anyType: this.#anyType,
                       }),
                       ...occurs,
                   },

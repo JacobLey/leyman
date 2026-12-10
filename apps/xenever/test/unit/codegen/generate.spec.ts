@@ -259,8 +259,10 @@ suite('generate', () => {
         const { text } = generate(
             await loadSchema('<xs:element name="a"/><xs:complexType name="C"/>')
         );
-        expect(text).to.include('types: (): x.Type[] => [C], minOccurs: 0');
-        expect(text).to.include('}), { types: (): x.Type[] => [C] });');
+        expect(text).to.include(
+            'types: (): x.Type[] => [C], anyType: (): x.ComplexType => AnyType, minOccurs: 0'
+        );
+        expect(text).to.include('x.element("a", AnyType, { types: (): x.Type[] => [C] })');
         expect(text).to.include('{ name: "#any"; value: x.XmlNode }');
     });
 

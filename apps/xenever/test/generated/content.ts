@@ -1,6 +1,57 @@
 import { x } from 'xenever';
 
 /**
+ * The type `{http://www.w3.org/2001/XMLSchema}anyType`.
+ */
+export interface AnyType {
+    attributes: { '#any'?: x.XmlAttribute[] };
+    children: ({ name: '#text'; value: string } | { name: '#any'; value: x.XmlNode })[];
+}
+export const AnyType = x.complex({
+    name: 'anyType',
+    namespace: 'http://www.w3.org/2001/XMLSchema',
+    mixed: true,
+    attributes: [
+        x.anyAttribute({
+            processContents: 'lax',
+            declarations: () => [
+                x.attribute('lang', x.union([x.language(), x.string({ enumeration: [''] })]), {
+                    namespace: 'http://www.w3.org/XML/1998/namespace',
+                }),
+                x.attribute('space', x.ncName({ enumeration: ['default', 'preserve'] }), {
+                    namespace: 'http://www.w3.org/XML/1998/namespace',
+                }),
+                x.attribute('base', x.anyUri(), {
+                    namespace: 'http://www.w3.org/XML/1998/namespace',
+                }),
+                x.attribute('id', x.id(), { namespace: 'http://www.w3.org/XML/1998/namespace' }),
+            ],
+        }),
+    ],
+    content: x.sequence([
+        x.any({
+            processContents: 'lax',
+            declarations: () => [anything, content],
+            types: (): x.Type[] => [
+                Repeated,
+                Shapes,
+                Branches,
+                Small,
+                Mixed,
+                Odd,
+                Positive,
+                Measure,
+                Length,
+                Values,
+            ],
+            anyType: (): x.ComplexType => AnyType,
+            minOccurs: 0,
+            maxOccurs: 'unbounded',
+        }),
+    ]),
+});
+
+/**
  * The type `{urn:example:content}Repeated`.
  */
 export interface Repeated {
@@ -93,6 +144,7 @@ export const Shapes = x.complex({
                 Length,
                 Values,
             ],
+            anyType: (): x.ComplexType => AnyType,
         }),
     ]),
 });
@@ -203,72 +255,22 @@ export const Values = x.named('Values', x.list(x.union([x.int(), x.boolean()])),
 /**
  * The element `{urn:example:content}anything`.
  */
-export type Anything = {
-    attributes: { '#any'?: x.XmlAttribute[] };
-    children: ({ name: '#text'; value: string } | { name: '#any'; value: x.XmlNode })[];
-};
-export const anything: x.ElementSchema<'anything', Anything> = x.element(
-    'anything',
-    x.complex({
-        name: 'anyType',
-        namespace: 'http://www.w3.org/2001/XMLSchema',
-        mixed: true,
-        attributes: [
-            x.anyAttribute({
-                processContents: 'lax',
-                declarations: () => [
-                    x.attribute('lang', x.union([x.language(), x.string({ enumeration: [''] })]), {
-                        namespace: 'http://www.w3.org/XML/1998/namespace',
-                    }),
-                    x.attribute('space', x.ncName({ enumeration: ['default', 'preserve'] }), {
-                        namespace: 'http://www.w3.org/XML/1998/namespace',
-                    }),
-                    x.attribute('base', x.anyUri(), {
-                        namespace: 'http://www.w3.org/XML/1998/namespace',
-                    }),
-                    x.attribute('id', x.id(), {
-                        namespace: 'http://www.w3.org/XML/1998/namespace',
-                    }),
-                ],
-            }),
-        ],
-        content: x.sequence([
-            x.any({
-                processContents: 'lax',
-                declarations: () => [anything, content],
-                types: (): x.Type[] => [
-                    Repeated,
-                    Shapes,
-                    Branches,
-                    Small,
-                    Mixed,
-                    Odd,
-                    Positive,
-                    Measure,
-                    Length,
-                    Values,
-                ],
-                minOccurs: 0,
-                maxOccurs: 'unbounded',
-            }),
-        ]),
-    }),
-    {
-        namespace: 'urn:example:content',
-        types: (): x.Type[] => [
-            Repeated,
-            Shapes,
-            Branches,
-            Small,
-            Mixed,
-            Odd,
-            Positive,
-            Measure,
-            Length,
-            Values,
-        ],
-    }
-);
+export type Anything = AnyType;
+export const anything: x.ElementSchema<'anything', Anything> = x.element('anything', AnyType, {
+    namespace: 'urn:example:content',
+    types: (): x.Type[] => [
+        Repeated,
+        Shapes,
+        Branches,
+        Small,
+        Mixed,
+        Odd,
+        Positive,
+        Measure,
+        Length,
+        Values,
+    ],
+});
 
 /**
  * The element `{urn:example:content}content`.

@@ -716,6 +716,40 @@ suite('loadXsd elements and attributes', () => {
             ).to.throw(XeneverValidationError, /strict wildcard/v);
         });
 
+        test('Lax wildcards validate what an undeclared element holds as xs:anyType, in any namespace', async () => {
+            const { elements } = await loadSchema(
+                `<xs:element name="note" type="xs:int"/>
+                <xs:attribute name="flag" type="xs:boolean"/>
+                <xs:element name="open"><xs:complexType>
+                    <xs:sequence><xs:any namespace="##other" processContents="lax" maxOccurs="unbounded"/></xs:sequence>
+                </xs:complexType></xs:element>
+                <xs:element name="skipped"><xs:complexType>
+                    <xs:sequence><xs:any processContents="skip"/></xs:sequence>
+                </xs:complexType></xs:element>`,
+                tns
+            );
+            const [, open, skipped] = elements;
+            const any = (open!.type as x.ComplexType).content!.particles[0] as x.Any;
+            expect(any.anyType!()).to.include({ name: 'anyType', namespace: xs });
+            const ns = 'xmlns:t="urn:t" xmlns:o="urn:o"';
+            expect(
+                parse(
+                    `<t:open ${ns}><o:a t:flag="true"><o:b><t:note>1</t:note></o:b></o:a></t:open>`,
+                    open!
+                )
+            )
+                .to.have.nested.property('children.#any')
+                .with.length(1);
+            expect(() =>
+                parse(`<t:open ${ns}><o:a><o:b><t:note>x</t:note></o:b></o:a></t:open>`, open!)
+            ).to.throw(XeneverValidationError, /not a valid int/v);
+            expect(() =>
+                parse(`<t:open ${ns}><o:a><o:b t:flag="maybe"/></o:a></t:open>`, open!)
+            ).to.throw(XeneverValidationError, /not a valid boolean/v);
+            const skip = (skipped!.type as x.ComplexType).content!.particles[0] as x.Any;
+            expect(skip).to.not.have.property('anyType');
+        });
+
         test("An attribute wildcard takes its own processContents, else the first attribute group's, and an extension's", async () => {
             const { types } = await loadSchema(
                 `<xs:attributeGroup name="lax"><xs:anyAttribute processContents="lax"/></xs:attributeGroup>

@@ -26,8 +26,8 @@ const loadFixture = async (name: string): Promise<XsdSchemaSet> => {
 };
 
 /**
- * Copies a value of the IR with each wildcard's `declarations` getter, and each element's `types` getter,
- * replaced by the names of what it returns, which a deep equality can compare.
+ * Copies a value of the IR with each wildcard's `declarations` and `anyType` getters, and each element's `types`
+ * getter, replaced by the names of what they return, which a deep equality can compare.
  *
  * @param value - a value of the IR
  * @returns the copy
@@ -40,17 +40,23 @@ const resolved = (value: unknown): unknown => {
         return value;
     }
     return Object.fromEntries(
-        Object.entries(value).map(([key, item]) => [
-            key,
-            key === 'declarations' || key === 'types'
-                ? (
-                      item as () =>
-                          | readonly x.Attribute[]
-                          | readonly x.ComplexType[]
-                          | readonly x.Element[]
-                  )().map(named => [named.namespace, named.name])
-                : resolved(item),
-        ])
+        Object.entries(value).map(([key, item]) => {
+            if (key === 'anyType') {
+                const { namespace, name } = (item as () => x.ComplexType)();
+                return [key, [namespace, name]];
+            }
+            return [
+                key,
+                key === 'declarations' || key === 'types'
+                    ? (
+                          item as () =>
+                              | readonly x.Attribute[]
+                              | readonly x.ComplexType[]
+                              | readonly x.Element[]
+                      )().map(named => [named.namespace, named.name])
+                    : resolved(item),
+            ];
+        })
     );
 };
 

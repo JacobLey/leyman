@@ -452,22 +452,77 @@ const selectType = (
 const processStrength: Readonly<Record<ProcessContents, number>> = { skip: 0, lax: 1, strict: 2 };
 
 /**
- * Declarations of elements no declaration declares, by the type their `xsi:type` selects.
+ * Declarations of elements no declaration declares, by the type they are validated as.
  */
 const undeclaredElements = new WeakMap<CompiledType, CompiledElement>();
+
+/**
+ * What declares an element a wildcard matched that none of its declarations declares, to validate it as a type:
+ * one its `xsi:type` names, or `xs:anyType`. The declaration has no value constraint, and the type is its own,
+ * so reading the element validates it as that type, and it isn't nillable.
+ *
+ * @param type - what the element is validated as
+ * @param namespace - namespace name of the type, `null` for none
+ * @param localName - local name of the type
+ * @returns the declaration, one per type
+ */
+const undeclaredAs = (
+    type: CompiledType,
+    namespace: string | null,
+    localName: string
+): CompiledElement => {
+    let declaration = undeclaredElements.get(type);
+    if (!declaration) {
+        const typeName = expandedName(namespace, localName);
+        declaration = {
+            type,
+            typeName,
+            name: localName,
+            namespace: null,
+            key: localName,
+            nillable: false,
+            empty: null,
+            emptyNamespaces: new Map(),
+            fixed: null,
+            identity: null,
+            abstract: false,
+            types: null,
+            typesFixed: null,
+            validatesOnly: false,
+            builtins: null,
+        };
+        undeclaredElements.set(type, declaration);
+    }
+    return declaration;
+};
+
+/**
+ * What declares an element a wildcard matched that none of its declarations declares, as `xs:anyType`: the
+ * first of the wildcards' `anyType`, in model order.
+ *
+ * @param wildcards - the wildcards that may have matched it, in model order
+ * @returns the declaration, `null` when none has `anyType`, which leaves the element unvalidated
+ */
+const undeclaredAsAnyType = (
+    wildcards: readonly CompiledElementWildcard[]
+): CompiledElement | null => {
+    const anyType = wildcards
+        .values()
+        .map(wildcard => wildcard.anyType)
+        .find(found => found !== null);
+    return anyType === undefined ? null : undeclaredAs(anyType, xsdNamespace, 'anyType');
+};
 
 /**
  * What declares an element a wildcard matched that none of its declarations declares, but whose `xsi:type`
  * names a type: the element is validated as that type
  * ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), clause 1.2), which may be one of
- * the wildcards' `types`, or a built-in type. `xs:anyType` validates nothing, as for an element with no
- * declaration and no `xsi:type`. The declaration has no value constraint and isn't nillable, and the type is
- * its own, so reading the element validates it as that type.
+ * the wildcards' `types`, a built-in type, or `xs:anyType`, as the wildcards' `anyType` gives it.
  *
  * @param child - node of the XML tree
  * @param xsiType - its `xsi:type` attribute
  * @param wildcards - the wildcards that may have matched it, in model order
- * @returns the declaration, `null` for `xs:anyType`
+ * @returns the declaration, `null` for `xs:anyType` when no wildcard has `anyType`
  * @throws {XeneverValidationError} when it isn't a QName, or names a type the wildcards don't allow
  */
 const undeclared = (
@@ -484,7 +539,7 @@ const undeclared = (
     ) as QNameValue;
     const name = expandedName(namespace, localName);
     if (name === anyTypeName) {
-        return null;
+        return undeclaredAsAnyType(wildcards);
     }
     const type =
         wildcards
@@ -500,35 +555,17 @@ const undeclared = (
             at(xsiType)
         );
     }
-    let declaration = undeclaredElements.get(type);
-    if (!declaration) {
-        declaration = {
-            type,
-            name: localName,
-            namespace: null,
-            key: localName,
-            nillable: false,
-            empty: null,
-            emptyNamespaces: new Map(),
-            fixed: null,
-            identity: null,
-            abstract: false,
-            typeName: name,
-            types: null,
-            typesFixed: null,
-            validatesOnly: false,
-            builtins: null,
-        };
-        undeclaredElements.set(type, declaration);
-    }
-    return declaration;
+    return undeclaredAs(type, namespace, localName);
 };
 
 /**
  * Validates an element a wildcard matched, as its `processContents` says
  * ([XSD 1.0 Part 1 §3.10.4](https://www.w3.org/TR/xmlschema-1/#cvc-wildcard)). When several wildcards may have
  * matched it (a model breaking Unique Particle Attribution), the strongest `processContents` applies, and the
- * first declaration of its name.
+ * first declaration of its name. A lax wildcard validates an element with neither a declaration nor an
+ * `xsi:type` as `xs:anyType`, when one of the wildcards has `anyType`
+ * ([§3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), lax assessment), so the declared elements and
+ * attributes it holds are validated too.
  *
  * @param child - node of the XML tree
  * @param wildcards - the wildcards that may have matched it, in model order
@@ -554,31 +591,31 @@ const checkWildcardElement = (
         return;
     }
     const name = expandedName(child.namespace, child.localName);
-    const declaration = wildcards
+    const declared = wildcards
         .values()
         .map(wildcard => wildcard.declarations.get(name))
         .find(found => found !== undefined);
+    let declaration: CompiledElement | null;
+    if (declared) {
+        declaration = declared;
+    } else {
+        const xsiType = xsiTypeOf(child);
+        if (xsiType) {
+            // Validated as the type it names instead, which even a strict wildcard accepts for a declaration
+            // ([XSD 1.0 Part 1 §3.10.1](https://www.w3.org/TR/xmlschema-1/#Wildcard_details)).
+            declaration = undeclared(child, xsiType, wildcards);
+        } else if (processContents === 'strict') {
+            throw new XeneverValidationError(
+                `Element ${written(child)} is not declared, which the strict wildcard matching it needs`,
+                at(child)
+            );
+        } else {
+            declaration = undeclaredAsAnyType(wildcards);
+        }
+    }
     if (declaration) {
         // eslint-disable-next-line @typescript-eslint/no-use-before-define -- `readElement` and this function call each other
         readElement(child, declaration, state);
-        return;
-    }
-    const xsiType = xsiTypeOf(child);
-    if (xsiType) {
-        // Validated as the type it names instead, which even a strict wildcard accepts for a declaration
-        // ([XSD 1.0 Part 1 §3.10.1](https://www.w3.org/TR/xmlschema-1/#Wildcard_details)).
-        const typed = undeclared(child, xsiType, wildcards);
-        if (typed) {
-            // eslint-disable-next-line @typescript-eslint/no-use-before-define -- `readElement` and this function call each other
-            readElement(child, typed, state);
-        }
-        return;
-    }
-    if (processContents === 'strict') {
-        throw new XeneverValidationError(
-            `Element ${written(child)} is not declared, which the strict wildcard matching it needs`,
-            at(child)
-        );
     }
 };
 

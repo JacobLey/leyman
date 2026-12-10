@@ -108,6 +108,12 @@ export interface CompiledElementWildcard extends CompiledWildcard<CompiledElemen
      * expanded name.
      */
     readonly types: ReadonlyMap<string, CompiledType>;
+    /**
+     * `xs:anyType`, which an element it matches that none of its declarations declares is validated as when
+     * the element has no `xsi:type` and the wildcard is lax, or its `xsi:type` names `xs:anyType`; `null`
+     * without one. Set once `xs:anyType` is compiled, which may hold the wildcard.
+     */
+    anyType: CompiledComplex | null;
 }
 
 /**
@@ -731,7 +737,7 @@ const compileWildcard = <
  * ([XSD 1.1 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema11-1/#builtin-ctd)): mixed, any attributes, and any
  * elements, any number of times. `parse` knows `xs:anyType` by its name, and once a type `xsi:type` names has
  * validated an element of it, reads the element as `xs:anyType` again, which must hold all it may have.
- * `processContents`, `declarations` and `types` only say what its wildcards validate, so are any.
+ * `processContents`, `declarations`, `types` and `anyType` only say what its wildcards validate, so are any.
  *
  * @param record - the type, already checked
  * @returns whether it has that content
@@ -1075,6 +1081,46 @@ const compileTypes = (
 };
 
 /**
+ * Checks and compiles the `anyType` getter of an element wildcard, which must return `xs:anyType`: a complex
+ * type named `anyType` in the XML Schema namespace, whose content `compileComplexOnce` checks. `xs:anyType`'s
+ * own wildcard names it while it is being compiled, so it is given once compiled.
+ *
+ * @param record - the wildcard's schema value, already checked to be an object
+ * @param path - path to it
+ * @param set - receives the compiled type, unless the wildcard has none
+ * @throws {XeneverInvalidSchemaError} when `anyType` isn't a function returning `xs:anyType`
+ */
+const compileWildcardAnyType = (
+    record: Readonly<Record<string, unknown>>,
+    path: string,
+    set: (compiled: CompiledComplex) => void
+): void => {
+    if (record.anyType === undefined) {
+        return;
+    }
+    const getterPath = childPath(path, 'anyType');
+    if (typeof record.anyType !== 'function') {
+        invalidSchema('Expected `anyType` to be a function', getterPath);
+    }
+    const typePath = `${getterPath}()`;
+    const type = getterResult(record, record.anyType as () => unknown) as Readonly<
+        Record<string, unknown>
+    > | null;
+    if (type?.kind !== 'complex' || type.name !== 'anyType' || type.namespace !== xsdNamespace) {
+        invalidSchema(
+            'Expected `xs:anyType`: a complex type named `anyType` in the XML Schema namespace',
+            typePath
+        );
+    }
+    const waiting = compilingComplexTypes.get(type!);
+    if (waiting) {
+        waiting.push(set);
+    } else {
+        set(compileComplex(type!, typePath));
+    }
+};
+
+/**
  * Properties of a particle rather than its declaration.
  */
 const occursProperties: ReadonlySet<string> = new Set(['minOccurs', 'maxOccurs']);
@@ -1190,6 +1236,7 @@ class ContentCompiler {
                     'processContents',
                     'declarations',
                     'types',
+                    'anyType',
                     'minOccurs',
                     'maxOccurs',
                 ],
@@ -1202,7 +1249,11 @@ class ContentCompiler {
                     record.types === undefined
                         ? new Map()
                         : compileTypes(record, { kind: 'any' }, null, null, path).types,
+                anyType: null,
             };
+            compileWildcardAnyType(record, path, compiled => {
+                wildcard.anyType = compiled;
+            });
             const id = `#any${this.#wildcards.size + 1}`;
             this.#wildcards.set(id, wildcard);
             const symbol: ModelSymbol = {

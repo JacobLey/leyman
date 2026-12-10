@@ -722,13 +722,6 @@ export const expectedDisagreements: readonly ExpectedDisagreement[] = [
         ids: ['MS-IdentityConstraint2006-07-15/idL100/idL100.v'],
     },
     {
-        name: 'lax-descendants',
-        kind: 'gap',
-        reason: 'A lax wildcard leaves the descendants of an element it has no declaration for unvalidated, rather than validating those that have one, so a field selecting one finds no type',
-        spec: 'https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt',
-        ids: ['suntest/idc006.nogen/idc006.nogen.v00'],
-    },
-    {
         name: 'xml-lang-empty',
         kind: 'revision',
         reason: "XSD's representation of `xs:documentation` types `xml:lang` as `xs:language`, as libxml2 checks it, but the schema for schemas refers to the declaration of `xml.xsd`, which since 2009 also allows the empty string, as xenever's `xml:lang` does",
