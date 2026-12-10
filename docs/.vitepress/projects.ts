@@ -155,6 +155,7 @@ export const packages: readonly Package[] = [
                 ],
             },
             { text: 'Why Juniper', link: 'why' },
+            { text: 'Comparison', link: 'comparison' },
         ],
     },
     {

@@ -47,6 +47,8 @@ Hover over any identifier in the examples on this site to see its inferred type.
 - [json-schema-to-ts](https://www.npmjs.com/package/json-schema-to-ts) and [json-schema-to-typescript](https://www.npmjs.com/package/json-schema-to-typescript) derive types from a plain JSON Schema, so nothing checks the schema itself.
 - [ts-json-schema-generator](https://www.npmjs.com/package/ts-json-schema-generator) goes the other way, generating JSON Schema from TypeScript types as a build step, with constraints like `maxLength` written as unchecked JSDoc tags.
 
+The [comparison](/packages/juniper/comparison) builds the same schemas with Juniper, TypeBox, Zod and Valibot every night, and checks what each emits, what each infers, and which mistakes fail to compile.
+
 Juniper builds schemas, and doesn't validate data. Pair it with [Ajv](https://ajv.js.org/) or [juniper-validator](/packages/juniper-validator/). To get Juniper's types back from a schema serialized elsewhere, generate them with [genever](/packages/genever/).
 
 ## Related
