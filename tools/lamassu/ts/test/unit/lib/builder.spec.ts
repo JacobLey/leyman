@@ -370,7 +370,7 @@ suite('buildPolicy', () => {
                 },
             });
             const { visible } = await gate.filter('document', [], {
-                require: ['envelope'],
+                views: ['envelope'],
                 optional: ['body'],
             });
             expectTypeOf(visible[0]!).toEqualTypeOf<
@@ -389,15 +389,15 @@ suite('buildPolicy', () => {
             expectTypeOf<Granted['value']['body']>().toEqualTypeOf<string>();
             await expect(
                 // @ts-expect-error -- folder has no view body
-                gate.filter('folder', [], { require: ['body'] })
+                gate.filter('folder', [], { views: ['body'] })
             ).to.be.rejectedWith(LamassuUsageError);
             await expect(
                 // @ts-expect-error -- a call must require a view
-                gate.filter('document', [], { require: [] })
+                gate.filter('document', [], { views: [] })
             ).to.be.rejectedWith(LamassuUsageError);
             await expect(
                 // @ts-expect-error -- a key has only key columns
-                gate.read('document', { id: 'd1', title: 'x' }, { require: ['body'] })
+                gate.read('document', { id: 'd1', title: 'x' }, { views: ['body'] })
             ).to.be.rejectedWith(LamassuUsageError);
             expect(visible).to.deep.equal([]);
         });

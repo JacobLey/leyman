@@ -70,14 +70,25 @@ export interface CaseVector {
     readonly audit: readonly unknown[];
 }
 
+/**
+ * The view options of a filter, require or read call: a vector holds them flat, beside the call's other inputs.
+ *
+ * @param call - a filter, require or read call, as the vectors hold it
+ * @returns its `views` and, when given, `optional`
+ */
+const viewOptions = (call: CallInput & { readonly optional?: readonly string[] }): never =>
+    (call.optional === undefined
+        ? { views: call.views }
+        : { views: call.views, optional: call.optional }) as never;
+
 const callGate = async (gate: ReturnType<typeof createGate>, call: CallInput): Promise<unknown> => {
     switch (call.call) {
         case 'filter': {
-            return gate.filter(call.resource, call.rows, call.views as never);
+            return gate.filter(call.resource, call.rows, viewOptions(call));
         }
         case 'require': {
             try {
-                return await gate.require(call.resource, call.rows, call.views as never);
+                return await gate.require(call.resource, call.rows, viewOptions(call));
             } catch (error) {
                 if (error instanceof LamassuDeniedError) {
                     return { error: 'denied', verdicts: error.verdicts };
@@ -86,7 +97,7 @@ const callGate = async (gate: ReturnType<typeof createGate>, call: CallInput): P
             }
         }
         case 'read': {
-            return gate.read(call.resource, call.key, call.views as never);
+            return gate.read(call.resource, call.key, viewOptions(call));
         }
         case 'explain': {
             return gate.explain(call.resource, call.rows, call.views as never);
@@ -326,7 +337,8 @@ const generatedCases = (): VectorCase[] => {
                         rows,
                         call: 'filter',
                         resource: 'document',
-                        views: { require: ['envelope'], optional: ['body'] },
+                        views: ['envelope'],
+                        optional: ['body'],
                         expect: [],
                     },
                     {

@@ -68,11 +68,11 @@ export interface RuntimeGateOptions {
 }
 
 /**
- * Which views a call asks for: rows are returned only if every `require`d view is allowed, and each `optional` view is
+ * Which views a call asks for: rows are returned only if every view in `views` is allowed, and each `optional` view is
  * reported as granted or not.
  */
 export interface ViewRequest {
-    readonly require: readonly string[];
+    readonly views: readonly string[];
     readonly optional?: readonly string[];
 }
 
@@ -229,21 +229,21 @@ const viewRequest = (
     readonly required: readonly CompiledView[];
     readonly optional: readonly CompiledView[];
 } => {
-    if (!isRecord(request) || !isList(request.require) || request.require.length === 0) {
+    if (!isRecord(request) || !isList(request.views) || request.views.length === 0) {
         throw new LamassuUsageError(
-            'views must name at least one required view ({ require: [...] }): with none, every row would be returned'
+            'views must name at least one required view ({ views: [...] }): with none, every row would be returned'
         );
     }
     const optionalNames = request.optional ?? [];
     if (!isList(optionalNames)) {
         throw new LamassuUsageError('views.optional must be an array of view names');
     }
-    const duplicate = duplicateOf([...request.require, ...optionalNames]);
+    const duplicate = duplicateOf([...request.views, ...optionalNames]);
     if (duplicate !== undefined) {
         throw new LamassuUsageError(`View ${JSON.stringify(duplicate)} is asked for twice`);
     }
     return {
-        required: request.require.map(name => viewOf(resource, name)),
+        required: request.views.map(name => viewOf(resource, name)),
         optional: optionalNames.map(name => viewOf(resource, name)),
     };
 };

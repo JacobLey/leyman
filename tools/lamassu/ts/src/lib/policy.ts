@@ -240,14 +240,14 @@ export interface GateOptions<T extends PolicyTypes> {
 }
 
 /**
- * Which views a call asks for. Rows are returned only when every required view is allowed; each optional view is
+ * Which views a call asks for. Rows are returned only when every view in `views` is allowed; each `optional` view is
  * reported as granted or not.
  *
  * @template Req - the names of the required views
  * @template Opt - the names of the optional views
  */
 export interface Views<Req extends string, Opt extends string> {
-    readonly require: readonly [Req, ...Req[]];
+    readonly views: readonly [Req, ...Req[]];
     readonly optional?: readonly Opt[];
 }
 

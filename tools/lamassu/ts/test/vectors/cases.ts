@@ -24,10 +24,14 @@ export type VectorCall =
           readonly call: 'filter' | 'require';
           readonly resource: string;
           readonly rows: readonly Readonly<Record<string, unknown>>[];
-          readonly views: {
-              readonly require: readonly string[];
-              readonly optional?: readonly string[];
-          };
+          /**
+           * The views every returned row must be allowed: the call's `views` option.
+           */
+          readonly views: readonly string[];
+          /**
+           * The call's `optional` option.
+           */
+          readonly optional?: readonly string[];
           /**
            * The ids of the rows returned, or the error kind.
            */
@@ -37,10 +41,14 @@ export type VectorCall =
           readonly call: 'read';
           readonly resource: string;
           readonly key: Readonly<Record<string, unknown>>;
-          readonly views: {
-              readonly require: readonly string[];
-              readonly optional?: readonly string[];
-          };
+          /**
+           * The views every returned row must be allowed: the call's `views` option.
+           */
+          readonly views: readonly string[];
+          /**
+           * The call's `optional` option.
+           */
+          readonly optional?: readonly string[];
           /**
            * Whether the row was found.
            */
@@ -144,7 +152,7 @@ export const policies: Readonly<Record<string, unknown>> = {
 const documents = domainWorld.resources.document.rows;
 const attachments = domainWorld.resources.attachment.rows;
 const ada: Principal = { kind: 'user', id: 'ada' };
-const both = { require: ['envelope'], optional: ['body'] } as const;
+const both = { views: ['envelope'], optional: ['body'] } as const;
 
 const worldWith = (changes: readonly (readonly [string, unknown])[]): MemoryWorld =>
     withChange(domainWorld, changes) as MemoryWorld;
@@ -164,7 +172,7 @@ export const cases: readonly VectorCase[] = [
                 call: 'filter',
                 resource: 'document',
                 rows: documents,
-                views: both,
+                ...both,
                 expect: ['d1', 'd3', 'd4'],
             },
         ],
@@ -194,7 +202,7 @@ export const cases: readonly VectorCase[] = [
                 call: 'filter',
                 resource: 'document',
                 rows: documents.slice(1, 3),
-                views: { require: ['body'] },
+                views: ['body'],
                 expect: ['d3'],
             },
         ],
@@ -220,14 +228,14 @@ export const cases: readonly VectorCase[] = [
                 call: 'filter',
                 resource: 'document',
                 rows: documents.slice(0, 2),
-                views: { require: ['envelope'] },
+                views: ['envelope'],
                 expect: ['d1'],
             },
             {
                 call: 'filter',
                 resource: 'document',
                 rows: documents.slice(0, 2),
-                views: { require: ['envelope'] },
+                views: ['envelope'],
                 expect: ['d1'],
             },
         ],
@@ -251,7 +259,7 @@ export const cases: readonly VectorCase[] = [
                 call: 'filter',
                 resource: 'document',
                 rows: documents,
-                views: { require: ['envelope'] },
+                views: ['envelope'],
                 expect: [],
             },
             {
@@ -274,7 +282,7 @@ export const cases: readonly VectorCase[] = [
                 call: 'filter',
                 resource: 'document',
                 rows: documents,
-                views: { require: ['envelope'] },
+                views: ['envelope'],
                 expect: ['d1', 'd4'],
             },
         ],
@@ -290,7 +298,7 @@ export const cases: readonly VectorCase[] = [
                 call: 'filter',
                 resource: 'document',
                 rows: documents,
-                views: { require: ['envelope'] },
+                views: ['envelope'],
                 expect: ['d1', 'd3', 'd4'],
             },
         ],
@@ -322,7 +330,7 @@ export const cases: readonly VectorCase[] = [
                 call: 'filter',
                 resource: 'document',
                 rows: documents,
-                views: { require: ['body'] },
+                views: ['body'],
                 expect: { error: 'loader' },
             },
         ],
@@ -372,17 +380,17 @@ export const cases: readonly VectorCase[] = [
                 call: 'read',
                 resource: 'document',
                 key: { id: 'd2' },
-                views: { require: ['envelope'] },
+                views: ['envelope'],
                 expect: false,
             },
             {
                 call: 'read',
                 resource: 'document',
                 key: { id: 'd9' },
-                views: { require: ['envelope'] },
+                views: ['envelope'],
                 expect: false,
             },
-            { call: 'read', resource: 'document', key: { id: 'd1' }, views: both, expect: true },
+            { call: 'read', resource: 'document', key: { id: 'd1' }, ...both, expect: true },
         ],
     },
     {
@@ -396,14 +404,14 @@ export const cases: readonly VectorCase[] = [
                 call: 'require',
                 resource: 'document',
                 rows: documents.slice(0, 2),
-                views: { require: ['envelope'] },
+                views: ['envelope'],
                 expect: { error: 'denied' },
             },
             {
                 call: 'require',
                 resource: 'document',
                 rows: documents.slice(0, 1),
-                views: both,
+                ...both,
                 expect: ['d1'],
             },
         ],
@@ -431,7 +439,7 @@ export const cases: readonly VectorCase[] = [
                 call: 'filter',
                 resource: 'attachment',
                 rows: attachments,
-                views: { require: ['content'] },
+                views: ['content'],
                 expect: [],
             },
         ],
@@ -478,14 +486,14 @@ export const cases: readonly VectorCase[] = [
                 call: 'filter',
                 resource: 'document',
                 rows: documents,
-                views: { require: ['body'] },
+                views: ['body'],
                 expect: ['d1', 'd2', 'd3'],
             },
             {
                 call: 'filter',
                 resource: 'document',
                 rows: documents,
-                views: { require: ['envelope'] },
+                views: ['envelope'],
                 expect: [],
             },
         ],
@@ -501,7 +509,7 @@ export const cases: readonly VectorCase[] = [
                 call: 'filter',
                 resource: 'attachment',
                 rows: attachments,
-                views: { require: ['content'] },
+                views: ['content'],
                 expect: ['a1'],
             },
         ],

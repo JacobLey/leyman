@@ -107,7 +107,7 @@ const rows = [
     { id: 'd1', workspaceId: 'w1', title: 'Roadmap', body: 'Ship it', createdBy: 'bob' },
     { id: 'd2', workspaceId: 'w2', title: 'Minutes', body: 'Quiet', createdBy: 'cy' },
 ];
-const { visible } = await gate.filter('document', rows, { require: ['envelope'], optional: ['body'] });
+const { visible } = await gate.filter('document', rows, { views: ['envelope'], optional: ['body'] });
 // [{ id: 'd1', title: 'Roadmap', views: { body: { granted: true, value: { id: 'd1', body: 'Ship it' } } } }]
 ```
 

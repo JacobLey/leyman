@@ -45,7 +45,7 @@ suite('memorySources', () => {
             sources,
         });
         await expect(
-            gate.filter('document', domainWorld.resources.document.rows, { require: ['body'] })
+            gate.filter('document', domainWorld.resources.document.rows, { views: ['body'] })
         ).to.be.rejectedWith(
             LamassuLoaderError,
             'Loader document.legalHold: didn\'t answer key {"id":"d1"}'

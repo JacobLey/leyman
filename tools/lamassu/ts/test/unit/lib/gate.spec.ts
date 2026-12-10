@@ -121,7 +121,7 @@ const normalVerdict = async (
     view: string
 ): Promise<Verdict | null> => {
     try {
-        await gate.require(resource, [row], { require: [view] });
+        await gate.require(resource, [row], { views: [view] });
         return null;
     } catch (error) {
         if (error instanceof LamassuDeniedError) {
@@ -184,7 +184,7 @@ suite('gate', () => {
             sources,
         });
         const { visible, deniedCount } = await gate.filter('document', documents, {
-            require: ['envelope'],
+            views: ['envelope'],
             optional: ['body'],
         });
         expect(
@@ -215,7 +215,7 @@ suite('gate', () => {
 
     test('Never loads a fact only deny rules read for a row no allow rule can hold, whatever its name', async () => {
         const { gate, log } = gateOf();
-        const { visible } = await gate.filter('document', [d2, d3], { require: ['body'] });
+        const { visible } = await gate.filter('document', [d2, d3], { views: ['body'] });
         expect(visible.map(row => row.id)).to.deep.equal(['d3']);
         // The legal hold sorts first by name, but loads last, and only for d3: once orgAncestors shows ada
         // administers none of d2's orgs, no allow rule of d2's body can hold
@@ -327,7 +327,7 @@ suite('gate', () => {
                 scope: ['document.envelope'],
             };
             const { gate, audit } = gateOf({ now: 5, principal });
-            await gate.filter('document', documents, { require: ['envelope'] });
+            await gate.filter('document', documents, { views: ['envelope'] });
             expect(audit).to.deep.equal([
                 { kind: 'unbounded-service', reason: 'reindex', now: 5, principal },
             ]);
@@ -372,7 +372,7 @@ suite('gate', () => {
                 world: { ...domainWorld, facts: { ...domainWorld.facts, suspended: true } },
             });
             const [verdict] = await deniedBy(
-                gate.require('document', [d1], { require: ['envelope'] })
+                gate.require('document', [d1], { views: ['envelope'] })
             );
             expect(verdict).to.deep.equal({
                 resource: 'document',
@@ -406,7 +406,7 @@ suite('gate', () => {
         test('Denies once no allow rule can hold, without waiting on deny rules', async () => {
             const { gate, log } = gateOf({ world: noAllowWorld });
             const [verdict] = await deniedBy(
-                gate.require('document', [d3], { require: ['envelope'] })
+                gate.require('document', [d3], { views: ['envelope'] })
             );
             expect(verdict).to.deep.equal({
                 resource: 'document',
@@ -480,7 +480,7 @@ suite('gate', () => {
                 principal: { kind: 'user', id: 7 },
             });
             const [verdict] = await deniedBy(
-                gate.require('item', [labItems[3]], { require: ['summary'] })
+                gate.require('item', [labItems[3]], { views: ['summary'] })
             );
             expect(verdict?.decidedBy).to.deep.equal({ kind: 'no-allow' });
             expect(verdict?.reasons).to.deep.equal(['closed']);
@@ -523,7 +523,7 @@ suite('gate', () => {
 
         test('Decides a delegated view with the same principal, loading the target rows by key', async () => {
             const { gate, log } = gateOf({ world: folderAdminWorld });
-            const { visible } = await gate.filter('document', [d2, d4], { require: ['envelope'] });
+            const { visible } = await gate.filter('document', [d2, d4], { views: ['envelope'] });
             expect(visible.map(row => row.id)).to.deep.equal(['d2', 'd4']);
             expect(log).to.deep.equal([
                 { fact: 'memberWorkspaces' },
@@ -571,7 +571,7 @@ suite('gate', () => {
                 principal: delegated(['document.envelope']),
             });
             const [verdict] = await deniedBy(
-                narrow.gate.require('document', [d4], { require: ['envelope'] })
+                narrow.gate.require('document', [d4], { views: ['envelope'] })
             );
             expect(verdict?.decidedBy).to.deep.equal({ kind: 'no-allow' });
             expect(verdict?.rules.at(-1)).to.deep.equal({
@@ -584,7 +584,7 @@ suite('gate', () => {
                 principal: delegated(['document.envelope', 'folder.envelope']),
             });
             expect(
-                await wide.gate.require('document', [d4], { require: ['envelope'] })
+                await wide.gate.require('document', [d4], { views: ['envelope'] })
             ).to.have.length(1);
         });
 
@@ -641,7 +641,7 @@ suite('gate', () => {
                 principal: { kind: 'user', id: 8 },
             });
             const verdicts = await deniedBy(
-                gate.require('item', [labItems[3], labItems[2]], { require: ['detail'] })
+                gate.require('item', [labItems[3], labItems[2]], { views: ['detail'] })
             );
             expect(
                 verdicts.map(verdict => [verdict.key, verdict.decidedBy, verdict.reasons])
@@ -655,9 +655,9 @@ suite('gate', () => {
             const { gate, log } = gateOf({ world: folderAdminWorld });
             await gate.explain('document', [d1, d4], ['envelope']);
             const loads = log.length;
-            await gate.filter('document', [d4, d1], { require: ['envelope'] });
+            await gate.filter('document', [d4, d1], { views: ['envelope'] });
             expect(
-                await gate.read('folder', { id: 'f1' }, { require: ['envelope'] })
+                await gate.read('folder', { id: 'f1' }, { views: ['envelope'] })
             ).to.have.property('found', true);
             expect(log.slice(loads)).to.deep.equal([]);
         });
@@ -672,7 +672,7 @@ suite('gate', () => {
                 scope: ['document.envelope'],
             };
             const { gate, log } = gateOf({ principal });
-            const [verdict] = await deniedBy(gate.require('document', [d1], { require: ['body'] }));
+            const [verdict] = await deniedBy(gate.require('document', [d1], { views: ['body'] }));
             expect(verdict).to.deep.equal({
                 resource: 'document',
                 key: { id: 'd1' },
@@ -692,7 +692,7 @@ suite('gate', () => {
             });
             expect(log).to.deep.equal([]);
             const { visible } = await gate.filter('document', [d1], {
-                require: ['envelope'],
+                views: ['envelope'],
                 optional: ['body'],
             });
             expect(visible).to.deep.equal([
@@ -770,7 +770,7 @@ suite('gate', () => {
         test("Returns the key and the required views' columns, and each optional view as granted or not, frozen", async () => {
             const { gate } = gateOf();
             const { visible } = await gate.filter('document', [d1, d4], {
-                require: ['body'],
+                views: ['body'],
                 optional: ['envelope'],
             });
             expect(visible).to.deep.equal([
@@ -798,7 +798,7 @@ suite('gate', () => {
             for (const part of [visible, row, row?.views, envelope, envelope.value]) {
                 expect(Object.isFrozen(part)).to.equal(true);
             }
-            const result = await gate.filter('document', [], { require: ['body'] });
+            const result = await gate.filter('document', [], { views: ['body'] });
             expect(result).to.deep.equal({ visible: [], deniedCount: 0 });
             expect(Object.isFrozen(result)).to.equal(true);
         });
@@ -806,7 +806,7 @@ suite('gate', () => {
         test('Requires every row, with the verdict of each denied row and required view, in order', async () => {
             const { gate } = gateOf();
             const verdicts = await deniedBy(
-                gate.require('document', [d2, d1, d4], { require: ['envelope', 'body'] })
+                gate.require('document', [d2, d1, d4], { views: ['envelope', 'body'] })
             );
             expect(
                 verdicts.map(verdict => [verdict.key, verdict.view, verdict.decidedBy])
@@ -815,7 +815,7 @@ suite('gate', () => {
                 [{ id: 'd2' }, 'body', { kind: 'no-allow' }],
                 [{ id: 'd4' }, 'body', { kind: 'deny', rule: 'legalHold' }],
             ]);
-            const rows = await gate.require('document', [d1, d3], { require: ['envelope'] });
+            const rows = await gate.require('document', [d1, d3], { views: ['envelope'] });
             expect(rows.map(row => row.id)).to.deep.equal(['d1', 'd3']);
             expect(Object.isFrozen(rows)).to.equal(true);
         });
@@ -825,13 +825,13 @@ suite('gate', () => {
                 world: { ...domainWorld, facts: { ...domainWorld.facts, suspended: true } },
             });
             await expect(
-                gate.require('document', [d1, d2], { require: ['envelope'] })
+                gate.require('document', [d1, d2], { views: ['envelope'] })
             ).to.be.rejectedWith(
                 LamassuDeniedError,
                 'Denied 2 of the required rows and views: document.envelope {"id":"d1"}, document.envelope {"id":"d2"}'
             );
             await expect(
-                gate.require('document', documents, { require: ['envelope'] })
+                gate.require('document', documents, { views: ['envelope'] })
             ).to.be.rejectedWith(
                 LamassuDeniedError,
                 /^Denied 4 of .*, document\.envelope \{"id":"d3"\}, \.\.\.$/v
@@ -840,18 +840,18 @@ suite('gate', () => {
 
         test('Reads a row by key, reporting a denied row and a missing one alike', async () => {
             const { gate, log } = gateOf();
-            expect(await gate.read('document', { id: 'd1' }, { require: ['body'] })).to.deep.equal({
+            expect(await gate.read('document', { id: 'd1' }, { views: ['body'] })).to.deep.equal({
                 found: true,
                 value: { id: 'd1', body: 'Ship it', views: {} },
             });
-            const denied = await gate.read('document', { id: 'd2' }, { require: ['body'] });
-            const missing = await gate.read('document', { id: 'd9' }, { require: ['body'] });
+            const denied = await gate.read('document', { id: 'd2' }, { views: ['body'] });
+            const missing = await gate.read('document', { id: 'd9' }, { views: ['body'] });
             expect(denied).to.deep.equal({ found: false });
             expect(missing).to.deep.equal(denied);
             expect(Object.isFrozen(denied)).to.equal(true);
             expect(Object.isFrozen(missing)).to.equal(true);
             const loads = log.length;
-            await gate.read('document', { id: 'd9' }, { require: ['body'] });
+            await gate.read('document', { id: 'd9' }, { views: ['body'] });
             expect(log.slice(loads)).to.deep.equal([]);
             expect(log.filter(entry => !('fact' in (entry as object)))).to.deep.equal([
                 { resource: 'document', keys: [{ id: 'd1' }] },
@@ -870,14 +870,14 @@ suite('gate', () => {
                 [{}, 'key id must be string, got missing'],
             ] as const) {
                 await expect(
-                    gate.read('document', key as never, { require: ['body'] })
+                    gate.read('document', key as never, { views: ['body'] })
                 ).to.be.rejectedWith(LamassuUsageError, message);
             }
             await expect(
-                gate.read('document', { id: 'd1' }, { require: [] as never })
+                gate.read('document', { id: 'd1' }, { views: [] as never })
             ).to.be.rejectedWith(LamassuUsageError, 'views must name at least one required view');
             await expect(
-                gate.read('folder', { id: 'f1' }, { require: ['envelope'] })
+                gate.read('folder', { id: 'f1' }, { views: ['envelope'] })
             ).to.be.rejectedWith(
                 LamassuUsageError,
                 'No loader for folder (sources.resources.folder.load)'
@@ -904,13 +904,13 @@ suite('gate', () => {
             for (const [views, message] of [
                 [null, 'views must name at least one required view'],
                 [{}, 'views must name at least one required view'],
-                [{ require: 'body' }, 'views must name at least one required view'],
-                [{ require: [] }, 'views must name at least one required view'],
-                [{ require: ['body'], optional: 'envelope' }, 'views.optional must be an array'],
-                [{ require: ['body'], optional: ['body'] }, 'View "body" is asked for twice'],
-                [{ require: ['body', 'body'] }, 'View "body" is asked for twice'],
-                [{ require: ['title'] }, 'document has no view "title"'],
-                [{ require: ['body'], optional: [7] }, 'document has no view 7'],
+                [{ views: 'body' }, 'views must name at least one required view'],
+                [{ views: [] }, 'views must name at least one required view'],
+                [{ views: ['body'], optional: 'envelope' }, 'views.optional must be an array'],
+                [{ views: ['body'], optional: ['body'] }, 'View "body" is asked for twice'],
+                [{ views: ['body', 'body'] }, 'View "body" is asked for twice'],
+                [{ views: ['title'] }, 'document has no view "title"'],
+                [{ views: ['body'], optional: [7] }, 'document has no view 7'],
             ] as const) {
                 await expect(gate.filter('document', [d1], views as never)).to.be.rejectedWith(
                     LamassuUsageError,
@@ -934,7 +934,7 @@ suite('gate', () => {
             }
             for (const resource of ['memo', 7]) {
                 await expect(
-                    gate.filter(resource as never, [], { require: ['body'] })
+                    gate.filter(resource as never, [], { views: ['body'] })
                 ).to.be.rejectedWith(
                     LamassuUsageError,
                     `The policy has no resource ${JSON.stringify(resource)}`
@@ -945,7 +945,7 @@ suite('gate', () => {
         test('Refuses rows that lack a column the rules or views read, or hold the wrong type', async () => {
             const { gate } = gateOf();
             await expect(
-                gate.filter('document', 'd1' as never, { require: ['body'] })
+                gate.filter('document', 'd1' as never, { views: ['body'] })
             ).to.be.rejectedWith(LamassuUsageError, 'rows must be an array');
             for (const [row, view, column, message] of [
                 [null, 'body', '*', 'document.*: a row must be an object'],
@@ -972,7 +972,7 @@ suite('gate', () => {
                 [{ ...d1, body: 1 }, 'body', 'body', 'document.body: must be string'],
             ] as const) {
                 const error = await rejectionOf(
-                    gate.filter('document', [row as never], { require: [view] })
+                    gate.filter('document', [row as never], { views: [view] })
                 );
                 expect(error).to.be.instanceOf(LamassuRowError);
                 expect((error as LamassuRowError).message).to.contain(message);
@@ -983,11 +983,11 @@ suite('gate', () => {
             const envelopeOnly = without(d1, 'body', 'archivedAt');
             expect(
                 await gate.filter('document', [{ ...d1, createdAt: 'never' }], {
-                    require: ['body'],
+                    views: ['body'],
                 })
             ).to.have.property('deniedCount', 0);
             expect(
-                await gate.filter('document', [envelopeOnly], { require: ['envelope'] })
+                await gate.filter('document', [envelopeOnly], { views: ['envelope'] })
             ).to.have.property('deniedCount', 0);
         });
 
@@ -1123,7 +1123,7 @@ suite('gate', () => {
                 'item',
                 [labItems[1], labItems[0], labItems[2], labItems[1]],
                 {
-                    require: ['summary'],
+                    views: ['summary'],
                 }
             );
             expect(visible.map(row => row.id)).to.deep.equal([2, 1, 3, 2]);
@@ -1152,7 +1152,7 @@ suite('gate', () => {
                 { resource: 'item', fact: 'flag', keys: [{ id: 2 }, { id: 3 }] },
                 { resource: 'item', fact: 'score', keys: [{ id: 3 }] },
             ]);
-            await gate.filter('item', [labItems[0]], { require: ['summary'] });
+            await gate.filter('item', [labItems[0]], { views: ['summary'] });
             expect(audit).to.have.length(1);
         });
 
@@ -1166,7 +1166,7 @@ suite('gate', () => {
                 ),
             });
             await expect(
-                gate.filter('item', [labItems[2]], { require: ['summary'] })
+                gate.filter('item', [labItems[2]], { views: ['summary'] })
             ).to.be.rejectedWith(
                 LamassuLoaderError,
                 'Loader item.score: key [3]: must be integer, got string "high"'
@@ -1200,9 +1200,7 @@ suite('gate', () => {
         const body = async (
             change: (sources: RuntimeSources) => RuntimeSources
         ): Promise<unknown> =>
-            rejectionOf(
-                gateOf({ change }).gate.filter('document', [d2, d3], { require: ['body'] })
-            );
+            rejectionOf(gateOf({ change }).gate.filter('document', [d2, d3], { views: ['body'] }));
 
         test('Fails closed when a loader breaks its contract', async () => {
             for (const [change, loader, message] of [
@@ -1284,14 +1282,14 @@ suite('gate', () => {
                     change: replacing(['folder', 'load'], () => [answer]),
                 });
                 await expect(
-                    gate.filter('document', [d2], { require: ['envelope'] })
+                    gate.filter('document', [d2], { views: ['envelope'] })
                 ).to.be.rejectedWith(LamassuLoaderError, message);
             }
             const { gate } = gateOf({
                 change: replacing(['document', 'load'], () => [{ ...d1, createdBy: 5 }]),
             });
             await expect(
-                gate.read('document', { id: 'd1' }, { require: ['envelope'] })
+                gate.read('document', { id: 'd1' }, { views: ['envelope'] })
             ).to.be.rejectedWith(
                 LamassuLoaderError,
                 'Loader document: createdBy must be string, got number 5'
@@ -1302,11 +1300,11 @@ suite('gate', () => {
     suite('Memo', () => {
         test('Loads nothing again for the same rows', async () => {
             const { gate, log } = gateOf();
-            const first = await gate.filter('attachment', attachments, { require: ['content'] });
+            const first = await gate.filter('attachment', attachments, { views: ['content'] });
             const explained = await gate.explain('document', documents, ['envelope', 'body']);
             const loads = log.length;
             expect(
-                await gate.filter('attachment', attachments, { require: ['content'] })
+                await gate.filter('attachment', attachments, { views: ['content'] })
             ).to.deep.equal(first);
             expect(await gate.explain('document', documents, ['envelope', 'body'])).to.deep.equal(
                 explained
@@ -1325,29 +1323,30 @@ suite('gate', () => {
             });
             const mine = labItems[0];
             const theirs = { ...mine, ownerId: 8 };
-            expect(await gate.filter('item', [mine], { require: ['detail'] })).to.have.property(
+            expect(await gate.filter('item', [mine], { views: ['detail'] })).to.have.property(
                 'deniedCount',
                 0
             );
-            expect(await gate.filter('item', [theirs], { require: ['detail'] })).to.have.property(
+            expect(await gate.filter('item', [theirs], { views: ['detail'] })).to.have.property(
                 'deniedCount',
                 1
             );
-            expect(await gate.filter('item', [mine], { require: ['detail'] })).to.have.property(
+            expect(await gate.filter('item', [mine], { views: ['detail'] })).to.have.property(
                 'deniedCount',
                 0
             );
             const domain = gateOf().gate;
-            expect(await domain.filter('document', [d4], { require: ['body'] })).to.have.property(
+            expect(await domain.filter('document', [d4], { views: ['body'] })).to.have.property(
                 'deniedCount',
                 1
             );
             expect(
-                await domain.filter('document', [{ ...d4, id: 'd2' }], { require: ['envelope'] })
+                await domain.filter('document', [{ ...d4, id: 'd2' }], { views: ['envelope'] })
             ).to.have.property('deniedCount', 0);
-            expect(
-                await domain.filter('document', [d2], { require: ['envelope'] })
-            ).to.have.property('deniedCount', 1);
+            expect(await domain.filter('document', [d2], { views: ['envelope'] })).to.have.property(
+                'deniedCount',
+                1
+            );
         });
     });
 
@@ -1416,7 +1415,7 @@ suite('gate', () => {
                             resource,
                             rows,
                             {
-                                require: views as [string, ...string[]],
+                                views: views as [string, ...string[]],
                             }
                         );
                         expect(visible.map(row => row.id)).to.deep.equal(
@@ -1456,18 +1455,18 @@ suite('gate', () => {
             try {
                 if (call === 'filter') {
                     return await gate.filter(resource, rows, {
-                        require: views.slice(0, 1) as [string],
+                        views: views.slice(0, 1) as [string],
                         optional: views.slice(1),
                     });
                 }
                 if (call === 'require') {
-                    return await gate.require(resource, rows, { require: views });
+                    return await gate.require(resource, rows, { views });
                 }
                 if (call === 'read') {
                     return await gate.read(
                         resource,
                         { id: missing || rows.length === 0 ? 'x9' : rows[0]!.id },
-                        { require: views }
+                        { views }
                     );
                 }
                 if (call === 'explain') {

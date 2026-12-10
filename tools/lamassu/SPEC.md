@@ -216,15 +216,17 @@ All loaders receive a context `{subject, now}`.
 
 ### 7.3 Calls
 
-`views` asks for one or more **required** views (a row is returned only when all are allowed) and optional ones (each
-reported as granted or not). Naming no required view, an unknown view, or a view twice is a `usage` error. Rows handed
+`filter`, `require` and `read` take the views asked for as `{views, optional?}`: `views` lists one or more **required**
+views (a row is returned only when all are allowed), and `optional` lists views each reported as granted or not.
+`explain` and `fromCopies` take a list of one or more views. Naming no required view, an unknown view, or a view twice
+is a `usage` error. Rows handed
 in must have, valid for their types, the key, the columns of the requested views, and the columns of every rule that
 may run (section 5, including those of views reached by self-delegation); otherwise it's a `row` error.
 
-- `filter(resource, rows, views)` returns the visible rows, in order, and how many were dropped.
-- `require(resource, rows, views)` returns every row, or fails (`denied`) carrying the verdict of every denied required
+- `filter(resource, rows, {views, optional?})` returns the visible rows, in order, and how many were dropped.
+- `require(resource, rows, {views, optional?})` returns every row, or fails (`denied`) carrying the verdict of every denied required
   (row, view), in row order then view order.
-- `read(resource, key, views)` loads the row by key (memoized) and gates it; a row that doesn't exist and a row that is
+- `read(resource, key, {views, optional?})` loads the row by key (memoized) and gates it; a row that doesn't exist and a row that is
   denied are both `{found: false}`, so existence never leaks. The key must name exactly the key columns.
 - `explain(resource, rows, views)` returns a verdict for every (row, view) in order (section 8).
 - `fromCopies(resource, copies, views)` decides from copies (section 10).
@@ -360,9 +362,13 @@ section 7.3, every view required) if all are allowed, and otherwise `recheck`, f
 World    = { "facts"?: { Name: value }, "resources"?: { Name: { "rows"?: [row ...],
              "facts"?: { Name: [ { "key": object, "value": any } ... ] } } } }
 Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies", "resource": Name,
-             "rows"?: [row ...], "key"?: object, "views": { "require": [...], "optional"?: [...] } | [Name ...],
+             "rows"?: [row ...], "key"?: object, "views": [Name ...], "optional"?: [Name ...],
              "result"?: any, "error"?: ErrorKind }
 ```
+
+A call's `views` and `optional` are its arguments of section 7.3, held flat: `filter`, `require` and `read` are called
+with `{views, optional}` (leaving `optional` out when the call has none), `explain` and `fromCopies` with the list
+`views`.
 
 A case runs every call, in order, on one gate created from the case, with sources built from the world: a viewer fact
 or row fact is given a loader only if the world has it; a row fact loader answers each key with the world's value

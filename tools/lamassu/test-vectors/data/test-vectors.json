@@ -5645,30 +5645,30 @@
             "tiers": [
               {
                 "tier": 1,
+                "readByDeny": false,
                 "kind": "viewer",
-                "name": "memberWorkspaces",
-                "readByDeny": false
+                "name": "memberWorkspaces"
               },
               {
                 "tier": 2,
+                "readByDeny": false,
                 "kind": "viewer",
-                "name": "adminOrgs",
-                "readByDeny": false
+                "name": "adminOrgs"
               },
               {
                 "tier": 3,
+                "readByDeny": true,
                 "kind": "viewer",
-                "name": "suspended",
-                "readByDeny": true
+                "name": "suspended"
               },
               {
                 "tier": 4,
+                "readByDeny": false,
                 "kind": "row",
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ],
-                "readByDeny": false
+                ]
               }
             ],
             "views": {
@@ -5726,59 +5726,59 @@
             "tiers": [
               {
                 "tier": 1,
+                "readByDeny": false,
                 "kind": "viewer",
-                "name": "memberWorkspaces",
-                "readByDeny": false
+                "name": "memberWorkspaces"
               },
               {
                 "tier": 2,
+                "readByDeny": false,
                 "kind": "viewer",
-                "name": "adminOrgs",
-                "readByDeny": false
+                "name": "adminOrgs"
               },
               {
                 "tier": 3,
+                "readByDeny": true,
                 "kind": "viewer",
-                "name": "suspended",
-                "readByDeny": true
+                "name": "suspended"
               },
               {
                 "tier": 4,
+                "readByDeny": false,
                 "kind": "row",
                 "name": "share",
                 "key": [
                   "id"
-                ],
-                "readByDeny": false
+                ]
               },
               {
                 "tier": 5,
+                "readByDeny": false,
                 "kind": "row",
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ],
-                "readByDeny": false
+                ]
               },
               {
                 "tier": 6,
+                "readByDeny": true,
                 "kind": "row",
                 "name": "legalHold",
                 "key": [
                   "id"
-                ],
-                "readByDeny": true
+                ]
               },
               {
                 "tier": 7,
+                "readByDeny": false,
                 "kind": "visible",
                 "name": "visible(folder.envelope, via folderId)",
                 "view": "folder.envelope",
                 "via": [
                   "folderId"
                 ],
-                "self": false,
-                "readByDeny": false
+                "self": false
               }
             ],
             "views": {
@@ -5937,14 +5937,14 @@
             "tiers": [
               {
                 "tier": 1,
+                "readByDeny": false,
                 "kind": "visible",
                 "name": "visible(document.body, via documentId)",
                 "view": "document.body",
                 "via": [
                   "documentId"
                 ],
-                "self": false,
-                "readByDeny": false
+                "self": false
               }
             ],
             "views": {
@@ -6027,30 +6027,30 @@
             "tiers": [
               {
                 "tier": 1,
+                "readByDeny": false,
                 "kind": "viewer",
-                "name": "memberWorkspaces",
-                "readByDeny": false
+                "name": "memberWorkspaces"
               },
               {
                 "tier": 2,
+                "readByDeny": false,
                 "kind": "viewer",
-                "name": "adminOrgs",
-                "readByDeny": false
+                "name": "adminOrgs"
               },
               {
                 "tier": 3,
+                "readByDeny": true,
                 "kind": "viewer",
-                "name": "suspended",
-                "readByDeny": true
+                "name": "suspended"
               },
               {
                 "tier": 4,
+                "readByDeny": false,
                 "kind": "row",
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ],
-                "readByDeny": false
+                ]
               }
             ],
             "views": {
@@ -6108,70 +6108,70 @@
             "tiers": [
               {
                 "tier": 1,
+                "readByDeny": false,
                 "kind": "viewer",
-                "name": "memberWorkspaces",
-                "readByDeny": false
+                "name": "memberWorkspaces"
               },
               {
                 "tier": 2,
+                "readByDeny": false,
                 "kind": "viewer",
-                "name": "adminOrgs",
-                "readByDeny": false
+                "name": "adminOrgs"
               },
               {
                 "tier": 3,
+                "readByDeny": true,
                 "kind": "viewer",
-                "name": "suspended",
-                "readByDeny": true
+                "name": "suspended"
               },
               {
                 "tier": 4,
+                "readByDeny": false,
                 "kind": "row",
                 "name": "share",
                 "key": [
                   "id"
-                ],
-                "readByDeny": false
+                ]
               },
               {
                 "tier": 5,
+                "readByDeny": false,
                 "kind": "row",
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ],
-                "readByDeny": false
+                ]
               },
               {
                 "tier": 6,
+                "readByDeny": true,
                 "kind": "row",
                 "name": "legalHold",
                 "key": [
                   "id"
-                ],
-                "readByDeny": true
+                ]
               },
               {
                 "tier": 7,
+                "readByDeny": false,
                 "kind": "visible",
                 "name": "visible(document.envelope, via id)",
                 "view": "document.envelope",
                 "via": [
                   "id"
                 ],
-                "self": true,
-                "readByDeny": false
+                "self": true
               },
               {
                 "tier": 8,
+                "readByDeny": false,
                 "kind": "visible",
                 "name": "visible(folder.envelope, via folderId)",
                 "view": "folder.envelope",
                 "via": [
                   "folderId"
                 ],
-                "self": false,
-                "readByDeny": false
+                "self": false
               }
             ],
             "views": {
@@ -6303,14 +6303,14 @@
             "tiers": [
               {
                 "tier": 1,
+                "readByDeny": false,
                 "kind": "visible",
                 "name": "visible(document.body, via documentId)",
                 "view": "document.body",
                 "via": [
                   "documentId"
                 ],
-                "self": false,
-                "readByDeny": false
+                "self": false
               }
             ],
             "views": {
@@ -6691,14 +6691,12 @@
               "archivedAt": 1500
             }
           ],
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [
               {
@@ -7039,11 +7037,9 @@
               "archivedAt": null
             }
           ],
-          "views": {
-            "require": [
-              "body"
-            ]
-          },
+          "views": [
+            "body"
+          ],
           "result": {
             "visible": [
               {
@@ -7316,11 +7312,9 @@
               "archivedAt": null
             }
           ],
-          "views": {
-            "require": [
-              "envelope"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
           "result": {
             "visible": [
               {
@@ -7364,11 +7358,9 @@
               "archivedAt": null
             }
           ],
-          "views": {
-            "require": [
-              "envelope"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
           "result": {
             "visible": [
               {
@@ -7664,11 +7656,9 @@
               "archivedAt": 1500
             }
           ],
-          "views": {
-            "require": [
-              "envelope"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
           "result": {
             "visible": [],
             "deniedCount": 4
@@ -8006,11 +7996,9 @@
               "archivedAt": 1500
             }
           ],
-          "views": {
-            "require": [
-              "envelope"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
           "result": {
             "visible": [
               {
@@ -8319,11 +8307,9 @@
               "archivedAt": 1500
             }
           ],
-          "views": {
-            "require": [
-              "envelope"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
           "result": {
             "visible": [
               {
@@ -8872,11 +8858,9 @@
               "archivedAt": 1500
             }
           ],
-          "views": {
-            "require": [
-              "body"
-            ]
-          },
+          "views": [
+            "body"
+          ],
           "error": "loader"
         }
       ],
@@ -9968,11 +9952,9 @@
           "key": {
             "id": "d2"
           },
-          "views": {
-            "require": [
-              "envelope"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
           "result": {
             "found": false
           }
@@ -9983,11 +9965,9 @@
           "key": {
             "id": "d9"
           },
-          "views": {
-            "require": [
-              "envelope"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
           "result": {
             "found": false
           }
@@ -9998,14 +9978,12 @@
           "key": {
             "id": "d1"
           },
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "found": true,
             "value": {
@@ -10318,11 +10296,9 @@
               "archivedAt": null
             }
           ],
-          "views": {
-            "require": [
-              "envelope"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
           "result": {
             "error": "denied",
             "verdicts": [
@@ -10387,14 +10363,12 @@
               "archivedAt": null
             }
           ],
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": [
             {
               "id": "d1",
@@ -10797,11 +10771,9 @@
               "malware": true
             }
           ],
-          "views": {
-            "require": [
-              "content"
-            ]
-          },
+          "views": [
+            "content"
+          ],
           "result": {
             "visible": [],
             "deniedCount": 3
@@ -11541,11 +11513,9 @@
               "archivedAt": 1500
             }
           ],
-          "views": {
-            "require": [
-              "body"
-            ]
-          },
+          "views": [
+            "body"
+          ],
           "result": {
             "visible": [
               {
@@ -11616,11 +11586,9 @@
               "archivedAt": 1500
             }
           ],
-          "views": {
-            "require": [
-              "envelope"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
           "result": {
             "visible": [],
             "deniedCount": 4
@@ -11879,11 +11847,9 @@
               "malware": true
             }
           ],
-          "views": {
-            "require": [
-              "content"
-            ]
-          },
+          "views": [
+            "content"
+          ],
           "result": {
             "visible": [
               {
@@ -13564,14 +13530,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [],
             "deniedCount": 4
@@ -14297,14 +14261,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [
               {
@@ -15199,14 +15161,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [
               {
@@ -16155,14 +16115,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [
               {
@@ -17123,14 +17081,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [
               {
@@ -18035,14 +17991,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [],
             "deniedCount": 4
@@ -18860,14 +18814,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [],
             "deniedCount": 4
@@ -19721,14 +19673,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [],
             "deniedCount": 4
@@ -20436,14 +20386,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [],
             "deniedCount": 4
@@ -21292,14 +21240,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [
               {
@@ -22244,14 +22190,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [],
             "deniedCount": 4
@@ -22899,14 +22843,12 @@
           ],
           "call": "filter",
           "resource": "document",
-          "views": {
-            "require": [
-              "envelope"
-            ],
-            "optional": [
-              "body"
-            ]
-          },
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
           "result": {
             "visible": [],
             "deniedCount": 4
