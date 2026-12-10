@@ -479,8 +479,8 @@ suite('objects', () => {
                         additionalProperties: false,
                     },
                     {
-                        // A `$ref` is a named type of its own, so it keeps its keys
-                        Schema: '{ a?: unknown; b?: unknown } & ({ a?: never } | { b?: string }) & ({ b?: never } | D)',
+                        // Written out, as the closed object drops the key of the type `$ref` names
+                        Schema: '{ a?: unknown; b?: unknown } & ({ a?: never } | { b?: string }) & ({ b?: never } | {})',
                         D: '{ c?: unknown }',
                     }
                 );
@@ -549,7 +549,7 @@ suite('objects', () => {
         }
 
         for (const keyword of ['additionalProperties', 'unevaluatedProperties']) {
-            test(`allows the keys of a member whose ${keyword} no value is valid for`, () => {
+            test(`allows the keys of a member whose ${keyword} no value is valid for, which are all it allows`, () => {
                 expectGenerated(
                     {
                         $defs: {
@@ -564,7 +564,7 @@ suite('objects', () => {
                         $ref: '#/$defs/D',
                         unevaluatedProperties: false,
                     },
-                    { Schema: '{ b?: number } & D', D: '{ a?: string }' },
+                    { Schema: '{ a?: string }', D: '{ a?: string }' },
                     { openObjects: true }
                 );
             });

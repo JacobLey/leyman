@@ -153,7 +153,7 @@ suite('options', () => {
             );
         });
 
-        test('a reference keeps its index signature beside a closed member', () => {
+        test('a reference loses its index signature beside a closed member', () => {
             expectGenerated(
                 {
                     $defs: { A: { type: 'object', properties: { a: { type: 'string' } } } },
@@ -166,7 +166,7 @@ suite('options', () => {
                         },
                     ],
                 },
-                { Schema: 'A & { a?: string }', A: '{ a?: string; [key: string]: unknown }' },
+                { Schema: '{ a?: string }', A: '{ a?: string; [key: string]: unknown }' },
                 openObjects
             );
         });
@@ -181,8 +181,8 @@ suite('options', () => {
                     unevaluatedProperties: false,
                 },
                 {
-                    // `C` keeps its index signature, as it is its own type
-                    Schema: '{ a?: string; b?: number } & C',
+                    // Written out, without the index signature of `C`
+                    Schema: '{ a?: string; b?: number; c?: boolean }',
                     C: '{ c?: boolean; [key: string]: unknown }',
                 },
                 openObjects

@@ -1,0 +1,47 @@
+{
+  "schema": {
+    "$defs": {
+      "Closed": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    "type": "object",
+    "allOf": [
+      {
+        "$ref": "#/$defs/Closed"
+      },
+      {
+        "properties": {
+          "b": {
+            "type": "number"
+          }
+        }
+      }
+    ]
+  },
+  "samples": [
+    {},
+    {
+      "a": "a"
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "b": 1
+      }
+    },
+    {
+      "value": {
+        "a": "a",
+        "b": 1
+      }
+    }
+  ]
+}

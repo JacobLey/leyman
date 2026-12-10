@@ -169,6 +169,9 @@
     "samples/closedMemberRequirement.json": {
       "hash": "v1:1b6f85ae8edb317870c6a05cf945fe48"
     },
+    "samples/closedReference.json": {
+      "hash": "v1:12978d08d557b5a16a813abe8c430f1f"
+    },
     "samples/dependentSchemasOfClosedObject.json": {
       "hash": "v1:949440e853334436eab854c9ae81ac3b"
     },
@@ -180,6 +183,9 @@
     },
     "samples/minPropertiesOfUnevaluatedMembers.json": {
       "hash": "v1:19ca14fb1379997d5ce700e3bf44282a"
+    },
+    "samples/openReferenceBesideClosed.json": {
+      "hash": "v1:76678615ecb3cdef1f8228e58d93b4a1"
     },
     "samples/propertyNameOfAnyPattern.json": {
       "hash": "v1:7246d38578ebcd8bf23beb4971d6df80"

@@ -1,0 +1,5 @@
+---
+"genever": patch
+---
+
+An intersection with a `$ref` is closed as any other: where a closed object, in the named type or beside it, changes a member, the named types are written out, as TypeScript has no closed object types for a reference to keep. So of `{ "$defs": { "A": { "properties": { "a": { "type": "string" } }, "additionalProperties": false } }, "allOf": [{ "$ref": "#/$defs/A" }, { "properties": { "b": { "type": "number" } } }] }`, the root is `{ a?: string }`, where it was `A & { b?: number }`, which accepted `{ b: 1 }`, and a named type beside a closed object loses its index signature, where it kept it. An intersection closing doesn't change keeps its names. A named type's property types are kept as they are in the copy, so a type that refers to itself is written out once, and a required key the closed object rejects makes the type `never` without a strict mode error. An object with no `additionalProperties`, which `openObjects` gives an index signature, no longer counts as closed.

@@ -7,6 +7,7 @@ import {
     GeneverStrictModeError,
     GeneverUnsupportedError,
 } from './errors.js';
+import { inlineClosingReferences } from './inline-references.js';
 import {
     besideRefKeywords,
     genericKeywords,
@@ -536,7 +537,9 @@ export class Converter {
         this.#register('#', rootName, this.#root);
         this.#registerDefinitions();
 
-        const [root, ...rest] = this.#convertPending();
+        const types = this.#convertPending();
+        const inline = inlineClosingReferences(types);
+        const [root, ...rest] = types.map(named => ({ ...named, type: inline(named.type) }));
         return [root!, ...rest.toSorted(compareNames)];
     }
 
@@ -576,20 +579,27 @@ export class Converter {
             },
             operationsName
         );
+        const types = this.#convertPending();
+        const inline = inlineClosingReferences(types);
         return [
-            ...this.#convertPending().toSorted(compareNames),
+            ...types.map(named => ({ ...named, type: inline(named.type) })).toSorted(compareNames),
             ...(operations
                 ? [
-                      { doc: null, name: pathsName, pointer: '#/paths', type: operations.paths },
-                      { doc: null, name: operationsName, type: operations.operations },
+                      {
+                          doc: null,
+                          name: pathsName,
+                          pointer: '#/paths',
+                          type: inline(operations.paths),
+                      },
+                      { doc: null, name: operationsName, type: inline(operations.operations) },
                       ...operationHelpers(helperNames, operations.requestParameters),
                   ]
                 : []),
         ];
     }
 
-    #convertPending(): NamedType[] {
-        const types: NamedType[] = [];
+    #convertPending(): (NamedType & { readonly type: TsType })[] {
+        const types: (NamedType & { readonly type: TsType })[] = [];
         // `#pending` grows while converting, as references are found. An array iterator includes them.
         for (const { name, pointer, schema } of this.#pending) {
             types.push({
@@ -1608,11 +1618,14 @@ export class Converter {
         const dependents = this.#dependents(schema, pointer, scope, isAllowed);
         if (properties.length > 0 || index.length > 0) {
             // Its index signatures name every key it allows beyond its properties only when `additionalProperties`
-            // is given (or `openObjects` gave it one). Without, it allows keys it has no signature for
+            // or `unevaluatedProperties` closes it. Without, it allows keys it has no signature for, as does the
+            // signature `openObjects` gives it
             return intersection([
                 {
                     kind: 'object',
-                    ...(value !== null && { closed: isOwnKeys(schema) ? 'own' : 'evaluated' }),
+                    ...((schema.additionalProperties !== undefined || isClosedUnevaluated) && {
+                        closed: isOwnKeys(schema) ? 'own' : 'evaluated',
+                    }),
                     properties,
                     index,
                 },

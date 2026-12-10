@@ -271,7 +271,7 @@ export const canMatchPattern = (key: TsType, name: string): boolean =>
 const mergeObjects = (
     objects: readonly (TsType & { kind: 'object' })[],
     isAllKeys: boolean
-): TsType => {
+): TsType & { kind: 'object' } => {
     const properties = new Map<string, TsProperty>();
     for (const object of objects) {
         for (const property of object.properties) {
@@ -386,7 +386,7 @@ const closerOf = (type: TsType): Closer | null => {
  * @param members - members of the intersection, none of which are intersections
  * @returns what each closed member allows
  */
-const closersOf = (members: readonly TsType[]): Closer[] =>
+export const closersOf = (members: readonly TsType[]): Closer[] =>
     members.flatMap(member => closerOf(member) ?? []);
 
 /**
@@ -405,7 +405,7 @@ const closersOf = (members: readonly TsType[]): Closer[] =>
  * @param closers - what each closed member allows, as {@link closerOf}
  * @returns the member, without the keys some closed member (other than itself) doesn't allow
  */
-const closeTo = (type: TsType, closers: readonly Closer[]): TsType => {
+export const closeTo = (type: TsType, closers: readonly Closer[]): TsType => {
     const others = closers.filter(({ member }) => member !== type);
     if (type.kind === 'object') {
         const index = type.index.filter(signature =>
@@ -467,7 +467,7 @@ export const rejectedRequired = (members: readonly TsType[]): string | null => {
  * @param type - type to check
  * @returns true if a named type is part of it
  */
-const hasReference = (type: TsType): boolean =>
+export const hasReference = (type: TsType): boolean =>
     type.kind === 'reference' ||
     ((type.kind === 'union' || type.kind === 'intersection') &&
         type.members.some(member => hasReference(member)));
@@ -508,7 +508,7 @@ export const closeEvaluated = (type: TsType): TsType =>
 /**
  * Leave out of a type's objects the properties a closed object beside it doesn't allow, as in a valid value its key can
  * never be present: an optional one is dropped, and a required one makes its object `never`. A `$ref` keeps its named
- * type as it is, as other types use it too.
+ * type, as other types use it too, until `inlineClosingReferences` writes it out beside the closed object.
  *
  * @param type - type intersected with the closed object, such as the schema of one of its dependents
  * @param isAllowed - whether the closed object allows a key, by a property or an index signature
@@ -587,6 +587,10 @@ const intersectFlat = (members: readonly TsType[]): TsType => {
     const closers = closersOf(members);
     const closedMembers =
         closers.length === 0 ? members : members.map(member => closeTo(member, closers));
+    // A member that requires a key a closed member rejects
+    if (closedMembers.some(member => isKeyword(member, neverType))) {
+        return neverType;
+    }
 
     const seen = new Set<string>();
     const others: TsType[] = [];
@@ -615,8 +619,12 @@ const intersectFlat = (members: readonly TsType[]): TsType => {
     // A type that allows every value of its class (e.g. `string` or `unknown[]`)
     // is redundant next to a narrower type of the same class, e.g. `string & 'a'`
     const isAllKeys = closers.every(({ member }) => member.kind === 'object');
+    const merged = objects.length > 0 ? mergeObjects(objects, isAllKeys) : null;
     const kept = [
-        ...(objects.length > 0 ? [mergeObjects(objects, isAllKeys)] : []),
+        // An object of no keys beside a closed union of objects, such as of an `enum`, adds nothing to it
+        ...(merged && (isAllKeys || merged.properties.length > 0 || merged.index.length > 0)
+            ? [merged]
+            : []),
         ...literals,
         ...others,
     ];

@@ -1,0 +1,50 @@
+{
+  "schema": {
+    "$defs": {
+      "Open": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": {
+          "type": "number"
+        }
+      }
+    },
+    "type": "object",
+    "allOf": [
+      {
+        "$ref": "#/$defs/Open"
+      },
+      {
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    ]
+  },
+  "samples": [
+    {},
+    {
+      "a": "a"
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "b": 1
+      }
+    },
+    {
+      "value": {
+        "a": "a",
+        "b": 1
+      }
+    }
+  ]
+}

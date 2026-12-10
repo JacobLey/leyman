@@ -311,30 +311,210 @@ suite('composition', () => {
                 });
             });
 
-            test('but not by a reference, whose type keeps its index signature', () => {
-                expectGenerated(
-                    {
-                        $defs: {
-                            A: {
-                                type: 'object',
-                                additionalProperties: true,
-                                properties: { a: { type: 'string' } },
+            suite('through a reference, by writing out the type it names', () => {
+                const closed = {
+                    type: 'object',
+                    properties: { a: { type: 'string' } },
+                    additionalProperties: false,
+                };
+
+                test('to drop its index signature', () => {
+                    expectGenerated(
+                        {
+                            $defs: {
+                                A: {
+                                    type: 'object',
+                                    additionalProperties: true,
+                                    properties: { a: { type: 'string' } },
+                                },
+                            },
+                            allOf: [{ $ref: '#/$defs/A' }, closed],
+                        },
+                        {
+                            Schema: '{ a?: string }',
+                            A: '{ a?: string; [key: string]: unknown }',
+                        }
+                    );
+                });
+
+                test('when the type it names is closed', () => {
+                    expectGenerated(
+                        {
+                            $defs: { A: closed },
+                            allOf: [
+                                { $ref: '#/$defs/A' },
+                                { type: 'object', properties: { b: { type: 'number' } } },
+                            ],
+                        },
+                        { Schema: '{ a?: string }', A: '{ a?: string }' }
+                    );
+                });
+
+                test('through the references of the type it names', () => {
+                    expectGenerated(
+                        {
+                            $defs: {
+                                A: {
+                                    allOf: [
+                                        { $ref: '#/$defs/C' },
+                                        { type: 'object', properties: { a: { type: 'string' } } },
+                                    ],
+                                },
+                                C: {
+                                    type: 'object',
+                                    properties: { a: { type: 'string' }, c: { type: 'string' } },
+                                    additionalProperties: false,
+                                },
+                            },
+                            allOf: [
+                                { $ref: '#/$defs/A' },
+                                { $ref: '#/$defs/A' },
+                                { type: 'object', properties: { d: { type: 'number' } } },
+                            ],
+                        },
+                        {
+                            Schema: '{ a?: string; c?: string }',
+                            A: '{ a?: string } & C',
+                            C: '{ a?: string; c?: string }',
+                        }
+                    );
+                });
+
+                test('of an intersection', () => {
+                    expectGenerated(
+                        {
+                            $defs: {
+                                A: {
+                                    type: 'object',
+                                    properties: { a: { type: 'string' } },
+                                    dependentRequired: { a: ['b'] },
+                                },
+                            },
+                            allOf: [{ $ref: '#/$defs/A' }, closed],
+                        },
+                        {
+                            Schema: '{ a?: never }',
+                            A: '{ a?: string } & ({ a?: never } | { b: unknown })',
+                        }
+                    );
+                });
+
+                test('of a union', () => {
+                    expectGenerated(
+                        {
+                            $defs: {
+                                A: closed,
+                                B: {
+                                    type: 'object',
+                                    properties: { b: { type: 'number' } },
+                                    additionalProperties: false,
+                                },
+                            },
+                            allOf: [
+                                { anyOf: [{ $ref: '#/$defs/A' }, { $ref: '#/$defs/B' }] },
+                                { type: 'object', properties: { c: { type: 'number' } } },
+                            ],
+                        },
+                        {
+                            Schema: '{ a?: string } | { b?: number }',
+                            A: '{ a?: string }',
+                            B: '{ b?: number }',
+                        }
+                    );
+                });
+
+                test('of a property', () => {
+                    expectGenerated(
+                        {
+                            $defs: { A: closed },
+                            type: 'object',
+                            properties: {
+                                items: {
+                                    type: 'array',
+                                    items: {
+                                        allOf: [
+                                            { $ref: '#/$defs/A' },
+                                            {
+                                                type: 'object',
+                                                properties: { b: { type: 'number' } },
+                                            },
+                                        ],
+                                    },
+                                },
                             },
                         },
-                        allOf: [
-                            { $ref: '#/$defs/A' },
-                            {
-                                type: 'object',
-                                additionalProperties: false,
-                                properties: { a: { type: 'string' } },
+                        { Schema: '{ items?: { a?: string }[] }', A: '{ a?: string }' }
+                    );
+                });
+
+                test('once, though it refers to itself', () => {
+                    // The copy keeps the property type the named type has, so writing out ends
+                    expectGenerated(
+                        {
+                            type: 'object',
+                            properties: {
+                                a: { type: 'string' },
+                                next: {
+                                    allOf: [
+                                        { $ref: '#' },
+                                        { type: 'object', properties: { b: { type: 'number' } } },
+                                    ],
+                                },
                             },
-                        ],
-                    },
-                    {
-                        Schema: 'A & { a?: string }',
-                        A: '{ a?: string; [key: string]: unknown }',
-                    }
-                );
+                            additionalProperties: false,
+                        },
+                        {
+                            Schema: '{ a?: string; next?: { a?: string; next?: { b?: number } & Schema } }',
+                        }
+                    );
+                });
+
+                test('as never, of a required property it rejects', () => {
+                    expectGenerated(
+                        {
+                            $defs: { A: closed },
+                            allOf: [
+                                { $ref: '#/$defs/A' },
+                                {
+                                    type: 'object',
+                                    properties: { b: { type: 'number' } },
+                                    required: ['b'],
+                                },
+                            ],
+                        },
+                        { Schema: 'never', A: '{ a?: string }' }
+                    );
+                });
+
+                test('unless closing changes no member', () => {
+                    expectGenerated(
+                        {
+                            $defs: { A: closed },
+                            allOf: [
+                                { $ref: '#/$defs/A' },
+                                {
+                                    type: 'object',
+                                    properties: { a: { type: 'string' } },
+                                    required: ['a'],
+                                },
+                            ],
+                        },
+                        { Schema: '{ a: string } & A', A: '{ a?: string }' }
+                    );
+                });
+
+                test('unless no member is closed', () => {
+                    expectGenerated(
+                        {
+                            $defs: { A: { type: 'object', properties: { a: { type: 'string' } } } },
+                            allOf: [
+                                { $ref: '#/$defs/A' },
+                                { type: 'object', properties: { b: { type: 'number' } } },
+                            ],
+                        },
+                        { Schema: '{ b?: number } & A', A: '{ a?: string }' }
+                    );
+                });
             });
         });
 

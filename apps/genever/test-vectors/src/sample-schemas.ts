@@ -126,6 +126,41 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         samples: [],
         rejected: [{ value: {} }, { value: { b: 1 } }, { value: { a: 'a', b: 1 } }],
     },
+    // A `$ref` to a closed object closes the intersection it is in too
+    closedReference: {
+        schema: {
+            $defs: {
+                Closed: {
+                    type: 'object',
+                    properties: { a: { type: 'string' } },
+                    additionalProperties: false,
+                },
+            },
+            type: 'object',
+            allOf: [{ $ref: '#/$defs/Closed' }, { properties: { b: { type: 'number' } } }],
+        },
+        samples: [{}, { a: 'a' }],
+        rejected: [{ value: { b: 1 } }, { value: { a: 'a', b: 1 } }],
+    },
+    // And a closed object beside a `$ref` drops its index signature
+    openReferenceBesideClosed: {
+        schema: {
+            $defs: {
+                Open: {
+                    type: 'object',
+                    properties: { a: { type: 'string' } },
+                    additionalProperties: { type: 'number' },
+                },
+            },
+            type: 'object',
+            allOf: [
+                { $ref: '#/$defs/Open' },
+                { properties: { a: { type: 'string' } }, additionalProperties: false },
+            ],
+        },
+        samples: [{}, { a: 'a' }],
+        rejected: [{ value: { b: 1 } }, { value: { a: 'a', b: 1 } }],
+    },
     // `unevaluatedProperties` evaluates only the keys of the members it is beside, not those of a schema it is a member of
     unevaluatedInMember: {
         schema: {

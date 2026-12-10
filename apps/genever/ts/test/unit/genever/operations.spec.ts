@@ -93,6 +93,40 @@ suite('OpenAPI operations', () => {
         );
     });
 
+    test('an inline schema closed by the component it refers to', () => {
+        const closed = {
+            content: {
+                'application/json': {
+                    schema: {
+                        allOf: [
+                            { $ref: '#/components/schemas/Closed' },
+                            { type: 'object', properties: { b: { type: 'number' } } },
+                        ],
+                    },
+                },
+            },
+        };
+        expectOperations(
+            document(
+                { '/closed': { get: { operationId: 'getClosed', responses: { 200: closed } } } },
+                {
+                    schemas: {
+                        User: { type: 'object' },
+                        Closed: {
+                            type: 'object',
+                            properties: { a: { type: 'string' } },
+                            additionalProperties: false,
+                        },
+                    },
+                }
+            ),
+            {
+                'G.Operations["getClosed"]["responses"][200]["content"]["application/json"]':
+                    '{ a?: string }',
+            }
+        );
+    });
+
     test('an operation without operationId is inline', () => {
         expectOperations(
             document({
