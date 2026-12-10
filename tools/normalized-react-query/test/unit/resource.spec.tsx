@@ -280,6 +280,43 @@ suite('resource', () => {
         });
     });
 
+    suite('Key hashing', () => {
+        context.test('Does not take a hash for one call', () => {
+            const client = new QueryClient();
+            const options = { queryKeyHashFn: () => '<hash>' };
+            const useCalls = (): void => {
+                // @ts-expect-error -- would store the data where no other lookup finds it
+                void authors.query(client, { authorId: tolkienId }, { queryHash: '<hash>' });
+                // @ts-expect-error -- not even through options held in a variable
+                void authors.query(client, { authorId: tolkienId }, options);
+                // @ts-expect-error -- nor for a hook
+                useNormalizedQuery(authors, { authorId: tolkienId }, { queryHash: '<hash>' });
+                authors.propagate(author => ({
+                    ...author,
+                    // @ts-expect-error -- nor for a link
+                    self: authors.link({ authorId: author.id }, { queryKeyHashFn: () => '<hash>' }),
+                }));
+            };
+            expect(useCalls).to.be.a('function');
+        });
+
+        context.test("Follows the client's queryKeyHashFn", async () => {
+            const client = new QueryClient();
+            client.setQueryDefaults(['authors'], {
+                queryKeyHashFn: key => `<${key.join('/')}>`,
+                staleTime: Infinity,
+            });
+
+            const author = await authors.query(client, { authorId: tolkienId });
+
+            expect(authors.getCachedQuery(client, { authorId: tolkienId })?.queryHash).to.equal(
+                `<authors/${tolkienId}>`
+            );
+            expect(authors.getQueryData(client, { authorId: tolkienId })).to.equal(author);
+            expect(await authors.query(client, { authorId: tolkienId })).to.equal(author);
+        });
+    });
+
     suite('query', () => {
         context.test('Get direct data', async ({ client }) => {
             const author = await authors.query(client, { authorId: tolkienId });

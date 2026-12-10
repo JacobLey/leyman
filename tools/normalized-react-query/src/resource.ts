@@ -11,6 +11,7 @@ import type {
     UseSuspenseQueryResult,
 } from '@tanstack/react-query';
 import type {
+    ComputedOptions,
     LinkOptions,
     LinksActive,
     OverriddenUseQueryFields,
@@ -618,7 +619,10 @@ export const useNormalizedQuery = <
     {
         select,
         ...options
-    }: Omit<UseQueryOptions<TData, unknown, TSelectedData, TQueryKey>, OverriddenUseQueryFields> & {
+    }: ComputedOptions<
+        UseQueryOptions<TData, unknown, TSelectedData, TQueryKey>,
+        OverriddenUseQueryFields
+    > & {
         select?: (data: TPropagatedData) => TSelectedData;
     } = {},
     queryClient?: QueryClient
@@ -659,7 +663,10 @@ export const useNormalizedPrefetchedQuery = <
     {
         select,
         ...options
-    }: Omit<UseQueryOptions<TData, unknown, TSelectedData, TQueryKey>, OverriddenUseQueryFields> & {
+    }: ComputedOptions<
+        UseQueryOptions<TData, unknown, TSelectedData, TQueryKey>,
+        OverriddenUseQueryFields
+    > & {
         select?: (data: TPropagatedData) => TSelectedData;
     } = {}
 ): UseQueryResult<TSelectedData, unknown> => {
@@ -705,7 +712,7 @@ export const useNormalizedSuspenseQuery = <
     {
         select,
         ...options
-    }: Omit<
+    }: ComputedOptions<
         UseSuspenseQueryOptions<TData, unknown, TSelectedData, TQueryKey>,
         OverriddenUseQueryFields
     > & {
@@ -750,7 +757,7 @@ export const useNormalizedNullableSuspenseQuery = <
     {
         select,
         ...options
-    }: Omit<
+    }: ComputedOptions<
         UseSuspenseQueryOptions<TData, unknown, TSelectedData, TQueryKey>,
         OverriddenUseQueryFields
     > & {
@@ -800,7 +807,7 @@ export const useNormalizedPrefetchedSuspenseQuery = <
     {
         select,
         ...options
-    }: Omit<
+    }: ComputedOptions<
         UseSuspenseQueryOptions<TData, unknown, TSelectedData, TQueryKey>,
         OverriddenUseQueryFields
     > & {
@@ -844,7 +851,7 @@ export const useNormalizedNullablePrefetchedSuspenseQuery = <
     {
         select,
         ...options
-    }: Omit<
+    }: ComputedOptions<
         UseSuspenseQueryOptions<TData, unknown, TSelectedData, TQueryKey>,
         OverriddenUseQueryFields
     > & {

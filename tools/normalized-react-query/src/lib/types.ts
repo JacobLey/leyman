@@ -20,6 +20,33 @@ export type OverriddenQueryFilterFields = 'exact' | 'queryKey';
 
 export type OverriddenUseQueryFields = 'queryFn' | 'queryKey' | 'select';
 
+/**
+ * Fields of `T` that are typed `never` rather than only omitted, so options held in a variable can't carry them either.
+ *
+ * @template T - options
+ * @template K - forbidden fields
+ */
+export type Forbid<T, K extends PropertyKey> = Omit<T, K> & Partial<Record<K, never>>;
+
+/**
+ * Hashing the key differently for one call stores its data under a hash that every other lookup of the params
+ * misses (`getQueryData`, `setQueryData`, a later `query`, other hooks), so it would load again and writes would
+ * be lost. A custom `queryKeyHashFn` belongs on the client (`defaultOptions` or `setQueryDefaults`), which every
+ * lookup reads.
+ */
+export type KeyHashFields = 'queryHash' | 'queryKeyHashFn';
+
+/**
+ * Options of a TanStack call, minus the fields computed from params (`TFields`), and with {@link KeyHashFields} forbidden.
+ *
+ * @template T - TanStack options
+ * @template TFields - fields computed from params
+ */
+export type ComputedOptions<T, TFields extends PropertyKey> = Forbid<
+    Omit<T, TFields>,
+    KeyHashFields
+>;
+
 export type OverriddenUseInfiniteQueryFields =
     | 'getNextPageParam'
     | 'getPreviousPageParam'
@@ -34,7 +61,7 @@ export type OverriddenUseInfiniteQueryFields =
  * @template TData - return type of base `queryFn`
  * @template TQueryKey - type of TanstackQuery key computed from params
  */
-export type ResourceFetchOptions<TData, TQueryKey extends readonly unknown[]> = Omit<
+export type ResourceFetchOptions<TData, TQueryKey extends readonly unknown[]> = ComputedOptions<
     QueryExecuteOptions<TData, unknown, TData, TData, TQueryKey>,
     OverriddenUseQueryFields
 >;
@@ -77,7 +104,11 @@ export type ResourceQueryOptions<
  * @template TQueryKey - type of TanstackQuery key computed from params
  * @template TPageParam - type of page params
  */
-export type InfiniteFetchOptions<TData, TQueryKey extends readonly unknown[], TPageParam> = Omit<
+export type InfiniteFetchOptions<
+    TData,
+    TQueryKey extends readonly unknown[],
+    TPageParam,
+> = ComputedOptions<
     InfiniteQueryExecuteOptions<
         TData,
         unknown,
@@ -129,16 +160,13 @@ export type InfiniteEnsureOptions<
  * `propagate` runs whenever the parent's data is read, so `initialData` there would seed the linked query on
  * the first read only, timestamped at that read rather than when the parent's data was fetched. To fill a linked
  * query from the parent's data, `populate` it in the parent's `queryFn`, where every fetch writes it.
- * Typed `never` rather than only omitted, so options held in a variable can't carry them either.
  *
  * @template TEnsureOptions - ensure options of the linked query
  */
-export type LinkOptions<TEnsureOptions> = Omit<
+export type LinkOptions<TEnsureOptions> = Forbid<
     TEnsureOptions,
     'initialData' | 'initialDataUpdatedAt'
 > & {
-    initialData?: never;
-    initialDataUpdatedAt?: never;
     isolateErrors?: boolean | undefined;
 };
 

@@ -6,7 +6,7 @@ description: Every normalized-react-query function, method, hook and type.
 
 normalized-react-query is ESM only. From CommonJS, load it with a dynamic import: `const { resource } = await import('normalized-react-query');`. `@tanstack/react-query` is a peer dependency.
 
-Resources and infinite queries are meant to be created once, at module scope, and imported everywhere. `Resource` and `Infinite` are exported as types, for annotations.
+Resources and infinite queries are meant to be created once, at module scope, and imported everywhere. Options passed to one call (a hook, `query()`, `link()`, …) take TanStack's, except the key's: `queryKey`, `queryFn`, `queryHash` and `queryKeyHashFn`. Hashing the key differently for one call would store its data where no other lookup of the same params finds it, so a custom `queryKeyHashFn` goes on the `QueryClient` (`defaultOptions`, or `setQueryDefaults` for a key prefix), which every lookup reads. `Resource` and `Infinite` are exported as types, for annotations.
 
 ## `resource(params)`
 
@@ -85,7 +85,7 @@ Shares `getKey`, `getParams`, `invalidateQuery`, `refetchQuery`, `cancelQuery`, 
 
 ## Hooks
 
-Each hook wraps the TanStack hook of the same name, without `normalized`. It takes that hook's options, except `queryKey` and `queryFn` (and the page params, for infinite queries), and its `select` receives the propagated data. Hooks that take a resource also take a `QueryClient` last, overriding the one from context.
+Each hook wraps the TanStack hook of the same name, without `normalized`. It takes that hook's options, except `queryKey`, `queryFn`, `queryHash` and `queryKeyHashFn` (and the page params, for infinite queries), and its `select` receives the propagated data. Hooks that take a resource also take a `QueryClient` last, overriding the one from context.
 
 | Resource                                       | Infinite                                               | Takes                             | Returns                                                    |
 | ---------------------------------------------- | ------------------------------------------------------ | --------------------------------- | ---------------------------------------------------------- |

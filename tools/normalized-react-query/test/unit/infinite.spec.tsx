@@ -266,6 +266,21 @@ suite('infinite', () => {
         });
     });
 
+    suite('Key hashing', () => {
+        context.test('Does not take a hash for one call', () => {
+            const client = new QueryClient();
+            const useCalls = (): void => {
+                // @ts-expect-error -- would store the data where no other lookup finds it
+                void infiniteAuthors.infiniteQuery(client, undefined, { queryHash: '<hash>' });
+                useNormalizedInfiniteQuery(infiniteAuthors, undefined, {
+                    // @ts-expect-error -- nor for a hook
+                    queryKeyHashFn: () => '<hash>',
+                });
+            };
+            expect(useCalls).to.be.a('function');
+        });
+    });
+
     suite('infiniteQuery', () => {
         context.test('Get direct data', async ({ client }) => {
             const listedBooks = await infiniteBooksWithAuthor.infiniteQuery(

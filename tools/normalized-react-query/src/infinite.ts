@@ -15,6 +15,7 @@ import type {
     UseSuspenseInfiniteQueryResult,
 } from '@tanstack/react-query';
 import type {
+    ComputedOptions,
     InfiniteEnsureOptions,
     InfiniteFetchOptions,
     InfiniteQueryOptions,
@@ -818,7 +819,7 @@ export const useNormalizedInfiniteQuery = <
     {
         select,
         ...options
-    }: Omit<
+    }: ComputedOptions<
         UseInfiniteQueryOptions<TData, unknown, TSelectedData, TQueryKey, TPageParam>,
         OverriddenUseInfiniteQueryFields
     > & {
@@ -868,7 +869,7 @@ export const useNormalizedPrefetchedInfiniteQuery = <
     {
         select,
         ...options
-    }: Omit<
+    }: ComputedOptions<
         UseInfiniteQueryOptions<TData, unknown, TSelectedData, TQueryKey, TPageParam>,
         OverriddenUseInfiniteQueryFields
     > & {
@@ -920,7 +921,7 @@ export const useNormalizedSuspenseInfiniteQuery = <
     {
         select,
         ...options
-    }: Omit<
+    }: ComputedOptions<
         UseSuspenseInfiniteQueryOptions<TData, unknown, TSelectedData, TQueryKey, TPageParam>,
         OverriddenUseInfiniteQueryFields
     > & {
@@ -966,7 +967,7 @@ export const useNormalizedNullableSuspenseInfiniteQuery = <
     {
         select,
         ...options
-    }: Omit<
+    }: ComputedOptions<
         UseSuspenseInfiniteQueryOptions<TData, unknown, TSelectedData, TQueryKey, TPageParam>,
         OverriddenUseInfiniteQueryFields
     > & {
@@ -1021,7 +1022,7 @@ export const useNormalizedPrefetchedSuspenseInfiniteQuery = <
     {
         select,
         ...options
-    }: Omit<
+    }: ComputedOptions<
         UseSuspenseInfiniteQueryOptions<TData, unknown, TSelectedData, TQueryKey, TPageParam>,
         OverriddenUseInfiniteQueryFields
     > & {
@@ -1071,7 +1072,7 @@ export const useNormalizedNullablePrefetchedSuspenseInfiniteQuery = <
     {
         select,
         ...options
-    }: Omit<
+    }: ComputedOptions<
         UseSuspenseInfiniteQueryOptions<TData, unknown, TSelectedData, TQueryKey, TPageParam>,
         OverriddenUseInfiniteQueryFields
     > & {
