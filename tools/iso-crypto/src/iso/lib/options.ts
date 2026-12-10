@@ -24,13 +24,23 @@ import { Sizes } from './types.js';
 const invalidOption = (message: string): IsoCryptoInputError =>
     ownError(IsoCryptoInputError, message, text => new TypeError(text));
 
+/**
+ * Whether a value is an object of named properties: not `null`, a primitive or a function, and not an array, whose
+ * entries would be read as properties named by index. `Array.isArray` finds an array of any realm, and a proxy of one.
+ *
+ * @see {@link https://tc39.es/ecma262/#sec-isarray}
+ *
+ * @param value - value the caller passed
+ * @returns true for an object other than an array
+ */
 const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
-    typeof value === 'object' && value !== null;
+    typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * Check the object of parameters a function takes, before it reads them. Reading a property of `null` or `undefined`
- * throws a `TypeError` that each engine words differently, and a primitive would be read as having no properties at
- * all, so both builds throw the same error for anything but an object.
+ * throws a `TypeError` that each engine words differently, a primitive would be read as having no properties at all,
+ * and an array as having properties named by index, so both builds throw the same error for anything but an object
+ * that isn't an array.
  *
  * @param params - parameters the caller passed
  * @param name - the function and parameter, as the message names them, e.g. `encrypt's params`
@@ -46,8 +56,8 @@ export const checkParams = <T extends object>(params: T, name: string): T => {
 
 /**
  * Check the object of options a function takes, after `undefined` defaulted to no options (`{}`), as a default
- * parameter does for `undefined` alone. Anything else that isn't an object, `null` among them, is refused as
- * `checkParams` refuses it.
+ * parameter does for `undefined` alone. Anything else that isn't an object, `null` and arrays among them, is refused
+ * as `checkParams` refuses it.
  *
  * @param options - options the caller passed, or `{}` for none
  * @param name - the function and parameter, as the message names them, e.g. `encrypt's options`

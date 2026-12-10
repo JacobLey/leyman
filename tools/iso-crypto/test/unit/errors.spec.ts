@@ -1005,6 +1005,42 @@ const failures: readonly Failure[] = [
         outcomes: invalidOption,
     },
     {
+        name: 'Options of an array',
+        error: IsoCryptoInputError,
+        message: "encrypt's options must be an object or undefined",
+        run: async build => build.encrypt.encrypt({ data: 'data', secret }, [] as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Params of an array of another realm',
+        error: IsoCryptoInputError,
+        message: "hmac's params must be an object",
+        run: async build => build.hmac.hmac(runInNewContext('["data", "secret"]') as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An object to decode of an array',
+        error: IsoCryptoInputError,
+        message: "decodeObject's obj must be an object",
+        run: build => build.common.decodeObject(['aa'] as never, 'hex'),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An object to encode of an array',
+        error: IsoCryptoInputError,
+        message: "encodeObject's obj must be an object",
+        run: build => build.common.encodeObject([new Uint8Array(1)] as never, 'hex'),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Key derivation options of a proxy of an array',
+        error: IsoCryptoInputError,
+        message: "deriveKey's options must be an object or undefined",
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, new Proxy([], {}) as never),
+        outcomes: invalidOption,
+    },
+    {
         name: 'An object to encode of undefined',
         error: IsoCryptoInputError,
         message: "encodeObject's obj must be an object",

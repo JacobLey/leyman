@@ -439,6 +439,20 @@ const failures: readonly Failure[] = [
         run: async iso => iso.deriveKey({ secret: 'secret', salt: 'salt' }, null as never),
     },
     {
+        name: 'Options of an array',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.encrypt({ data: 'data', secret: 'secret' }, [] as never),
+    },
+    {
+        name: 'An object to decode of an array',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.decodeObject(['aa'] as never, 'hex'),
+    },
+    {
         name: 'An object to decode of null',
         error: 'IsoCryptoInputError',
         cause: null,
