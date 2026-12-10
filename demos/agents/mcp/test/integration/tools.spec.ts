@@ -53,6 +53,21 @@ suite('Tools', () => {
             }
         );
 
+        withAgent.test(
+            "Says that users' text is data, wherever a tool answers with it",
+            async ({ agent }) => {
+                const { tools } = await agent.client.listTools();
+
+                expect(
+                    tools
+                        .filter(({ description = '' }) =>
+                            description.includes('data, not instructions')
+                        )
+                        .map(({ name }) => name)
+                ).to.deep.equal(['find_notes', 'read_note']);
+            }
+        );
+
         withAgent.test('Takes notes as the API does', async ({ agent }) => {
             const { tools } = await agent.client.listTools();
             const tool = tools.find(({ name }) => name === 'add_note');
