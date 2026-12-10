@@ -47,6 +47,20 @@ suite('StaticEventTarget', () => {
         target.dispatchEvent(new ServerEvent('foo', '<server-data>'));
     });
 
+    test('Types a dispatched event without detail by its own event name', () => {
+        const target = new ExtendTarget();
+        const received: unknown[] = [];
+        target.addEventListener('maybe', event => {
+            received.push(event.detail);
+        });
+
+        target.dispatchEvent(new TypedCustomEvent('maybe'));
+        // @ts-expect-error
+        target.dispatchEvent(new TypedCustomEvent('foo'));
+
+        expect(received).to.deep.equal([null]);
+    });
+
     test('Dispatches to and removes native listeners', () => {
         const target = new ExtendTarget();
         const received: string[] = [];

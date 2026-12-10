@@ -46,10 +46,18 @@ export class StaticEventTarget<Events extends Types.EventMap = Types.NoEvents> e
     /**
      * Typed `EventTarget.dispatchEvent`.
      *
+     * Generic over the event, so the union of declared events is only its constraint and never a contextual type:
+     * `new TypedCustomEvent('name')` without a detail is inferred as `TypedCustomEvent<'name', null>` and checked
+     * against `name`'s detail, rather than having its detail inferred from every declared event.
+     *
      * @param event - declared event
      * @returns `false` if a listener called `preventDefault()` on a cancelable event
+     * @template Dispatched the argument's own type, which must be a declared event
      */
-    public override dispatchEvent(event: Types.AnyEventOf<Events>): boolean {
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-parameters -- keeps the event union out of the argument's inference, see above
+    public override dispatchEvent<Dispatched extends Types.AnyEventOf<Events>>(
+        event: Dispatched
+    ): boolean {
         return super.dispatchEvent(event);
     }
 }

@@ -14,5 +14,6 @@ export class NativeEvent extends Event {
 export class ExtendTarget extends StaticEventTarget<{
     foo: 123;
     bar: ServerEvent<'bar'>;
+    maybe: string | null;
     onStuff: NativeEvent;
 }> {}
