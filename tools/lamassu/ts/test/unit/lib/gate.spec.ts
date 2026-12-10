@@ -200,16 +200,33 @@ suite('gate', () => {
             { fact: 'adminOrgs' },
             { fact: 'suspended' },
             { resource: 'document', fact: 'share', keys: [{ id: 'd2' }, { id: 'd3' }] },
+            { resource: 'document', fact: 'orgAncestors', keys: [{ orgId: 'acme' }] },
+            // Not for d2: no allow rule of its body can hold any more, so its legal hold can't matter
             {
                 resource: 'document',
                 fact: 'legalHold',
-                keys: [{ id: 'd1' }, { id: 'd2' }, { id: 'd3' }, { id: 'd4' }],
+                keys: [{ id: 'd1' }, { id: 'd3' }, { id: 'd4' }],
             },
-            { resource: 'document', fact: 'orgAncestors', keys: [{ orgId: 'acme' }] },
             { resource: 'folder', keys: [{ id: 'f2' }] },
             { resource: 'folder', fact: 'orgAncestors', keys: [{ orgId: 'acme' }] },
         ]);
         expect(audit).to.deep.equal([]);
+    });
+
+    test('Never loads a fact only deny rules read for a row no allow rule can hold, whatever its name', async () => {
+        const { gate, log } = gateOf();
+        const { visible } = await gate.filter('document', [d2, d3], { require: ['body'] });
+        expect(visible.map(row => row.id)).to.deep.equal(['d3']);
+        // The legal hold sorts first by name, but loads last, and only for d3: once orgAncestors shows ada
+        // administers none of d2's orgs, no allow rule of d2's body can hold
+        expect(log).to.deep.equal([
+            { fact: 'memberWorkspaces' },
+            { fact: 'adminOrgs' },
+            { fact: 'suspended' },
+            { resource: 'document', fact: 'share', keys: [{ id: 'd2' }, { id: 'd3' }] },
+            { resource: 'document', fact: 'orgAncestors', keys: [{ orgId: 'acme' }] },
+            { resource: 'document', fact: 'legalHold', keys: [{ id: 'd3' }] },
+        ]);
     });
 
     suite('createGate', () => {
@@ -737,9 +754,9 @@ suite('gate', () => {
             expect(
                 verdicts.map(verdict => [verdict.decision, verdict.decidedBy, verdict.tier])
             ).to.deep.equal([
-                ['allow', { kind: 'unbounded-service' }, 5],
+                ['allow', { kind: 'unbounded-service' }, 6],
                 ['deny', { kind: 'outside-scope' }, 0],
-                ['deny', { kind: 'deny', rule: 'legalHold' }, 5],
+                ['deny', { kind: 'deny', rule: 'legalHold' }, 6],
                 ['deny', { kind: 'outside-scope' }, 0],
             ]);
             expect(verdicts[0]?.rules).to.deep.equal([

@@ -141,7 +141,7 @@ A comparison with null is false, and `isNull` is the only test for null. A row i
 
 Facts and rows come from your loaders, given to `createGate` as `sources`. A viewer fact loader returns the value; a row fact loader gets a batch of keys and returns one value per key, in order; a resource's `load` gets keys and returns each row or `null`. Every loader gets `{ subject, now }`.
 
-The gate loads facts in a fixed order of tiers: viewer facts, then row facts, then delegations. At each tier it loads a fact, in one batch, for the rows whose pending rules still need it, so a row decided by its columns never causes a lookup. `null` is an answer; a loader that leaves a key unanswered, or answers with a value of the wrong type, throws `LamassuLoaderError` rather than guessing.
+The gate loads facts in a fixed order of tiers: viewer facts, then row facts, then delegations, and within each, what only allow rules read before what a deny rule reads, so a row nothing could allow is dropped before any deny lookup. At each tier it loads a fact, in one batch, for the rows whose pending rules still need it, so a row decided by its columns never causes a lookup. `null` is an answer; a loader that leaves a key unanswered, or answers with a value of the wrong type, throws `LamassuLoaderError` rather than guessing.
 
 Every fact a deny rule reads must have a source, which the types enforce and `createGate` checks. An allow rule whose facts have no source can't hold, and shows as `skipped` in verdicts.
 

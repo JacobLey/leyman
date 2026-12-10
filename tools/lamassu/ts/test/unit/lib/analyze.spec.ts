@@ -445,7 +445,7 @@ suite('analyze', () => {
         }
     });
 
-    test('Orders tiers: viewer facts, then row facts, then delegations by name', () => {
+    test('Orders tiers: viewer facts, then row facts, then delegations by name, each read only by allow rules first', () => {
         const policy = compile([
             [
                 `${doc}/views/body/allow/4`,
@@ -461,24 +461,45 @@ suite('analyze', () => {
                     condition: { visible: { view: 'document.envelope', via: ['id'] } },
                 },
             ],
+            // Read by an allow rule too: a deny rule reading it is enough
+            [
+                `${doc}/views/body/deny/2`,
+                {
+                    name: 'hidden',
+                    condition: { not: { visible: { view: 'document.envelope', via: ['id'] } } },
+                },
+            ],
+            [
+                '/facts',
+                [
+                    { name: 'suspended', type: 'boolean' },
+                    { name: 'memberWorkspaces', type: 'set<string>' },
+                    { name: 'adminOrgs', type: 'set<string>' },
+                ],
+            ],
         ]);
-        expect(policy.resources.get('document')?.tiers.map(entry => entry.name)).to.deep.equal([
-            'memberWorkspaces',
-            'adminOrgs',
-            'suspended',
-            'share',
-            'legalHold',
-            'orgAncestors',
-            'visible(document.envelope, via id)',
-            'visible(folder.envelope, via folderId)',
+        const tiers = policy.resources.get('document')?.tiers;
+        expect(tiers?.map(entry => [entry.name, entry.readByDeny])).to.deep.equal([
+            ['memberWorkspaces', false],
+            ['adminOrgs', false],
+            // Declared first, but a deny rule reads it
+            ['suspended', true],
+            ['share', false],
+            ['orgAncestors', false],
+            // Declared before orgAncestors
+            ['legalHold', true],
+            ['visible(folder.envelope, via folderId)', false],
+            // Sorts first by name
+            ['visible(document.envelope, via id)', true],
         ]);
-        expect(policy.resources.get('document')?.tiers.at(-2)).to.deep.equal({
+        expect(tiers?.at(-1)).to.deep.equal({
             kind: 'visible',
             name: 'visible(document.envelope, via id)',
             resource: 'document',
             view: 'envelope',
             via: ['id'],
             self: true,
+            readByDeny: true,
         });
         // Only facts some rule reads get a tier
         expect(policy.resources.get('attachment')?.tiers.map(entry => entry.name)).to.deep.equal([
@@ -495,7 +516,7 @@ suite('analyze', () => {
         const author = rule(policy, 'allow');
         expect(author?.tier).to.equal(0);
         expect([...(author?.columns ?? [])]).to.deep.equal(['createdBy']);
-        expect(rule(policy, 'allow', 2)?.tiers).to.deep.equal([2, 6]);
+        expect(rule(policy, 'allow', 2)?.tiers).to.deep.equal([2, 5]);
         expect(rule(policy, 'allow', 2)?.reason).to.equal(null);
         expect(rule(policy, 'deny')?.reason).to.equal('legal-hold');
     });

@@ -16,10 +16,19 @@ suite('describeCompiled', () => {
         });
         expect(description.delegationDepth).to.equal(1);
         expect(description.resources.folder?.tiers).to.deep.equal([
-            { tier: 1, kind: 'viewer', name: 'memberWorkspaces' },
-            { tier: 2, kind: 'viewer', name: 'adminOrgs' },
-            { tier: 3, kind: 'viewer', name: 'suspended' },
-            { tier: 4, kind: 'row', name: 'orgAncestors', key: ['orgId'] },
+            { tier: 1, kind: 'viewer', name: 'memberWorkspaces', readByDeny: false },
+            { tier: 2, kind: 'viewer', name: 'adminOrgs', readByDeny: false },
+            { tier: 3, kind: 'viewer', name: 'suspended', readByDeny: true },
+            { tier: 4, kind: 'row', name: 'orgAncestors', key: ['orgId'], readByDeny: false },
+        ]);
+        expect(description.resources.document?.tiers.map(tier => tier.name)).to.deep.equal([
+            'memberWorkspaces',
+            'adminOrgs',
+            'suspended',
+            'share',
+            'orgAncestors',
+            'legalHold',
+            'visible(folder.envelope, via folderId)',
         ]);
         expect(description.resources.attachment?.tiers).to.deep.equal([
             {
@@ -29,6 +38,7 @@ suite('describeCompiled', () => {
                 view: 'document.body',
                 via: ['documentId'],
                 self: false,
+                readByDeny: false,
             },
         ]);
         expect(description.resources.attachment?.views.content).to.deep.equal({

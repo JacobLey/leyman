@@ -24,9 +24,15 @@ export interface RuleDescription {
 }
 
 /**
- * One tier of a resource: the fact that loads in it.
+ * One tier of a resource: the fact that loads in it. Within each kind (viewer facts, row facts, delegations), the
+ * entries only allow and near rules read come before those a deny rule reads.
  */
-export type TierDescription =
+export type TierDescription = {
+    /**
+     * Whether a deny rule reads it, so a gate must be given its source (a self delegation needs none).
+     */
+    readonly readByDeny: boolean;
+} & (
     | {
           readonly tier: number;
           readonly kind: 'row';
@@ -48,7 +54,8 @@ export type TierDescription =
            * Another view of the same row, which needs no loader.
            */
           readonly self: boolean;
-      };
+      }
+);
 
 /**
  * What the analyzer derived from a policy: the tiers and load order, each rule's tier and copy-safety, the sources a
@@ -93,14 +100,16 @@ const describeRule = (rule: CompiledRule): RuleDescription => ({
 
 const describeTier = (entry: TierEntry, index: number): TierDescription => {
     const tier = index + 1;
+    const { readByDeny } = entry;
     if (entry.kind === 'viewer') {
-        return { tier, kind: 'viewer', name: entry.name };
+        return { tier, readByDeny, kind: 'viewer', name: entry.name };
     }
     if (entry.kind === 'row') {
-        return { tier, kind: 'row', name: entry.name, key: entry.key };
+        return { tier, readByDeny, kind: 'row', name: entry.name, key: entry.key };
     }
     return {
         tier,
+        readByDeny,
         kind: 'visible',
         name: entry.name,
         view: `${entry.resource}.${entry.view}`,

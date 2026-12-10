@@ -138,6 +138,10 @@ These are computed from the policy alone, and are part of conformance (`describe
 3. Then delegations its rules contain, one entry per distinct `(view, via)`, named
    `visible(<resource>.<view>, via <col>, <col>)` (via columns joined by `", "`), sorted by name in code-unit order.
 
+Within each of the three, the entries read only by allow and near rules come first, then those read by any deny rule
+(of any view), each group keeping the order above. Deny rules rarely hold, so a row that no rule in play can allow is
+decided `no-allow` (section 7.4) before anything only a deny rule needs is loaded for it.
+
 A fact is read by a rule if the rule names it in an operand or uses a code rule that declares it. Tier `i` (from 1)
 loads entry `i`; tier 0 has nothing loaded. A **self-delegation** is one to a view of the same resource via exactly
 the key columns, in key order: it is decided from the row at hand and loads nothing.

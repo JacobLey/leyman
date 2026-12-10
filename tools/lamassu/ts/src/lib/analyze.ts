@@ -76,9 +76,10 @@ export type Node =
     | { readonly op: 'visible'; readonly tier: number };
 
 /**
- * One entry of a resource's tier list: the fact loaded in that tier.
+ * One entry of a resource's tier list: the fact loaded in that tier, and whether a deny rule reads it (SPEC.md,
+ * "Tiers": within each kind, entries no deny rule reads come first).
  */
-export type TierEntry =
+export type TierEntry = { readonly readByDeny: boolean } & (
     | {
           readonly kind: 'row';
           readonly name: string;
@@ -99,7 +100,8 @@ export type TierEntry =
            * Another view of the same row: the row at hand is the target, so nothing is loaded.
            */
           readonly self: boolean;
-      };
+      }
+);
 
 /**
  * A compiled rule.
@@ -852,9 +854,31 @@ export const analyze = (
         const scope: Scope = { doc, viewerFacts, resourceName: name, resource: draft };
         const sites = ruleSites(name, draft.doc);
         const referenced = new Map<string, string | Condition>();
+        const denyReferenced = new Map<string, string | Condition>();
         for (const site of sites) {
-            collect(scope, site.rule.condition, `${site.path}/condition`, referenced, true);
+            collect(
+                scope,
+                site.rule.condition,
+                `${site.path}/condition`,
+                site.kind === 'deny' ? denyReferenced : referenced,
+                true
+            );
         }
+        for (const [ref, value] of denyReferenced) {
+            referenced.set(ref, value);
+        }
+        // Within each kind, what only allow and near rules read loads first: deny rules rarely hold, so a row no
+        // rule in play can allow is settled `no-allow` before any deny lookup (SPEC.md, "Tiers").
+        const allowFirst = <T extends { readonly name: string }>(
+            entries: readonly T[]
+        ): (T & { readonly readByDeny: boolean })[] => [
+            ...entries
+                .filter(entry => !denyReferenced.has(entry.name))
+                .map(entry => ({ ...entry, readByDeny: false })),
+            ...entries
+                .filter(entry => denyReferenced.has(entry.name))
+                .map(entry => ({ ...entry, readByDeny: true })),
+        ];
         const scopeRefs = draft.doc.code.map((code, index) => {
             const refs = new Map<string, string | Condition>();
             if (code.scope !== undefined) {
@@ -863,45 +887,51 @@ export const analyze = (
             return refs;
         });
         const tiers: TierEntry[] = [
-            ...doc.facts
-                .filter(fact => referenced.has(fact.name))
-                .map(fact => ({
-                    kind: 'viewer' as const,
-                    name: fact.name,
-                    type: viewerFacts.get(fact.name)!,
-                })),
-            ...draft.doc.facts
-                .filter(fact => referenced.has(fact.name))
-                .map(fact => ({
-                    kind: 'row' as const,
-                    name: fact.name,
-                    key: fact.key,
-                    type: draft.rowFacts.get(fact.name)!.type,
-                })),
+            ...allowFirst(
+                doc.facts
+                    .filter(fact => referenced.has(fact.name))
+                    .map(fact => ({
+                        kind: 'viewer' as const,
+                        name: fact.name,
+                        type: viewerFacts.get(fact.name)!,
+                    }))
+            ),
+            ...allowFirst(
+                draft.doc.facts
+                    .filter(fact => referenced.has(fact.name))
+                    .map(fact => ({
+                        kind: 'row' as const,
+                        name: fact.name,
+                        key: fact.key,
+                        type: draft.rowFacts.get(fact.name)!.type,
+                    }))
+            ),
             // Delegations last, in name order: names are ASCII, so every language sorts them alike
-            ...[...referenced]
-                .filter(
-                    (entry): entry is [string, Condition & { visible: unknown }] =>
-                        typeof entry[1] !== 'string'
-                )
-                .map(([visible, condition]) => {
-                    const { view, via } = (
-                        condition as { visible: { view: string; via: readonly string[] } }
-                    ).visible;
-                    const [resource = ''] = view.split('.', 1);
-                    return {
-                        resource,
-                        via,
-                        kind: 'visible' as const,
-                        name: visible,
-                        view: view.slice(resource.length + 1),
-                        self:
-                            resource === name &&
-                            via.length === draft.key.length &&
-                            via.every((column, index) => column === draft.key[index]),
-                    };
-                })
-                .toSorted((a, b) => byCodeUnit(a.name, b.name)),
+            ...allowFirst(
+                [...referenced]
+                    .filter(
+                        (entry): entry is [string, Condition & { visible: unknown }] =>
+                            typeof entry[1] !== 'string'
+                    )
+                    .map(([visible, condition]) => {
+                        const { view, via } = (
+                            condition as { visible: { view: string; via: readonly string[] } }
+                        ).visible;
+                        const [resource = ''] = view.split('.', 1);
+                        return {
+                            resource,
+                            via,
+                            kind: 'visible' as const,
+                            name: visible,
+                            view: view.slice(resource.length + 1),
+                            self:
+                                resource === name &&
+                                via.length === draft.key.length &&
+                                via.every((column, index) => column === draft.key[index]),
+                        };
+                    })
+                    .toSorted((a, b) => byCodeUnit(a.name, b.name))
+            ),
         ];
         const tierOf = new Map(tiers.map((entry, index) => [entry.name, index + 1]));
         const code = new Map<string, CompiledCode>();

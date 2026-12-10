@@ -5646,17 +5646,20 @@
               {
                 "tier": 1,
                 "kind": "viewer",
-                "name": "memberWorkspaces"
+                "name": "memberWorkspaces",
+                "readByDeny": false
               },
               {
                 "tier": 2,
                 "kind": "viewer",
-                "name": "adminOrgs"
+                "name": "adminOrgs",
+                "readByDeny": false
               },
               {
                 "tier": 3,
                 "kind": "viewer",
-                "name": "suspended"
+                "name": "suspended",
+                "readByDeny": true
               },
               {
                 "tier": 4,
@@ -5664,7 +5667,8 @@
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ]
+                ],
+                "readByDeny": false
               }
             ],
             "views": {
@@ -5723,17 +5727,20 @@
               {
                 "tier": 1,
                 "kind": "viewer",
-                "name": "memberWorkspaces"
+                "name": "memberWorkspaces",
+                "readByDeny": false
               },
               {
                 "tier": 2,
                 "kind": "viewer",
-                "name": "adminOrgs"
+                "name": "adminOrgs",
+                "readByDeny": false
               },
               {
                 "tier": 3,
                 "kind": "viewer",
-                "name": "suspended"
+                "name": "suspended",
+                "readByDeny": true
               },
               {
                 "tier": 4,
@@ -5741,23 +5748,26 @@
                 "name": "share",
                 "key": [
                   "id"
-                ]
+                ],
+                "readByDeny": false
               },
               {
                 "tier": 5,
                 "kind": "row",
-                "name": "legalHold",
+                "name": "orgAncestors",
                 "key": [
-                  "id"
-                ]
+                  "orgId"
+                ],
+                "readByDeny": false
               },
               {
                 "tier": 6,
                 "kind": "row",
-                "name": "orgAncestors",
+                "name": "legalHold",
                 "key": [
-                  "orgId"
-                ]
+                  "id"
+                ],
+                "readByDeny": true
               },
               {
                 "tier": 7,
@@ -5767,7 +5777,8 @@
                 "via": [
                   "folderId"
                 ],
-                "self": false
+                "self": false,
+                "readByDeny": false
               }
             ],
             "views": {
@@ -5855,7 +5866,7 @@
                   },
                   {
                     "name": "orgAdmin",
-                    "tier": 6,
+                    "tier": 5,
                     "columns": [
                       "orgId"
                     ],
@@ -5875,7 +5886,7 @@
                 "deny": [
                   {
                     "name": "legalHold",
-                    "tier": 5,
+                    "tier": 6,
                     "columns": [
                       "id"
                     ],
@@ -5913,7 +5924,7 @@
               },
               {
                 "name": "orgMember",
-                "tier": 6,
+                "tier": 5,
                 "columns": [
                   "orgId"
                 ],
@@ -5932,7 +5943,8 @@
                 "via": [
                   "documentId"
                 ],
-                "self": false
+                "self": false,
+                "readByDeny": false
               }
             ],
             "views": {
@@ -6016,17 +6028,20 @@
               {
                 "tier": 1,
                 "kind": "viewer",
-                "name": "memberWorkspaces"
+                "name": "memberWorkspaces",
+                "readByDeny": false
               },
               {
                 "tier": 2,
                 "kind": "viewer",
-                "name": "adminOrgs"
+                "name": "adminOrgs",
+                "readByDeny": false
               },
               {
                 "tier": 3,
                 "kind": "viewer",
-                "name": "suspended"
+                "name": "suspended",
+                "readByDeny": true
               },
               {
                 "tier": 4,
@@ -6034,7 +6049,8 @@
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ]
+                ],
+                "readByDeny": false
               }
             ],
             "views": {
@@ -6093,17 +6109,20 @@
               {
                 "tier": 1,
                 "kind": "viewer",
-                "name": "memberWorkspaces"
+                "name": "memberWorkspaces",
+                "readByDeny": false
               },
               {
                 "tier": 2,
                 "kind": "viewer",
-                "name": "adminOrgs"
+                "name": "adminOrgs",
+                "readByDeny": false
               },
               {
                 "tier": 3,
                 "kind": "viewer",
-                "name": "suspended"
+                "name": "suspended",
+                "readByDeny": true
               },
               {
                 "tier": 4,
@@ -6111,23 +6130,26 @@
                 "name": "share",
                 "key": [
                   "id"
-                ]
+                ],
+                "readByDeny": false
               },
               {
                 "tier": 5,
                 "kind": "row",
-                "name": "legalHold",
+                "name": "orgAncestors",
                 "key": [
-                  "id"
-                ]
+                  "orgId"
+                ],
+                "readByDeny": false
               },
               {
                 "tier": 6,
                 "kind": "row",
-                "name": "orgAncestors",
+                "name": "legalHold",
                 "key": [
-                  "orgId"
-                ]
+                  "id"
+                ],
+                "readByDeny": true
               },
               {
                 "tier": 7,
@@ -6137,7 +6159,8 @@
                 "via": [
                   "id"
                 ],
-                "self": true
+                "self": true,
+                "readByDeny": false
               },
               {
                 "tier": 8,
@@ -6147,7 +6170,8 @@
                 "via": [
                   "folderId"
                 ],
-                "self": false
+                "self": false,
+                "readByDeny": false
               }
             ],
             "views": {
@@ -6228,7 +6252,7 @@
                 "deny": [
                   {
                     "name": "legalHold",
-                    "tier": 5,
+                    "tier": 6,
                     "columns": [
                       "id"
                     ],
@@ -6266,7 +6290,7 @@
               },
               {
                 "name": "orgMember",
-                "tier": 6,
+                "tier": 5,
                 "columns": [
                   "orgId"
                 ],
@@ -6285,7 +6309,8 @@
                 "via": [
                   "documentId"
                 ],
-                "self": false
+                "self": false,
+                "readByDeny": false
               }
             ],
             "views": {
@@ -6755,28 +6780,25 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
               "id": "d1"
             },
             {
-              "id": "d2"
-            },
-            {
               "id": "d3"
             },
             {
               "id": "d4"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
             }
           ]
         },
@@ -6794,6 +6816,283 @@
           "keys": [
             {
               "orgId": "acme"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A row no allow rule can hold is decided before a fact only deny rules read, even one first by name",
+      "policy": "domain",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "document",
+          "rows": [
+            {
+              "id": "d2",
+              "folderId": "f2",
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Minutes",
+              "body": "Quiet quarter",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null
+            },
+            {
+              "id": "d3",
+              "folderId": null,
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Pitch",
+              "body": "Numbers",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null
+            }
+          ],
+          "views": {
+            "require": [
+              "body"
+            ]
+          },
+          "result": {
+            "visible": [
+              {
+                "id": "d3",
+                "body": "Numbers",
+                "views": {}
+              }
+            ],
+            "deniedCount": 1
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "fact": "adminOrgs"
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d2"
+            },
+            {
+              "id": "d3"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d3"
             }
           ]
         }
@@ -8470,7 +8769,7 @@
                 },
                 {
                   "key": {
-                    "id": "d3"
+                    "id": "d2"
                   },
                   "value": false
                 },
@@ -8605,13 +8904,19 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
               "id": "d1"
-            },
-            {
-              "id": "d2"
             },
             {
               "id": "d3"
@@ -9088,7 +9393,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -9175,7 +9480,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
-              "tier": 6,
+              "tier": 5,
               "rules": [
                 {
                   "kind": "deny",
@@ -9262,7 +9567,7 @@
                 "kind": "allow",
                 "rule": "shared"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -9349,7 +9654,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -9419,6 +9724,15 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
@@ -9432,15 +9746,6 @@
             },
             {
               "id": "d4"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
             }
           ]
         },
@@ -10795,7 +11100,7 @@
                 "kind": "near",
                 "rule": "member"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -10836,7 +11141,7 @@
                 "kind": "near",
                 "rule": "author"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -10877,7 +11182,7 @@
                 "kind": "near",
                 "rule": "author"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -10918,7 +11223,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -10965,6 +11270,15 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
@@ -10978,15 +11292,6 @@
             },
             {
               "id": "d4"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
             }
           ]
         }
@@ -11972,28 +12277,25 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
               "id": "d1"
             },
             {
-              "id": "d2"
-            },
-            {
               "id": "d3"
             },
             {
               "id": "d4"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
             }
           ]
         },
@@ -12374,7 +12676,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -12806,8 +13108,6 @@
       "now": 2000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -12854,6 +13154,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -13214,8 +13516,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -13262,6 +13562,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -13380,8 +13682,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -13428,6 +13728,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -13481,6 +13783,15 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
@@ -13494,15 +13805,6 @@
             },
             {
               "id": "d4"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
             }
           ]
         }
@@ -13711,8 +14013,6 @@
       "now": 1000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -13759,6 +14059,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -13947,8 +14249,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -13995,6 +14295,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -14155,8 +14457,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -14203,6 +14503,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -14489,8 +14791,6 @@
       "now": 2000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -14537,6 +14837,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -14553,7 +14855,7 @@
                 "kind": "near",
                 "rule": "orgMember"
               },
-              "tier": 6,
+              "tier": 5,
               "rules": [
                 {
                   "kind": "deny",
@@ -14849,8 +15151,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -14897,6 +15197,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -15075,8 +15377,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -15123,6 +15423,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -15368,8 +15670,6 @@
       "now": 2000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -15416,6 +15716,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -15476,7 +15778,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -15571,7 +15873,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -15667,7 +15969,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -15762,7 +16064,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -15805,8 +16107,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -15853,6 +16153,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -16017,8 +16319,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -16065,6 +16365,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -16122,6 +16424,15 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
@@ -16135,15 +16446,6 @@
             },
             {
               "id": "d4"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
             }
           ]
         },
@@ -16341,8 +16643,6 @@
       "now": 1000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -16389,6 +16689,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -16449,7 +16751,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -16544,7 +16846,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -16637,7 +16939,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -16730,7 +17032,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -16773,8 +17075,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -16821,6 +17121,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -17007,8 +17309,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -17055,6 +17355,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -17118,6 +17420,15 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
@@ -17131,15 +17442,6 @@
             },
             {
               "id": "d4"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
             }
           ]
         },
@@ -17329,8 +17631,6 @@
       "now": 2000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -17377,6 +17677,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -17685,8 +17987,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -17733,6 +18033,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -17851,8 +18153,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -17899,6 +18199,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -18090,8 +18392,6 @@
       "now": 1000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -18138,6 +18438,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -18510,8 +18812,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -18558,6 +18858,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -18676,8 +18978,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -18724,6 +19024,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -18759,6 +19061,15 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
@@ -18772,15 +19083,6 @@
             },
             {
               "id": "d4"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
             }
           ]
         }
@@ -18991,8 +19293,6 @@
       "now": 2000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -19039,6 +19339,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -19371,8 +19673,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -19419,6 +19719,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -19540,8 +19842,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -19588,6 +19888,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -19623,6 +19925,15 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
@@ -19636,15 +19947,6 @@
             },
             {
               "id": "d4"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
             }
           ]
         },
@@ -19826,8 +20128,6 @@
       "now": 2000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -19874,6 +20174,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -20086,8 +20388,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -20134,6 +20434,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -20237,8 +20539,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -20285,6 +20585,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -20508,8 +20810,6 @@
       "now": 1000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -20556,6 +20856,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -20616,7 +20918,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -20709,7 +21011,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -20804,7 +21106,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -20899,7 +21201,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
-              "tier": 5,
+              "tier": 6,
               "rules": [
                 {
                   "kind": "deny",
@@ -20942,8 +21244,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -20990,6 +21290,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -21173,8 +21475,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -21221,6 +21521,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -21284,6 +21586,15 @@
         },
         {
           "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
           "fact": "legalHold",
           "keys": [
             {
@@ -21297,15 +21608,6 @@
             },
             {
               "id": "d4"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
             }
           ]
         },
@@ -21498,8 +21800,6 @@
       "now": 1000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -21546,6 +21846,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -21894,8 +22196,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -21942,6 +22242,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -22063,8 +22365,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -22111,6 +22411,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
@@ -22313,8 +22615,6 @@
       "now": 2000,
       "calls": [
         {
-          "call": "explain",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -22361,6 +22661,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "explain",
+          "resource": "document",
           "views": [
             "envelope",
             "body"
@@ -22549,8 +22851,6 @@
           ]
         },
         {
-          "call": "filter",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -22597,6 +22897,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "filter",
+          "resource": "document",
           "views": {
             "require": [
               "envelope"
@@ -22700,8 +23002,6 @@
           ]
         },
         {
-          "call": "fromCopies",
-          "resource": "document",
           "rows": [
             {
               "id": "d1",
@@ -22748,6 +23048,8 @@
               "archivedAt": 1500
             }
           ],
+          "call": "fromCopies",
+          "resource": "document",
           "views": [
             "envelope"
           ],
