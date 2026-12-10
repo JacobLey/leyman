@@ -577,6 +577,12 @@ suite('errors', () => {
                 '"minProperties" is more than the properties allowed, so no value is valid (at #)',
             'minProperties more than unevaluatedProperties of never allows':
                 '"minProperties" is more than the properties allowed, so no value is valid (at #)',
+            'dependentRequired of a key the closed object rejects':
+                'Property "a" is never valid, as it requires "b", which the object doesn\'t allow (at #/dependentRequired/a)',
+            'dependentSchemas requiring a key the closed object rejects':
+                'Property "a" is never valid, as its dependent schema requires a key the object doesn\'t allow (at #/dependentSchemas/a)',
+            'dependents of a closed object in code unit order':
+                'Property "a" is never valid, as it requires "y", which the object doesn\'t allow (at #/dependentRequired/a)',
             'propertyNames, before minProperties of a closed object':
                 'Unknown keyword "foo" (at #/propertyNames/foo)',
             'parameter schema, before components':

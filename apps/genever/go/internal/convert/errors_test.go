@@ -221,6 +221,24 @@ func TestStrictModeAllows(t *testing.T) {
 	}
 }
 
+// TestStrictModeAllowsDependents checks strict mode allows a dependent of a closed object that requires no key it
+// rejects: of a key it rejects itself, requiring a key a pattern allows, or one never valid already.
+func TestStrictModeAllowsDependents(t *testing.T) {
+	t.Parallel()
+
+	for _, schema := range []string{
+		`{ "type": "object", "properties": { "a": true }, "dependentRequired": { "b": ["c"] }, "additionalProperties": false }`,
+		`{ "type": "object", "properties": { "a": true }, "patternProperties": { "^b": true }, "dependentRequired": { "a": ["bc"] }, "additionalProperties": false }`,
+		`{ "type": "object", "properties": { "a": true }, "dependentSchemas": { "a": false }, "additionalProperties": false }`,
+	} {
+		t.Run(schema, func(t *testing.T) {
+			t.Parallel()
+
+			convertSchema(t, schema, strict())
+		})
+	}
+}
+
 func TestUnsupported(t *testing.T) {
 	t.Parallel()
 
@@ -251,6 +269,9 @@ func TestErrorPointers(t *testing.T) {
 		{`{ "type": ["string", "date"] }`, "#/type", "type must be one of, or an array of, array, boolean, integer, null, number, object, string"},
 		{`{ "type": "object", "discriminator": {} }`, "#/discriminator/propertyName", "discriminator must have a propertyName"},
 		{`{ "anyOf": [{ "$ref": "#" }, true] }`, "#/anyOf/0/$ref", `$ref "#" refers back to a schema it is part of, without a property or item in between, so it never matches`},
+		{`{ "type": "object", "properties": { "a": true, "c": true }, "dependentRequired": { "a": ["c", "b"] }, "additionalProperties": false }`, "#/dependentRequired/a", `Property "a" is never valid, as it requires "b", which the object doesn't allow`},
+		{`{ "type": "object", "properties": { "a": true }, "dependencies": { "a": ["b"] }, "unevaluatedProperties": false }`, "#/dependencies/a", `Property "a" is never valid, as it requires "b", which the object doesn't allow`},
+		{`{ "type": "object", "properties": { "a": true }, "dependentSchemas": { "a": { "properties": { "b": true }, "required": ["b"] } }, "additionalProperties": false }`, "#/dependentSchemas/a", `Property "a" is never valid, as its dependent schema requires a key the object doesn't allow`},
 	}
 	for _, testCase := range cases {
 		err := convertError(t, testCase.schema, strict())

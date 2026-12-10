@@ -23,6 +23,7 @@ A schema can be valid JSON Schema and still be a mistake. Validators ignore thes
 - A `required` property whose schema is never valid (such as `false`), or more required properties than `maxProperties` allows.
 - `minProperties` more than the properties of an object that allows no others, by `additionalProperties: false` or `{ "not": {} }`, or by `unevaluatedProperties` of either when the schema has no `allOf` or `$ref`, whose keys it would also allow.
 - A tuple (`prefixItems` with `items: false`) shorter than `minItems`, or longer than `maxItems`.
+- A property that a dependent (`dependentRequired`, `dependentSchemas` or `dependencies`) gives a key the object doesn't allow, by `additionalProperties`, or `unevaluatedProperties` without `allOf` or `$ref`. So of `{ "properties": { "a": { "type": "string" } }, "additionalProperties": false, "dependentRequired": { "a": ["b"] } }`, `a` can never be present. Without strict mode, it is `?: never`.
 - A `$ref` back to a schema it is part of, without a property or item in between, such as `{ "anyOf": [{ "$ref": "#" }, { "type": "string" }] }`. It applies to the same value again, so a validator never finishes checking it, and JSON Schema leaves its behavior undefined.
 
 Every schema Juniper builds passes.

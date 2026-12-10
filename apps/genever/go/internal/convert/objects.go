@@ -120,17 +120,18 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 		index, properties = additionalKeys(model.UnknownType, nameKeys, index, properties)
 	}
 
-	dependents, err := c.dependents(schema, pointer, sub)
-	if err != nil {
-		return nil, err
-	}
-
 	// `additionalProperties` reads only `properties` and `patternProperties` of the same schema
 	// (https://json-schema.org/draft/2020-12/json-schema-core#section-10.3.2.3), so a closed object rejects a key only
 	// a dependent declares, as it does any other. `unevaluatedProperties` allows the keys of `allOf` members and a
 	// `$ref` too, which its properties don't name
+	var isAllowed func(string) bool
 	if closed && isOwnKeys(schema) {
-		dependents = closeDependents(dependents, properties, index)
+		isAllowed = allowedKeys(properties, index)
+	}
+
+	dependents, err := c.dependents(schema, pointer, sub, isAllowed)
+	if err != nil {
+		return nil, err
 	}
 
 	if len(properties) > 0 || len(index) > 0 {
@@ -315,19 +316,12 @@ func isOwnKeys(schema *jsonv.Object) bool {
 	return hasAdditional || (!hasAllOf && !hasRef)
 }
 
-// closeDependents leaves out of each dependent the properties a closed object of properties and index doesn't allow.
-func closeDependents(dependents []*model.Type, properties []model.Property, index []model.Index) []*model.Type {
-	isAllowed := func(name string) bool {
+// allowedKeys reports whether a closed object of properties and index allows a key.
+func allowedKeys(properties []model.Property, index []model.Index) func(string) bool {
+	return func(name string) bool {
 		return slices.ContainsFunc(properties, func(property model.Property) bool { return property.Name == name }) ||
 			slices.ContainsFunc(index, func(signature model.Index) bool { return canMatchPattern(signature.Key, name) })
 	}
-
-	closed := make([]*model.Type, len(dependents))
-	for position, dependent := range dependents {
-		closed[position] = onlyKeys(dependent, isAllowed)
-	}
-
-	return closed
 }
 
 // onlyKeys leaves out of a type's objects the properties a closed object beside it doesn't allow, as in a valid value
@@ -541,8 +535,13 @@ func (c *converter) patternProperties(
 var anyKeys = []model.Index{{Key: model.StringType, Value: model.UnknownType}}
 
 // dependents are the types of `dependentRequired` and `dependentSchemas` (or the older `dependencies`), to intersect
-// with the object: when a property is present, other properties are required, or another schema applies.
-func (c *converter) dependents(schema *jsonv.Object, pointer string, sub scope) ([]*model.Type, error) {
+// with the object: when a property is present, other properties are required, or another schema applies. With
+// isAllowed, of an object closed to its own keys, each leaves out the keys the object rejects (see onlyKeys), so one
+// that requires such a key makes its property never present, which strict mode reports, as the property looks
+// allowed.
+func (c *converter) dependents(
+	schema *jsonv.Object, pointer string, sub scope, isAllowed func(string) bool,
+) ([]*model.Type, error) {
 	var dependents []*model.Type
 
 	objectScope := scope{properties: sub.properties, types: []jsonType{typeObject}, unguarded: sub.unguarded}
@@ -565,24 +564,55 @@ func (c *converter) dependents(schema *jsonv.Object, pointer string, sub scope) 
 
 		for _, name := range entries.SortedKeys() {
 			dependent, _ := entries.Get(name)
+			dependentPointer := childPointer(keywordPointer, name)
 
-			presents[name], err = c.dependent(keyword, dependent, childPointer(keywordPointer, name), sub, objectScope)
+			presents[name], err = c.dependent(keyword, dependent, dependentPointer, sub, objectScope)
+			if err == nil && isAllowed != nil {
+				presents[name], err = c.allowedDependent(name, dependent, presents[name], dependentPointer, isAllowed)
+			}
+
 			if err != nil {
 				return nil, err
 			}
 		}
 
 		for _, name := range entries.Keys() {
-			present := presents[name]
 			// Only the property is absent, and other keys are as the object allows
 			absent := model.Object([]model.Property{{
 				Doc: nil, Name: name, Optional: true, Pointer: "", Type: model.NeverType,
 			}}, anyKeys)
-			dependents = append(dependents, model.Union(absent, present))
+			if isAllowed != nil {
+				absent = onlyKeys(absent, isAllowed)
+			}
+
+			dependents = append(dependents, model.Union(absent, presents[name]))
 		}
 	}
 
 	return dependents, nil
+}
+
+// allowedDependent leaves out of the type of a property's dependent the keys a closed object doesn't allow, and fails
+// in strict mode if that leaves no value while the object allows the property.
+func (c *converter) allowedDependent(
+	name string, dependent jsonv.Value, present *model.Type, pointer string, isAllowed func(string) bool,
+) (*model.Type, error) {
+	allowed := onlyKeys(present, isAllowed)
+	if !isAllowed(name) || !allowed.Is(model.Never) || present.Is(model.Never) {
+		return allowed, nil
+	}
+
+	message := "Property " + quote(name) + " is never valid, as its dependent schema requires a key the object " +
+		"doesn't allow"
+
+	// A list of required properties, already read by dependent. A schema is never an array
+	if required, err := readPropertyNames(dependent, true, pointer); err == nil {
+		rejected := required[slices.IndexFunc(required, func(required string) bool { return !isAllowed(required) })]
+		message = "Property " + quote(name) + " is never valid, as it requires " + quote(rejected) +
+			", which the object doesn't allow"
+	}
+
+	return allowed, c.strictError(message, pointer)
 }
 
 // dependent is the type of an object with a property that has a dependent: the schema that then applies, or the

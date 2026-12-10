@@ -1507,9 +1507,7 @@ export class Converter {
                       properties.some(property => property.name === name) ||
                       index.some(signature => canMatchPattern(signature.key, name))
                 : null;
-        const dependents = this.#dependents(schema, pointer, scope).map(dependent =>
-            isAllowed === null ? dependent : onlyKeys(dependent, isAllowed)
-        );
+        const dependents = this.#dependents(schema, pointer, scope, isAllowed);
         if (properties.length > 0 || index.length > 0) {
             // Its index signatures name every key it allows beyond its properties only when `additionalProperties`
             // is given (or `openObjects` gave it one). Without, it allows keys it has no signature for
@@ -1623,12 +1621,22 @@ export class Converter {
      * `dependentRequired` and `dependentSchemas` (or the older `dependencies`): when a property is present,
      * other properties are required, or another schema applies.
      *
+     * A closed object rejects a key only a dependent declares (see {@link onlyKeys}), so a dependent that requires one
+     * makes its property `?: never`, which strict mode reports, as the property looks allowed.
+     *
      * @param schema - object schema with the keywords
      * @param pointer - JSON Pointer to the schema
      * @param scope - context of the schema, including its own properties
+     * @param isAllowed - whether the closed object allows a key, or `null` if it isn't closed to its own keys
      * @returns types to intersect with the object
+     * @throws {GeneverStrictModeError} if a dependent requires a key the object doesn't allow, in strict mode
      */
-    #dependents(schema: SchemaObject, pointer: string, scope: Scope): TsType[] {
+    #dependents(
+        schema: SchemaObject,
+        pointer: string,
+        scope: Scope,
+        isAllowed: ((name: string) => boolean) | null
+    ): TsType[] {
         const dependents: TsType[] = [];
         const objectScope: Scope = { ...scope, types: ['object'] };
         for (const keyword of ['dependentRequired', 'dependentSchemas', 'dependencies'] as const) {
@@ -1643,21 +1651,36 @@ export class Converter {
                     const isSchema =
                         keyword === 'dependentSchemas' ||
                         (keyword === 'dependencies' && !Array.isArray(dependent));
-                    return isSchema
+                    // Each once, as `required` reads them, where a property written twice doesn't compile
+                    const required = isSchema
+                        ? []
+                        : [...new Set(readPropertyNames(dependent, dependentPointer))];
+                    const present: TsType = isSchema
                         ? this.#convert(dependent, dependentPointer, objectScope)
                         : {
                               kind: 'object',
-                              // Each once, as `required` reads them, where a property written twice doesn't compile
-                              properties: [
-                                  ...new Set(readPropertyNames(dependent, dependentPointer)),
-                              ].map(required => ({
-                                  name: required,
+                              properties: required.map(requiredName => ({
+                                  name: requiredName,
                                   doc: null,
                                   optional: false,
-                                  type: scope.properties.get(required) ?? unknownType,
+                                  type: scope.properties.get(requiredName) ?? unknownType,
                               })),
                               index: [],
                           };
+                    if (isAllowed === null) {
+                        return present;
+                    }
+                    const allowed = onlyKeys(present, isAllowed);
+                    if (isAllowed(name) && isNever(allowed) && !isNever(present)) {
+                        const rejected = required.find(requiredName => !isAllowed(requiredName));
+                        this.#strictError(
+                            rejected === undefined
+                                ? `Property "${name}" is never valid, as its dependent schema requires a key the object doesn't allow`
+                                : `Property "${name}" is never valid, as it requires "${rejected}", which the object doesn't allow`,
+                            dependentPointer
+                        );
+                    }
+                    return allowed;
                 }
             );
             for (const [name, present] of entries) {
@@ -1666,7 +1689,9 @@ export class Converter {
                     properties: [{ name, doc: null, optional: true, type: neverType }],
                     index: [],
                 };
-                dependents.push(union([absent, present]));
+                dependents.push(
+                    union([isAllowed === null ? absent : onlyKeys(absent, isAllowed), present])
+                );
             }
         }
         return dependents;

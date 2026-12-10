@@ -418,12 +418,26 @@ suite('objects', () => {
                 );
             });
 
-            test('requiring a key it rejects can not apply', () => {
+            test('requiring a key it rejects can not apply, outside strict mode', () => {
                 expectGenerated(
                     {
                         type: 'object',
                         properties: { a: {} },
                         dependentSchemas: { a: { properties: { b: {} }, required: ['b'] } },
+                        additionalProperties: false,
+                    },
+                    { Schema: '{ a?: never }' },
+                    { strict: false }
+                );
+            });
+
+            test('of a key it rejects, or never valid already, pass strict mode', () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        properties: { a: {} },
+                        dependentRequired: { b: ['c'] },
+                        dependentSchemas: { a: false },
                         additionalProperties: false,
                     },
                     { Schema: '{ a?: never }' }
@@ -472,7 +486,7 @@ suite('objects', () => {
                 );
             });
 
-            test('can not require a key unevaluatedProperties false rejects', () => {
+            test('can not require a key unevaluatedProperties false rejects, outside strict mode', () => {
                 expectGenerated(
                     {
                         type: 'object',
@@ -480,7 +494,8 @@ suite('objects', () => {
                         dependentRequired: { a: ['b'] },
                         unevaluatedProperties: false,
                     },
-                    { Schema: '{ a?: never }' }
+                    { Schema: '{ a?: never }' },
+                    { strict: false }
                 );
             });
 

@@ -432,6 +432,34 @@ export const strictSchemas: Readonly<Record<string, ErrorCase>> = {
         schema: { type: 'object', unevaluatedProperties: { not: true }, minProperties: 1 },
         pointer: '#',
     },
+    // A closed object rejects a key only a dependent names, so the property that requires it is never present
+    'dependentRequired of a key the closed object rejects': {
+        schema: {
+            type: 'object',
+            properties: { a: { type: 'string' } },
+            additionalProperties: false,
+            dependentRequired: { a: ['b'] },
+        },
+        pointer: '#/dependentRequired/a',
+    },
+    'dependentSchemas requiring a key the closed object rejects': {
+        schema: {
+            type: 'object',
+            properties: { a: {} },
+            dependentSchemas: { a: { properties: { b: {} }, required: ['b'] } },
+            additionalProperties: false,
+        },
+        pointer: '#/dependentSchemas/a',
+    },
+    'dependents of a closed object in code unit order': {
+        schema: {
+            type: 'object',
+            properties: { a: {}, c: {} },
+            dependentRequired: { c: ['x'], a: ['y'] },
+            unevaluatedProperties: false,
+        },
+        pointer: '#/dependentRequired/a',
+    },
     // Whether the object is closed is known once its other keys are read
     'propertyNames, before minProperties of a closed object': {
         schema: {

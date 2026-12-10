@@ -1184,6 +1184,62 @@
       },
       "pointer": "#"
     },
+    "dependentRequired of a key the closed object rejects": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false,
+        "dependentRequired": {
+          "a": [
+            "b"
+          ]
+        }
+      },
+      "pointer": "#/dependentRequired/a"
+    },
+    "dependentSchemas requiring a key the closed object rejects": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {}
+        },
+        "dependentSchemas": {
+          "a": {
+            "properties": {
+              "b": {}
+            },
+            "required": [
+              "b"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "pointer": "#/dependentSchemas/a"
+    },
+    "dependents of a closed object in code unit order": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {},
+          "c": {}
+        },
+        "dependentRequired": {
+          "c": [
+            "x"
+          ],
+          "a": [
+            "y"
+          ]
+        },
+        "unevaluatedProperties": false
+      },
+      "pointer": "#/dependentRequired/a"
+    },
     "propertyNames, before minProperties of a closed object": {
       "schema": {
         "type": "object",
