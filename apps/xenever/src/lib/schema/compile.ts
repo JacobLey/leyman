@@ -1056,7 +1056,8 @@ const compileTypes = (
  * @param record - the wildcard's schema value, already checked to be an object
  * @param path - path to it
  * @param set - receives the compiled type, unless the wildcard has none
- * @throws {XeneverInvalidSchemaError} when `anyType` isn't a function returning `xs:anyType`
+ * @throws {XeneverInvalidSchemaError} when `anyType` isn't a function returning `xs:anyType`, or the wildcard
+ * skips what it matches
  */
 const compileWildcardAnyType = (
     record: Readonly<Record<string, unknown>>,
@@ -1067,6 +1068,12 @@ const compileWildcardAnyType = (
         return;
     }
     const getterPath = childPath(path, 'anyType');
+    if (record.processContents === 'skip') {
+        invalidSchema(
+            "A wildcard that skips what it matches validates nothing as `xs:anyType`, so it can't have `anyType`",
+            getterPath
+        );
+    }
     if (typeof record.anyType !== 'function') {
         invalidSchema('Expected `anyType` to be a function', getterPath);
     }

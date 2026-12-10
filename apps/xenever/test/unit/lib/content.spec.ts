@@ -698,6 +698,18 @@ suite('Content', () => {
                 ).to.have.length(1);
             });
 
+            test('Rejects `anyType` on a wildcard that skips what it matches', () => {
+                expect(() =>
+                    parse('<r/>', wrap(x.any({ processContents: 'skip', anyType: () => anyType })))
+                )
+                    .to.throw(XeneverInvalidSchemaError)
+                    .that.includes({ path: '/type/content/particles/0/anyType' })
+                    .and.has.property('message')
+                    .that.matches(
+                        /^A wildcard that skips what it matches validates nothing as `xs:anyType`, so it can't have `anyType`/v
+                    );
+            });
+
             test('Rejects an `anyType` that is not a function returning xs:anyType', () => {
                 expect(() => parse('<r/>', wrap(x.any({ anyType: anyType as never }))))
                     .to.throw(XeneverInvalidSchemaError, /^Expected `anyType` to be a function/v)

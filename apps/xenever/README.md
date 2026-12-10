@@ -125,7 +125,7 @@ const extensible = x.element(
 
 An element a lax or strict wildcard matches that no declaration declares may still have an `xsi:type`, as in XSD, and is then validated as the type it names: one of the wildcard's `types`, a built-in type, or `xs:anyType` (below). That satisfies even a strict wildcard, and the element is kept as an `XmlNode` all the same. With no declaration, the element has no `nillable`, so an `xsi:nil` on it is ignored, whatever its value.
 
-In XSD, a lax wildcard validates an element it has no declaration for, and no `xsi:type`, as `xs:anyType`, whose own lax wildcards then validate the element's attributes and children against the global declarations of their names, and so on down ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), lax assessment). Give the wildcard `anyType`, a function returning `xs:anyType` (below), to do the same, and a declared element is validated however deep it is, whatever namespaces the wildcard allows. `loadXsd` always does. Without `anyType`, what such an element holds is not validated.
+In XSD, a lax wildcard validates an element it has no declaration for, and no `xsi:type`, as `xs:anyType`, whose own lax wildcards then validate the element's attributes and children against the global declarations of their names, and so on down ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), lax assessment). Give the wildcard `anyType`, a function returning `xs:anyType` (below), to do the same, and a declared element is validated however deep it is, whatever namespaces the wildcard allows. `loadXsd` always does, except on a `'skip'` wildcard, which validates nothing and throws `XeneverInvalidSchemaError` if given `anyType`. Without `anyType`, what such an element holds is not validated.
 
 ### Types the document chooses
 
@@ -345,7 +345,7 @@ The options:
 - `--unsafe-ignore-derived-types`: the `loadXsd` option `unsafeIgnoreDerivedTypes`.
 - `--catalog <location>=<path>`: a local path for a `schemaLocation` or import namespace. Repeat it for each one.
 
-The same is available as an API, from `xenever/xsd`: `xeneverFile(path, options)` writes the file and resolves to `{ output, updated }` (with `check`, a stale file rejects with populate-files' `PopulateFilesCheckError`), and `generate(set)` returns the TypeScript for a schema set without touching the disk.
+The same is available as an API, from `xenever/xsd`: `xeneverFile(path, options)` writes the file and resolves to `{ output, updated }` (with `check`, a stale file rejects with `PopulateFilesCheckError`, which you import from `populate-files`, not xenever), and `generate(set)` returns the TypeScript for a schema set without touching the disk.
 
 ## Limits
 

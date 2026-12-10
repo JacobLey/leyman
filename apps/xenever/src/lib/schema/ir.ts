@@ -499,14 +499,14 @@ export interface Any extends NamespaceConstraint, Occurs {
     readonly types?: () => readonly Type[];
     /**
      * `xs:anyType` (a complex type named `anyType` in the XML Schema namespace, with its content), which an
-     * element it allows that none of `declarations` declares is validated as, unless `processContents` is
-     * `skip`: when the element has no `xsi:type` and `processContents` is `lax`, or its `xsi:type` names
+     * element it allows that none of `declarations` declares is validated as: when the element has no `xsi:type` and `processContents` is `lax`, or its `xsi:type` names
      * `xs:anyType`. That is XSD's lax assessment
      * ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), the definition after clause
      * 2): `xs:anyType`'s wildcards then validate the element's attributes and children against their global
      * declarations, and the children no declaration declares in turn, so a declared element is validated
-     * however deep it is. Without it, such an element and what it holds are not validated. A getter, read when
-     * the schema is first used, so `xs:anyType`'s own wildcard may name it.
+     * however deep it is. Without it, such an element and what it holds are not validated. A wildcard whose
+     * `processContents` is `skip` validates nothing, so can't have it. A getter, read when the schema is first
+     * used, so `xs:anyType`'s own wildcard may name it.
      */
     readonly anyType?: () => ComplexType;
 }
