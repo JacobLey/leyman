@@ -29,6 +29,7 @@ import {
     skippedQueryOptions,
     skippedSuspenseQueryOptions,
     useLinkedQueryClient,
+    withoutKeyHashing,
     withParams,
 } from './lib/queryable.js';
 
@@ -441,7 +442,7 @@ class Resource<
         }
     ): Promise<T> {
         const data = await queryClient.query<TData, unknown, TData, TData, TQueryKey>({
-            ...options,
+            ...withoutKeyHashing(options),
             queryKey: this.getKey(params),
             queryFn: this.getQueryFn(params),
         });
@@ -476,7 +477,7 @@ class Resource<
             // Refetches in the background if stale by the requested `staleTime`, without waiting for it
             queryClient
                 .query({
-                    ...options,
+                    ...withoutKeyHashing(options),
                     queryKey: this.getKey(params),
                     queryFn: this.getQueryFn(params),
                 })
@@ -487,7 +488,7 @@ class Resource<
         return this.#query(
             queryClient,
             params,
-            { ...options, staleTime: 'static' },
+            { ...withoutKeyHashing(options), staleTime: 'static' },
             { revalidateIfStale: shouldRevalidate, awaitLinks: true }
         );
     }
@@ -630,7 +631,7 @@ export const useNormalizedQuery = <
     const qc = useQueryClient(queryClient);
     return useQuery(
         {
-            ...options,
+            ...withoutKeyHashing(options),
             ...res.getUseQueryOptions(qc, params, { select }),
         },
         qc
@@ -678,7 +679,7 @@ export const useNormalizedPrefetchedQuery = <
                   ...skippedQueryOptions,
               }
             : {
-                  ...options,
+                  ...withoutKeyHashing(options),
                   ...linked
                       .getQueryable()
                       .getUseQueryOptions(linked.getQueryClient(), linked.getParams(), {
@@ -723,7 +724,7 @@ export const useNormalizedSuspenseQuery = <
     const qc = useQueryClient(queryClient);
     return useSuspenseQuery(
         {
-            ...options,
+            ...withoutKeyHashing(options),
             ...res.getUseSuspenseQueryOptions(qc, params, { select }),
         },
         qc
@@ -775,7 +776,7 @@ export const useNormalizedNullableSuspenseQuery = <
                   ...skippedSuspenseQueryOptions,
               }
             : {
-                  ...options,
+                  ...withoutKeyHashing(options),
                   ...res.getUseSuspenseQueryOptions(qc, params, {
                       select,
                   }),
@@ -816,7 +817,7 @@ export const useNormalizedPrefetchedSuspenseQuery = <
 ): UseSuspenseQueryResult<TSelectedData, unknown> =>
     useSuspenseQuery(
         {
-            ...options,
+            ...withoutKeyHashing(options),
             ...linked
                 .getQueryable()
                 .getUseSuspenseQueryOptions(linked.getQueryClient(), linked.getParams(), {
@@ -867,7 +868,7 @@ export const useNormalizedNullablePrefetchedSuspenseQuery = <
                   ...skippedSuspenseQueryOptions,
               }
             : {
-                  ...options,
+                  ...withoutKeyHashing(options),
                   ...linked
                       .getQueryable()
                       .getUseSuspenseQueryOptions(linked.getQueryClient(), linked.getParams(), {

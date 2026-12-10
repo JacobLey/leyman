@@ -205,6 +205,7 @@ suite('resource', () => {
                     await waitFor(() => {
                         expect(result.current).to.deep.equal({ id: '<a>', name: '<v1>' });
                     });
+                    await delayImmediate();
                     expect(fetched).to.deep.equal([]);
                 }
             );
@@ -283,7 +284,7 @@ suite('resource', () => {
     suite('Key hashing', () => {
         context.test('Does not take a hash for one call', () => {
             const client = new QueryClient();
-            const options = { queryKeyHashFn: () => '<hash>' };
+            const options = { staleTime: 0, queryKeyHashFn: () => '<hash>' };
             const useCalls = (): void => {
                 // @ts-expect-error -- would store the data where no other lookup finds it
                 void authors.query(client, { authorId: tolkienId }, { queryHash: '<hash>' });
@@ -291,6 +292,8 @@ suite('resource', () => {
                 void authors.query(client, { authorId: tolkienId }, options);
                 // @ts-expect-error -- nor for a hook
                 useNormalizedQuery(authors, { authorId: tolkienId }, { queryHash: '<hash>' });
+                // @ts-expect-error -- nor skip the client's defaults, which hold its `queryKeyHashFn`
+                void authors.query(client, { authorId: tolkienId }, { _defaulted: true });
                 authors.propagate(author => ({
                     ...author,
                     // @ts-expect-error -- nor for a link
@@ -314,6 +317,38 @@ suite('resource', () => {
             );
             expect(authors.getQueryData(client, { authorId: tolkienId })).to.equal(author);
             expect(await authors.query(client, { authorId: tolkienId })).to.equal(author);
+        });
+
+        context.test('Ignores hashing passed to one call anyway', async () => {
+            const client = new QueryClient();
+            client.setQueryDefaults(['authors'], {
+                queryKeyHashFn: key => `<${key.join('/')}>`,
+                staleTime: Infinity,
+            });
+            // What a caller without `exactOptionalPropertyTypes`, or without types, can still pass
+            const passed = [
+                { queryKeyHashFn: undefined },
+                { queryHash: '<hash>' },
+                { _defaulted: true },
+            ] as unknown[] as never[];
+
+            for (const options of passed) {
+                await authors.query(client, { authorId: tolkienId }, options);
+            }
+            const { result } = renderHook(
+                () => useNormalizedQuery(authors, { authorId: tolkienId }, passed[0]),
+                { wrapper: createWrapper(client) }
+            );
+
+            await waitFor(() => {
+                expect(result.current.data?.id).to.equal(tolkienId);
+            });
+            expect(
+                client
+                    .getQueryCache()
+                    .getAll()
+                    .map(query => query.queryHash)
+            ).to.deep.equal([`<authors/${tolkienId}>`]);
         });
     });
 

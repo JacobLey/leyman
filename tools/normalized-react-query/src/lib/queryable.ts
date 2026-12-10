@@ -9,7 +9,7 @@ import type {
     RefetchQueryFilters,
     ResetOptions,
 } from '@tanstack/react-query';
-import type { OverriddenQueryFilterFields, typeCache } from './types.js';
+import type { KeyHashFields, OverriddenQueryFilterFields, typeCache } from './types.js';
 import { QueryClient, skipToken, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -77,6 +77,25 @@ export const withParams = <TContext extends object, TParams>(
     Object.defineProperties({ params }, Object.getOwnPropertyDescriptors(context)) as TContext & {
         params: TParams;
     };
+
+/**
+ * Copies `options` without {@link KeyHashFields}, which the types forbid, before they are spread into a TanStack call.
+ *
+ * The keys are removed rather than set to `undefined`: TanStack spreads per-call options over the client's
+ * defaults, so even an explicit `queryKeyHashFn: undefined` would replace the client's own (see
+ * https://github.com/TanStack/query/blob/5cc606e2e84b6feb86a2284a984ba2d3ef1643c8/packages/query-core/src/queryClient.ts#L1095-L1100).
+ *
+ * @param options - options of one call
+ * @returns options without the key hashing fields
+ */
+export const withoutKeyHashing = <T extends object>(options: T): T => {
+    const copy: Partial<Record<KeyHashFields, unknown>> & T = { ...options };
+    // eslint-disable-next-line no-underscore-dangle -- TanStack's own option name
+    delete copy._defaulted;
+    delete copy.queryHash;
+    delete copy.queryKeyHashFn;
+    return copy;
+};
 
 /**
  * Client for a hook that is given a link, or nothing (disabled).

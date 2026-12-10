@@ -279,6 +279,30 @@ suite('infinite', () => {
             };
             expect(useCalls).to.be.a('function');
         });
+
+        context.test('Ignores hashing passed to one call anyway', async () => {
+            const client = new QueryClient();
+            client.setQueryDefaults(['authors'], {
+                queryKeyHashFn: key => `<${key.join('/')}>`,
+                staleTime: Infinity,
+            });
+            const passed = [
+                { queryKeyHashFn: undefined },
+                { _defaulted: true },
+            ] as unknown[] as never[];
+
+            for (const options of passed) {
+                await infiniteAuthors.infiniteQuery(client, undefined, options);
+            }
+
+            expect(
+                client
+                    .getQueryCache()
+                    .getAll()
+                    .filter(query => query.queryKey.length === 1)
+                    .map(query => query.queryHash)
+            ).to.deep.equal(['<authors>']);
+        });
     });
 
     suite('infiniteQuery', () => {

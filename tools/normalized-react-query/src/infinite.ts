@@ -41,6 +41,7 @@ import {
     skippedSuspenseQueryOptions,
     undefinedSelector,
     useLinkedQueryClient,
+    withoutKeyHashing,
     withParams,
 } from './lib/queryable.js';
 
@@ -646,7 +647,7 @@ class Infinite<
         return this.#query(
             queryClient,
             params,
-            { ...options, staleTime: 'static' },
+            { ...withoutKeyHashing(options), staleTime: 'static' },
             { revalidateIfStale: shouldRevalidate, awaitLinks: true }
         );
     }
@@ -662,7 +663,7 @@ class Infinite<
         TPageParam
     > {
         return {
-            ...options,
+            ...withoutKeyHashing(options),
             getNextPageParam: this.getGetNextPageParam(params),
             initialPageParam: this.getInitialPageParam(params),
             queryFn: this.getQueryFn(params),
@@ -830,7 +831,7 @@ export const useNormalizedInfiniteQuery = <
     const qc = useQueryClient(queryClient);
     return useInfiniteQuery(
         {
-            ...options,
+            ...withoutKeyHashing(options),
             ...inf.getUseInfiniteQueryOptions(qc, params, { select }),
         },
         qc
@@ -886,7 +887,7 @@ export const useNormalizedPrefetchedInfiniteQuery = <
                   ...skippedPageParams,
               }
             : {
-                  ...options,
+                  ...withoutKeyHashing(options),
                   ...linked
                       .getQueryable()
                       .getUseInfiniteQueryOptions(linked.getQueryClient(), linked.getParams(), {
@@ -932,7 +933,7 @@ export const useNormalizedSuspenseInfiniteQuery = <
     const qc = useQueryClient(queryClient);
     return useSuspenseInfiniteQuery(
         {
-            ...options,
+            ...withoutKeyHashing(options),
             ...inf.getUseSuspenseInfiniteQueryOptions(qc, params, { select }),
         },
         qc
@@ -986,7 +987,7 @@ export const useNormalizedNullableSuspenseInfiniteQuery = <
                   ...skippedPageParams,
               }
             : {
-                  ...options,
+                  ...withoutKeyHashing(options),
                   ...inf.getUseSuspenseInfiniteQueryOptions(qc, params, { select }),
               },
         qc
@@ -1031,7 +1032,7 @@ export const useNormalizedPrefetchedSuspenseInfiniteQuery = <
 ): UseSuspenseInfiniteQueryResult<TSelectedData, unknown> =>
     useSuspenseInfiniteQuery(
         {
-            ...options,
+            ...withoutKeyHashing(options),
             ...linked
                 .getQueryable()
                 .getUseSuspenseInfiniteQueryOptions(linked.getQueryClient(), linked.getParams(), {
@@ -1088,7 +1089,7 @@ export const useNormalizedNullablePrefetchedSuspenseInfiniteQuery = <
                   ...skippedPageParams,
               }
             : {
-                  ...options,
+                  ...withoutKeyHashing(options),
                   ...linked
                       .getQueryable()
                       .getUseSuspenseInfiniteQueryOptions(

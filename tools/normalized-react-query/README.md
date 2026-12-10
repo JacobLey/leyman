@@ -106,7 +106,7 @@ const useExample = () => {
 
 This package enforces typing and structure, and leaves all caching, revalidation and subscription logic to React Query.
 
-Options passed to a single call (hooks, `.query()`, `.link()`, …) can't set `queryHash` or `queryKeyHashFn`: hashing the key differently for one call would store its data where no other lookup of the same params finds it. A custom `queryKeyHashFn` goes on the `QueryClient` (`defaultOptions`, or `setQueryDefaults` for a key prefix), which every lookup reads.
+This package's calls (hooks, `.query()`, `.link()`, …) don't take `queryHash`, `queryKeyHashFn` or `_defaulted` (which skips the client's defaults), and drop them if they're passed anyway: hashing the key differently for one call would store its data where no other lookup of the same params finds it. A custom `queryKeyHashFn` goes on the `QueryClient` (`defaultOptions`, or `setQueryDefaults` for a key prefix), which every lookup reads. Options from `getUseQueryOptions()` spread into TanStack's own `useQueries` are outside this check.
 
 Instances created by `resource()` and `infinite()` are meant to be singletons, created once and imported everywhere. The functional constructors (`resource`, `infinite`) are the primary API. The underlying `Resource` and `Infinite` classes are also exported as types for use in type annotations. `Linked` is exported as a type too; [`LinkOf<typeof res>`](#linkoft) fills in its generics from a resource.
 
@@ -326,7 +326,7 @@ Attaches a per-page transformation. The `map` callback receives `{ page, pagePar
 
 ### Hooks
 
-All hooks wrap their TanStack counterparts with type-safe resource/infinite instances. The `key` and `queryFn` are derived from the resource, so don't pass them yourself. `options` are the TanStack hook's options minus `queryKey`, `queryFn`, `queryHash` and `queryKeyHashFn`; `select` receives the propagated data (the result of `.propagate()`, with `Linked` references), not the cached data.
+All hooks wrap their TanStack counterparts with type-safe resource/infinite instances. The `key` and `queryFn` are derived from the resource, so don't pass them yourself. `options` are the TanStack hook's options minus `queryKey`, `queryFn` and the [key hashing options](#usage); `select` receives the propagated data (the result of `.propagate()`, with `Linked` references), not the cached data.
 
 Like TanStack's hooks, each hook stays on the query client it first renders with. The `useNormalizedPrefetched*` hooks read the link's client, and the context client while they have no link (`null` or `skipToken`). A hook that renders without a link first therefore only accepts links on the context client, and needs a `QueryClientProvider` to accept any link at all. Given a link on any other client, it throws, rather than reading a different cache. [TanStack/query#12257](https://github.com/TanStack/query/pull/12257) would let hooks follow a client change, and remove this restriction.
 

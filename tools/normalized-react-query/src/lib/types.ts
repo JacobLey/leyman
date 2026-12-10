@@ -21,7 +21,7 @@ export type OverriddenQueryFilterFields = 'exact' | 'queryKey';
 export type OverriddenUseQueryFields = 'queryFn' | 'queryKey' | 'select';
 
 /**
- * Fields of `T` that are typed `never` rather than only omitted, so options held in a variable can't carry them either.
+ * `T` with fields `K` typed `never` rather than only omitted, so options held in a variable can't carry them either.
  *
  * @template T - options
  * @template K - forbidden fields
@@ -29,12 +29,13 @@ export type OverriddenUseQueryFields = 'queryFn' | 'queryKey' | 'select';
 export type Forbid<T, K extends PropertyKey> = Omit<T, K> & Partial<Record<K, never>>;
 
 /**
- * Hashing the key differently for one call stores its data under a hash that every other lookup of the params
- * misses (`getQueryData`, `setQueryData`, a later `query`, other hooks), so it would load again and writes would
- * be lost. A custom `queryKeyHashFn` belongs on the client (`defaultOptions` or `setQueryDefaults`), which every
- * lookup reads.
+ * Fields that change how one call hashes the key: `queryHash` and `queryKeyHashFn` directly, and `_defaulted` by
+ * skipping the client's defaults, its `queryKeyHashFn` included. Any of them stores the call's data under a hash
+ * that every other lookup of the params misses (`getQueryData`, `setQueryData`, a later `query`, other hooks), so
+ * it would load again and writes would be lost. A custom `queryKeyHashFn` belongs on the client (`defaultOptions`
+ * or `setQueryDefaults`), which every lookup reads.
  */
-export type KeyHashFields = 'queryHash' | 'queryKeyHashFn';
+export type KeyHashFields = '_defaulted' | 'queryHash' | 'queryKeyHashFn';
 
 /**
  * Options of a TanStack call, minus the fields computed from params (`TFields`), and with {@link KeyHashFields} forbidden.
