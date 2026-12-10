@@ -51,6 +51,10 @@ export default class Cli extends EntryScript {
                         })
                         .strict(),
                 async options => {
+                    // StrykerJS's worker processes inherit it, so a test can tell it shares one copy of the package
+                    // with every mutant (and must not write into it)
+                    // eslint-disable-next-line n/no-process-env -- Read by the tests StrykerJS runs
+                    process.env.LEYMAN_MUTATION = '1';
                     let config: Awaited<ReturnType<typeof mutationConfig>>;
                     try {
                         config = await mutationConfig({

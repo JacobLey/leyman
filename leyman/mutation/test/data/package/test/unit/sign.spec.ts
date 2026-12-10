@@ -7,4 +7,9 @@ suite('isPositive', () => {
         expect(isPositive(5)).to.equal(true);
         expect(isPositive(-5)).to.equal(false);
     });
+
+    test('Runs with LEYMAN_MUTATION set', () => {
+        // eslint-disable-next-line n/no-process-env -- What leyman-mutation sets for the tests it runs
+        expect(process.env.LEYMAN_MUTATION).to.equal('1');
+    });
 });
