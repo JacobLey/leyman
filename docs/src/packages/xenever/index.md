@@ -41,7 +41,7 @@ const value = parse('<order id="A-17"><price>9.50</price></order>', order);
 - Elements match on namespace and local name, so the same document with other prefixes reads the same.
 - Children are keyed by name. Mixed content, and any type you mark `ordered`, keep text and elements in document order as a list.
 - `xs:decimal` is a string that keeps every digit. `xs:integer`, `xs:long` and the other big integer types are a `number` within the safe range and an error past it, or a `bigint` when you ask for one.
-- Dates, times and durations stay strings as written. Their range and enumeration facets compare values as XSD orders them, timezones included, so `2026-11-12Z` matches an enumerated `2026-11-12+00:00`. Enumerations of binary values, QNames and unions compare values too: `0a` matches an enumerated `0A`, a QName matches by namespace whatever its prefix, and a union never matches the int `1` to the float `1.0`.
+- Dates, times and durations stay strings as written. Their range facets compare values as XSD orders them, timezones included, and their enumerations compare values too, so `2026-11-12Z` matches an enumerated `2026-11-12+00:00`. Two durations are equal when their months and their seconds are, as in XSD 1.1 and libxml2, so `P1Y` matches an enumerated `P12M`, but not `P365D`. Enumerations of binary values, QNames and unions compare values too: `0a` matches an enumerated `0A`, a QName matches by namespace whatever its prefix, and a union never matches the int `1` to the float `1.0`.
 - A document that breaks the schema throws an error with the line, column and path of the problem, such as `/order/item[2]/quantity`.
 - A document with a DTD is rejected, so no entity is expanded and no external file is read.
 - The `xenever` CLI turns an XSD, with the files it includes and imports, into a TypeScript file of `x` builders and named types. The same XSD always gives the same file, and `--ci` fails in CI when it is out of date.
@@ -52,7 +52,7 @@ const value = parse('<order id="A-17"><price>9.50</price></order>', order);
 
 ## Limits
 
-xenever doesn't write XML yet. `xs:redefine`, XSD 1.1, Unicode block escapes in patterns and occurrence bounds past `Number.MAX_SAFE_INTEGER` are not supported, and fail when the XSD is loaded. The [README](https://github.com/JacobLey/leyman/blob/main/apps/xenever/README.md#limits) lists every limit.
+xenever doesn't write XML yet. `xs:redefine`, XSD 1.1, redefining built-in types (as the normative schema for schemas does), Unicode block escapes in patterns and occurrence bounds past `Number.MAX_SAFE_INTEGER` are not supported, and fail when the XSD is loaded. The [README](https://github.com/JacobLey/leyman/blob/main/apps/xenever/README.md#limits) lists every limit.
 
 ## Compared to
 
