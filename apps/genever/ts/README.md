@@ -231,7 +231,7 @@ Subschemas of `allOf`, `anyOf`, `oneOf`, `if`/`then`/`else` and `not` without a 
 
 Without `additionalProperties`, an object type has no index signature, as Juniper infers: reading an undeclared key is an error, and `keyof` is only the declared keys. Other keys still type-check outside an object literal, but not against a type of only optional properties: TypeScript's weak type check rejects an object sharing none of them, so `{ b: 1 }`, from a variable, isn't a `{ a?: string }`, though the schema accepts it.
 
-The `openObjects` option (`--open-objects`) gives such a type an index signature for the other keys, `[key: string]: unknown`, so every value the schema accepts type-checks: `{ "properties": { "a": { "type": "string" } } }` is `{ a?: string; [key: string]: unknown }`. In exchange, reading a misspelled key is `unknown` rather than an error, `keyof` is `string`, and `Omit` drops every declared property. A `patternProperties` index signature keyed by any string gives way to it. In either mode, `additionalProperties: false` gives a type of only the declared properties.
+The `openObjects` option (`--open-objects`) gives such a type an index signature for the other keys, `[key: string]: unknown`, so every value the schema accepts type-checks: `{ "properties": { "a": { "type": "string" } } }` is `{ a?: string; [key: string]: unknown }`. In exchange, reading a misspelled key is `unknown` rather than an error, `keyof` is `string`, and `Omit` drops every declared property. A `patternProperties` index signature keyed by any string gives way to it. In either mode, `additionalProperties: false` gives a type of only the declared properties, as does an `additionalProperties` no value is valid for, such as `{ "not": {} }`.
 
 An object of only its declared properties, by `additionalProperties: false` or a `const` or `enum` object, also closes an intersection it is in: the other members of an `allOf`, and the branches of an `anyOf` beside it, lose each index signature it has none of. So `{ "allOf": [{ "properties": { "a": { "type": "string" } }, "additionalProperties": true }, { "properties": { "a": { "type": "string" }, "b": { "type": "number" } }, "additionalProperties": false }] }` is `{ a?: string; b?: number }`. A `$ref` is a named type of its own and keeps its index signature, so beside one the type still allows other keys.
 
@@ -253,6 +253,7 @@ genever is tested to generate the same type Juniper infers, for Juniper schemas 
 
 - An object schema with no properties is `Record<string, unknown>`, not Juniper's empty object type.
 - In `if`/`then`/`else`, a property set to `false` in `else` is `?: never`.
+- An `additionalProperties` of `neverSchema()` allows no other key, as `false` does, where Juniper's index signature gives other keys the properties' types.
 - A type from `.cast<T>()` or `customSchema<T>()` exists only in TypeScript, so genever reads the JSON it emits instead.
 
 ## Strict mode

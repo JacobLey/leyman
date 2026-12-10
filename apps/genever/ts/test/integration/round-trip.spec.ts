@@ -72,9 +72,18 @@ const openApi30Schemas = new Set<keyof typeof fixtures>([
     'allOf',
 ]);
 
+/**
+ * Fixtures genever deliberately generates a different type for than Juniper infers, each tested under "differences
+ * from Juniper" instead.
+ */
+const differentFromJuniper = new Set<string>(['neverAdditional']);
+
 suite('round trip', () => {
     suite('JSON Schema 2020-12', () => {
         for (const name of Object.keys(fixtures)) {
+            if (differentFromJuniper.has(name)) {
+                continue;
+            }
             test(name, () => {
                 expectRoundTrip(name, {}, schema => schema.toJSON());
             });
@@ -154,6 +163,11 @@ suite('round trip', () => {
             expectGenerated(schema.toJSON(), {
                 Schema: '{ kind: "number"; value: number } | { kind?: string; value?: never }',
             });
+        });
+
+        test('an additionalProperties no value is valid for allows no other key', () => {
+            // Juniper gives other keys the properties' types, as an index signature of never would
+            expectGenerated(fixtures.neverAdditional.toJSON(), { Schema: '{ a: string }' });
         });
 
         test('an object without properties is any object, not an empty object', () => {

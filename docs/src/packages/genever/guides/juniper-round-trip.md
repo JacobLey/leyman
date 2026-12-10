@@ -33,5 +33,6 @@ genever reads only the JSON. Where the JSON says more than Juniper's type does, 
 - An object schema with no properties is `Record<string, unknown>`, not Juniper's empty object type.
 - Prefix items beyond `minItems` are optional, as a validator accepts a shorter array. Juniper's `tupleSchema()` always sets `minItems`, so its tuples are identical.
 - In `if`/`then`/`else`, a property set to `false` in `else` is `?: never`.
+- An `additionalProperties` of `neverSchema()` allows no other key, as `false` does, where Juniper's index signature gives other keys the properties' types.
 - A type that only exists in TypeScript, from `.cast<T>()` or `customSchema<T>()`, is read from the JSON the schema emits instead.
 - `minItems` is typed up to 3 by default, as in Juniper. genever's `--typed-min-items` changes the cap.

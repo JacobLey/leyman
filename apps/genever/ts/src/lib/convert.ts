@@ -36,6 +36,7 @@ import {
     booleanType,
     exclude,
     intersection,
+    isNever,
     neverType,
     nullType,
     numberType,
@@ -1378,12 +1379,19 @@ export class Converter {
         const additionalProperties =
             schema.additionalProperties ?? (isClosedUnevaluated ? false : absentAdditional);
         const nameKeys = this.#propertyNameKeys(schema, pointer);
-        if (additionalProperties !== undefined && additionalProperties !== false) {
-            const value = this.#convert(
-                additionalProperties,
-                childPointer(pointer, 'additionalProperties'),
-                emptyScope
-            );
+        const value =
+            additionalProperties === undefined
+                ? null
+                : this.#convert(
+                      additionalProperties,
+                      childPointer(pointer, 'additionalProperties'),
+                      emptyScope
+                  );
+        // An `additionalProperties` no value is valid for allows no other key, as `false` does, which behaves the same
+        // as `{ "not": {} }` (https://json-schema.org/draft/2020-12/json-schema-core#section-4.3.2). So does a schema
+        // whose keywords contradict each other. An index signature of `never` would take the properties' types instead
+        const isClosed = value !== null && isNever(value);
+        if (value !== null && !isClosed) {
             // TypeScript applies an index signature to every key it matches, where the schema only
             // applies `additionalProperties` to keys nothing else covers. So it also allows their
             // values, or no object with one of those keys could have this type
@@ -1427,7 +1435,7 @@ export class Converter {
             return intersection([
                 {
                     kind: 'object',
-                    ...(additionalProperties !== undefined && { closed: true }),
+                    ...(value !== null && { closed: true }),
                     properties,
                     index,
                 },
@@ -1450,7 +1458,7 @@ export class Converter {
         };
         // `propertyNames: false` allows no keys, as `additionalProperties: false` does without properties
         return intersection([
-            additionalProperties === false || nameKeys.length === 0 ? noProperties : objectType,
+            isClosed || nameKeys.length === 0 ? noProperties : objectType,
             ...dependents,
         ]);
     }

@@ -124,6 +124,15 @@ const isKeyword = (type: TsType, keyword: TsType & { kind: 'keyword' }): boolean
     type.kind === 'keyword' && type.keyword === keyword.keyword;
 
 /**
+ * Whether a type holds no value, as the type of a schema no value is valid for: `false`, `{ "not": {} }`, or keywords
+ * that contradict each other.
+ *
+ * @param type - type to check
+ * @returns true if it is `never`
+ */
+export const isNever = (type: TsType): boolean => isKeyword(type, neverType);
+
+/**
  * Which kind of JSON value a type describes, if it describes only one.
  * Two types of different classes never overlap, so their intersection is `never`.
  *

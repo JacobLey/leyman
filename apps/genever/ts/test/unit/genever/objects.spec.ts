@@ -67,6 +67,47 @@ suite('objects', () => {
             );
         });
 
+        suite('a schema no value is valid for allows no other key, as false does', () => {
+            const neverSchemas = {
+                'not {}': { not: {} },
+                'not true': { not: true },
+                'contradicting keywords': { type: 'string', enum: [1] },
+            };
+            for (const [name, additionalProperties] of Object.entries(neverSchemas)) {
+                test(name, () => {
+                    expectGenerated(
+                        {
+                            type: 'object',
+                            properties: { a: { type: 'string' } },
+                            required: ['a'],
+                            additionalProperties,
+                        },
+                        { Schema: '{ a: string }' },
+                        { strict: false }
+                    );
+                });
+            }
+
+            test('with openObjects', () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        properties: { a: { type: 'string' } },
+                        additionalProperties: { not: {} },
+                    },
+                    { Schema: '{ a?: string }' },
+                    { openObjects: true }
+                );
+            });
+
+            test('without properties', () => {
+                expectGenerated(
+                    { type: 'object', additionalProperties: { not: {} } },
+                    { Schema: 'Record<string, never>' }
+                );
+            });
+        });
+
         test('schema', () => {
             expectGenerated(
                 { type: 'object', additionalProperties: { type: 'number' } },
