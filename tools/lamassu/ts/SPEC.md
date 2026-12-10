@@ -27,7 +27,8 @@ A **policy** says who may see which parts of which rows.
 - A **rule** is a named condition. Each view has **allow** rules and **deny** rules. Each resource also has **near**
   rules, which replace every view's allow rules for a service acting about a subject.
 - A **delegation** `visible(view, via)` is a condition that holds when the principal may see `view` of the row whose
-  key is the values of the `via` columns (an attachment is visible when its document's body is).
+  key is the values of the `via` columns (an attachment is visible when its document's body is). It is false only when
+  that view is definitely denied, and unknown when it can't be told (section 6).
 - A **code rule** is a condition written in the host language: opaque to every tool that reads the policy, never
   copy-safe, and audited each time it runs. It is an escape hatch, not part of the language.
 
@@ -123,9 +124,25 @@ array literal a set of its element type (an empty one is a set of any type).
 A nullable type also takes null. Every value the gate reads (a column of a row handed in or loaded, a loaded fact) is
 checked against its declared type; a value that doesn't match is an error (section 9), never coerced.
 
-**Two-valued null.** A comparison (`eq`, `ne`, `lt`, `le`, `gt`, `ge`, `in`, `intersects`) with a null operand is
-false; `isNull` is the only test for null. So `ne(x, "a")` is false when `x` is null, and `not(eq(x, "a"))` is true. A
-field of a null record is null.
+**Three-valued logic.** Conditions have three values: true, false and **unknown**. This is SQL's three-valued logic,
+so a rule compiles to a `WHERE` clause unchanged: a `WHERE` drops rows whose condition is unknown, and `NOT unknown` is
+unknown.
+
+- A comparison (`eq`, `ne`, `lt`, `le`, `gt`, `ge`) with a null operand is unknown, and so is `in` or `intersects`
+  with a null element or set. So `ne(x, "a")` and `not(eq(x, "a"))` are both unknown when `x` is null.
+- `isNull` is the only test for null, and is never unknown because of a null.
+- `and`, `or` and `not` follow Kleene's logic. `and` is false if any part is false, else unknown if any part is
+  unknown, else true; `or` is the dual; `not` swaps true and false and keeps unknown.
+- A field of a null record is null.
+
+A value is also unknown when it reads something the gate can't know (section 6): a fact without a source, or a
+delegation to a view outside the principal's scope or decided on unknowns. Each unknown carries its **causes**, a set of
+`null`, `missing-source` and `outside-scope`: a comparison's are its operands', an `and` or `or`'s those of its unknown
+parts, a `not`'s its part's.
+
+**Unknown always resolves against access.** An allow or near rule that is unknown doesn't hold; a deny rule that is
+unknown holds. So a missing fact, a null where a value was expected, or a narrower scope can only remove rows, never add
+them. Write `and(not(isNull(x)), ...)` where null should simply mean false.
 
 ## 5. Derivations
 
@@ -157,26 +174,35 @@ delegated rows are loaded fresh by the gate, so only the copy's own columns can 
 
 **Required sources.** Every viewer fact, row fact and (for non-self delegations) target resource loader read by some
 deny rule must be given to a gate. Listed as viewer facts in policy order, row facts per resource in declaration
-order, and loaders sorted by resource name.
+order, and loaders sorted by resource name. What a delegated view's own allow rules read isn't required: a missing
+source there makes the delegation unknown, which holds in a deny rule.
 
 ## 6. Partial evaluation
 
-A condition is evaluated against the facts available so far. Its value is true, false, or **unknown**, carrying the
-set of tiers it waits on:
+A condition is evaluated against the facts available so far. Its value is true, false, unknown (with its causes), or
+**waiting**, carrying the set of tiers it waits on. Waiting means not decided yet; unknown is final.
 
-- An operand reading a fact whose tier is not yet available is unknown, waiting on that tier. A comparison or `isNull`
-  with an unknown operand is unknown, waiting on the union of its operands' tiers. Otherwise it follows section 4.
-- `visible` is unknown, waiting on its tier, until its tier is available; then it is whether the delegated row and view
-  were allowed (false when a via value is null or the row doesn't exist).
-- A code rule is unknown, waiting on its declared facts' tiers, until all have loaded; then its implementation runs with
-  the declared columns (as handed in), the declared facts (as loaded), and `{now, subject}`. It must return a boolean.
-- `and`: false if any part is false; else true if every part is true; else unknown, waiting on the union of the unknown
-  parts. `or` dually. `not` negates a boolean and keeps an unknown. `const` is its value. Parts are evaluated in order;
-  a decisive part stops the evaluation of the rest.
+- A fact whose tier has no source is unknown (`missing-source`) at every tier. Otherwise it is waiting on its tier
+  until that tier has loaded it for the row.
+- A comparison: if an operand is null, it is unknown at once, whatever the other operand is (which can only add
+  `null`). Otherwise, if an operand is waiting, it waits on the union of its operands' tiers. Otherwise, if an operand
+  is unknown, it is unknown with the operands' causes. Otherwise it follows section 4. `isNull` of a waiting operand
+  waits, of an unknown one is unknown, and else tests for null.
+- `visible(B, via)`, in this order: false when a via value is null (there is no such row); unknown (`outside-scope`)
+  when B isn't in the principal's scope; unknown (`missing-source`) when B's resource has no `load` (for a delegation
+  that isn't a self-delegation). These need no load and hold at every tier. Otherwise it waits on its tier, and then is
+  B's **standing** for the row it points to: true when allowed, false when definitely denied or when the row doesn't
+  exist, and otherwise unknown with the causes of B's unknown rules (section 7.4).
+- A code rule is unknown (`missing-source`) when a declared fact has no source, else waiting on its declared facts'
+  tiers until all have loaded; then its implementation runs with the declared columns (as handed in), the declared
+  facts (as loaded), and `{now, subject}`. It must return a boolean.
+- `and`: false if any part is false; else waiting on the union of the waiting parts' tiers, if any; else unknown if any
+  part is (with the union of their causes); else true. `or` dually. `not` negates a boolean and keeps unknown and
+  waiting. `const` is its value. Parts are evaluated in order; a decisive part stops the evaluation of the rest.
 
 A fact of tier `k` is available to an evaluation at tier `t` only if `k ≤ t`, it has a source, and it has been loaded
-for that row. Because of this, a rule's value at a tier depends only on the row and the facts, never on which other
-rows or calls caused a load.
+for that row. Because of this, a rule's value at a tier depends only on the row, the facts, the principal's scope and
+which sources exist, never on which other rows or calls caused a load.
 
 ## 7. The gate
 
@@ -200,8 +226,8 @@ deny never starts. It then audits an unbounded-service principal.
 | `unbounded-service` | `name`, `reason`, `scope` | null    | none: allowed unless denied |
 
 Deny rules always apply. `scope` is a list of view ids (`resource.view`); a view outside it is denied before any rule
-runs, at every delegation hop too, so a delegated principal never exceeds the intersection of its scope and the user's
-rights. The subject has the policy's subject type; names and reasons are non-empty strings.
+runs, and at a delegation hop is unknown (section 6), so a delegated principal never exceeds the intersection of its
+scope and the user's rights, in a deny rule or under a `not` too. The subject has the policy's subject type; names and reasons are non-empty strings.
 
 ### 7.2 Loaders
 
@@ -238,44 +264,62 @@ to `{granted: true, value: <the key and that view's columns>}` or `{granted: fal
 ### 7.4 Deciding a row and view
 
 Each call decides every (row, view) asked for, as **units**, for one resource at a time. Each unit holds a state per
-deny rule and per rule in play: value (initially unknown) and outcome (`allow`, `deny`, `no`, `skipped`, or none).
+deny rule and per rule in play: value (initially not evaluated) and outcome (`allow`, `deny`, `no`, `unknown`, or
+none). A deny rule **holds** when its outcome is `deny` or `unknown`.
 
-A unit outside the principal's scope is decided at once: `deny`, decidedBy `outside-scope`, tier 0, every rule
-`outside-scope`. A unit whose verdict is memoized (section 7.5, normal mode only) takes it. Every other unit is
-**active**. Then, for `t = 0, 1, …, number of tiers`, stopping early once no active unit has a relevant rule:
+A unit outside the principal's scope is decided at once: `deny`, decidedBy `outside-scope`, not definite, tier 0,
+every rule `outside-scope`. Every other unit is **active**. Then, for `t = 0, 1, …, number of tiers`, stopping early
+once no active unit has a relevant rule:
 
-1. If `t ≥ 1`: the rows that need tier `t` are those of active units with a relevant rule still waiting on `t`. If any,
-   and tier `t` has a source, load it for them (section 7.5).
+1. If `t ≥ 1`: the rows that need tier `t` are those of active units with a relevant rule waiting on `t`. If any,
+   load it for them (section 7.5).
 2. Step every active unit, in order.
 
-A rule is **relevant** to an undecided unit while it has no outcome and is a deny rule, or a rule in play before one
-has held (in explain mode: every rule without an outcome, decided or not). A **step**:
+A rule is **relevant** to a unit while it has no outcome and:
 
-1. Re-evaluate each deny rule without an outcome (if the unit is undecided, or in explain mode): at tier 0 always,
-   later only if it waits on `t`. True gives outcome `deny`, false `no`.
-2. If undecided and a deny rule has outcome `deny`, decide `deny`, decidedBy the first such rule in declaration order,
-   at tier `t`.
-3. If undecided, no rule in play has held yet, and the principal isn't an unbounded service: re-evaluate each rule in
-   play without an outcome, in declaration order (in explain mode, every rule in play without an outcome, always). True
-   gives `allow`, false `no`; unknown, for an allow or near rule, gives `skipped` if every tier it waits on has no
-   source (listing those facts in tier order). The first rule found to hold in this pass, in declaration order, is the
-   one that **held**.
+- the unit is undecided, and it is a deny rule, or a rule in play before one has held;
+- in explain mode, always;
+- the unit is **settling** (below), and it is a deny rule, or a rule in play while every rule in play is `no` or
+  without an outcome.
+
+A **step**:
+
+1. Evaluate each deny rule without an outcome, if the unit is undecided or settling, or in explain mode: when it was
+   never evaluated, or it waits on `t`. True gives outcome `deny`, false `no`, unknown `unknown` (with its causes,
+   and the facts without a source it read, in tier order).
+2. If undecided and a deny rule holds: decide `deny`, decidedBy the first deny rule in declaration order with outcome
+   `deny`, or if none, the first with `unknown`, at tier `t`. It is **definite** when some deny rule has outcome
+   `deny`.
+3. Evaluate rules in play without an outcome, in declaration order, the same way (true gives `allow`, false `no`,
+   unknown `unknown`):
+   - if undecided, no rule in play has held yet, and the principal isn't an unbounded service: stop at the first that
+     holds (outcome `allow`), which is the one that **held**;
+   - in explain mode: every one;
+   - if settling, while every rule in play is `no` or without an outcome.
 4. If still undecided:
    - if a rule held, or the principal is an unbounded service, and no deny rule is without an outcome: `allow`,
-     decidedBy that rule (`allow`, or `near` for a service), or `unbounded-service`;
-   - otherwise, if no rule held and no rule in play is without an outcome: `deny`, decidedBy `no-allow` (even with deny
-     rules still pending: nothing could allow it).
+     decidedBy that rule (`allow`, or `near` for a service), or `unbounded-service`; always definite;
+   - otherwise, if no rule held and every rule in play has an outcome: `deny`, decidedBy `no-allow` (even with deny
+     rules still pending: nothing could allow it), definite when every rule in play is `no`.
+5. If settling: the unit becomes definite once a deny rule has outcome `deny`, or (unless the principal is an
+   unbounded service) every rule in play is `no`.
 
-Every unit is decided by the last tier, because deny facts always have sources and allow rules waiting only on missing
-sources are skipped. Normal mode stops evaluating a unit once decided (its other rules stay `not-evaluated`).
+Every unit is decided by the last tier, because deny facts always have sources and nothing waits on a tier without
+one. Normal mode stops evaluating a unit once decided (its other rules stay `not-evaluated`).
+
+**Settling.** A unit decided in a delegation's nested evaluation (below) that is denied but not definite is
+**settling**: it keeps being evaluated after the decision until it becomes definite or has no relevant rule, since
+`visible` reads the difference. Its decision, decidedBy and tier stay as decided. Its **standing** is then true when
+allowed, false when definite, and otherwise unknown, with the union of the causes of its rules with outcome `unknown`.
+Top-level units don't settle: a denial on unknowns stays a denial, its verdict not definite, and its rules show why.
 
 **Delegations.** Loading tier `t` for a delegation `visible(B, via)` from a resource other than B's (or via other
-columns than the key): take the via values of the needing rows; skip rows with a null via value (not visible) and keys
-already known for B; load the remaining distinct keys through B's resource `load`, in the order first needed (rows
-memoized from earlier loads aren't loaded again); decide view B for the rows found, as one nested evaluation of B's
-resource in normal mode, with the same principal; record each key's result (missing rows: not visible). A
-self-delegation instead decides view B for the needing rows themselves, as a nested evaluation of the same resource.
-Nested evaluations load what they need as they go, inside the outer tier.
+columns than the key): take the via values of the needing rows (none is null, and B is in scope, or the delegation
+wouldn't wait); skip keys already known for B; load the remaining distinct keys through B's resource `load`, in the
+order first needed (rows memoized from earlier loads aren't loaded again); decide view B for the rows found, as one
+nested evaluation of B's resource in normal mode, with the same principal, settling; record each key's standing
+(missing rows: false). A self-delegation instead decides view B for the needing rows themselves, as a nested
+evaluation of the same resource, settling. Nested evaluations load what they need as they go, inside the outer tier.
 
 ### 7.5 Load order and memo
 
@@ -284,9 +328,10 @@ conformance. Each load asks only for what isn't memoized: a viewer fact once per
 keys (of the fact's key columns) of the needing rows, in the order of those rows, skipping keys already loaded;
 rows by key likewise. A load with nothing left to ask makes no call.
 
-A gate memoizes, for its lifetime: viewer facts; row facts by (resource, fact, key); rows by (resource, key);
-delegation results by (view, key); and, for normal mode, verdicts by (view, the values of every column deciding the
-view reads from the row: the key, its rules' columns, and those of views reached by self-delegation). Memoized values never change a decision: results don't depend on what was asked before.
+A gate memoizes, for its lifetime: viewer facts; row facts by (resource, fact, key); rows by (resource, key); and the
+standings of delegations that aren't self-delegations, by (view, key). A self-delegation's target is the row at hand,
+whose contents can differ between calls, so its standing is never memoized; nor are verdicts. Memoized values never
+change a decision: results don't depend on what was asked before.
 
 The load log, as the test vectors record it: `{"fact": name}` for a viewer fact, `{"resource": r, "fact": f, "keys":
 [...]}` for a row fact batch, `{"resource": r, "keys": [...]}` for a batch of rows.
@@ -306,22 +351,27 @@ The sink receives:
 Verdict   = { "resource", "key", "view", "decision": "allow" | "deny" | "recheck",
               "decidedBy": { "kind": "allow" | "deny" | "near", "rule": Name }
                          | { "kind": "no-allow" | "outside-scope" | "unbounded-service" | "needs-fresh-row" },
+              "definite": boolean,
               "tier": integer,
-              "rules": [ { "kind": "deny" | "allow" | "near", "rule": Name, "outcome": Outcome,
-                           "missingFacts"?: [Name ...] } ...],
+              "rules": [ RuleOutcome ...],
               "reasons": [string ...] }
-Outcome   = "allow" | "deny" | "no" | "skipped" | "not-evaluated" | "needs-fresh-row" | "outside-scope"
+RuleOutcome = { "kind": "deny" | "allow" | "near", "rule": Name,
+                "outcome": "allow" | "deny" | "no" | "not-evaluated" | "needs-fresh-row" | "outside-scope" }
+            | { "kind": "deny" | "allow" | "near", "rule": Name, "outcome": "unknown",
+                "causes": [Cause ...1+], "missingFacts"?: [Name ...1+] }
+Cause     = "missing-source" | "null" | "outside-scope"
 ```
 
-`rules` lists the view's deny rules, then the rules in play, each in declaration order; `missingFacts` appears exactly
-for `skipped`. `reasons` is the deciding deny rule's reason, or for `no-allow` the reasons of the rules in play that
+`rules` lists the view's deny rules, then the rules in play, each in declaration order. An `unknown` outcome lists its
+causes in code-unit order, and `missingFacts` names the rule's own facts without a source that it read, in tier order,
+when there are any (a missing source deeper, inside a delegation, adds only the cause). `definite` is as decided in
+section 7.4: true for an allow, and for a denial that rests on no unknown; a `recheck` is never definite. `reasons` is the deciding deny rule's reason, or for `no-allow` the reasons of the rules in play that
 have one, without duplicates, in order; otherwise empty.
 
 **Explain mode** decides with the same procedure, but every rule in play keeps being evaluated (and its facts loaded)
 until it has an outcome, after the unit is decided. Because a rule's value at a tier depends only on the facts of
 tiers up to it (section 6), and the deciding rule and tier are fixed by the same steps, explain mode gives the same
-decision, decidedBy and tier as normal mode. It neither reads nor writes the verdict memo; delegations inside it are
-decided in normal mode.
+decision, decidedBy, definite and tier as normal mode. Delegations inside it are decided in normal mode, settling.
 
 ## 9. Errors
 
@@ -344,7 +394,7 @@ outcome `needs-fresh-row`. A unit is `recheck`, decidedBy `needs-fresh-row`, whe
 - a rule in play held and every copy-safe deny rule is false, but a deny rule isn't copy-safe; or
 - no copy-safe rule in play can hold, a rule in play isn't copy-safe, and every copy-safe deny rule is false.
 
-A copy-safe deny rule holding denies as usual. A row is `denied` if any of its views is denied, `allowed` (output as in
+A copy-safe deny rule holding (`deny` or `unknown`) denies as usual, and an unknown copy-safe allow rule doesn't hold. A row is `denied` if any of its views is denied, `allowed` (output as in
 section 7.3, every view required) if all are allowed, and otherwise `recheck`, for the caller to read it by key.
 
 ## 11. Test vectors
@@ -381,5 +431,6 @@ are host-language functions, so the vectors have none.
 
 ### 0.1
 
-First version: the policy language, checking, derivations, partial evaluation, the gate with tiered loading and its
-load log, principals, verdicts and explain mode, copies, and audit.
+First version: the policy language, checking, derivations, three-valued (Kleene) values in which an unknown never
+grants and always denies, partial evaluation, the gate with tiered loading and its load log, principals, verdicts and
+explain mode, copies, and audit.

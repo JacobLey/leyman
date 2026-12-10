@@ -3,16 +3,33 @@ import type { RuntimeValue } from '#internal/lib/types.js';
 import { LamassuCodeRuleError } from '#internal/lib/errors.js';
 
 /**
- * A condition whose value depends on facts not available yet: the tiers of those facts.
+ * Why a condition is unknown for good (SPEC.md, "Values"):
+ *
+ * - `null`: a comparison read a null operand;
+ * - `missing-source`: it read a fact the gate has no source for;
+ * - `outside-scope`: it delegates to a view outside the principal's scope.
  */
-export interface Unknown {
+export type Cause = 'missing-source' | 'null' | 'outside-scope';
+
+/**
+ * A condition waiting on facts not loaded yet: the tiers of those facts.
+ */
+export interface Waiting {
     readonly deps: ReadonlySet<number>;
 }
 
 /**
- * A condition's value given the facts available so far: true, false, or unknown until more facts load.
+ * A condition whose value is unknown for good, with why, and the tiers of the facts without a source it read.
  */
-export type Partial = boolean | Unknown;
+export interface Unknown {
+    readonly causes: ReadonlySet<Cause>;
+    readonly missing: ReadonlySet<number>;
+}
+
+/**
+ * A condition's value given the facts available so far: true, false, unknown for good, or waiting on facts.
+ */
+export type Partial = boolean | Unknown | Waiting;
 
 /**
  * A fact that has loaded: the value rules compare, and the value as the loader returned it, for code rules.
@@ -30,9 +47,10 @@ export interface Env {
     readonly now: number;
     readonly subject: number | string | null;
     /**
-     * A fact's value by tier, or `undefined` while it isn't available (its tier hasn't come, or it has no source).
+     * A tier's value: the fact as loaded (a delegation's is a boolean), unknown for good (no source, or a delegation
+     * outside scope or decided on unknowns), or `undefined` while its tier hasn't come.
      */
-    readonly fact: (tier: number) => LoadedFact | undefined;
+    readonly fact: (tier: number) => LoadedFact | Unknown | undefined;
     /**
      * The row's columns as handed in, for code rules.
      */
@@ -43,16 +61,59 @@ export interface Env {
     readonly onCode: (code: CompiledCode) => void;
 }
 
-type Read = Unknown | { readonly value: RuntimeValue };
+type Read = Unknown | Waiting | { readonly value: RuntimeValue };
 
-const unknownOf = (deps: Iterable<number>): Unknown => ({ deps: new Set(deps) });
+const waitingOn = (deps: Iterable<number>): Waiting => ({ deps: new Set(deps) });
 
-const isUnknown = (value: Read): value is Unknown => 'deps' in value;
+/**
+ * An unknown value.
+ *
+ * @param causes - why it's unknown
+ * @param missing - tiers of the facts without a source it read
+ * @returns the unknown value
+ */
+export const unknownOf = (causes: Iterable<Cause>, missing: Iterable<number> = []): Unknown => ({
+    causes: new Set(causes),
+    missing: new Set(missing),
+});
+
+/**
+ * Whether a value is waiting on facts.
+ *
+ * @param value - a condition's value, or an operand's
+ * @returns whether it waits
+ */
+export const isWaiting = (value: Partial | Read): value is Waiting =>
+    typeof value === 'object' && 'deps' in value;
+
+/**
+ * Whether a value is unknown for good.
+ *
+ * @param value - a condition's value, or an operand's
+ * @returns whether it is unknown
+ */
+export const isUnknown = (value: Partial | Read): value is Unknown =>
+    typeof value === 'object' && 'causes' in value;
+
+/**
+ * Combines unknown values: every cause and every missing tier.
+ *
+ * @param values - the unknown parts of a condition
+ * @returns the condition's unknown value
+ */
+const mergeUnknown = (values: readonly Unknown[]): Unknown =>
+    unknownOf(
+        values.flatMap(value => [...value.causes]),
+        values.flatMap(value => [...value.missing])
+    );
 
 const readFact = (arg: Arg & { readonly from: 'fact' }, env: Env): Read => {
     const fact = env.fact(arg.tier);
     if (fact === undefined) {
-        return unknownOf([arg.tier]);
+        return waitingOn([arg.tier]);
+    }
+    if (isUnknown(fact)) {
+        return fact;
     }
     if (arg.field === null || fact.value === null) {
         // A null record has every field null
@@ -80,24 +141,32 @@ const read = (arg: Arg, env: Env): Read => {
 };
 
 /**
- * Reads two operands, or the facts they still wait on.
+ * Reads two operands. A null operand makes the comparison unknown whatever the other is, so it decides before anything
+ * the other waits on (which can only add `null` again). An operand unknown for good waits for the other, so the
+ * causes are always those of both.
  *
  * @param left - left operand
  * @param right - right operand
  * @param env - what the row can read
- * @returns both values, or every tier either still waits on
+ * @returns both values, the comparison's unknown value, or every tier either still waits on
  */
 const readPair = (
     left: Arg,
     right: Arg,
     env: Env
-): Unknown | readonly [RuntimeValue, RuntimeValue] => {
-    const a = read(left, env);
-    const b = read(right, env);
-    if (isUnknown(a)) {
-        return isUnknown(b) ? unknownOf([...a.deps, ...b.deps]) : a;
+): Unknown | Waiting | readonly [RuntimeValue, RuntimeValue] => {
+    const pair = [read(left, env), read(right, env)] as const;
+    const isNullSide = pair.some(value => 'value' in value && value.value === null);
+    const unknowns = pair.filter(value => isUnknown(value));
+    const waiting = pair.filter(value => isWaiting(value));
+    if (isNullSide || (unknowns.length > 0 && waiting.length === 0)) {
+        return mergeUnknown([...unknowns, ...(isNullSide ? [unknownOf(['null'])] : [])]);
     }
-    return isUnknown(b) ? b : [a.value, b.value];
+    if (waiting.length > 0) {
+        return waitingOn(waiting.flatMap(value => [...value.deps]));
+    }
+    const [a, b] = pair as readonly [{ value: RuntimeValue }, { value: RuntimeValue }];
+    return [a.value, b.value];
 };
 
 // Only integers and timestamps are ordered, so every comparison is of numbers or of equal scalars
@@ -112,20 +181,27 @@ const comparisons: Readonly<
     ge: (a, b) => a >= b,
 };
 
-// eslint-disable-next-line sonarjs/function-return-type -- three-valued: a boolean, or the tiers it still waits on
+// eslint-disable-next-line sonarjs/function-return-type -- three-valued: a boolean, unknown, or the tiers it waits on
 const runCode = (code: CompiledCode, env: Env): Partial => {
     const facts: Record<string, unknown> = {};
     const waiting: number[] = [];
+    const unknowns: Unknown[] = [];
     for (const { name, tier } of code.facts) {
         const fact = env.fact(tier);
         if (fact === undefined) {
             waiting.push(tier);
+        } else if (isUnknown(fact)) {
+            unknowns.push(fact);
         } else {
             facts[name] = fact.raw;
         }
     }
+    // A fact without a source can never be given to the implementation, so the rule is unknown at once
+    if (unknowns.length > 0) {
+        return mergeUnknown(unknowns);
+    }
     if (waiting.length > 0) {
-        return unknownOf(waiting);
+        return waitingOn(waiting);
     }
     const row = Object.fromEntries(code.columns.map(column => [column, env.rawRow[column]]));
     env.onCode(code);
@@ -141,8 +217,9 @@ const runCode = (code: CompiledCode, env: Env): Partial => {
 };
 
 /**
- * Combines the parts of an `and` or an `or`: a part of the deciding value (true for an `or`, false for an `and`)
- * decides it at once, and otherwise it waits on every part still unknown.
+ * Combines the parts of an `and` or an `or` as Kleene's logic does: a part of the deciding value (true for an `or`,
+ * false for an `and`) decides it at once; otherwise it waits on every part still waiting, then is unknown if any part
+ * is, and else the other value.
  *
  * @param parts - compiled parts
  * @param isOr - whether the parts are an `or`'s
@@ -151,36 +228,40 @@ const runCode = (code: CompiledCode, env: Env): Partial => {
  */
 const junction = (parts: readonly Node[], isOr: boolean, env: Env): Partial => {
     const deps: number[] = [];
+    const unknowns: Unknown[] = [];
     for (const part of parts) {
         // eslint-disable-next-line @typescript-eslint/no-use-before-define -- evaluate and junction recurse into each other
         const value = evaluate(part, env);
         if (value === isOr) {
             return isOr;
         }
-        if (typeof value !== 'boolean') {
+        if (isWaiting(value)) {
             deps.push(...value.deps);
+        } else if (isUnknown(value)) {
+            unknowns.push(value);
         }
     }
-    return deps.length === 0 ? !isOr : unknownOf(deps);
+    if (deps.length > 0) {
+        return waitingOn(deps);
+    }
+    return unknowns.length > 0 ? mergeUnknown(unknowns) : !isOr;
 };
 
 const isIn = (element: RuntimeValue, set: RuntimeValue): boolean =>
-    element !== null && set !== null && (set as ReadonlySet<unknown>).has(element);
+    (set as ReadonlySet<unknown>).has(element);
 
 const isIntersecting = (a: RuntimeValue, b: RuntimeValue): boolean =>
-    a !== null &&
-    b !== null &&
     (a as ReadonlySet<unknown>).values().some(item => (b as ReadonlySet<unknown>).has(item));
 
 /**
- * Evaluates a condition with the facts available so far (SPEC.md, "Partial evaluation"). Values follow two-valued
- * logic: a comparison involving null is false, and `isNull` is the only test for null. A fact that isn't available
- * makes its comparison unknown, and `and`, `or` and `not` combine unknowns as Kleene's three-valued logic does, so a
- * condition is decided as soon as the facts read so far decide it.
+ * Evaluates a condition with the facts available so far (SPEC.md, "Values" and "Partial evaluation"). Values follow
+ * SQL's three-valued logic: a comparison with a null operand is unknown, `isNull` is the only test for null, and
+ * `and`, `or` and `not` follow Kleene's logic, so `not unknown` is unknown. A fact not loaded yet makes what reads it
+ * wait on its tier, so a condition is decided as soon as the facts read so far decide it.
  *
  * @param node - compiled condition
  * @param env - what the row can read
- * @returns true, false, or the tiers it still waits on
+ * @returns true, false, unknown with its causes, or the tiers it still waits on
  */
 export const evaluate = (node: Node, env: Env): Partial => {
     if (node.op === 'const') {
@@ -192,30 +273,34 @@ export const evaluate = (node: Node, env: Env): Partial => {
     }
     if (node.op === 'isNull') {
         const value = read(node.arg, env);
-        return isUnknown(value) ? value : value.value === null;
+        return 'value' in value ? value.value === null : value;
     }
     if (node.op === 'visible') {
         const fact = env.fact(node.tier);
-        return fact === undefined ? unknownOf([node.tier]) : (fact.value as boolean);
+        if (fact === undefined) {
+            return waitingOn([node.tier]);
+        }
+        return isUnknown(fact) ? fact : (fact.value as boolean);
     }
     if (node.op === 'code') {
         return runCode(node.code, env);
     }
     if (node.op === 'cmp') {
         const pair = readPair(node.left, node.right, env);
-        if ('deps' in pair) {
-            return pair;
+        if (!Array.isArray(pair)) {
+            return pair as Unknown | Waiting;
         }
-        const [a, b] = pair;
-        return a !== null && b !== null && comparisons[node.cmp](a as number, b as number);
+        const [a, b] = pair as readonly [RuntimeValue, RuntimeValue];
+        return comparisons[node.cmp](a as number, b as number);
     }
-    if (node.op === 'in') {
-        const pair = readPair(node.element, node.set, env);
-        return 'deps' in pair ? pair : isIn(...pair);
-    }
-    if (node.op === 'intersects') {
-        const pair = readPair(node.left, node.right, env);
-        return 'deps' in pair ? pair : isIntersecting(...pair);
+    if (node.op === 'in' || node.op === 'intersects') {
+        const [left, right] = node.op === 'in' ? [node.element, node.set] : [node.left, node.right];
+        const pair = readPair(left, right, env);
+        if (!Array.isArray(pair)) {
+            return pair as Unknown | Waiting;
+        }
+        const [a, b] = pair as readonly [RuntimeValue, RuntimeValue];
+        return node.op === 'in' ? isIn(a, b) : isIntersecting(a, b);
     }
     return junction(node.parts, node.op === 'or', env);
 };

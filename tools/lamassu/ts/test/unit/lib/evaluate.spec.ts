@@ -1,6 +1,6 @@
 import type { CodeImplementation, CompiledResource, Node } from '#internal/lib/analyze.js';
 import type { Condition, Operand } from '#internal/lib/document.js';
-import type { Env, Partial } from '#internal/lib/evaluate.js';
+import type { Cause, Env, Partial } from '#internal/lib/evaluate.js';
 import type { RuntimeValue } from '#internal/lib/types.js';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
@@ -8,7 +8,7 @@ import { suite, test } from 'mocha-chain';
 import { analyze } from '#internal/lib/analyze.js';
 import { checkShape } from '#internal/lib/document.js';
 import { LamassuCodeRuleError } from '#internal/lib/errors.js';
-import { evaluate } from '#internal/lib/evaluate.js';
+import { evaluate, isUnknown, isWaiting, unknownOf } from '#internal/lib/evaluate.js';
 
 /**
  * Everything a condition in this suite can read, fully known.
@@ -25,7 +25,10 @@ interface World {
     readonly groups: readonly string[];
     readonly rank: number | null;
     readonly meta: { readonly x: string | null } | null;
-    readonly visible: boolean;
+    /**
+     * `outside-scope` when the delegation's view is outside the principal's scope.
+     */
+    readonly visible: 'outside-scope' | boolean;
     readonly now: number;
     readonly subject: string | null;
 }
@@ -99,7 +102,8 @@ const envOf = (
     resource: CompiledResource,
     world: World,
     available: ReadonlySet<string>,
-    onCode: Env['onCode'] = () => {}
+    onCode: Env['onCode'] = () => {},
+    unsourced: ReadonlySet<string> = new Set()
 ): Env => ({
     row: { ...world.row, id: 'r', tags: world.row.tags === null ? null : new Set(world.row.tags) },
     rawRow: { ...world.row, id: 'r' },
@@ -107,16 +111,43 @@ const envOf = (
     subject: world.subject,
     fact: tier => {
         const name = (resource.tiers[tier - 1] as { name: FactName }).name;
+        // As the gate does: what needs no load holds at every tier
+        if (name.startsWith('visible') && world.visible === 'outside-scope') {
+            return unknownOf(['outside-scope']);
+        }
+        if (unsourced.has(name)) {
+            return unknownOf(['missing-source'], [tier]);
+        }
         return available.has(name) ? runtimeFact(name, world) : undefined;
     },
     onCode,
 });
 
-const valueIn = (world: World, operand: Operand): unknown => {
+/**
+ * A value of the reference interpreter: true, false, or unknown with its causes and the facts without a source it read.
+ */
+type Ref = boolean | { readonly causes: ReadonlySet<Cause>; readonly missing: ReadonlySet<string> };
+
+const unknownRef = (causes: readonly Cause[], missing: readonly string[] = []): Ref => ({
+    causes: new Set(causes),
+    missing: new Set(missing),
+});
+const isUnknownRef = (value: unknown): value is Exclude<Ref, boolean> =>
+    typeof value === 'object' && value !== null && 'causes' in value;
+const mergeRefs = (refs: readonly Exclude<Ref, boolean>[]): Ref =>
+    unknownRef(
+        refs.flatMap(ref => [...ref.causes]),
+        refs.flatMap(ref => [...ref.missing])
+    );
+
+const valueIn = (world: World, operand: Operand, unsourced: ReadonlySet<string>): unknown => {
     if ('column' in operand) {
         return world.row[operand.column as keyof World['row']];
     }
     if ('fact' in operand) {
+        if (unsourced.has(operand.fact)) {
+            return unknownRef(['missing-source'], [operand.fact]);
+        }
         const fact = world[operand.fact as 'groups' | 'meta' | 'rank'];
         return fact === null || operand.field === undefined ? fact : (fact as { x: unknown }).x;
     }
@@ -124,40 +155,68 @@ const valueIn = (world: World, operand: Operand): unknown => {
 };
 
 /**
- * The reference interpreter: SPEC.md's value semantics, read straight off the document with every fact known.
+ * The reference interpreter: SPEC.md's value semantics, read straight off the document with every fact known (or
+ * unknown, for a fact without a source): SQL's three-valued logic.
  *
  * @param condition - condition document
  * @param world - every value
- * @returns whether it holds
+ * @param unsourced - facts the gate has no source for
+ * @returns true, false, or unknown with its causes
  */
-const isReferenceTrue = (condition: Condition, world: World): boolean => {
-    if ('and' in condition) {
-        return condition.and.every(part => isReferenceTrue(part, world));
-    }
-    if ('or' in condition) {
-        return condition.or.some(part => isReferenceTrue(part, world));
+const reference = (
+    condition: Condition,
+    world: World,
+    unsourced: ReadonlySet<string> = new Set()
+): Ref => {
+    if ('and' in condition || 'or' in condition) {
+        const isOr = 'or' in condition;
+        const parts = (isOr ? condition.or : condition.and).map(part =>
+            reference(part, world, unsourced)
+        );
+        if (parts.includes(isOr)) {
+            return isOr;
+        }
+        const unknowns = parts.filter(part => isUnknownRef(part));
+        return unknowns.length > 0 ? mergeRefs(unknowns) : !isOr;
     }
     if ('not' in condition) {
-        return !isReferenceTrue(condition.not, world);
+        const value = reference(condition.not, world, unsourced);
+        return typeof value === 'boolean' ? !value : value;
     }
     if ('const' in condition) {
         return condition.const;
     }
     if ('isNull' in condition) {
-        return valueIn(world, condition.isNull) === null;
+        const value = valueIn(world, condition.isNull, unsourced);
+        return isUnknownRef(value) ? value : value === null;
     }
     if ('visible' in condition) {
-        return world.visible;
+        if (world.visible === 'outside-scope') {
+            return unknownRef(['outside-scope']);
+        }
+        const name = 'visible(item.parent, via parentId)';
+        return unsourced.has(name) ? unknownRef(['missing-source'], [name]) : world.visible;
     }
     if ('code' in condition) {
-        return world.row.b && world.rank !== null;
+        return unsourced.has('rank')
+            ? unknownRef(['missing-source'], ['rank'])
+            : world.row.b && world.rank !== null;
     }
     const [op, operands] = Object.entries(condition)[0]!;
-    const [left, right] = [valueIn(world, operands[0]), valueIn(world, operands[1])];
-    if (left === null || right === null) {
-        return false;
+    const values = [valueIn(world, operands[0], unsourced), valueIn(world, operands[1], unsourced)];
+    const unknowns = values
+        // eslint-disable-next-line sonarjs/function-return-type -- each operand's unknown value, or null when it has a value
+        .map(value => {
+            if (isUnknownRef(value)) {
+                return value;
+            }
+            return value === null ? unknownRef(['null']) : null;
+        })
+        .filter(value => value !== null) as Exclude<Ref, boolean>[];
+    if (unknowns.length > 0) {
+        return mergeRefs(unknowns);
     }
-    const [a, b] = [left, right] as [number, number];
+    const [a, b] = values as [number, number];
     const comparisons: Record<string, () => boolean> = {
         eq: () => a === b,
         ne: () => a !== b,
@@ -171,6 +230,21 @@ const isReferenceTrue = (condition: Condition, world: World): boolean => {
     };
     return (comparisons[op] as () => boolean)();
 };
+
+/**
+ * An evaluated value in the reference interpreter's form, naming missing facts rather than their tiers.
+ *
+ * @param value - what `evaluate` returned, not waiting
+ * @param resource - the compiled resource, for tier names
+ * @returns the same value as a `Ref`
+ */
+const asRef = (value: Partial, resource: CompiledResource): Ref =>
+    isUnknown(value)
+        ? unknownRef(
+              [...value.causes],
+              [...value.missing].map(tier => (resource.tiers[tier - 1] as { name: string }).name)
+          )
+        : (value as boolean);
 
 const literal = <T>(arbitrary: fc.Arbitrary<T>): fc.Arbitrary<Operand> =>
     arbitrary.map(value => ({ literal: value }) as Operand);
@@ -259,7 +333,7 @@ const worlds: fc.Arbitrary<World> = fc.record({
     groups: fc.subarray(['a', 'b']),
     rank: maybe(fc.integer({ min: 0, max: 2 })),
     meta: maybe(fc.record({ x: maybe(fc.constantFrom('a', 'b')) })),
-    visible: fc.boolean(),
+    visible: fc.constantFrom<World['visible']>(true, false, 'outside-scope'),
     now: fc.integer({ min: 0, max: 2 }),
     subject: maybe(fc.constantFrom('a', 'b')),
 });
@@ -275,34 +349,38 @@ suite('evaluate', () => {
         fc.assert(
             fc.property(conditions, worlds, (condition, world) => {
                 const { node, resource } = compile(condition);
-                expect(evaluate(node, envOf(resource, world, new Set(everyFact)))).to.equal(
-                    isReferenceTrue(condition, world)
-                );
+                expect(
+                    asRef(evaluate(node, envOf(resource, world, new Set(everyFact))), resource)
+                ).to.deep.equal(reference(condition, world));
             }),
             { numRuns: 1000 }
         );
     });
 
-    test('Decides early only when the missing facts cannot change the answer', () => {
+    test('Decides early only when the facts still to load cannot change the answer', () => {
         fc.assert(
             fc.property(
                 conditions,
                 worlds,
                 fc.subarray([...everyFact]),
-                (condition, world, available) => {
+                fc.subarray([...everyFact]),
+                (condition, world, available, unsourced) => {
                     const { node, resource } = compile(condition);
                     const partial: Partial = evaluate(
                         node,
-                        envOf(resource, world, new Set(available))
+                        envOf(resource, world, new Set(available), () => {}, new Set(unsourced))
                     );
-                    if (typeof partial === 'boolean') {
-                        expect(partial).to.equal(isReferenceTrue(condition, world));
-                    } else {
+                    if (isWaiting(partial)) {
                         expect(partial.deps.size).to.be.greaterThan(0);
                         for (const tier of partial.deps) {
                             const name = (resource.tiers[tier - 1] as { name: FactName }).name;
                             expect(available).not.to.include(name);
+                            expect(unsourced).not.to.include(name);
                         }
+                    } else {
+                        expect(asRef(partial, resource)).to.deep.equal(
+                            reference(condition, world, new Set(unsourced))
+                        );
                     }
                 }
             ),
@@ -341,6 +419,13 @@ suite('evaluate', () => {
         expect(
             evaluate(
                 node,
+                envOf(resource, world, new Set(), () => {}, new Set(['rank']))
+            )
+        ).to.deep.equal(unknownOf(['missing-source'], [1]));
+        expect(calls).to.deep.equal([]);
+        expect(
+            evaluate(
+                node,
                 envOf(resource, world, new Set(['rank']), code => {
                     ran.push(code.name);
                 })
@@ -358,6 +443,13 @@ suite('evaluate', () => {
         expect(() => evaluate(node, envOf(resource, world, new Set(['rank'])))).to.throw(
             LamassuCodeRuleError,
             'Code rule item.check: returned object, not a boolean (code rules are synchronous)'
+        );
+    });
+
+    test('A null operand makes a comparison unknown before the other side loads', () => {
+        const { node, resource } = compile({ eq: [{ column: 's' }, { fact: 'meta', field: 'x' }] });
+        expect(evaluate(node, envOf(resource, world, new Set()))).to.deep.equal(
+            unknownOf(['null'])
         );
     });
 

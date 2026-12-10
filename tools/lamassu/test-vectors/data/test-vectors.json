@@ -210,6 +210,13 @@
                   "condition": {
                     "and": [
                       {
+                        "not": {
+                          "isNull": {
+                            "fact": "share"
+                          }
+                        }
+                      },
+                      {
                         "in": [
                           {
                             "literal": "envelope"
@@ -322,6 +329,13 @@
                   "name": "shared",
                   "condition": {
                     "and": [
+                      {
+                        "not": {
+                          "isNull": {
+                            "fact": "share"
+                          }
+                        }
+                      },
                       {
                         "in": [
                           {
@@ -710,6 +724,13 @@
                   "condition": {
                     "and": [
                       {
+                        "not": {
+                          "isNull": {
+                            "fact": "share"
+                          }
+                        }
+                      },
+                      {
                         "in": [
                           {
                             "literal": "envelope"
@@ -1055,6 +1076,155 @@
           "near": []
         }
       }
+    },
+    "walls": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "memberOrgs",
+          "type": "set<string>"
+        },
+        {
+          "name": "homeOrg",
+          "type": "string?"
+        }
+      ],
+      "resources": {
+        "matter": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "orgId": "string"
+          },
+          "immutable": [],
+          "facts": [],
+          "code": [],
+          "views": {
+            "record": {
+              "columns": [
+                "id",
+                "orgId"
+              ],
+              "allow": [
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "orgId"
+                      },
+                      {
+                        "fact": "memberOrgs"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": []
+            }
+          },
+          "near": []
+        },
+        "memo": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "matterId": "string?",
+            "orgId": "string",
+            "body": "string"
+          },
+          "immutable": [
+            "matterId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "body": {
+              "columns": [
+                "id",
+                "body"
+              ],
+              "allow": [
+                {
+                  "name": "anyone",
+                  "condition": {
+                    "const": true
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "walled",
+                  "condition": {
+                    "visible": {
+                      "view": "matter.record",
+                      "via": [
+                        "matterId"
+                      ]
+                    }
+                  },
+                  "reason": "ethical-wall"
+                }
+              ]
+            },
+            "clean": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "outsideWall",
+                  "condition": {
+                    "not": {
+                      "visible": {
+                        "view": "matter.record",
+                        "via": [
+                          "matterId"
+                        ]
+                      }
+                    }
+                  }
+                }
+              ],
+              "deny": []
+            },
+            "home": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "anyone",
+                  "condition": {
+                    "const": true
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "foreign",
+                  "condition": {
+                    "ne": [
+                      {
+                        "column": "orgId"
+                      },
+                      {
+                        "fact": "homeOrg"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          },
+          "near": []
+        }
+      }
     }
   },
   "invalidPolicies": [
@@ -1269,6 +1439,13 @@
                     "condition": {
                       "and": [
                         {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
+                        {
                           "in": [
                             {
                               "literal": "envelope"
@@ -1381,6 +1558,13 @@
                     "name": "shared",
                     "condition": {
                       "and": [
+                        {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
                         {
                           "in": [
                             {
@@ -1777,6 +1961,13 @@
                     "condition": {
                       "and": [
                         {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
+                        {
                           "in": [
                             {
                               "literal": "envelope"
@@ -1889,6 +2080,13 @@
                     "name": "shared",
                     "condition": {
                       "and": [
+                        {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
                         {
                           "in": [
                             {
@@ -2284,6 +2482,13 @@
                     "condition": {
                       "and": [
                         {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
+                        {
                           "in": [
                             {
                               "literal": "envelope"
@@ -2396,6 +2601,13 @@
                     "name": "shared",
                     "condition": {
                       "and": [
+                        {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
                         {
                           "in": [
                             {
@@ -2786,6 +2998,13 @@
                     "condition": {
                       "and": [
                         {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
+                        {
                           "in": [
                             {
                               "literal": "envelope"
@@ -2898,6 +3117,13 @@
                     "name": "shared",
                     "condition": {
                       "and": [
+                        {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
                         {
                           "in": [
                             {
@@ -3293,6 +3519,13 @@
                     "condition": {
                       "and": [
                         {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
+                        {
                           "in": [
                             {
                               "literal": "envelope"
@@ -3405,6 +3638,13 @@
                     "name": "shared",
                     "condition": {
                       "and": [
+                        {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
                         {
                           "in": [
                             {
@@ -3795,6 +4035,13 @@
                     "condition": {
                       "and": [
                         {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
+                        {
                           "in": [
                             {
                               "literal": "envelope"
@@ -3907,6 +4154,13 @@
                     "name": "shared",
                     "condition": {
                       "and": [
+                        {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
                         {
                           "in": [
                             {
@@ -4299,6 +4553,13 @@
                     "condition": {
                       "and": [
                         {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
+                        {
                           "in": [
                             {
                               "literal": "envelope"
@@ -4411,6 +4672,13 @@
                     "name": "shared",
                     "condition": {
                       "and": [
+                        {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
                         {
                           "in": [
                             {
@@ -4804,6 +5072,13 @@
                     "condition": {
                       "and": [
                         {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
+                        {
                           "in": [
                             {
                               "literal": "envelope"
@@ -4916,6 +5191,13 @@
                     "name": "shared",
                     "condition": {
                       "and": [
+                        {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
                         {
                           "in": [
                             {
@@ -5317,6 +5599,13 @@
                     "condition": {
                       "and": [
                         {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
+                        {
                           "in": [
                             {
                               "literal": "envelope"
@@ -5429,6 +5718,13 @@
                     "name": "shared",
                     "condition": {
                       "and": [
+                        {
+                          "not": {
+                            "isNull": {
+                              "fact": "share"
+                            }
+                          }
+                        },
                         {
                           "in": [
                             {
@@ -6443,6 +6739,156 @@
                   }
                 ],
                 "deny": []
+              }
+            },
+            "near": []
+          }
+        }
+      }
+    },
+    {
+      "policy": "walls",
+      "description": {
+        "required": {
+          "viewerFacts": [
+            "homeOrg"
+          ],
+          "rowFacts": {},
+          "loaders": [
+            "matter"
+          ]
+        },
+        "delegations": [
+          {
+            "from": "memo.body",
+            "to": "matter.record"
+          },
+          {
+            "from": "memo.clean",
+            "to": "matter.record"
+          }
+        ],
+        "delegationDepth": 1,
+        "resources": {
+          "matter": {
+            "tiers": [
+              {
+                "tier": 1,
+                "readByDeny": false,
+                "kind": "viewer",
+                "name": "memberOrgs"
+              }
+            ],
+            "views": {
+              "record": {
+                "columns": [
+                  "id",
+                  "orgId"
+                ],
+                "allow": [
+                  {
+                    "name": "member",
+                    "tier": 1,
+                    "columns": [
+                      "orgId"
+                    ],
+                    "copySafe": false,
+                    "code": false
+                  }
+                ],
+                "deny": []
+              }
+            },
+            "near": []
+          },
+          "memo": {
+            "tiers": [
+              {
+                "tier": 1,
+                "readByDeny": true,
+                "kind": "viewer",
+                "name": "homeOrg"
+              },
+              {
+                "tier": 2,
+                "readByDeny": true,
+                "kind": "visible",
+                "name": "visible(matter.record, via matterId)",
+                "view": "matter.record",
+                "via": [
+                  "matterId"
+                ],
+                "self": false
+              }
+            ],
+            "views": {
+              "body": {
+                "columns": [
+                  "id",
+                  "body"
+                ],
+                "allow": [
+                  {
+                    "name": "anyone",
+                    "tier": 0,
+                    "columns": [],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "walled",
+                    "tier": 2,
+                    "columns": [
+                      "matterId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ]
+              },
+              "clean": {
+                "columns": [
+                  "id"
+                ],
+                "allow": [
+                  {
+                    "name": "outsideWall",
+                    "tier": 2,
+                    "columns": [
+                      "matterId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ],
+                "deny": []
+              },
+              "home": {
+                "columns": [
+                  "id"
+                ],
+                "allow": [
+                  {
+                    "name": "anyone",
+                    "tier": 0,
+                    "columns": [],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "foreign",
+                    "tier": 1,
+                    "columns": [
+                      "orgId"
+                    ],
+                    "copySafe": false,
+                    "code": false
+                  }
+                ]
               }
             },
             "near": []
@@ -7695,6 +8141,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -8390,7 +8837,7 @@
       "audit": []
     },
     {
-      "name": "An allow rule whose fact has no source is skipped",
+      "name": "An allow rule whose fact has no source is unknown, so it doesn't hold",
       "policy": "domain",
       "world": {
         "facts": {
@@ -8577,7 +9024,8 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
-              "tier": 7,
+              "definite": false,
+              "tier": 1,
               "rules": [
                 {
                   "kind": "deny",
@@ -8597,10 +9045,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -9336,6 +9787,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -9377,6 +9829,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -9422,6 +9875,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
+              "definite": true,
               "tier": 7,
               "rules": [
                 {
@@ -9464,6 +9918,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
+              "definite": true,
               "tier": 5,
               "rules": [
                 {
@@ -9510,6 +9965,7 @@
                 "kind": "allow",
                 "rule": "shared"
               },
+              "definite": true,
               "tier": 4,
               "rules": [
                 {
@@ -9551,6 +10007,7 @@
                 "kind": "allow",
                 "rule": "shared"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -9597,6 +10054,7 @@
                 "kind": "allow",
                 "rule": "member"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -9638,6 +10096,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -10312,6 +10771,7 @@
                 "decidedBy": {
                   "kind": "no-allow"
                 },
+                "definite": true,
                 "tier": 7,
                 "rules": [
                   {
@@ -10674,6 +11134,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -10699,7 +11160,10 @@
                 {
                   "kind": "allow",
                   "rule": "inVisibleFolder",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
                 }
               ],
               "reasons": []
@@ -10714,7 +11178,8 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
-              "tier": 7,
+              "definite": false,
+              "tier": 4,
               "rules": [
                 {
                   "kind": "deny",
@@ -10739,7 +11204,10 @@
                 {
                   "kind": "allow",
                   "rule": "inVisibleFolder",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
                 }
               ],
               "reasons": [
@@ -10796,17 +11264,6 @@
             },
             {
               "id": "d2"
-            }
-          ]
-        },
-        {
-          "resource": "folder",
-          "keys": [
-            {
-              "id": "f1"
-            },
-            {
-              "id": "f2"
             }
           ]
         }
@@ -11072,6 +11529,7 @@
                 "kind": "near",
                 "rule": "member"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -11113,6 +11571,7 @@
                 "kind": "near",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -11154,6 +11613,7 @@
                 "kind": "near",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -11195,6 +11655,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -12550,6 +13011,7 @@
                 "kind": "allow",
                 "rule": "envelope"
               },
+              "definite": true,
               "tier": 7,
               "rules": [
                 {
@@ -12580,6 +13042,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
+              "definite": true,
               "tier": 7,
               "rules": [
                 {
@@ -12611,6 +13074,7 @@
                 "kind": "allow",
                 "rule": "envelope"
               },
+              "definite": true,
               "tier": 7,
               "rules": [
                 {
@@ -12642,6 +13106,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -12728,7 +13193,7 @@
       "audit": []
     },
     {
-      "name": "A comparison with null is false, and isNull is the only test for null",
+      "name": "A comparison with null is unknown, so it never allows, and isNull is the only test for null",
       "policy": "nulls",
       "world": {},
       "principal": {
@@ -12769,34 +13234,50 @@
               "decision": "allow",
               "decidedBy": {
                 "kind": "allow",
-                "rule": "notEqA"
+                "rule": "noSize"
               },
+              "definite": true,
               "tier": 0,
               "rules": [
                 {
                   "kind": "allow",
                   "rule": "neA",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
                 },
                 {
                   "kind": "allow",
                   "rule": "notEqA",
-                  "outcome": "allow"
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
                 },
                 {
                   "kind": "allow",
                   "rule": "small",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
                 },
                 {
                   "kind": "allow",
                   "rule": "notSmall",
-                  "outcome": "allow"
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
                 },
                 {
                   "kind": "allow",
                   "rule": "tagged",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -12822,6 +13303,7 @@
                 "kind": "allow",
                 "rule": "notSmall"
               },
+              "definite": true,
               "tier": 0,
               "rules": [
                 {
@@ -12866,6 +13348,665 @@
         }
       ],
       "log": [],
+      "audit": []
+    },
+    {
+      "name": "A deny rule that delegates holds when the view it delegates to is allowed",
+      "policy": "walls",
+      "world": {
+        "facts": {
+          "memberOrgs": [
+            "o1"
+          ],
+          "homeOrg": "o1"
+        },
+        "resources": {
+          "matter": {
+            "rows": [
+              {
+                "id": "x1",
+                "orgId": "o1"
+              }
+            ]
+          },
+          "memo": {}
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            },
+            {
+              "id": "m2",
+              "matterId": null,
+              "orgId": "o2",
+              "body": "Lunch"
+            }
+          ],
+          "views": [
+            "body",
+            "clean"
+          ],
+          "result": [
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "walled"
+              },
+              "definite": true,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "walled",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "ethical-wall"
+              ]
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "clean",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": true,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "outsideWall",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m2"
+              },
+              "view": "body",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "anyone"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "walled",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m2"
+              },
+              "view": "clean",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "outsideWall"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "outsideWall",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "resource": "matter",
+          "keys": [
+            {
+              "id": "x1"
+            }
+          ]
+        },
+        {
+          "fact": "memberOrgs"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "An agent whose scope lacks the view a deny rule delegates to is denied, not let through",
+      "policy": "walls",
+      "world": {
+        "facts": {
+          "memberOrgs": [
+            "o1"
+          ],
+          "homeOrg": "o1"
+        },
+        "resources": {
+          "matter": {
+            "rows": [
+              {
+                "id": "x1",
+                "orgId": "o1"
+              }
+            ]
+          },
+          "memo": {}
+        }
+      },
+      "principal": {
+        "kind": "delegated",
+        "user": "ada",
+        "agent": "assistant",
+        "scope": [
+          "memo.body",
+          "memo.clean"
+        ]
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            },
+            {
+              "id": "m2",
+              "matterId": null,
+              "orgId": "o2",
+              "body": "Lunch"
+            }
+          ],
+          "views": [
+            "body",
+            "clean"
+          ],
+          "result": [
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "walled"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "walled",
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "ethical-wall"
+              ]
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "clean",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "outsideWall",
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m2"
+              },
+              "view": "body",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "anyone"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "walled",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m2"
+              },
+              "view": "clean",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "outsideWall"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "outsideWall",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "A missing optional source makes a delegated view unknown, so a deny rule reading it holds",
+      "policy": "walls",
+      "world": {
+        "facts": {
+          "homeOrg": "o1"
+        },
+        "resources": {
+          "matter": {
+            "rows": [
+              {
+                "id": "x1",
+                "orgId": "o1"
+              }
+            ]
+          },
+          "memo": {}
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            },
+            {
+              "id": "m2",
+              "matterId": null,
+              "orgId": "o2",
+              "body": "Lunch"
+            }
+          ],
+          "views": [
+            "body"
+          ],
+          "result": {
+            "visible": [
+              {
+                "id": "m2",
+                "body": "Lunch",
+                "views": {}
+              }
+            ],
+            "deniedCount": 1
+          }
+        },
+        {
+          "call": "explain",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            }
+          ],
+          "views": [
+            "body",
+            "clean"
+          ],
+          "result": [
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "walled"
+              },
+              "definite": false,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "walled",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "ethical-wall"
+              ]
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "clean",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": false,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "outsideWall",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ]
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "resource": "matter",
+          "keys": [
+            {
+              "id": "x1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A deny rule with a null operand holds",
+      "policy": "walls",
+      "world": {
+        "facts": {
+          "memberOrgs": [],
+          "homeOrg": null
+        },
+        "resources": {
+          "matter": {
+            "rows": [
+              {
+                "id": "x1",
+                "orgId": "o1"
+              }
+            ]
+          },
+          "memo": {}
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            },
+            {
+              "id": "m2",
+              "matterId": null,
+              "orgId": "o2",
+              "body": "Lunch"
+            }
+          ],
+          "views": [
+            "home"
+          ],
+          "result": [
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "home",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "foreign"
+              },
+              "definite": false,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "foreign",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m2"
+              },
+              "view": "home",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "foreign"
+              },
+              "definite": false,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "foreign",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "fact": "homeOrg"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A deny rule with known operands holds only when its condition is true",
+      "policy": "walls",
+      "world": {
+        "facts": {
+          "memberOrgs": [
+            "o1"
+          ],
+          "homeOrg": "o1"
+        },
+        "resources": {
+          "matter": {
+            "rows": [
+              {
+                "id": "x1",
+                "orgId": "o1"
+              }
+            ]
+          },
+          "memo": {}
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            },
+            {
+              "id": "m2",
+              "matterId": null,
+              "orgId": "o2",
+              "body": "Lunch"
+            }
+          ],
+          "views": [
+            "home"
+          ],
+          "result": {
+            "visible": [
+              {
+                "id": "m1",
+                "views": {}
+              }
+            ],
+            "deniedCount": 1
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "homeOrg"
+        }
+      ],
       "audit": []
     },
     {
@@ -13137,6 +14278,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -13178,6 +14320,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -13225,6 +14368,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -13266,6 +14410,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -13313,6 +14458,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -13354,6 +14500,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -13401,6 +14548,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -13442,6 +14590,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -13578,6 +14727,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -13603,6 +14753,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -13628,6 +14779,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -14040,6 +15192,7 @@
               "decidedBy": {
                 "kind": "unbounded-service"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -14060,6 +15213,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -14085,6 +15239,7 @@
               "decidedBy": {
                 "kind": "unbounded-service"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -14105,6 +15260,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -14130,6 +15286,7 @@
               "decidedBy": {
                 "kind": "unbounded-service"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -14150,6 +15307,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -14175,6 +15333,7 @@
               "decidedBy": {
                 "kind": "unbounded-service"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -14195,6 +15354,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -14366,6 +15526,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -14386,6 +15547,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -14406,6 +15568,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -14817,6 +15980,7 @@
                 "kind": "near",
                 "rule": "orgMember"
               },
+              "definite": true,
               "tier": 5,
               "rules": [
                 {
@@ -14852,6 +16016,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -14893,6 +16058,7 @@
                 "kind": "near",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -14928,6 +16094,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -14969,6 +16136,7 @@
                 "kind": "near",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -15004,6 +16172,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -15045,6 +16214,7 @@
                 "kind": "near",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -15080,6 +16250,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -15266,7 +16437,8 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
-              "tier": 1,
+              "definite": false,
+              "tier": 0,
               "rules": [
                 {
                   "kind": "deny",
@@ -15276,7 +16448,10 @@
                 {
                   "kind": "near",
                   "rule": "documentBody",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
                 }
               ],
               "reasons": []
@@ -15291,7 +16466,8 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
-              "tier": 1,
+              "definite": false,
+              "tier": 0,
               "rules": [
                 {
                   "kind": "deny",
@@ -15301,7 +16477,10 @@
                 {
                   "kind": "near",
                   "rule": "documentBody",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
                 }
               ],
               "reasons": []
@@ -15317,6 +16496,7 @@
                 "kind": "deny",
                 "rule": "malware"
               },
+              "definite": true,
               "tier": 0,
               "rules": [
                 {
@@ -15327,7 +16507,10 @@
                 {
                   "kind": "near",
                   "rule": "documentBody",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
                 }
               ],
               "reasons": [
@@ -15452,17 +16635,6 @@
           "keys": [
             {
               "orgId": "acme"
-            }
-          ]
-        },
-        {
-          "resource": "document",
-          "keys": [
-            {
-              "id": "d1"
-            },
-            {
-              "id": "d4"
             }
           ]
         }
@@ -15694,6 +16866,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -15714,10 +16887,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -15738,6 +16914,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -15768,10 +16945,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -15789,6 +16969,7 @@
                 "kind": "allow",
                 "rule": "inVisibleFolder"
               },
+              "definite": true,
               "tier": 7,
               "rules": [
                 {
@@ -15809,10 +16990,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -15833,6 +17017,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -15863,10 +17048,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -15883,7 +17071,8 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
-              "tier": 7,
+              "definite": false,
+              "tier": 1,
               "rules": [
                 {
                   "kind": "deny",
@@ -15903,10 +17092,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -15929,6 +17121,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -15959,10 +17152,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -15980,6 +17176,7 @@
                 "kind": "allow",
                 "rule": "inVisibleFolder"
               },
+              "definite": true,
               "tier": 7,
               "rules": [
                 {
@@ -16000,10 +17197,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -16024,6 +17224,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -16054,10 +17255,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -16206,6 +17410,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
+              "definite": true,
               "tier": 1,
               "rules": [
                 {
@@ -16231,6 +17436,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
+              "definite": true,
               "tier": 1,
               "rules": [
                 {
@@ -16257,6 +17463,7 @@
                 "kind": "deny",
                 "rule": "malware"
               },
+              "definite": true,
               "tier": 0,
               "rules": [
                 {
@@ -16665,6 +17872,7 @@
                 "kind": "allow",
                 "rule": "member"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -16685,10 +17893,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -16709,6 +17920,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -16739,10 +17951,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -16760,6 +17975,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -16780,10 +17996,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -16804,6 +18023,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -16834,10 +18054,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": []
@@ -16853,6 +18076,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -16873,10 +18097,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -16897,6 +18124,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -16927,10 +18155,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": []
@@ -16946,6 +18177,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -16966,10 +18198,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -16990,6 +18225,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -17020,10 +18256,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -17194,6 +18433,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
+              "definite": true,
               "tier": 1,
               "rules": [
                 {
@@ -17219,6 +18459,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
+              "definite": true,
               "tier": 1,
               "rules": [
                 {
@@ -17245,6 +18486,7 @@
                 "kind": "deny",
                 "rule": "malware"
               },
+              "definite": true,
               "tier": 0,
               "rules": [
                 {
@@ -17650,6 +18892,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -17685,6 +18928,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -17725,6 +18969,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -17760,6 +19005,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -17800,6 +19046,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -17835,6 +19082,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -17875,6 +19123,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -17910,6 +19159,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -18039,6 +19289,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -18064,6 +19315,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -18089,6 +19341,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -18409,6 +19662,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -18450,6 +19704,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -18480,10 +19735,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -18500,6 +19758,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -18541,6 +19800,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -18571,10 +19831,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -18591,6 +19854,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -18632,6 +19896,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -18662,10 +19927,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -18682,6 +19950,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -18723,6 +19992,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -18753,10 +20023,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -18862,6 +20135,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -18887,6 +20161,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -18912,6 +20187,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -19309,6 +20585,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -19347,6 +20624,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -19390,6 +20668,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -19428,6 +20707,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -19471,6 +20751,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -19509,6 +20790,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -19552,6 +20834,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -19590,6 +20873,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -19721,6 +21005,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
+              "definite": true,
               "tier": 1,
               "rules": [
                 {
@@ -19746,6 +21031,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
+              "definite": true,
               "tier": 1,
               "rules": [
                 {
@@ -19772,6 +21058,7 @@
                 "kind": "deny",
                 "rule": "malware"
               },
+              "definite": true,
               "tier": 0,
               "rules": [
                 {
@@ -20142,6 +21429,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -20165,6 +21453,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -20193,6 +21482,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -20216,6 +21506,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -20244,6 +21535,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -20267,6 +21559,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -20295,6 +21588,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -20318,6 +21612,7 @@
                 "kind": "deny",
                 "rule": "suspended"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -20434,6 +21729,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -20454,6 +21750,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -20474,6 +21771,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -20822,6 +22120,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -20842,10 +22141,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -20866,6 +22168,7 @@
                 "kind": "allow",
                 "rule": "author"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -20896,10 +22199,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": []
@@ -20915,6 +22221,7 @@
                 "kind": "allow",
                 "rule": "member"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -20935,10 +22242,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -20959,6 +22269,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -20989,10 +22300,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -21010,6 +22324,7 @@
                 "kind": "allow",
                 "rule": "member"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -21030,10 +22345,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -21054,6 +22372,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -21084,10 +22403,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -21105,6 +22427,7 @@
                 "kind": "allow",
                 "rule": "member"
               },
+              "definite": true,
               "tier": 3,
               "rules": [
                 {
@@ -21125,10 +22448,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 },
                 {
                   "kind": "allow",
@@ -21149,6 +22475,7 @@
                 "kind": "deny",
                 "rule": "legalHold"
               },
+              "definite": true,
               "tier": 6,
               "rules": [
                 {
@@ -21179,10 +22506,13 @@
                 {
                   "kind": "allow",
                   "rule": "shared",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
                   "missingFacts": [
                     "share"
-                  ],
-                  "outcome": "skipped"
+                  ]
                 }
               ],
               "reasons": [
@@ -21350,6 +22680,7 @@
                 "kind": "allow",
                 "rule": "documentBody"
               },
+              "definite": true,
               "tier": 1,
               "rules": [
                 {
@@ -21375,6 +22706,7 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
+              "definite": true,
               "tier": 1,
               "rules": [
                 {
@@ -21401,6 +22733,7 @@
                 "kind": "deny",
                 "rule": "malware"
               },
+              "definite": true,
               "tier": 0,
               "rules": [
                 {
@@ -21809,6 +23142,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -21849,6 +23183,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -21894,6 +23229,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -21934,6 +23270,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -21979,6 +23316,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22019,6 +23357,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22064,6 +23403,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22104,6 +23444,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22238,7 +23579,8 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
-              "tier": 1,
+              "definite": false,
+              "tier": 0,
               "rules": [
                 {
                   "kind": "deny",
@@ -22248,7 +23590,10 @@
                 {
                   "kind": "allow",
                   "rule": "documentBody",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
                 }
               ],
               "reasons": []
@@ -22263,7 +23608,8 @@
               "decidedBy": {
                 "kind": "no-allow"
               },
-              "tier": 1,
+              "definite": false,
+              "tier": 0,
               "rules": [
                 {
                   "kind": "deny",
@@ -22273,7 +23619,10 @@
                 {
                   "kind": "allow",
                   "rule": "documentBody",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
                 }
               ],
               "reasons": []
@@ -22289,6 +23638,7 @@
                 "kind": "deny",
                 "rule": "malware"
               },
+              "definite": true,
               "tier": 0,
               "rules": [
                 {
@@ -22299,7 +23649,10 @@
                 {
                   "kind": "allow",
                   "rule": "documentBody",
-                  "outcome": "no"
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
                 }
               ],
               "reasons": [
@@ -22380,19 +23733,7 @@
           }
         }
       ],
-      "log": [
-        {
-          "resource": "document",
-          "keys": [
-            {
-              "id": "d1"
-            },
-            {
-              "id": "d4"
-            }
-          ]
-        }
-      ],
+      "log": [],
       "audit": []
     },
     {
@@ -22622,6 +23963,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22642,6 +23984,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22667,6 +24010,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22687,6 +24031,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22712,6 +24057,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22732,6 +24078,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22757,6 +24104,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22777,6 +24125,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22891,6 +24240,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22911,6 +24261,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {
@@ -22931,6 +24282,7 @@
               "decidedBy": {
                 "kind": "outside-scope"
               },
+              "definite": false,
               "tier": 0,
               "rules": [
                 {

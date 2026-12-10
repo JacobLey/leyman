@@ -133,7 +133,9 @@ Leaving out `suspended` or `legalHold` from `sources` is a compile error, since 
 | `$.unsafeCode(name, declaration, fn)`    | a condition written as code (see below)                               |
 | `$.rule(name, condition, { reason? })`   | a rule; `reason` is a code safe to show the user                      |
 
-A comparison with null is false, and `isNull` is the only test for null. A row is allowed a view when some allow rule holds and no deny rule does; deny rules win whatever their order. A view with no allow rules allows nothing.
+A row is allowed a view when some allow rule holds and no deny rule does; deny rules win whatever their order. A view with no allow rules allows nothing.
+
+Conditions follow SQL's three-valued logic. A comparison with null is unknown, `isNull` is the only test for null, and `not` of unknown is unknown. An unknown always resolves against access: an unknown allow rule doesn't hold, and an unknown deny rule does. So a null, a missing source or a narrower scope can only hide rows, never reveal them. Test `isNull` first where null should simply mean "no": `$.and($.not($.isNull($.fact('share'))), ...)`.
 
 `$.unsafeCode` is the escape hatch for what the language can't say. It declares the columns and facts it reads, gets them typed, and must return a boolean synchronously. Nothing can read inside it, so it is never safe on a stale copy, and each call that runs it is reported to the audit sink.
 
@@ -143,7 +145,7 @@ Facts and rows come from your loaders, given to `createGate` as `sources`. A vie
 
 The gate loads facts in a fixed order of tiers: viewer facts, then row facts, then delegations, and within each, what only allow rules read before what a deny rule reads, so a row nothing could allow is dropped before any deny lookup. At each tier it loads a fact, in one batch, for the rows whose pending rules still need it, so a row decided by its columns never causes a lookup. `null` is an answer; a loader that leaves a key unanswered, or answers with a value of the wrong type, throws `LamassuLoaderError` rather than guessing.
 
-Every fact a deny rule reads must have a source, which the types enforce and `createGate` checks. An allow rule whose facts have no source can't hold, and shows as `skipped` in verdicts.
+Every fact a deny rule reads must have a source, which the types enforce and `createGate` checks. An allow rule whose facts have no source is unknown, so it can't hold, and its verdict outcome says `missing-source`.
 
 ### Principals
 
@@ -154,11 +156,13 @@ Every fact a deny rule reads must have a source, which the types enforce and `cr
 | `{ kind: 'service', name, about, scope }`            | the resource's `near` rules about the subject `about` |
 | `{ kind: 'unbounded-service', name, reason, scope }` | every view in `scope`, reported to the audit sink     |
 
-Deny rules apply to everyone, and `scope` applies at every delegation hop: an agent can never see more than the user it acts for.
+Deny rules apply to everyone, and `scope` applies at every delegation hop, where a view outside it is unknown: an agent can never see more than the user it acts for, even through a deny rule or a `not`.
 
 ### Verdicts
 
-`explain` returns a verdict for every row and view: the decision, the deciding rule (or `no-allow`, `outside-scope`, `unbounded-service`), the tier it was decided in, every rule's outcome, and the reasons to show. It makes the same decisions as `filter`. `require` throws `LamassuDeniedError` carrying the verdicts of the denied rows.
+`explain` returns a verdict for every row and view: the decision, the deciding rule (or `no-allow`, `outside-scope`, `unbounded-service`), whether the decision rests on no unknown (`definite`), the tier it was decided in, every rule's outcome (an `unknown` one with its causes: `null`, `missing-source` or `outside-scope`), and the reasons to show. It makes the same decisions as `filter`. `require` throws `LamassuDeniedError` carrying the verdicts of the denied rows.
+
+`visible('resource.view', via)` is true when that view of the row is allowed, false when it is definitely denied (or the row doesn't exist), and otherwise unknown, so a delegation decided on unknowns can't open a deny rule or a `not`.
 
 ### Copies
 

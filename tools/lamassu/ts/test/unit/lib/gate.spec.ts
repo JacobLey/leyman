@@ -291,6 +291,7 @@ suite('gate', () => {
                 view: 'body',
                 decision: 'deny',
                 decidedBy: { kind: 'no-allow' },
+                definite: false,
                 tier: 0,
                 rules: [
                     { kind: 'deny', rule: 'legalHold', outcome: 'no' },
@@ -299,19 +300,22 @@ suite('gate', () => {
                     {
                         kind: 'allow',
                         rule: 'member',
-                        outcome: 'skipped',
+                        outcome: 'unknown',
+                        causes: ['missing-source'],
                         missingFacts: ['memberWorkspaces'],
                     },
                     {
                         kind: 'allow',
                         rule: 'orgAdmin',
-                        outcome: 'skipped',
+                        outcome: 'unknown',
+                        causes: ['missing-source'],
                         missingFacts: ['adminOrgs', 'orgAncestors'],
                     },
                     {
                         kind: 'allow',
                         rule: 'shared',
-                        outcome: 'skipped',
+                        outcome: 'unknown',
+                        causes: ['missing-source'],
                         missingFacts: ['share'],
                     },
                 ],
@@ -380,6 +384,7 @@ suite('gate', () => {
                 view: 'envelope',
                 decision: 'deny',
                 decidedBy: { kind: 'deny', rule: 'suspended' },
+                definite: true,
                 tier: 3,
                 rules: [
                     { kind: 'deny', rule: 'suspended', outcome: 'deny' },
@@ -414,6 +419,7 @@ suite('gate', () => {
                 view: 'envelope',
                 decision: 'deny',
                 decidedBy: { kind: 'no-allow' },
+                definite: false,
                 tier: 1,
                 rules: [
                     { kind: 'deny', rule: 'suspended', outcome: 'not-evaluated' },
@@ -422,15 +428,12 @@ suite('gate', () => {
                     {
                         kind: 'allow',
                         rule: 'shared',
-                        outcome: 'skipped',
+                        outcome: 'unknown',
+                        causes: ['missing-source'],
                         missingFacts: ['share'],
                     },
-                    {
-                        kind: 'allow',
-                        rule: 'inVisibleFolder',
-                        outcome: 'skipped',
-                        missingFacts: ['visible(folder.envelope, via folderId)'],
-                    },
+                    // Document d3 has no folder: a null via value is false at every tier, so no loader is needed
+                    { kind: 'allow', rule: 'inVisibleFolder', outcome: 'no' },
                 ],
                 reasons: ['not-a-member'],
             });
@@ -446,8 +449,8 @@ suite('gate', () => {
                 'deny suspended: no',
                 'allow author: no',
                 'allow member: no',
-                'allow shared: skipped',
-                'allow inVisibleFolder: skipped',
+                'allow shared: unknown',
+                'allow inVisibleFolder: no',
             ]);
             expect(log).to.deep.equal([{ fact: 'memberWorkspaces' }, { fact: 'suspended' }]);
         });
@@ -461,6 +464,7 @@ suite('gate', () => {
                 view: 'envelope',
                 decision: 'allow',
                 decidedBy: { kind: 'allow', rule: 'author' },
+                definite: true,
                 tier: 3,
                 rules: [
                     { kind: 'deny', rule: 'suspended', outcome: 'no' },
@@ -574,11 +578,17 @@ suite('gate', () => {
                 narrow.gate.require('document', [d4], { views: ['envelope'] })
             );
             expect(verdict?.decidedBy).to.deep.equal({ kind: 'no-allow' });
+            expect(verdict?.definite).to.equal(false);
+            // The hop's view is outside scope: unknown, with the cause, and the folder isn't loaded
             expect(verdict?.rules.at(-1)).to.deep.equal({
                 kind: 'allow',
                 rule: 'inVisibleFolder',
-                outcome: 'no',
+                outcome: 'unknown',
+                causes: ['outside-scope'],
             });
+            expect(
+                narrow.log.filter(entry => (entry as { resource?: string }).resource === 'folder')
+            ).to.deep.equal([]);
             const wide = gateOf({
                 world: folderAdminWorld,
                 principal: delegated(['document.envelope', 'folder.envelope']),
@@ -586,6 +596,162 @@ suite('gate', () => {
             expect(
                 await wide.gate.require('document', [d4], { views: ['envelope'] })
             ).to.have.length(1);
+        });
+
+        suite('Settles a view denied on unknowns before a delegation reads it', () => {
+            // `outer.o` is allowed exactly when `target.v` is definitely denied
+            const settlePolicy = definePolicy({
+                lamassu: '0.1',
+                subject: 'string',
+                facts: [],
+                resources: {
+                    target: {
+                        key: ['id'],
+                        columns: { id: 'string', flag: 'boolean?' },
+                        immutable: [],
+                        facts: [
+                            { name: 'granted', key: ['id'], type: 'boolean' },
+                            { name: 'blocked', key: ['id'], type: 'boolean' },
+                        ],
+                        code: [],
+                        views: {
+                            v: {
+                                columns: ['id'],
+                                allow: [
+                                    {
+                                        name: 'granted',
+                                        condition: { eq: [{ fact: 'granted' }, { literal: true }] },
+                                    },
+                                ],
+                                deny: [
+                                    {
+                                        name: 'flagged',
+                                        condition: { eq: [{ column: 'flag' }, { literal: true }] },
+                                    },
+                                    {
+                                        name: 'blocked',
+                                        condition: { eq: [{ fact: 'blocked' }, { literal: true }] },
+                                    },
+                                ],
+                            },
+                        },
+                        near: [],
+                    },
+                    outer: {
+                        key: ['id'],
+                        columns: { id: 'string', targetId: 'string' },
+                        immutable: [],
+                        facts: [],
+                        code: [],
+                        views: {
+                            o: {
+                                columns: ['id'],
+                                allow: [
+                                    {
+                                        name: 'targetDenied',
+                                        condition: {
+                                            not: {
+                                                visible: { view: 'target.v', via: ['targetId'] },
+                                            },
+                                        },
+                                    },
+                                ],
+                                deny: [],
+                            },
+                            p: {
+                                columns: ['id'],
+                                allow: [],
+                                deny: [
+                                    {
+                                        name: 'targetVisible',
+                                        condition: {
+                                            visible: { view: 'target.v', via: ['targetId'] },
+                                        },
+                                    },
+                                ],
+                            },
+                        },
+                        near: [],
+                    },
+                },
+            });
+            const settleWorld = (
+                flag: boolean | null,
+                facts: Readonly<Record<string, boolean>>
+            ): MemoryWorld => ({
+                resources: {
+                    target: {
+                        rows: [{ id: 't', flag }],
+                        facts: Object.fromEntries(
+                            Object.entries(facts).map(([name, value]) => [
+                                name,
+                                [{ key: { id: 't' }, value }],
+                            ])
+                        ),
+                    },
+                },
+            });
+            const outer = [{ id: 'o', targetId: 't' }];
+
+            test('An unknown deny rule, then every allow rule definitely false', async () => {
+                const { gate, log } = gateOf({
+                    policy: settlePolicy,
+                    world: settleWorld(null, { granted: false, blocked: false }),
+                });
+                const [verdict] = await gate.explain('outer', outer, ['o']);
+                expect(verdict?.decision).to.equal('allow');
+                // Definite once `granted` is false: `blocked` never loads
+                expect(log).to.deep.equal([
+                    { resource: 'target', keys: [{ id: 't' }] },
+                    { resource: 'target', fact: 'granted', keys: [{ id: 't' }] },
+                ]);
+            });
+
+            test('An unknown allow rule, then a deny rule definitely true', async () => {
+                const { gate } = gateOf({
+                    policy: settlePolicy,
+                    world: settleWorld(false, { blocked: true }),
+                });
+                const [verdict] = await gate.explain('outer', outer, ['o']);
+                expect(verdict?.decision).to.equal('allow');
+            });
+
+            test('Unknown when nothing settles it, with the causes', async () => {
+                const { gate } = gateOf({
+                    policy: settlePolicy,
+                    world: settleWorld(null, { blocked: false }),
+                });
+                const [verdict] = await gate.explain('outer', outer, ['o']);
+                expect(verdict?.decision).to.equal('deny');
+                expect(verdict?.rules).to.deep.equal([
+                    {
+                        kind: 'allow',
+                        rule: 'targetDenied',
+                        outcome: 'unknown',
+                        causes: ['missing-source', 'null'],
+                    },
+                ]);
+            });
+
+            test('An unbounded service is definitely denied only by a deny rule', async () => {
+                const unbounded = (isBlocked: boolean): AnyGate =>
+                    gateOf({
+                        policy: settlePolicy,
+                        world: settleWorld(null, { granted: false, blocked: isBlocked }),
+                        principal: {
+                            kind: 'unbounded-service',
+                            name: 'indexer',
+                            reason: 'reindex',
+                            scope: ['outer.p', 'target.v'],
+                        },
+                    }).gate;
+                // `outer.p` is denied unless `target.v` is definitely denied
+                const [blocked] = await unbounded(true).explain('outer', outer, ['p']);
+                expect(blocked?.decidedBy).to.deep.equal({ kind: 'unbounded-service' });
+                const [open] = await unbounded(false).explain('outer', outer, ['p']);
+                expect(open?.decidedBy).to.deep.equal({ kind: 'deny', rule: 'targetVisible' });
+                expect(open?.definite).to.equal(false);
+            });
         });
 
         test('Decides a self-delegation from the row at hand, with no loader', async () => {
@@ -602,6 +768,7 @@ suite('gate', () => {
                 view: 'detail',
                 decision: 'allow',
                 decidedBy: { kind: 'allow', rule: 'summaryVisible' },
+                definite: true,
                 tier: 5,
                 rules: [
                     { kind: 'deny', rule: 'draft', outcome: 'no' },
@@ -679,6 +846,7 @@ suite('gate', () => {
                 view: 'body',
                 decision: 'deny',
                 decidedBy: { kind: 'outside-scope' },
+                definite: false,
                 tier: 0,
                 rules: [
                     { kind: 'deny', rule: 'legalHold', outcome: 'outside-scope' },

@@ -1,4 +1,5 @@
 import type { CompiledRule, RuleKind } from '#internal/lib/analyze.js';
+import type { Cause } from '#internal/lib/evaluate.js';
 
 /**
  * A row's key: its key columns and their values.
@@ -23,7 +24,10 @@ export type DecidedBy =
  *
  * - `allow` / `deny`: it held.
  * - `no`: it didn't hold.
- * - `skipped`: it could only be decided with facts the gate wasn't given a source for (`missingFacts`).
+ * - `unknown`: its condition is unknown, for the `causes` listed: a null operand (`null`), a fact the gate has no
+ *   source for (`missing-source`, naming the rule's own such facts in `missingFacts`), or a delegation to a view
+ *   outside the principal's scope (`outside-scope`). A delegation decided on unknowns passes its causes on. An unknown
+ *   allow or near rule doesn't hold; an unknown deny rule does.
  * - `not-evaluated`: the row and view were decided without it (normal mode stops at the first decision).
  * - `needs-fresh-row`: only from copies, a rule that isn't copy-safe.
  * - `outside-scope`: the view isn't in the principal's scope, so no rule ran.
@@ -32,8 +36,9 @@ export type RuleOutcome =
     | {
           readonly kind: RuleKind;
           readonly rule: string;
-          readonly outcome: 'skipped';
-          readonly missingFacts: readonly string[];
+          readonly outcome: 'unknown';
+          readonly causes: readonly Cause[];
+          readonly missingFacts?: readonly string[];
       }
     | {
           readonly kind: RuleKind;
@@ -61,6 +66,11 @@ export interface Verdict {
     readonly decision: 'allow' | 'deny' | 'recheck';
     readonly decidedBy: DecidedBy;
     /**
+     * Whether the decision rests on no unknown: it was allowed, or a deny rule that definitely holds, or every rule in
+     * play being definitely false, decided it. Fixed when the decision is made, in explain mode too.
+     */
+    readonly definite: boolean;
+    /**
      * The tier the decision was made in: 0 before any fact was loaded, `n` after the resource's `n`th fact (see
      * `describePolicy()`).
      */
@@ -82,6 +92,7 @@ export interface Verdict {
 export interface Decision {
     readonly decision: Verdict['decision'];
     readonly decidedBy: DecidedBy;
+    readonly definite: boolean;
     readonly tier: number;
 }
 
@@ -92,20 +103,31 @@ export interface RuleResult {
     readonly rule: CompiledRule;
     readonly outcome: Exclude<RuleOutcome['outcome'], 'not-evaluated'> | null;
     /**
-     * For `skipped`: the facts it waited on that have no source, in tier order.
+     * For `unknown`: why, in code-unit order.
+     */
+    readonly causes: readonly Cause[];
+    /**
+     * For `unknown`: the rule's own facts it read that have no source, in tier order.
      */
     readonly missing: readonly string[];
 }
 
-const outcomeOf = ({ rule, outcome, missing }: RuleResult): RuleOutcome =>
-    outcome === 'skipped'
-        ? Object.freeze({
-              kind: rule.kind,
-              rule: rule.name,
-              missingFacts: Object.freeze([...missing]),
-              outcome,
-          })
-        : Object.freeze({ kind: rule.kind, rule: rule.name, outcome: outcome ?? 'not-evaluated' });
+const outcomeOf = ({ rule, outcome, causes, missing }: RuleResult): RuleOutcome => {
+    if (outcome !== 'unknown') {
+        return Object.freeze({
+            kind: rule.kind,
+            rule: rule.name,
+            outcome: outcome ?? 'not-evaluated',
+        });
+    }
+    return Object.freeze({
+        kind: rule.kind,
+        rule: rule.name,
+        outcome,
+        causes: Object.freeze([...causes]),
+        ...(missing.length > 0 && { missingFacts: Object.freeze([...missing]) }),
+    });
+};
 
 const reasonsOf = (
     decided: Decision,
@@ -126,7 +148,7 @@ const reasonsOf = (
 };
 
 /**
- * Writes the verdict for a row and view (SPEC.md, "Verdicts"). Frozen, so a memoized verdict can be handed out again.
+ * Writes the verdict for a row and view (SPEC.md, "Verdicts"), frozen.
  *
  * @param target - resource name, row key and view name
  * @param target.resource - the resource the row is of
@@ -149,6 +171,7 @@ export const buildVerdict = (
         view: target.view,
         decision: decided.decision,
         decidedBy: Object.freeze({ ...decided.decidedBy }),
+        definite: decided.definite,
         tier: decided.tier,
         rules: Object.freeze([...denies, ...allows].map(result => outcomeOf(result))),
         reasons: Object.freeze(reasonsOf(decided, denies, allows)),

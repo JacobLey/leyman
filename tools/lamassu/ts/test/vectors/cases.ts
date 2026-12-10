@@ -15,8 +15,8 @@ export type VectorCall =
           readonly rows: readonly Readonly<Record<string, unknown>>[];
           readonly views: readonly string[];
           /**
-           * For explain, each verdict as `id view decision decidedBy[:rule] tier`; for fromCopies, each row as
-           * `id allowed|denied|recheck`.
+           * For explain, each verdict as `id view decision decidedBy[:rule] tier`, with `deny?` for a denial on unknowns
+           * (`definite: false`); for fromCopies, each row as `id allowed|denied|recheck`.
            */
           readonly expect: readonly string[] | { readonly error: string };
       }
@@ -129,6 +129,82 @@ const nullsPolicy = {
     },
 };
 
+// An ethical wall: a memo's body is hidden from anyone who can see its matter, `clean` is allowed only to those who
+// can't, and `home` is denied outside the viewer's home org. Each is where an unknown must deny, never allow.
+const wallsPolicy = {
+    lamassu: '0.1',
+    subject: 'string',
+    facts: [
+        { name: 'memberOrgs', type: 'set<string>' },
+        { name: 'homeOrg', type: 'string?' },
+    ],
+    resources: {
+        matter: {
+            key: ['id'],
+            columns: { id: 'string', orgId: 'string' },
+            immutable: [],
+            facts: [],
+            code: [],
+            views: {
+                record: {
+                    columns: ['id', 'orgId'],
+                    allow: [
+                        {
+                            name: 'member',
+                            condition: { in: [{ column: 'orgId' }, { fact: 'memberOrgs' }] },
+                        },
+                    ],
+                    deny: [],
+                },
+            },
+            near: [],
+        },
+        memo: {
+            key: ['id'],
+            columns: { id: 'string', matterId: 'string?', orgId: 'string', body: 'string' },
+            immutable: ['matterId'],
+            facts: [],
+            code: [],
+            views: {
+                body: {
+                    columns: ['id', 'body'],
+                    allow: [{ name: 'anyone', condition: { const: true } }],
+                    deny: [
+                        {
+                            name: 'walled',
+                            condition: { visible: { view: 'matter.record', via: ['matterId'] } },
+                            reason: 'ethical-wall',
+                        },
+                    ],
+                },
+                clean: {
+                    columns: ['id'],
+                    allow: [
+                        {
+                            name: 'outsideWall',
+                            condition: {
+                                not: { visible: { view: 'matter.record', via: ['matterId'] } },
+                            },
+                        },
+                    ],
+                    deny: [],
+                },
+                home: {
+                    columns: ['id'],
+                    allow: [{ name: 'anyone', condition: { const: true } }],
+                    deny: [
+                        {
+                            name: 'foreign',
+                            condition: { ne: [{ column: 'orgId' }, { fact: 'homeOrg' }] },
+                        },
+                    ],
+                },
+            },
+            near: [],
+        },
+    },
+};
+
 /**
  * Every policy the cases use, by id.
  */
@@ -147,15 +223,33 @@ export const policies: Readonly<Record<string, unknown>> = {
         ],
     ]),
     nulls: nullsPolicy,
+    walls: wallsPolicy,
 };
 
 const documents = domainWorld.resources.document.rows;
 const attachments = domainWorld.resources.attachment.rows;
 const ada: Principal = { kind: 'user', id: 'ada' };
+const memos = [
+    { id: 'm1', matterId: 'x1', orgId: 'o1', body: 'Strategy' },
+    { id: 'm2', matterId: null, orgId: 'o2', body: 'Lunch' },
+];
+const wallsWorld: MemoryWorld = {
+    facts: { memberOrgs: ['o1'], homeOrg: 'o1' },
+    resources: { matter: { rows: [{ id: 'x1', orgId: 'o1' }] }, memo: {} },
+};
+const agentOf = (scope: readonly string[]): Principal => ({
+    kind: 'delegated',
+    user: 'ada',
+    agent: 'assistant',
+    scope,
+});
 const both = { views: ['envelope'], optional: ['body'] } as const;
 
 const worldWith = (changes: readonly (readonly [string, unknown])[]): MemoryWorld =>
     withChange(domainWorld, changes) as MemoryWorld;
+
+const worldWithout = (world: MemoryWorld, pointer: string): MemoryWorld =>
+    withChange(world, [[pointer, undefined]]) as MemoryWorld;
 
 /**
  * The hand-written cases.
@@ -304,7 +398,7 @@ export const cases: readonly VectorCase[] = [
         ],
     },
     {
-        name: 'An allow rule whose fact has no source is skipped',
+        name: "An allow rule whose fact has no source is unknown, so it doesn't hold",
         policy: 'domain',
         world: worldWith([['/resources/document/facts/share', undefined]]),
         principal: ada,
@@ -315,7 +409,7 @@ export const cases: readonly VectorCase[] = [
                 resource: 'document',
                 rows: documents.slice(2, 3),
                 views: ['envelope'],
-                expect: ['d3 envelope deny no-allow 7'],
+                expect: ['d3 envelope deny? no-allow 1'],
             },
         ],
     },
@@ -433,7 +527,7 @@ export const cases: readonly VectorCase[] = [
                 resource: 'document',
                 rows: documents.slice(0, 2),
                 views: ['envelope'],
-                expect: ['d1 envelope allow allow:author 3', 'd2 envelope deny no-allow 7'],
+                expect: ['d1 envelope allow allow:author 3', 'd2 envelope deny? no-allow 4'],
             },
             {
                 call: 'filter',
@@ -559,7 +653,7 @@ export const cases: readonly VectorCase[] = [
         ],
     },
     {
-        name: 'A comparison with null is false, and isNull is the only test for null',
+        name: 'A comparison with null is unknown, so it never allows, and isNull is the only test for null',
         policy: 'nulls',
         world: {},
         principal: { kind: 'user', id: 1 },
@@ -573,7 +667,107 @@ export const cases: readonly VectorCase[] = [
                     { id: 2, label: 'a', size: 5, tags: ['x'] },
                 ],
                 views: ['main'],
-                expect: ['1 main allow allow:notEqA 0', '2 main allow allow:notSmall 0'],
+                expect: ['1 main allow allow:noSize 0', '2 main allow allow:notSmall 0'],
+            },
+        ],
+    },
+    {
+        name: 'A deny rule that delegates holds when the view it delegates to is allowed',
+        policy: 'walls',
+        world: wallsWorld,
+        principal: ada,
+        now: 0,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'memo',
+                rows: memos,
+                views: ['body', 'clean'],
+                expect: [
+                    'm1 body deny deny:walled 2',
+                    'm1 clean deny no-allow 2',
+                    // A null via value is definitely not visible, at every tier
+                    'm2 body allow allow:anyone 0',
+                    'm2 clean allow allow:outsideWall 0',
+                ],
+            },
+        ],
+    },
+    {
+        name: 'An agent whose scope lacks the view a deny rule delegates to is denied, not let through',
+        policy: 'walls',
+        world: wallsWorld,
+        principal: agentOf(['memo.body', 'memo.clean']),
+        now: 0,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'memo',
+                rows: memos,
+                views: ['body', 'clean'],
+                expect: [
+                    'm1 body deny? deny:walled 0',
+                    'm1 clean deny? no-allow 0',
+                    'm2 body allow allow:anyone 0',
+                    'm2 clean allow allow:outsideWall 0',
+                ],
+            },
+        ],
+        // A view outside scope is unknown without a load
+        log: [],
+    },
+    {
+        name: 'A missing optional source makes a delegated view unknown, so a deny rule reading it holds',
+        policy: 'walls',
+        world: worldWithout(wallsWorld, '/facts/memberOrgs'),
+        principal: ada,
+        now: 0,
+        calls: [
+            {
+                call: 'filter',
+                resource: 'memo',
+                rows: memos,
+                views: ['body'],
+                expect: ['m2'],
+            },
+            {
+                call: 'explain',
+                resource: 'memo',
+                rows: memos.slice(0, 1),
+                views: ['body', 'clean'],
+                expect: ['m1 body deny? deny:walled 2', 'm1 clean deny? no-allow 2'],
+            },
+        ],
+    },
+    {
+        name: 'A deny rule with a null operand holds',
+        policy: 'walls',
+        world: { ...wallsWorld, facts: { memberOrgs: [], homeOrg: null } },
+        principal: ada,
+        now: 0,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'memo',
+                rows: memos,
+                views: ['home'],
+                expect: ['m1 home deny? deny:foreign 1', 'm2 home deny? deny:foreign 1'],
+            },
+        ],
+    },
+    {
+        name: 'A deny rule with known operands holds only when its condition is true',
+        policy: 'walls',
+        world: wallsWorld,
+        principal: ada,
+        now: 0,
+        calls: [
+            {
+                call: 'filter',
+                resource: 'memo',
+                rows: memos,
+                views: ['home'],
+                expect: ['m1'],
             },
         ],
     },

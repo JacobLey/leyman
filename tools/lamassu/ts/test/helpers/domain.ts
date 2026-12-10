@@ -3,7 +3,8 @@ import type { PolicyDocument } from '#internal/lib/document.js';
 /**
  * The example domain every test shares: workspaces inside an org hierarchy, folders and documents in workspaces,
  * documents shared across orgs with an expiry, a legal hold that hides a document's body, and attachments that are
- * visible when their document's body is.
+ * visible when their document's body is. The share rules test `isNull` first, so a document without a share is
+ * definitely not shared rather than unknown.
  */
 export const domainDocument = {
     lamassu: '0.1',
@@ -108,6 +109,7 @@ export const domainDocument = {
                             name: 'shared',
                             condition: {
                                 and: [
+                                    { not: { isNull: { fact: 'share' } } },
                                     {
                                         in: [
                                             { literal: 'envelope' },
@@ -164,6 +166,7 @@ export const domainDocument = {
                             name: 'shared',
                             condition: {
                                 and: [
+                                    { not: { isNull: { fact: 'share' } } },
                                     {
                                         in: [
                                             { literal: 'body' },

@@ -6,7 +6,7 @@ import type {
     CompiledView,
     TierEntry,
 } from '#internal/lib/analyze.js';
-import type { Env, LoadedFact, Partial } from '#internal/lib/evaluate.js';
+import type { Cause, Env, LoadedFact, Partial, Unknown } from '#internal/lib/evaluate.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { RuntimeValue } from '#internal/lib/types.js';
 import type { Decision, Key, RuleResult, Verdict } from '#internal/lib/verdict.js';
@@ -16,7 +16,7 @@ import {
     LamassuRowError,
     LamassuUsageError,
 } from '#internal/lib/errors.js';
-import { evaluate } from '#internal/lib/evaluate.js';
+import { evaluate, isUnknown, isWaiting, unknownOf } from '#internal/lib/evaluate.js';
 import { checkPrincipal } from '#internal/lib/principal.js';
 import { toRuntimeValue } from '#internal/lib/types.js';
 import { buildVerdict } from '#internal/lib/verdict.js';
@@ -124,8 +124,12 @@ interface Prepared {
 }
 
 interface RuleState extends RuleResult {
-    value: Partial;
+    /**
+     * `null` until first evaluated.
+     */
+    value: Partial | null;
     outcome: RuleResult['outcome'];
+    causes: readonly Cause[];
     missing: readonly string[];
 }
 
@@ -140,6 +144,8 @@ interface Unit {
     decided: Decision | null;
     verdict: Verdict | null;
 }
+
+const causeOrder: readonly Cause[] = ['missing-source', 'null', 'outside-scope'];
 
 interface Call {
     readonly code: Map<
@@ -164,6 +170,23 @@ const isObject = (value: unknown): boolean =>
 const isList = (value: unknown): boolean => Array.isArray(value);
 
 const isRecord = (value: unknown): value is Row => isObject(value);
+
+/**
+ * Reads an own property, so a name on `Object.prototype` (`constructor`, `toString`) never counts as given.
+ *
+ * @param record - an object, or anything else (which has no properties)
+ * @param name - property name
+ * @returns its value, or `undefined` when it isn't an own property
+ */
+const own = (record: unknown, name: string): unknown =>
+    isRecord(record) && Object.hasOwn(record, name) ? record[name] : undefined;
+
+const factSource = (sources: RuntimeSources, name: string): unknown =>
+    own(own(sources, 'facts'), name);
+const resourceSource = (sources: RuntimeSources, resource: string, name: string): unknown =>
+    own(own(own(sources, 'resources'), resource), name);
+const rowFactSource = (sources: RuntimeSources, resource: string, name: string): unknown =>
+    own(resourceSource(sources, resource, 'facts'), name);
 
 const playOf = (principal: Principal): Play => {
     if (principal.kind === 'service') {
@@ -203,12 +226,12 @@ const isProvided = (
     entry: TierEntry
 ): boolean => {
     if (entry.kind === 'viewer') {
-        return typeof sources.facts?.[entry.name] === 'function';
+        return typeof factSource(sources, entry.name) === 'function';
     }
     if (entry.kind === 'row') {
-        return typeof sources.resources?.[resource.name]?.facts?.[entry.name] === 'function';
+        return typeof rowFactSource(sources, resource.name, entry.name) === 'function';
     }
-    return entry.self || typeof sources.resources?.[entry.resource]?.load === 'function';
+    return entry.self || typeof resourceSource(sources, entry.resource, 'load') === 'function';
 };
 
 const pick = (row: Row, columns: Iterable<string>): Record<string, unknown> => {
@@ -283,24 +306,32 @@ const loaderFail =
 const missingSources = (policy: CompiledPolicy, sources: RuntimeSources): string[] => {
     const missing: string[] = [];
     for (const fact of policy.required.viewerFacts) {
-        if (typeof sources.facts?.[fact] !== 'function') {
+        if (typeof factSource(sources, fact) !== 'function') {
             missing.push(`facts.${fact}`);
         }
     }
     for (const [resource, facts] of policy.required.rowFacts) {
         for (const fact of facts) {
-            if (typeof sources.resources?.[resource]?.facts?.[fact] !== 'function') {
+            if (typeof rowFactSource(sources, resource, fact) !== 'function') {
                 missing.push(`resources.${resource}.facts.${fact}`);
             }
         }
     }
     for (const resource of policy.required.loaders) {
-        if (typeof sources.resources?.[resource]?.load !== 'function') {
+        if (typeof resourceSource(sources, resource, 'load') !== 'function') {
             missing.push(`resources.${resource}.load`);
         }
     }
     return missing;
 };
+
+const verdictOf = (resource: CompiledResource, unit: Unit): Verdict =>
+    buildVerdict(
+        { resource: resource.name, key: unit.row.key, view: unit.view.name },
+        unit.decided!,
+        unit.denies,
+        unit.allows
+    );
 
 /**
  * Creates a gate: one per request, for one principal at one `now` (SPEC.md, "The gate"). Facts, loaded rows and
@@ -320,6 +351,11 @@ export const createRuntimeGate = (
      * copy-safe rules.
      */
     type Mode = 'copy' | 'explain' | 'normal';
+    /**
+     * What a delegation reads of the view it delegates to: true when allowed, false when definitely denied, and
+     * otherwise unknown, with the causes.
+     */
+    type Standing = boolean | Unknown;
     if (!isObject(options)) {
         throw new LamassuUsageError('createGate needs options: { principal, now, sources, audit }');
     }
@@ -354,8 +390,7 @@ export const createRuntimeGate = (
         Map<string, { readonly value: RuntimeValue; readonly raw: unknown }>
     >();
     const rowMemo = new Map<string, Map<string, Row | null>>();
-    const verdictMemo = new Map<string, Verdict>();
-    const visibleMemo = new Map<string, boolean>();
+    const visibleMemo = new Map<string, Standing>();
 
     const isSourced = (resource: CompiledResource, entry: TierEntry): boolean =>
         isProvided(sources, resource, entry);
@@ -445,26 +480,6 @@ export const createRuntimeGate = (
         return columns;
     };
     /**
-     * Names a normal-mode verdict by everything it depends on: the view, and the values of every column its rules
-     * read, including the rules of views it reaches by self-delegation. Facts, rows and delegations are memoized for
-     * the gate, so they can't change between calls.
-     *
-     * @param resource - the row's resource
-     * @param view - the view decided
-     * @param row - prepared row
-     * @returns the view's id, and the JSON of those values
-     */
-    const memoColumns = new Map<CompiledView, readonly string[]>();
-    const memoKey = (resource: CompiledResource, view: CompiledView, row: Prepared): string => {
-        let columns = memoColumns.get(view);
-        if (columns === undefined) {
-            columns = columnsFor(resource, [view], 'normal').values().toArray();
-            memoColumns.set(view, columns);
-        }
-        return `${view.id}:${idOf(columns.map(column => row.raw[column]))}`;
-    };
-
-    /**
      * Calls a viewer fact's loader, once per gate.
      *
      * @param entry - the fact's tier
@@ -474,7 +489,7 @@ export const createRuntimeGate = (
         if (viewerMemo.has(entry.name)) {
             return;
         }
-        const loader = sources.facts?.[entry.name] as (context: LoaderContext) => unknown;
+        const loader = factSource(sources, entry.name) as (context: LoaderContext) => unknown;
         const raw = await loader(context);
         const value = toRuntimeValue(entry.type, raw, message => {
             throw new LamassuLoaderError(entry.name, message);
@@ -549,7 +564,7 @@ export const createRuntimeGate = (
         if (wanted.size === 0) {
             return;
         }
-        const loader = sources.resources?.[resource.name]?.facts?.[entry.name] as (
+        const loader = rowFactSource(sources, resource.name, entry.name) as (
             keys: readonly Key[],
             context: LoaderContext
         ) => unknown;
@@ -585,7 +600,9 @@ export const createRuntimeGate = (
         }
         const wanted = [...keys].filter(([keyId]) => !memo.has(keyId));
         if (wanted.length > 0) {
-            const loader = sources.resources?.[resource.name]?.load;
+            const loader = resourceSource(sources, resource.name, 'load') as
+                | ((keys: readonly Key[], context: LoaderContext) => unknown)
+                | undefined;
             if (typeof loader !== 'function') {
                 throw new LamassuUsageError(
                     `No loader for ${resource.name} (sources.resources.${resource.name}.load)`
@@ -630,14 +647,6 @@ export const createRuntimeGate = (
         };
     };
 
-    const verdictOf = (resource: CompiledResource, unit: Unit): Verdict =>
-        buildVerdict(
-            { resource: resource.name, key: unit.row.key, view: unit.view.name },
-            unit.decided!,
-            unit.denies,
-            unit.allows
-        );
-
     /**
      * Evaluates rows of one resource for some views, in tiers (SPEC.md, "Deciding a row and view").
      *
@@ -646,6 +655,7 @@ export const createRuntimeGate = (
      * @param views - views to decide for every row
      * @param evaluation - normal (stops at the first decision), explain (evaluates every rule) or copy
      * @param call - the public call this evaluation is part of
+     * @param isSettling - for a delegation: whether units denied on unknowns keep being evaluated (SPEC.md, "Settling")
      * @returns the units, row by row, view by view
      * @rejects {LamassuLoaderError} when a loader breaks its contract
      */
@@ -654,11 +664,12 @@ export const createRuntimeGate = (
         rows: readonly Prepared[],
         views: readonly CompiledView[],
         evaluation: Mode,
-        call: Call
+        call: Call,
+        isSettling = false
     ): Promise<Unit[]> => {
         const isExplain = evaluation === 'explain';
         const isCopy = evaluation === 'copy';
-        const selfVisible = new Map<number, Map<Prepared, boolean>>();
+        const selfVisible = new Map<number, Map<Prepared, Standing>>();
         const units: Unit[] = [];
         const active: Unit[] = [];
         for (const row of rows) {
@@ -666,7 +677,8 @@ export const createRuntimeGate = (
                 const allowRules = inPlay(view, resource);
                 const state = (rule: CompiledRule): RuleState => ({
                     outcome: isCopy && !rule.copySafe ? 'needs-fresh-row' : null,
-                    value: { deps: new Set() },
+                    value: null,
+                    causes: [],
                     missing: [],
                     rule,
                 });
@@ -686,6 +698,7 @@ export const createRuntimeGate = (
                     unit.decided = {
                         decision: 'deny',
                         decidedBy: { kind: 'outside-scope' },
+                        definite: false,
                         tier: 0,
                     };
                     for (const rule of [...unit.denies, ...unit.allows]) {
@@ -693,35 +706,26 @@ export const createRuntimeGate = (
                     }
                     continue;
                 }
-                const memo =
-                    evaluation === 'normal'
-                        ? verdictMemo.get(memoKey(resource, view, row))
-                        : undefined;
-                if (memo === undefined) {
-                    active.push(unit);
-                } else {
-                    unit.verdict = memo;
-                }
+                active.push(unit);
             }
         }
 
         let tier = 0;
-        const visibleOf = (
-            entry: TierEntry & { kind: 'visible' },
-            factTier: number,
-            row: Prepared
-        ): boolean | undefined => {
-            const target = targetKey(entry, row);
-            if (target === null) {
-                return false;
-            }
-            return entry.self
-                ? selfVisible.get(factTier)?.get(row)
-                : visibleMemo.get(`${entry.resource}.${entry.view}:${target.id}`);
-        };
-        const factOf = (row: Prepared, factTier: number): LoadedFact | undefined => {
+        const factOf = (row: Prepared, factTier: number): LoadedFact | Unknown | undefined => {
             const entry = resource.tiers[factTier - 1]!;
-            if (factTier > tier || !isSourced(resource, entry)) {
+            // What needs no load holds at every tier: a null via value, a view outside scope, a missing source
+            if (entry.kind === 'visible') {
+                if (targetKey(entry, row) === null) {
+                    return { value: false, raw: false };
+                }
+                if (scope !== null && !scope.has(`${entry.resource}.${entry.view}`)) {
+                    return unknownOf(['outside-scope']);
+                }
+            }
+            if (!isSourced(resource, entry)) {
+                return unknownOf(['missing-source'], [factTier]);
+            }
+            if (factTier > tier) {
                 return undefined;
             }
             if (entry.kind === 'viewer') {
@@ -732,8 +736,12 @@ export const createRuntimeGate = (
                     .get(`${resource.name}.${entry.name}`)
                     ?.get(idOf(entry.key.map(column => row.raw[column])));
             }
-            const visible = visibleOf(entry, factTier, row);
-            return visible === undefined ? undefined : { value: visible, raw: visible };
+            const standing = entry.self
+                ? selfVisible.get(factTier)?.get(row)
+                : visibleMemo.get(`${entry.resource}.${entry.view}:${targetKey(entry, row)!.id}`);
+            return standing === undefined || isUnknown(standing)
+                ? standing
+                : { value: standing, raw: standing };
         };
         const env = (row: Prepared): Env => ({
             row: row.values,
@@ -753,40 +761,59 @@ export const createRuntimeGate = (
             now,
             subject,
         });
+        /**
+         * Whether a unit is a delegation's, denied on unknowns, and not yet known to be definitely denied: it keeps being
+         * evaluated, since `visible` reads the difference.
+         *
+         * @param unit - a unit of this evaluation
+         * @returns whether it is still settling
+         */
+        const isUnsettled = (unit: Unit): boolean =>
+            isSettling && unit.decided?.decision === 'deny' && !unit.decided.definite;
+        /**
+         * Whether every rule in play could still be definitely false, which would make a denial definite.
+         *
+         * @param unit - a decided unit of this evaluation
+         * @returns whether it could
+         */
+        const isRefutable = (unit: Unit): boolean =>
+            play !== 'unbounded' &&
+            unit.allows.every(rule => rule.outcome === null || rule.outcome === 'no');
         const relevant = (unit: Unit): RuleState[] => {
+            const pending = (rules: readonly RuleState[]): RuleState[] =>
+                rules.filter(rule => rule.outcome === null);
             if (isExplain) {
-                return [...unit.denies, ...unit.allows].filter(rule => rule.outcome === null);
+                return pending([...unit.denies, ...unit.allows]);
             }
-            if (unit.decided !== null) {
-                return [];
+            if (unit.decided === null) {
+                return pending([...unit.denies, ...(unit.allowHeld === null ? unit.allows : [])]);
             }
-            return [...unit.denies, ...(unit.allowHeld === null ? unit.allows : [])].filter(
-                rule => rule.outcome === null
-            );
+            if (isUnsettled(unit)) {
+                return pending([...unit.denies, ...(isRefutable(unit) ? unit.allows : [])]);
+            }
+            return [];
         };
         /**
-         * Evaluates a rule again with the facts now available: at tier 0 always, later only if it waits on this tier.
+         * Evaluates a rule again with the facts now available: when it was never evaluated, or it waits on this tier.
          *
          * @param rule - the rule's state, updated in place
          * @param rowEnv - what the row can read
          * @returns its outcome afterwards
          */
         const reevaluate = (rule: RuleState, rowEnv: Env): RuleState['outcome'] => {
-            if (tier !== 0 && (typeof rule.value === 'boolean' || !rule.value.deps.has(tier))) {
+            if (rule.value !== null && !(isWaiting(rule.value) && rule.value.deps.has(tier))) {
                 return rule.outcome;
             }
-            rule.value = evaluate(rule.rule.condition, rowEnv);
-            if (rule.value === true) {
+            const value = evaluate(rule.rule.condition, rowEnv);
+            rule.value = value;
+            if (value === true) {
                 rule.outcome = rule.rule.kind === 'deny' ? 'deny' : 'allow';
-            } else if (rule.value === false) {
+            } else if (value === false) {
                 rule.outcome = 'no';
-            } else if (
-                rule.rule.kind !== 'deny' &&
-                [...rule.value.deps].every(dep => !isSourced(resource, resource.tiers[dep - 1]!))
-            ) {
-                // Only facts the gate has no source for could decide it: it can't hold
-                rule.outcome = 'skipped';
-                rule.missing = [...rule.value.deps]
+            } else if (isUnknown(value)) {
+                rule.outcome = 'unknown';
+                rule.causes = causeOrder.filter(cause => value.causes.has(cause));
+                rule.missing = [...value.missing]
                     .toSorted((a, b) => a - b)
                     .map(dep => resource.tiers[dep - 1]!.name);
             }
@@ -794,7 +821,12 @@ export const createRuntimeGate = (
         };
         const allowed = (unit: Unit): Decision => {
             if (unit.unsafeDeny) {
-                return { decision: 'recheck', decidedBy: { kind: 'needs-fresh-row' }, tier };
+                return {
+                    decision: 'recheck',
+                    decidedBy: { kind: 'needs-fresh-row' },
+                    definite: false,
+                    tier,
+                };
             }
             const held = unit.allowHeld;
             return {
@@ -803,22 +835,30 @@ export const createRuntimeGate = (
                     held === null
                         ? { kind: 'unbounded-service' }
                         : { kind: held.rule.kind as 'allow' | 'near', rule: held.rule.name },
+                definite: true,
                 tier,
             };
         };
         const step = (unit: Unit): void => {
             const rowEnv = env(unit.row);
             for (const rule of unit.denies) {
-                if (rule.outcome === null && (isExplain || unit.decided === null)) {
+                if (
+                    rule.outcome === null &&
+                    (isExplain || unit.decided === null || isUnsettled(unit))
+                ) {
                     reevaluate(rule, rowEnv);
                 }
             }
             if (unit.decided === null) {
-                const held = unit.denies.find(rule => rule.outcome === 'deny');
+                // An unknown deny rule holds too; one that definitely holds names the decision when there is one
+                const held =
+                    unit.denies.find(rule => rule.outcome === 'deny') ??
+                    unit.denies.find(rule => rule.outcome === 'unknown');
                 if (held !== undefined) {
                     unit.decided = {
                         decision: 'deny',
                         decidedBy: { kind: 'deny', rule: held.rule.name },
+                        definite: held.outcome === 'deny',
                         tier,
                     };
                 }
@@ -826,16 +866,26 @@ export const createRuntimeGate = (
             // Only while choosing does a rule that holds become the one that held; explain evaluates the rest anyway
             const isChoosing = unit.decided === null && unit.allowHeld === null;
             for (const rule of unit.allows) {
-                const isEvaluated = isExplain || (isChoosing && unit.allowHeld === null);
-                if (!isEvaluated || rule.outcome !== null) {
+                if (rule.outcome !== null) {
                     continue;
                 }
-                const outcome = reevaluate(rule, rowEnv);
-                if (isChoosing && outcome === 'allow' && unit.allowHeld === null) {
-                    unit.allowHeld = rule;
+                if (isExplain || (isChoosing && unit.allowHeld === null)) {
+                    const outcome = reevaluate(rule, rowEnv);
+                    if (isChoosing && outcome === 'allow' && unit.allowHeld === null) {
+                        unit.allowHeld = rule;
+                    }
+                } else if (isUnsettled(unit) && isRefutable(unit)) {
+                    reevaluate(rule, rowEnv);
                 }
             }
             if (unit.decided !== null) {
+                if (
+                    isUnsettled(unit) &&
+                    (unit.denies.some(rule => rule.outcome === 'deny') ||
+                        (play !== 'unbounded' && unit.allows.every(rule => rule.outcome === 'no')))
+                ) {
+                    unit.decided = { ...unit.decided, definite: true };
+                }
                 return;
             }
             const isPendingDeny = unit.denies.some(rule => rule.outcome === null);
@@ -845,11 +895,17 @@ export const createRuntimeGate = (
                 }
             } else if (unit.allows.every(rule => rule.outcome !== null)) {
                 if (!unit.unsafeAllow) {
-                    unit.decided = { decision: 'deny', decidedBy: { kind: 'no-allow' }, tier };
+                    unit.decided = {
+                        decision: 'deny',
+                        decidedBy: { kind: 'no-allow' },
+                        definite: unit.allows.every(rule => rule.outcome === 'no'),
+                        tier,
+                    };
                 } else if (!isPendingDeny) {
                     unit.decided = {
                         decision: 'recheck',
                         decidedBy: { kind: 'needs-fresh-row' },
+                        definite: false,
                         tier,
                     };
                 }
@@ -866,7 +922,10 @@ export const createRuntimeGate = (
             for (const unit of open) {
                 if (
                     relevant(unit).some(
-                        rule => typeof rule.value !== 'boolean' && rule.value.deps.has(tier)
+                        rule =>
+                            rule.value !== null &&
+                            isWaiting(rule.value) &&
+                            rule.value.deps.has(tier)
                     )
                 ) {
                     needing.add(unit.row);
@@ -883,15 +942,26 @@ export const createRuntimeGate = (
         }
 
         for (const unit of units) {
-            if (unit.verdict !== null) {
-                continue;
-            }
             unit.verdict = verdictOf(resource, unit);
-            if (evaluation === 'normal') {
-                verdictMemo.set(memoKey(resource, unit.view, unit.row), unit.verdict);
-            }
         }
         return units;
+    };
+
+    /**
+     * What a delegation reads of a decided unit: true when allowed, false when definitely denied, and otherwise unknown
+     * with the causes of its unknown rules.
+     *
+     * @param unit - a unit of a settling evaluation
+     * @returns its standing
+     */
+    const standingOf = (unit: Unit): Standing => {
+        if (unit.decided!.decision === 'allow') {
+            return true;
+        }
+        if (unit.decided!.definite) {
+            return false;
+        }
+        return unknownOf([...unit.denies, ...unit.allows].flatMap(rule => rule.causes));
     };
 
     /**
@@ -902,7 +972,7 @@ export const createRuntimeGate = (
      * @param entry - the tier's fact
      * @param tier - the tier's number, which self-delegation results are recorded under
      * @param rows - rows needing it
-     * @param selfVisible - the evaluation's self-delegation results, by tier, to record into
+     * @param selfVisible - the evaluation's self-delegation standings, by tier, to record into
      * @param call - the public call this load is part of
      * @rejects {LamassuLoaderError} when a loader breaks its contract
      */
@@ -911,7 +981,7 @@ export const createRuntimeGate = (
         entry: TierEntry,
         tier: number,
         rows: readonly Prepared[],
-        selfVisible: Map<number, Map<Prepared, boolean>>,
+        selfVisible: Map<number, Map<Prepared, Standing>>,
         call: Call
     ): Promise<void> => {
         if (entry.kind === 'viewer') {
@@ -931,13 +1001,12 @@ export const createRuntimeGate = (
                 rows.map(row => prepare(target, row.raw, columns)),
                 [view],
                 'normal',
-                call
+                call,
+                true
             );
             selfVisible.set(
                 tier,
-                new Map(
-                    rows.map((row, index) => [row, units[index]!.verdict!.decision === 'allow'])
-                )
+                new Map(rows.map((row, index) => [row, standingOf(units[index]!)]))
             );
             return;
         }
@@ -961,13 +1030,14 @@ export const createRuntimeGate = (
             found.map(([, row]) => prepare(target, row, columns, loaderFail(target))),
             [view],
             'normal',
-            call
+            call,
+            true
         );
         for (const keyId of keys.keys()) {
             visibleMemo.set(`${view.id}:${keyId}`, false);
         }
         for (const [index, [keyId]] of found.entries()) {
-            visibleMemo.set(`${view.id}:${keyId}`, units[index]!.verdict!.decision === 'allow');
+            visibleMemo.set(`${view.id}:${keyId}`, standingOf(units[index]!));
         }
     };
 

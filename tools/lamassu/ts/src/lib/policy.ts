@@ -198,7 +198,7 @@ type NeedsSources<T extends PolicyTypes, R extends ResourceName<T>> = [
 
 /**
  * Where a gate gets facts and rows. Every fact or loader a deny rule reads is required, so a gate can always deny;
- * the rest are optional, and an allow rule that needs one that's missing is reported `skipped`.
+ * the rest are optional, and an allow rule that needs one that's missing is `unknown`, so it doesn't hold.
  *
  * @template T - the policy's types
  */

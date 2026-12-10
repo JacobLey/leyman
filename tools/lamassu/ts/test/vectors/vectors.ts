@@ -171,7 +171,8 @@ const describeVerdict = (verdict: Verdict): string => {
         'rule' in verdict.decidedBy
             ? `${verdict.decidedBy.kind}:${verdict.decidedBy.rule}`
             : verdict.decidedBy.kind;
-    return `${id} ${verdict.view} ${verdict.decision} ${by} ${verdict.tier}`;
+    // `deny?` is a denial on unknowns (`definite: false`)
+    return `${id} ${verdict.view} ${verdict.decision}${verdict.definite ? '' : '?'} ${by} ${verdict.tier}`;
 };
 
 /**
@@ -374,27 +375,32 @@ export const computeVectors = async (specVersion: string): Promise<unknown> => {
         Object.entries(policies).map(([id, document]) => [id, definePolicy(document)])
     );
     const computed: CaseVector[] = [];
+    // Every disagreement is reported at once, so one regeneration shows all the expectations a change moved
+    const mismatches: string[] = [];
     for (const vectorCase of cases) {
         const result = await runCase(compiled[vectorCase.policy]!, vectorCase);
         for (const [index, call] of result.calls.entries()) {
             const expected = vectorCase.calls[index]?.expect;
             if (!isSameJson(summarize(call), expected)) {
-                throw new Error(
+                mismatches.push(
                     `${vectorCase.name}, call ${index + 1}: expected ${JSON.stringify(expected)}, computed ${JSON.stringify(summarize(call))}`
                 );
             }
         }
         if (result.createError !== vectorCase.createError) {
-            throw new Error(
+            mismatches.push(
                 `${vectorCase.name}: expected gate creation error ${String(vectorCase.createError)}, got ${String(result.createError)}`
             );
         }
         if (vectorCase.log !== undefined && !isSameJson(result.log, vectorCase.log)) {
-            throw new Error(
+            mismatches.push(
                 `${vectorCase.name}: expected load log ${JSON.stringify(vectorCase.log)}, computed ${JSON.stringify(result.log)}`
             );
         }
         computed.push(result);
+    }
+    if (mismatches.length > 0) {
+        throw new Error(mismatches.join('\n'));
     }
     for (const vectorCase of generatedCases()) {
         computed.push(await runCase(compiled[vectorCase.policy]!, vectorCase));
