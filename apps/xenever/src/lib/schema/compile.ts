@@ -51,11 +51,12 @@ export const describeName = (namespace: string | null, localName: string): strin
     namespace === null ? `\`${localName}\`` : `\`${localName}\` in \`${namespace}\``;
 
 /**
- * A value constraint's value: as written, and as read.
+ * A value constraint's value: as written, and its identity in the type's value space (see
+ * {@link CompiledSimple.identityKey}), which a value matches when its own identity is the same.
  */
 export interface FixedValue {
     readonly lexical: string;
-    readonly value: unknown;
+    readonly key: string;
 }
 
 /**
@@ -344,9 +345,8 @@ const compileValueConstraint = (
         // [§3.3.6](https://www.w3.org/TR/xmlschema-1/#e-props-correct), clause 5).
         invalidSchema(`An \`ID\` can not have a \`${property}\``, constraintPath);
     }
-    let value: unknown;
     try {
-        value = type.parse(lexical, namespaces);
+        type.parse(lexical, namespaces);
     } catch (error) {
         // Unreachable: reading a value throws only invalid values.
         /* c8 ignore next 3 */
@@ -361,7 +361,8 @@ const compileValueConstraint = (
     return {
         namespaces,
         fallback: lexical,
-        fixed: property === 'fixed' ? { lexical, value } : null,
+        fixed:
+            property === 'fixed' ? { lexical, key: type.identityKey(lexical, namespaces) } : null,
     };
 };
 
@@ -404,7 +405,8 @@ const compileMixedConstraint = (
     return {
         namespaces,
         fallback: lexical,
-        fixed: property === 'fixed' ? { lexical, value: lexical } : null,
+        // Mixed content compares the text as written, so the key is the text.
+        fixed: property === 'fixed' ? { lexical, key: lexical } : null,
     };
 };
 
@@ -942,7 +944,8 @@ const readFixedAs = (
         return;
     }
     try {
-        values.set(type, { lexical, value: text.parse(lexical, namespaces) });
+        text.parse(lexical, namespaces);
+        values.set(type, { lexical, key: text.identityKey(lexical, namespaces) });
     } catch (error) {
         // Unreachable: reading a value throws only invalid values.
         /* c8 ignore next 3 */

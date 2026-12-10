@@ -277,7 +277,11 @@ const readAttribute = (
     ids: IdTable
 ): unknown => {
     const value = readValue(declaration.type, attribute.value, node, at(attribute), ids);
-    if (declaration.fixed && !declaration.type.isEqual(value, declaration.fixed.value)) {
+    if (
+        declaration.fixed &&
+        declaration.type.identityKey(attribute.value, node.inScopeNamespaces) !==
+            declaration.fixed.key
+    ) {
         throw new XeneverValidationError(
             `Attribute ${written(attribute)} must be ${JSON.stringify(declaration.fixed.lexical)}`,
             at(attribute)
@@ -720,29 +724,43 @@ const isNil = (node: XmlElementNode, declaration: CompiledElement): boolean => {
 };
 
 /**
- * Reads the text of an element with a simple type or text content: an empty element reads as its `default`
- * or `fixed` text, a `QName` in it resolved against the declaration's `namespaces`.
+ * The text of an element with a simple type or text content, and the namespaces a `QName` in it resolves
+ * against: an empty element has its declaration's `default` or `fixed` text, read with the declaration's
+ * `namespaces`.
  *
  * @param node - node of the XML tree
  * @param declaration - what declares it
- * @param type - its simple type, the type of its text, or a simple type `xsi:type` selected
- * @param ids - the document's `ID`s and `IDREF`s, `null` to record none
+ * @returns its text and namespaces
+ */
+const textAndNamespaces = (
+    node: XmlElementNode,
+    declaration: CompiledElement
+): { readonly text: string; readonly namespaces: ReadonlyMap<string, string> } =>
+    declaration.empty !== null && node.children.length === 0
+        ? { text: declaration.empty, namespaces: declaration.emptyNamespaces }
+        : { text: textOf(node), namespaces: node.inScopeNamespaces };
+
+/**
+ * Reads the text of an element with a simple type or text content as its own type once the type its
+ * `xsi:type` names has validated it, recording no `ID`s: those of the type named are already recorded.
+ *
+ * @param node - node of the XML tree
+ * @param declaration - what declares it
+ * @param type - its simple type, or the type of its text
  * @returns what the type reads the text as
  * @throws {XeneverValidationError} when the text isn't valid
  */
 const readTextValue = (
     node: XmlElementNode,
     declaration: CompiledElement,
-    type: CompiledSimple,
-    ids: IdTable | null
-): unknown =>
-    declaration.empty !== null && node.children.length === 0
-        ? readValue(type, declaration.empty, node, at(node), ids, declaration.emptyNamespaces)
-        : readValue(type, textOf(node), node, at(node), ids);
+    type: CompiledSimple
+): unknown => {
+    const { text, namespaces } = textAndNamespaces(node, declaration);
+    return readValue(type, text, node, at(node), null, namespaces);
+};
 
 /**
- * Reads the text of an element with a simple type or text content, as {@link readTextValue} does, checking a
- * `fixed` value.
+ * Reads the text of an element with a simple type or text content, checking a `fixed` value.
  *
  * @param node - node of the XML tree
  * @param declaration - what declares it
@@ -760,8 +778,9 @@ const readText = (
     fixed: FixedValue | null,
     ids: IdTable
 ): unknown => {
-    const value = readTextValue(node, declaration, type, ids);
-    if (declaration.fixed && (fixed === null || !type.isEqual(value, fixed.value))) {
+    const { text, namespaces } = textAndNamespaces(node, declaration);
+    const value = readValue(type, text, node, at(node), ids, namespaces);
+    if (declaration.fixed && fixed?.key !== type.identityKey(text, namespaces)) {
         throw new XeneverValidationError(
             `Element ${written(node)} must be ${JSON.stringify(declaration.fixed.lexical)}`,
             at(node)
@@ -786,7 +805,8 @@ const fixedAs = (declaration: CompiledElement, type: CompiledSimple): FixedValue
     }
     const { lexical } = declaration.fixed;
     try {
-        return { lexical, value: type.parse(lexical, declaration.emptyNamespaces) };
+        type.parse(lexical, declaration.emptyNamespaces);
+        return { lexical, key: type.identityKey(lexical, declaration.emptyNamespaces) };
     } catch (error) {
         // Unreachable: reading a value throws only invalid values.
         /* c8 ignore next 3 */
@@ -942,7 +962,7 @@ const readUntyped = (
     if (declared.content) {
         value.children = readChildren(withFallback(node, declaration), declared, state);
     } else if (declared.text) {
-        value.text = readTextValue(node, declaration, declared.text, null);
+        value.text = readTextValue(node, declaration, declared.text);
     }
     return value;
 };
@@ -991,7 +1011,7 @@ const readDeclared = (
     }
     // Its `ID`s and `IDREF`s are those of the type selected, already recorded.
     return declared.kind === 'simple'
-        ? readTextValue(node, declaration, declared.simple, null)
+        ? readTextValue(node, declaration, declared.simple)
         : readUntyped(node, declaration, declared);
 };
 

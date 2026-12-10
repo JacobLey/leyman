@@ -472,15 +472,18 @@ export const dateIdentity = (kind: Exclude<DateKind, 'duration'>, lexical: strin
 };
 
 /**
- * Identifies a duration in its value space: two durations are equal exactly when their months and their seconds
- * are, as XSD 1.1 defines it ([Part 2 §3.3.6.2](https://www.w3.org/TR/xmlschema11-2/#duration)). XSD 1.0's four
- * reference dateTimes agree but for durations of centuries, where months and days can come out even: `P400Y`
- * and `P146097D` are equal there.
+ * Identifies a duration in its value space: two durations get the same text exactly when they are equal as
+ * {@link compareDurationValues} compares them, from each of XSD 1.0's four reference dateTimes
+ * ([Part 2 §3.2.6.2](https://www.w3.org/TR/xmlschema-2/#duration-order)), as enumerations do. So the text is
+ * the four instants the duration reaches from them. Months and seconds alone wouldn't do: `P400Y` reaches the
+ * same instants as `P146097D`, as 400 Gregorian years are always 146097 days (the only whole number of months
+ * that is a fixed number of days from all four), and `P11M` the same as `P10M31D`, as the eleventh month from
+ * each of them has 31 days.
  *
  * @param lexical - a valid lexical form, whitespace collapsed
  * @returns the identifying text
  */
 export const durationIdentity = (lexical: string): string => {
-    const { months, seconds } = readDurationValue(lexical);
-    return `${months} ${canonicalExact(seconds)}`;
+    const value = readDurationValue(lexical);
+    return durationOrigins.map(origin => canonicalExact(addToOrigin(origin, value))).join(' ');
 };

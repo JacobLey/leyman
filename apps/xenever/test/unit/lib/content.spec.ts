@@ -880,12 +880,60 @@ suite('Content', () => {
             expect(parse('<d>---01+00:00</d>', day)).to.deep.equal(['---01+00:00']);
         });
 
+        test('Compares a fixed duration as enumerations do, from the four reference dateTimes', () => {
+            // 400 Gregorian years are always 146097 days; a year is 365 or 366, and a month 28 to 31.
+            const fixed = x.element('d', x.duration(), { fixed: 'P400Y' });
+            const enumerated = x.element('d', x.duration({ enumeration: ['P400Y'] }));
+            for (const element of [fixed, enumerated]) {
+                expect(parse('<d>P146097D</d>', element)).to.equal('P146097D');
+                expect(() => parse('<d>P146096D</d>', element)).to.throw(XeneverValidationError);
+            }
+            for (const [declared, written] of [
+                ['P1Y', 'P365D'],
+                ['P1M', 'P30D'],
+            ] as const) {
+                for (const element of [
+                    x.element('d', x.duration(), { fixed: declared }),
+                    x.element('d', x.duration({ enumeration: [declared] })),
+                ]) {
+                    expect(() => parse(`<d>${written}</d>`, element)).to.throw(
+                        XeneverValidationError
+                    );
+                }
+            }
+        });
+
         test('Compares a fixed union value as its member reads it', () => {
             const either = x.element('e', x.union([x.list(x.int()), x.token()]), {
                 fixed: '1 2',
             });
             expect(parse('<e>01 2</e>', either)).to.deep.equal([1, 2]);
             expectInvalid(() => parse('<e>1</e>', either), /must be "1 2"/v, { path: '/e' });
+        });
+
+        test('Rejects a union value its member reads in another value space than the fixed value', () => {
+            // `1` is an int, `1.0` a float: one number, but values of different primitive types.
+            const number = x.union([x.int(), x.float()]);
+            const attribute = x.element(
+                'e',
+                x.complex({ attributes: [x.attribute('v', number, { fixed: '1' })] })
+            );
+            expect(parse('<e v="01"/>', attribute)).to.deep.equal({ attributes: { v: 1 } });
+            expectInvalid(() => parse('<e v="1.0"/>', attribute), /must be "1"/v, {
+                path: '/e/@v',
+            });
+            const element = x.element('e', number, { fixed: '1.0' });
+            expect(parse('<e>1e0</e>', element)).to.equal(1);
+            expectInvalid(() => parse('<e>1</e>', element), /must be "1.0"/v, { path: '/e' });
+        });
+
+        test('Compares a fixed union value and a value in the value spaces of the members reading them', () => {
+            // A smaller int member reads `1`, `decimal` reads `1.0`: both in the value space of `decimal`.
+            const decimal = x.element('e', x.union([x.int({ maxInclusive: 5 }), x.decimal()]), {
+                fixed: '1.0',
+            });
+            expect(parse('<e>1</e>', decimal)).to.equal(1);
+            expectInvalid(() => parse('<e>7</e>', decimal), /must be "1.0"/v, { path: '/e' });
         });
 
         test('Reads an empty element as its default', () => {

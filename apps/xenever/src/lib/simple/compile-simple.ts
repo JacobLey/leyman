@@ -58,16 +58,12 @@ export interface CompiledSimple {
      */
     readonly hasIds: boolean;
     /**
-     * Whether two values the type read are equal in its value space: dates on the timeline, lists item by
-     * item, others as {@link isSameValue}.
-     */
-    readonly isEqual: (a: unknown, b: unknown) => boolean;
-    /**
-     * Identifies the value of a valid text in the value space, for identity constraints: two texts get the same
-     * identity exactly when their values are equal ([XSD 1.0 Part 2 §2.2.3](https://www.w3.org/TR/xmlschema-2/#equality)),
-     * whatever types read them. Values whose primitive types differ are never equal (the string `1` and the
-     * decimal `1`), while types derived from one primitive share its value space (the int `1` and the decimal
-     * `1.0`).
+     * Identifies the value of a valid text in the value space, for identity constraints, enumerations and
+     * `fixed` values: two texts get the same identity exactly when their values are equal
+     * ([XSD 1.0 Part 2 §4.2.1](https://www.w3.org/TR/xmlschema-2/#equal)), whatever types read them. The value
+     * spaces of primitive types are disjoint, so values whose primitive types differ are never equal (the
+     * string `1` and the decimal `1`), while types derived from one primitive share its value space (the int
+     * `1` and the decimal `1.0`). A union's value is in the value space of the member that reads it.
      *
      * @param text - a text the type accepts, as written
      * @param namespaces - namespaces in scope, for `QName` values
@@ -80,34 +76,6 @@ export interface CompiledSimple {
      */
     readonly isId: boolean;
 }
-
-/**
- * Whether a value read from text is a `QName`'s, the only object a built-in type reads.
- *
- * @param value - a value
- * @returns whether it is a {@link QNameValue}
- */
-const isQName = (value: unknown): value is QNameValue =>
-    typeof value === 'object' && value !== null && !Array.isArray(value);
-
-/**
- * Whether two values read from text are the same, for a `fixed` value: equal, or both `NaN` (identical in
- * XSD 1.1, [Part 2 §2.2.2](https://www.w3.org/TR/xmlschema11-2/#identity)), `QName`s by namespace name and
- * local name, and lists item by item.
- *
- * @param a - one value
- * @param b - another
- * @returns whether they are the same
- */
-const isSameValue = (a: unknown, b: unknown): boolean => {
-    if (Array.isArray(a) && Array.isArray(b)) {
-        return a.length === b.length && a.every((item, index) => isSameValue(item, b[index]));
-    }
-    if (isQName(a) && isQName(b)) {
-        return a.namespace === b.namespace && a.localName === b.localName;
-    }
-    return a === b || (Number.isNaN(a) && Number.isNaN(b));
-};
 
 /**
  * Families of built-in types, which take the same facets.
@@ -669,7 +637,6 @@ const compileAtomic = (type: Readonly<Record<string, unknown>>, path: string): C
     return {
         isId: kind === 'ID',
         hasIds: idKind !== null,
-        isEqual: isSameValue,
         identityKey: (text, namespaces) => builtinIdentity(kind, readBuiltin(text, namespaces)),
         parse: (text, namespaces, ids) => {
             const read = readBuiltin(text, namespaces);
@@ -814,7 +781,6 @@ const compileDate = (type: Readonly<Record<string, unknown>>, path: string): Com
     return {
         isId: false,
         hasIds: false,
-        isEqual: (a, b) => compare(order.read(a as string), order.read(b as string)) === 0,
         identityKey: text => {
             const lexical = processWhitespace(text, 'collapse');
             return `${kind} ${kind === 'duration' ? durationIdentity(lexical) : dateIdentity(kind, lexical)}`;
@@ -877,13 +843,16 @@ const compileList = (type: Readonly<Record<string, unknown>>, path: string): Com
     const facets = readFacets(type.facets, 'list', path);
     const checkPatterns = compilePatterns(facets.pattern, facetsPath);
     const length = compileLength(facets, facetsPath);
-    const isEqual = (a: unknown, b: unknown): boolean => {
-        const itemsA = a as readonly unknown[];
-        const itemsB = b as readonly unknown[];
-        return (
-            itemsA.length === itemsB.length &&
-            itemsA.every((value, index) => item.isEqual(value, itemsB[index]))
-        );
+    /**
+     * Identifies a valid list: a list equals only a list, item by item.
+     *
+     * @param lexical - the list, whitespace collapsed
+     * @param namespaces - namespaces in scope
+     * @returns its identity
+     */
+    const identityKey = (lexical: string, namespaces: Namespaces): string => {
+        const texts = lexical === '' ? [] : lexical.split(' ');
+        return `list ${JSON.stringify(texts.map(itemText => item.identityKey(itemText, namespaces)))}`;
     };
 
     /**
@@ -908,7 +877,7 @@ const compileList = (type: Readonly<Record<string, unknown>>, path: string): Com
         return { lexical, items: texts.map(itemText => item.parse(itemText, namespaces, ids)) };
     };
 
-    let enumeration: readonly (readonly unknown[])[] | null = null;
+    let enumeration: ReadonlySet<string> | null = null;
     if (facets.enumeration !== undefined) {
         const enumerationPath = childPath(facetsPath, 'enumeration');
         const itemKind = (type.item as { readonly kind?: unknown }).kind;
@@ -922,31 +891,28 @@ const compileList = (type: Readonly<Record<string, unknown>>, path: string): Com
                 { path: enumerationPath }
             );
         }
-        enumeration = checkArray(facets.enumeration, enumerationPath).map((value, index) => {
-            const valuePath = childPath(enumerationPath, index);
-            if (typeof value !== 'string') {
-                return invalidSchema('Expected a string', valuePath);
-            }
-            try {
-                return read(value, new Map()).items;
-            } catch (error) {
-                return invalidSchema((error as InvalidValueError).message, valuePath);
-            }
-        });
+        enumeration = new Set(
+            checkArray(facets.enumeration, enumerationPath).map((value, index) => {
+                const valuePath = childPath(enumerationPath, index);
+                if (typeof value !== 'string') {
+                    return invalidSchema('Expected a string', valuePath);
+                }
+                try {
+                    return identityKey(read(value, new Map()).lexical, new Map());
+                } catch (error) {
+                    return invalidSchema((error as InvalidValueError).message, valuePath);
+                }
+            })
+        );
     }
     return {
-        isEqual,
-        // A list equals only a list, item by item.
-        identityKey: (text, namespaces) => {
-            const lexical = processWhitespace(text, 'collapse');
-            const texts = lexical === '' ? [] : lexical.split(' ');
-            return `list ${JSON.stringify(texts.map(itemText => item.identityKey(itemText, namespaces)))}`;
-        },
+        identityKey: (text, namespaces) =>
+            identityKey(processWhitespace(text, 'collapse'), namespaces),
         isId: false,
         hasIds: item.hasIds,
         parse: (text, namespaces, ids) => {
             const { lexical, items } = read(text, namespaces, ids);
-            if (enumeration?.every(allowed => !isEqual(items, allowed)) === true) {
+            if (enumeration && !enumeration.has(identityKey(lexical, namespaces))) {
                 throw new InvalidValueError(
                     `${JSON.stringify(lexical)} is not one of the enumerated values`
                 );
@@ -980,7 +946,6 @@ const compileUnion = (type: Readonly<Record<string, unknown>>, path: string): Co
         isId: false,
         hasIds: members.some(member => member.hasIds),
         // The value doesn't say which member read it, so values compare as they are.
-        isEqual: isSameValue,
         // The text has the value of the first member that accepts it, in that member's value space.
         identityKey: (text, namespaces) =>
             members

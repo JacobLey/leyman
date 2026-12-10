@@ -611,10 +611,8 @@ const isSameFixed = (type: CompiledSimple, fixed: Attribute, redeclared: Attribu
         return false;
     }
     try {
-        return type.isEqual(
-            type.parse(fixed.fixed!, namespacesOf(fixed)),
-            type.parse(redeclared.fixed, namespacesOf(redeclared))
-        );
+        type.parse(fixed.fixed!, namespacesOf(fixed));
+        type.parse(redeclared.fixed, namespacesOf(redeclared));
     } catch (error) {
         // Unreachable: reading a value throws only invalid values.
         /* c8 ignore next 3 */
@@ -623,6 +621,10 @@ const isSameFixed = (type: CompiledSimple, fixed: Attribute, redeclared: Attribu
         }
         return false;
     }
+    return (
+        type.identityKey(fixed.fixed!, namespacesOf(fixed)) ===
+        type.identityKey(redeclared.fixed, namespacesOf(redeclared))
+    );
 };
 
 /**
