@@ -4,6 +4,7 @@ import type * as Encrypt from '#encrypt';
 import type * as Hash from '#hash';
 import type * as Hmac from '#hmac';
 import type * as Random from '#random';
+import { runInNewContext } from 'node:vm';
 import { expectTypeOf } from 'expect-type';
 import { stub, verifyAndRestore } from 'sinon';
 import { expect } from '@leyman/expect';
@@ -177,6 +178,8 @@ const invalidInput =
     "Input must be a string, a Uint8Array, { text: string, encoding: 'base64', 'base64url', 'hex' or 'utf8' } " +
     "or { text: Uint8Array, encoding: 'raw' }";
 const invalidOption = both(own(TypeError, {}));
+const sharedBytes =
+    'Input bytes must not be backed by a SharedArrayBuffer, which Web Crypto refuses';
 
 /**
  * Every kind of failure, and what each build throws for it.
@@ -829,6 +832,36 @@ const failures: readonly Failure[] = [
         outcomes: invalidOption,
     },
     {
+        name: 'Bytes backed by a SharedArrayBuffer',
+        error: IsoCryptoInputError,
+        message: sharedBytes,
+        run: async build => build.hash.hash(new Uint8Array(new SharedArrayBuffer(4)) as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Raw bytes backed by a SharedArrayBuffer',
+        error: IsoCryptoInputError,
+        message: sharedBytes,
+        run: async build =>
+            build.encrypt.encrypt({
+                data: { text: new Uint8Array(new SharedArrayBuffer(4)), encoding: 'raw' } as never,
+                secret,
+            }),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Bytes backed by a SharedArrayBuffer of another realm',
+        error: IsoCryptoInputError,
+        message: sharedBytes,
+        run: build =>
+            build.common.encode(
+                new Uint8Array(
+                    runInNewContext('new SharedArrayBuffer(4)') as SharedArrayBuffer
+                ) as never
+            ),
+        outcomes: invalidOption,
+    },
+    {
         name: 'Tampered GCM content',
         error: IsoCryptoDecryptionError,
         message: gcmFailed,
@@ -1087,6 +1120,18 @@ suite('Errors', () => {
                     ),
                 ]);
             }
+        });
+
+        test('Accepts bytes backed by an ArrayBuffer of another realm', async () => {
+            const bytes = new Uint8Array(runInNewContext('new ArrayBuffer(2)') as ArrayBuffer);
+            const hashes = await Promise.all(
+                Object.values(builds).map(async build =>
+                    IsoCrypto.encode(await build.hash.hash(bytes), 'hex')
+                )
+            );
+            // SHA256 of two zero bytes
+            const expected = '96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7';
+            expect(hashes).to.deep.equal([expected, expected]);
         });
 
         test('Accepts every value of its type', async () => {

@@ -76,22 +76,51 @@ export const checkEncoding: (encoding: unknown) => asserts encoding is Encoding 
 };
 
 /**
+ * Refuse bytes backed by a `SharedArrayBuffer`. `Uint8ArrayBuffer` excludes them, as Web Crypto refuses them where
+ * `node:crypto` accepts them, so both builds refuse them first, for every input, whether it reaches Web Crypto or not.
+ *
+ * Read from the buffer's `Symbol.toStringTag` rather than `instanceof SharedArrayBuffer`, so a buffer from another
+ * realm (an iframe, a `node:vm` context) is caught too, and so the check needs no global `SharedArrayBuffer`, which
+ * browsers only define on cross-origin isolated pages while shared WebAssembly memory is a `SharedArrayBuffer` on any.
+ *
+ * @see {@link https://webidl.spec.whatwg.org/#AllowShared}
+ *
+ * @see {@link https://tc39.es/ecma262/#sec-sharedarraybuffer.prototype-%symbol.tostringtag%}
+ *
+ * @param bytes - bytes the caller passed
+ * @throws {IsoCryptoInputError} if a `SharedArrayBuffer` backs them
+ */
+const checkNotShared = (bytes: Uint8Array): void => {
+    if (Object.prototype.toString.call(bytes.buffer) === '[object SharedArrayBuffer]') {
+        throw invalidOption(
+            'Input bytes must not be backed by a SharedArrayBuffer, which Web Crypto refuses'
+        );
+    }
+};
+
+/**
  * Check text the caller passed as `InputText`.
  *
  * @param input - input the caller passed
- * @throws {IsoCryptoInputError} unless it is a string, a `Uint8Array`, text with an encoding, or bytes with `raw`
+ * @throws {IsoCryptoInputError} unless it is a string, a `Uint8Array`, text with an encoding, or bytes with `raw`, and
+ * for bytes backed by a `SharedArrayBuffer`
  */
 export const checkInputText: (input: unknown) => asserts input is InputText = input => {
-    if (typeof input === 'string' || input instanceof Uint8Array) {
+    if (typeof input === 'string') {
         return;
     }
-    if (
-        isObject(input) &&
-        (input.encoding === 'raw'
-            ? input.text instanceof Uint8Array
-            : typeof input.text === 'string' && encodings.has(input.encoding))
-    ) {
+    if (input instanceof Uint8Array) {
+        checkNotShared(input);
         return;
+    }
+    if (isObject(input)) {
+        if (input.encoding === 'raw' && input.text instanceof Uint8Array) {
+            checkNotShared(input.text);
+            return;
+        }
+        if (typeof input.text === 'string' && encodings.has(input.encoding)) {
+            return;
+        }
     }
     throw invalidOption(
         "Input must be a string, a Uint8Array, { text: string, encoding: 'base64', 'base64url', 'hex' or 'utf8' } " +

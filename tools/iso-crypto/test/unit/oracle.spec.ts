@@ -282,6 +282,28 @@ suite('Oracle', () => {
                 );
             });
 
+            test('Bytes backed by a SharedArrayBuffer throw, which node:crypto hashes and Web Crypto refuses', async () => {
+                await fc.assert(
+                    fc.asyncProperty(bytes, async data => {
+                        const shared = new Uint8Array(new SharedArrayBuffer(data.length));
+                        shared.set(data);
+                        expect(createHash('sha256').update(shared).digest('hex')).to.equal(
+                            createHash('sha256').update(data).digest('hex')
+                        );
+                        await expect(
+                            crypto.subtle.digest('SHA-256', shared as never)
+                        ).to.be.rejectedWith(TypeError);
+                        await expect(build.hash.hash(shared as never))
+                            .to.be.rejectedWith(IsoCryptoInputError)
+                            .and.eventually.have.property(
+                                'message',
+                                'Input bytes must not be backed by a SharedArrayBuffer, which Web Crypto refuses'
+                            );
+                    }),
+                    { ...options, numRuns: 10 }
+                );
+            });
+
             test('PBKDF2', async function (this: Context) {
                 this.timeout(10_000);
                 await fc.assert(

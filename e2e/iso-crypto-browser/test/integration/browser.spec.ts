@@ -402,6 +402,28 @@ const failures: readonly Failure[] = [
         run: async iso => iso.decodeObject(null as never),
     },
     {
+        // Shared WebAssembly memory is a SharedArrayBuffer on any page, where the global `SharedArrayBuffer` is only
+        // defined on cross-origin isolated pages, which this one isn't
+        name: 'Bytes backed by a SharedArrayBuffer',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => {
+            const memory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true });
+            return iso.hash(new Uint8Array(memory.buffer, 0, 4));
+        },
+    },
+    {
+        name: 'Bytes to encode backed by a SharedArrayBuffer',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => {
+            const memory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true });
+            return iso.encode(new Uint8Array(memory.buffer, 0, 4));
+        },
+    },
+    {
         name: 'Tampered GCM content',
         error: 'IsoCryptoDecryptionError',
         cause: 'OperationError',
@@ -584,6 +606,19 @@ suite('iso-crypto in the browser', () => {
                     }
                 });
             }
+
+            withPage.test(
+                'Has no global SharedArrayBuffer, as the page is not cross-origin isolated',
+                async ({ page }) => {
+                    // So refusing shared bytes, above, needs no global `SharedArrayBuffer`
+                    expect(
+                        await page.evaluate(() => [
+                            globalThis.crossOriginIsolated,
+                            typeof SharedArrayBuffer,
+                        ])
+                    ).to.deep.equal([false, 'undefined']);
+                }
+            );
 
             withPage.test('Random bytes come from Web Crypto', async ({ page }) => {
                 // Beyond the 65,536 byte limit of a single `getRandomValues` call
