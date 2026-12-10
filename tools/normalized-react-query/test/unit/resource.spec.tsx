@@ -110,6 +110,56 @@ suite('resource', () => {
             expect(toLinked).to.be.a('function');
         });
 
+        context.test('Does not take initialData', () => {
+            const seeded = authors.propagate(author => ({
+                ...author,
+                // @ts-expect-error -- seed linked queries with `populate` in the parent's `queryFn`
+                self: authors.link({ authorId: author.id }, { initialData: author }),
+            }));
+            expect(seeded).to.be.an.instanceOf(Object);
+        });
+
+        context.test(
+            'Reads what the parent populated, and each parent fetch updates it',
+            async ({ client }) => {
+                const fetched: string[] = [];
+                const user = resource({
+                    key: ({ id }: { id: string }) => ['user', id],
+                    queryFn: async ({ params }) => {
+                        fetched.push(params.id);
+                        return { id: params.id, name: '<fetched>' };
+                    },
+                });
+                let version = 0;
+                const userList = resource({
+                    key: ['user', 'list'],
+                    queryFn: async ({ client: queryClient }) => {
+                        version++;
+                        return ['<a>', '<b>'].map(id =>
+                            user.populate(queryClient, { id }, { id, name: `<v${version}>` })
+                        );
+                    },
+                }).propagate(list => list.map(params => user.link(params)));
+
+                const links = await userList.query(client, undefined, { awaitLinks: true });
+                expect(links.map(link => link.getParams())).to.deep.equal([
+                    { id: '<a>' },
+                    { id: '<b>' },
+                ]);
+                expect(user.getQueryData(client, { id: '<b>' })).to.deep.equal({
+                    id: '<b>',
+                    name: '<v1>',
+                });
+
+                await userList.query(client, undefined, { staleTime: 0, awaitLinks: true });
+                expect(user.getQueryData(client, { id: '<b>' })).to.deep.equal({
+                    id: '<b>',
+                    name: '<v2>',
+                });
+                expect(fetched).to.deep.equal([]);
+            }
+        );
+
         context.test('Cannot be invoked directly', async () => {
             expect(() => authors.link({ authorId: tolkienId })).to.throw(
                 'Cannot call `link()` outside of `propagate`'

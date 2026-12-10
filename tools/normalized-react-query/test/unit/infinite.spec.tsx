@@ -79,6 +79,18 @@ suite('infinite', () => {
             expect(tolkiensBooks).to.include(fellowshipOfTheRingId);
         });
 
+        context.test('Does not take initialData', () => {
+            const seeded = infiniteAuthors.propagate(({ page }) =>
+                page.map(author =>
+                    infiniteBooksByAuthor.link(author, {
+                        // @ts-expect-error -- seed linked queries with `populate` in the parent's `queryFn`
+                        initialData: { pages: [], pageParams: [] },
+                    })
+                )
+            );
+            expect(seeded).to.be.an.instanceOf(Object);
+        });
+
         context.test('Cannot be invoked directly', async () => {
             expect(() => infiniteBooksWithAuthor.link({ authorId: tolkienId })).to.throw(
                 'Cannot call `link()` outside of `propagate`'

@@ -11,6 +11,7 @@ import type {
     UseSuspenseQueryResult,
 } from '@tanstack/react-query';
 import type {
+    LinkOptions,
     LinksActive,
     OverriddenUseQueryFields,
     QueryFunctionContextWithParams,
@@ -353,15 +354,13 @@ class Resource<
      * Re-linking the same resource multiple times is safe (effectively the same as calling `prefetchQuery` multiple times, which will be deduped by the cache).
      *
      * @param params - user provided params to identify query
-     * @param options - Everything that can be passed to regular `prefetch` call minus query + key
+     * @param options - Everything that can be passed to regular `prefetch` call minus query + key and `initialData` (see {@link LinkOptions}), plus `isolateErrors`
      * @returns "link" to pass to preload hooks
      * @throws {Error} if called outside of {@link propagate}
      */
     public link(
         params: TParams,
-        options: ResourceEnsureOptions<TData, TQueryKey> & {
-            isolateErrors?: boolean | undefined;
-        } = {}
+        options: LinkOptions<ResourceEnsureOptions<TData, TQueryKey>> = {}
     ): Linked<TParams, TQueryKey, TData, this> {
         const linksActive = getLinksActive();
         if (!linksActive) {

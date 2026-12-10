@@ -180,13 +180,13 @@ Sets data directly in the cache. The updater can be a value or a callback receiv
 
 ##### `.populate(queryClient, params, updater, options?): TParams`
 
-Calls `setQueryData` and returns the params. Useful for chaining, since the returned params can be passed directly to hooks.
+Calls `setQueryData` and returns the params. Useful for chaining, since the returned params can be passed directly to hooks, or to `.link()`. Called in another resource's `queryFn` (whose context has `client`), it stores data that response already holds in its own query.
 
 ##### `.link(params, options?): Linked`
 
 Must be called inside a `propagate` callback. Triggers a prefetch of this resource and returns a `Linked` reference for downstream hooks. Throws an `Error` (`Cannot call \`link()\` outside of \`propagate\``) if called outside of `propagate`. Linking the same query twice is safe.
 
-`options` are the options of `.prefetchQuery()`, plus `isolateErrors`. When it's `true`, a failure of this link does not fail a parent loaded with `awaitLinks`.
+`options` are the options of `.prefetchQuery()`, plus `isolateErrors`. When it's `true`, a failure of this link does not fail a parent loaded with `awaitLinks`. They don't include `initialData`, since `propagate` runs on every read: to fill a linked query from the parent's data, call `.populate()` in the parent's `queryFn`, and link the params it returns ([guide](https://jacobley.github.io/leyman/packages/normalized-react-query/guides/linked-queries/#fill-linked-queries-from-the-parent)).
 
 ##### `.propagate(map): Resource`
 

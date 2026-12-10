@@ -19,6 +19,7 @@ import type {
     InfiniteFetchOptions,
     InfiniteQueryOptions,
     InfiniteSet,
+    LinkOptions,
     LinksActive,
     OverriddenUseInfiniteQueryFields,
     QueryFunctionContextWithParams,
@@ -513,15 +514,13 @@ class Infinite<
      * Re-linking the same resource multiple times is safe (effectively the same as calling `prefetchQuery` multiple times, which will be deduped by the cache).
      *
      * @param params - user provided params to identify query
-     * @param options - Everything that can be passed to regular `prefetch` call minus query + key
+     * @param options - Everything that can be passed to regular `prefetch` call minus query + key and `initialData` (see {@link LinkOptions}), plus `isolateErrors`
      * @returns "link" to pass to preload hooks
      * @throws {Error} if called outside of `propagate`
      */
     public link(
         params: TParams,
-        options: InfiniteEnsureOptions<TData, TQueryKey, TPageParam> & {
-            isolateErrors?: boolean | undefined;
-        } = {}
+        options: LinkOptions<InfiniteEnsureOptions<TData, TQueryKey, TPageParam>> = {}
     ): Linked<TParams, TQueryKey, InfiniteData<TData, TPageParam>, this> {
         const linksActive = getLinksActive();
         if (!linksActive) {
