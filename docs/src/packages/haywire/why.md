@@ -4,7 +4,7 @@ description: The problems Haywire solves, its requirements, how its type checks 
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:2860f31e3beae510d6e329ce0bb21a74 Generated from tools/haywire/WHY-HAYWIRE.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit tools/haywire/WHY-HAYWIRE.md instead, and the description only here. -->
+<!-- @generated-signature v1:6ab75ed8be4253a1db5b09f3a2fc2d85 Generated from tools/haywire/WHY-HAYWIRE.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit tools/haywire/WHY-HAYWIRE.md instead, and the description only here. -->
 
 # Why Haywire?
 
@@ -137,7 +137,7 @@ Casting to `any` or using `// @ts-expect-error` gets around these checks, but th
 
 ## Comparisons
 
-- [typed-inject](https://www.npmjs.com/package/typed-inject) is the closest: no decorators, and it also checks at compile time that every dependency is provided with the right type. An injector is built up one `provide` call at a time, so a dependency must be provided before anything that uses it, which leaves no way to write a circular dependency. Providing a token again replaces the earlier binding (its documented way to decorate a dependency) rather than failing to compile, and a factory is synchronous: an async one provides a promise.
+- [typed-inject](https://www.npmjs.com/package/typed-inject) 5.0.0 is the closest: no decorators, and it also checks at compile time that every dependency is provided with the right type. An injector is built up one `provide` call at a time, so a dependency must be provided before anything that uses it, which leaves no way to write a circular dependency. Providing a token again replaces the earlier binding (its documented way to decorate a dependency) rather than failing to compile, and a factory is synchronous: an async one provides a promise.
 - [InversifyJS](https://www.npmjs.com/package/inversify) uses decorators (`@injectable`, `@inject`) and `reflect-metadata`, with string, symbol or class identifiers. A missing binding is an error thrown when the container resolves it.
 - [TSyringe](https://www.npmjs.com/package/tsyringe) is Microsoft's decorator-based container. It also needs `reflect-metadata`, keeps a global root container by default, and resolves tokens at runtime.
 - [TypeDI](https://www.npmjs.com/package/typedi) is decorator-based with a global container. It supports property injection, with the type-safety gaps described above.
