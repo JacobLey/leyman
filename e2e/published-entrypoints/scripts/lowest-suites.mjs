@@ -219,6 +219,9 @@ const didInstall = async overrides => {
     for (const [key, version] of Object.entries(overrides)) {
         workspace.setIn(['overrides', key], version);
     }
+    // An override of a peer (`"<package>>eslint": "10.4.0"`) also becomes the range it asks of every dependent, which
+    // install their own, newer version: an unmet peer by design, which a strict install would fail on
+    workspace.set('strictPeerDependencies', false);
     writeFileSync(workspaceFile, workspace.toString());
     // The pnpm on PATH, as for every Nx target
     return didRun('pnpm', ['install', '--no-frozen-lockfile'], {
