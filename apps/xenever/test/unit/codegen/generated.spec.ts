@@ -24,11 +24,11 @@ const readIfExists = async (path: string): Promise<string | null> => {
 
 /**
  * Whether the tests run under mutation testing, whose mutants all share one copy of the package: a mutant's
- * output written there would be what the next mutant's output is compared with. StrykerJS sets
- * `STRYKER_MUTATOR_WORKER` in each worker (@stryker-mutator/core, dist/src/child-proxy/child-process-proxy.js).
+ * output written there would be what the next mutant's output is compared with. `leyman-mutation` sets
+ * `LEYMAN_MUTATION` for the tests it runs.
  */
-// eslint-disable-next-line n/no-process-env -- StrykerJS marks its workers only in the environment
-const isMutationTesting = process.env.STRYKER_MUTATOR_WORKER !== undefined;
+// eslint-disable-next-line n/no-process-env -- leyman-mutation marks the tests it runs only in the environment
+const isMutationTesting = process.env.LEYMAN_MUTATION === '1';
 
 /**
  * Writes a file's new text, unless it already has it, so an up-to-date file is never written, or the tests run
