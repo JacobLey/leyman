@@ -201,6 +201,9 @@
     },
     {
       "path": "./e2e/lease-cache-comparison"
+    },
+    {
+      "path": "./e2e/juniper-comparison"
     }
   ]
 }
