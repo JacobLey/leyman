@@ -892,6 +892,19 @@ export class SchemaBuilder {
                     // a second type; it can't define the simple types as they are, as no restriction may have
                     // `xs:anySimpleType` as its base.
                     if (localName === 'complexType' && name === 'anyType') {
+                        // The built-in `anyType` is final for nothing and blocks nothing; the file's
+                        // `finalDefault` and `blockDefault` are left out, as the schema for schemas has
+                        // `blockDefault="#all"`.
+                        for (const attribute of ['final', 'block'] as const) {
+                            const value = attributeNamed(at.node, attribute);
+                            if (value && collapsed(value) !== '') {
+                                invalid(
+                                    at,
+                                    `\`xs:anyType\` ${attribute === 'final' ? 'is final for' : 'blocks'} nothing, so its definition in the XML Schema namespace can not have \`${attribute}\``,
+                                    value
+                                );
+                            }
+                        }
                         this.#anyTypeDefinition = { at, type: this.#complexType(at, true) };
                         break;
                     }

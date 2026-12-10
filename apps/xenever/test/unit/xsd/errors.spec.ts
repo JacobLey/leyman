@@ -1623,6 +1623,20 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
         `targetNamespace="${xs}"`,
     ],
     [
+        'xs:anyType defined in the XML Schema namespace final',
+        '<xs:complexType name="anyType" mixed="true" final="restriction"><xs:sequence><xs:any minOccurs="0" maxOccurs="unbounded" processContents="lax"/></xs:sequence><xs:anyAttribute processContents="lax"/></xs:complexType>',
+        XeneverInvalidSchemaError,
+        /^`xs:anyType` is final for nothing, so its definition in the XML Schema namespace can not have `final`/v,
+        `targetNamespace="${xs}"`,
+    ],
+    [
+        'xs:anyType defined in the XML Schema namespace blocking',
+        '<xs:complexType name="anyType" mixed="true" block="#all"><xs:sequence><xs:any minOccurs="0" maxOccurs="unbounded" processContents="lax"/></xs:sequence><xs:anyAttribute processContents="lax"/></xs:complexType>',
+        XeneverInvalidSchemaError,
+        /^`xs:anyType` blocks nothing, so its definition in the XML Schema namespace can not have `block`/v,
+        `targetNamespace="${xs}"`,
+    ],
+    [
         'a built-in simple type defined in the XML Schema namespace',
         '<xs:simpleType name="string"><xs:restriction base="xs:token"/></xs:simpleType>',
         XeneverInvalidSchemaError,

@@ -434,14 +434,15 @@ suite('loadXsd files', () => {
 
         test('Read a definition of xs:anyType as it is as xs:anyType, as the schema for schemas has', async () => {
             const { elements, types } = await loadSchema(
-                `<xs:complexType name="anyType" mixed="true">
+                `<xs:complexType name="anyType" mixed="true" final="">
                     <xs:sequence><xs:any minOccurs="0" maxOccurs="unbounded" processContents="lax"/></xs:sequence>
                     <xs:anyAttribute processContents="lax"/>
                 </xs:complexType>
                 <xs:element name="e" type="xs:anyType"/>
                 <xs:element name="untyped"/>
                 <xs:element name="n" type="xs:int"/>`,
-                xsdTns
+                // As the schema for schemas has, though the built-in xs:anyType blocks nothing.
+                `${xsdTns} blockDefault="#all"`
             );
             const [e, untyped] = elements;
             expect(types).to.deep.equal([]);
