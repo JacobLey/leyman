@@ -91,7 +91,11 @@ suite('Hash', () => {
 
         const rawTest = async ({ hash }: HashContext) => {
             const buf = IsoCrypto.decode({ text: 'abcd', encoding: 'hex' });
-            expect(await hash.hash(buf, 'raw')).to.eq(buf);
+            const hashed = await hash.hash(buf, 'raw');
+            // A new view of the same memory
+            expect(hashed).not.to.eq(buf);
+            expect(hashed).to.deep.equal(buf);
+            expect(hashed.buffer).to.eq(buf.buffer);
         };
 
         suite('browser', () => {

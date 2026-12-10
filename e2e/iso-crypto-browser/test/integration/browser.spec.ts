@@ -446,6 +446,50 @@ const failures: readonly Failure[] = [
         },
     },
     {
+        name: 'Bytes backed by a SharedArrayBuffer that names itself an ArrayBuffer',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => {
+            const memory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true });
+            // Shared memory's buffer is frozen, so the tag it inherits is changed for the call, then restored
+            const prototype = Object.getPrototypeOf(memory.buffer) as object;
+            const tag = Object.getOwnPropertyDescriptor(prototype, Symbol.toStringTag)!;
+            Object.defineProperty(prototype, Symbol.toStringTag, {
+                configurable: true,
+                value: 'ArrayBuffer',
+            });
+            try {
+                return await iso.hash(new Uint8Array(memory.buffer, 0, 4));
+            } finally {
+                Object.defineProperty(prototype, Symbol.toStringTag, tag);
+            }
+        },
+    },
+    {
+        name: 'Bytes backed by a SharedArrayBuffer, with a buffer property of their own',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => {
+            const memory = new WebAssembly.Memory({ initial: 1, maximum: 1, shared: true });
+            const bytes = new Uint8Array(memory.buffer, 0, 4);
+            Object.defineProperty(bytes, 'buffer', { value: new ArrayBuffer(4) });
+            return iso.hash(bytes);
+        },
+    },
+    {
+        name: 'Bytes backed by a detached ArrayBuffer',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => {
+            const bytes = new Uint8Array(4);
+            structuredClone(bytes.buffer, { transfer: [bytes.buffer] });
+            return iso.hash(bytes);
+        },
+    },
+    {
         name: 'A public key in hybrid form',
         error: 'IsoCryptoInputError',
         cause: null,
@@ -487,6 +531,34 @@ const failures: readonly Failure[] = [
             );
             publicKey[0] = 6 + (publicKey.at(-1)! % 2);
             return iso.compressEccPublicKey(publicKey);
+        },
+    },
+    {
+        name: 'A public key in hybrid form, with a byteLength of its own',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'Error',
+        run: async iso => {
+            const publicKey = iso.decompressEccPublicKey(
+                iso.generateEccPublicKey(new Uint8Array([8]))
+            );
+            publicKey[0] = 6 + (publicKey.at(-1)! % 2);
+            Object.defineProperty(publicKey, 'byteLength', { value: 64 });
+            return iso.eccEncrypt({ data: 'data', privateKey: new Uint8Array([7]), publicKey });
+        },
+    },
+    {
+        name: 'An uncompressed public key off the curve, with a byteLength of its own',
+        error: 'IsoCryptoInputError',
+        // Checked by iso-crypto before Web Crypto sees the key, however long the key claims to be
+        cause: null,
+        legacy: 'DataError',
+        run: async iso => {
+            const x = iso.generateEccPublicKey(new Uint8Array([8])).subarray(1);
+            // No point (x, 0) is on the curve
+            const publicKey = new Uint8Array([4, ...x, ...new Uint8Array(x.length)]);
+            Object.defineProperty(publicKey, 'byteLength', { value: 64 });
+            return iso.eccEncrypt({ data: 'data', privateKey: new Uint8Array([7]), publicKey });
         },
     },
     {
@@ -724,6 +796,22 @@ suite('iso-crypto in the browser', () => {
                     publicKey: hex(NodeIsoCrypto.generateEccPublicKey(new Uint8Array([7]))),
                 });
             });
+
+            withPage.test(
+                'Reads bytes backed by an ArrayBuffer that names itself a SharedArrayBuffer',
+                async ({ page }) => {
+                    const hashed = await page.evaluate(async () => {
+                        const { isoCrypto: iso } = globalThis;
+                        const buffer = new ArrayBuffer(2);
+                        Object.defineProperty(buffer, Symbol.toStringTag, {
+                            value: 'SharedArrayBuffer',
+                        });
+                        return iso.encode(await iso.hash(new Uint8Array(buffer)), 'hex');
+                    });
+
+                    expect(hashed).to.equal(hex(await NodeIsoCrypto.hash(new Uint8Array(2))));
+                }
+            );
 
             withPage.test('Random bytes come from Web Crypto', async ({ page }) => {
                 // Beyond the 65,536 byte limit of a single `getRandomValues` call

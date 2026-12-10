@@ -2,9 +2,16 @@
 // an unknown hash name from untyped code, is refused by `node:crypto` and Web Crypto with different errors, or taken
 // for another value (an unknown encoding decoded as base64), so both builds throw the same `IsoCryptoInputError`.
 
-import type { Curve, Encoding, Encryption, Hash, HashAlgorithm, InputText } from './types.js';
+import type {
+    Curve,
+    Encoding,
+    Encryption,
+    Hash,
+    HashAlgorithm,
+    InputText,
+    Uint8ArrayBuffer,
+} from './types.js';
 import { IsoCryptoInputError, ownError } from './errors.js';
-import { isUint8Array } from './is-uint8-array.js';
 import { curves } from './math.js';
 import { Sizes } from './types.js';
 
@@ -76,26 +83,108 @@ export const checkEncoding: (encoding: unknown) => asserts encoding is Encoding 
     }
 };
 
+const { apply } = Reflect;
+const typedArrayPrototype = Object.getPrototypeOf(Uint8Array.prototype) as object;
 /**
- * Refuse bytes backed by a `SharedArrayBuffer`. `Uint8ArrayBuffer` excludes them, as Web Crypto refuses them where
- * `node:crypto` accepts them, so both builds refuse them first, for every input, whether it reaches Web Crypto or not.
+ * The getter of a property, as the platform defines it.
  *
- * Read from the buffer's `Symbol.toStringTag` rather than `instanceof SharedArrayBuffer`, so a buffer from another
- * realm (an iframe, a `node:vm` context) is caught too, and so the check needs no global `SharedArrayBuffer`, which
- * browsers only define on cross-origin isolated pages while shared WebAssembly memory is a `SharedArrayBuffer` on any.
+ * @param target - prototype that defines the property
+ * @param key - which property's getter
+ * @returns the getter, if the platform defines one
+ */
+const intrinsicGetter = (target: object, key: PropertyKey): (() => unknown) | undefined =>
+    // eslint-disable-next-line @typescript-eslint/unbound-method -- A getter taken to call on any value, which is its use
+    Object.getOwnPropertyDescriptor(target, key)?.get;
+
+// Read once, when the module loads, so a caller can't change them later, and called on the caller's value with
+// `Reflect.apply`. Each reads the value's internal slots, as `node:crypto` and Web Crypto do, where its properties
+// (`buffer`, `byteLength`, `Symbol.toStringTag`) are the caller's to define, on the value or on a subclass.
+/**
+ * Every typed array's `Symbol.toStringTag`: its internal name, or `undefined` for anything that isn't a typed array.
+ *
+ * @see {@link https://tc39.es/ecma262/#sec-get-%typedarray%.prototype-%symbol.tostringtag%}
+ */
+const typedArrayName = intrinsicGetter(typedArrayPrototype, Symbol.toStringTag)!;
+const viewedBuffer = intrinsicGetter(typedArrayPrototype, 'buffer')!;
+const viewByteOffset = intrinsicGetter(typedArrayPrototype, 'byteOffset')!;
+const viewByteLength = intrinsicGetter(typedArrayPrototype, 'byteLength')!;
+/**
+ * `ArrayBuffer.prototype.byteLength`, which throws for a `SharedArrayBuffer`, of any realm.
+ *
+ * @see {@link https://tc39.es/ecma262/#sec-get-arraybuffer.prototype.bytelength}
+ */
+const bufferByteLength = intrinsicGetter(ArrayBuffer.prototype, 'byteLength')!;
+
+/**
+ * Whether a value is a `Uint8Array`, from this realm or another (an iframe, a `node:vm` context), where `instanceof
+ * Uint8Array` only finds this realm's. A subclass such as Node.js's `Buffer` is one too, and a `Uint8ClampedArray`
+ * isn't.
+ *
+ * @param value - value the caller passed
+ * @returns true for a `Uint8Array`
+ */
+export const isUint8Array = (value: unknown): value is Uint8Array =>
+    apply(typedArrayName, value, []) === 'Uint8Array';
+
+/**
+ * Whether a buffer is a `SharedArrayBuffer`. Asked of `ArrayBuffer.prototype.byteLength`, rather than `instanceof
+ * SharedArrayBuffer`, so a buffer from another realm is caught too, and so the check needs no global
+ * `SharedArrayBuffer`, which browsers only define on cross-origin isolated pages while shared WebAssembly memory is a
+ * `SharedArrayBuffer` on any.
+ *
+ * @param buffer - buffer behind the caller's bytes
+ * @returns true for a `SharedArrayBuffer`
+ */
+const isShared = (buffer: ArrayBufferLike): boolean => {
+    try {
+        apply(bufferByteLength, buffer, []);
+        return false;
+    } catch {
+        return true;
+    }
+};
+
+/**
+ * Error for bytes outside `Uint8ArrayBuffer`. iso-crypto 3 didn't check them, so `iso-crypto/unsafe-legacy-errors`
+ * throws a `TypeError`, as for any input outside its type.
+ *
+ * @param message - what the bytes must not be
+ * @returns error to throw
+ */
+const invalidBytes = (message: string): IsoCryptoInputError =>
+    invalidOption(`Input bytes must not be backed by ${message}`);
+
+/**
+ * A new view of this realm's `Uint8Array` on the caller's bytes, which is all that is read of them after: the same
+ * memory, but none of the caller's properties, prototype or realm. Built from the internal slots, so what the checks
+ * see is what `node:crypto` and Web Crypto read.
+ *
+ * Refuses bytes that `Uint8ArrayBuffer` excludes, or that have none to read:
+ * - backed by a `SharedArrayBuffer`, as Web Crypto refuses them where `node:crypto` accepts them, so both builds refuse
+ * them first, whether they reach Web Crypto or not.
+ * - backed by a detached `ArrayBuffer` (transferred, as by `postMessage` or `structuredClone`), which `node:crypto`
+ * and Web Crypto read as empty where other functions throw a `TypeError`. A typed array can't be made on one, which
+ * finds it on every engine, `ArrayBuffer.prototype.detached` or not.
  *
  * @see {@link https://webidl.spec.whatwg.org/#AllowShared}
  *
- * @see {@link https://tc39.es/ecma262/#sec-sharedarraybuffer.prototype-%symbol.tostringtag%}
+ * @see {@link https://tc39.es/ecma262/#sec-initializetypedarrayfromarraybuffer}
  *
- * @param bytes - bytes the caller passed
- * @throws {IsoCryptoInputError} if a `SharedArrayBuffer` backs them
+ * @param bytes - a `Uint8Array` the caller passed, of any realm
+ * @returns bytes to read
+ * @throws {IsoCryptoInputError} for bytes backed by a `SharedArrayBuffer` or a detached `ArrayBuffer`
  */
-const checkNotShared = (bytes: Uint8Array): void => {
-    if (Object.prototype.toString.call(bytes.buffer) === '[object SharedArrayBuffer]') {
-        throw invalidOption(
-            'Input bytes must not be backed by a SharedArrayBuffer, which Web Crypto refuses'
-        );
+export const toOwnBytes = (bytes: Uint8Array): Uint8ArrayBuffer => {
+    const buffer = apply(viewedBuffer, bytes, []) as ArrayBuffer;
+    if (isShared(buffer)) {
+        throw invalidBytes('a SharedArrayBuffer, which Web Crypto refuses');
+    }
+    const byteOffset = apply(viewByteOffset, bytes, []) as number;
+    const byteLength = apply(viewByteLength, bytes, []) as number;
+    try {
+        return new Uint8Array(buffer, byteOffset, byteLength);
+    } catch {
+        throw invalidBytes('a detached ArrayBuffer, which has no bytes left to read');
     }
 };
 
@@ -104,19 +193,19 @@ const checkNotShared = (bytes: Uint8Array): void => {
  *
  * @param input - input the caller passed
  * @throws {IsoCryptoInputError} unless it is a string, a `Uint8Array` (of any realm), text with an encoding, or bytes
- * with `raw`, and for bytes backed by a `SharedArrayBuffer`
+ * with `raw`, and for bytes `toOwnBytes` refuses
  */
 export const checkInputText: (input: unknown) => asserts input is InputText = input => {
     if (typeof input === 'string') {
         return;
     }
     if (isUint8Array(input)) {
-        checkNotShared(input);
+        toOwnBytes(input);
         return;
     }
     if (isObject(input)) {
         if (input.encoding === 'raw' && isUint8Array(input.text)) {
-            checkNotShared(input.text);
+            toOwnBytes(input.text);
             return;
         }
         if (typeof input.text === 'string' && encodings.has(input.encoding)) {

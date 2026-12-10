@@ -144,8 +144,15 @@ suite('Encode', () => {
         test('raw', () => {
             for (const arr of [[1, 2, 3, 4], [97, 98, 99, 49, 50, 51], [0, 0, 0], []]) {
                 const buf = Uint8Array.from(arr);
-                expect(Encode.decode(buf)).to.eq(buf);
-                expect(Encode.decode({ text: buf, encoding: 'raw' })).to.eq(buf);
+                // A new view of the same memory
+                for (const decoded of [
+                    Encode.decode(buf),
+                    Encode.decode({ text: buf, encoding: 'raw' }),
+                ]) {
+                    expect(decoded).not.to.eq(buf);
+                    expect(decoded).to.deep.equal(buf);
+                    expect(decoded.buffer).to.eq(buf.buffer);
+                }
             }
         });
     });

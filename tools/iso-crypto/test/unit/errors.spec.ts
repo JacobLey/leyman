@@ -162,6 +162,41 @@ const offCurveHybridKey = IsoCrypto.decode({
     encoding: 'hex',
 });
 
+/**
+ * A copy of bytes that claims, with a `byteLength` of its own, to be 64 long, which the platform doesn't read.
+ *
+ * @param bytes - bytes to copy
+ * @returns copy
+ */
+const withByteLength = (bytes: Uint8Array<ArrayBuffer>) =>
+    Object.defineProperty(new Uint8Array(bytes), 'byteLength', { value: 64 });
+/**
+ * Bytes that claim to be 64 long, which the platform doesn't read.
+ */
+class ShortBytes extends Uint8Array<ArrayBuffer> {
+    public override get byteLength(): number {
+        return 64;
+    }
+}
+/**
+ * Bytes that claim another buffer than their own, which the platform doesn't read.
+ */
+class OtherBuffer extends Uint8Array {
+    public override get buffer(): ArrayBuffer {
+        return new ArrayBuffer(this.length);
+    }
+}
+/**
+ * Bytes whose buffer was transferred away, as `postMessage` does.
+ *
+ * @returns bytes of a detached buffer
+ */
+const detached = (): Uint8Array<ArrayBuffer> => {
+    const bytes = new Uint8Array(4);
+    structuredClone(bytes.buffer, { transfer: [bytes.buffer] });
+    return bytes;
+};
+
 const tamperedGcm = async (build: Build, alter: (encrypted: Uint8Array) => void) => {
     const { encrypted, iv } = await build.encrypt.encrypt(
         { data: 'Rosslyn Chapel', secret },
@@ -202,6 +237,8 @@ const invalidInput =
 const invalidOption = both(own(TypeError, {}));
 const sharedBytes =
     'Input bytes must not be backed by a SharedArrayBuffer, which Web Crypto refuses';
+const detachedBytes =
+    'Input bytes must not be backed by a detached ArrayBuffer, which has no bytes left to read';
 
 /**
  * Every kind of failure, and what each build throws for it.
@@ -933,6 +970,49 @@ const failures: readonly Failure[] = [
         outcomes: invalidOption,
     },
     {
+        name: 'Bytes backed by a SharedArrayBuffer that names itself an ArrayBuffer',
+        error: IsoCryptoInputError,
+        message: sharedBytes,
+        run: async build => {
+            const buffer = new SharedArrayBuffer(4);
+            Object.defineProperty(buffer, Symbol.toStringTag, { value: 'ArrayBuffer' });
+            return build.hash.hash(new Uint8Array(buffer) as never);
+        },
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Bytes backed by a SharedArrayBuffer, with a buffer property of their own',
+        error: IsoCryptoInputError,
+        message: sharedBytes,
+        run: build => {
+            const bytes = new Uint8Array(new SharedArrayBuffer(4));
+            Object.defineProperty(bytes, 'buffer', { value: new ArrayBuffer(4) });
+            return build.common.encode(bytes as never, 'hex');
+        },
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Bytes backed by a SharedArrayBuffer, of a subclass with a buffer getter',
+        error: IsoCryptoInputError,
+        message: sharedBytes,
+        run: async build => build.hash.hash(new OtherBuffer(new SharedArrayBuffer(4) as never)),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Bytes backed by a detached ArrayBuffer',
+        error: IsoCryptoInputError,
+        message: detachedBytes,
+        run: async build => build.hash.hash(detached()),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Bytes to encode backed by a detached ArrayBuffer',
+        error: IsoCryptoInputError,
+        message: detachedBytes,
+        run: build => build.common.encode({ text: detached(), encoding: 'raw' }, 'hex'),
+        outcomes: invalidOption,
+    },
+    {
         name: 'A public key in hybrid form',
         error: IsoCryptoInputError,
         message: hybridKey,
@@ -974,6 +1054,64 @@ const failures: readonly Failure[] = [
         message: hybridKey,
         run: build => build.common.decompressEccPublicKey(hybridPublicKey),
         outcomes: both(own(Error, {})),
+    },
+    {
+        name: 'A public key in hybrid form, with a byteLength of its own',
+        error: IsoCryptoInputError,
+        message: hybridKey,
+        run: async build =>
+            build.ecc.eccEncrypt({
+                privateKey,
+                data: 'data',
+                publicKey: withByteLength(hybridPublicKey),
+            }),
+        outcomes: both(own(Error, {})),
+    },
+    {
+        name: 'A public key in hybrid form to compress, with a byteLength of its own',
+        error: IsoCryptoInputError,
+        message: hybridKey,
+        run: build => build.common.compressEccPublicKey(withByteLength(hybridPublicKey)),
+        outcomes: both(own(Error, {})),
+    },
+    {
+        name: 'A public key in hybrid form to decompress, with a byteLength of its own',
+        error: IsoCryptoInputError,
+        message: hybridKey,
+        run: build => build.common.decompressEccPublicKey(withByteLength(hybridPublicKey)),
+        outcomes: both(own(Error, {})),
+    },
+    {
+        name: 'A public key in hybrid form, of a subclass with a byteLength getter',
+        error: IsoCryptoInputError,
+        message: hybridKey,
+        run: async build =>
+            build.ecc.eccDecrypt({
+                privateKey,
+                publicKey: ShortBytes.from(hybridPublicKey),
+                encrypted: new Uint8Array(32),
+                iv: new Uint8Array(12),
+            }),
+        outcomes: both(own(Error, {})),
+    },
+    {
+        name: 'An uncompressed public key off the curve, with a byteLength of its own',
+        error: IsoCryptoInputError,
+        message: 'Public key is not a point on the curve',
+        run: async build =>
+            build.ecc.eccEncrypt({
+                privateKey,
+                data: 'data',
+                publicKey: withByteLength(uncompressedOffCurveKey),
+            }),
+        outcomes: {
+            // Checked by iso-crypto before Web Crypto sees the key
+            Browser: own(DOMException, {
+                name: 'DataError',
+                message: 'Public key is not a point on the curve',
+            }),
+            Node: publicKeyRejectedByNode,
+        },
     },
     {
         name: 'Tampered GCM content',
@@ -1282,6 +1420,44 @@ suite('Errors', () => {
             // SHA256 of two zero bytes
             const expected = '96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7';
             expect(hashes).to.deep.equal([expected, expected]);
+        });
+
+        test('Accepts bytes backed by an ArrayBuffer that names itself a SharedArrayBuffer', async () => {
+            const buffer = new ArrayBuffer(2);
+            Object.defineProperty(buffer, Symbol.toStringTag, { value: 'SharedArrayBuffer' });
+            const bytes = new Uint8Array(buffer);
+            expect(Object.prototype.toString.call(buffer)).to.equal('[object SharedArrayBuffer]');
+            const hashes = await Promise.all(
+                Object.values(builds).map(async build =>
+                    IsoCrypto.encode(await build.hash.hash(bytes), 'hex')
+                )
+            );
+            // SHA256 of two zero bytes
+            const expected = '96a296d224f285c67bee93c30f8a309157f0daa35dc5b87e410b78630a09cfc7';
+            expect(hashes).to.deep.equal([expected, expected]);
+            expect(IsoCrypto.encode(bytes, 'hex')).to.equal('0000');
+        });
+
+        test('Reads bytes by their internal slots, not their properties', async () => {
+            const bytes = Object.defineProperties(new Uint8Array([1, 2, 3]), {
+                buffer: { value: new ArrayBuffer(8) },
+                byteLength: { value: 1 },
+                byteOffset: { value: 2 },
+            });
+            const decoded = IsoCrypto.decode(bytes);
+            expect(Object.getOwnPropertyNames(decoded)).to.deep.equal(['0', '1', '2']);
+            expect([
+                decoded.byteLength,
+                decoded.byteOffset,
+                decoded.buffer.byteLength,
+            ]).to.deep.equal([3, 0, 3]);
+            expect(IsoCrypto.encode(decoded, 'hex')).to.equal('010203');
+            for (const build of Object.values(builds)) {
+                expect(IsoCrypto.encode(await build.hash.hash(bytes), 'hex')).to.equal(
+                    // SHA256 of 01 02 03
+                    '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81'
+                );
+            }
         });
 
         test('Accepts every value of its type', async () => {

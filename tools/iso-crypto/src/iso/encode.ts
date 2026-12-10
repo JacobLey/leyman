@@ -1,7 +1,7 @@
 import type { Encoding, InputText, Uint8ArrayBuffer } from './lib/types.js';
 import { IsoCryptoInputError, ownError, platformError } from './lib/errors.js';
 import { inputToEncoding } from './lib/input-to-encoding.js';
-import { checkEncoding, checkInputText } from './lib/options.js';
+import { checkEncoding, checkInputText, toOwnBytes } from './lib/options.js';
 import { defaultEncoding } from './lib/types.js';
 
 const BITS_PER_HEX = 4;
@@ -108,7 +108,7 @@ export const decode = (input: InputText): Uint8ArrayBuffer => {
     const { encoding, text } = inputToEncoding(input);
 
     if (encoding === 'raw') {
-        return text;
+        return toOwnBytes(text);
     }
     if (encoding === 'utf8') {
         return encoder.encode(text);

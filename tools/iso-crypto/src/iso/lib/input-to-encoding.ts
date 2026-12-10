@@ -1,5 +1,5 @@
 import type { Encoding, InputText, Uint8ArrayBuffer } from './types.js';
-import { isUint8Array } from './is-uint8-array.js';
+import { isUint8Array } from './options.js';
 
 export const inputToEncoding = (
     input: InputText
