@@ -392,6 +392,39 @@ export const strictSchemas: Readonly<Record<string, ErrorCase>> = {
         schema: { type: 'object', properties: { a: false }, required: ['a'] },
         pointer: '#',
     },
+    // JSON Schema defines `false` to behave the same as `{ "not": {} }`, so each closes the object
+    'minProperties more than additionalProperties of never allows': {
+        schema: {
+            type: 'object',
+            properties: { a: {} },
+            additionalProperties: { not: {} },
+            minProperties: 2,
+        },
+        pointer: '#',
+    },
+    'minProperties more than unevaluatedProperties false allows': {
+        schema: {
+            type: 'object',
+            properties: { a: {} },
+            unevaluatedProperties: false,
+            minProperties: 2,
+        },
+        pointer: '#',
+    },
+    'minProperties more than unevaluatedProperties of never allows': {
+        schema: { type: 'object', unevaluatedProperties: { not: true }, minProperties: 1 },
+        pointer: '#',
+    },
+    // Whether the object is closed is known once its other keys are read
+    'propertyNames, before minProperties of a closed object': {
+        schema: {
+            type: 'object',
+            additionalProperties: false,
+            propertyNames: { foo: 1 },
+            minProperties: 1,
+        },
+        pointer: '#/propertyNames/foo',
+    },
     // Operations are read before the component schemas
     'parameter schema, before components': {
         schema: openApiDocument(

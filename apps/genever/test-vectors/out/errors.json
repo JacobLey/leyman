@@ -1122,6 +1122,51 @@
       },
       "pointer": "#"
     },
+    "minProperties more than additionalProperties of never allows": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {}
+        },
+        "additionalProperties": {
+          "not": {}
+        },
+        "minProperties": 2
+      },
+      "pointer": "#"
+    },
+    "minProperties more than unevaluatedProperties false allows": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {}
+        },
+        "unevaluatedProperties": false,
+        "minProperties": 2
+      },
+      "pointer": "#"
+    },
+    "minProperties more than unevaluatedProperties of never allows": {
+      "schema": {
+        "type": "object",
+        "unevaluatedProperties": {
+          "not": true
+        },
+        "minProperties": 1
+      },
+      "pointer": "#"
+    },
+    "propertyNames, before minProperties of a closed object": {
+      "schema": {
+        "type": "object",
+        "additionalProperties": false,
+        "propertyNames": {
+          "foo": 1
+        },
+        "minProperties": 1
+      },
+      "pointer": "#/propertyNames/foo"
+    },
     "parameter schema, before components": {
       "schema": {
         "openapi": "3.1.0",

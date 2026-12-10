@@ -100,6 +100,12 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 		(!hasAdditional && isFalseSchema(unevaluated) && c.closesUnevaluated(schema, pointer))
 
 	if closed {
+		if contradiction := closedContradiction(schema, pointer); contradiction != "" {
+			return c.contradiction(contradiction, pointer)
+		}
+	}
+
+	if closed {
 		// A key of a pattern no value is valid for is rejected as any other key of a closed object is, where an index
 		// signature of never would leave the object open
 		index = slices.DeleteFunc(index, func(signature model.Index) bool { return signature.Value.Is(model.Never) })
@@ -280,14 +286,26 @@ func objectContradiction(schema *jsonv.Object, pointer string, required []string
 		return "Required property " + quote(name) + " is never valid", nil
 	}
 
-	additional, _ := schema.Get(keywordAdditionalProperties)
-	_, hasPatterns := schema.Get("patternProperties")
+	return "", nil
+}
 
-	if additional == false && !hasPatterns && minProperties > float64(declaredProperties(schema).Len()) {
-		return `"minProperties" is more than the properties allowed`, nil
+// closedContradiction says why a closed object schema accepts no objects, or is empty if it does: it allows only its
+// own properties, by an `additionalProperties` no value is valid for, or by `unevaluatedProperties` without `allOf`
+// members or a `$ref` (whose keys it allows too), and `minProperties` needs more.
+func closedContradiction(schema *jsonv.Object, pointer string) string {
+	// Already read by objectContradiction, which fails on an invalid count
+	minProperties, _ := readCount(schema, "minProperties", pointer)
+	_, hasAdditional := schema.Get(keywordAdditionalProperties)
+	_, hasAllOf := schema.Get(keywordAllOf)
+	_, hasRef := schema.Get("$ref")
+	_, hasPatterns := schema.Get("patternProperties")
+	isOwnKeys := hasAdditional || (!hasAllOf && !hasRef)
+
+	if isOwnKeys && !hasPatterns && minProperties > float64(declaredProperties(schema).Len()) {
+		return `"minProperties" is more than the properties allowed`
 	}
 
-	return "", nil
+	return ""
 }
 
 // neverRequired returns the first required property that is never valid, if any.

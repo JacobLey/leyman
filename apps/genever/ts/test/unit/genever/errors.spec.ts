@@ -568,6 +568,14 @@ suite('errors', () => {
                 '"maxItems" is less than the number of "prefixItems", so the last are never valid (at #)',
             'required property that is never valid':
                 'Required property "a" is never valid, so no value is valid (at #)',
+            'minProperties more than additionalProperties of never allows':
+                '"minProperties" is more than the properties allowed, so no value is valid (at #)',
+            'minProperties more than unevaluatedProperties false allows':
+                '"minProperties" is more than the properties allowed, so no value is valid (at #)',
+            'minProperties more than unevaluatedProperties of never allows':
+                '"minProperties" is more than the properties allowed, so no value is valid (at #)',
+            'propertyNames, before minProperties of a closed object':
+                'Unknown keyword "foo" (at #/propertyNames/foo)',
             'parameter schema, before components':
                 'Unknown keyword "foo" (at #/paths/~1a/get/parameters/0/schema/foo)',
             'response header schema':

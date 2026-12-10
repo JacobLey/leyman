@@ -3,6 +3,7 @@
 ## 0.3.3
 
 - `unevaluatedProperties: { "not": {} }` (or `{ "not": true }`) closes an object as `unevaluatedProperties: false` does, as JSON Schema defines `false` to behave the same as `{ "not": {} }` ([JSON Schema 2020-12 §4.3.2](https://json-schema.org/draft/2020-12/json-schema-core#section-4.3.2)). So of `{ "properties": { "a": { "type": "string" } }, "unevaluatedProperties": { "not": {} } }`, `{"b": 1}` fails to decode, where it went to `AdditionalProperties`. An `allOf` member or `$ref` target with an `additionalProperties` or `unevaluatedProperties` of `{ "not": {} }` no longer leaves `unevaluatedProperties: false` open, as a member with `false` already didn't.
+- Strict mode fails on `minProperties` more than the properties of an object closed by any `additionalProperties` no value is valid for, such as `{ "not": {} }`, or by `unevaluatedProperties: false` (or `{ "not": {} }`) without `allOf` members or a `$ref`, where it only recognised `additionalProperties: false`. As whether the object is closed is known once its `propertyNames` and `additionalProperties` are read, a mistake in either is now reported first.
 
 ## 0.3.2
 

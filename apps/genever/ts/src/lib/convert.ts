@@ -405,18 +405,29 @@ const objectContradiction = (
         const type = scope.properties.get(name);
         return type?.kind === 'keyword' && type.keyword === 'never';
     });
-    if (never !== undefined) {
-        return `Required property "${never}" is never valid`;
-    }
-    const declared = Object.keys(schema.properties ?? {}).length;
-    if (
-        schema.additionalProperties === false &&
+    return never === undefined ? null : `Required property "${never}" is never valid`;
+};
+
+/**
+ * Why a closed object schema accepts no objects, if it doesn't: it allows only its own properties, by an
+ * `additionalProperties` no value is valid for, or by `unevaluatedProperties` without `allOf` members or a `$ref`
+ * (whose keys it allows too), and `minProperties` needs more.
+ *
+ * @param schema - schema of the objects
+ * @param pointer - JSON Pointer to the schema
+ * @returns description of the contradiction, or `null` if there is none
+ */
+const closedContradiction = (schema: SchemaObject, pointer: string): string | null => {
+    const minProperties =
+        readCount(schema.minProperties, childPointer(pointer, 'minProperties')) ?? 0;
+    const isOwnKeys =
+        schema.additionalProperties !== undefined ||
+        (schema.allOf === undefined && schema.$ref === undefined);
+    return isOwnKeys &&
         schema.patternProperties === undefined &&
-        minProperties > declared
-    ) {
-        return '"minProperties" is more than the properties allowed';
-    }
-    return null;
+        minProperties > Object.keys(schema.properties ?? {}).length
+        ? '"minProperties" is more than the properties allowed'
+        : null;
 };
 
 /**
@@ -1396,6 +1407,10 @@ export class Converter {
         // as `{ "not": {} }` (https://json-schema.org/draft/2020-12/json-schema-core#section-4.3.2). So does a schema
         // whose keywords contradict each other. An index signature of `never` would take the properties' types instead
         const isClosed = value !== null && isNever(value);
+        const closedReason = isClosed ? closedContradiction(schema, pointer) : null;
+        if (closedReason !== null) {
+            return this.#contradiction(closedReason, pointer);
+        }
         if (value !== null && !isClosed) {
             // TypeScript applies an index signature to every key it matches, where the schema only
             // applies `additionalProperties` to keys nothing else covers. So it also allows their

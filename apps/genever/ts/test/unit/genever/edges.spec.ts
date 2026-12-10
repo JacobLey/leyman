@@ -114,6 +114,31 @@ suite('edges', () => {
             );
         });
 
+        test('minProperties of an object unevaluatedProperties closes, counting allOf members', () => {
+            expectGenerated(
+                {
+                    type: 'object',
+                    allOf: [{ properties: { a: { type: 'string' }, b: { type: 'number' } } }],
+                    unevaluatedProperties: false,
+                    minProperties: 2,
+                },
+                { Schema: '{ a?: string; b?: number }' }
+            );
+        });
+
+        test('minProperties of an object unevaluatedProperties closes, counting a $ref', () => {
+            expectGenerated(
+                {
+                    $defs: { A: { type: 'object', properties: { a: { type: 'string' } } } },
+                    type: 'object',
+                    $ref: '#/$defs/A',
+                    unevaluatedProperties: false,
+                    minProperties: 1,
+                },
+                { Schema: 'A', A: '{ a?: string }' }
+            );
+        });
+
         test('maxContains with the default minContains', () => {
             expectGenerated(
                 { type: 'array', contains: {}, maxContains: 1 },

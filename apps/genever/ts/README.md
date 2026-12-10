@@ -273,7 +273,7 @@ Schemas that accept nothing, or less than they declare:
 - `minimum`/`exclusiveMinimum` and `maximum`/`exclusiveMaximum` that no number (or no integer, for `integer`) fits between.
 - An `enum` or `const` value that isn't of the schema's `type`.
 - A `required` property whose schema is never valid (e.g. `false`), or more required properties than `maxProperties` allows.
-- `minProperties` more than an object with `additionalProperties: false` can have.
+- `minProperties` more than the properties of an object that allows no others, by `additionalProperties: false` or `{ "not": {} }`, or by `unevaluatedProperties` of either when the schema has no `allOf` or `$ref`, whose keys it would also allow.
 - A tuple (`prefixItems` with `items: false`) shorter than `minItems`, or longer than `maxItems`.
 - A `$ref` back to a schema it is part of, without a property or item in between, such as `{ "anyOf": [{ "$ref": "#" }, { "type": "string" }] }`. It applies to the same value again, so a validator never finishes checking it, and JSON Schema leaves its behavior undefined.
 

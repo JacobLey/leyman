@@ -49,6 +49,16 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         },
         samples: [{}, { a: 'a' }, { a: 'a', b: 1 }],
     },
+    // The keys of `allOf` members count towards `minProperties` of a closed object
+    minPropertiesOfUnevaluatedMembers: {
+        schema: {
+            type: 'object',
+            allOf: [{ properties: { a: { type: 'string' }, b: { type: 'number' } } }],
+            unevaluatedProperties: false,
+            minProperties: 2,
+        },
+        samples: [{ a: 'a', b: 1 }],
+    },
     // No item beyond the prefix can be present
     maxItemsOfPrefix: {
         schema: {

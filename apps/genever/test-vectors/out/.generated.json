@@ -2,7 +2,7 @@
   "version": 1,
   "files": {
     "errors.json": {
-      "hash": "v1:ddc4fc853677489fc33dbbddafe491a8"
+      "hash": "v1:99904193326e00744cad5fe4127b148f"
     },
     "fixtures/allOf.json": {
       "hash": "v1:f61432f51eb474d0215c8bec544b1cf5"
@@ -162,6 +162,9 @@
     },
     "samples/maxItemsZero.json": {
       "hash": "v1:737a0d1b6e2aa3043333bcaabf01eb2d"
+    },
+    "samples/minPropertiesOfUnevaluatedMembers.json": {
+      "hash": "v1:19ca14fb1379997d5ce700e3bf44282a"
     },
     "samples/propertyNameOfAnyPattern.json": {
       "hash": "v1:7246d38578ebcd8bf23beb4971d6df80"
