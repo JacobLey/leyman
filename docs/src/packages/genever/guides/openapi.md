@@ -15,6 +15,7 @@ genever reads any JSON or YAML file with an `openapi` version as a document:
 - Every `components.schemas` entry becomes an exported type, named after its key. There is no root type, so `--name` is not used.
 - A `$ref` to `#/components/schemas/User` is the type `User`.
 - The version decides the dialect: OpenAPI 3.0 schemas may use `nullable`, and OpenAPI 3.1 schemas are JSON Schema 2020-12.
+- In OpenAPI 3.0, a schema with a `$ref` is a Reference Object, whose other keywords are ignored ([OpenAPI 3.0.3](https://spec.openapis.org/oas/v3.0.3#reference-object)): `{ "$ref": "#/components/schemas/User", "nullable": true }` is `User`, and strict mode fails on the `nullable`. Write `{ "allOf": [{ "$ref": "#/components/schemas/User" }], "nullable": true }` for `User | null`. In OpenAPI 3.1, the keywords beside a `$ref` apply.
 - OpenAPI's own keywords, `discriminator`, `xml`, `externalDocs` and `example`, are allowed in strict mode, and don't change the type. `example` is written as a JSDoc `@example`.
 
 ```json

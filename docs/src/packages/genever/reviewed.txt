@@ -2,14 +2,14 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- genever`, never by hand.
-bdf8b52691d49276c8ac10f98224b9493bc4e566034d2b4998b481c478465fb5  apps/genever/go/README.md
-4ee0ad60dd73e2411114f7f7ce956d2c938d253268f23316623982f7c1102ba6  apps/genever/ts/README.md
+4b9caa4b5d0b6fa08736905246956e0feb19f76d811813feefa9d185b3ce221d  apps/genever/go/README.md
+8d8777cab4b6de9ee3f81458c775fce13707d18f39a782af03de058f109f0095  apps/genever/ts/README.md
 78345dd8a11a994e5d38f1d1f134b3032394d3a6b9b09948883df4fa4a93244f  apps/genever/ts/WHY-GENEVER.md
 bfa17005dc9bc087d51a96981d0e545397e7fb8e4381f07fd9b83105e96c9f87  apps/genever/ts/dist/genever-file.d.ts
 d9de47e8f50accd079e6c6f3435f2cb0bf132a81a6e28a53f109f71253c09e1a  apps/genever/ts/dist/genever.d.ts
 c49a3ae625733b8051d776ee8bf8cf5f71ecb72523db2bdd2031d72396971eaa  apps/genever/ts/dist/index.d.ts
 80a8cd69868a35411ad8a969268a531202cd697ffb95a6d9a3396f4ec0c53cf3  apps/genever/ts/dist/lib/errors.d.ts
-a58c51e9ffe30ba1eb3059961a7432e8984e24c5f91e51434a34e0e1b6fdd089  apps/genever/ts/dist/lib/keywords.d.ts
+629ea08a5208feda0eaa821d1888ab9602e88232823c9c4e3184859a8b8595fb  apps/genever/ts/dist/lib/keywords.d.ts
 b04d167a404d79fba835b335e2e161cc679339dc06af9daef1f4f8ba0bfe84db  apps/genever/ts/dist/lib/load.d.ts
 01d0b96aaa31bba7b3a2f70512be76708f5fb29ca94c64e2f1db72365282445a  apps/genever/ts/dist/lib/parse.d.ts
 0dc303d34e505f100e56caaf2096c50c4b894a40fb84548e695e5026ff476f90  apps/genever/ts/dist/lib/resources.d.ts
