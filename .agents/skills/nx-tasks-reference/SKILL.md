@@ -237,8 +237,8 @@ Fails if a `package.json` or catalog takes a package in this workspace from npm 
 
 Fails on an unmet peer dependency in `pnpm-lock.yaml` (`pnpm peers check --lockfile-only`), including through `peerDependencyRules`. `strictPeerDependencies` only fails an install that resolves, and pnpm writes the lockfile before that check, so an unmet peer from one failed install is accepted by every install after it, frozen ones included, and by a lockfile merged as text. This check reads the lockfile itself. Declaration warnings (a peer resolved but not declared) don't fail it. Runs in `check:lint`.
 
-<!-- @drop-when released https://github.com/pnpm/pnpm/issues/18727 tagged v* -->
-Reported as pnpm/pnpm#18727. Once strict installs fail on a lockfile's unmet peer, see whether the fix also covers a merged lockfile before dropping this target.
+<!-- @drop-when released https://github.com/pnpm/pnpm/pull/18728 tagged v* -->
+Reported as pnpm/pnpm#18727. Its fix, pnpm/pnpm#18728, stops a failed strict install from saving the lockfile, so the installs after it fail too; its author calls it the first half of the report. Before dropping this target, check whether a strict install also fails on an unmet peer in a lockfile merged as text.
 
 ### `check-nx-targets`
 
