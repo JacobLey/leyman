@@ -5,7 +5,7 @@ import { curves, deriveYCoordinate } from '#internal/iso/lib/math.js';
 import { checkCurve } from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { defaultCurve } from '#internal/iso/lib/types.js';
-import { isCompressedForm, notAPublicKey } from './validation.js';
+import { checkNotHybrid, isCompressedForm, notAPublicKey } from './validation.js';
 
 /**
  * @import { IsoCryptoInputError } from '#internal/iso/lib/errors.js'
@@ -26,7 +26,8 @@ const ODD_KEY_PREFIX = 3;
  * @param publicKey - public key to compress
  * @param [curve] - curve algorithm, defaults to p256
  * @returns compressed public key
- * @throws {IsoCryptoInputError} for a curve other than p256, p384 or p521, or input `decode` refuses
+ * @throws {IsoCryptoInputError} for a key in hybrid form, a curve other than p256, p384 or p521, or input `decode`
+ * refuses
  */
 export const compressEccPublicKey = (
     publicKey: InputText,
@@ -35,6 +36,7 @@ export const compressEccPublicKey = (
     checkCurve(curve);
     const decoded = decode(publicKey);
     const { bytes } = eccMeta(curve);
+    checkNotHybrid(decoded, bytes);
     if (decoded.byteLength <= bytes + 1) {
         return decoded;
     }
@@ -51,8 +53,8 @@ export const compressEccPublicKey = (
  * @param publicKey - public key to decompress
  * @param [curve] - curve algorithm, defaults to p256
  * @returns uncompressed public key
- * @throws {IsoCryptoInputError} if the key isn't a point on the curve, for a curve other than p256, p384 or p521, or
- * input `decode` refuses
+ * @throws {IsoCryptoInputError} if the key isn't a point on the curve, for a key in hybrid form, a curve other than
+ * p256, p384 or p521, or input `decode` refuses
  */
 export const decompressEccPublicKey = (
     publicKey: InputText,
@@ -61,6 +63,7 @@ export const decompressEccPublicKey = (
     checkCurve(curve);
     const decoded = decode(publicKey);
     const { bytes } = eccMeta(curve);
+    checkNotHybrid(decoded, bytes);
     if (decoded.byteLength > bytes + 1) {
         return decoded;
     }

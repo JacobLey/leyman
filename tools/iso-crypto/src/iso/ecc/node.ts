@@ -15,7 +15,7 @@ import {
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { eccKey } from './key.js';
-import { invalidPrivateKeyMessage, publicKeyError } from './validation.js';
+import { checkNotHybrid, invalidPrivateKeyMessage, publicKeyError } from './validation.js';
 
 const getECDH = (curve: Curve): ECDH =>
     createECDH(curve === 'p256' ? 'prime256v1' : `sec${curve}r1`);
@@ -47,10 +47,12 @@ const withPrivateKey = (privateKey: InputText, curve: Curve): ECDH => {
  * @param publicKey - the other party's public key
  * @param curve - curve the keys are on
  * @returns secret both parties compute
- * @throws {IsoCryptoInputError} for a public key that isn't a point on the curve, which `node:crypto` refuses
+ * @throws {IsoCryptoInputError} for a public key that isn't a point on the curve, which `node:crypto` refuses, or is
+ * in hybrid form, which it accepts
  */
 const computeSecret = (ecdh: ECDH, publicKey: InputText, curve: Curve): Uint8ArrayBuffer => {
     const decoded = decode(publicKey);
+    checkNotHybrid(decoded, eccMeta(curve).bytes);
     try {
         return ecdh.computeSecret(decoded);
     } catch (error) {

@@ -1,0 +1,5 @@
+---
+"iso-crypto": patch
+---
+
+A public key in hybrid form (ANSI X9.62's uncompressed key with the prefix `06` or `07`) throws an `IsoCryptoInputError` (or rejects with one, from a function that returns a promise) from `eccEncrypt`, `eccDecrypt`, `compressEccPublicKey` and `decompressEccPublicKey`, with the same message on Node.js and in every browser. SEC 1 doesn't define the form, and it behaved differently on each platform: Node.js took it as the uncompressed key, even with the wrong parity in its prefix, Chromium and Firefox refused it with an `IsoCryptoInputError` caused by their `DataError`, and WebKit imported it, skipping the browser build's check that the key is a point on the curve, then rejected with its own `OperationError` rather than an `IsoCryptoError`. `compressEccPublicKey` compressed it, ignoring its prefix, and `decompressEccPublicKey` returned it unchanged. Replace the prefix with `04` to pass such a key uncompressed. `iso-crypto/unsafe-legacy-errors` throws an `Error`.

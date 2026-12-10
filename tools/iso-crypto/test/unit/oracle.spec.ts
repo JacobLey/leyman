@@ -23,7 +23,13 @@ import { pbkdf2 as noblePbkdf2 } from '@noble/hashes/pbkdf2.js';
 import { sha256, sha384, sha512 } from '@noble/hashes/sha2.js';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
-import { decode, encode, IsoCryptoInputError } from 'iso-crypto';
+import {
+    compressEccPublicKey,
+    decode,
+    decompressEccPublicKey,
+    encode,
+    IsoCryptoInputError,
+} from 'iso-crypto';
 import { suite, test } from 'mocha-chain';
 import * as BrowserDerive from '#internal/iso/derive/browser.js';
 import * as NodeDerive from '#internal/iso/derive/node.js';
@@ -467,6 +473,43 @@ suite('Oracle', () => {
                         ).to.equal(compressed.toString('hex'));
                     }),
                     options
+                );
+            });
+
+            test('ECC public keys in hybrid form throw, which node:crypto accepts', async () => {
+                await fc.assert(
+                    fc.asyncProperty(privateKey, async ({ curve, key }) => {
+                        const ecdh = createECDH(curves[curve].openssl);
+                        ecdh.setPrivateKey(keyBytes(key, curve));
+                        const hybrid = new Uint8Array(ecdh.getPublicKey(null, 'hybrid'));
+                        const peer = createECDH(curves[curve].openssl);
+                        peer.generateKeys();
+                        // node:crypto takes it as the uncompressed key
+                        expect(hex(peer.computeSecret(hybrid))).to.equal(
+                            hex(peer.computeSecret(ecdh.getPublicKey()))
+                        );
+                        const message =
+                            'Public key is in hybrid form (prefix 06 or 07), which iso-crypto does not support: ' +
+                            'give it compressed or uncompressed';
+                        await expect(
+                            build.ecc.eccEncrypt(
+                                {
+                                    data: 'data',
+                                    privateKey: new Uint8Array(peer.getPrivateKey()),
+                                    publicKey: hybrid,
+                                },
+                                { curve }
+                            )
+                        )
+                            .to.be.rejectedWith(IsoCryptoInputError)
+                            .and.eventually.have.property('message', message);
+                        for (const convert of [compressEccPublicKey, decompressEccPublicKey]) {
+                            expect(() => convert(hybrid, curve))
+                                .to.throw(IsoCryptoInputError)
+                                .with.property('message', message);
+                        }
+                    }),
+                    { ...options, numRuns: 20 }
                 );
             });
 

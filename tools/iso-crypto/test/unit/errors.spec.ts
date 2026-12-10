@@ -140,6 +140,28 @@ const uncompressedOffCurveKey = IsoCrypto.decode({
     encoding: 'hex',
 });
 
+const hybridKey =
+    'Public key is in hybrid form (prefix 06 or 07), which iso-crypto does not support: give it compressed or ' +
+    'uncompressed';
+/**
+ * `publicKey` in hybrid form: uncompressed, with 06 or 07 for the parity of y in place of the prefix 04.
+ *
+ * @param parity - parity of y the prefix gives
+ * @returns hybrid public key
+ */
+const hybrid = (parity: 'right' | 'wrong'): Uint8Array<ArrayBuffer> => {
+    const key = IsoCrypto.decompressEccPublicKey(publicKey);
+    const odd = key.at(-1)! % 2;
+    key[0] = 6 + (parity === 'right' ? odd : 1 - odd);
+    return key;
+};
+const hybridPublicKey = hybrid('right');
+const wrongParityHybridPublicKey = hybrid('wrong');
+const offCurveHybridKey = IsoCrypto.decode({
+    text: `06${'1'.padStart(128, '0')}`,
+    encoding: 'hex',
+});
+
 const tamperedGcm = async (build: Build, alter: (encrypted: Uint8Array) => void) => {
     const { encrypted, iv } = await build.encrypt.encrypt(
         { data: 'Rosslyn Chapel', secret },
@@ -860,6 +882,49 @@ const failures: readonly Failure[] = [
                 ) as never
             ),
         outcomes: invalidOption,
+    },
+    {
+        name: 'A public key in hybrid form',
+        error: IsoCryptoInputError,
+        message: hybridKey,
+        run: async build =>
+            build.ecc.eccEncrypt({ privateKey, data: 'data', publicKey: hybridPublicKey }),
+        outcomes: both(own(Error, {})),
+    },
+    {
+        name: 'A public key in hybrid form, with the wrong parity',
+        error: IsoCryptoInputError,
+        message: hybridKey,
+        run: async build =>
+            build.ecc.eccDecrypt({
+                privateKey,
+                publicKey: wrongParityHybridPublicKey,
+                encrypted: new Uint8Array(32),
+                iv: new Uint8Array(12),
+            }),
+        outcomes: both(own(Error, {})),
+    },
+    {
+        name: 'A public key in hybrid form that is not a point on the curve',
+        error: IsoCryptoInputError,
+        message: hybridKey,
+        run: async build =>
+            build.ecc.eccEncrypt({ privateKey, data: 'data', publicKey: offCurveHybridKey }),
+        outcomes: both(own(Error, {})),
+    },
+    {
+        name: 'A public key in hybrid form to compress',
+        error: IsoCryptoInputError,
+        message: hybridKey,
+        run: build => build.common.compressEccPublicKey(hybridPublicKey),
+        outcomes: both(own(Error, {})),
+    },
+    {
+        name: 'A public key in hybrid form to decompress',
+        error: IsoCryptoInputError,
+        message: hybridKey,
+        run: build => build.common.decompressEccPublicKey(hybridPublicKey),
+        outcomes: both(own(Error, {})),
     },
     {
         name: 'Tampered GCM content',

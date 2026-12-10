@@ -424,6 +424,50 @@ const failures: readonly Failure[] = [
         },
     },
     {
+        name: 'A public key in hybrid form',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'Error',
+        run: async iso => {
+            const publicKey = iso.decompressEccPublicKey(
+                iso.generateEccPublicKey(new Uint8Array([8]))
+            );
+            // The hybrid prefix, 06 or 07 by the parity of y, in place of the uncompressed 04
+            publicKey[0] = 6 + (publicKey.at(-1)! % 2);
+            return iso.eccEncrypt({ data: 'data', privateKey: new Uint8Array([7]), publicKey });
+        },
+    },
+    {
+        name: 'A public key in hybrid form that is not a point on the curve',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'Error',
+        run: async iso => {
+            const x = iso.generateEccPublicKey(new Uint8Array([8])).subarray(1);
+            // No point (x, 0) is on the curve
+            const publicKey = new Uint8Array([6, ...x, ...new Uint8Array(x.length)]);
+            return iso.eccDecrypt({
+                publicKey,
+                privateKey: new Uint8Array([7]),
+                encrypted: new Uint8Array(32),
+                iv: new Uint8Array(12),
+            });
+        },
+    },
+    {
+        name: 'A public key in hybrid form to compress',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'Error',
+        run: async iso => {
+            const publicKey = iso.decompressEccPublicKey(
+                iso.generateEccPublicKey(new Uint8Array([8]))
+            );
+            publicKey[0] = 6 + (publicKey.at(-1)! % 2);
+            return iso.compressEccPublicKey(publicKey);
+        },
+    },
+    {
         name: 'Tampered GCM content',
         error: 'IsoCryptoDecryptionError',
         cause: 'OperationError',
