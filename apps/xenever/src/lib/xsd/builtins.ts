@@ -24,7 +24,7 @@ export const xsd11Types: ReadonlySet<string> = new Set([
  * elements, kept as nodes and validated laxly, against the global declarations of their names when there are
  * any, or the named types their `xsi:type` names, or as `xs:anyType` itself, so a declared element is validated
  * however deep it is
- * ([XSD 1.1 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema11-1/#builtin-ctd)). It has its name, which `parse`
+ * ([XSD 1.0 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema-1/#ur-type-itself)). It has its name, which `parse`
  * knows it by: every type derives from it, so the type an `xsi:type` names only validates an element of it.
  *
  * @param elements - the global element declarations of the schema set
@@ -59,38 +59,6 @@ export const createAnyType = (
         },
     };
     return anyType;
-};
-
-/**
- * Whether a complex type defines `xs:anyType` as {@link createAnyType} builds it, as the schema for schemas
- * does: mixed, with one lax wildcard of any element, any number of times, as its sequence, and one lax wildcard
- * of any attribute as its only attribute ([XSD 1.0 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema-1/#ur-type-itself)).
- *
- * @param type - the type, as the loader built it
- * @returns whether it does
- */
-export const isAnyTypeDefinition = (type: ComplexType): boolean => {
-    const [attribute, ...otherAttributes] = type.attributes ?? [];
-    const { content } = type;
-    const [particle, ...otherParticles] = content?.kind === 'sequence' ? content.particles : [];
-    return (
-        type.mixed === true &&
-        type.abstract === undefined &&
-        otherAttributes.length === 0 &&
-        attribute?.kind === 'anyAttribute' &&
-        attribute.processContents === 'lax' &&
-        attribute.namespace === undefined &&
-        attribute.notNamespace === undefined &&
-        content?.minOccurs === undefined &&
-        content?.maxOccurs === undefined &&
-        otherParticles.length === 0 &&
-        particle?.kind === 'any' &&
-        particle.processContents === 'lax' &&
-        particle.namespace === undefined &&
-        particle.notNamespace === undefined &&
-        particle.minOccurs === 0 &&
-        particle.maxOccurs === 'unbounded'
-    );
 };
 
 /**

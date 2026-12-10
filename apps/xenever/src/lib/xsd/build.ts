@@ -36,6 +36,7 @@ import { element as buildElement, lazy } from '#internal/lib/schema/builders.js'
 import {
     builtinBases,
     builtinsDerivedFrom,
+    hasAnyTypeShape,
     listKinds,
 } from '#internal/lib/schema/builtin-types.js';
 import { ShapeConflictError } from '#internal/lib/schema/check.js';
@@ -48,7 +49,6 @@ import {
     atomicKinds,
     createAnyType,
     createXmlAttributes,
-    isAnyTypeDefinition,
     xmlSpecialAttributes,
     xsd11Types,
 } from './builtins.js';
@@ -820,10 +820,10 @@ export class SchemaBuilder {
         for (const { at, isGlobal } of this.#queue) {
             this.#fill(at, isGlobal);
         }
-        if (this.#anyTypeDefinition && !isAnyTypeDefinition(this.#anyTypeDefinition.type)) {
+        if (this.#anyTypeDefinition && !hasAnyTypeShape(this.#anyTypeDefinition.type)) {
             invalid(
                 this.#anyTypeDefinition.at,
-                'A complex type named `anyType` in the XML Schema namespace is `xs:anyType`, which every schema has, so it must define it as it is: mixed, with one lax wildcard of any element, any number of times, in a sequence, and one lax wildcard of any attribute'
+                'A complex type named `anyType` in the XML Schema namespace is `xs:anyType`, which every schema has, so it must define it as it is: not abstract, mixed, with one lax wildcard of any element, any number of times, in a sequence, and one lax wildcard of any attribute'
             );
         }
         this.#checkRefers();

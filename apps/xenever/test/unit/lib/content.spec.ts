@@ -729,7 +729,7 @@ suite('Content', () => {
                         )
                     )
                 )
-                    .to.throw(XeneverInvalidSchemaError, /needs `xs:anyType`'s content/v)
+                    .to.throw(XeneverInvalidSchemaError, /needs `xs:anyType`'s shape/v)
                     .that.includes({ path: '/type/content/particles/0/anyType()' });
             });
         });

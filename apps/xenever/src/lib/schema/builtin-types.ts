@@ -168,3 +168,64 @@ export const builtinType = (localName: string): CompiledType => {
     }
     return compiled;
 };
+
+/**
+ * A wildcard of the schema value, its properties already checked.
+ */
+type WildcardRecord = Readonly<Record<string, unknown>>;
+
+/**
+ * Whether a wildcard is lax and allows any namespace.
+ *
+ * @param wildcard - the wildcard, if any
+ * @param kind - `any` or `anyAttribute`
+ * @returns whether it is of that kind, lax and of any namespace
+ */
+const isAnyLax = (wildcard: WildcardRecord | undefined, kind: string): boolean =>
+    wildcard?.kind === kind &&
+    wildcard.processContents === 'lax' &&
+    wildcard.namespace === undefined &&
+    wildcard.notNamespace === undefined;
+
+/**
+ * Whether a `minOccurs` or `maxOccurs` is 1.
+ *
+ * @param occurs - its value, `undefined` for the default
+ * @returns whether it is 1
+ */
+const isOnce = (occurs: unknown): boolean => occurs === undefined || occurs === 1;
+
+/**
+ * Whether a complex type has the shape of `xs:anyType`, the ur-type
+ * ([XSD 1.0 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema-1/#ur-type-itself)): not abstract, mixed, one lax
+ * wildcard of any attribute as its only attribute, and a sequence occurring once of one lax wildcard of any
+ * element, any number of times. `parse` knows `xs:anyType` by its name alone, and once a type an `xsi:type`
+ * names has validated an element, reads the element as `xs:anyType` again, which must hold all it may have; a
+ * type of that name with any other shape would also differ from the `xs:anyType` of the XSD it stands for.
+ * The wildcards' `declarations`, `types` and `anyType` only say what they validate, so may be any. Both the
+ * schema compiler and the XSD loader check a type named `anyType` in the XML Schema namespace with this.
+ *
+ * @param type - the complex type, its properties already checked
+ * @returns whether it has that shape
+ */
+export const hasAnyTypeShape = (type: object): boolean => {
+    const record = type as Readonly<Record<string, unknown>>;
+    const attributes = (record.attributes ?? []) as readonly WildcardRecord[];
+    const content = record.content as
+        | (WildcardRecord & { readonly particles?: readonly WildcardRecord[] })
+        | undefined;
+    const particles = content?.kind === 'sequence' ? content.particles! : [];
+    const [particle] = particles;
+    return (
+        record.abstract !== true &&
+        record.mixed === true &&
+        attributes.length === 1 &&
+        isAnyLax(attributes[0], 'anyAttribute') &&
+        isOnce(content?.minOccurs) &&
+        isOnce(content?.maxOccurs) &&
+        particles.length === 1 &&
+        isAnyLax(particle, 'any') &&
+        particle!.minOccurs === 0 &&
+        particle!.maxOccurs === 'unbounded'
+    );
+};

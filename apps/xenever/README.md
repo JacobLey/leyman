@@ -177,7 +177,7 @@ parse(
 // ' AB ': valid as a `Code`, and read as an `xs:string`
 ```
 
-An element of `xs:anyType` (the complex type named `anyType` in the XML Schema namespace) keeps its untyped value the same way. Every type derives from `xs:anyType`, so it may be given any built-in type, unless it has `blockBuiltins: true`, and any type its `types` lists, simple or complex. What the type named validates isn't validated again by the global declarations its wildcards have. `parse` knows `xs:anyType` by its name alone, so when you write it with the builders, give it the content `loadXsd` does, with `declarations`, `types` and `anyType` on its wildcards for what they should validate. A type of that name without it would drop what the type `xsi:type` names validated, so it throws `XeneverInvalidSchemaError`:
+An element of `xs:anyType` (the complex type named `anyType` in the XML Schema namespace) keeps its untyped value the same way. Every type derives from `xs:anyType`, so it may be given any built-in type, unless it has `blockBuiltins: true`, and any type its `types` lists, simple or complex. What the type named validates isn't validated again by the global declarations its wildcards have. `parse` knows `xs:anyType` by its name alone, so when you write it with the builders, give it XSD's shape, as `loadXsd` does: not abstract, mixed, a lax attribute wildcard, and a sequence of one lax element wildcard, any number of times, with `declarations`, `types` and `anyType` on the wildcards for what they should validate. A type of that name with another shape would drop what the type `xsi:type` names validated, so it throws `XeneverInvalidSchemaError`:
 
 <!-- twoslash
 import { x } from 'xenever';

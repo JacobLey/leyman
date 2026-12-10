@@ -1689,7 +1689,7 @@ suite('parse', () => {
             }
         });
 
-        test('Rejects a type named xs:anyType without its content', () => {
+        test('Rejects a type named xs:anyType without its shape', () => {
             const xsd = 'http://www.w3.org/2001/XMLSchema';
             const anyContent = x.sequence([
                 x.any({ processContents: 'lax', minOccurs: 0, maxOccurs: 'unbounded' }),
@@ -1697,6 +1697,47 @@ suite('parse', () => {
             const anyAttributes = [x.anyAttribute({ processContents: 'lax' })];
             for (const type of [
                 x.complex({ name: 'anyType', namespace: xsd }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    abstract: true,
+                    mixed: true,
+                    attributes: anyAttributes,
+                    content: anyContent,
+                }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: anyAttributes,
+                    content: x.choice([
+                        x.any({ processContents: 'lax', minOccurs: 0, maxOccurs: 'unbounded' }),
+                    ]),
+                }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: anyAttributes,
+                    content: x.sequence(
+                        [x.any({ processContents: 'lax', minOccurs: 0, maxOccurs: 'unbounded' })],
+                        { maxOccurs: 2 }
+                    ),
+                }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: anyAttributes,
+                    content: x.sequence([x.any({ minOccurs: 0, maxOccurs: 'unbounded' })]),
+                }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: [x.anyAttribute({ processContents: 'skip' })],
+                    content: anyContent,
+                }),
                 x.complex({ name: 'anyType', namespace: xsd, text: x.string() }),
                 x.complex({ name: 'anyType', namespace: xsd, attributes: anyAttributes }),
                 x.complex({ name: 'anyType', namespace: xsd, content: anyContent }),
@@ -1760,7 +1801,7 @@ suite('parse', () => {
                     .that.includes({ path: '/type' })
                     .and.has.property('message')
                     .that.matches(
-                        /^A complex type named `anyType` in the XML Schema namespace is read as `xs:anyType`, so it needs `xs:anyType`'s content/v
+                        /^A complex type named `anyType` in the XML Schema namespace is read as `xs:anyType`, so it needs `xs:anyType`'s shape/v
                     );
             }
         });
