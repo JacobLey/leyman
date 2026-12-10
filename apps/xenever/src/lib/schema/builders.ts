@@ -667,8 +667,9 @@ export type AnyOptions = Omit<Any, 'kind'>;
  * An element wildcard: elements it allows are kept as `x.XmlNode`s under the `#any` key. As in XSD, it is
  * `processContents: 'strict'` by default, so each element needs one of its `declarations` (global element
  * declarations, matched by name) and is validated against it; `lax` validates only those with a declaration,
- * and `skip` none. With `anyType`, a lax wildcard validates an element without a declaration as `xs:anyType`,
- * so the declared elements and attributes it holds are validated too.
+ * and `skip` none, so a `skip` wildcard can't have `declarations`, `types` or `anyType`. With `anyType`, a lax
+ * wildcard validates an element without a declaration as `xs:anyType`, so the declared elements and
+ * attributes it holds are validated too.
  *
  * @example
  * ```ts
@@ -692,7 +693,8 @@ export type AnyAttributeOptions = Omit<AnyAttribute, 'kind'>;
  * An attribute wildcard, among a complex type's `attributes`: attributes it allows are kept as
  * `x.XmlAttribute`s in `attributes['#any']`. As in XSD, it is `processContents: 'strict'` by default, so each
  * attribute needs one of its `declarations` (global attribute declarations, matched by name) and is validated
- * against it; `lax` validates only those with a declaration, and `skip` none.
+ * against it; `lax` validates only those with a declaration, and `skip` none, so a `skip` wildcard can't have
+ * `declarations`.
  *
  * @param options - namespace constraint, `processContents` and `declarations`
  * @returns the wildcard

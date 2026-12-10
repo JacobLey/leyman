@@ -240,10 +240,9 @@ const attributeType = (
     if (namespace === xsiNamespace) {
         return xsiTypes.get(localName) ?? null;
     }
-    const wildcard = complex?.anyAttribute;
+    // A wildcard that skips what it matches has no declarations.
     const declaration: CompiledAttribute | undefined =
-        complex?.attributes.get(name) ??
-        (wildcard?.processContents === 'skip' ? undefined : wildcard?.declarations.get(name));
+        complex?.attributes.get(name) ?? complex?.anyAttribute?.declarations.get(name);
     return declaration?.type ?? null;
 };
 

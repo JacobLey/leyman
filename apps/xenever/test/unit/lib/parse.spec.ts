@@ -777,19 +777,22 @@ suite('parse', () => {
         });
 
         test('Counts IDs and IDREFs of validated wildcard content only', () => {
-            const wrapped = (processContents: 'lax' | 'skip') =>
+            const wrapped = (wildcard: x.Any) =>
                 x.element(
                     'r',
                     x.complex({
                         attributes: [x.attribute('ref', x.idref())],
-                        content: x.sequence([
-                            x.any({ processContents, declarations: () => [node] }),
-                        ]),
+                        content: x.sequence([wildcard]),
                     })
                 );
-            expect(() => parse('<r ref="a"><node id="a"/></r>', wrapped('lax'))).not.to.throw();
+            const lax = wrapped(x.any({ processContents: 'lax', declarations: () => [node] }));
+            expect(() => parse('<r ref="a"><node id="a"/></r>', lax)).not.to.throw();
             expectInvalid(
-                () => parse('<r ref="a"><node id="a"/></r>', wrapped('skip')),
+                () =>
+                    parse(
+                        '<r ref="a"><node id="a"/></r>',
+                        wrapped(x.any({ processContents: 'skip' }))
+                    ),
                 /IDREF "a"/v,
                 {
                     path: '/r/@ref',

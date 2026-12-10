@@ -565,8 +565,24 @@ suite('Content', () => {
         });
 
         test('Validates nothing when skipped', () => {
-            const skip = wrap(x.any({ processContents: 'skip', declarations: () => [note] }));
+            const skip = wrap(x.any({ processContents: 'skip' }));
             expect(parse('<r><note>x</note></r>', skip).children['#any']).to.have.length(1);
+        });
+
+        test('Rejects `declarations`, `types` and `anyType` on a wildcard that skips what it matches', () => {
+            for (const [property, options] of [
+                ['declarations', { declarations: () => [note] }],
+                ['types', { types: () => [] }],
+                ['anyType', { anyType: () => x.complex({}) as never }],
+            ] as const) {
+                expect(() => parse('<r/>', wrap(x.any({ processContents: 'skip', ...options }))))
+                    .to.throw(XeneverInvalidSchemaError)
+                    .that.includes({ path: `/type/content/particles/0/${property}` })
+                    .and.has.property(
+                        'message',
+                        `A wildcard that skips what it matches validates nothing, so it can't have \`${property}\` (at /type/content/particles/0/${property})`
+                    );
+            }
         });
 
         test('Validates an element without a declaration as the type its xsi:type names', () => {
@@ -698,18 +714,6 @@ suite('Content', () => {
                 ).to.have.length(1);
             });
 
-            test('Rejects `anyType` on a wildcard that skips what it matches', () => {
-                expect(() =>
-                    parse('<r/>', wrap(x.any({ processContents: 'skip', anyType: () => anyType })))
-                )
-                    .to.throw(XeneverInvalidSchemaError)
-                    .that.includes({ path: '/type/content/particles/0/anyType' })
-                    .and.has.property('message')
-                    .that.matches(
-                        /^A wildcard that skips what it matches validates nothing as `xs:anyType`, so it can't have `anyType`/v
-                    );
-            });
-
             test('Rejects an `anyType` that is not a function returning xs:anyType', () => {
                 expect(() => parse('<r/>', wrap(x.any({ anyType: anyType as never }))))
                     .to.throw(XeneverInvalidSchemaError, /^Expected `anyType` to be a function/v)
@@ -750,7 +754,7 @@ suite('Content', () => {
             expect(
                 parse(
                     `<r ${xsi}><other xsi:type="t"/></r>`,
-                    wrap(x.any({ processContents: 'skip', types: () => [] }))
+                    wrap(x.any({ processContents: 'skip' }))
                 ).children['#any']
             ).to.have.length(1);
         });
@@ -869,12 +873,27 @@ suite('Content', () => {
                     path: '/r/@f:flag',
                 }
             );
-            const skip = withAttributes(
-                x.anyAttribute({ processContents: 'skip', declarations: () => [flag] })
-            );
+            const skip = withAttributes(x.anyAttribute({ processContents: 'skip' }));
             expect(
                 parse('<r xmlns:f="urn:f" f:flag="yes"/>', skip).attributes['#any']
             ).to.have.length(1);
+        });
+
+        test('Rejects `declarations` on an attribute wildcard that skips what it matches', () => {
+            expect(() =>
+                parse(
+                    '<r/>',
+                    withAttributes(
+                        x.anyAttribute({ processContents: 'skip', declarations: () => [flag] })
+                    )
+                )
+            )
+                .to.throw(XeneverInvalidSchemaError)
+                .that.includes({ path: '/type/attributes/0/declarations' })
+                .and.has.property(
+                    'message',
+                    "A wildcard that skips what it matches validates nothing, so it can't have `declarations` (at /type/attributes/0/declarations)"
+                );
         });
     });
 

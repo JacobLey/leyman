@@ -465,8 +465,9 @@ export interface AnyAttribute extends NamespaceConstraint {
      */
     readonly processContents?: ProcessContents;
     /**
-     * The global attribute declarations an allowed attribute is validated against, by name, unless
-     * `processContents` is `skip`. A getter, read when the schema is first used, as `x.lazy`'s is.
+     * The global attribute declarations an allowed attribute is validated against, by name. A wildcard whose
+     * `processContents` is `skip` validates nothing, so can't have them. A getter, read when the schema is
+     * first used, as `x.lazy`'s is.
      */
     readonly declarations?: () => readonly Attribute[];
 }
@@ -484,23 +485,23 @@ export interface Any extends NamespaceConstraint, Occurs {
      */
     readonly processContents?: ProcessContents;
     /**
-     * The global element declarations an allowed element is validated against, by name, unless
-     * `processContents` is `skip`. A getter, read when the schema is first used, as `x.lazy`'s is, so it may
-     * name declarations defined later.
+     * The global element declarations an allowed element is validated against, by name. A wildcard whose
+     * `processContents` is `skip` validates nothing, so can't have them. A getter, read when the schema is
+     * first used, as `x.lazy`'s is, so it may name declarations defined later.
      */
     readonly declarations?: () => readonly Element[];
     /**
-     * The named types an `xsi:type` may select for an element it allows that none of `declarations` declares,
-     * unless `processContents` is `skip`. Such an element is validated as the type selected, which may also be
-     * any built-in type, and kept as an {@link XmlNode} all the same
-     * ([XSD 1.0 Part 1 §3.10.1](https://www.w3.org/TR/xmlschema-1/#Wildcard_details)): even a `strict`
-     * wildcard needs no declaration for it. A getter, read when the schema is first used.
+     * The named types an `xsi:type` may select for an element it allows that none of `declarations` declares.
+     * Such an element is validated as the type selected, which may also be any built-in type, and kept as an
+     * {@link XmlNode} all the same ([XSD 1.0 Part 1 §3.10.1](https://www.w3.org/TR/xmlschema-1/#Wildcard_details)):
+     * even a `strict` wildcard needs no declaration for it. A wildcard whose `processContents` is `skip`
+     * validates nothing, so can't have them. A getter, read when the schema is first used.
      */
     readonly types?: () => readonly Type[];
     /**
      * `xs:anyType` (a complex type named `anyType` in the XML Schema namespace, with its content), which an
-     * element it allows that none of `declarations` declares is validated as: when the element has no `xsi:type` and `processContents` is `lax`, or its `xsi:type` names
-     * `xs:anyType`. That is XSD's lax assessment
+     * element it allows that none of `declarations` declares is validated as: when the element has no
+     * `xsi:type` and `processContents` is `lax`, or its `xsi:type` names `xs:anyType`. That is XSD's lax assessment
      * ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), the definition after clause
      * 2): `xs:anyType`'s wildcards then validate the element's attributes and children against their global
      * declarations, and the children no declaration declares in turn, so a declared element is validated

@@ -95,7 +95,7 @@ export interface CompiledWildcard<Declaration> {
     readonly label: string;
     readonly processContents: ProcessContents;
     /**
-     * Its declarations by expanded name.
+     * Its declarations by expanded name, none when it skips what it matches.
      */
     readonly declarations: ReadonlyMap<string, Declaration>;
 }
@@ -641,7 +641,13 @@ const getterResult = (owner: object, get: () => unknown): unknown => {
 const processContentsValues: ReadonlySet<unknown> = new Set(['skip', 'lax', 'strict']);
 
 /**
- * Checks and compiles a wildcard: its namespace constraint, `processContents` and declarations.
+ * The options of a wildcard that only matter when it validates what it matches, which `skip` doesn't.
+ */
+const skipIgnores = ['declarations', 'types', 'anyType'] as const;
+
+/**
+ * Checks and compiles a wildcard: its namespace constraint, `processContents` and declarations. A wildcard
+ * whose `processContents` is `skip` can't have `declarations`, `types` or `anyType`.
  *
  * @param record - the wildcard's schema value, already checked to be an object
  * @param noun - `element` or `attribute`, for its error label
@@ -666,6 +672,17 @@ const compileWildcard = <
         invalidSchema('`processContents` must be `skip`, `lax` or `strict`', processContentsPath);
     }
     const processContents = (record.processContents ?? 'strict') as ProcessContents;
+    if (processContents === 'skip') {
+        // Each says how what the wildcard matches is validated; an attribute wildcard has only `declarations`.
+        for (const property of skipIgnores) {
+            if (record[property] !== undefined) {
+                invalidSchema(
+                    `A wildcard that skips what it matches validates nothing, so it can't have \`${property}\``,
+                    childPath(path, property)
+                );
+            }
+        }
+    }
     const declarations = new Map<string, Declaration>();
     if (record.declarations !== undefined) {
         const getterPath = childPath(path, 'declarations');
@@ -1056,8 +1073,7 @@ const compileTypes = (
  * @param record - the wildcard's schema value, already checked to be an object
  * @param path - path to it
  * @param set - receives the compiled type, unless the wildcard has none
- * @throws {XeneverInvalidSchemaError} when `anyType` isn't a function returning `xs:anyType`, or the wildcard
- * skips what it matches
+ * @throws {XeneverInvalidSchemaError} when `anyType` isn't a function returning `xs:anyType`
  */
 const compileWildcardAnyType = (
     record: Readonly<Record<string, unknown>>,
@@ -1068,12 +1084,6 @@ const compileWildcardAnyType = (
         return;
     }
     const getterPath = childPath(path, 'anyType');
-    if (record.processContents === 'skip') {
-        invalidSchema(
-            "A wildcard that skips what it matches validates nothing as `xs:anyType`, so it can't have `anyType`",
-            getterPath
-        );
-    }
     if (typeof record.anyType !== 'function') {
         invalidSchema('Expected `anyType` to be a function', getterPath);
     }

@@ -701,12 +701,7 @@ suite('Identity constraints', () => {
             const skipped = x.element(
                 'r',
                 x.complex({
-                    attributes: [
-                        x.anyAttribute({
-                            processContents: 'skip',
-                            declarations: () => [x.attribute('v', x.int())],
-                        }),
-                    ],
+                    attributes: [x.anyAttribute({ processContents: 'skip' })],
                     content: x.sequence([x.any({ processContents: 'skip', minOccurs: 0 })]),
                 }),
                 { identity: [x.unique('u', '.', ['@v']), x.unique('w', 'x', ['.'])] }
