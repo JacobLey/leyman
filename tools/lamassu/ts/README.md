@@ -1,11 +1,183 @@
+<div style="text-align:center">
+
 # lamassu
 
 A typed authorization gate that checks every row before your app sees it, with rules as data, batched fact loading and verdicts that explain themselves.
 
-It is being built. The specification it follows is versioned:
+[![npm package](https://badge.fury.io/js/lamassu.svg)](https://www.npmjs.com/package/lamassu)
+[![License](https://img.shields.io/npm/l/lamassu.svg)](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/LICENSE)
+
+</div>
+
+Most apps check permissions in the handler: load the document, then ask whether this user may see it. Every new endpoint, export or background job has to remember to ask, and the one that forgets leaks. Rules written as code are also opaque: nothing can list which facts they read, batch the lookups for a page of rows, or say why a row was hidden.
+
+Ideally every row would pass one gate on its way out, the rules would be data a tool can read, and a page of fifty rows would cost a handful of batched lookups rather than fifty.
+
+`lamassu` is that gate. A policy names resources, their columns, the **views** (sets of columns) a caller can ask for, and each view's allow and deny rules, written in a small closed language. A gate is created per request for one principal, and every row goes through it: `filter` drops what the principal may not see, `require` throws, `read` loads by key, and `explain` says why.
+
+- Rules are plain data with a published JSON Schema, written with a typed builder or imported from a file. Both make the same policy.
+- Facts are loaded in a fixed order of tiers, batched across rows, and only for rows whose pending rules still need them. A rule decided by a column never waits on a lookup.
+- Deny rules always win, whatever their order. A gate refuses to start without a source for any fact a deny rule reads, and an unanswered key fails closed.
+- Principals cover users, agents acting for a user within a scope, services acting about a user, and audited services with no user.
+- Verdicts name the deciding rule, the tier, and a reason code safe to show the user.
+
+It follows a language-neutral [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/SPEC.md), version 0.1 (exported as `SPEC_VERSION`), with shared test vectors. Version 0.1 is the core over in-memory loaders: there is no SQL compiler yet, so rules don't narrow a database query.
+
+Don't use it for rules that need unbounded recursion or a graph search: hierarchies are facts your loaders compute.
+
+## Contents
+
+- [Install](#install)
+- [Example](#example)
+- [Usage](#usage)
+  - [Writing rules](#writing-rules)
+  - [Sources](#sources)
+  - [Principals](#principals)
+  - [Verdicts](#verdicts)
+  - [Copies](#copies)
+  - [Importing a policy](#importing-a-policy)
+- [API](#api)
+
+## Install
+
+```sh
+npm i lamassu
+```
+
+ESM only, with no dependencies.
+
+## Example
 
 ```ts
-import { SPEC_VERSION } from 'lamassu';
+import { buildPolicy, createGate, definePolicy, defineSchema } from 'lamassu';
 
-console.log(SPEC_VERSION);
+const schema = defineSchema({
+    subject: 'string',
+    facts: { memberWorkspaces: 'set<string>', suspended: 'boolean' },
+    resources: {
+        document: {
+            key: 'id',
+            columns: { id: 'string', workspaceId: 'string', title: 'string', body: 'string', createdBy: 'string' },
+            immutable: ['workspaceId', 'createdBy'],
+            facts: { legalHold: { key: 'id', type: 'boolean' } },
+            views: { envelope: ['id', 'title'], body: ['id', 'body'] },
+        },
+    },
+});
+
+const policy = definePolicy(
+    buildPolicy(schema, {
+        document: $ => ({
+            views: {
+                envelope: {
+                    allow: [
+                        $.rule('author', $.eq($.col('createdBy'), $.subject())),
+                        $.rule('member', $.in($.col('workspaceId'), $.fact('memberWorkspaces'))),
+                    ],
+                    deny: [$.rule('suspended', $.is($.fact('suspended')), { reason: 'suspended' })],
+                },
+                body: {
+                    allow: [$.rule('envelope', $.visible('document.envelope', ['id']))],
+                    deny: [$.rule('legalHold', $.is($.fact('legalHold')), { reason: 'legal-hold' })],
+                },
+            },
+        }),
+    })
+);
+
+const auditLog: unknown[] = [];
+const gate = createGate(policy, {
+    principal: { kind: 'user', id: 'ada' },
+    now: Date.now(),
+    audit: entry => {
+        auditLog.push(entry);
+    },
+    sources: {
+        facts: {
+            memberWorkspaces: () => ['w1'],
+            suspended: () => false,
+        },
+        resources: {
+            document: { facts: { legalHold: keys => keys.map(() => false) } },
+        },
+    },
+});
+
+const rows = [
+    { id: 'd1', workspaceId: 'w1', title: 'Roadmap', body: 'Ship it', createdBy: 'bob' },
+    { id: 'd2', workspaceId: 'w2', title: 'Minutes', body: 'Quiet', createdBy: 'cy' },
+];
+const { visible } = await gate.filter('document', rows, { require: ['envelope'], optional: ['body'] });
+// [{ id: 'd1', title: 'Roadmap', views: { body: { granted: true, value: { id: 'd1', body: 'Ship it' } } } }]
 ```
+
+Leaving out `suspended` or `legalHold` from `sources` is a compile error, since deny rules read them.
+
+## Usage
+
+### Writing rules
+
+`defineSchema` declares the subject's type, the viewer facts (facts about the request, such as the workspaces the subject belongs to), and each resource: its key, typed columns, immutable columns, row facts (keyed by some of its columns) and views. `buildPolicy` takes a function per resource that receives a kit, `$`, and returns each view's `allow` and `deny` rules and the resource's `near` rules. Every name is checked as you type.
+
+| Kit                                      | Reads or tests                                                        |
+| ---------------------------------------- | --------------------------------------------------------------------- |
+| `$.col(column)`                          | a column of the row                                                   |
+| `$.fact(name)`, `$.field(name, field)`   | a viewer or row fact, or a field of a record fact                     |
+| `$.now()`, `$.subject()`                 | the gate's `now` (epoch milliseconds) and the subject                 |
+| `$.eq`, `$.ne`                           | two values of one type (or a value and a literal)                     |
+| `$.lt`, `$.le`, `$.gt`, `$.ge`           | integers or timestamps                                                |
+| `$.in(value, set)`, `$.intersects(a, b)` | membership, and sets sharing an element                               |
+| `$.isNull(value)`, `$.is(boolean)`       | a nullable value is null; a boolean is true                           |
+| `$.and`, `$.or`, `$.not`, `$.constant`   | combine conditions                                                    |
+| `$.visible('resource.view', [via])`      | the principal may see that view of the row the `via` columns point to |
+| `$.unsafeCode(name, declaration, fn)`    | a condition written as code (see below)                               |
+| `$.rule(name, condition, { reason? })`   | a rule; `reason` is a code safe to show the user                      |
+
+A comparison with null is false, and `isNull` is the only test for null. A row is allowed a view when some allow rule holds and no deny rule does; deny rules win whatever their order. A view with no allow rules allows nothing.
+
+`$.unsafeCode` is the escape hatch for what the language can't say. It declares the columns and facts it reads, gets them typed, and must return a boolean synchronously. Nothing can read inside it, so it is never safe on a stale copy, and each call that runs it is reported to the audit sink.
+
+### Sources
+
+Facts and rows come from your loaders, given to `createGate` as `sources`. A viewer fact loader returns the value; a row fact loader gets a batch of keys and returns one value per key, in order; a resource's `load` gets keys and returns each row or `null`. Every loader gets `{ subject, now }`.
+
+The gate loads facts in a fixed order of tiers: viewer facts, then row facts, then delegations. At each tier it loads a fact, in one batch, for the rows whose pending rules still need it, so a row decided by its columns never causes a lookup. `null` is an answer; a loader that leaves a key unanswered, or answers with a value of the wrong type, throws `LamassuLoaderError` rather than guessing.
+
+Every fact a deny rule reads must have a source, which the types enforce and `createGate` checks. An allow rule whose facts have no source can't hold, and shows as `skipped` in verdicts.
+
+### Principals
+
+| `principal`                                          | Rules                                                 |
+| ---------------------------------------------------- | ----------------------------------------------------- |
+| `{ kind: 'user', id }`                               | each view's allow rules                               |
+| `{ kind: 'delegated', user, agent, scope }`          | the user's allow rules, only for views in `scope`     |
+| `{ kind: 'service', name, about, scope }`            | the resource's `near` rules about the subject `about` |
+| `{ kind: 'unbounded-service', name, reason, scope }` | every view in `scope`, reported to the audit sink     |
+
+Deny rules apply to everyone, and `scope` applies at every delegation hop: an agent can never see more than the user it acts for.
+
+### Verdicts
+
+`explain` returns a verdict for every row and view: the decision, the deciding rule (or `no-allow`, `outside-scope`, `unbounded-service`), the tier it was decided in, every rule's outcome, and the reasons to show. It makes the same decisions as `filter`. `require` throws `LamassuDeniedError` carrying the verdicts of the denied rows.
+
+### Copies
+
+`fromCopies` checks rows from a copy that may be stale, like a cache or a search index, without loading them. Only rules that give the same answer on a stale copy run: those that read immutable columns and facts the gate loads fresh. Rows it can't decide come back as `recheck`, to read by key.
+
+### Importing a policy
+
+A policy is plain data, with a JSON Schema at `lamassu/policy.schema.json`. `built.document` is that data, and `definePolicy(document, { code })` checks and compiles one read from a file. A policy defined this way is typed loosely (any resource, view or column), and is checked the same way at run time.
+
+## API
+
+| Export                                                    | What it does                                                                                 |
+| --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `defineSchema(schema)`                                    | declares a schema                                                                            |
+| `buildPolicy(schema, rules)`                              | writes a policy document and its code rules, typed                                           |
+| `definePolicy(built)`, `definePolicy(document, { code })` | checks and compiles a policy; throws `LamassuPolicyError` with a JSON pointer                |
+| `describePolicy(policy)`                                  | tiers, each rule's tier and copy-safety, required sources and delegations                    |
+| `createGate(policy, options)`                             | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `unsafeBypass` |
+| `memorySources(policy, world)`                            | loaders over values in memory, with a log of every call, for tests                           |
+| `SPEC_VERSION`                                            | the version of the specification this package implements                                     |
+
+Errors extend `LamassuError`: `LamassuPolicyError`, `LamassuUsageError`, `LamassuRowError`, `LamassuLoaderError`, `LamassuCodeRuleError` and `LamassuDeniedError`.
