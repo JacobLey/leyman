@@ -1216,6 +1216,8 @@ A helper that builds a schema from its arguments, called only at module scope, i
 - [json-schema-to-ts](https://www.npmjs.com/package/json-schema-to-ts) / [json-schema-to-typescript](https://www.npmjs.com/package/json-schema-to-typescript) — derive types from a plain JSON Schema, so nothing checks the schema itself.
 - [ts-json-schema-generator](https://www.npmjs.com/package/ts-json-schema-generator) — the other direction: generates JSON Schema from TypeScript types as a build step, with constraints like `maxLength` written as unchecked JSDoc tags.
 
+The [comparison page](https://jacobley.github.io/leyman/packages/juniper/comparison) builds the same schemas with Juniper, TypeBox, Zod and Valibot every night. [WHY-JUNIPER.md](https://github.com/JacobLey/leyman/blob/main/apps/juniper/WHY-JUNIPER.md#comparisons) covers what the report doesn't.
+
 ## Also See
 
 - [WHY-JUNIPER.md](https://github.com/JacobLey/leyman/blob/main/apps/juniper/WHY-JUNIPER.md) — Motivation, design decisions, and comparison to alternative libraries.

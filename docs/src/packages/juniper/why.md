@@ -4,7 +4,7 @@ description: The problems Juniper solves, its design goals and non-goals, and ho
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:3f863d190b20cc86bfa79922b593e4fc Generated from apps/juniper/WHY-JUNIPER.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit apps/juniper/WHY-JUNIPER.md instead, and the description only here. -->
+<!-- @generated-signature v1:e7ce1781c40dbd4777c5b6895edc79fe Generated from apps/juniper/WHY-JUNIPER.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit apps/juniper/WHY-JUNIPER.md instead, and the description only here. -->
 
 # Why Juniper?
 
@@ -105,14 +105,18 @@ Juniper's TypeScript types for a schema are best effort, and some JSON Schema co
 
 There are many other tools for working with JSON Schema in TypeScript. This list is not exhaustive, but it shows the main alternatives and how they differ from Juniper.
 
+The [comparison page](/packages/juniper/comparison) shows the report from last night's run. It builds the same schemas with Juniper, [TypeBox](https://www.npmjs.com/package/typebox), [Zod](https://zod.dev/) (`z.toJSONSchema()`, and Zod Mini) and [Valibot](https://valibot.dev/) (`@valibot/to-json-schema`), and checks whether each emitted schema is valid JSON Schema 2020-12 and passes Ajv's strict mode, which designed samples the JSON Schema, the inferred type and the OpenAPI 3.0 output get right, whether a keyword for another type, a misspelled keyword, a keyword set as an annotation, or a `required` key missing from `properties` fails to compile, and the bundle size. The results are there rather than here, so they stay current.
+
+What the report doesn't cover is below, as of TypeBox 1.4.3, Zod 4.6.7, Valibot 1.5.0 (with `@valibot/to-json-schema` 1.8.0), joi 18.3.2, json-schema-to-ts 3.1.1, json-schema-to-typescript 16.0.0, ts-json-schema-generator 2.10.0, typescript-json-schema 0.68.0 and Ajv 8.20.0.
+
 ### Schema builders
 
-- [TypeBox](https://www.npmjs.com/package/typebox) builds JSON Schema and TypeScript types together, and ships its own validator. Because `required` is derived from which properties are optional, and every type emits its `type`, it avoids two of the problems above. But its options accept any keyword, so `Type.Array(Type.Number(), { maxLength: 10 })` compiles, and it has no OpenAPI 3.0 output.
+- [TypeBox](https://www.npmjs.com/package/typebox) builds JSON Schema and TypeScript types together, and ships its own validator. Because `required` is derived from which properties are optional, and every type emits its `type`, it avoids two of the problems above.
 
 ### Validation libraries
 
-- [zod](https://zod.dev/) is a validation library first. Zod 4's built-in `z.toJSONSchema()` targets JSON Schema 2020-12, draft-07 and OpenAPI 3.0, and its schemas implement Standard JSON Schema. But refinements and transforms can't be expressed in JSON Schema, so they are dropped from the export or make it throw. The Zod schema is the source of truth, and the JSON Schema is a partial view of it.
-- [Valibot](https://valibot.dev/) makes the same trade-off, with its JSON Schema export in a separate package, `@valibot/to-json-schema`.
+- [zod](https://zod.dev/) is a validation library first. Zod 4's built-in `z.toJSONSchema()` targets JSON Schema 2020-12, draft-07 and OpenAPI 3.0, and its schemas implement Standard JSON Schema. But refinements and transforms can't be expressed in JSON Schema: a refinement is dropped from the export, and a transform or `z.date()` makes it throw. The Zod schema is the source of truth, and the JSON Schema is a partial view of it.
+- [Valibot](https://valibot.dev/) makes the same trade-off, with its JSON Schema export in a separate package, `@valibot/to-json-schema`, which throws on a transform, a custom check or a `Date`.
 - [joi](https://www.npmjs.com/package/joi) validates at runtime with its own schema format, and has no JSON Schema output.
 
 ### JSON Schema → TypeScript
