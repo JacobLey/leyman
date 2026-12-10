@@ -165,8 +165,8 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
     ],
     [
         'a near rule declared twice',
-        [[`${doc}/near/1/name`, 'author']],
-        `${doc}/near/1/name`,
+        [[`${doc}/views/body/near/1/name`, 'author']],
+        `${doc}/views/body/near/1/name`,
         'Near rule "author" is declared twice',
     ],
     [
@@ -237,12 +237,6 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
         [[allow, { code: 'business' }]],
         `${allow}/code`,
         'document has no code rule "business"',
-    ],
-    [
-        'a code rule in a code rule scope',
-        [[`${doc}/code/0`, { ...code, scope: { not: { code: 'business' } } }]],
-        `${doc}/code/0/scope/not/code`,
-        "a code rule's scope may not use code rules",
     ],
     [
         'a field of a fact that is not a record',
@@ -598,6 +592,7 @@ suite('analyze', () => {
                 {
                     columns: ['id'],
                     allow: [],
+                    near: [],
                     deny: [
                         {
                             name: 'self',
@@ -630,18 +625,7 @@ suite('analyze', () => {
         const isBusiness = (): boolean => true;
         const policy = compile(
             [
-                [
-                    `${doc}/code/0`,
-                    {
-                        ...code,
-                        scope: {
-                            or: [
-                                { visible: { view: 'folder.envelope', via: ['folderId'] } },
-                                { const: true },
-                            ],
-                        },
-                    },
-                ],
+                [`${doc}/code/0`, code],
                 [`${doc}/facts/3`, { name: 'pinned', key: ['id'], type: 'boolean' }],
                 [`${doc}/code/1`, { name: 'unused', columns: [], facts: ['pinned'] }],
                 [allow, { and: [{ not: { code: 'business' } }, { const: true }] }],

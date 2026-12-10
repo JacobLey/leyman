@@ -140,6 +140,7 @@ export interface CompiledView {
     readonly columns: readonly string[];
     readonly allow: readonly CompiledRule[];
     readonly deny: readonly CompiledRule[];
+    readonly near: readonly CompiledRule[];
 }
 
 /**
@@ -163,7 +164,6 @@ export interface CompiledResource {
      */
     readonly tiers: readonly TierEntry[];
     readonly views: ReadonlyMap<string, CompiledView>;
-    readonly near: readonly CompiledRule[];
 }
 
 /**
@@ -316,14 +316,12 @@ const visibleName = (view: string, via: readonly string[]): string =>
  * @param condition - the condition to walk
  * @param path - its JSON pointer
  * @param out - facts and delegations found, by name
- * @param isCodeAllowed - whether a code rule may appear (not inside a code rule's own scope)
  */
 const collect = (
     scope: Scope,
     condition: Condition,
     path: string,
-    out: Map<string, string | Condition>,
-    isCodeAllowed: boolean
+    out: Map<string, string | Condition>
 ): void => {
     const operand = (value: Operand, at: string): void => {
         if ('column' in value) {
@@ -341,10 +339,10 @@ const collect = (
         const parts = 'and' in condition ? condition.and : condition.or;
         const op = 'and' in condition ? 'and' : 'or';
         for (const [index, part] of parts.entries()) {
-            collect(scope, part, `${path}/${op}/${index}`, out, isCodeAllowed);
+            collect(scope, part, `${path}/${op}/${index}`, out);
         }
     } else if ('not' in condition) {
-        collect(scope, condition.not, `${path}/not`, out, isCodeAllowed);
+        collect(scope, condition.not, `${path}/not`, out);
     } else if ('isNull' in condition) {
         operand(condition.isNull, `${path}/isNull`);
     } else if ('visible' in condition) {
@@ -389,9 +387,6 @@ const collect = (
         }
         out.set(visibleName(view, via), condition);
     } else if ('code' in condition) {
-        if (!isCodeAllowed) {
-            fail(`${path}/code`, "a code rule's scope may not use code rules");
-        }
         const code = scope.resource.codeDocs.get(condition.code);
         if (code === undefined) {
             fail(`${path}/code`, `${scope.resourceName} has no code rule "${condition.code}"`);
@@ -725,8 +720,8 @@ const draftResource = (
         }
         checkNames(view.allow, `${at}/allow`, 'Allow rule');
         checkNames(view.deny, `${at}/deny`, 'Deny rule');
+        checkNames(view.near, `${at}/near`, 'Near rule');
     }
-    checkNames(doc.near, `${path}/near`, 'Near rule');
     return {
         name,
         doc,
@@ -744,8 +739,8 @@ interface RuleSite {
     readonly path: string;
 }
 
-const ruleSites = (name: string, doc: ResourceDocument): RuleSite[] => [
-    ...Object.entries(doc.views).flatMap(([viewName, view]) => [
+const ruleSites = (name: string, doc: ResourceDocument): RuleSite[] =>
+    Object.entries(doc.views).flatMap(([viewName, view]) => [
         ...view.deny.map((rule, index) => ({
             rule,
             kind: 'deny' as const,
@@ -756,13 +751,12 @@ const ruleSites = (name: string, doc: ResourceDocument): RuleSite[] => [
             kind: 'allow' as const,
             path: `/resources/${name}/views/${viewName}/allow/${index}`,
         })),
-    ]),
-    ...doc.near.map((rule, index) => ({
-        rule,
-        kind: 'near' as const,
-        path: `/resources/${name}/near/${index}`,
-    })),
-];
+        ...view.near.map((rule, index) => ({
+            rule,
+            kind: 'near' as const,
+            path: `/resources/${name}/views/${viewName}/near/${index}`,
+        })),
+    ]);
 
 const targetsOf = (rule: CompiledRule, tiers: readonly TierEntry[]): string[] =>
     rule.tiers
@@ -860,8 +854,7 @@ export const analyze = (
                 scope,
                 site.rule.condition,
                 `${site.path}/condition`,
-                site.kind === 'deny' ? denyReferenced : referenced,
-                true
+                site.kind === 'deny' ? denyReferenced : referenced
             );
         }
         for (const [ref, value] of denyReferenced) {
@@ -879,13 +872,6 @@ export const analyze = (
                 .filter(entry => denyReferenced.has(entry.name))
                 .map(entry => ({ ...entry, readByDeny: true })),
         ];
-        const scopeRefs = draft.doc.code.map((code, index) => {
-            const refs = new Map<string, string | Condition>();
-            if (code.scope !== undefined) {
-                collect(scope, code.scope, `/resources/${name}/code/${index}/scope`, refs, false);
-            }
-            return refs;
-        });
         const tiers: TierEntry[] = [
             ...allowFirst(
                 doc.facts
@@ -951,22 +937,6 @@ export const analyze = (
                 implementation: implementation!,
             });
         }
-        for (const [index, codeDoc] of draft.doc.code.entries()) {
-            if (codeDoc.scope !== undefined) {
-                // Only type-checked: a scope is read by the SQL compiler, not by the gate, so it has no tiers
-                compileCondition(
-                    scope,
-                    new Map(
-                        (scopeRefs[index] as Map<string, unknown>)
-                            .keys()
-                            .map(key => [key, 0] as const)
-                    ),
-                    code,
-                    codeDoc.scope,
-                    `/resources/${name}/code/${index}/scope`
-                );
-            }
-        }
         const isCopySafeTier = (tier: number): boolean => {
             const entry = tiers[tier - 1]!;
             if (entry.kind === 'viewer') {
@@ -986,7 +956,7 @@ export const analyze = (
                 `${site.path}/condition`
             );
             const ruleRefs = new Map<string, string | Condition>();
-            collect(scope, site.rule.condition, `${site.path}/condition`, ruleRefs, true);
+            collect(scope, site.rule.condition, `${site.path}/condition`, ruleRefs);
             const ruleTiers = ruleRefs
                 .keys()
                 .map(ref => tierOf.get(ref)!)
@@ -1019,10 +989,6 @@ export const analyze = (
         };
         const views = new Map<string, CompiledView>();
         const compiledSites = sites.map(site => ({ site, rule: compileRule(site) }));
-        const near = compiledSites
-            .filter(({ site }) => site.kind === 'near')
-            .map(({ rule }) => rule);
-        const nearTargets = near.flatMap(rule => targetsOf(rule, tiers));
         for (const [viewName, viewDoc] of Object.entries(draft.doc.views)) {
             const id = `${name}.${viewName}`;
             const ofView = compiledSites.filter(({ site }) =>
@@ -1032,6 +998,7 @@ export const analyze = (
             const allow = ofView
                 .filter(({ site }) => site.kind === 'allow')
                 .map(({ rule }) => rule);
+            const near = ofView.filter(({ site }) => site.kind === 'near').map(({ rule }) => rule);
             views.set(viewName, {
                 resource: name,
                 name: viewName,
@@ -1039,13 +1006,11 @@ export const analyze = (
                 id,
                 allow,
                 deny,
+                near,
             });
             edges.set(
                 id,
-                new Set([
-                    ...[...deny, ...allow].flatMap(rule => targetsOf(rule, tiers)),
-                    ...nearTargets,
-                ])
+                new Set([...deny, ...allow, ...near].flatMap(rule => targetsOf(rule, tiers)))
             );
             for (const rule of deny) {
                 for (const tier of rule.tiers) {
@@ -1071,7 +1036,6 @@ export const analyze = (
             code,
             tiers,
             views,
-            near,
         });
     }
     const { depth, list } = checkDelegations(edges);

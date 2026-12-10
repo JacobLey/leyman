@@ -117,7 +117,7 @@ Leaving out `suspended` or `legalHold` from `sources` is a compile error, since 
 
 ### Writing rules
 
-`defineSchema` declares the subject's type, the viewer facts (facts about the request, such as the workspaces the subject belongs to), and each resource: its key, typed columns, immutable columns, row facts (keyed by some of its columns) and views. `buildPolicy` takes a function per resource that receives a kit, `$`, and returns each view's `allow` and `deny` rules and the resource's `near` rules. Every name is checked as you type.
+`defineSchema` declares the subject's type, the viewer facts (facts about the request, such as the workspaces the subject belongs to), and each resource: its key, typed columns, immutable columns, row facts (keyed by some of its columns) and views. `buildPolicy` takes a function per resource that receives a kit, `$`, and returns each view's `allow`, `deny` and `near` rules (near rules stand in for allow rules when a service acts about a subject; a view without them allows such a service nothing). Every name is checked as you type.
 
 | Kit                                      | Reads or tests                                                        |
 | ---------------------------------------- | --------------------------------------------------------------------- |
@@ -149,12 +149,12 @@ Every fact a deny rule reads must have a source, which the types enforce and `cr
 
 ### Principals
 
-| `principal`                                          | Rules                                                 |
-| ---------------------------------------------------- | ----------------------------------------------------- |
-| `{ kind: 'user', id }`                               | each view's allow rules                               |
-| `{ kind: 'delegated', user, agent, scope }`          | the user's allow rules, only for views in `scope`     |
-| `{ kind: 'service', name, about, scope }`            | the resource's `near` rules about the subject `about` |
-| `{ kind: 'unbounded-service', name, reason, scope }` | every view in `scope`, reported to the audit sink     |
+| `principal`                                          | Rules                                              |
+| ---------------------------------------------------- | -------------------------------------------------- |
+| `{ kind: 'user', id }`                               | each view's allow rules                            |
+| `{ kind: 'delegated', user, agent, scope }`          | the user's allow rules, only for views in `scope`  |
+| `{ kind: 'service', name, about, scope }`            | each view's `near` rules about the subject `about` |
+| `{ kind: 'unbounded-service', name, reason, scope }` | every view in `scope`, reported to the audit sink  |
 
 Deny rules apply to everyone, and `scope` applies at every delegation hop, where a view outside it is unknown: an agent can never see more than the user it acts for, even through a deny rule or a `not`.
 

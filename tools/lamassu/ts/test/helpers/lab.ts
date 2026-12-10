@@ -33,9 +33,9 @@ export const labDocument = {
                         },
                     ],
                     deny: [],
+                    near: [],
                 },
             },
-            near: [],
         },
         item: {
             key: ['id'],
@@ -75,6 +75,12 @@ export const labDocument = {
                             reason: 'banned',
                         },
                     ],
+                    near: [
+                        {
+                            name: 'owner',
+                            condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
+                        },
+                    ],
                 },
                 detail: {
                     columns: ['id', 'secret'],
@@ -97,6 +103,12 @@ export const labDocument = {
                             },
                         },
                     ],
+                    near: [
+                        {
+                            name: 'owner',
+                            condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
+                        },
+                    ],
                 },
                 board: {
                     columns: ['id'],
@@ -117,14 +129,14 @@ export const labDocument = {
                         },
                     ],
                     deny: [],
+                    near: [
+                        {
+                            name: 'owner',
+                            condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
+                        },
+                    ],
                 },
             },
-            near: [
-                {
-                    name: 'owner',
-                    condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
-                },
-            ],
         },
     },
 } as const satisfies PolicyDocument;

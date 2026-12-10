@@ -143,14 +143,14 @@ const rowFact = objectSchema({
 });
 
 const codeRule = objectSchema({
-    properties: { name: identifier, columns: names, facts: names, scope: condition },
+    properties: { name: identifier, columns: names, facts: names },
     required: ['name', 'columns', 'facts'],
     additionalProperties: false,
 });
 
 const view = objectSchema({
-    properties: { columns: someNames, allow: rules, deny: rules },
-    required: ['columns', 'allow', 'deny'],
+    properties: { columns: someNames, allow: rules, deny: rules, near: rules },
+    required: ['columns', 'allow', 'deny', 'near'],
     additionalProperties: false,
 });
 
@@ -164,9 +164,8 @@ const resource = objectSchema({
         views: objectSchema()
             .patternProperties(identifierPattern, view)
             .additionalProperties(false),
-        near: rules,
     },
-    required: ['key', 'columns', 'immutable', 'facts', 'code', 'views', 'near'],
+    required: ['key', 'columns', 'immutable', 'facts', 'code', 'views'],
     additionalProperties: false,
 }).define('Resource');
 

@@ -72,10 +72,14 @@ const compile = (
                     ],
                     code: [{ name: 'check', columns: ['b'], facts: ['rank'] }],
                     views: {
-                        main: { columns: ['id'], allow: [{ name: 'rule', condition }], deny: [] },
-                        parent: { columns: ['id'], allow: [], deny: [] },
+                        main: {
+                            columns: ['id'],
+                            allow: [{ name: 'rule', condition }],
+                            deny: [],
+                            near: [],
+                        },
+                        parent: { columns: ['id'], allow: [], deny: [], near: [] },
                     },
-                    near: [],
                 },
             },
         }),

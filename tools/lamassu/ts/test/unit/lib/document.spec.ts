@@ -81,10 +81,10 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
         `${resource}/code/0`,
     ],
     [
-        'a code rule with a bad scope',
+        'a code rule with a scope',
         `${resource}/code/0`,
-        { name: 'x', columns: [], facts: [], scope: {} },
-        `${resource}/code/0/scope`,
+        { name: 'x', columns: [], facts: [], scope: { const: true } },
+        `${resource}/code/0`,
     ],
     ['a view without allow', `${resource}/views/body/allow`, undefined, `${resource}/views/body`],
     [
@@ -106,7 +106,13 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
         '',
         `${resource}/views/body/allow/0/reason`,
     ],
-    ['near rules that are not an array', `${resource}/near`, {}, `${resource}/near`],
+    [
+        'near rules that are not an array',
+        `${resource}/views/body/near`,
+        {},
+        `${resource}/views/body/near`,
+    ],
+    ['a resource with near rules', `${resource}/near`, [], resource],
     ['a condition that is not an object', condition, 'true', condition],
     ['a condition with two operators', condition, { const: true, not: { const: true } }, condition],
     ['a condition with an unknown operator', condition, { xor: [] }, condition],
@@ -191,11 +197,6 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
 const valid: readonly (readonly [string, string, unknown])[] = [
     ['a literal integer set', condition, { in: [operand, { literal: [1, 2] }] }],
     ['an empty literal set', condition, { in: [operand, { literal: [] }] }],
-    [
-        'a code rule with a scope',
-        `${resource}/code/0`,
-        { name: 'x', columns: ['id'], facts: [], scope: { const: true } },
-    ],
     ['the integer subject', '/subject', 'integer'],
     [
         'a fact operand reading a field',

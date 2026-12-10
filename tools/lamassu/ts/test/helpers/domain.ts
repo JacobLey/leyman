@@ -3,8 +3,9 @@ import type { PolicyDocument } from '#internal/lib/document.js';
 /**
  * The example domain every test shares: workspaces inside an org hierarchy, folders and documents in workspaces,
  * documents shared across orgs with an expiry, a legal hold that hides a document's body, and attachments that are
- * visible when their document's body is. The share rules test `isNull` first, so a document without a share is
- * definitely not shared rather than unknown.
+ * visible when their document's body is. A service acting about a subject sees a document's envelope through the
+ * subject's org too, but its body only as the author or a member. The share rules test `isNull` first, so a document
+ * without a share is definitely not shared rather than unknown.
  */
 export const domainDocument = {
     lamassu: '0.1',
@@ -46,14 +47,16 @@ export const domainDocument = {
                             reason: 'suspended',
                         },
                     ],
+                    near: [
+                        {
+                            name: 'member',
+                            condition: {
+                                in: [{ column: 'workspaceId' }, { fact: 'memberWorkspaces' }],
+                            },
+                        },
+                    ],
                 },
             },
-            near: [
-                {
-                    name: 'member',
-                    condition: { in: [{ column: 'workspaceId' }, { fact: 'memberWorkspaces' }] },
-                },
-            ],
         },
         document: {
             key: ['id'],
@@ -142,6 +145,24 @@ export const domainDocument = {
                             reason: 'suspended',
                         },
                     ],
+                    near: [
+                        {
+                            name: 'author',
+                            condition: { eq: [{ column: 'createdBy' }, { context: 'subject' }] },
+                        },
+                        {
+                            name: 'member',
+                            condition: {
+                                in: [{ column: 'workspaceId' }, { fact: 'memberWorkspaces' }],
+                            },
+                        },
+                        {
+                            name: 'orgMember',
+                            condition: {
+                                intersects: [{ fact: 'orgAncestors' }, { fact: 'adminOrgs' }],
+                            },
+                        },
+                    ],
                 },
                 body: {
                     columns: ['id', 'body'],
@@ -200,22 +221,20 @@ export const domainDocument = {
                             reason: 'suspended',
                         },
                     ],
+                    near: [
+                        {
+                            name: 'author',
+                            condition: { eq: [{ column: 'createdBy' }, { context: 'subject' }] },
+                        },
+                        {
+                            name: 'member',
+                            condition: {
+                                in: [{ column: 'workspaceId' }, { fact: 'memberWorkspaces' }],
+                            },
+                        },
+                    ],
                 },
             },
-            near: [
-                {
-                    name: 'author',
-                    condition: { eq: [{ column: 'createdBy' }, { context: 'subject' }] },
-                },
-                {
-                    name: 'member',
-                    condition: { in: [{ column: 'workspaceId' }, { fact: 'memberWorkspaces' }] },
-                },
-                {
-                    name: 'orgMember',
-                    condition: { intersects: [{ fact: 'orgAncestors' }, { fact: 'adminOrgs' }] },
-                },
-            ],
         },
         attachment: {
             key: ['id'],
@@ -239,14 +258,14 @@ export const domainDocument = {
                             reason: 'malware',
                         },
                     ],
+                    near: [
+                        {
+                            name: 'documentBody',
+                            condition: { visible: { view: 'document.body', via: ['documentId'] } },
+                        },
+                    ],
                 },
             },
-            near: [
-                {
-                    name: 'documentBody',
-                    condition: { visible: { view: 'document.body', via: ['documentId'] } },
-                },
-            ],
         },
     },
 } as const satisfies PolicyDocument;

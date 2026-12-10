@@ -176,8 +176,7 @@ export interface Cond<
 }
 
 /**
- * A rule: a name, a condition and an optional reason code, placed in a view's `allow` or `deny` list or the resource's
- * `near` list.
+ * A rule: a name, a condition and an optional reason code, placed in a view's `allow`, `deny` or `near` list.
  *
  * @template V - names of the viewer facts the rule reads
  * @template F - names of the row facts the rule reads
@@ -390,11 +389,6 @@ export interface Kit<S extends SchemaInput, R extends string> {
         declaration: {
             readonly columns: Cols;
             readonly facts: Fs;
-            /**
-             * A condition in the closed language that holds whenever the code rule could, for a SQL compiler to
-             * narrow the rows it reads.
-             */
-            readonly scope?: Cond<string, string, string>;
         },
         isHeld: (
             row: Pick<RowOf<ResourceOf<S, R>>, Cols[number]>,
@@ -463,23 +457,12 @@ const createKit = (): Kit<SchemaInput, string> => {
         visible: (view: string, via: readonly string[]) => cond({ visible: { view, via } }),
         unsafeCode: (
             name: string,
-            declaration: {
-                readonly columns: readonly string[];
-                readonly facts: readonly string[];
-                readonly scope?: Cond<string, string, string>;
-            },
+            declaration: { readonly columns: readonly string[]; readonly facts: readonly string[] },
             implementation: CodeImplementation
         ) =>
             cond({ code: name }, [
                 {
-                    document: {
-                        name,
-                        columns: declaration.columns,
-                        facts: declaration.facts,
-                        ...(declaration.scope !== undefined && {
-                            scope: declaration.scope.condition,
-                        }),
-                    },
+                    document: { name, columns: declaration.columns, facts: declaration.facts },
                     implementation,
                 },
             ]),
@@ -501,7 +484,7 @@ const createKit = (): Kit<SchemaInput, string> => {
 
 /**
  * The rules of one resource: each view's allow and deny rules, and the near rules a service acting about a subject
- * uses in place of every view's allow rules.
+ * uses in place of that view's allow rules (a view without near rules allows such a service nothing).
  *
  * @template Views - the names of the resource's views
  */
@@ -513,11 +496,11 @@ export interface ResourceRules<Views extends string> {
                 {
                     readonly allow?: readonly Rule[];
                     readonly deny?: readonly Rule[];
+                    readonly near?: readonly Rule[];
                 }
             >
         >
     >;
-    readonly near?: readonly Rule[];
 }
 
 type ViewsOf<S, R> =
@@ -696,7 +679,12 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
                     written.views as Readonly<
                         Record<
                             string,
-                            { allow?: readonly Rule[]; deny?: readonly Rule[] } | undefined
+                            | {
+                                  allow?: readonly Rule[];
+                                  deny?: readonly Rule[];
+                                  near?: readonly Rule[];
+                              }
+                            | undefined
                         >
                     >
                 )[view];
@@ -706,11 +694,11 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
                         columns,
                         allow: collectCode(viewRules?.allow),
                         deny: collectCode(viewRules?.deny),
+                        near: collectCode(viewRules?.near),
                     },
                 ];
             })
         );
-        const near = collectCode(written.near);
         resources[name] = {
             key: toList(resource.key),
             columns: resource.columns,
@@ -725,7 +713,6 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
                 .map(codeRule => codeRule.document)
                 .toArray(),
             views,
-            near,
         };
         if (codeRules.size > 0) {
             code[name] = Object.fromEntries(

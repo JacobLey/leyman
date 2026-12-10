@@ -82,12 +82,14 @@ export interface RuleDocument {
 }
 
 /**
- * A view: a group of columns (always including the key), with the rules that decide who sees it.
+ * A view: a group of columns (always including the key), with the rules that decide who sees it. `near` rules replace
+ * the allow rules for a service acting about a subject; a view with none allows such a service nothing.
  */
 export interface ViewDocument {
     readonly columns: readonly string[];
     readonly allow: readonly RuleDocument[];
     readonly deny: readonly RuleDocument[];
+    readonly near: readonly RuleDocument[];
 }
 
 /**
@@ -114,14 +116,10 @@ export interface CodeDocument {
     readonly name: string;
     readonly columns: readonly string[];
     readonly facts: readonly string[];
-    /**
-     * A hand-written condition that holds for every row the code rule can hold for, kept for a later scope compiler.
-     */
-    readonly scope?: Condition;
 }
 
 /**
- * A resource type: its key, columns, facts, views and near rules.
+ * A resource type: its key, columns, facts, code rules and views.
  */
 export interface ResourceDocument {
     readonly key: readonly string[];
@@ -130,7 +128,6 @@ export interface ResourceDocument {
     readonly facts: readonly RowFactDocument[];
     readonly code: readonly CodeDocument[];
     readonly views: Readonly<Record<string, ViewDocument>>;
-    readonly near: readonly RuleDocument[];
 }
 
 /**
@@ -415,15 +412,7 @@ const rules = (value: unknown, path: string): void => {
 };
 
 const resource = (value: unknown, path: string): void => {
-    const doc = object(value, path, [
-        'key',
-        'columns',
-        'immutable',
-        'facts',
-        'code',
-        'views',
-        'near',
-    ]);
+    const doc = object(value, path, ['key', 'columns', 'immutable', 'facts', 'code', 'views']);
     names(doc.key, `${path}/key`, true);
     const columns = nameMap(doc.columns, `${path}/columns`);
     for (const [name, type] of Object.entries(columns)) {
@@ -439,23 +428,20 @@ const resource = (value: unknown, path: string): void => {
     }
     for (const [index, code] of array(doc.code, `${path}/code`).entries()) {
         const at = `${path}/code/${index}`;
-        const codeDoc = object(code, at, ['name', 'columns', 'facts'], ['scope']);
+        const codeDoc = object(code, at, ['name', 'columns', 'facts']);
         identifier(codeDoc.name, `${at}/name`);
         names(codeDoc.columns, `${at}/columns`, false);
         names(codeDoc.facts, `${at}/facts`, false);
-        if (Object.hasOwn(codeDoc, 'scope')) {
-            condition(codeDoc.scope, `${at}/scope`);
-        }
     }
     const views = nameMap(doc.views, `${path}/views`);
     for (const [name, view] of Object.entries(views)) {
         const at = `${path}/views/${name}`;
-        const viewDoc = object(view, at, ['columns', 'allow', 'deny']);
+        const viewDoc = object(view, at, ['columns', 'allow', 'deny', 'near']);
         names(viewDoc.columns, `${at}/columns`, true);
         rules(viewDoc.allow, `${at}/allow`);
         rules(viewDoc.deny, `${at}/deny`);
+        rules(viewDoc.near, `${at}/near`);
     }
-    rules(doc.near, `${path}/near`);
 };
 
 /**

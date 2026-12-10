@@ -55,11 +55,21 @@ suite('describeCompiled', () => {
             deny: [
                 { name: 'malware', tier: 0, columns: ['malware'], copySafe: false, code: false },
             ],
+            near: [
+                {
+                    name: 'documentBody',
+                    tier: 1,
+                    columns: ['documentId'],
+                    copySafe: true,
+                    code: false,
+                },
+            ],
         });
-        expect(description.resources.document?.near.map(rule => rule.name)).to.deep.equal([
-            'author',
-            'member',
-            'orgMember',
-        ]);
+        expect(
+            description.resources.document?.views.envelope?.near.map(rule => rule.name)
+        ).to.deep.equal(['author', 'member', 'orgMember']);
+        expect(
+            description.resources.document?.views.body?.near.map(rule => rule.name)
+        ).to.deep.equal(['author', 'member']);
     });
 });

@@ -83,6 +83,14 @@ const built = buildPolicy(schema, {
                     ),
                 ],
                 deny: [$.rule('suspended', $.is($.fact('suspended')))],
+                near: [
+                    $.rule('author', $.eq($.col('createdBy'), $.subject())),
+                    $.rule('old', $.lt($.col('createdAt'), 1000)),
+                    $.rule('tagged', $.intersects($.col('tags'), ['a'])),
+                    $.rule('tiered', $.ge($.fact('tier'), 2)),
+                    $.rule('notTagged', $.ne($.col('title'), 'x')),
+                    $.rule('recent', $.le(5, $.col('createdAt'))),
+                ],
             },
             body: {
                 allow: [
@@ -91,7 +99,7 @@ const built = buildPolicy(schema, {
                         'titled',
                         $.unsafeCode(
                             'titled',
-                            { columns: ['title'], facts: ['legalHold'], scope: $.constant(true) },
+                            { columns: ['title'], facts: ['legalHold'] },
                             isTitled
                         )
                     ),
@@ -100,16 +108,12 @@ const built = buildPolicy(schema, {
                     $.rule('legalHold', $.is($.fact('legalHold')), { reason: 'legal-hold' }),
                     $.rule('archived', $.not($.isNull($.col('archivedAt')))),
                 ],
+                near: [
+                    $.rule('author', $.eq($.col('createdBy'), $.subject())),
+                    $.rule('never', $.constant(false)),
+                ],
             },
         },
-        near: [
-            $.rule('author', $.eq($.col('createdBy'), $.subject())),
-            $.rule('old', $.lt($.col('createdAt'), 1000)),
-            $.rule('tagged', $.intersects($.col('tags'), ['a'])),
-            $.rule('tiered', $.ge($.fact('tier'), 2)),
-            $.rule('notTagged', $.ne($.col('title'), 'x')),
-            $.rule('recent', $.le(5, $.col('createdAt'))),
-        ],
     }),
 });
 
@@ -144,12 +148,12 @@ suite('buildPolicy', () => {
                             reason: 'suspended',
                         },
                     ],
+                    near: [],
                 },
             },
-            near: [],
         });
         expect(built.document.resources.document?.code).to.deep.equal([
-            { name: 'titled', columns: ['title'], facts: ['legalHold'], scope: { const: true } },
+            { name: 'titled', columns: ['title'], facts: ['legalHold'] },
         ]);
         expect(built.code).to.deep.equal({ document: { titled: isTitled } });
         expect(
@@ -165,6 +169,13 @@ suite('buildPolicy', () => {
                 },
             ],
         });
+        expect(built.document.resources.document?.views.body?.near).to.deep.equal([
+            {
+                name: 'author',
+                condition: { eq: [{ column: 'createdBy' }, { context: 'subject' }] },
+            },
+            { name: 'never', condition: { const: false } },
+        ]);
     });
 
     test('Defines the same policy as its serialized document', () => {
@@ -199,11 +210,13 @@ suite('buildPolicy', () => {
             columns: ['id', 'body'],
             allow: [],
             deny: [],
+            near: [],
         });
         expect(empty.document.resources.folder?.views.envelope).to.deep.equal({
             columns: ['id', 'workspaceId'],
             allow: [],
             deny: [],
+            near: [],
         });
     });
 
@@ -434,20 +447,7 @@ suite('buildPolicy', () => {
                                 $.rule('h', $.isNull($.field('legalHold', 'views'))),
                                 $.rule(
                                     'i',
-                                    $.unsafeCode(
-                                        'i',
-                                        {
-                                            columns: [],
-                                            facts: [],
-                                            // @ts-expect-error -- a code rule's scope can't run a code rule
-                                            scope: $.unsafeCode(
-                                                'j',
-                                                { columns: [], facts: [] },
-                                                () => true
-                                            ),
-                                        },
-                                        () => true
-                                    )
+                                    $.unsafeCode('i', { columns: [], facts: [] }, () => true)
                                 ),
                                 $.rule(
                                     'k',

@@ -122,9 +122,9 @@ const nullsPolicy = {
                         },
                     ],
                     deny: [],
+                    near: [],
                 },
             },
-            near: [],
         },
     },
 };
@@ -155,9 +155,9 @@ const wallsPolicy = {
                         },
                     ],
                     deny: [],
+                    near: [],
                 },
             },
-            near: [],
         },
         memo: {
             key: ['id'],
@@ -176,6 +176,7 @@ const wallsPolicy = {
                             reason: 'ethical-wall',
                         },
                     ],
+                    near: [],
                 },
                 clean: {
                     columns: ['id'],
@@ -188,6 +189,7 @@ const wallsPolicy = {
                         },
                     ],
                     deny: [],
+                    near: [],
                 },
                 home: {
                     columns: ['id'],
@@ -198,9 +200,9 @@ const wallsPolicy = {
                             condition: { ne: [{ column: 'orgId' }, { fact: 'homeOrg' }] },
                         },
                     ],
+                    near: [],
                 },
             },
-            near: [],
         },
     },
 };
@@ -790,41 +792,52 @@ export const invalidPolicies: readonly {
     },
     {
         name: 'A rule with two operators',
-        policy: withChange(domainDocument, [['/resources/folder/near/0/condition/const', true]]),
+        policy: withChange(domainDocument, [
+            ['/resources/folder/views/envelope/near/0/condition/const', true],
+        ]),
         kind: 'shape',
-        path: '/resources/folder/near/0/condition',
+        path: '/resources/folder/views/envelope/near/0/condition',
     },
     {
         name: 'A float literal',
         policy: withChange(domainDocument, [
-            ['/resources/folder/near/0/condition', { eq: [{ column: 'id' }, { literal: 1.5 }] }],
+            [
+                '/resources/folder/views/envelope/near/0/condition',
+                { eq: [{ column: 'id' }, { literal: 1.5 }] },
+            ],
         ]),
         kind: 'shape',
-        path: '/resources/folder/near/0/condition/eq/1/literal',
+        path: '/resources/folder/views/envelope/near/0/condition/eq/1/literal',
     },
     {
         name: 'An unknown column',
         policy: withChange(domainDocument, [
-            ['/resources/folder/near/0/condition', { isNull: { column: 'parentId' } }],
+            [
+                '/resources/folder/views/envelope/near/0/condition',
+                { isNull: { column: 'parentId' } },
+            ],
         ]),
         kind: 'meaning',
-        path: '/resources/folder/near/0/condition/isNull/column',
+        path: '/resources/folder/views/envelope/near/0/condition/isNull/column',
     },
     {
         name: 'Ordering strings',
         policy: withChange(domainDocument, [
-            ['/resources/folder/near/0/condition', { lt: [{ column: 'id' }, { column: 'name' }] }],
+            [
+                '/resources/folder/views/envelope/near/0/condition',
+                { lt: [{ column: 'id' }, { column: 'name' }] },
+            ],
         ]),
         kind: 'meaning',
-        path: '/resources/folder/near/0/condition/lt',
+        path: '/resources/folder/views/envelope/near/0/condition/lt',
     },
     {
         name: 'isNull of a value that is never null',
         policy: withChange(domainDocument, [
-            ['/resources/folder/near/0/condition', { isNull: { column: 'id' } }],
+            ['/resources/folder/views/envelope/near/0/condition', { isNull: { column: 'id' } }],
         ]),
         kind: 'meaning',
-        path: '/resources/folder/near/0/condition/isNull',
+        path: '/resources/folder/views/envelope/near/0/condition/isNull',
     },
     {
         name: 'A view without the key',
@@ -838,7 +851,7 @@ export const invalidPolicies: readonly {
         name: 'A delegation cycle',
         policy: withChange(domainDocument, [
             [
-                '/resources/folder/near/0/condition',
+                '/resources/folder/views/envelope/near/0/condition',
                 { visible: { view: 'document.envelope', via: ['id'] } },
             ],
         ]),

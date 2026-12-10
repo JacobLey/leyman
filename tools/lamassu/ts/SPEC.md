@@ -24,8 +24,9 @@ A **policy** says who may see which parts of which rows.
   workspaces the subject belongs to, whether the subject's org is suspended). A **row fact** is keyed by some of a
   row's columns (a share on the document, the ancestors of the document's org). Facts are loaded by the application's
   **loaders**, in batches. A self-referential hierarchy (org ancestors, folder parents) is a fact, never a delegation.
-- A **rule** is a named condition. Each view has **allow** rules and **deny** rules. Each resource also has **near**
-  rules, which replace every view's allow rules for a service acting about a subject.
+- A **rule** is a named condition. Each view has **allow** rules, **deny** rules and **near** rules; near rules
+  replace the view's allow rules for a service acting about a subject, so a view without near rules allows such a
+  service nothing.
 - A **delegation** `visible(view, via)` is a condition that holds when the principal may see `view` of the row whose
   key is the values of the `via` columns (an attachment is visible when its document's body is). It is false only when
   that view is definitely denied, and unknown when it can't be told (section 6).
@@ -48,9 +49,9 @@ Policy      = { "lamassu": "0.1", "subject": "string" | "integer",
                 "resources": { Name: Resource ... } }
 Resource    = { "key": [Name ...1+], "columns": { Name: ValueType ... }, "immutable": [Name ...],
                 "facts": [ { "name": Name, "key": [Name ...1+], "type": FactType } ... ],
-                "code": [ { "name": Name, "columns": [Name ...], "facts": [Name ...], "scope"?: Condition } ... ],
-                "views": { Name: { "columns": [Name ...1+], "allow": [Rule ...], "deny": [Rule ...] } ... },
-                "near": [Rule ...] }
+                "code": [ { "name": Name, "columns": [Name ...], "facts": [Name ...] } ... ],
+                "views": { Name: { "columns": [Name ...1+], "allow": [Rule ...], "deny": [Rule ...],
+                                   "near": [Rule ...] } ... } }
 Rule        = { "name": Name, "condition": Condition, "reason"?: non-empty string }
 ValueType   = "string" | "integer" | "boolean" | "timestamp" | "set<string>" | "set<integer>", each optionally
               suffixed "?" (nullable)
@@ -86,14 +87,13 @@ into the document, and messages aren't specified.
      include every key column; rule names are distinct within each list.
    - Code rule implementations: none is given for an undeclared code rule.
    - Then for each resource, in document order:
-     - every rule, in order (each view's deny rules then allow rules, views in document order, then near rules), then
-       every code rule's scope: each column, fact and code rule it names exists (code rules may not appear in a
-       scope), and each delegation names an existing resource and view, via existing columns, as many as the target's
-       key, each a scalar of the type of the matching key column;
+     - every rule, in order (views in document order, each view's deny rules, then allow rules, then near rules): each
+       column, fact and code rule it names exists, and each delegation names an existing resource and view, via
+       existing columns, as many as the target's key, each a scalar of the type of the matching key column;
      - each declared code rule has an implementation;
-     - every code rule scope, then every rule in the same order, type-checks (below).
-   - The delegation graph is acyclic: view A delegates to view B when a deny or allow rule of A, or a near rule of A's
-     resource, contains `visible(B, ...)`. A cycle is reported at the path of the first view in it, in the order the
+     - every rule, in the same order, type-checks (below).
+   - The delegation graph is acyclic: view A delegates to view B when a deny, allow or near rule of A contains
+     `visible(B, ...)`. A cycle is reported at the path of the first view in it, in the order the
      graph is walked (resources in document order, views in document order).
 
 **Typing.** A column has its declared type; a fact its declared type; a record's field has the field's type, nullable
@@ -222,7 +222,7 @@ deny never starts. It then audits an unbounded-service principal.
 | ------------------- | ------------------------- | ------- | --------------------------- |
 | `user`              | `id`                      | `id`    | the view's allow rules      |
 | `delegated`         | `user`, `agent`, `scope`  | `user`  | the view's allow rules      |
-| `service`           | `name`, `about`, `scope`  | `about` | the resource's near rules   |
+| `service`           | `name`, `about`, `scope`  | `about` | the view's near rules       |
 | `unbounded-service` | `name`, `reason`, `scope` | null    | none: allowed unless denied |
 
 Deny rules always apply. `scope` is a list of view ids (`resource.view`); a view outside it is denied before any rule

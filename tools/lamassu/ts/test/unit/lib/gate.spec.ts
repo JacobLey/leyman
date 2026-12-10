@@ -676,9 +676,9 @@ suite('gate', () => {
                                         condition: { eq: [{ fact: 'blocked' }, { literal: true }] },
                                     },
                                 ],
+                                near: [],
                             },
                         },
-                        near: [],
                     },
                     outer: {
                         key: ['id'],
@@ -700,6 +700,7 @@ suite('gate', () => {
                                     },
                                 ],
                                 deny: [],
+                                near: [],
                             },
                             p: {
                                 columns: ['id'],
@@ -712,9 +713,9 @@ suite('gate', () => {
                                         },
                                     },
                                 ],
+                                near: [],
                             },
                         },
-                        near: [],
                     },
                 },
             });
@@ -937,7 +938,6 @@ suite('gate', () => {
                         'deny suspended: no',
                         'near author: allow',
                         'near member: allow',
-                        'near orgMember: no',
                     ],
                 ],
                 [
@@ -947,10 +947,48 @@ suite('gate', () => {
                         'deny suspended: no',
                         'near author: no',
                         'near member: allow',
-                        'near orgMember: no',
                     ],
                 ],
             ]);
+            const envelope = await gate.explain('document', [d1], ['envelope']);
+            expect(envelope.map(verdict => outcomes(verdict))).to.deep.equal([
+                [
+                    'deny suspended: no',
+                    'near author: allow',
+                    'near member: allow',
+                    'near orgMember: no',
+                ],
+            ]);
+        });
+
+        test('Allows a service nothing on a view without near rules', async () => {
+            const { gate } = gateOf({
+                policy: definePolicy({
+                    ...domainDocument,
+                    resources: {
+                        ...domainDocument.resources,
+                        document: {
+                            ...domainDocument.resources.document,
+                            views: {
+                                ...domainDocument.resources.document.views,
+                                body: { ...domainDocument.resources.document.views.body, near: [] },
+                            },
+                        },
+                    },
+                }),
+                principal: {
+                    kind: 'service',
+                    name: 'mailer',
+                    about: 'ada',
+                    scope: ['document.envelope', 'document.body'],
+                },
+            });
+            expect(await gate.filter('document', documents, { views: ['body'] })).to.deep.equal({
+                visible: [],
+                deniedCount: 4,
+            });
+            const { visible } = await gate.filter('document', documents, { views: ['envelope'] });
+            expect(visible).to.have.length.above(0);
         });
 
         test('Allows an unbounded service every view in scope unless a deny rule holds', async () => {

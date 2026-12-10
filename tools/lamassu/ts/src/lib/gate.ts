@@ -427,11 +427,11 @@ export const createRuntimeGate = (
 
     const isSourced = (resource: CompiledResource, entry: TierEntry): boolean =>
         isProvided(sources, resource, entry);
-    const inPlay = (view: CompiledView, resource: CompiledResource): readonly CompiledRule[] => {
+    const inPlay = (view: CompiledView): readonly CompiledRule[] => {
         if (play === 'allow') {
             return view.allow;
         }
-        return play === 'near' ? resource.near : [];
+        return play === 'near' ? view.near : [];
     };
 
     /**
@@ -491,7 +491,7 @@ export const createRuntimeGate = (
     ): Set<string> => {
         const columns = new Set(resource.key);
         for (const view of views) {
-            for (const rule of [...view.deny, ...inPlay(view, resource)]) {
+            for (const rule of [...view.deny, ...inPlay(view)]) {
                 if (evaluation === 'copy' && !rule.copySafe) {
                     continue;
                 }
@@ -749,7 +749,7 @@ export const createRuntimeGate = (
         const active: Unit[] = [];
         for (const row of rows) {
             for (const view of views) {
-                const allowRules = inPlay(view, resource);
+                const allowRules = inPlay(view);
                 const state = (rule: CompiledRule): RuleState => ({
                     outcome: isCopy && !rule.copySafe ? 'needs-fresh-row' : null,
                     value: null,

@@ -640,9 +640,6 @@
                   "type": "string",
                   "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
                 }
-              },
-              "scope": {
-                "$ref": "#/$defs/Condition"
               }
             },
             "required": [
@@ -680,20 +677,21 @@
                   "items": {
                     "$ref": "#/$defs/Rule"
                   }
+                },
+                "near": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Rule"
+                  }
                 }
               },
               "required": [
                 "columns",
                 "allow",
-                "deny"
+                "deny",
+                "near"
               ]
             }
-          }
-        },
-        "near": {
-          "type": "array",
-          "items": {
-            "$ref": "#/$defs/Rule"
           }
         }
       },
@@ -703,8 +701,7 @@
         "immutable",
         "facts",
         "code",
-        "views",
-        "near"
+        "views"
       ]
     },
     "Rule": {

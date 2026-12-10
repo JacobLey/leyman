@@ -81,10 +81,10 @@ export interface PolicyDescription {
                             readonly columns: readonly string[];
                             readonly allow: readonly RuleDescription[];
                             readonly deny: readonly RuleDescription[];
+                            readonly near: readonly RuleDescription[];
                         }
                     >
                 >;
-                readonly near: readonly RuleDescription[];
             }
         >
     >;
@@ -144,10 +144,10 @@ export const describeCompiled = (policy: CompiledPolicy): PolicyDescription => (
                             columns: view.columns,
                             allow: view.allow.map(rule => describeRule(rule)),
                             deny: view.deny.map(rule => describeRule(rule)),
+                            near: view.near.map(rule => describeRule(rule)),
                         },
                     ])
                 ),
-                near: resource.near.map(rule => describeRule(rule)),
             },
         ])
     ),

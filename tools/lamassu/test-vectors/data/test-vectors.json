@@ -95,24 +95,24 @@
                   },
                   "reason": "suspended"
                 }
+              ],
+              "near": [
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                }
               ]
             }
-          },
-          "near": [
-            {
-              "name": "member",
-              "condition": {
-                "in": [
-                  {
-                    "column": "workspaceId"
-                  },
-                  {
-                    "fact": "memberWorkspaces"
-                  }
-                ]
-              }
-            }
-          ]
+          }
         },
         "document": {
           "key": [
@@ -277,6 +277,47 @@
                     ]
                   },
                   "reason": "suspended"
+                }
+              ],
+              "near": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "orgMember",
+                  "condition": {
+                    "intersects": [
+                      {
+                        "fact": "orgAncestors"
+                      },
+                      {
+                        "fact": "adminOrgs"
+                      }
+                    ]
+                  }
                 }
               ]
             },
@@ -401,50 +442,37 @@
                   },
                   "reason": "suspended"
                 }
+              ],
+              "near": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                }
               ]
             }
-          },
-          "near": [
-            {
-              "name": "author",
-              "condition": {
-                "eq": [
-                  {
-                    "column": "createdBy"
-                  },
-                  {
-                    "context": "subject"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "member",
-              "condition": {
-                "in": [
-                  {
-                    "column": "workspaceId"
-                  },
-                  {
-                    "fact": "memberWorkspaces"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "orgMember",
-              "condition": {
-                "intersects": [
-                  {
-                    "fact": "orgAncestors"
-                  },
-                  {
-                    "fact": "adminOrgs"
-                  }
-                ]
-              }
-            }
-          ]
+          }
         },
         "attachment": {
           "key": [
@@ -496,22 +524,22 @@
                   },
                   "reason": "malware"
                 }
+              ],
+              "near": [
+                {
+                  "name": "documentBody",
+                  "condition": {
+                    "visible": {
+                      "view": "document.body",
+                      "via": [
+                        "documentId"
+                      ]
+                    }
+                  }
+                }
               ]
             }
-          },
-          "near": [
-            {
-              "name": "documentBody",
-              "condition": {
-                "visible": {
-                  "view": "document.body",
-                  "via": [
-                    "documentId"
-                  ]
-                }
-              }
-            }
-          ]
+          }
         }
       }
     },
@@ -609,24 +637,24 @@
                   },
                   "reason": "suspended"
                 }
+              ],
+              "near": [
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                }
               ]
             }
-          },
-          "near": [
-            {
-              "name": "member",
-              "condition": {
-                "in": [
-                  {
-                    "column": "workspaceId"
-                  },
-                  {
-                    "fact": "memberWorkspaces"
-                  }
-                ]
-              }
-            }
-          ]
+          }
         },
         "document": {
           "key": [
@@ -792,6 +820,47 @@
                   },
                   "reason": "suspended"
                 }
+              ],
+              "near": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "orgMember",
+                  "condition": {
+                    "intersects": [
+                      {
+                        "fact": "orgAncestors"
+                      },
+                      {
+                        "fact": "adminOrgs"
+                      }
+                    ]
+                  }
+                }
               ]
             },
             "body": {
@@ -841,50 +910,37 @@
                   },
                   "reason": "suspended"
                 }
+              ],
+              "near": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                }
               ]
             }
-          },
-          "near": [
-            {
-              "name": "author",
-              "condition": {
-                "eq": [
-                  {
-                    "column": "createdBy"
-                  },
-                  {
-                    "context": "subject"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "member",
-              "condition": {
-                "in": [
-                  {
-                    "column": "workspaceId"
-                  },
-                  {
-                    "fact": "memberWorkspaces"
-                  }
-                ]
-              }
-            },
-            {
-              "name": "orgMember",
-              "condition": {
-                "intersects": [
-                  {
-                    "fact": "orgAncestors"
-                  },
-                  {
-                    "fact": "adminOrgs"
-                  }
-                ]
-              }
-            }
-          ]
+          }
         },
         "attachment": {
           "key": [
@@ -936,22 +992,22 @@
                   },
                   "reason": "malware"
                 }
+              ],
+              "near": [
+                {
+                  "name": "documentBody",
+                  "condition": {
+                    "visible": {
+                      "view": "document.body",
+                      "via": [
+                        "documentId"
+                      ]
+                    }
+                  }
+                }
               ]
             }
-          },
-          "near": [
-            {
-              "name": "documentBody",
-              "condition": {
-                "visible": {
-                  "view": "document.body",
-                  "via": [
-                    "documentId"
-                  ]
-                }
-              }
-            }
-          ]
+          }
         }
       }
     },
@@ -1070,10 +1126,10 @@
                   }
                 }
               ],
-              "deny": []
+              "deny": [],
+              "near": []
             }
-          },
-          "near": []
+          }
         }
       }
     },
@@ -1123,10 +1179,10 @@
                   }
                 }
               ],
-              "deny": []
+              "deny": [],
+              "near": []
             }
-          },
-          "near": []
+          }
         },
         "memo": {
           "key": [
@@ -1170,7 +1226,8 @@
                   },
                   "reason": "ethical-wall"
                 }
-              ]
+              ],
+              "near": []
             },
             "clean": {
               "columns": [
@@ -1191,7 +1248,8 @@
                   }
                 }
               ],
-              "deny": []
+              "deny": [],
+              "near": []
             },
             "home": {
               "columns": [
@@ -1219,10 +1277,10 @@
                     ]
                   }
                 }
-              ]
+              ],
+              "near": []
             }
-          },
-          "near": []
+          }
         }
       }
     }
@@ -1324,24 +1382,24 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "document": {
             "key": [
@@ -1507,6 +1565,47 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "orgMember",
+                    "condition": {
+                      "intersects": [
+                        {
+                          "fact": "orgAncestors"
+                        },
+                        {
+                          "fact": "adminOrgs"
+                        }
+                      ]
+                    }
+                  }
                 ]
               },
               "body": {
@@ -1630,50 +1729,37 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "condition": {
-                  "eq": [
-                    {
-                      "column": "createdBy"
-                    },
-                    {
-                      "context": "subject"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "orgMember",
-                "condition": {
-                  "intersects": [
-                    {
-                      "fact": "orgAncestors"
-                    },
-                    {
-                      "fact": "adminOrgs"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "attachment": {
             "key": [
@@ -1725,22 +1811,22 @@
                     },
                     "reason": "malware"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "condition": {
+                      "visible": {
+                        "view": "document.body",
+                        "via": [
+                          "documentId"
+                        ]
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "condition": {
-                  "visible": {
-                    "view": "document.body",
-                    "via": [
-                      "documentId"
-                    ]
-                  }
-                }
-              }
-            ]
+            }
           }
         }
       },
@@ -1845,25 +1931,25 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ],
+                      "const": true
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ],
-                  "const": true
-                }
-              }
-            ]
+            }
           },
           "document": {
             "key": [
@@ -2029,6 +2115,47 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "orgMember",
+                    "condition": {
+                      "intersects": [
+                        {
+                          "fact": "orgAncestors"
+                        },
+                        {
+                          "fact": "adminOrgs"
+                        }
+                      ]
+                    }
+                  }
                 ]
               },
               "body": {
@@ -2152,50 +2279,37 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "condition": {
-                  "eq": [
-                    {
-                      "column": "createdBy"
-                    },
-                    {
-                      "context": "subject"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "orgMember",
-                "condition": {
-                  "intersects": [
-                    {
-                      "fact": "orgAncestors"
-                    },
-                    {
-                      "fact": "adminOrgs"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "attachment": {
             "key": [
@@ -2247,28 +2361,28 @@
                     },
                     "reason": "malware"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "condition": {
+                      "visible": {
+                        "view": "document.body",
+                        "via": [
+                          "documentId"
+                        ]
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "condition": {
-                  "visible": {
-                    "view": "document.body",
-                    "via": [
-                      "documentId"
-                    ]
-                  }
-                }
-              }
-            ]
+            }
           }
         }
       },
       "error": {
         "kind": "shape",
-        "path": "/resources/folder/near/0/condition"
+        "path": "/resources/folder/views/envelope/near/0/condition"
       }
     },
     {
@@ -2367,24 +2481,24 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "id"
+                        },
+                        {
+                          "literal": 1.5
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "condition": {
-                  "eq": [
-                    {
-                      "column": "id"
-                    },
-                    {
-                      "literal": 1.5
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "document": {
             "key": [
@@ -2550,6 +2664,47 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "orgMember",
+                    "condition": {
+                      "intersects": [
+                        {
+                          "fact": "orgAncestors"
+                        },
+                        {
+                          "fact": "adminOrgs"
+                        }
+                      ]
+                    }
+                  }
                 ]
               },
               "body": {
@@ -2673,50 +2828,37 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "condition": {
-                  "eq": [
-                    {
-                      "column": "createdBy"
-                    },
-                    {
-                      "context": "subject"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "orgMember",
-                "condition": {
-                  "intersects": [
-                    {
-                      "fact": "orgAncestors"
-                    },
-                    {
-                      "fact": "adminOrgs"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "attachment": {
             "key": [
@@ -2768,28 +2910,28 @@
                     },
                     "reason": "malware"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "condition": {
+                      "visible": {
+                        "view": "document.body",
+                        "via": [
+                          "documentId"
+                        ]
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "condition": {
-                  "visible": {
-                    "view": "document.body",
-                    "via": [
-                      "documentId"
-                    ]
-                  }
-                }
-              }
-            ]
+            }
           }
         }
       },
       "error": {
         "kind": "shape",
-        "path": "/resources/folder/near/0/condition/eq/1/literal"
+        "path": "/resources/folder/views/envelope/near/0/condition/eq/1/literal"
       }
     },
     {
@@ -2888,19 +3030,19 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "condition": {
+                      "isNull": {
+                        "column": "parentId"
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "condition": {
-                  "isNull": {
-                    "column": "parentId"
-                  }
-                }
-              }
-            ]
+            }
           },
           "document": {
             "key": [
@@ -3066,6 +3208,47 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "orgMember",
+                    "condition": {
+                      "intersects": [
+                        {
+                          "fact": "orgAncestors"
+                        },
+                        {
+                          "fact": "adminOrgs"
+                        }
+                      ]
+                    }
+                  }
                 ]
               },
               "body": {
@@ -3189,50 +3372,37 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "condition": {
-                  "eq": [
-                    {
-                      "column": "createdBy"
-                    },
-                    {
-                      "context": "subject"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "orgMember",
-                "condition": {
-                  "intersects": [
-                    {
-                      "fact": "orgAncestors"
-                    },
-                    {
-                      "fact": "adminOrgs"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "attachment": {
             "key": [
@@ -3284,28 +3454,28 @@
                     },
                     "reason": "malware"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "condition": {
+                      "visible": {
+                        "view": "document.body",
+                        "via": [
+                          "documentId"
+                        ]
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "condition": {
-                  "visible": {
-                    "view": "document.body",
-                    "via": [
-                      "documentId"
-                    ]
-                  }
-                }
-              }
-            ]
+            }
           }
         }
       },
       "error": {
         "kind": "meaning",
-        "path": "/resources/folder/near/0/condition/isNull/column"
+        "path": "/resources/folder/views/envelope/near/0/condition/isNull/column"
       }
     },
     {
@@ -3404,24 +3574,24 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "condition": {
+                      "lt": [
+                        {
+                          "column": "id"
+                        },
+                        {
+                          "column": "name"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "condition": {
-                  "lt": [
-                    {
-                      "column": "id"
-                    },
-                    {
-                      "column": "name"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "document": {
             "key": [
@@ -3587,6 +3757,47 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "orgMember",
+                    "condition": {
+                      "intersects": [
+                        {
+                          "fact": "orgAncestors"
+                        },
+                        {
+                          "fact": "adminOrgs"
+                        }
+                      ]
+                    }
+                  }
                 ]
               },
               "body": {
@@ -3710,50 +3921,37 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "condition": {
-                  "eq": [
-                    {
-                      "column": "createdBy"
-                    },
-                    {
-                      "context": "subject"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "orgMember",
-                "condition": {
-                  "intersects": [
-                    {
-                      "fact": "orgAncestors"
-                    },
-                    {
-                      "fact": "adminOrgs"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "attachment": {
             "key": [
@@ -3805,28 +4003,28 @@
                     },
                     "reason": "malware"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "condition": {
+                      "visible": {
+                        "view": "document.body",
+                        "via": [
+                          "documentId"
+                        ]
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "condition": {
-                  "visible": {
-                    "view": "document.body",
-                    "via": [
-                      "documentId"
-                    ]
-                  }
-                }
-              }
-            ]
+            }
           }
         }
       },
       "error": {
         "kind": "meaning",
-        "path": "/resources/folder/near/0/condition/lt"
+        "path": "/resources/folder/views/envelope/near/0/condition/lt"
       }
     },
     {
@@ -3925,19 +4123,19 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "condition": {
+                      "isNull": {
+                        "column": "id"
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "condition": {
-                  "isNull": {
-                    "column": "id"
-                  }
-                }
-              }
-            ]
+            }
           },
           "document": {
             "key": [
@@ -4103,6 +4301,47 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "orgMember",
+                    "condition": {
+                      "intersects": [
+                        {
+                          "fact": "orgAncestors"
+                        },
+                        {
+                          "fact": "adminOrgs"
+                        }
+                      ]
+                    }
+                  }
                 ]
               },
               "body": {
@@ -4226,50 +4465,37 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "condition": {
-                  "eq": [
-                    {
-                      "column": "createdBy"
-                    },
-                    {
-                      "context": "subject"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "orgMember",
-                "condition": {
-                  "intersects": [
-                    {
-                      "fact": "orgAncestors"
-                    },
-                    {
-                      "fact": "adminOrgs"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "attachment": {
             "key": [
@@ -4321,28 +4547,28 @@
                     },
                     "reason": "malware"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "condition": {
+                      "visible": {
+                        "view": "document.body",
+                        "via": [
+                          "documentId"
+                        ]
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "condition": {
-                  "visible": {
-                    "view": "document.body",
-                    "via": [
-                      "documentId"
-                    ]
-                  }
-                }
-              }
-            ]
+            }
           }
         }
       },
       "error": {
         "kind": "meaning",
-        "path": "/resources/folder/near/0/condition/isNull"
+        "path": "/resources/folder/views/envelope/near/0/condition/isNull"
       }
     },
     {
@@ -4438,24 +4664,24 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "document": {
             "key": [
@@ -4621,6 +4847,47 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "orgMember",
+                    "condition": {
+                      "intersects": [
+                        {
+                          "fact": "orgAncestors"
+                        },
+                        {
+                          "fact": "adminOrgs"
+                        }
+                      ]
+                    }
+                  }
                 ]
               },
               "body": {
@@ -4744,50 +5011,37 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "condition": {
-                  "eq": [
-                    {
-                      "column": "createdBy"
-                    },
-                    {
-                      "context": "subject"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "orgMember",
-                "condition": {
-                  "intersects": [
-                    {
-                      "fact": "orgAncestors"
-                    },
-                    {
-                      "fact": "adminOrgs"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "attachment": {
             "key": [
@@ -4839,22 +5093,22 @@
                     },
                     "reason": "malware"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "condition": {
+                      "visible": {
+                        "view": "document.body",
+                        "via": [
+                          "documentId"
+                        ]
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "condition": {
-                  "visible": {
-                    "view": "document.body",
-                    "via": [
-                      "documentId"
-                    ]
-                  }
-                }
-              }
-            ]
+            }
           }
         }
       },
@@ -4959,22 +5213,22 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "condition": {
+                      "visible": {
+                        "view": "document.envelope",
+                        "via": [
+                          "id"
+                        ]
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "condition": {
-                  "visible": {
-                    "view": "document.envelope",
-                    "via": [
-                      "id"
-                    ]
-                  }
-                }
-              }
-            ]
+            }
           },
           "document": {
             "key": [
@@ -5140,6 +5394,47 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "orgMember",
+                    "condition": {
+                      "intersects": [
+                        {
+                          "fact": "orgAncestors"
+                        },
+                        {
+                          "fact": "adminOrgs"
+                        }
+                      ]
+                    }
+                  }
                 ]
               },
               "body": {
@@ -5263,50 +5558,37 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "condition": {
-                  "eq": [
-                    {
-                      "column": "createdBy"
-                    },
-                    {
-                      "context": "subject"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "orgMember",
-                "condition": {
-                  "intersects": [
-                    {
-                      "fact": "orgAncestors"
-                    },
-                    {
-                      "fact": "adminOrgs"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "attachment": {
             "key": [
@@ -5358,22 +5640,22 @@
                     },
                     "reason": "malware"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "condition": {
+                      "visible": {
+                        "view": "document.body",
+                        "via": [
+                          "documentId"
+                        ]
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "condition": {
-                  "visible": {
-                    "view": "document.body",
-                    "via": [
-                      "documentId"
-                    ]
-                  }
-                }
-              }
-            ]
+            }
           }
         }
       },
@@ -5484,24 +5766,24 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "document": {
             "key": [
@@ -5667,6 +5949,47 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "orgMember",
+                    "condition": {
+                      "intersects": [
+                        {
+                          "fact": "orgAncestors"
+                        },
+                        {
+                          "fact": "adminOrgs"
+                        }
+                      ]
+                    }
+                  }
                 ]
               },
               "body": {
@@ -5790,50 +6113,37 @@
                     },
                     "reason": "suspended"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "context": "subject"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "name": "member",
+                    "condition": {
+                      "in": [
+                        {
+                          "column": "workspaceId"
+                        },
+                        {
+                          "fact": "memberWorkspaces"
+                        }
+                      ]
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "condition": {
-                  "eq": [
-                    {
-                      "column": "createdBy"
-                    },
-                    {
-                      "context": "subject"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "member",
-                "condition": {
-                  "in": [
-                    {
-                      "column": "workspaceId"
-                    },
-                    {
-                      "fact": "memberWorkspaces"
-                    }
-                  ]
-                }
-              },
-              {
-                "name": "orgMember",
-                "condition": {
-                  "intersects": [
-                    {
-                      "fact": "orgAncestors"
-                    },
-                    {
-                      "fact": "adminOrgs"
-                    }
-                  ]
-                }
-              }
-            ]
+            }
           },
           "attachment": {
             "key": [
@@ -5885,22 +6195,22 @@
                     },
                     "reason": "malware"
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "condition": {
+                      "visible": {
+                        "view": "document.body",
+                        "via": [
+                          "documentId"
+                        ]
+                      }
+                    }
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "condition": {
-                  "visible": {
-                    "view": "document.body",
-                    "via": [
-                      "documentId"
-                    ]
-                  }
-                }
-              }
-            ]
+            }
           }
         }
       },
@@ -6003,20 +6313,20 @@
                     "copySafe": true,
                     "code": false
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "tier": 1,
+                    "columns": [
+                      "workspaceId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "tier": 1,
-                "columns": [
-                  "workspaceId"
-                ],
-                "copySafe": true,
-                "code": false
-              }
-            ]
+            }
           },
           "document": {
             "tiers": [
@@ -6134,6 +6444,35 @@
                     "copySafe": true,
                     "code": false
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "tier": 0,
+                    "columns": [
+                      "createdBy"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "member",
+                    "tier": 1,
+                    "columns": [
+                      "workspaceId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "orgMember",
+                    "tier": 5,
+                    "columns": [
+                      "orgId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
                 ]
               },
               "body": {
@@ -6196,38 +6535,29 @@
                     "copySafe": true,
                     "code": false
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "tier": 0,
+                    "columns": [
+                      "createdBy"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "member",
+                    "tier": 1,
+                    "columns": [
+                      "workspaceId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "tier": 0,
-                "columns": [
-                  "createdBy"
-                ],
-                "copySafe": true,
-                "code": false
-              },
-              {
-                "name": "member",
-                "tier": 1,
-                "columns": [
-                  "workspaceId"
-                ],
-                "copySafe": true,
-                "code": false
-              },
-              {
-                "name": "orgMember",
-                "tier": 5,
-                "columns": [
-                  "orgId"
-                ],
-                "copySafe": true,
-                "code": false
-              }
-            ]
+            }
           },
           "attachment": {
             "tiers": [
@@ -6271,20 +6601,20 @@
                     "copySafe": false,
                     "code": false
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "tier": 1,
+                    "columns": [
+                      "documentId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "tier": 1,
-                "columns": [
-                  "documentId"
-                ],
-                "copySafe": true,
-                "code": false
-              }
-            ]
+            }
           }
         }
       }
@@ -6385,20 +6715,20 @@
                     "copySafe": true,
                     "code": false
                   }
+                ],
+                "near": [
+                  {
+                    "name": "member",
+                    "tier": 1,
+                    "columns": [
+                      "workspaceId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "member",
-                "tier": 1,
-                "columns": [
-                  "workspaceId"
-                ],
-                "copySafe": true,
-                "code": false
-              }
-            ]
+            }
           },
           "document": {
             "tiers": [
@@ -6527,6 +6857,35 @@
                     "copySafe": true,
                     "code": false
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "tier": 0,
+                    "columns": [
+                      "createdBy"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "member",
+                    "tier": 1,
+                    "columns": [
+                      "workspaceId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "orgMember",
+                    "tier": 5,
+                    "columns": [
+                      "orgId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
                 ]
               },
               "body": {
@@ -6562,38 +6921,29 @@
                     "copySafe": true,
                     "code": false
                   }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "tier": 0,
+                    "columns": [
+                      "createdBy"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "member",
+                    "tier": 1,
+                    "columns": [
+                      "workspaceId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "author",
-                "tier": 0,
-                "columns": [
-                  "createdBy"
-                ],
-                "copySafe": true,
-                "code": false
-              },
-              {
-                "name": "member",
-                "tier": 1,
-                "columns": [
-                  "workspaceId"
-                ],
-                "copySafe": true,
-                "code": false
-              },
-              {
-                "name": "orgMember",
-                "tier": 5,
-                "columns": [
-                  "orgId"
-                ],
-                "copySafe": true,
-                "code": false
-              }
-            ]
+            }
           },
           "attachment": {
             "tiers": [
@@ -6637,20 +6987,20 @@
                     "copySafe": false,
                     "code": false
                   }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "tier": 1,
+                    "columns": [
+                      "documentId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
                 ]
               }
-            },
-            "near": [
-              {
-                "name": "documentBody",
-                "tier": 1,
-                "columns": [
-                  "documentId"
-                ],
-                "copySafe": true,
-                "code": false
-              }
-            ]
+            }
           }
         }
       }
@@ -6738,10 +7088,10 @@
                     "code": false
                   }
                 ],
-                "deny": []
+                "deny": [],
+                "near": []
               }
-            },
-            "near": []
+            }
           }
         }
       }
@@ -6796,10 +7146,10 @@
                     "code": false
                   }
                 ],
-                "deny": []
+                "deny": [],
+                "near": []
               }
-            },
-            "near": []
+            }
           },
           "memo": {
             "tiers": [
@@ -6846,7 +7196,8 @@
                     "copySafe": true,
                     "code": false
                   }
-                ]
+                ],
+                "near": []
               },
               "clean": {
                 "columns": [
@@ -6863,7 +7214,8 @@
                     "code": false
                   }
                 ],
-                "deny": []
+                "deny": [],
+                "near": []
               },
               "home": {
                 "columns": [
@@ -6888,10 +7240,10 @@
                     "copySafe": false,
                     "code": false
                   }
-                ]
+                ],
+                "near": []
               }
-            },
-            "near": []
+            }
           }
         }
       }
@@ -11551,11 +11903,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "allow"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "no"
                 }
               ],
               "reasons": []
@@ -11592,11 +11939,6 @@
                 {
                   "kind": "near",
                   "rule": "member",
-                  "outcome": "no"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
                   "outcome": "no"
                 }
               ],
@@ -11635,11 +11977,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "no"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "no"
                 }
               ],
               "reasons": []
@@ -11677,11 +12014,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "allow"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "no"
                 }
               ],
               "reasons": [
@@ -11696,19 +12028,7 @@
           "fact": "memberWorkspaces"
         },
         {
-          "fact": "adminOrgs"
-        },
-        {
           "fact": "suspended"
-        },
-        {
-          "resource": "document",
-          "fact": "orgAncestors",
-          "keys": [
-            {
-              "orgId": "acme"
-            }
-          ]
         },
         {
           "resource": "document",
@@ -16038,11 +16358,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "outside-scope"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "outside-scope"
                 }
               ],
               "reasons": []
@@ -16115,11 +16430,6 @@
                 {
                   "kind": "near",
                   "rule": "member",
-                  "outcome": "outside-scope"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
                   "outcome": "outside-scope"
                 }
               ],
@@ -16194,11 +16504,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "outside-scope"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "outside-scope"
                 }
               ],
               "reasons": []
@@ -16271,11 +16576,6 @@
                 {
                   "kind": "near",
                   "rule": "member",
-                  "outcome": "outside-scope"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
                   "outcome": "outside-scope"
                 }
               ],
@@ -18950,11 +19250,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "outside-scope"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "outside-scope"
                 }
               ],
               "reasons": []
@@ -19026,11 +19321,6 @@
                 {
                   "kind": "near",
                   "rule": "member",
-                  "outcome": "outside-scope"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
                   "outcome": "outside-scope"
                 }
               ],
@@ -19104,11 +19394,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "outside-scope"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "outside-scope"
                 }
               ],
               "reasons": []
@@ -19180,11 +19465,6 @@
                 {
                   "kind": "near",
                   "rule": "member",
-                  "outcome": "outside-scope"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
                   "outcome": "outside-scope"
                 }
               ],
@@ -20646,11 +20926,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "allow"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "no"
                 }
               ],
               "reasons": [
@@ -20729,11 +21004,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "allow"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "no"
                 }
               ],
               "reasons": [
@@ -20812,11 +21082,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "allow"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "no"
                 }
               ],
               "reasons": [
@@ -20895,11 +21160,6 @@
                   "kind": "near",
                   "rule": "member",
                   "outcome": "allow"
-                },
-                {
-                  "kind": "near",
-                  "rule": "orgMember",
-                  "outcome": "no"
                 }
               ],
               "reasons": [
