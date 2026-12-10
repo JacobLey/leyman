@@ -259,6 +259,8 @@ const invalidInput =
 const invalidOption = both(own(TypeError, {}));
 const sharedBytes =
     'Input bytes must not be backed by a SharedArrayBuffer, which Web Crypto refuses';
+const resizableBytes =
+    'Input bytes must not be backed by a resizable ArrayBuffer, which Web Crypto refuses';
 const detachedBytes =
     'Input bytes must not be backed by a detached ArrayBuffer, which has no bytes left to read';
 
@@ -1060,6 +1062,38 @@ const failures: readonly Failure[] = [
         error: IsoCryptoInputError,
         message: sharedBytes,
         run: async build => build.hash.hash(new OtherBuffer(new SharedArrayBuffer(4) as never)),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Bytes backed by a resizable ArrayBuffer',
+        error: IsoCryptoInputError,
+        message: resizableBytes,
+        run: async build =>
+            build.hash.hash(new Uint8Array(new ArrayBuffer(4, { maxByteLength: 8 }))),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'A secret of fixed length backed by a resizable ArrayBuffer',
+        error: IsoCryptoInputError,
+        message: resizableBytes,
+        run: async build =>
+            build.hmac.hmac({
+                data: 'data',
+                secret: new Uint8Array(new ArrayBuffer(8, { maxByteLength: 16 }), 0, 4),
+            }),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Bytes backed by a resizable ArrayBuffer of another realm',
+        error: IsoCryptoInputError,
+        message: resizableBytes,
+        run: build =>
+            build.common.encode(
+                runInNewContext(
+                    'new Uint8Array(new ArrayBuffer(4, { maxByteLength: 8 }))'
+                ) as Uint8Array<ArrayBuffer>,
+                'hex'
+            ),
         outcomes: invalidOption,
     },
     {

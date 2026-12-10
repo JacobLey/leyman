@@ -113,6 +113,12 @@ const viewByteLength = intrinsicGetter(typedArrayPrototype, 'byteLength')!;
  * @see {@link https://tc39.es/ecma262/#sec-get-arraybuffer.prototype.bytelength}
  */
 const bufferByteLength = intrinsicGetter(ArrayBuffer.prototype, 'byteLength')!;
+/**
+ * `ArrayBuffer.prototype.resizable`, on engines that have resizable buffers. Where it is missing, no buffer is one.
+ *
+ * @see {@link https://tc39.es/ecma262/#sec-get-arraybuffer.prototype.resizable}
+ */
+const bufferResizable = intrinsicGetter(ArrayBuffer.prototype, 'resizable');
 
 /**
  * Whether a value is a `Uint8Array`, from this realm or another (an iframe, a `node:vm` context), where `instanceof
@@ -144,6 +150,15 @@ const isShared = (buffer: ArrayBufferLike): boolean => {
 };
 
 /**
+ * Whether a buffer is a resizable `ArrayBuffer`.
+ *
+ * @param buffer - buffer behind the caller's bytes, never a `SharedArrayBuffer`
+ * @returns true for a resizable `ArrayBuffer`
+ */
+const isResizable = (buffer: ArrayBuffer): boolean =>
+    bufferResizable !== undefined && apply(bufferResizable, buffer, []) === true;
+
+/**
  * Error for bytes outside `Uint8ArrayBuffer`. iso-crypto 3 didn't check them, so `iso-crypto/unsafe-legacy-errors`
  * throws a `TypeError`, as for any input outside its type.
  *
@@ -158,25 +173,32 @@ const invalidBytes = (message: string): IsoCryptoInputError =>
  * memory, but none of the caller's properties, prototype or realm. Built from the internal slots, so what the checks
  * see is what `node:crypto` and Web Crypto read.
  *
- * Refuses bytes that `Uint8ArrayBuffer` excludes, or that have none to read:
+ * Refuses bytes on a buffer Web Crypto refuses, or with none left to read:
  * - backed by a `SharedArrayBuffer`, as Web Crypto refuses them where `node:crypto` accepts them, so both builds refuse
  * them first, whether they reach Web Crypto or not.
+ * - backed by a resizable `ArrayBuffer`, as Web Crypto refuses them too (its buffer sources aren't
+ * `[AllowResizable]`), where `node:crypto` accepts them. Their length can change between the checks and the call.
  * - backed by a detached `ArrayBuffer` (transferred, as by `postMessage` or `structuredClone`), which `node:crypto`
  * and Web Crypto read as empty where other functions throw a `TypeError`. A typed array can't be made on one, which
  * finds it on every engine, `ArrayBuffer.prototype.detached` or not.
  *
  * @see {@link https://webidl.spec.whatwg.org/#AllowShared}
  *
+ * @see {@link https://webidl.spec.whatwg.org/#AllowResizable}
+ *
  * @see {@link https://tc39.es/ecma262/#sec-initializetypedarrayfromarraybuffer}
  *
  * @param bytes - a `Uint8Array` the caller passed, of any realm
  * @returns bytes to read
- * @throws {IsoCryptoInputError} for bytes backed by a `SharedArrayBuffer` or a detached `ArrayBuffer`
+ * @throws {IsoCryptoInputError} for bytes backed by a `SharedArrayBuffer`, or a resizable or detached `ArrayBuffer`
  */
 const toOwnBytes = (bytes: Uint8Array): Uint8ArrayBuffer => {
     const buffer = apply(viewedBuffer, bytes, []) as ArrayBuffer;
     if (isShared(buffer)) {
         throw invalidBytes('a SharedArrayBuffer, which Web Crypto refuses');
+    }
+    if (isResizable(buffer)) {
+        throw invalidBytes('a resizable ArrayBuffer, which Web Crypto refuses');
     }
     const byteOffset = apply(viewByteOffset, bytes, []) as number;
     const byteLength = apply(viewByteLength, bytes, []) as number;

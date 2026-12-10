@@ -479,6 +479,22 @@ const failures: readonly Failure[] = [
         },
     },
     {
+        // Web Crypto refuses them too, with its own `TypeError`
+        name: 'Bytes backed by a resizable ArrayBuffer',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso => iso.hash(new Uint8Array(new ArrayBuffer(4, { maxByteLength: 8 }))),
+    },
+    {
+        name: 'Bytes to encode backed by a resizable ArrayBuffer',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso =>
+            iso.encode(new Uint8Array(new ArrayBuffer(8, { maxByteLength: 16 }), 0, 4)),
+    },
+    {
         name: 'Bytes backed by a detached ArrayBuffer',
         error: 'IsoCryptoInputError',
         cause: null,
