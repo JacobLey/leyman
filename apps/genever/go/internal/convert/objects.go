@@ -93,10 +93,11 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 
 	unevaluated, _ := schema.Get(keywordUnevaluatedProperties)
 	// An `additionalProperties` no value is valid for closes the object: `false`, or any schema converted to never,
-	// such as `{ "not": {} }` or `{ "not": true }`. `unevaluatedProperties: false` closes it as well, where the keys
-	// other keywords evaluate are known statically: the other parts of the intersection keep the properties they declare
+	// such as `{ "not": {} }` or `{ "not": true }`. `unevaluatedProperties: false` (or `{ "not": {} }`, the same)
+	// closes it as well, where the keys other keywords evaluate are known statically: the other parts of the
+	// intersection keep the properties they declare. Its schema is otherwise never read, so only isFalseSchema decides
 	closed := (hasAdditional && additionalType.Is(model.Never)) ||
-		(!hasAdditional && unevaluated == false && c.closesUnevaluated(schema, pointer))
+		(!hasAdditional && isFalseSchema(unevaluated) && c.closesUnevaluated(schema, pointer))
 
 	if closed {
 		// A key of a pattern no value is valid for is rejected as any other key of a closed object is, where an index
@@ -134,11 +135,12 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 	return model.Intersection(append([]*model.Type{object}, dependents...)...), nil
 }
 
-// closesUnevaluated reports whether `unevaluatedProperties: false` closes a schema's objects as `additionalProperties:
-// false` does, because the keys it evaluates are known statically: those of the `properties` and `patternProperties` of
-// the schema, its `allOf` members and the schemas its `$ref`s refer to, at any depth. A keyword that evaluates keys only
-// for some values (`anyOf`, `oneOf`, `if`, `dependentSchemas` or a schema in `dependencies`) leaves it open, as does an
-// `additionalProperties` other than false or another `unevaluatedProperties` among them, which evaluates every key.
+// closesUnevaluated reports whether `unevaluatedProperties: false` (or `{ "not": {} }`) closes a schema's objects as
+// `additionalProperties: false` does, because the keys it evaluates are known statically: those of the `properties` and
+// `patternProperties` of the schema, its `allOf` members and the schemas its `$ref`s refer to, at any depth. A keyword
+// that evaluates keys only for some values (`anyOf`, `oneOf`, `if`, `dependentSchemas` or a schema in `dependencies`)
+// leaves it open, as does an `additionalProperties` or `unevaluatedProperties` among them other than false (see
+// isFalseSchema), which evaluates every key.
 func (c *converter) closesUnevaluated(schema *jsonv.Object, pointer string) bool {
 	return c.evaluatesStatically(schema, pointer, true, map[string]bool{})
 }
@@ -199,10 +201,10 @@ func evaluatesSome(schema *jsonv.Object) bool {
 }
 
 // evaluatesAll reports whether a schema evaluates every key, by an `additionalProperties` or `unevaluatedProperties`
-// other than false.
+// other than false. One no value is valid for evaluates no key of a valid value, as that key would make it invalid.
 func evaluatesAll(schema *jsonv.Object) bool {
 	for _, keyword := range []string{keywordAdditionalProperties, keywordUnevaluatedProperties} {
-		if other, ok := schema.Get(keyword); ok && other != false {
+		if other, ok := schema.Get(keyword); ok && !isFalseSchema(other) {
 			return true
 		}
 	}

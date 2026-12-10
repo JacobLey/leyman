@@ -39,6 +39,16 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         },
         samples: [{ x1: 'a' }, { x1: 'a', xy: 1 }],
     },
+    // `{ "not": {} }` closes the object as `false` does, allowing the keys of its `allOf` members
+    unevaluatedPropertiesNotEmpty: {
+        schema: {
+            type: 'object',
+            properties: { a: { type: 'string' } },
+            allOf: [{ properties: { b: { type: 'number' } } }],
+            unevaluatedProperties: { not: {} },
+        },
+        samples: [{}, { a: 'a' }, { a: 'a', b: 1 }],
+    },
     // No item beyond the prefix can be present
     maxItemsOfPrefix: {
         schema: {

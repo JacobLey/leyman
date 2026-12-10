@@ -424,6 +424,43 @@ suite('objects', () => {
             );
         });
 
+        // With openObjects, as only an open object's index signature tells it from a closed one
+        for (const unevaluatedProperties of [{ not: {} }, { not: true }]) {
+            test(`${JSON.stringify(unevaluatedProperties)} closes the object, as false does`, () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        properties: { a: { type: 'string' } },
+                        unevaluatedProperties,
+                    },
+                    { Schema: '{ a?: string }' },
+                    { openObjects: true }
+                );
+            });
+        }
+
+        for (const keyword of ['additionalProperties', 'unevaluatedProperties']) {
+            test(`allows the keys of a member whose ${keyword} no value is valid for`, () => {
+                expectGenerated(
+                    {
+                        $defs: {
+                            D: {
+                                type: 'object',
+                                properties: { a: { type: 'string' } },
+                                [keyword]: { not: {} },
+                            },
+                        },
+                        type: 'object',
+                        properties: { b: { type: 'number' } },
+                        $ref: '#/$defs/D',
+                        unevaluatedProperties: false,
+                    },
+                    { Schema: '{ b?: number } & D', D: '{ a?: string }' },
+                    { openObjects: true }
+                );
+            });
+        }
+
         test('allows the keys of allOf members and references', () => {
             expectGenerated(
                 {

@@ -20,6 +20,27 @@ func readObject(value jsonv.Value, pointer string) (*jsonv.Object, error) {
 	return object, nil
 }
 
+// isFalseSchema reports whether a schema is one no value is valid for, as read from the schema alone: false, or a
+// schema whose `not` accepts every value (true or `{}`). JSON Schema defines false to behave the same as
+// `{ "not": {} }` (https://json-schema.org/draft/2020-12/json-schema-core#section-4.3.2), so a keyword that closes an
+// object when false closes it for either. Where genever converts the schema, a type of never says more, such as of
+// keywords that contradict each other.
+func isFalseSchema(value jsonv.Value) bool {
+	if value == false {
+		return true
+	}
+
+	schema, ok := value.(*jsonv.Object)
+	if !ok {
+		return false
+	}
+
+	not, _ := schema.Get("not")
+	notSchema, isObject := not.(*jsonv.Object)
+
+	return not == true || (isObject && notSchema.Len() == 0)
+}
+
 // readSchemaArray reads a value that must be a non-empty array of schemas.
 func readSchemaArray(value jsonv.Value, pointer string) ([]jsonv.Value, error) {
 	array, ok := value.([]jsonv.Value)

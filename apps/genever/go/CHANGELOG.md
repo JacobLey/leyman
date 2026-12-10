@@ -1,5 +1,9 @@
 # genever-go
 
+## 0.3.3
+
+- `unevaluatedProperties: { "not": {} }` (or `{ "not": true }`) closes an object as `unevaluatedProperties: false` does, as JSON Schema defines `false` to behave the same as `{ "not": {} }` ([JSON Schema 2020-12 §4.3.2](https://json-schema.org/draft/2020-12/json-schema-core#section-4.3.2)). So of `{ "properties": { "a": { "type": "string" } }, "unevaluatedProperties": { "not": {} } }`, `{"b": 1}` fails to decode, where it went to `AdditionalProperties`. An `allOf` member or `$ref` target with an `additionalProperties` or `unevaluatedProperties` of `{ "not": {} }` no longer leaves `unevaluatedProperties: false` open, as a member with `false` already didn't.
+
 ## 0.3.2
 
 - An array whose `maxItems` allows no items beyond its `prefixItems` has no rest: `{ "prefixItems": [{ "type": "string" }], "items": { "type": "number" }, "maxItems": 1 }` is a tuple of one optional item with no rest, and `{ "items": { "type": "number" }, "maxItems": 0 }` is an empty tuple instead of a slice. A `maxItems` below the number of prefix items already left the rest out.

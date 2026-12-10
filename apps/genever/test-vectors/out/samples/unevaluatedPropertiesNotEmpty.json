@@ -1,0 +1,32 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "a": {
+        "type": "string"
+      }
+    },
+    "allOf": [
+      {
+        "properties": {
+          "b": {
+            "type": "number"
+          }
+        }
+      }
+    ],
+    "unevaluatedProperties": {
+      "not": {}
+    }
+  },
+  "samples": [
+    {},
+    {
+      "a": "a"
+    },
+    {
+      "a": "a",
+      "b": 1
+    }
+  ]
+}

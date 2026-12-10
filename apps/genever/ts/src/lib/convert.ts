@@ -20,6 +20,7 @@ import { operationTypes } from './operations.js';
 import { canMatchPattern, patternType } from './pattern.js';
 import { childPointer, decodeSegment } from './pointer.js';
 import {
+    isFalseSchema,
     isSchemaObject,
     jsonLiteral,
     readBound,
@@ -705,11 +706,11 @@ export class Converter {
      * keys it evaluates are known statically: those of the `properties` of the schema, its `allOf` members and the
      * schemas its `$ref`s refer to, at any depth, and of the schema's own `patternProperties`. A keyword that evaluates
      * keys only for some values (`anyOf`, `oneOf`, `if`, `dependentSchemas` or a schema in `dependencies`) leaves it
-     * open, as does an `additionalProperties` other than `false` or another `unevaluatedProperties` among them, which
-     * evaluates every key, and the `patternProperties` of a member: the closed object would drop the member's index
-     * signature for those keys, as it has none of its own.
+     * open, as does an `additionalProperties` or `unevaluatedProperties` among them other than `false` (see
+     * `isFalseSchema`), which evaluates every key, and the `patternProperties` of a member: the closed object would drop
+     * the member's index signature for those keys, as it has none of its own.
      *
-     * @param schema - schema with `unevaluatedProperties: false` and no `additionalProperties`
+     * @param schema - schema with `unevaluatedProperties: false` (or `{ "not": {} }`) and no `additionalProperties`
      * @param pointer - JSON Pointer to the schema
      * @returns true if it closes the schema's objects
      */
@@ -726,11 +727,14 @@ export class Converter {
                 ) ||
                 (isSchemaObject(node.dependencies) &&
                     Object.values(node.dependencies).some(value => !Array.isArray(value)));
+            // An `additionalProperties` or `unevaluatedProperties` no value is valid for evaluates no key of a valid
+            // value, as that key would make it invalid
             const isEvaluatingOthers =
                 !isRoot &&
-                ((node.additionalProperties !== undefined && node.additionalProperties !== false) ||
+                ((node.additionalProperties !== undefined &&
+                    !isFalseSchema(node.additionalProperties)) ||
                     (node.unevaluatedProperties !== undefined &&
-                        node.unevaluatedProperties !== false) ||
+                        !isFalseSchema(node.unevaluatedProperties)) ||
                     node.patternProperties !== undefined);
             if (hasConditional || isEvaluatingOthers) {
                 return false;
@@ -1362,11 +1366,12 @@ export class Converter {
         }
 
         const index = this.#patternProperties(schema, pointer, properties);
-        // `unevaluatedProperties: false` closes it as `additionalProperties: false` does, where the keys other keywords
-        // evaluate are known statically: the other parts of the intersection keep the properties they declare
+        // `unevaluatedProperties: false` (or `{ "not": {} }`, the same) closes it as `additionalProperties: false` does,
+        // where the keys other keywords evaluate are known statically: the other parts of the intersection keep the
+        // properties they declare. Its schema is otherwise never read, so only `isFalseSchema` decides
         const isClosedUnevaluated =
             schema.additionalProperties === undefined &&
-            schema.unevaluatedProperties === false &&
+            isFalseSchema(schema.unevaluatedProperties) &&
             this.#closesUnevaluated(schema, pointer);
         // Absent, it allows any other key, as JSON Schema's default does. With `openObjects`, a type that declares keys
         // has an index signature for the rest, so a valid value always type-checks, where a type of only optional

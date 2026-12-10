@@ -17,6 +17,21 @@ export const isSchemaObject = (value: unknown): value is SchemaObject =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
+ * Whether a schema is one no value is valid for, as read from the schema alone: `false`, or a schema whose `not`
+ * accepts every value (`true` or `{}`). JSON Schema defines `false` to behave the same as `{ "not": {} }`
+ * (https://json-schema.org/draft/2020-12/json-schema-core#section-4.3.2), so a keyword that closes an object when
+ * `false` closes it for either. Where genever converts the schema, a type of `never` says more, such as of keywords
+ * that contradict each other.
+ *
+ * @param value - schema, or `undefined` for a keyword that is absent
+ * @returns true if no value is valid for it
+ */
+export const isFalseSchema = (value: unknown): boolean =>
+    value === false ||
+    (isSchemaObject(value) &&
+        (value.not === true || (isSchemaObject(value.not) && Object.keys(value.not).length === 0)));
+
+/**
  * Read a keyword whose value must be an object, such as `properties`.
  *
  * @param value - value of the keyword, or a schema
