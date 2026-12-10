@@ -457,9 +457,20 @@ const processStrength: Readonly<Record<ProcessContents, number>> = { skip: 0, la
 const undeclaredElements = new WeakMap<CompiledType, CompiledElement>();
 
 /**
+ * Declarations made up for elements no declaration declares (see {@link undeclaredAs}), which ignore
+ * `xsi:nil`.
+ */
+const madeUp = new WeakSet<CompiledElement>();
+
+/**
  * What declares an element a wildcard matched that none of its declarations declares, to validate it as a type:
  * one its `xsi:type` names, or `xs:anyType`. The declaration has no value constraint, and the type is its own,
- * so reading the element validates it as that type, and it isn't nillable.
+ * so reading the element validates it as that type. With no element declaration, XSD validates the element
+ * by its type alone ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), clause 1.2
+ * and the lax assessment after clause 2), as [Element Locally Valid (Type)](https://www.w3.org/TR/xmlschema-1/#cvc-type)
+ * says, which reads no `xsi:nil`: only an element declaration gives it a meaning
+ * ([Element Locally Valid (Element)](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 3), so it is ignored,
+ * whatever its value, and an empty element is validated as the type.
  *
  * @param type - what the element is validated as
  * @param namespace - namespace name of the type, `null` for none
@@ -491,6 +502,7 @@ const undeclaredAs = (
             validatesOnly: false,
             builtins: null,
         };
+        madeUp.add(declaration);
         undeclaredElements.set(type, declaration);
     }
     return declaration;
@@ -720,11 +732,15 @@ const readChildren = (
  *
  * @param node - node of the XML tree
  * @param declaration - what declares it
- * @returns whether the element is nil
+ * @returns whether the element is nil: never for a declaration made up for an element no declaration declares
  * @throws {XeneverValidationError} when `xsi:nil` isn't allowed or isn't a boolean, or a nil element isn't
  * empty or has a `fixed` value
  */
 const isNil = (node: XmlElementNode, declaration: CompiledElement): boolean => {
+    if (madeUp.has(declaration)) {
+        // No element declaration: see `undeclaredAs`.
+        return false;
+    }
     const nil = node.attributes.find(
         attribute => attribute.namespace === xsiNamespace && attribute.localName === 'nil'
     );

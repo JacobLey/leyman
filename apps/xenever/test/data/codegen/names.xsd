@@ -11,6 +11,12 @@
       <xs:element name="default" type="n:default" minOccurs="0"/>
       <xs:element name="other" type="o:line-item" minOccurs="0"/>
       <xs:element name="count" type="xs:integer"/>
+      <!-- An anonymous restriction with no facets, a type of its own. -->
+      <xs:element name="tally" minOccurs="0">
+        <xs:simpleType>
+          <xs:restriction base="xs:integer"/>
+        </xs:simpleType>
+      </xs:element>
     </xs:sequence>
   </xs:complexType>
   <xs:element name="catalog" type="n:catalog"/>

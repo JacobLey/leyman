@@ -659,6 +659,20 @@ suite('Content', () => {
                 );
             });
 
+            test('Ignores xsi:nil on an undeclared element it validates', () => {
+                const lax = wrap(x.any({ processContents: 'lax', anyType: () => anyType }));
+                expect(
+                    parse(document('<o:a xsi:nil="maybe">t<note>1</note></o:a>'), lax).children[
+                        '#any'
+                    ]
+                ).to.have.length(1);
+                expectInvalid(
+                    () => parse(document('<o:a xsi:nil="true"><note>x</note></o:a>'), lax),
+                    /not a valid int/v,
+                    { path: '/r/o:a/note' }
+                );
+            });
+
             test('Takes `anyType` from whichever wildcard that may match has it', () => {
                 const either = wrap(
                     x.choice([
@@ -784,17 +798,20 @@ suite('Content', () => {
             );
         });
 
-        test('Rejects xsi:nil on an element without a declaration', () => {
+        test('Ignores xsi:nil on an element without a declaration, validating it as its type', () => {
             const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
+            const lax = wrap(x.any({ processContents: 'lax', maxOccurs: 'unbounded' }));
             expectInvalid(
-                () =>
-                    parse(
-                        `<r ${xsi} ${xs}><c xsi:type="xs:gYear" xsi:nil="true"/></r>`,
-                        wrap(x.any({ processContents: 'lax' }))
-                    ),
-                /^Element `c` is not nillable/v,
-                { path: '/r/c/@xsi:nil' }
+                () => parse(`<r ${xsi} ${xs}><c xsi:type="xs:gYear" xsi:nil="true"/></r>`, lax),
+                /^"" is not a valid gYear/v,
+                { path: '/r/c' }
             );
+            expect(
+                parse(
+                    `<r ${xsi} ${xs}><c xsi:type="xs:gYear" xsi:nil="maybe">2026</c><d xsi:nil="true">t</d></r>`,
+                    lax
+                ).children['#any']
+            ).to.have.length(2);
         });
 
         test('Is strict by default for attributes, so an attribute needs a declaration', () => {

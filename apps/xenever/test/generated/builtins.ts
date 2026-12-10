@@ -72,6 +72,8 @@ export type Values = {
         unionEnumerated?: number | string;
         numbers?: number[];
         numberOrWord?: number | string;
+        anonymousString?: string;
+        anonymousInteger?: number;
     };
     children: { measure: Measure };
 };
@@ -139,6 +141,8 @@ export const values: x.ElementSchema<'values', Values> = x.element(
             ),
             x.attribute('numbers', x.list(x.int())),
             x.attribute('numberOrWord', x.union([x.int(), x.token()])),
+            x.attribute('anonymousString', x.string({})),
+            x.attribute('anonymousInteger', { ...x.integer(), facets: {} }),
         ],
         content: x.sequence([x.element('measure', Measure)]),
     })

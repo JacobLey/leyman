@@ -445,7 +445,11 @@ export class SimpleTypeBuilder {
             }
         }
         if (isGlobal) {
-            // A new object, so the name is its own.
+            // A new object, so the name is its own, and the empty facets `restrict` keeps for an anonymous type
+            // can go.
+            if (type.facets !== undefined && Object.keys(type.facets).length === 0) {
+                delete (type as { facets?: unknown }).facets;
+            }
             const { targetNamespace } = at.doc;
             Object.assign(type, {
                 name: readNcName(at, construct.attributes.get('name')!),
@@ -508,10 +512,18 @@ export class SimpleTypeBuilder {
         }
 
         // Merging never removes the last facet, so no facets means the base had none. The base's name is its
-        // own, not the restriction's.
+        // own, not the restriction's. An atomic type keeps even empty facets: without a name or facets it would
+        // be the built-in type of its kind, where XSD makes every restriction a type of its own, which
+        // `xsi:type` names only by the restriction's name
+        // ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-elt), clause 4.3, and
+        // [§3.14.6](https://www.w3.org/TR/xmlschema-1/#cos-st-derived-ok)): an anonymous one, none. A named type
+        // drops them again in `simpleType`, as its name already sets it apart.
         const unnamed = withoutName(base);
+        const isAtomic = base.kind !== 'list' && base.kind !== 'union';
         const restricted = this.#context.record(
-            facets.size === 0 ? { ...unnamed } : { ...unnamed, facets: Object.fromEntries(facets) },
+            !isAtomic && facets.size === 0
+                ? { ...unnamed }
+                : { ...unnamed, facets: Object.fromEntries(facets) },
             at
         );
         if (fixed.size > 0) {

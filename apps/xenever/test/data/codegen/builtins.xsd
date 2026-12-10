@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- An attribute of each built-in type, enumerated dates, binary values, QNames and unions (which match by value, so keep their types), lists, unions and text content. -->
+<!-- An attribute of each built-in type, enumerated dates, binary values, QNames and unions (which match by value, so keep their types), lists, unions, anonymous restrictions with no facets and text content. -->
 <xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:p">
   <xs:element name="values">
     <xs:complexType>
@@ -142,6 +142,16 @@
       <xs:attribute name="numberOrWord">
         <xs:simpleType>
           <xs:union memberTypes="xs:int xs:token"/>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="anonymousString">
+        <xs:simpleType>
+          <xs:restriction base="xs:string"/>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="anonymousInteger">
+        <xs:simpleType>
+          <xs:restriction base="xs:integer"/>
         </xs:simpleType>
       </xs:attribute>
     </xs:complexType>

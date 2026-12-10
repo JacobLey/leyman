@@ -168,6 +168,52 @@ suite('loadXsd polymorphism', () => {
         });
     });
 
+    suite('Anonymous restrictions with no facets', () => {
+        const xs = 'xmlns:xs="http://www.w3.org/2001/XMLSchema"';
+        const anonymous = '<xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType>';
+
+        test('Are types of their own, which no xsi:type names', async () => {
+            const { elements, types } = await loadSchema(
+                `<xs:element name="e">${anonymous}</xs:element>
+                <xs:element name="u"><xs:simpleType><xs:union memberTypes="xs:int">${anonymous}</xs:union></xs:simpleType></xs:element>
+                <xs:simpleType name="Named"><xs:restriction base="xs:string"/></xs:simpleType>
+                <xs:element name="n" type="t:Named"/>
+                <xs:simpleType name="Ints"><xs:list itemType="xs:int"/></xs:simpleType>
+                <xs:element name="l"><xs:simpleType><xs:restriction base="t:Ints"/></xs:simpleType></xs:element>`,
+                tns
+            );
+            const [e, u, n, l] = elements;
+            expect(e!.type).to.deep.equal({ kind: 'string', facets: {} });
+            // A list has no name without one, so needs no facets to be anonymous.
+            expect(l!.type).to.deep.equal({ kind: 'list', item: { kind: 'int' } });
+            expect(types[0]!.type).to.deep.equal({
+                kind: 'string',
+                name: 'Named',
+                namespace: 'urn:t',
+            });
+            const document = (name: string, xsiType: string): string =>
+                `<t:${name} xmlns:t="urn:t" ${xsi} ${xs} xsi:type="${xsiType}">1</t:${name}>`;
+            expect(parse(`<t:e xmlns:t="urn:t">a</t:e>`, e!)).to.equal('a');
+            for (const xsiType of ['xs:string', 'xs:token']) {
+                expect(() => parse(document('e', xsiType), e!)).to.throw(
+                    XeneverValidationError,
+                    /which is not a type `t:e` may have/v
+                );
+                // Not derived from the union's anonymous member, which is no `xs:string`.
+                expect(() => parse(document('u', xsiType), u!)).to.throw(
+                    XeneverValidationError,
+                    /which is not a type `t:u` may have/v
+                );
+            }
+            expect(parse(document('u', 'xs:int'), u!)).to.equal(1);
+            expect(parse(document('n', 't:Named'), n!)).to.equal('1');
+            expect(() => parse(document('n', 'xs:string'), n!)).to.throw(
+                XeneverValidationError,
+                /which is not a type `t:n` may have/v
+            );
+        });
+    });
+
     suite('Types an xsi:type may select', () => {
         const family = `${type('Later', 'extension:Derived')}
             ${type('Base')}

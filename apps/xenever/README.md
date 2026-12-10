@@ -123,7 +123,7 @@ const extensible = x.element(
 
 `declarations` is a function, so it can name elements declared further down.
 
-An element a lax or strict wildcard matches that no declaration declares may still have an `xsi:type`, as in XSD, and is then validated as the type it names: one of the wildcard's `types`, a built-in type, or `xs:anyType` (below). That satisfies even a strict wildcard, and the element is kept as an `XmlNode` all the same.
+An element a lax or strict wildcard matches that no declaration declares may still have an `xsi:type`, as in XSD, and is then validated as the type it names: one of the wildcard's `types`, a built-in type, or `xs:anyType` (below). That satisfies even a strict wildcard, and the element is kept as an `XmlNode` all the same. With no declaration, the element has no `nillable`, so an `xsi:nil` on it is ignored, whatever its value.
 
 In XSD, a lax wildcard validates an element it has no declaration for, and no `xsi:type`, as `xs:anyType`, whose own lax wildcards then validate the element's attributes and children against the global declarations of their names, and so on down ([XSD 1.0 Part 1 §3.3.4](https://www.w3.org/TR/xmlschema-1/#cvc-assess-elt), lax assessment). Give the wildcard `anyType`, a function returning `xs:anyType` (below), to do the same, and a declared element is validated however deep it is, whatever namespaces the wildcard allows. `loadXsd` always does. Without `anyType`, what such an element holds is not validated.
 
@@ -161,7 +161,7 @@ An element's `default` or `fixed` value is read by the type the element is read 
 
 A type with `abstract: true` is never what an element is read as: an element of that type needs an `xsi:type` naming one of its `types`, and the abstract type is left out of the union. When two types an element may have differ only by namespace, give one a `key`, which is then its `type`.
 
-An element of a simple type keeps its value's shape whatever `xsi:type` names: it is validated as the type named, and read as its own type. It may be given a built-in type derived from its own, such as `xs:token` on an element of `xs:string`, unless it has `blockBuiltins: true`. Its `types` may list named simple types derived from its own, which `x.named` names, and named complex types with `text` that extend it with attributes. A simple type with neither a name nor facets is the built-in type of its kind, so `x.string()` is `xs:string`.
+An element of a simple type keeps its value's shape whatever `xsi:type` names: it is validated as the type named, and read as its own type. It may be given a built-in type derived from its own, such as `xs:token` on an element of `xs:string`, unless it has `blockBuiltins: true`. Its `types` may list named simple types derived from its own, which `x.named` names, and named complex types with `text` that extend it with attributes. A simple type with neither a name nor facets is the built-in type of its kind, so `x.string()` is `xs:string`. One with empty facets, such as `x.string({})`, is a type of its own with no name, which no `xsi:type` names, as XSD has an `xs:restriction` with no facets, and as `loadXsd` reads one.
 
 <!-- twoslash
 import { parse, x } from 'xenever';

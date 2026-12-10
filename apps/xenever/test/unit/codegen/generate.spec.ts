@@ -255,6 +255,19 @@ suite('generate', () => {
         );
     });
 
+    test('Prints anonymous restrictions with no facets with empty facets, which keep them unnamed', async () => {
+        const body = (base: string): string =>
+            `<xs:element name="${base}"><xs:simpleType><xs:restriction base="xs:${base}"/></xs:simpleType></xs:element>`;
+        const schema = `${body('string')}${body('integer')}`;
+        const { text } = generate(await loadSchema(schema));
+        expect(text).to.include('x.element("string", x.string({}))');
+        expect(text).to.include('x.element("integer", { ...x.integer(), facets: {} })');
+        const { text: bigint } = generate(await loadSchema(schema, '', { bigint: true }));
+        expect(bigint).to.include(
+            'x.element("integer", { ...x.integer({ bigint: true }), facets: {} })'
+        );
+    });
+
     test('Prints the types an element of xs:anyType and its wildcard may be given, unannotated', async () => {
         const { text } = generate(
             await loadSchema('<xs:element name="a"/><xs:complexType name="C"/>')

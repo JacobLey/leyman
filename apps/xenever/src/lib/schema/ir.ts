@@ -253,7 +253,9 @@ export interface UnionFacets extends EnumerationNamespaces, PatternFacet {
 /**
  * The name of a simple type, what an `xsi:type` attribute names it by. A simple type with neither `name` nor
  * `facets` of a built-in kind is that built-in type in the XML Schema namespace, so `x.int()` is `xs:int`,
- * and `x.int({ minInclusive: 1 })` has no name.
+ * and `x.int({ minInclusive: 1 })` has no name. Nor does a type with empty `facets`, such as `x.int({})`: an
+ * anonymous restriction, which `loadXsd` makes of an `xs:restriction` with no facets, as XSD makes it a type of
+ * its own that `xsi:type` can't name.
  */
 export interface SimpleTypeName {
     /**

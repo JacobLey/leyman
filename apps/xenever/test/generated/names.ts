@@ -41,7 +41,13 @@ export const LineItem_3 = x.named(
  */
 export interface Catalog {
     attributes: x.NoProperties;
-    children: { 'line-item': LineItem[]; default?: Default; other?: LineItem_3; count: bigint };
+    children: {
+        'line-item': LineItem[];
+        default?: Default;
+        other?: LineItem_3;
+        count: bigint;
+        tally?: bigint;
+    };
 }
 export const Catalog = x.complex({
     name: 'catalog',
@@ -51,6 +57,7 @@ export const Catalog = x.complex({
         x.element('default', Default, { minOccurs: 0 }),
         x.element('other', LineItem_3, { minOccurs: 0 }),
         x.element('count', x.integer({ bigint: true }), { types: (): x.Type[] => [LineItem_2] }),
+        x.element('tally', { ...x.integer({ bigint: true }), facets: {} }, { minOccurs: 0 }),
     ]),
 });
 

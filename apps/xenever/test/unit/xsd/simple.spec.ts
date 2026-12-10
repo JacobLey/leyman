@@ -274,7 +274,8 @@ suite('loadXsd simple types', () => {
                         name: 'Auto',
                         namespace: 'urn:t',
                     },
-                    { kind: 'boolean' },
+                    // An anonymous restriction, not `xs:boolean`.
+                    { kind: 'boolean', facets: {} },
                 ],
             },
             { kind: 'token', facets: { enumeration: ['auto'] } },
