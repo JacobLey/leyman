@@ -49,7 +49,7 @@ attw "." (node16-cjs): ⚠️ A `require` call resolved to an ESM JavaScript fil
 files: "data" is not published. Add it to "files" in package.json, or if it should never be published, to the paths not published (--not-published).
 ```
 
-It exits with 1 when it finds a problem, so it fails a CI step. When the check itself can't run (no lockfile, no `tsc`, or packing fails), it prints why and exits with 1 too.
+It exits with 1 when it finds a problem, so it fails a CI step. When the check itself can't run (no package directory or `package.json`, no lockfile, no `tsc`, or packing fails), it prints why and exits with 1 too.
 
 ## Usage
 
