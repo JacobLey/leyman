@@ -27,7 +27,7 @@ consistentHash('00000000-0000-4000-8000-000000000000', 100, { seed: 1 });
 
 ## `hashKey(key, options?)`
 
-Returns the hash `consistentHash` places a key with: two independent unsigned 32-bit integers, computed from the key's UTF-8 bytes. Build other hashing schemes on it, as [weighted-rendezvous-hash](https://www.npmjs.com/package/weighted-rendezvous-hash) does, and they return the same results in every language that implements the [specification](/packages/constant-consistent-hash/reference/specification).
+Returns the hash `consistentHash` places a key with: two independent unsigned 32-bit integers, computed from the key's UTF-8 bytes. Build other hashing schemes on it, as [weighted-rendezvous-hash](/packages/weighted-rendezvous-hash/) does, and they return the same results in every language that implements the [specification](/packages/constant-consistent-hash/reference/specification).
 
 | Parameter      | Type     | Default | Description                                                           |
 | -------------- | -------- | ------- | --------------------------------------------------------------------- |

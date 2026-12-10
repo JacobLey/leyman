@@ -2836,6 +2836,9 @@ importers:
       vue:
         specifier: 'catalog:'
         version: 3.5.43(@typescript/typescript6@6.0.2)
+      weighted-rendezvous-hash:
+        specifier: workspace:^
+        version: file:tools/constant-consistent-hash/weighted-rendezvous-hash
       xenever:
         specifier: workspace:^
         version: file:apps/xenever(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)

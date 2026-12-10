@@ -13,7 +13,7 @@
     "url": "git+https://github.com/JacobLey/leyman.git",
     "directory": "tools/constant-consistent-hash/weighted-rendezvous-hash"
   },
-  "homepage": "https://github.com/JacobLey/leyman/tree/main/tools/constant-consistent-hash/weighted-rendezvous-hash#readme",
+  "homepage": "https://jacobley.github.io/leyman/packages/weighted-rendezvous-hash/",
   "bugs": {
     "url": "https://github.com/JacobLey/leyman/issues"
   },

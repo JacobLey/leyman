@@ -17,7 +17,9 @@ When the nodes change, each key either stays on its node or moves to a node whos
 
 The result only depends on the nodes you pass in, so there is no ring or table to build, and no history to keep in sync between clients.
 
-A lookup takes time in proportion to the number of nodes, about 1µs for 100 nodes. If your nodes are numbered `0` to `n - 1` and are only added and removed at the end, [constant-consistent-hash](https://www.npmjs.com/package/constant-consistent-hash) takes constant time instead, and moves the minimum number of keys.
+A lookup hashes the key once, then computes a hash for every node with a positive size and a logarithm for each distinct size among them, so it takes time in proportion to the number of nodes. If your nodes are numbered `0` to `n - 1` and are only added and removed at the end, [constant-consistent-hash](https://www.npmjs.com/package/constant-consistent-hash) takes constant time instead, and moves the minimum number of keys.
+
+Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/weighted-rendezvous-hash/).
 
 ## Contents
 
@@ -52,7 +54,7 @@ const next = nodes.update([
     { name: 'ab', size: 1, host: 'ab.example.com' },
     { name: 'b', size: 2, host: 'b.example.com' },
 ]);
-nodes.moved(next); // 0.25, the share 'ab' takes
+nodes.moved(next); // about 0.25, the share 'ab' takes
 ```
 
 ## Usage

@@ -599,6 +599,19 @@ export const packages: readonly Package[] = [
         ],
     },
     {
+        slug: 'weighted-rendezvous-hash',
+        title: 'weighted-rendezvous-hash',
+        category: 'Data and caching',
+        pitch: 'Weighted rendezvous hashing, where nodes can be added, removed or resized anywhere and each gets a share of keys in proportion to its size.',
+        sources: ['tools/constant-consistent-hash/weighted-rendezvous-hash'],
+        related: ['constant-consistent-hash'],
+        pages: [
+            { text: 'Overview', link: '' },
+            { text: 'Getting started', link: 'getting-started' },
+            { text: 'Reference', items: [{ text: 'API', link: 'reference/api' }] },
+        ],
+    },
+    {
         slug: 'normalized-react-query',
         title: 'normalized-react-query',
         category: 'Data and caching',
@@ -699,7 +712,7 @@ export const demos: readonly Demo[] = [
             { label: 'Valkey sidecar', path: '.devcontainer/docker-compose.yml' },
             { label: 'Valkey in CI', path: 'dagger/main.go' },
         ],
-        uses: ['lease-cache', 'haywire', 'mocha-chain'],
+        uses: ['lease-cache', 'weighted-rendezvous-hash', 'haywire', 'mocha-chain'],
         pages: [{ text: 'Overview', link: '' }],
     },
     {

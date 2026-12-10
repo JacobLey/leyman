@@ -4,7 +4,7 @@ description: A read-through cache on Valkey built from BentoCache and lease-cach
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:5793e3385edd7f54cdf39a09197fd30e Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:dce878a94ba42e3bd9a5835de655e1d5 Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
 
 # Read-through cache
 
@@ -197,7 +197,7 @@ Each of those reads still tries Valkey first. A node that is down but still acce
 
 ### Sharding over several Valkey nodes
 
-BentoCache's Redis driver talks to one server, or to a Redis Cluster (Valkey cluster mode), which places keys by hash slot and needs every node configured as a cluster. [`ShardedValkeyDriver`](https://github.com/JacobLey/leyman/blob/main/demos/read-through-cache/src/lib/sharded-valkey-driver.ts) spreads keys over independent servers instead, as a custom BentoCache L2 driver. It picks each key's server with [`weighted-rendezvous-hash`](https://github.com/JacobLey/leyman/tree/main/tools/constant-consistent-hash/weighted-rendezvous-hash), then delegates to BentoCache's own Redis driver for that server, so values are stored exactly as BentoCache would store them. A single node is just a topology of one, through the same driver.
+BentoCache's Redis driver talks to one server, or to a Redis Cluster (Valkey cluster mode), which places keys by hash slot and needs every node configured as a cluster. [`ShardedValkeyDriver`](https://github.com/JacobLey/leyman/blob/main/demos/read-through-cache/src/lib/sharded-valkey-driver.ts) spreads keys over independent servers instead, as a custom BentoCache L2 driver. It picks each key's server with [`weighted-rendezvous-hash`](/packages/weighted-rendezvous-hash/), then delegates to BentoCache's own Redis driver for that server, so values are stored exactly as BentoCache would store them. A single node is just a topology of one, through the same driver.
 
 For a fixed set of nodes, pass the application's connections as `shards`:
 

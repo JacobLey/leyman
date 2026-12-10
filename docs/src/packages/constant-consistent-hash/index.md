@@ -39,7 +39,7 @@ Buckets are numbered `0` to `n - 1`, and can only be added and removed at the en
 
 The key hash is fast rather than cryptographic. It spreads keys you generate, such as UUIDs, evenly, but someone who can choose keys can put them all in one bucket, and the `seed` doesn't stop that.
 
-When nodes come and go anywhere in the list, or have different sizes, [weighted-rendezvous-hash](https://www.npmjs.com/package/weighted-rendezvous-hash), built on this package's key hash, takes time in proportion to the number of nodes instead.
+When nodes come and go anywhere in the list, or have different sizes, [weighted-rendezvous-hash](/packages/weighted-rendezvous-hash/), built on this package's key hash, takes time in proportion to the number of nodes instead.
 
 ## Compared to
 
@@ -51,3 +51,7 @@ When nodes come and go anywhere in the list, or have different sizes, [weighted-
 | Remove any bucket               | ❌                       | ❌                  | ✅                        | ✅               | ❌        | ❌                      |
 
 Jump hash, Power consistent hashing and JumpBackHash place keys in different buckets than this package, so one can't replace another on data that is already placed. [Why constant-consistent-hash](/packages/constant-consistent-hash/why) explains how the algorithm avoids the loop, proves it balanced, and compares it with Maglev, AnchorHash and MementoHash too.
+
+## Related
+
+<ProjectRelated />

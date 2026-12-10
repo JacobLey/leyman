@@ -80,6 +80,7 @@
     "vitest": "catalog:",
     "vitest-chain": "workspace:^",
     "vue": "catalog:",
+    "weighted-rendezvous-hash": "workspace:^",
     "xenever": "workspace:^",
     "zod": "catalog:"
   }

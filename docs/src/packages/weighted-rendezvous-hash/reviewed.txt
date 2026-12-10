@@ -1,0 +1,6 @@
+# Written by docs/scripts/docs-reviewed.mjs: the public surface of weighted-rendezvous-hash that the pages
+# in this directory were last read against, each file with its SHA-256 (line endings normalized).
+# `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
+# rewrite this file with `nx run @leyman/docs:docs-reviewed -- weighted-rendezvous-hash`, never by hand.
+7208b1cb2075728cb062358b17c920094a4c009015428c67d69b26a25db5e28d  tools/constant-consistent-hash/weighted-rendezvous-hash/README.md
+e9b104b4c830a5909ec94e5ca72320fcca4a3283ffd7b4b2317d2021df08322d  tools/constant-consistent-hash/weighted-rendezvous-hash/dist/weighted-rendezvous-hash.d.ts
