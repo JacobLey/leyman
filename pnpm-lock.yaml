@@ -31,12 +31,18 @@ catalogs:
     '@changesets/cli':
       specifier: ^3.0.3
       version: 3.0.3
+    '@epic-web/cachified':
+      specifier: ^5.7.2
+      version: 5.7.2
     '@happy-dom/global-registrator':
       specifier: ^21.0.4
       version: 21.0.4
     '@hono/node-server':
       specifier: ^2.1.6
       version: 2.1.6
+    '@keyv/redis':
+      specifier: ^5.1.6
+      version: 5.1.6
     '@modelcontextprotocol/client':
       specifier: ^2.4.0
       version: 2.4.0
@@ -154,6 +160,12 @@ catalogs:
     c8:
       specifier: ^12.0.0
       version: 12.0.0
+    cache-manager:
+      specifier: ^7.2.9
+      version: 7.2.9
+    cachified-redis-adapter:
+      specifier: ^2.0.2
+      version: 2.0.2
     chai:
       specifier: ^6.2.2
       version: 6.3.0
@@ -244,6 +256,9 @@ catalogs:
     jsonc-parser:
       specifier: ^3.3.1
       version: 3.3.1
+    keyv:
+      specifier: ^5.6.0
+      version: 5.6.0
     ky:
       specifier: ^2.2.0
       version: 2.2.0
@@ -3329,6 +3344,79 @@ importers:
       juniper-validator:
         specifier: workspace:^
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
+      mocha:
+        specifier: 'catalog:'
+        version: 12.0.3
+      mocha-chain:
+        specifier: workspace:^
+        version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
+      typescript:
+        specifier: 'catalog:'
+        version: '@typescript/typescript6@6.0.2'
+
+  e2e/lease-cache-comparison:
+    dependencies:
+      '@epic-web/cachified':
+        specifier: 'catalog:'
+        version: 5.7.2
+      '@keyv/redis':
+        specifier: 'catalog:'
+        version: 5.1.6(keyv@5.6.0)
+      bentocache:
+        specifier: 'catalog:'
+        version: 1.6.1(@aws-sdk/client-dynamodb@3.1164.0)(ioredis@5.11.1(supports-color@10.2.2))
+      cache-manager:
+        specifier: 'catalog:'
+        version: 7.2.9
+      cachified-redis-adapter:
+        specifier: 'catalog:'
+        version: 2.0.2(@epic-web/cachified@5.7.2)
+      ioredis:
+        specifier: 'catalog:'
+        version: 5.11.1(supports-color@10.2.2)
+      keyv:
+        specifier: 'catalog:'
+        version: 5.6.0
+      lease-cache:
+        specifier: workspace:^
+        version: file:tools/lease-cache
+      redis:
+        specifier: 'catalog:'
+        version: 6.3.1
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 'catalog:'
+        version: 2.6.4
+      '@leyman/configs':
+        specifier: workspace:^
+        version: file:leyman/configs
+      '@leyman/eslint-config':
+        specifier: workspace:^
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@leyman/expect':
+        specifier: workspace:^
+        version: file:leyman/expect
+      '@swc/cli':
+        specifier: 'catalog:'
+        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+      '@swc/core':
+        specifier: 'catalog:'
+        version: 1.16.20(@swc/helpers@0.5.23)
+      '@types/mocha':
+        specifier: 'catalog:'
+        version: 10.0.10
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.6
+      '@typescript/native':
+        specifier: 'catalog:'
+        version: typescript@7.0.2
+      c8:
+        specifier: 'catalog:'
+        version: 12.0.0
+      eslint:
+        specifier: 'catalog:'
+        version: 10.14.0(supports-color@10.2.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -7038,6 +7126,9 @@ packages:
   '@emnapi/wasi-threads@1.2.1':
     resolution: {integrity: sha512-uTII7OYF+/Mes/MrcIOYp5yOtSMLBWSIoLPpcgwipoiKbli6k322tcoFsxoIIxPDqW01SQGAgko4EzZi2BNv2w==}
 
+  '@epic-web/cachified@5.7.2':
+    resolution: {integrity: sha512-/Vs5Fhe9CH0X8U2mNlp5mwLw72FnNAUnySTtN8quDq6k93zKcn0KO2BQIMFw/ZDii+VYAHzbZQt2e41M4oF0GQ==}
+
   '@es-joy/escodegen@4.2.0':
     resolution: {integrity: sha512-jWqqS3StW6vGwJeT8yu6alS4nipOBi3kD/pR63+9hG2NfGafCJ4viDME15mVf+fyupyptcUJDXfv63gFF5Gzfg==}
     engines: {node: '>=6.0'}
@@ -7868,6 +7959,12 @@ packages:
     peerDependencies:
       keyv: ^5.6.0
 
+  '@keyv/redis@5.1.6':
+    resolution: {integrity: sha512-eKvW6pspvVaU5dxigaIDZr635/Uw6urTXL3gNbY9WTR8d3QigZQT+r8gxYSEOsw4+1cCBsC4s7T2ptR0WC9LfQ==}
+    engines: {node: '>= 18'}
+    peerDependencies:
+      keyv: ^5.6.0
+
   '@keyv/serialize@1.1.1':
     resolution: {integrity: sha512-dXn3FZhPv0US+7dtJsIi2R+c7qWYiReoEh5zUntWCf4oSpMNib8FDhSoed6m3QyZdx5hK7iLFkYk3rNxwt8vTA==}
 
@@ -8323,6 +8420,18 @@ packages:
     engines: {node: '>= 20.0.0'}
     peerDependencies:
       '@redis/client': ^6.3.1
+
+  '@redis/client@5.12.4':
+    resolution: {integrity: sha512-FggDHx7cDwHmCpDda2rgtDSTjC73fTwL2ldzBsRkGyRFzbv5U1VbIzJNuNjHmBimOAAxzmlNuUsVr6DyUNK05w==}
+    engines: {node: '>= 18.19.0'}
+    peerDependencies:
+      '@node-rs/xxhash': ^1.1.0
+      '@opentelemetry/api': '>=1 <2'
+    peerDependenciesMeta:
+      '@node-rs/xxhash':
+        optional: true
+      '@opentelemetry/api':
+        optional: true
 
   '@redis/client@6.3.1':
     resolution: {integrity: sha512-masbfVKULdoAofwddepZxRhWa4w6zvBHn6TRn90TRPrRkVIlGCur3pFqwWaCbMxtYI9twepkz63e/T/tEH8GjA==}
@@ -9965,6 +10074,9 @@ packages:
     resolution: {integrity: sha512-tixWYgm5ZoOD+3g6UTea91eow5z6AAHaho3g0V9CNSNb45gM8SmflpAc+GRd1InC4AqN/07Unrgp56Y94N9hJQ==}
     engines: {node: '>=20.19.0'}
 
+  cache-manager@7.2.9:
+    resolution: {integrity: sha512-d4vceEyYe95gPxEyQchlEOH9vJlkNRW8G6gzFzzMTxJK9PahYMhC9chrEqgZN0HulROjgw3IzmWVNk7Q7ytiGw==}
+
   cacheable-lookup@7.0.0:
     resolution: {integrity: sha512-+qJyx4xiKra8mZrcwhjMRMUhD5NR1R8esPkzIYxX96JiecFoxAXFuz/GpR3+ev4PE1WamHip78wV0vcmPQtp8w==}
     engines: {node: '>=14.16'}
@@ -9975,6 +10087,12 @@ packages:
 
   cacheable@2.5.0:
     resolution: {integrity: sha512-60cyAOytib/OzBw1JNSoSV/boK1AtHryDIjvVBk7XbN4ugfkM3+Sry7fEjNgPMGgOjuaZPAp8ruZ0Cxafwyq9g==}
+
+  cachified-redis-adapter@2.0.2:
+    resolution: {integrity: sha512-Ouv+oREsPwZxbPKzKh7QOLHUkCI63W62E54f0TLwVqJdwqkL7UXdZNbapCInzAqxLSTLJvSXLVwIrtnrPj28Eg==}
+    engines: {node: '>=16'}
+    peerDependencies:
+      '@epic-web/cachified': ^5.0.0
 
   call-bind-apply-helpers@1.0.2:
     resolution: {integrity: sha512-Sp1ablJ0ivDkSzjcaJdxEunN5/XvksFJ2sMBFfq6x0ryhQV/2b/KwFe21cMpmHtPOSij8K99/wSfoEuTObmuMQ==}
@@ -10081,6 +10199,10 @@ packages:
 
   cluster-key-slot@1.1.1:
     resolution: {integrity: sha512-rwHwUfXL40Chm1r08yrhU3qpUvdVlgkKNeyeGPOxnW8/SyVDvgRaed/Uz54AqWNaTCAThlj6QAs3TZcKI0xDEw==}
+    engines: {node: '>=0.10.0'}
+
+  cluster-key-slot@1.1.2:
+    resolution: {integrity: sha512-RMr0FhtfXemyinomL4hrWcYJxmX6deFdCxpJzhDttxgO1+bcCnkk+9drydLVDmAMG7NE6aN/fl4F7ucU/90gAA==}
     engines: {node: '>=0.10.0'}
 
   code-block-writer@13.0.3:
@@ -15715,6 +15837,14 @@ snapshots:
 
   '@borewit/text-codec@0.2.2': {}
 
+  '@boringnode/bus@0.9.2(ioredis@5.11.1(supports-color@10.2.2))':
+    dependencies:
+      '@paralleldrive/cuid2': 3.3.0
+      '@poppinss/utils': 7.1.2
+      object-hash: 3.0.0
+    optionalDependencies:
+      ioredis: 5.11.1(supports-color@10.2.2)
+
   '@boringnode/bus@0.9.2(ioredis@5.11.1(supports-color@8.1.1))':
     dependencies:
       '@paralleldrive/cuid2': 3.3.0
@@ -15936,6 +16066,8 @@ snapshots:
     dependencies:
       tslib: 2.8.1
     optional: true
+
+  '@epic-web/cachified@5.7.2': {}
 
   '@es-joy/escodegen@4.2.0':
     dependencies:
@@ -16572,6 +16704,16 @@ snapshots:
       hashery: 1.5.1
       hookified: 1.15.1
       keyv: 5.6.0
+
+  '@keyv/redis@5.1.6(keyv@5.6.0)':
+    dependencies:
+      '@redis/client': 5.12.4
+      cluster-key-slot: 1.1.2
+      hookified: 1.15.1
+      keyv: 5.6.0
+    transitivePeerDependencies:
+      - '@node-rs/xxhash'
+      - '@opentelemetry/api'
 
   '@keyv/serialize@1.1.1': {}
 
@@ -17272,6 +17414,10 @@ snapshots:
   '@redis/bloom@6.3.1(@redis/client@6.3.1)':
     dependencies:
       '@redis/client': 6.3.1
+
+  '@redis/client@5.12.4':
+    dependencies:
+      cluster-key-slot: 1.1.2
 
   '@redis/client@6.3.1': {}
 
@@ -19042,6 +19188,18 @@ snapshots:
 
   baseline-browser-mapping@2.11.26: {}
 
+  bentocache@1.6.1(@aws-sdk/client-dynamodb@3.1164.0)(ioredis@5.11.1(supports-color@10.2.2)):
+    dependencies:
+      '@boringnode/bus': 0.9.2(ioredis@5.11.1(supports-color@10.2.2))
+      '@julr/utils': 1.9.0
+      '@poppinss/exception': 1.2.3
+      async-mutex: 0.5.0
+      lru-cache: 11.5.3
+      p-timeout: 7.0.2
+    optionalDependencies:
+      '@aws-sdk/client-dynamodb': 3.1164.0
+      ioredis: 5.11.1(supports-color@10.2.2)
+
   bentocache@1.6.1(@aws-sdk/client-dynamodb@3.1164.0)(ioredis@5.11.1(supports-color@8.1.1)):
     dependencies:
       '@boringnode/bus': 0.9.2(ioredis@5.11.1(supports-color@8.1.1))
@@ -19158,6 +19316,11 @@ snapshots:
 
   cac@7.0.0: {}
 
+  cache-manager@7.2.9:
+    dependencies:
+      '@cacheable/utils': 2.5.0
+      keyv: 5.6.0
+
   cacheable-lookup@7.0.0: {}
 
   cacheable-request@13.0.19:
@@ -19177,6 +19340,10 @@ snapshots:
       hookified: 1.15.1
       keyv: 5.6.0
       qified: 0.10.1
+
+  cachified-redis-adapter@2.0.2(@epic-web/cachified@5.7.2):
+    dependencies:
+      '@epic-web/cachified': 5.7.2
 
   call-bind-apply-helpers@1.0.2:
     dependencies:
@@ -19264,6 +19431,8 @@ snapshots:
   clone@1.0.4: {}
 
   cluster-key-slot@1.1.1: {}
+
+  cluster-key-slot@1.1.2: {}
 
   code-block-writer@13.0.3: {}
 

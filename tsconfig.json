@@ -198,6 +198,9 @@
     },
     {
       "path": "./leyman/mutation"
+    },
+    {
+      "path": "./e2e/lease-cache-comparison"
     }
   ]
 }

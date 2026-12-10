@@ -1,0 +1,56 @@
+{
+  "name": "@leyman/e2e-lease-cache-comparison",
+  "version": "0.0.1",
+  "description": "Runs lease-cache and the top read-through caches it is compared to through the same scenarios on Valkey, for the report on the docs site.",
+  "engines": {
+    "node": ">=26"
+  },
+  "private": true,
+  "type": "module",
+  "author": "JacobLey",
+  "license": "MIT",
+  "repository": "JacobLey/leyman",
+  "homepage": "https://github.com/JacobLey/leyman/tree/main/e2e/lease-cache-comparison#readme",
+  "bugs": {
+    "url": "https://github.com/JacobLey/leyman/issues"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/tsconfig.tsbuildinfo"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "imports": {
+    "#internal/*": "./dist/*"
+  },
+  "dependencies": {
+    "@epic-web/cachified": "catalog:",
+    "@keyv/redis": "catalog:",
+    "bentocache": "catalog:",
+    "cache-manager": "catalog:",
+    "cachified-redis-adapter": "catalog:",
+    "ioredis": "catalog:",
+    "keyv": "catalog:",
+    "lease-cache": "workspace:^",
+    "redis": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@leyman/configs": "workspace:^",
+    "@leyman/eslint-config": "workspace:^",
+    "@leyman/expect": "workspace:^",
+    "@swc/cli": "catalog:",
+    "@swc/core": "catalog:",
+    "@types/mocha": "catalog:",
+    "@types/node": "catalog:",
+    "@typescript/native": "catalog:",
+    "c8": "catalog:",
+    "eslint": "catalog:",
+    "mocha": "catalog:",
+    "mocha-chain": "workspace:^",
+    "typescript": "catalog:"
+  }
+}
