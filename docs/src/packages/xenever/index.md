@@ -35,6 +35,8 @@ const value = parse('<order id="A-17"><price>9.50</price></order>', order);
 
 **[Get started →](/packages/xenever/getting-started)**
 
+Every builder, option and error is in the [API reference](/packages/xenever/reference/api).
+
 ## Features
 
 - The schema decides the shape of a value, not the document. `maxOccurs` above 1 is always an array, `minOccurs="0"` is an optional key, and attributes are kept in `attributes`, apart from child elements in `children`, so the two never collide. An element of a complex type with types derived from it also has a `type`, saying which of them it was read as.

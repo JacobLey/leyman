@@ -193,9 +193,10 @@ const value = parse('<order id="A-17"><item>Lawnmower</item></order>', order);
 
 Commit the generated file. Run the same command with `--ci` (or its alias `--check`) in CI, or anywhere [ci-info](https://www.npmjs.com/package/ci-info) detects CI, where it is on by default, and it fails when the file is out of date instead of writing it. The same XSD always gives the same file.
 
-An XSD construct xenever doesn't support, such as `xs:redefine`, fails with its file, line and column. The `--ordered`, `--bigint`, `--catalog` and `--unsafe-ignore-derived-types` options, and the same steps as an API (`loadXsd`, `generate` and `xeneverFile` in `xenever/xsd`), are in the [README](https://github.com/JacobLey/leyman/blob/main/apps/xenever/README.md#xeneverxsd).
+An XSD construct xenever doesn't support, such as `xs:redefine`, fails with its file, line and column. The `--ordered`, `--bigint`, `--catalog` and `--unsafe-ignore-derived-types` options, and the same steps as an API (`loadXsd`, `generate` and `xeneverFile` in `xenever/xsd`), are in the [API reference](/packages/xenever/reference/api#xenever-xsd).
 
 ## Next steps
 
+- [API and CLI](/packages/xenever/reference/api): every builder and its options, `parse`, `loadXsd`, code generation, the CLI and the errors.
 - [Comparison](/packages/xenever/comparison): xenever and other XML tools run through the same schemas and documents.
-- [README](https://github.com/JacobLey/leyman/blob/main/apps/xenever/README.md): every value shape, error and option.
+- [README](https://github.com/JacobLey/leyman/blob/main/apps/xenever/README.md): every value shape and limit, in detail.

@@ -240,6 +240,7 @@ export const packages: readonly Package[] = [
         pages: [
             { text: 'Overview', link: '' },
             { text: 'Getting started', link: 'getting-started' },
+            { text: 'Reference', items: [{ text: 'API and CLI', link: 'reference/api' }] },
             { text: 'Comparison', link: 'comparison' },
         ],
     },
