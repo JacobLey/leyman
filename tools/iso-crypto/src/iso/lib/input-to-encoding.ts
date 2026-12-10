@@ -1,4 +1,5 @@
 import type { Encoding, InputText, Uint8ArrayBuffer } from './types.js';
+import { isUint8Array } from './is-uint8-array.js';
 
 export const inputToEncoding = (
     input: InputText
@@ -9,7 +10,7 @@ export const inputToEncoding = (
             encoding: 'utf8',
         };
     }
-    if (input instanceof Uint8Array) {
+    if (isUint8Array(input)) {
         return {
             text: input,
             encoding: 'raw',

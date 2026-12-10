@@ -305,7 +305,7 @@ Most cryptographic methods return instances of [`Uint8Array`](https://developer.
 
 Any method that takes input "text" (`InputText`, see [Types](#types)) allows 3 formats:
 - string - inferred as `UTF8` encoding
-- Uint8Array - "raw" encoding
+- Uint8Array - "raw" encoding, from any realm (an iframe's or a `node:vm` context's, as well as the page's own), and any subclass such as Node.js's `Buffer`
 - { text: string; encoding: string } - text with a custom encoding
   - Supported encodings: `hex`, `base64`, `base64url`, `utf8`
 

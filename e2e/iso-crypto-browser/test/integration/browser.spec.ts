@@ -686,6 +686,45 @@ suite('iso-crypto in the browser', () => {
                 }
             );
 
+            withPage.test('Reads bytes from an iframe, as Node.js does', async ({ page }) => {
+                const inBrowser = await page.evaluate(async () => {
+                    const { document, isoCrypto: iso } = globalThis;
+                    const frame = document.createElement('iframe');
+                    document.body.append(frame);
+                    // `Uint8Array` of the iframe's realm, which isn't `instanceof` the page's
+                    const foreignUint8Array = (frame.contentWindow as unknown as typeof globalThis)
+                        .Uint8Array;
+                    const bytes = foreignUint8Array.from([1, 2, 3]);
+                    const encrypted = await iso.encrypt({
+                        data: bytes,
+                        secret: foreignUint8Array.from([8]),
+                    });
+                    const decrypted = await iso.decrypt({
+                        encrypted: foreignUint8Array.from(encrypted.encrypted),
+                        iv: foreignUint8Array.from(encrypted.iv),
+                        secret: new Uint8Array([8]),
+                    });
+                    return {
+                        isForeign: !(bytes instanceof Uint8Array),
+                        encoded: iso.encode(bytes, 'hex'),
+                        hashed: iso.encode(await iso.hash(bytes), 'hex'),
+                        decrypted: iso.encode(decrypted, 'hex'),
+                        publicKey: iso.encode(
+                            iso.generateEccPublicKey(foreignUint8Array.from([7])),
+                            'hex'
+                        ),
+                    };
+                });
+
+                expect(inBrowser).to.deep.equal({
+                    isForeign: true,
+                    encoded: '010203',
+                    hashed: hex(await NodeIsoCrypto.hash(new Uint8Array([1, 2, 3]))),
+                    decrypted: '010203',
+                    publicKey: hex(NodeIsoCrypto.generateEccPublicKey(new Uint8Array([7]))),
+                });
+            });
+
             withPage.test('Random bytes come from Web Crypto', async ({ page }) => {
                 // Beyond the 65,536 byte limit of a single `getRandomValues` call
                 const length = await page.evaluate(async () => {

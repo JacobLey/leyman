@@ -4,6 +4,7 @@
 
 import type { Curve, Encoding, Encryption, Hash, HashAlgorithm, InputText } from './types.js';
 import { IsoCryptoInputError, ownError } from './errors.js';
+import { isUint8Array } from './is-uint8-array.js';
 import { curves } from './math.js';
 import { Sizes } from './types.js';
 
@@ -102,19 +103,19 @@ const checkNotShared = (bytes: Uint8Array): void => {
  * Check text the caller passed as `InputText`.
  *
  * @param input - input the caller passed
- * @throws {IsoCryptoInputError} unless it is a string, a `Uint8Array`, text with an encoding, or bytes with `raw`, and
- * for bytes backed by a `SharedArrayBuffer`
+ * @throws {IsoCryptoInputError} unless it is a string, a `Uint8Array` (of any realm), text with an encoding, or bytes
+ * with `raw`, and for bytes backed by a `SharedArrayBuffer`
  */
 export const checkInputText: (input: unknown) => asserts input is InputText = input => {
     if (typeof input === 'string') {
         return;
     }
-    if (input instanceof Uint8Array) {
+    if (isUint8Array(input)) {
         checkNotShared(input);
         return;
     }
     if (isObject(input)) {
-        if (input.encoding === 'raw' && input.text instanceof Uint8Array) {
+        if (input.encoding === 'raw' && isUint8Array(input.text)) {
             checkNotShared(input.text);
             return;
         }

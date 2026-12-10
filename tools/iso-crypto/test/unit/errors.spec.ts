@@ -894,6 +894,33 @@ const failures: readonly Failure[] = [
         outcomes: invalidOption,
     },
     {
+        name: 'Bytes of another realm backed by a SharedArrayBuffer',
+        error: IsoCryptoInputError,
+        message: sharedBytes,
+        run: async build =>
+            build.hash.hash(
+                runInNewContext(
+                    'new Uint8Array(new SharedArrayBuffer(4))'
+                ) as Uint8Array<ArrayBuffer>
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Bytes of a Uint8ClampedArray',
+        error: IsoCryptoInputError,
+        message: invalidInput,
+        run: build => build.common.encode(new Uint8ClampedArray(4) as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An object that names itself a Uint8Array',
+        error: IsoCryptoInputError,
+        message: invalidInput,
+        run: build =>
+            build.common.decode({ [Symbol.toStringTag]: 'Uint8Array', length: 0 } as never),
+        outcomes: invalidOption,
+    },
+    {
         name: 'Bytes backed by a SharedArrayBuffer of another realm',
         error: IsoCryptoInputError,
         message: sharedBytes,
@@ -1206,6 +1233,42 @@ suite('Errors', () => {
                         'hex'
                     ),
                 ]);
+            }
+        });
+
+        test('Reads bytes of another realm', async () => {
+            // A `Uint8Array` of a `node:vm` context, as of an iframe in a browser
+            const foreignUint8Array = runInNewContext('Uint8Array') as Uint8ArrayConstructor;
+            const foreign = (bytes: readonly number[]) => foreignUint8Array.from(bytes);
+            expect(foreign([1])).not.to.be.instanceOf(Uint8Array);
+            expect(IsoCrypto.encode(foreign([1, 2, 3]), 'hex')).to.equal('010203');
+            expect(
+                IsoCrypto.encode(
+                    IsoCrypto.decode({ text: foreign([4, 5]), encoding: 'raw' }),
+                    'hex'
+                )
+            ).to.equal('0405');
+            for (const build of Object.values(builds)) {
+                expect(IsoCrypto.encode(await build.hash.hash(foreign([1, 2, 3])), 'hex')).to.equal(
+                    // SHA256 of 01 02 03
+                    '039058c6f2c0cb492c533b0a4d14ef77cc0f78abccced5287d84a1a2011cfb81'
+                );
+                const encrypted = await build.encrypt.encrypt({
+                    data: foreign([6, 7]),
+                    secret: foreign([8]),
+                });
+                const decrypted = await build.encrypt.decrypt({
+                    encrypted: foreign([...encrypted.encrypted]),
+                    iv: foreign([...encrypted.iv]),
+                    secret: new Uint8Array([8]),
+                });
+                expect(IsoCrypto.encode(decrypted, 'hex')).to.equal('0607');
+                expect(
+                    IsoCrypto.encode(
+                        build.ecc.generateEccPublicKey({ text: foreign([7]), encoding: 'raw' }),
+                        'hex'
+                    )
+                ).to.equal(IsoCrypto.encode(publicKey, 'hex'));
             }
         });
 
