@@ -525,6 +525,21 @@ suite('Facets', () => {
                 '/type/facets/namespaces/p'
             );
         });
+
+        test('Rejects namespaces without an enumeration, whose prefixes they bind', () => {
+            for (const type of [
+                x.qname({ namespaces: { p: 'urn:p' } }),
+                x.qname({ pattern: '.*', namespaces: {} }),
+                x.list(x.qname(), { namespaces: { p: 'urn:p' } }),
+                x.union([x.qname()], { namespaces: { p: 'urn:p' } }),
+            ]) {
+                expectInvalidSchema(
+                    type,
+                    /^`namespaces` binds the prefixes of `enumeration` values, so it needs an `enumeration`/v,
+                    '/type/facets/namespaces'
+                );
+            }
+        });
     });
 
     suite('Digits', () => {

@@ -173,6 +173,8 @@ export const unsignedByte: IntBuilder<'unsignedByte'> = intBuilder('unsignedByte
 
 /**
  * Options of an integer type that may exceed the safe range: facets, and `bigint: true` for a `bigint` value.
+ * `bigint` is no facet: a type given only it is still the built-in type, while one given `{}` has empty
+ * facets, an anonymous restriction with no name, as `x.int({})` is.
  */
 export type BigIntegerOptions =
     | (BigIntFacets & { readonly bigint: true })
@@ -186,9 +188,13 @@ export type BigIntegerOptions =
  */
 export type BigInteger<Kind extends BigIntegerKind, O> = {
     readonly kind: Kind;
-} & ([Exclude<keyof O, 'bigint'>] extends [never]
+} & ([O] extends [never]
     ? NoProperties
-    : { readonly facets: Omit<O, 'bigint'> }) &
+    : [keyof O] extends [never]
+      ? { readonly facets: O }
+      : [Exclude<keyof O, 'bigint'>] extends [never]
+        ? NoProperties
+        : { readonly facets: Omit<O, 'bigint'> }) &
     ([O] extends [never]
         ? NoProperties
         : O extends { readonly bigint: true }
@@ -217,7 +223,9 @@ const bigIntegerBuilder =
             return { kind } as BigInteger<Kind, O>;
         }
         const { bigint, ...facets } = options;
-        const facetsPart = Object.keys(facets).length === 0 ? {} : { facets };
+        // Empty options are empty facets; options of only `bigint` have no facets.
+        const facetsPart =
+            Object.keys(facets).length === 0 && Object.keys(options).length > 0 ? {} : { facets };
         return (
             bigint === true ? { kind, bigint, ...facetsPart } : { kind, ...facetsPart }
         ) as BigInteger<Kind, O>;

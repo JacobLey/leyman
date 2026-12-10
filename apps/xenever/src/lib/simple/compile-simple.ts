@@ -272,15 +272,23 @@ const readFacets = (
  * namespaces; throws {@link InvalidValueError} for a value not valid for the type
  * @returns the identities of the enumerated values, `null` without an enumeration
  * @throws {XeneverInvalidSchemaError} when a value isn't a string or isn't valid for the type, or `namespaces`
- * is invalid
+ * is invalid or comes without an `enumeration`
  */
 const compileEnumerationKeys = (
     facets: Readonly<Record<string, unknown>>,
     path: string,
     identify: (text: string, namespaces: Namespaces) => string
 ): ReadonlySet<string> | null => {
-    const namespaces = checkNamespaceBindings(facets.namespaces, childPath(path, 'namespaces'));
+    const namespacesPath = childPath(path, 'namespaces');
+    const namespaces = checkNamespaceBindings(facets.namespaces, namespacesPath);
     if (facets.enumeration === undefined) {
+        if (facets.namespaces !== undefined) {
+            // It would mean nothing, and a `QName` with facets is no longer `xs:QName`.
+            invalidSchema(
+                '`namespaces` binds the prefixes of `enumeration` values, so it needs an `enumeration`',
+                namespacesPath
+            );
+        }
         return null;
     }
     const enumerationPath = childPath(path, 'enumeration');

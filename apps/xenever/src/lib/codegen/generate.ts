@@ -17,7 +17,6 @@ import type {
 import type { XsdSchemaSet } from '#internal/lib/xsd/build.js';
 import { XeneverUnsupportedError } from '#internal/lib/errors.js';
 import { xsdNamespace } from '#internal/lib/schema/builtin-types.js';
-import { bigIntegerKinds } from '#internal/lib/simple/compile-simple.js';
 import { allocate, camelCase, Names, pascalCase } from './names.js';
 
 /**
@@ -537,9 +536,10 @@ const atomicCode = (type: AtomicType): string => {
         ]);
     }
     // Empty facets: an anonymous restriction, which has no name, unlike the built-in type (see
-    // `SimpleTypeName`). The big integer builders take `bigint` among the facets, and leave out empty ones.
-    return bigIntegerKinds.has(type.kind)
-        ? `{ ...${call(builders[type.kind], [isBigint ? '{ bigint: true }' : null])}, facets: {} }`
+    // `SimpleTypeName`). The big integer builders take `bigint` among the facets, and read options of only
+    // `bigint` as no facets, so a `bigint` one has its empty facets added.
+    return isBigint
+        ? `{ ...${call(builders[type.kind], ['{ bigint: true }'])}, facets: {} }`
         : call(builders[type.kind], ['{}']);
 };
 

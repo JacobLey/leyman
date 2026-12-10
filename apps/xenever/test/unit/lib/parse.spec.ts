@@ -1025,11 +1025,24 @@ suite('parse', () => {
                     `<n ${xsi} ${xs} xsi:type="xs:short">1</n>`,
                     x.element('n', x.int(), { blockBuiltins: true }),
                 ],
+                [`<n ${xsi} ${xs} xsi:type="xs:int">1</n>`, x.element('n', x.int({}))],
+                [`<n ${xsi} ${xs} xsi:type="xs:integer">1</n>`, x.element('n', x.integer({}))],
                 [`<n ${xsi} xmlns:t="urn:t" xsi:type="t:Small">1</n>`, x.element('n', x.int())],
             ] as const) {
                 expectInvalid(() => parse(document, element), /which is not a type `n` may have/v, {
                     path: '/n/@xsi:type',
                 });
+            }
+        });
+
+        test('Names a big integer type given only bigint, but not one given empty facets', () => {
+            expect(x.integer({})).to.deep.equal({ kind: 'integer', facets: {} });
+            expect(x.long({ bigint: true })).to.deep.equal({ kind: 'long', bigint: true });
+            expect(x.long({ bigint: false })).to.deep.equal({ kind: 'long' });
+            for (const type of [x.long({ bigint: true }), x.long({ bigint: false })]) {
+                expect(() =>
+                    parse(`<n ${xsi} ${xs} xsi:type="xs:long">1</n>`, x.element('n', type))
+                ).not.to.throw();
             }
         });
 

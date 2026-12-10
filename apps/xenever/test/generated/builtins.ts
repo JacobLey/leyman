@@ -142,7 +142,7 @@ export const values: x.ElementSchema<'values', Values> = x.element(
             x.attribute('numbers', x.list(x.int())),
             x.attribute('numberOrWord', x.union([x.int(), x.token()])),
             x.attribute('anonymousString', x.string({})),
-            x.attribute('anonymousInteger', { ...x.integer(), facets: {} }),
+            x.attribute('anonymousInteger', x.integer({})),
         ],
         content: x.sequence([x.element('measure', Measure)]),
     })
