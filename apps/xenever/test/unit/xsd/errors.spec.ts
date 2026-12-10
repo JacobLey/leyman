@@ -1411,6 +1411,13 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
         XeneverInvalidSchemaError,
         /^`final` must be `#all` or a list of `extension` and `restriction`/v,
     ],
+    [
+        'a complex type named anyType in the XML Schema namespace without its content',
+        '<xs:complexType name="anyType"/>',
+        XeneverInvalidSchemaError,
+        /^A complex type named `anyType` in the XML Schema namespace is read as `xs:anyType`, so it needs `xs:anyType`'s content/v,
+        `targetNamespace="${xs}"`,
+    ],
 ];
 
 suite('loadXsd errors', () => {

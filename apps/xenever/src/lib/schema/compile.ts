@@ -727,6 +727,39 @@ const compileWildcard = <
 };
 
 /**
+ * Whether a complex type has the content of `xs:anyType`
+ * ([XSD 1.1 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema11-1/#builtin-ctd)): mixed, any attributes, and any
+ * elements, any number of times. `parse` knows `xs:anyType` by its name, and once a type `xsi:type` names has
+ * validated an element of it, reads the element as `xs:anyType` again, which must hold all it may have.
+ * `processContents`, `declarations` and `types` only say what its wildcards validate, so are any.
+ *
+ * @param record - the type, already checked
+ * @returns whether it has that content
+ */
+const hasAnyTypeContent = (record: Readonly<Record<string, unknown>>): boolean => {
+    type Wildcard = Readonly<Record<string, unknown>>;
+    const isAnyNamespace = (wildcard: Wildcard): boolean =>
+        wildcard.namespace === undefined && wildcard.notNamespace === undefined;
+    const attributes = (record.attributes ?? []) as readonly Wildcard[];
+    const particles =
+        (record.content as { readonly particles?: readonly Wildcard[] } | undefined)?.particles ??
+        [];
+    const [attribute] = attributes;
+    const [particle] = particles;
+    return (
+        record.mixed === true &&
+        attributes.length === 1 &&
+        attribute!.kind === 'anyAttribute' &&
+        isAnyNamespace(attribute!) &&
+        particles.length === 1 &&
+        particle!.kind === 'any' &&
+        isAnyNamespace(particle!) &&
+        particle!.minOccurs === 0 &&
+        particle!.maxOccurs === 'unbounded'
+    );
+};
+
+/**
  * Checks and compiles a complex type.
  *
  * @param type - schema value of the type
@@ -845,6 +878,16 @@ const compileComplexOnce = (type: object, path: string): CompiledComplex => {
         text:
             record.text === undefined ? null : compileSimple(record.text, childPath(path, 'text')),
     };
+    if (
+        compiled.name === 'anyType' &&
+        compiled.namespace === xsdNamespace &&
+        !hasAnyTypeContent(record)
+    ) {
+        invalidSchema(
+            "A complex type named `anyType` in the XML Schema namespace is read as `xs:anyType`, so it needs `xs:anyType`'s content, which can hold whatever a type `xsi:type` names validates: `mixed: true`, an attribute wildcard as its only attribute, and content of one element wildcard with `minOccurs: 0` and `maxOccurs: 'unbounded'`, neither limited to namespaces. Give it that content, as `loadXsd` does, or another name",
+            path
+        );
+    }
     compiledComplexTypes.set(type, compiled);
     return compiled;
 };

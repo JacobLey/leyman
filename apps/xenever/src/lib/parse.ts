@@ -958,13 +958,11 @@ const readUntyped = (
     declared: CompiledComplex
 ): Record<string, unknown> => {
     const state: DocumentState = { ids: new IdTable(), identity: null, skipsWildcards: true };
-    const value: Record<string, unknown> = { attributes: readAttributes(node, declared, state) };
-    if (declared.content) {
-        value.children = readChildren(withFallback(node, declaration), declared, state);
-    } else if (declared.text) {
-        value.text = readTextValue(node, declaration, declared.text);
-    }
-    return value;
+    // `xs:anyType` always has content: see `hasAnyTypeContent`.
+    return {
+        attributes: readAttributes(node, declared, state),
+        children: readChildren(withFallback(node, declaration), declared, state),
+    };
 };
 
 /**

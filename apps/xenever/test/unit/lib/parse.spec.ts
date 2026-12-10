@@ -1,6 +1,12 @@
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import { parse, x, XeneverValidationError, XeneverXmlError } from 'xenever';
+import {
+    parse,
+    x,
+    XeneverInvalidSchemaError,
+    XeneverValidationError,
+    XeneverXmlError,
+} from 'xenever';
 
 /**
  * Asserts parsing throws a validation error for the reason matched, at the location given.
@@ -1670,28 +1676,85 @@ suite('parse', () => {
             }
         });
 
-        test('Reads the text of an xs:anyType written with text', () => {
-            const textual = x.element(
-                'anything',
+        test('Rejects a type named xs:anyType without its content', () => {
+            const xsd = 'http://www.w3.org/2001/XMLSchema';
+            const anyContent = x.sequence([
+                x.any({ processContents: 'lax', minOccurs: 0, maxOccurs: 'unbounded' }),
+            ]);
+            const anyAttributes = [x.anyAttribute({ processContents: 'lax' })];
+            for (const type of [
+                x.complex({ name: 'anyType', namespace: xsd }),
+                x.complex({ name: 'anyType', namespace: xsd, text: x.string() }),
+                x.complex({ name: 'anyType', namespace: xsd, attributes: anyAttributes }),
+                x.complex({ name: 'anyType', namespace: xsd, content: anyContent }),
                 x.complex({
                     name: 'anyType',
-                    namespace: 'http://www.w3.org/2001/XMLSchema',
-                    text: x.string(),
-                })
-            );
-            expect(
-                parse(`<anything ${xsi} ${xs} xsi:type="xs:int"> 1 </anything>`, textual)
-            ).to.deep.equal({ attributes: {}, text: ' 1 ' });
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: [...anyAttributes, x.attribute('id', x.int())],
+                    content: anyContent,
+                }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: [x.anyAttribute({ namespace: ['urn:a'] })],
+                    content: anyContent,
+                }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: anyAttributes,
+                    content: x.sequence([
+                        x.any({ notNamespace: ['urn:a'], minOccurs: 0, maxOccurs: 'unbounded' }),
+                    ]),
+                }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: anyAttributes,
+                    content: x.sequence([x.any({ maxOccurs: 'unbounded' })]),
+                }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: anyAttributes,
+                    content: x.sequence([x.any({ minOccurs: 0, maxOccurs: 3 })]),
+                }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: anyAttributes,
+                    content: x.sequence([
+                        x.any({ minOccurs: 0, maxOccurs: 'unbounded' }),
+                        x.element('a', x.string(), { minOccurs: 0 }),
+                    ]),
+                }),
+                x.complex({
+                    name: 'anyType',
+                    namespace: xsd,
+                    mixed: true,
+                    attributes: anyAttributes,
+                    content: x.sequence([x.element('a', x.string(), { minOccurs: 0 })]),
+                }),
+            ]) {
+                expect(() => parse('<anything/>', x.element('anything', type)))
+                    .to.throw(XeneverInvalidSchemaError)
+                    .that.includes({ path: '/type' })
+                    .and.has.property('message')
+                    .that.matches(
+                        /^A complex type named `anyType` in the XML Schema namespace is read as `xs:anyType`, so it needs `xs:anyType`'s content/v
+                    );
+            }
         });
 
-        test('Reads an empty xs:anyType as attributes alone', () => {
-            const empty = x.element(
-                'anything',
-                x.complex({ name: 'anyType', namespace: 'http://www.w3.org/2001/XMLSchema' })
-            );
-            expect(
-                parse(`<anything ${xsi} ${xs} xsi:type="xs:string">a</anything>`, empty)
-            ).to.deep.equal({ attributes: {} });
+        test('Accepts a type named anyType in another namespace, whatever its content', () => {
+            const empty = x.element('anything', x.complex({ name: 'anyType', namespace: 'urn:a' }));
+            expect(parse('<anything/>', empty)).to.deep.equal({ attributes: {} });
         });
 
         test('Leaves what the type selected holds unvalidated by its own wildcards', () => {
