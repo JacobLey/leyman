@@ -64,7 +64,7 @@ export interface RuntimeGateOptions {
      */
     readonly now: number;
     readonly sources: RuntimeSources;
-    readonly audit: (entry: AuditEntry) => void;
+    readonly audit: (entry: AuditEntry) => Promise<void> | void;
 }
 
 /**
@@ -113,7 +113,7 @@ export interface RuntimeGate {
         resource: string,
         rows: readonly Row[],
         options: { readonly reason: string }
-    ) => readonly Row[];
+    ) => Promise<readonly Row[]>;
 }
 
 interface Prepared {
@@ -380,16 +380,49 @@ export const createRuntimeGate = (
     }
     const play = playOf(principal);
     const context: LoaderContext = { subject, now };
-    if (principal.kind === 'unbounded-service') {
-        audit({ kind: 'unbounded-service', reason: principal.reason, principal, now });
-    }
+    // A sink that throws fails creation; one that rejects fails every call, each of which awaits it first. The
+    // rejection is caught here and rethrown by each call, so a gate never called leaves none unhandled
+    const creationAudit =
+        principal.kind === 'unbounded-service'
+            ? audit({ kind: 'unbounded-service', reason: principal.reason, principal, now })
+            : undefined;
+    const created = (async (): Promise<{ readonly error: unknown } | null> => {
+        try {
+            await creationAudit;
+            return null;
+        } catch (error) {
+            return { error };
+        }
+    })();
+    const ready = async (): Promise<void> => {
+        const failure = await created;
+        if (failure !== null) {
+            throw failure.error;
+        }
+    };
 
+    // Settled values, which rules read synchronously, and the loads asked for, settled or in flight, by the same ids: a
+    // call needing a key another call is loading awaits that load rather than asking again
     const viewerMemo = new Map<string, { readonly value: RuntimeValue; readonly raw: unknown }>();
+    const viewerLoads = new Map<string, Promise<void>>();
     const factMemo = new Map<
         string,
         Map<string, { readonly value: RuntimeValue; readonly raw: unknown }>
     >();
+    const factLoads = new Map<string, Map<string, Promise<void>>>();
     const rowMemo = new Map<string, Map<string, Row | null>>();
+    const rowLoads = new Map<string, Map<string, Promise<void>>>();
+    const loadsOf = (
+        loads: Map<string, Map<string, Promise<void>>>,
+        id: string
+    ): Map<string, Promise<void>> => {
+        let byKey = loads.get(id);
+        if (byKey === undefined) {
+            byKey = new Map();
+            loads.set(id, byKey);
+        }
+        return byKey;
+    };
     const visibleMemo = new Map<string, Standing>();
 
     const isSourced = (resource: CompiledResource, entry: TierEntry): boolean =>
@@ -480,21 +513,42 @@ export const createRuntimeGate = (
         return columns;
     };
     /**
-     * Calls a viewer fact's loader, once per gate.
+     * Awaits the loads of some keys, each started by this call or another.
+     *
+     * @param loads - a loader's loads, by key id
+     * @param keyIds - the keys needed, each already asked for
+     */
+    const awaitLoads = async (
+        loads: ReadonlyMap<string, Promise<void>>,
+        keyIds: Iterable<string>
+    ): Promise<void> => {
+        const pending = new Set<Promise<void>>();
+        for (const keyId of keyIds) {
+            pending.add(loads.get(keyId)!);
+        }
+        await Promise.all(pending);
+    };
+
+    /**
+     * Calls a viewer fact's loader, once per gate: a call asking while another loads it awaits that load.
      *
      * @param entry - the fact's tier
      * @rejects {LamassuLoaderError} for a value of the wrong type
      */
     const loadViewerFact = async (entry: TierEntry & { kind: 'viewer' }): Promise<void> => {
-        if (viewerMemo.has(entry.name)) {
-            return;
+        let pending = viewerLoads.get(entry.name);
+        if (pending === undefined) {
+            const loader = factSource(sources, entry.name) as (context: LoaderContext) => unknown;
+            pending = (async () => {
+                const raw = await loader(context);
+                const value = toRuntimeValue(entry.type, raw, message => {
+                    throw new LamassuLoaderError(entry.name, message);
+                });
+                viewerMemo.set(entry.name, { value, raw });
+            })();
+            viewerLoads.set(entry.name, pending);
         }
-        const loader = factSource(sources, entry.name) as (context: LoaderContext) => unknown;
-        const raw = await loader(context);
-        const value = toRuntimeValue(entry.type, raw, message => {
-            throw new LamassuLoaderError(entry.name, message);
-        });
-        viewerMemo.set(entry.name, { value, raw });
+        await pending;
     };
 
     /**
@@ -536,7 +590,8 @@ export const createRuntimeGate = (
     };
 
     /**
-     * Calls a row fact's loader for the distinct keys of some rows that aren't memoized yet, in the order of the rows.
+     * Calls a row fact's loader for the distinct keys of some rows that no call has asked for yet, in the order of the
+     * rows, and awaits every key the rows need, including those another call is loading.
      *
      * @param resource - the rows' resource
      * @param entry - the fact's tier
@@ -549,39 +604,49 @@ export const createRuntimeGate = (
         rows: readonly Prepared[]
     ): Promise<void> => {
         const id = `${resource.name}.${entry.name}`;
-        let memo = factMemo.get(id);
-        if (memo === undefined) {
-            memo = new Map();
-            factMemo.set(id, memo);
-        }
+        const loads = loadsOf(factLoads, id);
+        const needed = new Set<string>();
         const wanted = new Map<string, Key>();
         for (const row of rows) {
             const keyId = idOf(entry.key.map(column => row.raw[column]));
-            if (!memo.has(keyId) && !wanted.has(keyId)) {
+            needed.add(keyId);
+            if (!loads.has(keyId) && !wanted.has(keyId)) {
                 wanted.set(keyId, freeze(pick(row.raw, entry.key)));
             }
         }
-        if (wanted.size === 0) {
-            return;
+        if (wanted.size > 0) {
+            const loader = rowFactSource(sources, resource.name, entry.name) as (
+                keys: readonly Key[],
+                context: LoaderContext
+            ) => unknown;
+            let memo = factMemo.get(id);
+            if (memo === undefined) {
+                memo = new Map();
+                factMemo.set(id, memo);
+            }
+            const settled = memo;
+            const batch = (async () => {
+                const answers = await callLoader(id, loader, wanted.values().toArray());
+                for (const [index, keyId] of wanted.keys().toArray().entries()) {
+                    const raw = answers[index];
+                    settled.set(keyId, {
+                        value: toRuntimeValue(entry.type, raw, message => {
+                            throw new LamassuLoaderError(id, `key ${keyId}: ${message}`);
+                        }),
+                        raw,
+                    });
+                }
+            })();
+            for (const keyId of wanted.keys()) {
+                loads.set(keyId, batch);
+            }
         }
-        const loader = rowFactSource(sources, resource.name, entry.name) as (
-            keys: readonly Key[],
-            context: LoaderContext
-        ) => unknown;
-        const answers = await callLoader(id, loader, wanted.values().toArray());
-        for (const [index, keyId] of wanted.keys().toArray().entries()) {
-            const raw = answers[index];
-            memo.set(keyId, {
-                value: toRuntimeValue(entry.type, raw, message => {
-                    throw new LamassuLoaderError(id, `key ${keyId}: ${message}`);
-                }),
-                raw,
-            });
-        }
+        await awaitLoads(loads, needed);
     };
 
     /**
-     * Loads rows by key through the resource's loader, memoized for the gate.
+     * Loads rows by key through the resource's loader, memoized for the gate: keys another call is loading are awaited,
+     * not asked again.
      *
      * @param resource - resource the keys are of
      * @param keys - keys to load, by id
@@ -593,12 +658,14 @@ export const createRuntimeGate = (
         resource: CompiledResource,
         keys: ReadonlyMap<string, Key>
     ): Promise<ReadonlyMap<string, Row | null>> => {
+        const loads = loadsOf(rowLoads, resource.name);
         let memo = rowMemo.get(resource.name);
         if (memo === undefined) {
             memo = new Map();
             rowMemo.set(resource.name, memo);
         }
-        const wanted = [...keys].filter(([keyId]) => !memo.has(keyId));
+        const settled = memo;
+        const wanted = [...keys].filter(([keyId]) => !loads.has(keyId));
         if (wanted.length > 0) {
             const loader = resourceSource(sources, resource.name, 'load') as
                 | ((keys: readonly Key[], context: LoaderContext) => unknown)
@@ -608,26 +675,34 @@ export const createRuntimeGate = (
                     `No loader for ${resource.name} (sources.resources.${resource.name}.load)`
                 );
             }
-            const answers = await callLoader(
-                resource.name,
-                loader,
-                wanted.map(([, key]) => key)
-            );
-            for (const [index, [keyId, key]] of wanted.entries()) {
-                const row = answers[index];
-                if (
-                    row !== null &&
-                    (!isRecord(row) || idOf(resource.key.map(column => row[column])) !== keyId)
-                ) {
-                    throw new LamassuLoaderError(
-                        resource.name,
-                        `answered key ${JSON.stringify(key)} with a row of another key`
-                    );
+            const batch = (async () => {
+                const answers = await callLoader(
+                    resource.name,
+                    loader,
+                    wanted.map(([, key]) => key)
+                );
+                for (const [index, [keyId, key]] of wanted.entries()) {
+                    const row = answers[index];
+                    if (
+                        row !== null &&
+                        (!isRecord(row) || idOf(resource.key.map(column => row[column])) !== keyId)
+                    ) {
+                        throw new LamassuLoaderError(
+                            resource.name,
+                            `answered key ${JSON.stringify(key)} with a row of another key`
+                        );
+                    }
+                    settled.set(keyId, row);
                 }
-                memo.set(keyId, row);
+            })();
+            for (const [keyId] of wanted) {
+                loads.set(keyId, batch);
             }
         }
-        return new Map(keys.keys().map(keyId => [keyId, memo.get(keyId) as Row | null] as const));
+        await awaitLoads(loads, keys.keys());
+        return new Map(
+            keys.keys().map(keyId => [keyId, settled.get(keyId) as Row | null] as const)
+        );
     };
 
     const targetKey = (
@@ -1041,9 +1116,15 @@ export const createRuntimeGate = (
         }
     };
 
-    const flush = (call: Call): void => {
+    /**
+     * Writes a call's code-rule entries to the audit sink, one at a time, in order.
+     *
+     * @param call - the public call
+     * @rejects {unknown} what the sink rejects with
+     */
+    const flush = async (call: Call): Promise<void> => {
         for (const use of call.code.values()) {
-            audit({
+            await audit({
                 kind: 'code-rule',
                 resource: use.resource,
                 rule: use.rule,
@@ -1087,7 +1168,8 @@ export const createRuntimeGate = (
         try {
             return { prepared, units: await run(resource, prepared, views, evaluation, call) };
         } finally {
-            flush(call);
+            // Also when the evaluation failed: a code rule that ran is audited. A sink that rejects fails the call
+            await flush(call);
         }
     };
 
@@ -1150,6 +1232,7 @@ export const createRuntimeGate = (
 
     return {
         filter: async (resourceName, rows, request) => {
+            await ready();
             const { results } = await gated(resourceName, rows, request);
             const visible = results.filter((row): row is Row => row !== null);
             return freeze({
@@ -1158,6 +1241,7 @@ export const createRuntimeGate = (
             });
         },
         require: async (resourceName, rows, request) => {
+            await ready();
             const { results, units, required, views } = await gated(resourceName, rows, request);
             const denied = units.filter(
                 (unit, index) => index % views < required && unit.verdict?.decision !== 'allow'
@@ -1168,6 +1252,7 @@ export const createRuntimeGate = (
             return freeze(results as Row[]);
         },
         read: async (resourceName, key, request) => {
+            await ready();
             const resource = resourceOf(policy, resourceName);
             viewRequest(resource, request);
             if (!isRecord(key)) {
@@ -1198,12 +1283,14 @@ export const createRuntimeGate = (
                 : freeze({ found: true as const, value });
         },
         explain: async (resourceName, rows, names) => {
+            await ready();
             const resource = resourceOf(policy, resourceName);
             const views = viewList(resource, names);
             const { units } = await decide(resource, rows, views, 'explain');
             return freeze(units.map(unit => unit.verdict!));
         },
         fromCopies: async (resourceName, copies, names) => {
+            await ready();
             const resource = resourceOf(policy, resourceName);
             const views = viewList(resource, names);
             const { prepared, units } = await decide(resource, copies, views, 'copy');
@@ -1226,7 +1313,8 @@ export const createRuntimeGate = (
                 recheck: freeze(recheck),
             });
         },
-        unsafeBypass: (resourceName, rows, bypass) => {
+        unsafeBypass: async (resourceName, rows, bypass) => {
+            await ready();
             if (
                 !isRecord(bypass) ||
                 typeof bypass.reason !== 'string' ||
@@ -1241,7 +1329,8 @@ export const createRuntimeGate = (
             }
             const resource = resourceOf(policy, resourceName);
             const keys = rows.map(row => prepare(resource, row, new Set(resource.key)).key);
-            audit({
+            // The rows are returned only once the sink has accepted the entry
+            await audit({
                 kind: 'bypass',
                 resource: resource.name,
                 keys: freeze(keys),

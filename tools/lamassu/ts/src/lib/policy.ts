@@ -234,9 +234,12 @@ export interface GateOptions<T extends PolicyTypes> {
     readonly now: number;
     readonly sources: Sources<T>;
     /**
-     * Receives every `unsafeBypass`, every unbounded service, and every call that ran a code rule.
+     * Receives every `unsafeBypass`, every unbounded service, and every call that ran a code rule. It may be async:
+     * each call awaits it, so a sink that rejects (or throws) fails the call, and a bypass returns its rows only once
+     * the entry is accepted. For an unbounded service, a sink that throws fails `createGate`, and one that rejects fails
+     * every call.
      */
-    readonly audit: (entry: AuditEntry<T['subject']>) => void;
+    readonly audit: (entry: AuditEntry<T['subject']>) => Promise<void> | void;
 }
 
 /**
@@ -327,7 +330,7 @@ export interface Gate<T extends PolicyTypes> {
         resource: R,
         rows: readonly RowOf<T, R>[],
         options: { readonly reason: string }
-    ) => readonly RowOf<T, R>[];
+    ) => Promise<readonly RowOf<T, R>[]>;
 }
 
 /**

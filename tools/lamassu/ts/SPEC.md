@@ -256,7 +256,8 @@ may run (section 5, including those of views reached by self-delegation); otherw
   denied are both `{found: false}`, so existence never leaks. The key must name exactly the key columns.
 - `explain(resource, rows, views)` returns a verdict for every (row, view) in order (section 8).
 - `fromCopies(resource, copies, views)` decides from copies (section 10).
-- `unsafeBypass(resource, rows, {reason})` returns the rows unchecked and audits a bypass. The reason is required.
+- `unsafeBypass(resource, rows, {reason})` audits a bypass and then returns the rows unchecked. The reason is
+  required.
 
 A returned row has the key columns and every required view's columns as fields, and `views`, mapping each optional view
 to `{granted: true, value: <the key and that view's columns>}` or `{granted: false}`.
@@ -333,10 +334,29 @@ standings of delegations that aren't self-delegations, by (view, key). A self-de
 whose contents can differ between calls, so its standing is never memoized; nor are verdicts. Memoized values never
 change a decision: results don't depend on what was asked before.
 
+**Concurrent calls.** A gate's calls may run at the same time. A load in flight is shared: a viewer fact, row fact
+key or row key that another call has already asked for is awaited, not asked again, so concurrent calls never load a
+key twice, and a key whose load failed fails every call that needs it. The load log above is defined for calls made
+one after another; with concurrent calls its entries interleave by timing, but no key appears twice. `read` doesn't
+batch across calls: concurrent `read`s of different keys are separate loads, so read many rows with `filter` or
+`require` instead.
+
 The load log, as the test vectors record it: `{"fact": name}` for a viewer fact, `{"resource": r, "fact": f, "keys":
 [...]}` for a row fact batch, `{"resource": r, "keys": [...]}` for a batch of rows.
 
 ### 7.6 Audit
+
+The sink may be asynchronous: every write to it is awaited, one at a time, in the order below.
+
+- An unbounded-service entry is written when the gate is created: a sink that throws fails creation, and every call
+  awaits the write before anything else, so a sink that rejects fails every call.
+- A bypass entry is written before `unsafeBypass` returns; if the sink rejects, the call rejects and the rows aren't
+  returned.
+- Code-rule entries are written after the call's evaluation, also when it failed; if the sink rejects, the call
+  rejects with that rejection.
+
+A delegation's standing is memoized (section 7.5), so a code rule run in a delegation's nested evaluation is audited by
+the call that ran it, not by later calls that reuse the standing.
 
 The sink receives:
 

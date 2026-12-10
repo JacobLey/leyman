@@ -158,6 +158,8 @@ Every fact a deny rule reads must have a source, which the types enforce and `cr
 
 Deny rules apply to everyone, and `scope` applies at every delegation hop, where a view outside it is unknown: an agent can never see more than the user it acts for, even through a deny rule or a `not`.
 
+The `audit` sink may be async: each call awaits it, so a sink that rejects fails the call, and `unsafeBypass` returns its rows only once the entry is accepted. A gate may serve concurrent calls; a fact or row another call is already loading is awaited rather than loaded again.
+
 ### Verdicts
 
 `explain` returns a verdict for every row and view: the decision, the deciding rule (or `no-allow`, `outside-scope`, `unbounded-service`), whether the decision rests on no unknown (`definite`), the tier it was decided in, every rule's outcome (an `unknown` one with its causes: `null`, `missing-source` or `outside-scope`), and the reasons to show. It makes the same decisions as `filter`. `require` throws `LamassuDeniedError` carrying the verdicts of the denied rows.

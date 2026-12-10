@@ -337,6 +337,49 @@ suite('gate', () => {
             ]);
         });
 
+        test('Shares loads between concurrent calls, so none asks for a key twice', async () => {
+            const { gate, log } = gateOf();
+            await Promise.all([
+                gate.filter('attachment', attachments, { views: ['content'] }),
+                gate.filter('attachment', attachments, { views: ['content'] }),
+                gate.read('document', { id: 'd1' }, { views: ['body'] }),
+                gate.filter('document', documents, { views: ['body'] }),
+            ]);
+            const asked = log.flatMap(entry => {
+                const { fact, resource, keys } = entry as {
+                    fact?: string;
+                    resource?: string;
+                    keys?: readonly unknown[];
+                };
+                return keys === undefined
+                    ? String(fact)
+                    : keys.map(
+                          key => `${String(resource)}.${fact ?? 'load'} ${JSON.stringify(key)}`
+                      );
+            });
+            expect(asked).to.deep.equal([...new Set(asked)]);
+            expect(asked).to.include('memberWorkspaces');
+        });
+
+        test('Fails every call waiting on a load that failed', async () => {
+            const { gate } = gateOf({
+                change: replacing(['memberWorkspaces'], async () => {
+                    await Promise.resolve();
+                    return 'w1';
+                }),
+            });
+            const calls = [
+                gate.filter('document', documents, { views: ['envelope'] }),
+                gate.filter('document', documents, { views: ['envelope'] }),
+            ];
+            for (const call of calls) {
+                await expect(call).to.be.rejectedWith(LamassuLoaderError, 'memberWorkspaces');
+            }
+            await expect(
+                gate.filter('document', documents, { views: ['envelope'] })
+            ).to.be.rejectedWith(LamassuLoaderError, 'memberWorkspaces');
+        });
+
         test('Tells loaders the subject and now', async () => {
             const contexts: unknown[] = [];
             const isSuspended = (context: unknown): boolean => {
@@ -1231,10 +1274,10 @@ suite('gate', () => {
             });
         });
 
-        test('Returns rows unchecked from a bypass, and audits it', () => {
+        test('Returns rows unchecked from a bypass, and audits it', async () => {
             const { gate, audit, log } = gateOf();
             const rows = [d2, d4];
-            const bypassed = gate.unsafeBypass('document', rows, { reason: 'migration' });
+            const bypassed = await gate.unsafeBypass('document', rows, { reason: 'migration' });
             expect(bypassed).to.deep.equal(rows);
             expect(bypassed).to.not.equal(rows);
             expect(Object.isFrozen(bypassed)).to.equal(true);
@@ -1256,22 +1299,79 @@ suite('gate', () => {
                 { reason: '  ' },
                 { reason: 5 },
             ]) {
-                expect(() => gate.unsafeBypass('document', rows, options as never)).to.throw(
-                    LamassuUsageError,
-                    'unsafeBypass needs a reason'
-                );
+                await expect(
+                    gate.unsafeBypass('document', rows, options as never)
+                ).to.be.rejectedWith(LamassuUsageError, 'unsafeBypass needs a reason');
+            }
+            await expect(
+                gate.unsafeBypass('document', 'd1' as never, { reason: 'migration' })
+            ).to.be.rejectedWith(LamassuUsageError, 'rows must be an array');
+            await expect(
+                gate.unsafeBypass('nope', rows, { reason: 'migration' })
+            ).to.be.rejectedWith(LamassuUsageError, 'The policy has no resource "nope"');
+            await expect(
+                gate.unsafeBypass('document', [{ title: 'x' }], { reason: 'migration' })
+            ).to.be.rejectedWith(LamassuRowError, 'document.id');
+            expect(audit).to.have.length(1);
+        });
+
+        test('Awaits the audit sink, and fails the call when it rejects', async () => {
+            const { sources } = memorySources(policy, domainWorld);
+            const accepted: AuditEntry[] = [];
+            let isRejecting = false;
+            const gate = createGate(policy, {
+                sources,
+                principal: ada,
+                now: 1000,
+                audit: async entry => {
+                    await Promise.resolve();
+                    if (isRejecting) {
+                        throw new Error('audit store down');
+                    }
+                    accepted.push(entry);
+                },
+            });
+            expect(
+                await gate.unsafeBypass('document', [d1], { reason: 'migration' })
+            ).to.deep.equal([d1]);
+            expect(accepted).to.have.length(1);
+            isRejecting = true;
+            await expect(
+                gate.unsafeBypass('document', [d1], { reason: 'migration' })
+            ).to.be.rejectedWith(Error, 'audit store down');
+
+            const unbounded = {
+                sources,
+                principal: {
+                    kind: 'unbounded-service',
+                    name: 'indexer',
+                    reason: 'reindex',
+                    scope: ['document.envelope'],
+                },
+                now: 1000,
+            } as const;
+            const rejecting = createGate(policy, {
+                ...unbounded,
+                audit: async () => {
+                    await Promise.resolve();
+                    throw new Error('audit store down');
+                },
+            });
+            for (const call of [
+                rejecting.filter('document', [d1], { views: ['envelope'] }),
+                rejecting.read('document', { id: 'd1' }, { views: ['envelope'] }),
+                rejecting.explain('document', [d1], ['envelope']),
+            ]) {
+                await expect(call).to.be.rejectedWith(Error, 'audit store down');
             }
             expect(() =>
-                gate.unsafeBypass('document', 'd1' as never, { reason: 'migration' })
-            ).to.throw(LamassuUsageError, 'rows must be an array');
-            expect(() => gate.unsafeBypass('nope', rows, { reason: 'migration' })).to.throw(
-                LamassuUsageError,
-                'The policy has no resource "nope"'
-            );
-            expect(() =>
-                gate.unsafeBypass('document', [{ title: 'x' }], { reason: 'migration' })
-            ).to.throw(LamassuRowError, 'document.id');
-            expect(audit).to.have.length(1);
+                createGate(policy, {
+                    ...unbounded,
+                    audit: () => {
+                        throw new Error('audit store down');
+                    },
+                })
+            ).to.throw(Error, 'audit store down');
         });
     });
 
