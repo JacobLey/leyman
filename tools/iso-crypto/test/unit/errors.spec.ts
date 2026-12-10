@@ -140,6 +140,7 @@ const uncompressedOffCurveKey = IsoCrypto.decode({
     encoding: 'hex',
 });
 
+const notAPublicKey = 'Public key is not a compressed or uncompressed key for the curve';
 const hybridKey =
     'Public key is in hybrid form (prefix 06 or 07), which iso-crypto does not support: give it compressed or ' +
     'uncompressed';
@@ -429,7 +430,7 @@ const failures: readonly Failure[] = [
     {
         name: 'A public key with an unknown prefix',
         error: IsoCryptoInputError,
-        message: 'Public key is not a compressed or uncompressed key for the curve',
+        message: notAPublicKey,
         run: async build =>
             build.ecc.eccDecrypt({
                 privateKey,
@@ -437,12 +438,7 @@ const failures: readonly Failure[] = [
                 iv: new Uint8Array(12),
                 publicKey: offCurveKey.with(0, 5),
             }),
-        outcomes: {
-            Browser: own(Error, {
-                message: 'Public key is not a compressed or uncompressed key for the curve',
-            }),
-            Node: publicKeyRejectedByNode,
-        },
+        outcomes: both(own(Error, { message: notAPublicKey })),
     },
     {
         name: 'An uncompressed public key off the curve',
@@ -462,33 +458,80 @@ const failures: readonly Failure[] = [
     {
         name: 'A public key with the uncompressed prefix and the wrong length',
         error: IsoCryptoInputError,
-        message: 'Public key is not a compressed or uncompressed key for the curve',
+        message: notAPublicKey,
         run: async build =>
             build.ecc.eccEncrypt({
                 privateKey,
                 data: 'data',
                 publicKey: new Uint8Array([4, ...new Uint8Array(40)]),
             }),
-        outcomes: {
-            Browser: platform(DOMException, { name: 'DataError' }),
-            Node: publicKeyRejectedByNode,
-        },
+        outcomes: both(own(Error, { message: notAPublicKey })),
     },
     {
         name: 'A public key of another curve',
         error: IsoCryptoInputError,
         // A p384 key has neither length a p256 key has
-        message: 'Public key is not a compressed or uncompressed key for the curve',
+        message: notAPublicKey,
         run: async build =>
             build.ecc.eccEncrypt({
                 privateKey,
                 data: 'data',
                 publicKey: IsoCrypto.generateEccPublicKey(new Uint8Array([7]), 'p384'),
             }),
-        outcomes: {
-            Browser: platform(DOMException, { name: 'DataError' }),
-            Node: publicKeyRejectedByNode,
-        },
+        outcomes: both(own(Error, { message: notAPublicKey })),
+    },
+    {
+        name: 'A public key of the uncompressed length with an unknown prefix, to compress',
+        error: IsoCryptoInputError,
+        message: notAPublicKey,
+        run: build =>
+            build.common.compressEccPublicKey(
+                IsoCrypto.decompressEccPublicKey(publicKey).with(0, 0)
+            ),
+        outcomes: both(own(Error, { message: notAPublicKey })),
+    },
+    {
+        name: 'A public key of the uncompressed length with an unknown prefix, to decompress',
+        error: IsoCryptoInputError,
+        message: notAPublicKey,
+        run: build =>
+            build.common.decompressEccPublicKey(
+                IsoCrypto.decompressEccPublicKey(publicKey).with(0, 5)
+            ),
+        outcomes: both(own(Error, { message: notAPublicKey })),
+    },
+    {
+        name: 'A public key of the uncompressed length with an unknown prefix, for ECDH',
+        error: IsoCryptoInputError,
+        message: notAPublicKey,
+        run: async build =>
+            build.ecc.eccEncrypt({
+                privateKey,
+                data: 'data',
+                publicKey: IsoCrypto.decompressEccPublicKey(publicKey).with(0, 255),
+            }),
+        outcomes: both(own(Error, { message: notAPublicKey })),
+    },
+    {
+        name: 'A public key of the compressed length with the hybrid prefix, to compress',
+        error: IsoCryptoInputError,
+        message: notAPublicKey,
+        run: build => build.common.compressEccPublicKey(Uint8Array.from({ length: 33 }, () => 6)),
+        outcomes: both(own(Error, { message: notAPublicKey })),
+    },
+    {
+        name: 'A public key of neither length, to compress',
+        error: IsoCryptoInputError,
+        message: notAPublicKey,
+        run: build => build.common.compressEccPublicKey(new Uint8Array(70)),
+        outcomes: both(own(Error, { message: notAPublicKey })),
+    },
+    {
+        name: 'A public key of neither length, to decompress',
+        error: IsoCryptoInputError,
+        message: notAPublicKey,
+        run: build => build.common.decompressEccPublicKey(new Uint8Array(70)),
+        outcomes: both(own(Error, { message: notAPublicKey })),
     },
     {
         name: 'An unknown hash name',
@@ -1584,6 +1627,20 @@ suite('Errors', () => {
     suite('In the browser', () => {
         afterEach(() => {
             verifyAndRestore();
+        });
+
+        test('A public key Web Crypto refuses is not a point on the curve', async () => {
+            // Every key that reaches Web Crypto was already found on the curve, so its refusal is faked
+            const refused = new DOMException('Invalid key', 'DataError');
+            const importKey = stub(crypto.subtle, 'importKey').callThrough();
+            importKey.withArgs('raw').rejects(refused);
+
+            await expect(BrowserEcc.eccEncrypt({ data: 'data', privateKey, publicKey }))
+                .to.be.rejectedWith(IsoCryptoInputError)
+                .and.eventually.include({
+                    message: 'Public key is not a point on the curve',
+                    cause: refused,
+                });
         });
 
         test('An AES key size Web Crypto does not support', async () => {

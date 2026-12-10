@@ -562,6 +562,26 @@ const failures: readonly Failure[] = [
         },
     },
     {
+        name: 'A public key of neither length, to compress',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'Error',
+        run: async iso => iso.compressEccPublicKey(new Uint8Array(70)),
+    },
+    {
+        name: 'A public key with the uncompressed prefix and the wrong length',
+        error: 'IsoCryptoInputError',
+        // Checked by iso-crypto before Web Crypto sees the key
+        cause: null,
+        legacy: 'Error',
+        run: async iso =>
+            iso.eccEncrypt({
+                data: 'data',
+                privateKey: new Uint8Array([7]),
+                publicKey: new Uint8Array([4, ...new Uint8Array(40)]),
+            }),
+    },
+    {
         name: 'Tampered GCM content',
         error: 'IsoCryptoDecryptionError',
         cause: 'OperationError',

@@ -74,7 +74,7 @@ suite('Ecc', () => {
             IsoCrypto.IsoCryptoInputError,
             'Public key is not a point on the curve'
         );
-        // A key of the uncompressed length with another prefix is left to Web Crypto, and isn't a key at all
+        // A key of the uncompressed length with another prefix isn't a key at all
         await expect(
             BrowserEcc.eccEncrypt({ privateKey, data: 'data', publicKey: offCurve.with(0, 5) })
         ).to.be.rejectedWith(
@@ -278,10 +278,10 @@ suite('Ecc', () => {
                         ),
                         publicKey: isCompressed
                             ? { text: publicKey, encoding: 'hex' }
-                            : IsoCrypto.decompressEccPublicKey({
-                                  text: publicKey,
-                                  encoding: 'hex',
-                              }),
+                            : IsoCrypto.decompressEccPublicKey(
+                                  { text: publicKey, encoding: 'hex' },
+                                  curve
+                              ),
                     },
                     { curve, encryption }
                 );

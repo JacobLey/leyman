@@ -16,7 +16,7 @@ import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { decompressEccPublicKey } from './compression.js';
 import { eccKey } from './key.js';
-import { invalidPrivateKey, isUncompressedForm, publicKeyError } from './validation.js';
+import { invalidPrivateKey, publicKeyError } from './validation.js';
 
 const BITS_PER_BYTE = 8;
 const HEX_SIZE = 16;
@@ -36,16 +36,12 @@ const curveToKeyParams = (curve: Curve): EcKeyGenParams => ({
  *
  * @see {@link https://www.secg.org/sec1-v2.pdf#page=26}
  *
- * @param publicKey - public key, as Web Crypto imports it
+ * @param publicKey - uncompressed public key, as `decompressEccPublicKey` returns it and Web Crypto imports it
  * @param curve - curve the key is for
  * @throws {IsoCryptoInputError} if the key is off the curve
  */
 const checkPublicKey = (publicKey: Uint8ArrayBuffer, curve: Curve): void => {
     const { bytes } = eccMeta(curve);
-    if (!isUncompressedForm(publicKey, bytes)) {
-        // Not uncompressed form, which Web Crypto refuses itself
-        return;
-    }
     const point = {
         x: BigInt(`0x${encode(publicKey.subarray(1, bytes + 1), 'hex')}`),
         y: BigInt(`0x${encode(publicKey.subarray(bytes + 1), 'hex')}`),
@@ -117,13 +113,13 @@ export const generateEccPublicKey: (typeof Ecc)['generateEccPublicKey'] = (
  * @param publicKey - uncompressed public key
  * @param curve - curve the key is on
  * @returns key for ECDH
- * @rejects {IsoCryptoInputError} for a key that isn't a point on the curve, which Web Crypto refuses
+ * @rejects {IsoCryptoInputError} if Web Crypto refuses the key, which `checkPublicKey` already found on the curve
  */
 const importPublicKey = async (publicKey: Uint8ArrayBuffer, curve: Curve): Promise<CryptoKey> => {
     try {
         return await crypto.subtle.importKey('raw', publicKey, curveToKeyParams(curve), true, []);
     } catch (error) {
-        throw publicKeyError(publicKey, curve, error);
+        throw publicKeyError(error);
     }
 };
 
