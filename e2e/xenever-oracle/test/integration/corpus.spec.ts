@@ -21,10 +21,16 @@ const expectedDisagreements: ReadonlyMap<string, string> = new Map([
         // https://www.w3.org/TR/xmlschema-2/#dateTime: whiteSpace is fixed to collapse.
         'libxml2 does not collapse the whitespace around an xs:dateTime value',
     ],
+    [
+        'durations/valid-fixed-same-months.xml',
+        // https://www.w3.org/TR/xmlschema11-2/#sec-vs-duration: P4800M and P400Y are both 4800 months, one
+        // value, as libxml2 itself finds in an xs:unique.
+        'libxml2 compares a fixed xs:duration value by its lexical form',
+    ],
 ]);
 
 suite('Hand-written corpus', () => {
-    for (const name of ['order']) {
+    for (const name of ['durations', 'order']) {
         test(`xenever and xmllint both accept exactly the valid instances of ${name}`, async () => {
             const schema = `${name}/${name}.xsd`;
             const files = await readdir(Path.join(dataRoot, name));

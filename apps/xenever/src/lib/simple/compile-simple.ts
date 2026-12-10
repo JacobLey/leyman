@@ -736,10 +736,11 @@ const compileAtomic = (type: Readonly<Record<string, unknown>>, path: string): C
 };
 
 /**
- * Compiles a date, time or duration type. Values stay as written (whitespace collapsed); range facets and
- * enumerations compare them in XSD's partial order, where a value with a timezone and one without, or two
- * durations like `P1M` and `P30D`, may be neither smaller, equal nor larger: such a value is outside a range
- * facet, and matches no enumeration value. Facet values are lexical forms.
+ * Compiles a date, time or duration type. Values stay as written (whitespace collapsed); range facets compare
+ * them in XSD's partial order, where a value with a timezone and one without, or two durations like `P1M` and
+ * `P30D`, may be neither smaller, equal nor larger, which is outside a range facet. Enumerations match values
+ * by identity, as `fixed` values and keys do (see {@link dateIdentity} and {@link durationIdentity}). Facet
+ * values are lexical forms.
  *
  * @param type - schema value of the type
  * @param path - path to it
@@ -823,21 +824,28 @@ const compileDate = (type: Readonly<Record<string, unknown>>, path: string): Com
             );
         }
     }
-    let enumeration: readonly unknown[] | null = null;
+    /**
+     * Identifies a value by its lexical form.
+     *
+     * @param lexical - a valid lexical form, whitespace collapsed
+     * @returns its identity
+     */
+    const identify = (lexical: string): string =>
+        `${kind} ${kind === 'duration' ? durationIdentity(lexical) : dateIdentity(kind, lexical)}`;
+    let enumeration: ReadonlySet<string> | null = null;
     if (facets.enumeration !== undefined) {
         const enumerationPath = childPath(facetsPath, 'enumeration');
-        enumeration = checkArray(facets.enumeration, enumerationPath).map(
-            (value, index) => readSchemaValue(value, childPath(enumerationPath, index)).value
+        enumeration = new Set(
+            checkArray(facets.enumeration, enumerationPath).map((value, index) =>
+                identify(readSchemaValue(value, childPath(enumerationPath, index)).lexical)
+            )
         );
     }
 
     return {
         isId: false,
         hasIds: false,
-        identityKey: text => {
-            const lexical = processWhitespace(text, 'collapse');
-            return `${kind} ${kind === 'duration' ? durationIdentity(lexical) : dateIdentity(kind, lexical)}`;
-        },
+        identityKey: text => identify(processWhitespace(text, 'collapse')),
         parse: text => {
             const lexical = readLexical(text);
             checkPatterns(lexical);
@@ -850,7 +858,7 @@ const compileDate = (type: Readonly<Record<string, unknown>>, path: string): Com
                     );
                 }
             }
-            if (enumeration?.every(allowed => compare(value, allowed) !== 0) === true) {
+            if (enumeration?.has(identify(lexical)) === false) {
                 notEnumerated(lexical);
             }
             return lexical;

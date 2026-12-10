@@ -1,9 +1,9 @@
 import type { DateKind } from '#internal/lib/schema/ir.js';
 
 /**
- * Ordering date, time and duration values, for their range and enumeration facets. XSD orders them partially:
- * two values may be neither smaller, equal nor larger than each other, which a comparison returns as `NaN`,
- * failing every range facet and matching no enumeration value.
+ * Ordering date, time and duration values, for their range facets, and identifying them, for their equality.
+ * XSD orders them partially: two values may be neither smaller, equal nor larger than each other, which a
+ * comparison returns as `NaN`, failing every range facet.
  */
 
 /**
@@ -424,8 +424,9 @@ const addToOrigin = (
 };
 
 /**
- * Compares two durations: equal, smaller or larger when added to every one of four dateTimes, and otherwise
- * indeterminate, as `P1M` and `P30D` are.
+ * Orders two durations for range facets: equal, smaller or larger when added to every one of four dateTimes,
+ * and otherwise indeterminate, as `P1M` and `P30D` are. Durations this finds equal, like `P11M` and `P10M31D`,
+ * may still be different values (see {@link durationIdentity}).
  *
  * @param a - one duration
  * @param b - another
@@ -472,18 +473,20 @@ export const dateIdentity = (kind: Exclude<DateKind, 'duration'>, lexical: strin
 };
 
 /**
- * Identifies a duration in its value space: two durations get the same text exactly when they are equal as
- * {@link compareDurationValues} compares them, from each of XSD 1.0's four reference dateTimes
- * ([Part 2 §3.2.6.2](https://www.w3.org/TR/xmlschema-2/#duration-order)), as enumerations do. So the text is
- * the four instants the duration reaches from them. Months and seconds alone wouldn't do: `P400Y` reaches the
- * same instants as `P146097D`, as 400 Gregorian years are always 146097 days (the only whole number of months
- * that is a fixed number of days from all four), and `P11M` the same as `P10M31D`, as the eleventh month from
- * each of them has 31 days.
+ * Identifies a duration in its value space: two durations get the same text exactly when their months and
+ * their seconds are both equal. XSD 1.0 defines only the order `<`, from four reference dateTimes
+ * ([Part 2 §3.2.6.2](https://www.w3.org/TR/xmlschema-2/#duration-order)), and says nothing of equality, which
+ * could only be inferred from it. XSD 1.1 defines a duration as months and seconds, and two durations as equal
+ * exactly when they are identical ([Part 2 §3.3.6.1](https://www.w3.org/TR/xmlschema11-2/#sec-vs-duration)),
+ * and libxml2 agrees, so xenever follows them: `P1Y` equals `P12M`, but `P11M` doesn't equal `P10M31D`, nor
+ * `P400Y` `P146097D`, though each pair reaches the same instants from all four dateTimes. Identity constraints,
+ * `fixed` values and enumerations all compare durations this way; only range facets use the order (see
+ * {@link compareDurationValues}).
  *
  * @param lexical - a valid lexical form, whitespace collapsed
  * @returns the identifying text
  */
 export const durationIdentity = (lexical: string): string => {
-    const value = readDurationValue(lexical);
-    return durationOrigins.map(origin => canonicalExact(addToOrigin(origin, value))).join(' ');
+    const { months, seconds } = readDurationValue(lexical);
+    return `${months} ${canonicalExact(seconds)}`;
 };

@@ -1017,15 +1017,22 @@ suite('Content', () => {
             expect(parse('<d>---01+00:00</d>', day)).to.deep.equal(['---01+00:00']);
         });
 
-        test('Compares a fixed duration as enumerations do, from the four reference dateTimes', () => {
-            // 400 Gregorian years are always 146097 days; a year is 365 or 366, and a month 28 to 31.
-            const fixed = x.element('d', x.duration(), { fixed: 'P400Y' });
-            const enumerated = x.element('d', x.duration({ enumeration: ['P400Y'] }));
-            for (const element of [fixed, enumerated]) {
-                expect(parse('<d>P146097D</d>', element)).to.equal('P146097D');
-                expect(() => parse('<d>P146096D</d>', element)).to.throw(XeneverValidationError);
-            }
+        test('Compares a fixed duration as enumerations do, by its months and seconds', () => {
             for (const [declared, written] of [
+                ['P1Y', 'P12M'],
+                ['PT1M', 'PT60.0S'],
+            ] as const) {
+                for (const element of [
+                    x.element('d', x.duration(), { fixed: declared }),
+                    x.element('d', x.duration({ enumeration: [declared] })),
+                ]) {
+                    expect(parse(`<d>${written}</d>`, element)).to.equal(written);
+                }
+            }
+            // Each pair reaches the same instants from XSD 1.0's four reference dateTimes, or none.
+            for (const [declared, written] of [
+                ['P400Y', 'P146097D'],
+                ['P11M', 'P10M31D'],
                 ['P1Y', 'P365D'],
                 ['P1M', 'P30D'],
             ] as const) {

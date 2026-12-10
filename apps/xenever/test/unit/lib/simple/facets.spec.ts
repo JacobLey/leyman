@@ -300,6 +300,19 @@ suite('Facets', () => {
             expect(read(x.duration({ enumeration: ['PT1.50S'] }), 'PT1.5S')).to.equal('PT1.5S');
         });
 
+        test('Orders durations the order finds equal without equating them', () => {
+            // `P11M` reaches the instants `P10M31D` does from all four dateTimes, but is another value.
+            const type = x.duration({ minInclusive: 'P10M31D', maxInclusive: 'P11M' });
+            expect(read(type, 'P11M')).to.equal('P11M');
+            expect(read(type, 'P10M31D')).to.equal('P10M31D');
+            expectInvalid(type, 'P10M30D', /outside `minInclusive`/v);
+            expectInvalid(
+                x.duration({ enumeration: ['P11M'] }),
+                'P10M31D',
+                /not one of the enumerated values/v
+            );
+        });
+
         test('Rejects facet values that are not valid for the type', () => {
             expectInvalidSchema(
                 x.date({ minInclusive: 1 } as never),

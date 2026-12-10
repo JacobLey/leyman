@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Equality of durations, which enumerations, fixed values and identity constraints compare by months and seconds. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+    <xs:element name="enumerated">
+        <xs:simpleType>
+            <xs:restriction base="xs:duration">
+                <xs:enumeration value="P11M"/>
+            </xs:restriction>
+        </xs:simpleType>
+    </xs:element>
+    <xs:element name="fixed" type="xs:duration" fixed="P400Y"/>
+    <xs:element name="unique">
+        <xs:complexType>
+            <xs:sequence>
+                <xs:element name="d" type="xs:duration" maxOccurs="unbounded"/>
+            </xs:sequence>
+        </xs:complexType>
+        <xs:unique name="distinct">
+            <xs:selector xpath="d"/>
+            <xs:field xpath="."/>
+        </xs:unique>
+    </xs:element>
+</xs:schema>
