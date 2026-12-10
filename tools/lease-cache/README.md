@@ -185,7 +185,7 @@ Durations are rounded up to whole milliseconds. Each must be a finite number abo
 
 Returns the cached value, or calls `load` and caches what it returns. If `load` throws, `get` rejects with that error.
 
-Loaded values must be JSON. A value with a `Date`, a function or `undefined` in it is a type error, because `JsonValue<T>` maps each of those to `never`. Interfaces and type aliases both work. If a loader returns `undefined` anyway, `get` rejects with `LeaseCacheValueError` and caches nothing.
+Loaded values must be JSON. A value with a `Date`, a function or `undefined` in it is a type error, because `JsonValue<T>` maps each of those to `never`. Interfaces and type aliases both work. If a loader returns `undefined` anyway, `get` rejects with `LeaseCacheValueError` and caches nothing. That is the only check at runtime: anything else is stored as `JSON.stringify` writes it, so a `Date` in a value typed `any` is cached as a string, though the read that loaded it returns the `Date`.
 
 `options.ttlMs` sets how long this value is cached, in place of the cache's `ttlMs`. It can be a function of the loaded value, for example to cache a missing row for less time than a found one:
 

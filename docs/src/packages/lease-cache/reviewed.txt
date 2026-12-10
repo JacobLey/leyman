@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- lease-cache`, never by hand.
-e3f70e3056004c8a640c02d055a7f8cff3a122552b311dc2f6ea8f54fea7ee4b  tools/lease-cache/README.md
+e8b8d2496083817ab0f80a6ab10a0ce77e554efb12f93f6f3391b3e158bca535  tools/lease-cache/README.md
 dc576ebac39ffad7f0656914ec47f22d34ee6124a6cee74ba41ded8f2e430600  tools/lease-cache/WHY-LEASE-CACHE.md
 abbd905fc09129681cdefa6074aa7ec3ef97bd6fd3f8f0e9c9403e2fca886f18  tools/lease-cache/dist/lease-cache.d.ts
 09fe8f8d0287b3cbf24ebc3eea8b10c2042c3829e8badd7afd84e716e2c397b8  tools/lease-cache/dist/lib/errors.d.ts
