@@ -172,6 +172,7 @@ func TestUnevaluatedProperties(t *testing.T) {
 	t.Parallel()
 
 	noKeys := object()
+	xKey := model.Template([]model.TemplatePart{{IsString: false, Text: "x-"}, {IsString: true, Text: ""}})
 	absent := func(name string) *model.Type { return open(property(name, true, model.NeverType)) }
 
 	runTypeCases(t, map[string]typeCase{
@@ -189,6 +190,7 @@ func TestUnevaluatedProperties(t *testing.T) {
 		"unevaluated dependencies":          {model.Intersection(open(property("a", true, model.StringType)), model.Union(absent("b"), open(property("c", true, model.UnknownType)))), `{ "type": "object", "properties": { "a": { "type": "string" } }, "dependencies": { "b": { "properties": { "c": true } } }, "unevaluatedProperties": false }`},
 		"unevaluated required dependencies": {object(property("a", true, model.NeverType)), `{ "type": "object", "properties": { "a": { "type": "string" } }, "dependencies": { "a": ["b"] }, "unevaluatedProperties": false }`},
 		"unevaluated evaluates all":         {open(property("a", true, model.StringType)), `{ "type": "object", "properties": { "a": { "type": "string" } }, "allOf": [{ "additionalProperties": true }], "unevaluatedProperties": false }`},
+		"unevaluated member pattern":        {model.Intersection(open(property("a", true, model.StringType)), model.Object(nil, []model.Index{index(xKey, model.StringType), index(model.StringType, model.UnknownType)})), `{ "type": "object", "properties": { "a": { "type": "string" } }, "allOf": [{ "patternProperties": { "^x-": { "type": "string" } } }], "unevaluatedProperties": false }`},
 		"unevaluated in a $ref":             {model.Intersection(open(property("a", true, model.StringType)), model.Reference("D")), `{ "$defs": { "D": { "oneOf": [true] } }, "type": "object", "properties": { "a": { "type": "string" } }, "$ref": "#/$defs/D", "unevaluatedProperties": false }`},
 	}, lax())
 }

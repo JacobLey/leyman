@@ -1,0 +1,36 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "a": {
+        "type": "string"
+      }
+    },
+    "allOf": [
+      {
+        "patternProperties": {
+          "^b": {
+            "type": "string"
+          }
+        }
+      }
+    ],
+    "unevaluatedProperties": {
+      "not": {}
+    }
+  },
+  "samples": [
+    {},
+    {
+      "a": "a"
+    },
+    {
+      "b": "b"
+    },
+    {
+      "a": "a",
+      "b": "b",
+      "bc": "c"
+    }
+  ]
+}

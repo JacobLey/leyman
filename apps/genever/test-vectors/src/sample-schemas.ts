@@ -49,6 +49,16 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         },
         samples: [{}, { a: 'a' }, { a: 'a', b: 1 }],
     },
+    // A member's pattern evaluates keys the object doesn't declare, so `unevaluatedProperties` allows them
+    unevaluatedPropertiesOfMemberPattern: {
+        schema: {
+            type: 'object',
+            properties: { a: { type: 'string' } },
+            allOf: [{ patternProperties: { '^b': { type: 'string' } } }],
+            unevaluatedProperties: { not: {} },
+        },
+        samples: [{}, { a: 'a' }, { b: 'b' }, { a: 'a', b: 'b', bc: 'c' }],
+    },
     // The keys of `allOf` members count towards `minProperties` of a closed object
     minPropertiesOfUnevaluatedMembers: {
         schema: {

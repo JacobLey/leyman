@@ -180,6 +180,9 @@
     },
     "samples/unevaluatedPropertiesNotEmpty.json": {
       "hash": "v1:1f23209ad1729cd2e73c376e4e8e4b0f"
+    },
+    "samples/unevaluatedPropertiesOfMemberPattern.json": {
+      "hash": "v1:722f42d9273f5567da3bff98d49a4566"
     }
   }
 }

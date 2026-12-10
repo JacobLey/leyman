@@ -154,7 +154,8 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 // `patternProperties` of the schema, its `allOf` members and the schemas its `$ref`s refer to, at any depth. A keyword
 // that evaluates keys only for some values (`anyOf`, `oneOf`, `if`, `dependentSchemas` or a schema in `dependencies`)
 // leaves it open, as does an `additionalProperties` or `unevaluatedProperties` among them other than false (see
-// isFalseSchema), which evaluates every key.
+// isFalseSchema), which evaluates every key, and the `patternProperties` of a member: the struct would have no field
+// for the keys a member's pattern evaluates, as it has no pattern of its own.
 func (c *converter) closesUnevaluated(schema *jsonv.Object, pointer string) bool {
 	return c.evaluatesStatically(schema, pointer, true, map[string]bool{})
 }
@@ -168,7 +169,7 @@ func (c *converter) evaluatesStatically(value jsonv.Value, pointer string, isRoo
 
 	visited[pointer] = true
 
-	if evaluatesSome(schema) || (!isRoot && evaluatesAll(schema)) {
+	if evaluatesSome(schema) || (!isRoot && evaluatesOthers(schema)) {
 		return false
 	}
 
@@ -214,9 +215,15 @@ func evaluatesSome(schema *jsonv.Object) bool {
 	})
 }
 
-// evaluatesAll reports whether a schema evaluates every key, by an `additionalProperties` or `unevaluatedProperties`
-// other than false. One no value is valid for evaluates no key of a valid value, as that key would make it invalid.
-func evaluatesAll(schema *jsonv.Object) bool {
+// evaluatesOthers reports whether a member schema evaluates keys beyond its `properties`: every key, by an
+// `additionalProperties` or `unevaluatedProperties` other than false, or those its `patternProperties` match. An
+// `additionalProperties` or `unevaluatedProperties` no value is valid for evaluates no key of a valid value, as that key
+// would make it invalid.
+func evaluatesOthers(schema *jsonv.Object) bool {
+	if _, ok := schema.Get("patternProperties"); ok {
+		return true
+	}
+
 	for _, keyword := range []string{keywordAdditionalProperties, keywordUnevaluatedProperties} {
 		if other, ok := schema.Get(keyword); ok && !isFalseSchema(other) {
 			return true
