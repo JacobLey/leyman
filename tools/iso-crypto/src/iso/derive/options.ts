@@ -1,5 +1,6 @@
-import type { HashAlgorithm, InputText } from '#internal/iso/lib/types.js';
+import type { HashAlgorithm, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import type { HkdfOptions, Pbkdf2Options } from './types.js';
+import { decode } from '#encode';
 import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
 import {
     checkDeriveAlgorithm,
@@ -100,27 +101,23 @@ const pbkdf2Iterations = (iterations: number | undefined = defaultIterations): n
 };
 
 /**
- * `deriveKey`'s options, as both builds use them.
+ * `deriveKey`'s options, as both builds use them. `iterations` is only used by PBKDF2, and `info` by HKDF.
  */
-export type DeriveOptions =
-    | {
-          readonly algorithm: 'HKDF';
-          readonly hash: HashAlgorithm;
-          readonly size: number;
-          readonly info: InputText;
-      }
-    | {
-          readonly algorithm: 'PBKDF2';
-          readonly hash: HashAlgorithm;
-          readonly size: number;
-          readonly iterations: number;
-      };
+export interface DeriveOptions {
+    readonly algorithm: 'HKDF' | 'PBKDF2';
+    readonly hash: HashAlgorithm;
+    readonly size: number;
+    readonly iterations: number;
+    readonly info: Uint8ArrayBuffer;
+}
 
 /**
  * Read `deriveKey`'s options, once: each option is read a single time, and what was checked is what is returned, so a
  * getter can't give the check one value and the derivation another.
  *
- * A default is for `undefined` alone, so `null` is refused like any other value outside the option's type.
+ * Every option is checked against its type, whatever the algorithm, so one the algorithm doesn't use can't hide a
+ * mistake: `{ info: null }` throws under PBKDF2 as under HKDF. A default is for `undefined` alone, so `null` is refused
+ * like any other value outside the option's type.
  *
  * @param options - options the caller passed, or `{}` for none
  * @returns the options, with defaults
@@ -129,7 +126,7 @@ export type DeriveOptions =
 export const readDeriveOptions = (options: HkdfOptions | Pbkdf2Options): DeriveOptions => {
     checkOptions(options, "deriveKey's options");
     const {
-        algorithm,
+        algorithm = 'PBKDF2',
         hash: hashOption = defaultHash,
         size,
         iterations,
@@ -138,12 +135,11 @@ export const readDeriveOptions = (options: HkdfOptions | Pbkdf2Options): DeriveO
         Omit<Pbkdf2Options, 'algorithm'> & { algorithm?: unknown };
     checkDeriveAlgorithm(algorithm);
     const hash = readHashAlgorithm(hashOption);
-    return algorithm === 'HKDF'
-        ? { algorithm, hash, info, size: hkdfKeySize(size, hash) }
-        : {
-              hash,
-              algorithm: 'PBKDF2',
-              size: keySize(size),
-              iterations: pbkdf2Iterations(iterations),
-          };
+    return {
+        algorithm,
+        hash,
+        size: algorithm === 'HKDF' ? hkdfKeySize(size, hash) : keySize(size),
+        iterations: pbkdf2Iterations(iterations),
+        info: decode(info),
+    };
 };

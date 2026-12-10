@@ -20,13 +20,7 @@ export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options = 
     const bytes = derive.size / BITS_PER_BYTE;
 
     if (derive.algorithm === 'HKDF') {
-        const key = await hkdfAsync(
-            digest,
-            decode(secret),
-            decode(salt),
-            decode(derive.info),
-            bytes
-        );
+        const key = await hkdfAsync(digest, decode(secret), decode(salt), derive.info, bytes);
         return new Uint8Array(key);
     }
 

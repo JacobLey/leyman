@@ -338,6 +338,28 @@ const failures: readonly Failure[] = [
             ),
     },
     {
+        name: 'Key derivation info of null, with PBKDF2',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso =>
+            iso.deriveKey({ secret: 'secret', salt: 'salt' }, {
+                info: null,
+                iterations: 1,
+            } as never),
+    },
+    {
+        name: 'Key derivation iterations of null, with HKDF',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'RangeError',
+        run: async iso =>
+            iso.deriveKey({ secret: 'secret', salt: 'salt' }, {
+                algorithm: 'HKDF',
+                iterations: null,
+            } as never),
+    },
+    {
         name: 'An unknown key derivation algorithm',
         error: 'IsoCryptoInputError',
         cause: null,

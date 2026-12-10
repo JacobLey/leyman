@@ -340,14 +340,15 @@ export const checkCurve: (curve: unknown) => asserts curve is Curve = curve => {
 };
 
 /**
- * Check a key derivation algorithm.
+ * Check a key derivation algorithm, after `undefined` defaulted to PBKDF2.
  *
- * @param algorithm - algorithm the caller passed, if any
- * @throws {IsoCryptoInputError} unless it is `PBKDF2`, `HKDF` or `undefined`
+ * @param algorithm - algorithm the caller passed
+ * @throws {IsoCryptoInputError} unless it is `PBKDF2` or `HKDF`
  */
-const deriveAlgorithms = new Set<unknown>([undefined, 'PBKDF2', 'HKDF']);
-export const checkDeriveAlgorithm = (algorithm: unknown): void => {
-    if (!deriveAlgorithms.has(algorithm)) {
-        throw invalidOption("Key derivation algorithm must be 'PBKDF2' or 'HKDF'");
-    }
-};
+const deriveAlgorithms = new Set<unknown>(['PBKDF2', 'HKDF']);
+export const checkDeriveAlgorithm: (algorithm: unknown) => asserts algorithm is 'HKDF' | 'PBKDF2' =
+    algorithm => {
+        if (!deriveAlgorithms.has(algorithm)) {
+            throw invalidOption("Key derivation algorithm must be 'PBKDF2' or 'HKDF'");
+        }
+    };

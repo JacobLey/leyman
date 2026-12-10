@@ -19,7 +19,7 @@ export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options = 
 
     const algorithm: HkdfParams | Pbkdf2Params =
         derive.algorithm === 'HKDF'
-            ? { name, hash, salt: decode(salt), info: decode(derive.info) }
+            ? { name, hash, salt: decode(salt), info: derive.info }
             : { name, hash, salt: decode(salt), iterations: derive.iterations };
 
     const bits = await crypto.subtle.deriveBits(algorithm, key, derive.size);

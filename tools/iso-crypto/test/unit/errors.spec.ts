@@ -637,6 +637,39 @@ const failures: readonly Failure[] = [
         outcomes: invalidOption,
     },
     {
+        name: 'Key derivation info of null, with PBKDF2',
+        error: IsoCryptoInputError,
+        message: invalidInput,
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, {
+                info: null,
+                iterations: 1,
+            } as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Key derivation iterations of null, with HKDF',
+        error: IsoCryptoInputError,
+        message: 'PBKDF2 iterations must be a positive integer, got a value of type object',
+        run: async build =>
+            build.derive.deriveKey({ secret, salt: 'salt' }, {
+                algorithm: 'HKDF',
+                iterations: null,
+            } as never),
+        outcomes: both(own(RangeError, {})),
+    },
+    {
+        name: 'Key derivation size of null, with HKDF',
+        error: IsoCryptoInputError,
+        message: 'Key size must be a positive multiple of 8 bits, got a value of type object',
+        run: async build =>
+            build.derive.deriveKey(
+                { secret, salt: 'salt' },
+                { algorithm: 'HKDF', size: null as never }
+            ),
+        outcomes: both(own(RangeError, {})),
+    },
+    {
         name: 'A key size that is not a number',
         error: IsoCryptoInputError,
         message: 'Key size must be a positive multiple of 8 bits, got a value of type string',
