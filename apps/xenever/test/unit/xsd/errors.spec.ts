@@ -466,12 +466,26 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
         /^`minInclusive` is not valid for the base type: /v,
     ],
     [
-        'an enumeration of QNames',
+        'a length of QNames',
+        simpleType('<xs:restriction base="xs:QName"><xs:length value="1"/></xs:restriction>'),
+        XeneverUnsupportedError,
+        /^The facet `length` is not supported on this type/v,
+    ],
+    [
+        'enumeration values of QNames binding one prefix to different namespaces',
         simpleType(
-            '<xs:restriction base="xs:QName"><xs:enumeration value="t:a"/></xs:restriction>'
+            '<xs:restriction base="xs:QName"><xs:enumeration value="t:a"/><xs:enumeration xmlns:t="urn:other" value="t:b"/></xs:restriction>'
         ),
         XeneverUnsupportedError,
-        /^The facet `enumeration` is not supported on this type/v,
+        /^Enumeration values of one restriction that bind the prefix `t` to different namespaces are not supported/v,
+    ],
+    [
+        'enumeration values of QNames binding the default namespace to different namespaces',
+        simpleType(
+            '<xs:restriction base="xs:QName"><xs:enumeration xmlns="urn:a" value="a"/><xs:enumeration xmlns="urn:b" value="b"/></xs:restriction>'
+        ),
+        XeneverUnsupportedError,
+        /^Enumeration values of one restriction that bind the default namespace to different namespaces are not supported/v,
     ],
     [
         'a facet twice',

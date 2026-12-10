@@ -75,7 +75,7 @@ import {
     xsdNamespace,
     xsiNamespace,
 } from './located.js';
-import { facetNames, SimpleTypeBuilder } from './simple.js';
+import { canBeQName, facetNames, SimpleTypeBuilder, usedNamespaces } from './simple.js';
 import { fromIr, intersectAll, isAllowed, toIr, unite } from './wildcards.js';
 
 /**
@@ -404,26 +404,8 @@ const valueConstraint = (
 };
 
 /**
- * Whether the values of a simple type may be `QName`s: a `QName`, or a list or union with one.
- *
- * @param type - a simple type of the IR
- * @returns whether they may be
- */
-const canBeQName = (type: SimpleType): boolean => {
-    if (type.kind === 'list') {
-        return canBeQName(type.item);
-    }
-    if (type.kind === 'union') {
-        return type.members.some(member => canBeQName(member));
-    }
-    return type.kind === 'QName';
-};
-
-/**
- * The `namespaces` of a declaration whose `default` or `fixed` may hold a `QName`: from the namespaces in
- * scope at its XSD element, those the value's `QName`s may use (the prefix of each whitespace-separated
- * token, the default namespace for a token without one), in order of use, as identity constraints record
- * theirs. A prefix not in scope is left out, so reading the value reports it.
+ * The `namespaces` of a declaration whose `default` or `fixed` may hold a `QName`: those its value may use
+ * (see {@link usedNamespaces}), as identity constraints record theirs.
  *
  * @param at - the `xs:element` or `xs:attribute` that has the value
  * @param types - the simple types the value may be read as
@@ -441,16 +423,8 @@ const valueNamespaces = (
     if (lexical === undefined || types.every(type => !canBeQName(type))) {
         return {};
     }
-    const namespaces: Record<string, string> = {};
-    for (const token of lexical.split(/[\t\n\r ]+/v)) {
-        const colon = token.indexOf(':');
-        const prefix = colon === -1 ? '' : token.slice(0, colon);
-        const namespace = at.node.inScopeNamespaces.get(prefix);
-        if (token !== '' && namespace !== undefined) {
-            namespaces[prefix] = namespace;
-        }
-    }
-    return Object.keys(namespaces).length === 0 ? {} : { namespaces };
+    const namespaces = usedNamespaces(at, lexical);
+    return namespaces.size === 0 ? {} : { namespaces: Object.fromEntries(namespaces) };
 };
 
 /**

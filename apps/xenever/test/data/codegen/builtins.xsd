@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- An attribute of each built-in type, enumerated dates (which match by value, so stay strings), lists, unions and text content. -->
-<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema">
+<!-- An attribute of each built-in type, enumerated dates, binary values, QNames and unions (which match by value, so keep their types), lists, unions and text content. -->
+<xs:schema xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:p="urn:p">
   <xs:element name="values">
     <xs:complexType>
       <xs:sequence>
@@ -106,6 +106,31 @@
         <xs:simpleType>
           <xs:restriction base="xs:time">
             <xs:enumeration value="00:00:00"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="hexBinaryEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:hexBinary">
+            <xs:enumeration value="0A"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="QNameEnumerated">
+        <xs:simpleType>
+          <xs:restriction base="xs:QName">
+            <xs:enumeration value="p:a"/>
+          </xs:restriction>
+        </xs:simpleType>
+      </xs:attribute>
+      <xs:attribute name="unionEnumerated">
+        <xs:simpleType>
+          <xs:restriction>
+            <xs:simpleType>
+              <xs:union memberTypes="xs:int xs:token"/>
+            </xs:simpleType>
+            <xs:enumeration value="1"/>
+            <xs:enumeration value="none"/>
           </xs:restriction>
         </xs:simpleType>
       </xs:attribute>

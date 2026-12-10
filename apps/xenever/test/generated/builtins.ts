@@ -67,6 +67,9 @@ export type Values = {
         gYearEnumerated?: string;
         gYearMonthEnumerated?: string;
         timeEnumerated?: string;
+        hexBinaryEnumerated?: string;
+        QNameEnumerated?: x.QNameValue;
+        unionEnumerated?: number | string;
         numbers?: number[];
         numberOrWord?: number | string;
     };
@@ -125,6 +128,15 @@ export const values: x.ElementSchema<'values', Values> = x.element(
             x.attribute('gYearEnumerated', x.gYear({ enumeration: ['2026'] })),
             x.attribute('gYearMonthEnumerated', x.gYearMonth({ enumeration: ['2026-01'] })),
             x.attribute('timeEnumerated', x.time({ enumeration: ['00:00:00'] })),
+            x.attribute('hexBinaryEnumerated', x.hexBinary({ enumeration: ['0A'] })),
+            x.attribute(
+                'QNameEnumerated',
+                x.qname({ enumeration: ['p:a'], namespaces: { p: 'urn:p' } })
+            ),
+            x.attribute(
+                'unionEnumerated',
+                x.union([x.int(), x.token()], { enumeration: ['1', 'none'] })
+            ),
             x.attribute('numbers', x.list(x.int())),
             x.attribute('numberOrWord', x.union([x.int(), x.token()])),
         ],

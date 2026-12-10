@@ -70,6 +70,63 @@ suite('loadXsd simple types', () => {
         ]);
     });
 
+    test('Enumerations of QNames record the prefixes their values use, where each is written', async () => {
+        const types = await loadTypes(
+            `<xs:simpleType name="Names"><xs:restriction base="xs:QName">
+                <xs:enumeration value="t:a"/><xs:enumeration xmlns:p="urn:p" value=" p:b "/><xs:enumeration value="c"/>
+            </xs:restriction></xs:simpleType>
+            <xs:simpleType name="Inherited"><xs:restriction base="t:Names"><xs:pattern value=".*"/></xs:restriction></xs:simpleType>
+            <xs:simpleType name="Replaced"><xs:restriction base="t:Names"><xs:enumeration value="t:a"/></xs:restriction></xs:simpleType>
+            <xs:simpleType name="Unprefixed"><xs:restriction base="t:Names"><xs:enumeration value="c"/></xs:restriction></xs:simpleType>`
+        );
+        expect(types).to.deep.equal([
+            {
+                kind: 'QName',
+                facets: {
+                    enumeration: ['t:a', ' p:b ', 'c'],
+                    namespaces: { t: 'urn:t', p: 'urn:p' },
+                },
+            },
+            {
+                kind: 'QName',
+                facets: {
+                    enumeration: ['t:a', ' p:b ', 'c'],
+                    namespaces: { t: 'urn:t', p: 'urn:p' },
+                    pattern: '.*',
+                },
+            },
+            { kind: 'QName', facets: { enumeration: ['t:a'], namespaces: { t: 'urn:t' } } },
+            { kind: 'QName', facets: { enumeration: ['c'] } },
+        ]);
+    });
+
+    test('Enumerations of unions, lists and binary values keep their values as written', async () => {
+        const types = await loadTypes(
+            `<xs:simpleType name="Either"><xs:restriction>
+                <xs:simpleType><xs:union memberTypes="xs:int xs:QName"/></xs:simpleType>
+                <xs:enumeration value="01"/><xs:enumeration value="t:a"/>
+            </xs:restriction></xs:simpleType>
+            <xs:simpleType name="Numbers"><xs:restriction>
+                <xs:simpleType><xs:union memberTypes="xs:int xs:token"/></xs:simpleType>
+                <xs:enumeration xmlns:p="urn:p" value="p:a"/>
+            </xs:restriction></xs:simpleType>
+            <xs:simpleType name="Hex"><xs:restriction base="xs:hexBinary"><xs:enumeration value="0a"/></xs:restriction></xs:simpleType>`
+        );
+        expect(types).to.deep.equal([
+            {
+                kind: 'union',
+                members: [{ kind: 'int' }, { kind: 'QName' }],
+                facets: { enumeration: ['01', 't:a'], namespaces: { t: 'urn:t' } },
+            },
+            {
+                kind: 'union',
+                members: [{ kind: 'int' }, { kind: 'token' }],
+                facets: { enumeration: ['p:a'] },
+            },
+            { kind: 'hexBinary', facets: { enumeration: ['0a'] } },
+        ]);
+    });
+
     test('Lengths narrow the base', async () => {
         const valid = await loadTypes(
             `<xs:simpleType name="A"><xs:restriction base="xs:string"><xs:minLength value="1"/><xs:maxLength value="10"/></xs:restriction></xs:simpleType>

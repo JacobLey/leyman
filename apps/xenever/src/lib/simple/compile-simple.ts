@@ -9,6 +9,7 @@ import {
     checkInteger,
     checkName,
     checkNamespace,
+    checkNamespaceBindings,
     checkObject,
     childPath,
     invalidSchema,
@@ -193,9 +194,8 @@ const digitsFacets = ['totalDigits', 'fractionDigits'] as const;
 
 /**
  * Facets each family takes, and those XSD allows but xenever doesn't support yet
- * ([XSD 1.1 Part 2 §4.1.5](https://www.w3.org/TR/xmlschema11-2/#rf-facets)). Enumerations of binary values,
- * QNames and unions need equality in their value space, which xenever doesn't have for them: a binary value's
- * encoding, a QName's namespace or a union's member type.
+ * ([XSD 1.1 Part 2 §4.1.5](https://www.w3.org/TR/xmlschema11-2/#rf-facets)). `namespaces` is no facet of XSD's,
+ * but the prefixes the `enumeration` values of a type whose values may be `QName`s use.
  */
 const familyFacets: Readonly<
     Record<
@@ -214,10 +214,13 @@ const familyFacets: Readonly<
     float: { supported: [...rangeFacets, 'pattern', 'enumeration'], unsupported: [] },
     boolean: { supported: ['pattern'], unsupported: [] },
     date: { supported: [...rangeFacets, 'pattern', 'enumeration'], unsupported: [] },
-    binary: { supported: [...lengthFacets, 'pattern'], unsupported: ['enumeration'] },
-    qname: { supported: ['pattern'], unsupported: [...lengthFacets, 'enumeration'] },
-    list: { supported: [...lengthFacets, 'pattern', 'enumeration'], unsupported: [] },
-    union: { supported: ['pattern'], unsupported: ['enumeration'] },
+    binary: { supported: [...lengthFacets, 'pattern', 'enumeration'], unsupported: [] },
+    qname: { supported: ['pattern', 'enumeration', 'namespaces'], unsupported: lengthFacets },
+    list: {
+        supported: [...lengthFacets, 'pattern', 'enumeration', 'namespaces'],
+        unsupported: [],
+    },
+    union: { supported: ['pattern', 'enumeration', 'namespaces'], unsupported: [] },
 };
 
 /**
@@ -230,6 +233,7 @@ const allFacets: ReadonlySet<string> = new Set([
     'pattern',
     'enumeration',
     'whiteSpace',
+    'namespaces',
 ]);
 
 /**
@@ -268,6 +272,60 @@ const readFacets = (
         }
     }
     return facets;
+};
+
+/**
+ * Compiles an `enumeration` facet whose values are matched by identity in the value space (see
+ * {@link CompiledSimple.identityKey}) rather than as the values parsing returns: those of binary types, whose
+ * texts differ for one value (`0a` and `0A`), of `QName`, whose prefixes resolve against the type's
+ * `namespaces`, and of lists and unions, whose items or members may be either.
+ *
+ * @param facets - the type's facets
+ * @param path - path to the facets
+ * @param identify - identifies a value written in the schema, its `QName`s resolved against the given
+ * namespaces; throws {@link InvalidValueError} for a value not valid for the type
+ * @returns the identities of the enumerated values, `null` without an enumeration
+ * @throws {XeneverInvalidSchemaError} when a value isn't a string or isn't valid for the type, or `namespaces`
+ * is invalid
+ */
+const compileEnumerationKeys = (
+    facets: Readonly<Record<string, unknown>>,
+    path: string,
+    identify: (text: string, namespaces: Namespaces) => string
+): ReadonlySet<string> | null => {
+    const namespaces = checkNamespaceBindings(facets.namespaces, childPath(path, 'namespaces'));
+    if (facets.enumeration === undefined) {
+        return null;
+    }
+    const enumerationPath = childPath(path, 'enumeration');
+    return new Set(
+        checkArray(facets.enumeration, enumerationPath).map((value, index) => {
+            const valuePath = childPath(enumerationPath, index);
+            if (typeof value !== 'string') {
+                return invalidSchema('Expected a string', valuePath);
+            }
+            try {
+                return identify(value, namespaces);
+            } catch (error) {
+                // Unreachable: reading a value throws only invalid values.
+                /* c8 ignore next 3 */
+                if (!(error instanceof InvalidValueError)) {
+                    throw error;
+                }
+                return invalidSchema(error.message, valuePath);
+            }
+        })
+    );
+};
+
+/**
+ * Throws that a value is not one of the enumerated values.
+ *
+ * @param lexical - the value, as processed
+ * @throws {InvalidValueError} always
+ */
+const notEnumerated = (lexical: string): never => {
+    throw new InvalidValueError(`${JSON.stringify(lexical)} is not one of the enumerated values`);
 };
 
 /**
@@ -608,8 +666,16 @@ const compileAtomic = (type: Readonly<Record<string, unknown>>, path: string): C
         invalidSchema('`fractionDigits` is greater than `totalDigits`', facetsPath);
     }
 
+    // Binary values and QNames are matched by identity; the rest by the value parsing returns, which is what
+    // their enumeration narrows the value's type to.
+    const isMatchedByKey = family === 'binary' || family === 'qname';
+    const enumerationKeys = isMatchedByKey
+        ? compileEnumerationKeys(facets, facetsPath, (text, namespaces) =>
+              builtinIdentity(kind, readBuiltin(text, namespaces))
+          )
+        : null;
     let enumeration: ReadonlySet<unknown> | null = null;
-    if (facets.enumeration !== undefined) {
+    if (!isMatchedByKey && facets.enumeration !== undefined) {
         const enumerationPath = childPath(facetsPath, 'enumeration');
         enumeration = new Set(
             checkArray(facets.enumeration, enumerationPath).map((value, index) => {
@@ -670,9 +736,10 @@ const compileAtomic = (type: Readonly<Record<string, unknown>>, path: string): C
                 );
             }
             if (enumeration && !enumeration.has(read.value)) {
-                throw new InvalidValueError(
-                    `${JSON.stringify(read.lexical)} is not one of the enumerated values`
-                );
+                notEnumerated(read.lexical);
+            }
+            if (enumerationKeys && !enumerationKeys.has(builtinIdentity(kind, read))) {
+                notEnumerated(read.lexical);
             }
             if (idKind !== null) {
                 ids?.(idKind, read.value as string);
@@ -798,9 +865,7 @@ const compileDate = (type: Readonly<Record<string, unknown>>, path: string): Com
                 }
             }
             if (enumeration?.every(allowed => compare(value, allowed) !== 0) === true) {
-                throw new InvalidValueError(
-                    `${JSON.stringify(lexical)} is not one of the enumerated values`
-                );
+                notEnumerated(lexical);
             }
             return lexical;
         },
@@ -829,7 +894,6 @@ const isOrContainsList = (type: unknown): boolean => {
  * @param type - schema value of the type
  * @param path - path to it
  * @returns its compiled form
- * @throws {XeneverUnsupportedError} for an enumeration of a list of binary values, QNames or unions
  */
 const compileList = (type: Readonly<Record<string, unknown>>, path: string): CompiledSimple => {
     checkObject(type, [...nameProperties, 'item', 'facets'], path);
@@ -877,34 +941,9 @@ const compileList = (type: Readonly<Record<string, unknown>>, path: string): Com
         return { lexical, items: texts.map(itemText => item.parse(itemText, namespaces, ids)) };
     };
 
-    let enumeration: ReadonlySet<string> | null = null;
-    if (facets.enumeration !== undefined) {
-        const enumerationPath = childPath(facetsPath, 'enumeration');
-        const itemKind = (type.item as { readonly kind?: unknown }).kind;
-        // Equality of their items' values isn't known: see `familyFacets`.
-        if (
-            itemKind === 'union' ||
-            ['binary', 'qname'].includes(families[itemKind as AtomicKind])
-        ) {
-            throw new XeneverUnsupportedError(
-                'The facet `enumeration` is not supported on this type: a list of binary values, QNames or unions',
-                { path: enumerationPath }
-            );
-        }
-        enumeration = new Set(
-            checkArray(facets.enumeration, enumerationPath).map((value, index) => {
-                const valuePath = childPath(enumerationPath, index);
-                if (typeof value !== 'string') {
-                    return invalidSchema('Expected a string', valuePath);
-                }
-                try {
-                    return identityKey(read(value, new Map()).lexical, new Map());
-                } catch (error) {
-                    return invalidSchema((error as InvalidValueError).message, valuePath);
-                }
-            })
-        );
-    }
+    const enumeration = compileEnumerationKeys(facets, facetsPath, (text, namespaces) =>
+        identityKey(read(text, namespaces).lexical, namespaces)
+    );
     return {
         identityKey: (text, namespaces) =>
             identityKey(processWhitespace(text, 'collapse'), namespaces),
@@ -913,9 +952,7 @@ const compileList = (type: Readonly<Record<string, unknown>>, path: string): Com
         parse: (text, namespaces, ids) => {
             const { lexical, items } = read(text, namespaces, ids);
             if (enumeration && !enumeration.has(identityKey(lexical, namespaces))) {
-                throw new InvalidValueError(
-                    `${JSON.stringify(lexical)} is not one of the enumerated values`
-                );
+                notEnumerated(lexical);
             }
             return items;
         },
@@ -923,7 +960,13 @@ const compileList = (type: Readonly<Record<string, unknown>>, path: string): Com
 };
 
 /**
- * Compiles a union type.
+ * Compiles a union type. An enumeration value matches a value when they are equal in the value spaces of the
+ * members that read them ([XSD 1.0 Part 2 §4.2.1](https://www.w3.org/TR/xmlschema-2/#equal)): the first
+ * member that accepts each text, which for the value is checked with the member's facets and for the
+ * enumeration value too, as an enumeration value must be in the union's value space
+ * ([§4.3.5.5](https://www.w3.org/TR/xmlschema-2/#enumeration-valid-restriction)). So `1.0` is equal to an
+ * enumerated `1` when one member reads both as decimals, but not when an int member reads `1` and a float
+ * member `1.0`.
  *
  * @param type - schema value of the type
  * @param path - path to it
@@ -939,48 +982,59 @@ const compileUnion = (type: Readonly<Record<string, unknown>>, path: string): Co
     if (members.length === 0) {
         invalidSchema('A union needs at least one member', membersPath);
     }
+    const facetsPath = childPath(path, 'facets');
     const facets = readFacets(type.facets, 'union', path);
-    const checkPatterns = compilePatterns(facets.pattern, childPath(path, 'facets'));
+    const checkPatterns = compilePatterns(facets.pattern, facetsPath);
+
+    /**
+     * Reads a text with the first member that accepts it.
+     *
+     * @param text - text as written
+     * @param namespaces - namespaces in scope
+     * @returns the member and its value
+     * @throws {InvalidValueError} when no member accepts it
+     */
+    const read = (
+        text: string,
+        namespaces: Namespaces
+    ): { readonly member: CompiledSimple; readonly value: unknown } => {
+        for (const member of members) {
+            try {
+                return { member, value: member.parse(text, namespaces) };
+            } catch {
+                // The next member may accept it.
+            }
+        }
+        throw new InvalidValueError(
+            `${JSON.stringify(processWhitespace(text, 'collapse'))} is not valid for any member of the union`
+        );
+    };
+
+    const enumeration = compileEnumerationKeys(facets, facetsPath, (text, namespaces) =>
+        read(text, namespaces).member.identityKey(text, namespaces)
+    );
     return {
         // A union of `ID` doesn't restrict it.
         isId: false,
         hasIds: members.some(member => member.hasIds),
-        // The value doesn't say which member read it, so values compare as they are.
         // The text has the value of the first member that accepts it, in that member's value space.
         identityKey: (text, namespaces) =>
-            members
-                .find(member => {
-                    try {
-                        member.parse(text, namespaces);
-                        return true;
-                    } catch {
-                        return false;
-                    }
-                })!
-                .identityKey(text, namespaces),
+            read(text, namespaces).member.identityKey(text, namespaces),
         parse: (text, namespaces, ids) => {
             // A union has no whitespace processing of its own; its members each have theirs. Patterns are
             // matched against the collapsed text, as most members collapse it.
             const lexical = processWhitespace(text, 'collapse');
             checkPatterns(lexical);
-            for (const member of members) {
-                let value: unknown;
-                try {
-                    value = member.parse(text, namespaces);
-                } catch {
-                    // The next member may accept it.
-                    continue;
-                }
-                // Read again for its IDs only once it is the member that reads the text, so a member that
-                // fails halfway through a list reports none.
-                if (ids && member.hasIds) {
-                    member.parse(text, namespaces, ids);
-                }
-                return value;
+            const { member, value } = read(text, namespaces);
+            if (enumeration && !enumeration.has(member.identityKey(text, namespaces))) {
+                notEnumerated(lexical);
             }
-            throw new InvalidValueError(
-                `${JSON.stringify(lexical)} is not valid for any member of the union`
-            );
+            // Read again for its IDs only once it is the member that reads the text, so a member that fails
+            // halfway through a list reports none.
+            if (ids && member.hasIds) {
+                member.parse(text, namespaces, ids);
+            }
+            return value;
         },
     };
 };

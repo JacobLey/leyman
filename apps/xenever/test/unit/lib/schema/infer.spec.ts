@@ -68,6 +68,18 @@ suite('Infer', () => {
             expectTypeOf(inferred(day)).toEqualTypeOf<string>();
         });
 
+        test('Enumerated binary values and QNames keep their types, as they match by value', () => {
+            const hex = x.hexBinary({ enumeration: ['0A'] });
+            expectTypeOf(inferred(hex)).toEqualTypeOf<string>();
+            const name = x.qname({ enumeration: ['p:a'], namespaces: { p: 'urn:p' } });
+            expectTypeOf(inferred(name)).toEqualTypeOf<x.QNameValue>();
+        });
+
+        test('Enumerated unions are unions of their members', () => {
+            const either = x.union([x.int(), x.token()], { enumeration: ['1', 'none'] });
+            expectTypeOf(inferred(either)).toEqualTypeOf<number | string>();
+        });
+
         test('Enumerated lists are arrays of their items', () => {
             const pair = x.list(x.int({ enumeration: [1, 2] }), { enumeration: ['1 2'] });
             expectTypeOf(inferred(pair)).toEqualTypeOf<(1 | 2)[]>();

@@ -356,6 +356,149 @@ suite('Facets', () => {
         });
     });
 
+    suite('Enumerations by value', () => {
+        test('Matches binary values by their octets', () => {
+            const hex = x.hexBinary({ enumeration: ['0A1B'] });
+            expect(read(hex, '0a1b')).to.equal('0a1b');
+            expectInvalid(hex, '0A1C', /"0A1C" is not one of the enumerated values/v);
+            const base64 = x.base64Binary({ enumeration: ['aGk='] });
+            expect(read(base64, ' aG k= ')).to.equal('aG k=');
+            expectInvalid(base64, 'aGo=', /is not one of the enumerated values/v);
+        });
+
+        test('Never matches a value of the other binary type', () => {
+            // `aGk=` and `6869` are the same two octets, but hexBinary and base64Binary are separate types.
+            const either = x.union([x.hexBinary(), x.base64Binary()], {
+                enumeration: ['6869'],
+            });
+            expect(read(either, '6869')).to.equal('6869');
+            expectInvalid(either, 'aGk=', /is not one of the enumerated values/v);
+        });
+
+        test('Matches QNames by namespace name and local name, whatever the prefixes', () => {
+            const type = x.qname({
+                enumeration: ['p:a', 'b'],
+                namespaces: { p: 'urn:p', '': 'urn:d' },
+            });
+            const element = x.element('v', type);
+            expect(parse('<v xmlns:q="urn:p">q:a</v>', element)).to.deep.equal({
+                namespace: 'urn:p',
+                localName: 'a',
+            });
+            expect(parse('<v xmlns:d="urn:d">d:b</v>', element)).to.deep.equal({
+                namespace: 'urn:d',
+                localName: 'b',
+            });
+            // `b` without a default namespace is in none, not `urn:d`.
+            for (const document of ['<v xmlns:p="urn:other">p:a</v>', '<v>b</v>']) {
+                expect(() => parse(document, element)).to.throw(
+                    XeneverValidationError,
+                    /is not one of the enumerated values/v
+                );
+            }
+        });
+
+        test('Matches lists of QNames item by item', () => {
+            const type = x.list(x.qname(), {
+                enumeration: ['p:a p:b'],
+                namespaces: { p: 'urn:p' },
+            });
+            const element = x.element('v', type);
+            expect(parse('<v xmlns:q="urn:p">q:a q:b</v>', element)).to.have.length(2);
+            expect(() => parse('<v xmlns:q="urn:p">q:b q:a</v>', element)).to.throw(
+                XeneverValidationError,
+                /is not one of the enumerated values/v
+            );
+        });
+
+        test('Matches a union value in the value space of the member reading it', () => {
+            const type = x.union([x.int({ maxInclusive: 5 }), x.decimal(), x.float()], {
+                enumeration: ['1.0', 'INF'],
+            });
+            // The int member reads `1`, the decimal member `1.0`: both are decimals.
+            expect(read(type, '1')).to.equal(1);
+            expect(read(type, 'INF')).to.equal(Number.POSITIVE_INFINITY);
+            expectInvalid(type, '2', /"2" is not one of the enumerated values/v);
+        });
+
+        test('Never matches a union value of another primitive type', () => {
+            // The int member reads `1`, the float member `1e0`: one number, but of different primitive types.
+            const type = x.union([x.int(), x.float()], { enumeration: ['1'] });
+            expect(read(type, '01')).to.equal(1);
+            expectInvalid(type, '1e0', /"1e0" is not one of the enumerated values/v);
+            const strings = x.union([x.string({ pattern: '[a-z]+' }), x.anyUri()], {
+                enumeration: ['a'],
+            });
+            expect(read(strings, 'a')).to.equal('a');
+            // `anyURI` is a primitive type of its own: its `a` is no string.
+            expectInvalid(
+                x.union([x.string({ pattern: '[0-9]+' }), x.anyUri()], { enumeration: ['1'] }),
+                'a',
+                /is not one of the enumerated values/v
+            );
+        });
+
+        test('Resolves a QName union member against the namespaces of the enumeration', () => {
+            const type = x.union([x.int(), x.qname()], {
+                enumeration: ['1', 'p:a'],
+                namespaces: { p: 'urn:p' },
+            });
+            const element = x.element('v', type);
+            expect(parse('<v xmlns:q="urn:p">q:a</v>', element)).to.deep.equal({
+                namespace: 'urn:p',
+                localName: 'a',
+            });
+            expect(parse('<v>1</v>', element)).to.equal(1);
+        });
+
+        test('Matches lists of unions item by item', () => {
+            const type = x.list(x.union([x.int(), x.token()]), { enumeration: ['1 a'] });
+            expect(read(type, '01 a')).to.deep.equal([1, 'a']);
+            expectInvalid(type, '1 b', /is not one of the enumerated values/v);
+        });
+
+        test('Rejects enumeration values that are not valid for the type', () => {
+            expectInvalidSchema(
+                x.hexBinary({ enumeration: ['0'] }),
+                /hexBinary/v,
+                '/type/facets/enumeration/0'
+            );
+            expectInvalidSchema(
+                x.hexBinary({ enumeration: [10] } as never),
+                /Expected a string/v,
+                '/type/facets/enumeration/0'
+            );
+            expectInvalidSchema(
+                x.qname({ enumeration: ['p:a'] }),
+                /The prefix of QName "p:a" is not declared/v,
+                '/type/facets/enumeration/0'
+            );
+            expectInvalidSchema(
+                x.union([x.int()], { enumeration: ['a'] }),
+                /"a" is not valid for any member of the union/v,
+                '/type/facets/enumeration/0'
+            );
+            expectInvalidSchema(
+                x.union([x.int()], { enumeration: [1] } as never),
+                /Expected a string/v,
+                '/type/facets/enumeration/0'
+            );
+        });
+
+        test('Rejects invalid namespaces', () => {
+            expectInvalidSchema(
+                x.qname({ enumeration: ['a'], namespaces: { '1': 'urn:p' } }),
+                /Expected an NCName prefix/v,
+                '/type/facets/namespaces/1'
+            );
+            expectInvalidSchema(
+                x.union([x.qname()], { namespaces: { p: '' } }),
+                /Expected an NCName prefix/v,
+                '/type/facets/namespaces/p'
+            );
+        });
+    });
+
     suite('Digits', () => {
         test('Counts total digits of the value', () => {
             const type = x.decimal({ totalDigits: 4 });
@@ -435,37 +578,17 @@ suite('Facets', () => {
         });
 
         test('Rejects a facet xenever does not support', () => {
-            for (const [type, facet] of [
-                [{ kind: 'hexBinary', facets: { enumeration: ['00'] } }, 'enumeration'],
-                [{ kind: 'QName', facets: { length: 1 } }, 'length'],
-                [
-                    { kind: 'list', item: { kind: 'hexBinary' }, facets: { enumeration: [] } },
-                    'enumeration',
-                ],
-                [
-                    { kind: 'list', item: { kind: 'QName' }, facets: { enumeration: [] } },
-                    'enumeration',
-                ],
-                [
-                    {
-                        kind: 'list',
-                        item: { kind: 'union', members: [{ kind: 'int' }] },
-                        facets: { enumeration: [] },
-                    },
-                    'enumeration',
-                ],
-                [
-                    { kind: 'union', members: [{ kind: 'int' }], facets: { enumeration: [] } },
-                    'enumeration',
-                ],
-            ] as const) {
-                expect(() => read(type as unknown as X.SimpleType, ''))
-                    .to.throw(
-                        XeneverUnsupportedError,
-                        new RegExp(`\`${facet}\` is not supported`, 'v')
-                    )
-                    .that.includes({ path: `/type/facets/${facet}` });
-            }
+            expect(() => read({ kind: 'QName', facets: { length: 1 } } as never, ''))
+                .to.throw(XeneverUnsupportedError, /`length` is not supported/v)
+                .that.includes({ path: '/type/facets/length' });
+        });
+
+        test('Rejects `namespaces` on a type whose values are never QNames', () => {
+            expectInvalidSchema(
+                x.string({ namespaces: {} } as never),
+                /The facet `namespaces` doesn't apply/v,
+                '/type/facets/namespaces'
+            );
         });
 
         test('Rejects lengths that are not non-negative integers', () => {

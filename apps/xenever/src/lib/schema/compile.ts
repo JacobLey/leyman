@@ -7,7 +7,6 @@ import type { ProcessContents, SimpleType } from './ir.js';
 import { XeneverUnsupportedError } from '#internal/lib/errors.js';
 import { InvalidValueError } from '#internal/lib/simple/builtins.js';
 import { compileSimple } from '#internal/lib/simple/compile-simple.js';
-import { ncNamePattern } from '#internal/lib/simple/names.js';
 import {
     builtinNames,
     builtinsDerivedFrom,
@@ -19,12 +18,12 @@ import {
     checkInteger,
     checkName,
     checkNamespace,
+    checkNamespaceBindings,
     checkObject,
     checkString,
     childPath,
     invalidSchema,
     isFlagged,
-    propertiesOf,
     shapeConflict,
 } from './check.js';
 import { ContentModel } from './content.js';
@@ -247,43 +246,6 @@ const elementProperties = [
 ];
 
 /**
- * Checks a declaration's `namespaces`, the prefixes its `default` and `fixed` may use.
- *
- * @param record - the declaration
- * @param path - path to the declaration
- * @returns prefix to namespace name, the default namespace under `''`
- * @throws {XeneverInvalidSchemaError} when it isn't an object binding NCNames (or `''`) to namespace names
- */
-const compileValueNamespaces = (
-    record: Readonly<Record<string, unknown>>,
-    path: string
-): Namespaces => {
-    if (record.namespaces === undefined) {
-        return new Map();
-    }
-    const namespacesPath = childPath(path, 'namespaces');
-    // Any prefix is a property; only the values are checked.
-    const namespaces = checkObject(
-        record.namespaces,
-        propertiesOf(record.namespaces),
-        namespacesPath
-    );
-    for (const [prefix, namespace] of Object.entries(namespaces)) {
-        if (
-            typeof namespace !== 'string' ||
-            namespace === '' ||
-            (prefix !== '' && !ncNamePattern.test(prefix))
-        ) {
-            invalidSchema(
-                "Expected an NCName prefix, or `''` for the default namespace, bound to a namespace name",
-                childPath(namespacesPath, prefix)
-            );
-        }
-    }
-    return new Map(Object.entries(namespaces as Readonly<Record<string, string>>));
-};
-
-/**
  * Reads a declaration's `default` or `fixed`, of which it has at most one.
  *
  * @param record - the declaration
@@ -327,7 +289,7 @@ const compileValueConstraint = (
     readonly fixed: FixedValue | null;
 } => {
     const constraint = readValueConstraint(record, path);
-    const namespaces = compileValueNamespaces(record, path);
+    const namespaces = checkNamespaceBindings(record.namespaces, childPath(path, 'namespaces'));
     if (constraint === null) {
         return { fallback: null, fixed: null, namespaces };
     }
@@ -391,7 +353,7 @@ const compileMixedConstraint = (
     readonly fixed: FixedValue | null;
 } => {
     const constraint = readValueConstraint(record, path);
-    const namespaces = compileValueNamespaces(record, path);
+    const namespaces = checkNamespaceBindings(record.namespaces, childPath(path, 'namespaces'));
     if (constraint === null) {
         return { fallback: null, fixed: null, namespaces };
     }

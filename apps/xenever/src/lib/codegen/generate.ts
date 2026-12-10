@@ -4,6 +4,7 @@ import type {
     AtomicKind,
     AtomicType,
     Attribute,
+    BinaryKind,
     ComplexType,
     DateKind,
     Element,
@@ -441,9 +442,13 @@ const enumerationLiteral = (value: number | string, isBigint: boolean): string =
 };
 
 /**
- * Date, time and duration types, which match their enumeration by value, so it doesn't narrow their type.
+ * Date, time, duration, binary and `QName` types, which match their enumeration by value rather than as
+ * written, so it doesn't narrow their type.
  */
-const dateKinds: ReadonlySet<string> = new Set<DateKind>([
+const valueMatchedKinds: ReadonlySet<string> = new Set<'QName' | BinaryKind | DateKind>([
+    'base64Binary',
+    'hexBinary',
+    'QName',
     'date',
     'dateTime',
     'duration',
@@ -456,8 +461,8 @@ const dateKinds: ReadonlySet<string> = new Set<DateKind>([
 ]);
 
 /**
- * TypeScript type of a built-in type's value: a literal union when enumerated, except dates
- * (`AtomicValue` in `infer.ts`). An enumerated `INF`, `-INF` or `NaN` has no literal type, so makes it
+ * TypeScript type of a built-in type's value: a literal union when enumerated, except dates, binary values and
+ * QNames (`AtomicValue` in `infer.ts`). An enumerated `INF`, `-INF` or `NaN` has no literal type, so makes it
  * `number`.
  *
  * @param type - a built-in type with its facets
@@ -468,7 +473,7 @@ const atomicValue = (type: AtomicType): string => {
     const enumeration = (
         type.facets as { readonly enumeration?: readonly (number | string)[] } | undefined
     )?.enumeration;
-    if (enumeration === undefined || dateKinds.has(type.kind)) {
+    if (enumeration === undefined || valueMatchedKinds.has(type.kind)) {
         return isBigint ? 'bigint' : baseValues[type.kind];
     }
     if (enumeration.some(value => typeof value === 'number' && !Number.isFinite(value))) {

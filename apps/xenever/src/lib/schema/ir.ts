@@ -202,10 +202,48 @@ export interface DateFacets extends PatternFacet, RangeFacets<string> {
 }
 
 /**
- * Facets of a list. Enumeration values are lexical lists, matched item by item in the item type's value
- * space; they aren't supported on lists of binary values, QNames or unions.
+ * The prefixes `enumeration` values may use, to resolve a `QName` in them as a document's are: prefix to
+ * namespace name, the default namespace under `''`, which an unprefixed `QName` takes. A `QName` the
+ * document writes resolves against the document. Not a facet of XSD's, where an enumeration value resolves
+ * against the namespaces in scope where it is written.
  */
-export interface ListFacets extends LengthFacets, PatternFacet {
+export interface EnumerationNamespaces {
+    readonly namespaces?: Readonly<Record<string, string>>;
+}
+
+/**
+ * Facets of a binary type. Lengths count octets. Enumeration values are lexical forms, matched by their
+ * octets, so an enumeration doesn't narrow the value's type: `0a` matches an enumerated `0A`.
+ */
+export interface BinaryFacets extends LengthFacets, PatternFacet {
+    readonly enumeration?: readonly string[];
+}
+
+/**
+ * Facets of `QName`. Enumeration values are lexical forms, matched by namespace name and local name, their
+ * prefixes resolved against `namespaces`, so an enumeration doesn't narrow the value's type.
+ */
+export interface QNameFacets extends EnumerationNamespaces, PatternFacet {
+    readonly enumeration?: readonly string[];
+}
+
+/**
+ * Facets of a list. Enumeration values are lexical lists, matched item by item in the item type's value
+ * space, a `QName` in them resolved against `namespaces`.
+ */
+export interface ListFacets extends EnumerationNamespaces, LengthFacets, PatternFacet {
+    readonly enumeration?: readonly string[];
+}
+
+/**
+ * Facets of a union. Enumeration values are lexical forms, each read by the first member that accepts it,
+ * as a document's value is, a `QName` in them resolved against `namespaces`. A value matches an enumeration
+ * value when they are equal in the value spaces of the members that read them, so values of members whose
+ * primitive types differ never match ([XSD 1.0 Part 2 §4.2.1](https://www.w3.org/TR/xmlschema-2/#equal)):
+ * with an `int` and a `float` member, `1.0` doesn't match an enumerated `1`. An enumeration doesn't narrow
+ * the value's type.
+ */
+export interface UnionFacets extends EnumerationNamespaces, PatternFacet {
     readonly enumeration?: readonly string[];
 }
 
@@ -292,11 +330,11 @@ export interface DateType extends SimpleTypeName {
 }
 
 /**
- * A binary type. Lengths count octets.
+ * A binary type.
  */
 export interface BinaryType extends SimpleTypeName {
     readonly kind: BinaryKind;
-    readonly facets?: LengthFacets & PatternFacet;
+    readonly facets?: BinaryFacets;
 }
 
 /**
@@ -304,7 +342,7 @@ export interface BinaryType extends SimpleTypeName {
  */
 export interface QNameType extends SimpleTypeName {
     readonly kind: 'QName';
-    readonly facets?: PatternFacet;
+    readonly facets?: QNameFacets;
 }
 
 /**
@@ -338,7 +376,7 @@ export interface ListType extends SimpleTypeName {
 export interface UnionType extends SimpleTypeName {
     readonly kind: 'union';
     readonly members: readonly SimpleType[];
-    readonly facets?: PatternFacet;
+    readonly facets?: UnionFacets;
 }
 
 /**

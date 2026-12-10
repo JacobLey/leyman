@@ -4,6 +4,7 @@ import type {
     AtomicType,
     Attribute,
     BigIntegerKind,
+    BinaryKind,
     ComplexOf,
     ComplexType,
     DateKind,
@@ -105,13 +106,13 @@ type EnumerationValue<T extends AtomicType, E> = T extends { readonly bigint: tr
     : E;
 
 /**
- * Value of a built-in type: a literal union when enumerated, except dates, which match their enumeration by
- * value.
+ * Value of a built-in type: a literal union when enumerated, except dates, binary values and QNames, which
+ * match their enumeration by value rather than as written.
  *
  * @template T - the type
  */
-type AtomicValue<T extends AtomicType> = T['kind'] extends DateKind
-    ? string
+type AtomicValue<T extends AtomicType> = T['kind'] extends 'QName' | BinaryKind | DateKind
+    ? BaseValue<T>
     : T extends {
             readonly facets: { readonly enumeration: readonly (infer E)[] };
         }

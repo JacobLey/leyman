@@ -7,6 +7,7 @@ import type {
     Attribute,
     BigIntegerKind,
     BigIntFacets,
+    BinaryFacets,
     BinaryKind,
     ComplexType,
     DateFacets,
@@ -20,17 +21,18 @@ import type {
     IdentityName,
     IntFacets,
     IntKind,
-    LengthFacets,
     ListFacets,
     ModelGroup,
     Occurs,
     Particle,
     PatternFacet,
+    QNameFacets,
     SimpleType,
     SimpleTypeName,
     StringFacets,
     StringKind,
     Type,
+    UnionFacets,
     UnionType,
 } from './ir.js';
 import { standardProps } from '#internal/lib/parse.js';
@@ -366,7 +368,7 @@ export const duration: DateBuilder<'duration'> = dateBuilder('duration');
  *
  * @template Kind - built-in type
  */
-type BinaryBuilder<Kind extends BinaryKind> = <const F extends LengthFacets & PatternFacet = never>(
+type BinaryBuilder<Kind extends BinaryKind> = <const F extends BinaryFacets = never>(
     facets?: F
 ) => Atomic<Kind, NoInfer<F>>;
 
@@ -389,10 +391,10 @@ export const hexBinary: BinaryBuilder<'hexBinary'> = facets => atomic('hexBinary
  * `xs:QName`: `{ namespace, localName }`, its prefix resolved against the namespaces in scope where it is
  * written (an unprefixed name takes the default namespace).
  *
- * @param facets - facets restricting it
+ * @param facets - facets restricting it; enumeration values resolve against its `namespaces`
  * @returns the type
  */
-export const qname = <const F extends PatternFacet = never>(
+export const qname = <const F extends QNameFacets = never>(
     facets?: F
 ): Atomic<'QName', NoInfer<F>> => atomic('QName', facets);
 
@@ -411,7 +413,8 @@ export type List<Item, Facets> = {
  * A whitespace-separated list: an array of the item type's values.
  *
  * @param item - type of each item: atomic or a union
- * @param facets - facets restricting the list; lengths count items, and enumeration values are lexical lists
+ * @param facets - facets restricting the list; lengths count items, and enumeration values are lexical lists,
+ * their `QName`s resolved against `namespaces`
  * @returns the type
  */
 export const list = <const Item extends AtomicType | UnionType, const F extends ListFacets = never>(
@@ -438,12 +441,13 @@ export type Union<Members, Facets> = {
  * A union of simple types: the value of the first member that accepts the text.
  *
  * @param members - member types, tried in order
- * @param facets - facets restricting the union
+ * @param facets - facets restricting the union; each enumeration value is read by the first member that accepts
+ * it, its `QName`s resolved against `namespaces`
  * @returns the type
  */
 export const union = <
     const Members extends readonly SimpleType[],
-    const F extends PatternFacet = never,
+    const F extends UnionFacets = never,
 >(
     members: Members,
     facets?: F

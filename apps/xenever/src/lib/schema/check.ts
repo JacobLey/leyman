@@ -1,3 +1,4 @@
+import type { Namespaces } from '#internal/lib/simple/builtins.js';
 import { XeneverInvalidSchemaError } from '#internal/lib/errors.js';
 import { ncNamePattern } from '#internal/lib/simple/names.js';
 
@@ -172,4 +173,34 @@ export const checkNamespace = (value: unknown, path: string): string | null => {
         );
     }
     return namespace ?? null;
+};
+
+/**
+ * Checks a `namespaces` property, the prefixes a value written in the schema may use: a declaration's
+ * `default` and `fixed`, or a simple type's `enumeration`.
+ *
+ * @param value - the `namespaces` property
+ * @param path - path to it
+ * @returns prefix to namespace name, the default namespace under `''`; empty when absent
+ * @throws {XeneverInvalidSchemaError} when it isn't an object binding NCNames (or `''`) to namespace names
+ */
+export const checkNamespaceBindings = (value: unknown, path: string): Namespaces => {
+    if (value === undefined) {
+        return new Map();
+    }
+    // Any prefix is a property; only the values are checked.
+    const namespaces = checkObject(value, propertiesOf(value), path);
+    for (const [prefix, namespace] of Object.entries(namespaces)) {
+        if (
+            typeof namespace !== 'string' ||
+            namespace === '' ||
+            (prefix !== '' && !ncNamePattern.test(prefix))
+        ) {
+            invalidSchema(
+                "Expected an NCName prefix, or `''` for the default namespace, bound to a namespace name",
+                childPath(path, prefix)
+            );
+        }
+    }
+    return new Map(Object.entries(namespaces as Readonly<Record<string, string>>));
 };

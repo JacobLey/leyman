@@ -1,4 +1,4 @@
-import type { XeneverInvalidSchemaError } from '#internal/lib/errors.js';
+import type { XeneverInvalidSchemaError, XeneverUnsupportedError } from '#internal/lib/errors.js';
 import type { BigIntegerKind, IntKind, SimpleType } from '#internal/lib/schema/ir.js';
 import type { CompiledSimple } from '#internal/lib/simple/compile-simple.js';
 import type { XmlAttributeNode } from '#internal/lib/xml/nodes.js';
@@ -18,6 +18,7 @@ import {
     readKeyword,
     readNcName,
     required,
+    unsupported,
     xsdNamespace,
 } from './located.js';
 
@@ -93,6 +94,44 @@ const stringKinds: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Whether the values of a simple type may be `QName`s: a `QName`, or a list or union with one.
+ *
+ * @param type - a simple type of the IR
+ * @returns whether they may be
+ */
+export const canBeQName = (type: SimpleType): boolean => {
+    if (type.kind === 'list') {
+        return canBeQName(type.item);
+    }
+    if (type.kind === 'union') {
+        return type.members.some(member => canBeQName(member));
+    }
+    return type.kind === 'QName';
+};
+
+/**
+ * The namespaces in scope at an XSD element that the `QName`s of a value written there may use: the prefix of
+ * each whitespace-separated token, the default namespace for a token without one, in order of use. A prefix
+ * not in scope is left out, so reading the value reports it.
+ *
+ * @param at - the element the value is written on
+ * @param lexical - the value
+ * @returns prefix to namespace name, the default namespace under `''`
+ */
+export const usedNamespaces = (at: Located, lexical: string): Map<string, string> => {
+    const namespaces = new Map<string, string>();
+    for (const token of lexical.split(/[\t\n\r ]+/v)) {
+        const colon = token.indexOf(':');
+        const prefix = colon === -1 ? '' : token.slice(0, colon);
+        const namespace = at.node.inScopeNamespaces.get(prefix);
+        if (token !== '' && namespace !== undefined) {
+            namespaces.set(prefix, namespace);
+        }
+    }
+    return namespaces;
+};
+
+/**
  * A facet as written in one restriction step, its value as the IR writes it.
  */
 interface StepFacet {
@@ -111,12 +150,17 @@ interface Step {
     readonly single: Map<string, StepFacet>;
     readonly patterns: string[];
     readonly enumeration: unknown[];
+    /**
+     * The prefixes the enumeration values may use, when the type's values may be `QName`s (see
+     * {@link usedNamespaces}).
+     */
+    readonly namespaces: Map<string, string>;
 }
 
 /**
  * The IR value of a value read from the schema: a `bigint` as its decimal string, as the IR writes integers
  * of `bigint` types. A value the IR can't write in a facet (a list, a QName) stays as written, for the
- * compiled type to report that facet as unsupported on its type.
+ * compiled type to read it again.
  *
  * @param value - what the base type read
  * @param text - what it read it from
@@ -127,6 +171,31 @@ const irValue = (value: unknown, text: string): unknown => {
         return String(value);
     }
     return typeof value === 'number' || typeof value === 'string' ? value : text;
+};
+
+/**
+ * Records the prefixes an enumeration value may use in its step's `namespaces`, which one IR type shares
+ * between all its values, throwing a {@link XeneverUnsupportedError} when they can't share it.
+ *
+ * @param step - the step, its namespaces added to
+ * @param facet - the `xs:enumeration` element
+ * @param attribute - its `value`
+ * @throws {XeneverUnsupportedError} when another value of the step binds one of its prefixes to another
+ * namespace
+ */
+const addNamespaces = (step: Step, facet: Located, attribute: XmlAttributeNode): void => {
+    for (const [prefix, namespace] of usedNamespaces(facet, attribute.value)) {
+        const bound = step.namespaces.get(prefix);
+        if (bound !== undefined && bound !== namespace) {
+            const what = prefix === '' ? 'the default namespace' : `the prefix ${code(prefix)}`;
+            unsupported(
+                facet,
+                `Enumeration values of one restriction that bind ${what} to different namespaces are not supported`,
+                attribute
+            );
+        }
+        step.namespaces.set(prefix, namespace);
+    }
 };
 
 /**
@@ -431,6 +500,11 @@ export class SimpleTypeBuilder {
         }
         if (step.enumeration.length > 0) {
             facets.set('enumeration', step.enumeration);
+            // The base's prefixes were its enumeration's, which this one replaces.
+            facets.delete('namespaces');
+            if (step.namespaces.size > 0) {
+                facets.set('namespaces', Object.fromEntries(step.namespaces));
+            }
         }
 
         // Merging never removes the last facet, so no facets means the base had none. The base's name is its
@@ -457,7 +531,13 @@ export class SimpleTypeBuilder {
      * @throws {XeneverInvalidSchemaError} when a facet is not valid, or occurs twice
      */
     #readStep(at: Located, base: SimpleType, facetNodes: readonly Located[]): Step {
-        const step: Step = { single: new Map(), patterns: [], enumeration: [] };
+        const step: Step = {
+            single: new Map(),
+            patterns: [],
+            enumeration: [],
+            namespaces: new Map(),
+        };
+        const isQName = canBeQName(base);
         let compiledBase: CompiledSimple | null = null;
         const readValue = (facet: Located, attribute: XmlAttributeNode): unknown => {
             compiledBase ??= this.#context.compile(base, at);
@@ -490,9 +570,14 @@ export class SimpleTypeBuilder {
             if (name === 'pattern') {
                 step.patterns.push(attribute.value);
             } else if (name === 'enumeration') {
-                const value = readValue(facet, attribute);
+                const read = readValue(facet, attribute);
+                // A union's member reads the value again, as the compiled type finds which member that is.
+                const value = base.kind === 'union' ? attribute.value : read;
                 if (!step.enumeration.includes(value)) {
                     step.enumeration.push(value);
+                }
+                if (isQName) {
+                    addNamespaces(step, facet, attribute);
                 }
             } else if (step.single.has(name)) {
                 invalid(facet, `\`xs:${name}\` may occur only once in a restriction`);

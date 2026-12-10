@@ -742,8 +742,8 @@ export const expectedDisagreements: readonly ExpectedDisagreement[] = [
  */
 export const limits: readonly Limit[] = [
     {
-        pattern: /^The facet `\w+` is not supported on this type/v,
-        reason: 'Facets xenever has no value comparison for: enumerations of binary values, QNames, unions and lists of them; lengths of QName',
+        pattern: /^The facet `(?:length|maxLength|minLength)` is not supported on this type/v,
+        reason: 'Length facets on QName, which XSD 1.0 deprecates',
     },
     {
         pattern: /uses the block escape `\\[Pp]\{Is/v,

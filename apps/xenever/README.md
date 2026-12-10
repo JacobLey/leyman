@@ -87,7 +87,7 @@ const value = parse(
 
 The schema decides the shape of a value, whatever the document holds:
 
-- An element of a simple type is its value: `string`, `number`, `boolean`, a literal union for an enumeration, an array for a list.
+- An element of a simple type is its value: `string`, `number`, `boolean`, a literal union for an enumeration of strings or numbers, an array for a list.
 - An element of a complex type is `{ attributes }`, plus `children` when it has child elements or `text` when it has simple content. `attributes` is always there, `{}` when the type has none, so adding an attribute to a type doesn't change its shape.
 - Children are keyed by local name, in declaration order. `maxOccurs` above 1 is an array, even for one occurrence, and `minOccurs="0"` is an optional key, absent when the element is. A `choice` is a union of objects.
 - With `ordered: true` on the complex type, and always for `mixed`, children are a list of `{ name, value }` in document order, with `{ name: '#text', value }` for text in mixed content.
@@ -99,6 +99,8 @@ The schema decides the shape of a value, whatever the document holds:
 Unknown elements and attributes are errors. Comments and processing instructions are skipped, and whitespace between child elements is ignored. No two elements may have the same `xs:ID`, and each `xs:IDREF`, including each item of an `xs:IDREFS`, must be the ID of an element somewhere in the document.
 
 A `default` or `fixed` value is written as text, as in an XSD, and a `fixed` value is compared as a value (except in mixed content, above), so `01` matches `1` for an integer. A QName in one resolves against the declaration's `namespaces` option rather than the document: `x.attribute('kind', x.qname(), { default: 'p:item', namespaces: { p: 'urn:shop' } })` reads as `urn:shop`'s `item` whatever the document binds `p` to, with `''` for the default namespace. The XSD importer fills it in from the namespaces in scope where the value is written.
+
+An enumeration of binary values, QNames or a union compares values too, so it doesn't narrow the type. A binary value matches by its octets, so `0a` matches an enumerated `0A`. A QName in an enumeration resolves against the type's `namespaces`, as a `default` does against its declaration's: `x.qname({ enumeration: ['p:item'], namespaces: { p: 'urn:shop' } })`. A union reads each enumeration value as it reads a document's, with the first member that accepts it, and two values are equal only in the value space of one primitive type, as XSD has it: with `x.union([x.int(), x.float()])`, the float `1.0` doesn't match an enumerated int `1`, while `x.union([x.int(), x.decimal()])` matches `1` to an enumerated `1.0`, as both are decimals. `fixed` values of unions compare the same way.
 
 A wildcard validates what it matches as its `processContents` says, as XSD does, while the value keeps its untyped shape. The default is `'strict'`: each element needs one of the wildcard's `declarations`, the global declarations it may match by name, and is validated against it. `'lax'` validates only the elements that have a declaration, and `'skip'` validates nothing:
 
@@ -275,7 +277,7 @@ The options:
 - `ordered`: lists the complex types, or elements with an anonymous type, whose children keep their order. Names use Clark notation, `{namespace}local`. A name that matches no such type throws `XeneverOptionError`.
 - `unsafeIgnoreDerivedTypes`: gives no element of a complex type other than `xs:anyType` `types`, so values keep the shape they had in xenever 0.2.0, with no `type`, and an `xsi:type` on such an element may name only its own type. Named types keep their names, elements of simple types and of `xs:anyType` (whose values never change shape) keep their `types`, and substitution groups and abstract declarations load as without it.
 
-The loader is strict. A construct outside the supported subset throws `XeneverUnsupportedError`. Unsupported constructs include `xs:redefine`, notations, chameleon includes and XSD 1.1. A schema that breaks the XML Schema rules throws `XeneverInvalidSchemaError`. Both errors carry the `filePath`, `line`, `column` and `path` of the construct. Each wildcard keeps its `processContents`, with the schema set's global declarations as its `declarations` and its named types as its `types`, so a lax or strict wildcard validates what it matches. An element declared without a type is `xs:anyType`, whose content is lax. Identity constraints keep the prefixes their paths use, from where they are written, in `namespaces`.
+The loader is strict. A construct outside the supported subset throws `XeneverUnsupportedError`. Unsupported constructs include `xs:redefine`, notations, chameleon includes and XSD 1.1. A schema that breaks the XML Schema rules throws `XeneverInvalidSchemaError`. Both errors carry the `filePath`, `line`, `column` and `path` of the construct. Each wildcard keeps its `processContents`, with the schema set's global declarations as its `declarations` and its named types as its `types`, so a lax or strict wildcard validates what it matches. An element declared without a type is `xs:anyType`, whose content is lax. Identity constraints keep the prefixes their paths use, from where they are written, in `namespaces`, as do the enumerations of types whose values may be QNames, in their `namespaces` facet.
 
 ## Generating TypeScript
 
@@ -341,7 +343,8 @@ Each of these fails with `XeneverUnsupportedError` when the XSD is loaded, at th
 - Two declarations whose values would share a key, which the XSD gives no way to rename: elements of one content model (members of a substitution group included), attributes of one type, or types one element may be given by `xsi:type`, whose names differ only by namespace; and an element declared twice in one content model with the same type but a different `default`, `fixed` or `nillable`.
 - An identity constraint whose selector and fields bind one prefix to different namespaces.
 - `xs:redefine` and `xs:override`, notations, chameleon includes and XSD 1.1.
-- Enumerations of binary values, QNames and unions, and of lists of them, whose values xenever has no equality for; length facets on QNames.
+- Length facets on QNames, which XSD 1.0 deprecates.
+- Enumeration values of one restriction that bind one prefix to different namespaces, as a type's `namespaces` binds each prefix once.
 - Unicode block escapes in patterns, such as `\p{IsBasicLatin}`, as JavaScript regular expressions have no Unicode blocks.
 - `minOccurs` or `maxOccurs` past `Number.MAX_SAFE_INTEGER`, which a number can't count exactly.
 
