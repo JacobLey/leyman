@@ -108,6 +108,10 @@ export interface Row {
     readonly id: string;
     readonly title: string;
     readonly description: string;
+    /**
+     * The mistake the row is about, whose code each library's `probes` holds.
+     */
+    readonly probe?: ProbeId;
 }
 
 /**
@@ -571,14 +575,15 @@ const rows: readonly (Row & { readonly cell: (results: Results) => string })[] =
     {
         id: 'wrong-type-keyword',
         title: 'A keyword for another type fails to compile',
-        description:
-            "maxLength, a string keyword, set on a number. Whether TypeScript reports it. Every library's code is shown under Mistakes.",
+        description: 'maxLength, a string keyword, set on a number. Whether TypeScript reports it.',
+        probe: 'wrongTypeKeyword',
         cell: ({ probes }) => probeCell(probes.wrongTypeKeyword),
     },
     {
         id: 'misspelled-keyword',
         title: 'A misspelled keyword fails to compile',
         description: 'maxLength spelled maxLenght, on a string. Whether TypeScript reports it.',
+        probe: 'misspelledKeyword',
         cell: ({ probes }) => probeCell(probes.misspelledKeyword),
     },
     {
@@ -586,6 +591,7 @@ const rows: readonly (Row & { readonly cell: (results: Results) => string })[] =
         title: 'A keyword set as an annotation fails to compile',
         description:
             'maximum, a validation keyword, set through the API for annotations (metadata), which puts it in the emitted JSON Schema without the library itself enforcing it. Whether TypeScript reports it.',
+        probe: 'annotationKeyword',
         cell: ({ probes }) => probeCell(probes.annotationKeyword),
     },
     {
@@ -593,6 +599,7 @@ const rows: readonly (Row & { readonly cell: (results: Results) => string })[] =
         title: 'A required key missing from properties fails to compile',
         description:
             "required lists foobar, where properties has fooBar. Whether TypeScript reports it. A library that derives required from the properties can't make this mistake.",
+        probe: 'requiredMismatch',
         cell: ({ probes }) => probeCell(probes.requiredMismatch),
     },
     {
@@ -672,7 +679,7 @@ export const createReport = async ({
         commit,
         samples,
         schemas: schemaIds,
-        rows: rows.map(({ id, title, description }) => ({ id, title, description })),
+        rows: rows.map(({ cell: _cell, ...row }) => row),
         libraries: reports,
     };
 };

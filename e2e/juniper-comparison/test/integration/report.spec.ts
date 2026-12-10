@@ -11,6 +11,7 @@ import {
     createReport,
     environmentOptions,
     juniperLibrary,
+    probeIds,
     samples,
     writeReport,
 } from '@leyman/e2e-juniper-comparison';
@@ -71,6 +72,10 @@ suite('createReport', () => {
 
         expect(report.commit).to.equal('abc');
         expect(report.samples).to.deep.equal(samples);
+        // The page shows each mistake's code beside its row
+        expect(
+            report.rows.map(({ probe }) => probe).filter(probe => probe !== undefined)
+        ).to.deep.equal(probeIds);
         expect(report.libraries.map(({ name }) => name)).to.deep.equal(
             [juniperLibrary, ...alternativeLibraries].map(({ name }) => name)
         );
