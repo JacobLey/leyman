@@ -14,10 +14,11 @@ export class IsoCryptoDecryptionError extends IsoCryptoError {
 }
 
 /**
- * Input can't be used: an option outside its type (such as an unknown hash name from untyped code or a cast), input
- * that isn't `InputText`, text that isn't valid in its encoding, an IV of the wrong size, a size or count out of range,
- * options that don't work together, or a key that isn't valid (a raw GCM key of the wrong size, an empty HMAC secret,
- * an ECC private key outside the curve's range, or an ECC public key that isn't a point on the curve).
+ * Input can't be used: an option outside its type (such as an unknown hash name from untyped code or a cast), params
+ * or options that aren't an object (such as `null`), input that isn't `InputText`, text that isn't valid in its
+ * encoding, an IV of the wrong size, a size or count out of range, options that don't work together, or a key that
+ * isn't valid (a raw GCM key of the wrong size, an empty HMAC secret, an ECC private key outside the curve's range, or
+ * an ECC public key that isn't a point on the curve).
  */
 export class IsoCryptoInputError extends IsoCryptoError {
     public override readonly name: string = 'IsoCryptoInputError';

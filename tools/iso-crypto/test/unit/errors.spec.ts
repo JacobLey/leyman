@@ -700,6 +700,135 @@ const failures: readonly Failure[] = [
         outcomes: invalidOption,
     },
     {
+        name: 'Params of null',
+        error: IsoCryptoInputError,
+        message: "encrypt's params must be an object",
+        run: async build => build.encrypt.encrypt(null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Params of undefined',
+        error: IsoCryptoInputError,
+        message: "decrypt's params must be an object",
+        run: async build => build.encrypt.decrypt(undefined as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Options of null',
+        error: IsoCryptoInputError,
+        message: "encrypt's options must be an object or undefined",
+        run: async build => build.encrypt.encrypt({ data: 'data', secret }, null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Options of null to decrypt',
+        error: IsoCryptoInputError,
+        message: "decrypt's options must be an object or undefined",
+        run: async build =>
+            build.encrypt.decrypt(
+                { encrypted: new Uint8Array(32), iv: new Uint8Array(12), secret },
+                null as never
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'ECDH params of null',
+        error: IsoCryptoInputError,
+        message: "eccDecrypt's params must be an object",
+        run: async build => build.ecc.eccDecrypt(null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'ECDH params that are not an object',
+        error: IsoCryptoInputError,
+        message: "eccEncrypt's params must be an object",
+        run: async build => build.ecc.eccEncrypt('data' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'ECDH options of null',
+        error: IsoCryptoInputError,
+        message: "eccEncrypt's options must be an object or undefined",
+        run: async build =>
+            build.ecc.eccEncrypt({ data: 'data', privateKey, publicKey }, null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'ECDH options of null to decrypt',
+        error: IsoCryptoInputError,
+        message: "eccDecrypt's options must be an object or undefined",
+        run: async build =>
+            build.ecc.eccDecrypt(
+                { privateKey, publicKey, encrypted: new Uint8Array(32), iv: new Uint8Array(12) },
+                null as never
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'HMAC params of null',
+        error: IsoCryptoInputError,
+        message: "hmac's params must be an object",
+        run: async build => build.hmac.hmac(null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'HMAC options of null',
+        error: IsoCryptoInputError,
+        message: "hmac's options must be an object or undefined",
+        run: async build => build.hmac.hmac({ data: 'data', secret }, null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'HMAC params of null to verify',
+        error: IsoCryptoInputError,
+        message: "verifyHmac's params must be an object",
+        run: async build => build.hmac.verifyHmac(null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'HMAC options of null to verify',
+        error: IsoCryptoInputError,
+        message: "verifyHmac's options must be an object or undefined",
+        run: async build =>
+            build.hmac.verifyHmac({ secret, data: 'data', signature: '' }, null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Key derivation params of null',
+        error: IsoCryptoInputError,
+        message: "deriveKey's params must be an object",
+        run: async build => build.derive.deriveKey(null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Key derivation options of null',
+        error: IsoCryptoInputError,
+        message: "deriveKey's options must be an object or undefined",
+        run: async build => build.derive.deriveKey({ secret, salt: 'salt' }, null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'Key derivation options that are not an object',
+        error: IsoCryptoInputError,
+        message: "deriveKey's options must be an object or undefined",
+        run: async build => build.derive.deriveKey({ secret, salt: 'salt' }, 'HKDF' as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An object to decode of null',
+        error: IsoCryptoInputError,
+        message: "decodeObject's obj must be an object",
+        run: build => build.common.decodeObject(null as never),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'An object to encode of undefined',
+        error: IsoCryptoInputError,
+        message: "encodeObject's obj must be an object",
+        run: build => build.common.encodeObject(undefined as never, 'hex'),
+        outcomes: invalidOption,
+    },
+    {
         name: 'Tampered GCM content',
         error: IsoCryptoDecryptionError,
         message: gcmFailed,
@@ -916,6 +1045,47 @@ suite('Errors', () => {
             for (const build of Object.values(builds)) {
                 const result = build.hash.hash('data', { algorithm: 'MD5' } as never);
                 await expect(result).to.be.rejectedWith(IsoCryptoInputError, invalidHash);
+            }
+        });
+
+        test('Takes options of undefined as no options', async () => {
+            for (const build of Object.values(builds)) {
+                const encrypted = await build.encrypt.encrypt({ data: 'data', secret }, undefined);
+                const decrypted = await build.encrypt.decrypt({ ...encrypted, secret }, undefined);
+                const fromEcc = await build.ecc.eccEncrypt(
+                    { data: 'data', privateKey, publicKey },
+                    undefined
+                );
+                const decryptedEcc = await build.ecc.eccDecrypt(
+                    // The receiver's private key, whose public key `publicKey` is
+                    { ...fromEcc, privateKey: new Uint8Array([7]) },
+                    undefined
+                );
+                const signature = await build.hmac.hmac({ data: 'data', secret }, undefined);
+                const isVerified = await build.hmac.verifyHmac(
+                    { data: 'data', secret, signature },
+                    undefined
+                );
+                const derived = await build.derive.deriveKey(
+                    { secret: 'password', salt: 'salt' },
+                    undefined
+                );
+                expect([
+                    IsoCrypto.encode(decrypted),
+                    IsoCrypto.encode(decryptedEcc),
+                    IsoCrypto.encode(signature, 'hex'),
+                    isVerified,
+                    IsoCrypto.encode(derived, 'hex'),
+                ]).to.deep.equal([
+                    'data',
+                    'data',
+                    IsoCrypto.encode(await build.hmac.hmac({ data: 'data', secret }), 'hex'),
+                    true,
+                    IsoCrypto.encode(
+                        await build.derive.deriveKey({ secret: 'password', salt: 'salt' }),
+                        'hex'
+                    ),
+                ]);
             }
         });
 

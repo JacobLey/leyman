@@ -6,7 +6,12 @@ import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
 import { checkTagLength, decryptionError } from '#internal/iso/lib/decrypt-errors.js';
 import { IsoCryptoInputError, platformError } from '#internal/iso/lib/errors.js';
 import { fitKey } from '#internal/iso/lib/fit-key.js';
-import { checkEncryption, checkHash } from '#internal/iso/lib/options.js';
+import {
+    checkEncryption,
+    checkHash,
+    checkOptions,
+    checkParams,
+} from '#internal/iso/lib/options.js';
 import { encryptionMeta } from '#internal/iso/lib/size-meta.js';
 import { defaultEncryption, defaultHash } from '#internal/iso/lib/types.js';
 import { randomBytes } from '#random';
@@ -57,10 +62,14 @@ const importKey = async (
     }
 };
 
-export const encrypt: (typeof Encrypt)['encrypt'] = async (
-    { data, secret },
-    { encryption = defaultEncryption, hash: hashAlgorithm = defaultHash, additionalData } = {}
-) => {
+export const encrypt: (typeof Encrypt)['encrypt'] = async (params, options = {}) => {
+    const { data, secret } = checkParams(params, "encrypt's params");
+    checkOptions(options, "encrypt's options");
+    const {
+        encryption = defaultEncryption,
+        hash: hashAlgorithm = defaultHash,
+        additionalData,
+    } = options;
     checkEncryption(encryption);
     checkHash(hashAlgorithm);
     const sizes = encryptionMeta(encryption);
@@ -94,10 +103,14 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (
         iv,
     };
 };
-export const decrypt: (typeof Encrypt)['decrypt'] = async (
-    { encrypted, iv, secret },
-    { encryption = defaultEncryption, hash: hashAlgorithm = defaultHash, additionalData } = {}
-) => {
+export const decrypt: (typeof Encrypt)['decrypt'] = async (params, options = {}) => {
+    const { encrypted, iv, secret } = checkParams(params, "decrypt's params");
+    checkOptions(options, "decrypt's options");
+    const {
+        encryption = defaultEncryption,
+        hash: hashAlgorithm = defaultHash,
+        additionalData,
+    } = options;
     checkEncryption(encryption);
     checkHash(hashAlgorithm);
     const algorithm = encryptionToAlgorithm(encryption);

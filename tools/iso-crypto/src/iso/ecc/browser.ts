@@ -6,7 +6,12 @@ import { decrypt, encrypt } from '#encrypt';
 import { fixBytes, padBytes } from '#internal/iso/lib/bytes-length.js';
 import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
 import { curves, derivePublicKey, isOnCurve, NOT_ON_CURVE } from '#internal/iso/lib/math.js';
-import { checkCurve, checkEncryption } from '#internal/iso/lib/options.js';
+import {
+    checkCurve,
+    checkEncryption,
+    checkOptions,
+    checkParams,
+} from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { decompressEccPublicKey } from './compression.js';
@@ -183,10 +188,10 @@ const eccSecret = async ({
     };
 };
 
-export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (
-    { data, publicKey, privateKey },
-    { curve = defaultCurve, encryption = defaultEncryption, additionalData } = {}
-) => {
+export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (params, options = {}) => {
+    const { data, publicKey, privateKey } = checkParams(params, "eccEncrypt's params");
+    checkOptions(options, "eccEncrypt's options");
+    const { curve = defaultCurve, encryption = defaultEncryption, additionalData } = options;
     checkCurve(curve);
     checkEncryption(encryption);
     const secretKey = await eccSecret({ curve, privateKey, publicKey });
@@ -207,10 +212,10 @@ export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (
         publicKey: new Uint8Array([2 + odd, ...padBytes(publicX, bytes)]),
     };
 };
-export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (
-    { encrypted, iv, publicKey, privateKey },
-    { curve = defaultCurve, encryption = defaultEncryption, additionalData } = {}
-) => {
+export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (params, options = {}) => {
+    const { encrypted, iv, publicKey, privateKey } = checkParams(params, "eccDecrypt's params");
+    checkOptions(options, "eccDecrypt's options");
+    const { curve = defaultCurve, encryption = defaultEncryption, additionalData } = options;
     checkCurve(curve);
     checkEncryption(encryption);
     const { secret } = await eccSecret({ curve, privateKey, publicKey });

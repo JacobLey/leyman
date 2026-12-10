@@ -21,6 +21,38 @@ const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
     typeof value === 'object' && value !== null;
 
 /**
+ * Check the object of parameters a function takes, before it reads them. Reading a property of `null` or `undefined`
+ * throws a `TypeError` that each engine words differently, and a primitive would be read as having no properties at
+ * all, so both builds throw the same error for anything but an object.
+ *
+ * @param params - parameters the caller passed
+ * @param name - the function and parameter, as the message names them, e.g. `encrypt's params`
+ * @returns the parameters
+ * @throws {IsoCryptoInputError} unless the parameters are an object
+ */
+export const checkParams = <T extends object>(params: T, name: string): T => {
+    if (!isObject(params)) {
+        throw invalidOption(`${name} must be an object`);
+    }
+    return params;
+};
+
+/**
+ * Check the object of options a function takes, after `undefined` defaulted to no options (`{}`), as a default
+ * parameter does for `undefined` alone. Anything else that isn't an object, `null` among them, is refused as
+ * `checkParams` refuses it.
+ *
+ * @param options - options the caller passed, or `{}` for none
+ * @param name - the function and parameter, as the message names them, e.g. `encrypt's options`
+ * @throws {IsoCryptoInputError} unless the options are an object
+ */
+export const checkOptions = (options: unknown, name: string): void => {
+    if (!isObject(options)) {
+        throw invalidOption(`${name} must be an object or undefined`);
+    }
+};
+
+/**
  * A number as a message shows it, or the type of anything else, as not every value converts to a string.
  *
  * @param value - value the caller passed

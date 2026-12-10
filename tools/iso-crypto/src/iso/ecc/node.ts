@@ -6,7 +6,12 @@ import { decode } from '#encode';
 import { decrypt, encrypt } from '#encrypt';
 import { padBytes } from '#internal/iso/lib/bytes-length.js';
 import { IsoCryptoInputError, platformError } from '#internal/iso/lib/errors.js';
-import { checkCurve, checkEncryption } from '#internal/iso/lib/options.js';
+import {
+    checkCurve,
+    checkEncryption,
+    checkOptions,
+    checkParams,
+} from '#internal/iso/lib/options.js';
 import { eccMeta } from '#internal/iso/lib/size-meta.js';
 import { Algorithms, defaultCurve, defaultEncryption } from '#internal/iso/lib/types.js';
 import { eccKey } from './key.js';
@@ -70,10 +75,10 @@ export const generateEccPublicKey: (typeof Ecc)['generateEccPublicKey'] = (
     return withPrivateKey(privateKey, curve).getPublicKey(null, 'compressed');
 };
 
-export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (
-    { data, publicKey, privateKey },
-    { curve = defaultCurve, encryption = defaultEncryption, additionalData } = {}
-) => {
+export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (params, options = {}) => {
+    const { data, publicKey, privateKey } = checkParams(params, "eccEncrypt's params");
+    checkOptions(options, "eccEncrypt's options");
+    const { curve = defaultCurve, encryption = defaultEncryption, additionalData } = options;
     checkCurve(curve);
     checkEncryption(encryption);
     const ecdh = withPrivateKey(privateKey, curve);
@@ -91,10 +96,10 @@ export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (
         publicKey: ecdh.getPublicKey(null, 'compressed'),
     };
 };
-export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (
-    { encrypted, iv, publicKey, privateKey },
-    { curve = defaultCurve, encryption = defaultEncryption, additionalData } = {}
-) => {
+export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (params, options = {}) => {
+    const { encrypted, iv, publicKey, privateKey } = checkParams(params, "eccDecrypt's params");
+    checkOptions(options, "eccDecrypt's options");
+    const { curve = defaultCurve, encryption = defaultEncryption, additionalData } = options;
     checkCurve(curve);
     checkEncryption(encryption);
     const ecdh = withPrivateKey(privateKey, curve);
