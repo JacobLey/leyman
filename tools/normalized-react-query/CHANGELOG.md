@@ -1,5 +1,12 @@
 # normalized-react-query
 
+## 2.5.0
+
+### Minor Changes
+
+- 47e34eb: `link()` no longer accepts `initialData` or `initialDataUpdatedAt`. `propagate` runs whenever the parent's data is read, so `initialData` seeded the linked query on the first read only, timestamped at that read rather than when the parent's data was fetched, and a later fetch of the parent never updated it. To fill a linked query from the parent's data, call `populate()` in the parent's `queryFn` and link the params it returns: every fetch of the parent then writes it. The linked queries guide has a section on this. Give the populated queries a `staleTime` (`setQueryDefaults` on their key covers every path): with TanStack's default of `0`, a link or a mounting component refetches them at once.
+- b594922: Options passed to one call (every hook, `query()`, `prefetchQuery()`, `ensureQueryData()`, `link()` and their infinite counterparts) no longer accept `queryHash`, `queryKeyHashFn` or `_defaulted`, and drop them if passed anyway (from JavaScript, or as `undefined` without `exactOptionalPropertyTypes`). Each one stored the call's data under a hash that every other lookup of the same params missed: `getQueryData` returned `undefined`, the next `query()` fetched again, and writes went to a different entry. Even `queryKeyHashFn: undefined` did, by replacing the client's `queryKeyHashFn`. A custom `queryKeyHashFn` still works on the `QueryClient`, through `defaultOptions` or `setQueryDefaults`, which every lookup reads.
+
 ## 2.4.5
 
 ### Patch Changes
