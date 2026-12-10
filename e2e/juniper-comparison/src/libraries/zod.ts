@@ -48,14 +48,23 @@ export interface Types {
 export const jsonSchema = (id: keyof typeof schemas): unknown => z.toJSONSchema(schemas[id]);
 
 /**
- * Every schema as OpenAPI 3.0.
+ * Every schema registered under its id, the form `z.toJSONSchema()` takes to emit several schemas that reference each
+ * other (https://zod.dev/json-schema#registries). A registry of its own, since the global one is shared with every
+ * other module using Zod.
+ */
+const registry = z.registry<{ id: string }>();
+for (const [id, schema] of Object.entries(schemas)) {
+    registry.add(schema, { id });
+}
+
+/**
+ * Every schema as OpenAPI 3.0, from the registry, with each reference pointing at its schema in `components.schemas`.
+ * Zod writes that URI as each schema's `$id` as well.
  *
  * @returns what goes in `components.schemas`, each schema under its id
  */
 export const openApi30 = (): Record<string, unknown> =>
-    Object.fromEntries(
-        Object.entries(schemas).map(([id, schema]) => [
-            id,
-            z.toJSONSchema(schema, { target: 'openapi-3.0' }),
-        ])
-    );
+    z.toJSONSchema(registry, {
+        target: 'openapi-3.0',
+        uri: id => `#/components/schemas/${id}`,
+    }).schemas;

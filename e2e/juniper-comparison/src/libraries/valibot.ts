@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-magic-numbers, unicorn/max-nested-calls -- Schemas written as the library's documentation writes them */
-import { toJsonSchema } from '@valibot/to-json-schema';
+import { toJsonSchema, toJsonSchemaDefs } from '@valibot/to-json-schema';
 import * as v from 'valibot';
 
 const user = v.strictObject({
@@ -55,14 +55,14 @@ export const jsonSchema = (id: keyof typeof schemas): unknown =>
     toJsonSchema(schemas[id], { target: 'draft-2020-12' });
 
 /**
- * Every schema as OpenAPI 3.0.
+ * Every schema as OpenAPI 3.0, converted together so each reference points at its schema in `components.schemas`, as
+ * the converter's README shows for OpenAPI
+ * (https://github.com/open-circle/valibot/tree/main/packages/to-json-schema#openapi-integration).
  *
  * @returns what goes in `components.schemas`, each schema under its id
  */
 export const openApi30 = (): Record<string, unknown> =>
-    Object.fromEntries(
-        Object.entries(schemas).map(([id, schema]) => [
-            id,
-            toJsonSchema(schema, { target: 'openapi-3.0' }),
-        ])
-    );
+    toJsonSchemaDefs(schemas, {
+        target: 'openapi-3.0',
+        overrideRef: ({ referenceId }) => `#/components/schemas/${referenceId}`,
+    });

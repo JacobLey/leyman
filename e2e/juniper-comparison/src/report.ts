@@ -453,9 +453,9 @@ const schemaErrorsCell = (errors: SchemaErrors): string => {
 };
 
 /**
- * How schemas whose samples couldn't be checked read in a cell.
+ * How samples that couldn't be checked read in a cell, with their schemas and why.
  *
- * @param unchecked - why each one couldn't be
+ * @param unchecked - why each schema's samples couldn't be checked
  * @returns the cell's sentence about them, if any
  */
 const uncheckedSentence = (unchecked: SampleResult['unchecked']): string[] => {
@@ -463,17 +463,33 @@ const uncheckedSentence = (unchecked: SampleResult['unchecked']): string[] => {
     if (ids.length === 0) {
         return [];
     }
+    const count = samples.filter(({ schema }) => unchecked[schema] !== undefined).length;
     const reasons = new Set(ids.map(id => unchecked[id]!));
     // One failure that left nothing to check, such as the whole document failing to emit, is said once
     const text =
         ids.length === schemaIds.length && reasons.size === 1
             ? [...reasons].join('')
             : ids.map(id => `${id} (${unchecked[id]!})`).join('; ');
-    return [`Not checked: ${text}`];
+    return [`${count} not checked: ${text}`];
 };
 
 /**
- * How a sample result reads in a cell.
+ * How many samples were right, of those checked.
+ *
+ * @param right - samples it gets right
+ * @param checked - samples that could be checked
+ * @returns the cell's sentence about them, if any were checked
+ */
+const countSentence = (right: number, checked: number): string[] => {
+    if (checked === samples.length) {
+        return [`${right} of ${samples.length}`];
+    }
+    return checked === 0 ? [] : [`${right} of ${checked} checked`];
+};
+
+/**
+ * How a sample result reads in a cell. Samples that couldn't be checked are counted apart from those checked, so they
+ * read as neither right nor wrong.
  *
  * @param result - the samples it gets wrong
  * @returns the cell's text
@@ -492,10 +508,13 @@ const samplesCell = ({ wrong, unchecked }: SampleResult): string => {
         return names.length === 0 ? [] : [`${verb} ${names.join(', ')}`];
     };
     return [
-        `${right} of ${samples.length}.`,
-        ...[...describe(false, 'Accepts'), ...describe(true, 'Rejects')].map(text => `${text}.`),
+        ...countSentence(right, checked.length),
+        ...describe(false, 'Accepts'),
+        ...describe(true, 'Rejects'),
         ...uncheckedSentence(unchecked),
-    ].join(' ');
+    ]
+        .map(text => `${text}.`)
+        .join(' ');
 };
 
 const noOpenApi = 'No OpenAPI 3.0 output';

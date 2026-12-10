@@ -299,10 +299,10 @@ suite('cellsOf', () => {
         ).to.deep.equal([
             '3 of 4. pair: invalid',
             '2 of 4. user: unknown format; tree: strict',
-            '14 of 18. Not checked: pair (invalid)',
+            '14 of 14 checked. 4 not checked: pair (invalid).',
             '16 of 18. Accepts user: an id without the usr_ prefix. Rejects tree: a leaf.',
             'Invalid: bad',
-            '0 of 18. Not checked: down',
+            '18 not checked: down.',
             'Compiles',
             'Probe broken: oops',
             "Can't be written: no annotations",
@@ -318,7 +318,7 @@ suite('cellsOf', () => {
                 .slice(3, 6)
                 .map(({ text }) => text)
         ).to.deep.equal([
-            '8 of 18. Not checked: user (a); tree (b)',
+            '8 of 8 checked. 10 not checked: user (a); tree (b).',
             'No OpenAPI 3.0 output',
             'No OpenAPI 3.0 output',
         ]);
