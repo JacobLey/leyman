@@ -1,0 +1,414 @@
+import type { MemoryWorld } from '#internal/lib/memory.js';
+import type { Policy } from '#internal/lib/policy.js';
+import type { AuditEntry, Principal } from '#internal/lib/principal.js';
+import type { Verdict } from '#internal/lib/verdict.js';
+import type { VectorCall, VectorCase } from '#test/vectors/cases.js';
+import * as fc from 'fast-check';
+import {
+    LamassuCodeRuleError,
+    LamassuDeniedError,
+    LamassuLoaderError,
+    LamassuPolicyError,
+    LamassuRowError,
+    LamassuUsageError,
+} from '#internal/lib/errors.js';
+import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
+import { domainWorld } from '#test/helpers/world.js';
+import { cases, invalidPolicies, policies } from '#test/vectors/cases.js';
+
+type CallInput = VectorCall extends infer C
+    ? C extends VectorCall
+        ? Omit<C, 'expect'>
+        : never
+    : never;
+
+/**
+ * The error kind of SPEC.md section 9.
+ *
+ * @param error - thrown value
+ * @returns its kind
+ * @throws {unknown} the error itself when it is none of the library's kinds
+ */
+export const errorKind = (error: unknown): string => {
+    if (error instanceof LamassuPolicyError) {
+        return `policy-${error.kind}`;
+    }
+    const kinds: readonly (readonly [abstract new (...args: never[]) => Error, string])[] = [
+        [LamassuUsageError, 'usage'],
+        [LamassuRowError, 'row'],
+        [LamassuLoaderError, 'loader'],
+        [LamassuCodeRuleError, 'code-rule'],
+        [LamassuDeniedError, 'denied'],
+    ];
+    const found = kinds.find(([type]) => error instanceof type);
+    if (found === undefined) {
+        throw error;
+    }
+    return found[1];
+};
+
+// eslint-disable-next-line unicorn/prefer-structured-clone -- the JSON round trip is deliberate: the result must be JSON-safe data, dropping `undefined` and turning frozen objects into plain ones
+const toJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as unknown;
+
+/**
+ * A case's call as the vectors hold it: the input, and either the result or the error kind.
+ */
+export type CallVector = CallInput & { readonly result?: unknown; readonly error?: string };
+
+/**
+ * A case as the vectors hold it.
+ */
+export interface CaseVector {
+    readonly name: string;
+    readonly policy: string;
+    readonly world: MemoryWorld;
+    readonly principal: Principal;
+    readonly now: number;
+    readonly createError?: string;
+    readonly calls: readonly CallVector[];
+    readonly log: readonly unknown[];
+    readonly audit: readonly unknown[];
+}
+
+const callGate = async (gate: ReturnType<typeof createGate>, call: CallInput): Promise<unknown> => {
+    switch (call.call) {
+        case 'filter': {
+            return gate.filter(call.resource, call.rows, call.views as never);
+        }
+        case 'require': {
+            try {
+                return await gate.require(call.resource, call.rows, call.views as never);
+            } catch (error) {
+                if (error instanceof LamassuDeniedError) {
+                    return { error: 'denied', verdicts: error.verdicts };
+                }
+                throw error;
+            }
+        }
+        case 'read': {
+            return gate.read(call.resource, call.key, call.views as never);
+        }
+        case 'explain': {
+            return gate.explain(call.resource, call.rows, call.views as never);
+        }
+        case 'fromCopies': {
+            return gate.fromCopies(call.resource, call.rows, call.views as never);
+        }
+        default: {
+            throw new TypeError(`Unknown call ${String((call as { call: unknown }).call)}`);
+        }
+    }
+};
+
+/**
+ * Runs a case as SPEC.md section 11 says: one gate, sources from the world, every call in order.
+ *
+ * @param policy - the compiled policy the case is run against
+ * @param vectorCase - the case's world, principal, clock and calls to run
+ * @returns the case with every result, the load log and the audit entries
+ */
+export const runCase = async (
+    policy: Policy,
+    vectorCase: Omit<VectorCase, 'calls'> & { readonly calls: readonly CallInput[] }
+): Promise<CaseVector> => {
+    const { sources, log } = memorySources(policy, vectorCase.world);
+    const audit: AuditEntry[] = [];
+    const base = {
+        name: vectorCase.name,
+        policy: vectorCase.policy,
+        world: vectorCase.world,
+        principal: vectorCase.principal,
+        now: vectorCase.now,
+    };
+    let gate: ReturnType<typeof createGate>;
+    try {
+        gate = createGate(policy, {
+            sources,
+            principal: vectorCase.principal as never,
+            now: vectorCase.now,
+            audit: entry => {
+                audit.push(entry);
+            },
+        });
+    } catch (error) {
+        return toJson({
+            ...base,
+            createError: errorKind(error),
+            calls: [],
+            log,
+            audit,
+        }) as CaseVector;
+    }
+    const calls: CallVector[] = [];
+    for (const call of vectorCase.calls) {
+        // A call from the vectors carries its result: only the input is run
+        const input = Object.fromEntries(
+            Object.entries(call).filter(([key]) => !['error', 'expect', 'result'].includes(key))
+        ) as CallInput;
+        try {
+            calls.push({ ...input, result: await callGate(gate, input) });
+        } catch (error) {
+            calls.push({ ...input, error: errorKind(error) });
+        }
+    }
+    return toJson({ ...base, calls, log, audit }) as CaseVector;
+};
+
+const describeVerdict = (verdict: Verdict): string => {
+    const id = Object.values(verdict.key).join(',');
+    const by =
+        'rule' in verdict.decidedBy
+            ? `${verdict.decidedBy.kind}:${verdict.decidedBy.rule}`
+            : verdict.decidedBy.kind;
+    return `${id} ${verdict.view} ${verdict.decision} ${by} ${verdict.tier}`;
+};
+
+/**
+ * Restates a computed result in the short form a case's `expect` is written in.
+ *
+ * @param call - the call, with its result
+ * @returns the short form
+ * @throws {TypeError} when the call is of a kind the vectors don't define
+ */
+const summarize = (call: CallVector): unknown => {
+    if (call.error !== undefined) {
+        return { error: call.error };
+    }
+    const result = call.result as Record<string, unknown>;
+    switch (call.call) {
+        case 'filter': {
+            return (result.visible as { id: string }[]).map(row => row.id);
+        }
+        case 'require': {
+            return result.error === undefined
+                ? (call.result as { id: string }[]).map(row => row.id)
+                : { error: 'denied' };
+        }
+        case 'read': {
+            return result.found;
+        }
+        case 'explain': {
+            return (call.result as Verdict[]).map(verdict => describeVerdict(verdict));
+        }
+        case 'fromCopies': {
+            const status = (keys: unknown, label: string) =>
+                (keys as { id: string }[]).map(key => [key.id, label] as const);
+            const rows = [
+                ...status(
+                    (result.allowed as unknown[]).map(row => row),
+                    'allowed'
+                ),
+                ...status(result.denied, 'denied'),
+                ...status(result.recheck, 'recheck'),
+            ];
+            const order = (
+                call as CallInput & { readonly rows: readonly { readonly id?: unknown }[] }
+            ).rows.map(row => row.id);
+            return rows
+                .toSorted((a, b) => order.indexOf(a[0]) - order.indexOf(b[0]))
+                .map(([id, label]) => `${id} ${label}`);
+        }
+        default: {
+            throw new TypeError(`Unknown call ${String((call as { call: unknown }).call)}`);
+        }
+    }
+};
+
+const isSameJson = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+const generatedCases = (): VectorCase[] => {
+    const maybe = <T>(arbitrary: fc.Arbitrary<T>): fc.Arbitrary<T | null> =>
+        fc.option(arbitrary, { nil: null });
+    const ids = ['d1', 'd2', 'd3', 'd4'];
+    const world = fc.record({
+        memberWorkspaces: fc.subarray(['w1', 'w2']),
+        adminOrgs: fc.subarray(['acme', 'holding', 'other']),
+        suspended: fc.boolean(),
+        shares: fc.tuple(
+            ...ids.map(() =>
+                maybe(
+                    fc.record({
+                        views: fc.subarray(['envelope', 'body']),
+                        expiresAt: maybe(fc.constantFrom(500, 1500, 2500)),
+                    })
+                )
+            )
+        ),
+        holds: fc.tuple(...ids.map(() => fc.boolean())),
+        withShare: fc.boolean(),
+    });
+    const principal = fc.oneof(
+        fc.constantFrom<Principal>({ kind: 'user', id: 'ada' }, { kind: 'user', id: 'bob' }),
+        fc
+            .subarray([
+                'document.envelope',
+                'document.body',
+                'folder.envelope',
+                'attachment.content',
+            ])
+            .map(
+                (scope): Principal => ({
+                    kind: 'delegated',
+                    user: 'ada',
+                    agent: 'assistant',
+                    scope,
+                })
+            ),
+        fc
+            .subarray([
+                'document.envelope',
+                'document.body',
+                'folder.envelope',
+                'attachment.content',
+            ])
+            .map((scope): Principal => ({ kind: 'service', name: 'digest', about: 'bob', scope })),
+        fc
+            .subarray([
+                'document.envelope',
+                'document.body',
+                'folder.envelope',
+                'attachment.content',
+            ])
+            .map(
+                (scope): Principal => ({
+                    kind: 'unbounded-service',
+                    name: 'indexer',
+                    reason: 'search index',
+                    scope,
+                })
+            )
+    );
+    const base = structuredClone(domainWorld) as unknown as {
+        facts: Record<string, unknown>;
+        resources: { document: { facts: Record<string, unknown> } };
+    };
+    return fc
+        .sample(fc.tuple(world, principal, fc.constantFrom(1000, 2000)), {
+            seed: 20_261_210,
+            numRuns: 12,
+        })
+        .map(([values, who, now], index): VectorCase => {
+            const caseWorld = structuredClone(base);
+            caseWorld.facts = {
+                memberWorkspaces: values.memberWorkspaces,
+                adminOrgs: values.adminOrgs,
+                suspended: values.suspended,
+            };
+            caseWorld.resources.document.facts.legalHold = ids.map((id, at) => ({
+                key: { id },
+                value: values.holds[at],
+            }));
+            if (values.withShare) {
+                caseWorld.resources.document.facts.share = ids.map((id, at) => ({
+                    key: { id },
+                    value: values.shares[at],
+                }));
+            } else {
+                delete caseWorld.resources.document.facts.share;
+            }
+            const rows = domainWorld.resources.document.rows;
+            const attachments = domainWorld.resources.attachment.rows;
+            return {
+                now,
+                name: `Generated ${index + 1}`,
+                policy: 'domain',
+                world: caseWorld as MemoryWorld,
+                principal: who,
+                calls: [
+                    {
+                        rows,
+                        call: 'explain',
+                        resource: 'document',
+                        views: ['envelope', 'body'],
+                        expect: [],
+                    },
+                    {
+                        rows,
+                        call: 'filter',
+                        resource: 'document',
+                        views: { require: ['envelope'], optional: ['body'] },
+                        expect: [],
+                    },
+                    {
+                        call: 'explain',
+                        resource: 'attachment',
+                        rows: attachments,
+                        views: ['content'],
+                        expect: [],
+                    },
+                    {
+                        rows,
+                        call: 'fromCopies',
+                        resource: 'document',
+                        views: ['envelope'],
+                        expect: [],
+                    },
+                ],
+            };
+        });
+};
+
+/**
+ * Computes the test vectors from the hand-written cases (checking each against what was checked by hand) and the
+ * generated ones.
+ *
+ * @param specVersion - the SPEC.md version the vectors are written against
+ * @returns the content of `test-vectors.json`
+ * @rejects {Error} when a computed result disagrees with a hand-written expectation
+ * @throws {Error} when a computed result disagrees with a hand-written expectation
+ */
+export const computeVectors = async (specVersion: string): Promise<unknown> => {
+    const compiled = Object.fromEntries(
+        Object.entries(policies).map(([id, document]) => [id, definePolicy(document)])
+    );
+    const computed: CaseVector[] = [];
+    for (const vectorCase of cases) {
+        const result = await runCase(compiled[vectorCase.policy]!, vectorCase);
+        for (const [index, call] of result.calls.entries()) {
+            const expected = vectorCase.calls[index]?.expect;
+            if (!isSameJson(summarize(call), expected)) {
+                throw new Error(
+                    `${vectorCase.name}, call ${index + 1}: expected ${JSON.stringify(expected)}, computed ${JSON.stringify(summarize(call))}`
+                );
+            }
+        }
+        if (result.createError !== vectorCase.createError) {
+            throw new Error(
+                `${vectorCase.name}: expected gate creation error ${String(vectorCase.createError)}, got ${String(result.createError)}`
+            );
+        }
+        if (vectorCase.log !== undefined && !isSameJson(result.log, vectorCase.log)) {
+            throw new Error(
+                `${vectorCase.name}: expected load log ${JSON.stringify(vectorCase.log)}, computed ${JSON.stringify(result.log)}`
+            );
+        }
+        computed.push(result);
+    }
+    for (const vectorCase of generatedCases()) {
+        computed.push(await runCase(compiled[vectorCase.policy]!, vectorCase));
+    }
+    return {
+        specVersion,
+        policies,
+        invalidPolicies: invalidPolicies.map(({ name, policy, kind, path }) => {
+            try {
+                definePolicy(policy);
+            } catch (error) {
+                if (
+                    error instanceof LamassuPolicyError &&
+                    error.kind === kind &&
+                    error.path === path
+                ) {
+                    return { name, policy, error: { kind, path } };
+                }
+                throw error;
+            }
+            throw new Error(`${name}: the policy was accepted`);
+        }),
+        descriptions: Object.entries(compiled).map(([id, policy]) => ({
+            policy: id,
+            description: toJson(describePolicy(policy)),
+        })),
+        cases: computed,
+    };
+};

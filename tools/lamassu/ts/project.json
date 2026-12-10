@@ -37,6 +37,41 @@
     "test:report": {},
     "test": {},
     "verify:_": {},
-    "verify": {}
+    "verify": {},
+    "mutation-test": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        "^build",
+        {
+          "projects": [
+            "@leyman/mutation"
+          ],
+          "target": "build"
+        }
+      ],
+      "options": {
+        "commands": [
+          "leyman-mutation"
+        ],
+        "color": true,
+        "cwd": "{projectRoot}"
+      }
+    },
+    "generate-vectors": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        "tsc-test"
+      ],
+      "options": {
+        "commands": [
+          "node ./dist-test/vectors/write.js",
+          "biome format --write ../test-vectors/data/test-vectors.json"
+        ],
+        "parallel": false,
+        "cwd": "{projectRoot}"
+      }
+    }
   }
 }
