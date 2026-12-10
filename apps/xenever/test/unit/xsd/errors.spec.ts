@@ -1639,22 +1639,22 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
     [
         'a built-in simple type defined in the XML Schema namespace',
         '<xs:simpleType name="string"><xs:restriction base="xs:token"/></xs:simpleType>',
-        XeneverInvalidSchemaError,
-        /^Type `string` in the XML Schema namespace is a built-in type, which every schema has, so it can not be defined again/v,
+        XeneverUnsupportedError,
+        /^Type `string` in the XML Schema namespace is a built-in type, and redefining built-in types isn't supported/v,
         `targetNamespace="${xs}"`,
     ],
     [
         'NOTATION defined in the XML Schema namespace',
         '<xs:complexType name="NOTATION"/>',
-        XeneverInvalidSchemaError,
-        /^Type `NOTATION` in the XML Schema namespace is a built-in type/v,
+        XeneverUnsupportedError,
+        /^Type `NOTATION` in the XML Schema namespace is a built-in type, and redefining built-in types isn't supported/v,
         `targetNamespace="${xs}"`,
     ],
     [
         'anySimpleType defined as a complex type in the XML Schema namespace',
         '<xs:complexType name="anySimpleType"/>',
-        XeneverInvalidSchemaError,
-        /^Type `anySimpleType` in the XML Schema namespace is a built-in type/v,
+        XeneverUnsupportedError,
+        /^Type `anySimpleType` in the XML Schema namespace is a built-in type, and redefining built-in types isn't supported/v,
         `targetNamespace="${xs}"`,
     ],
 ];

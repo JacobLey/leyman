@@ -497,17 +497,17 @@ class Loader {
             );
         }
         doc.references.add(namespace);
-        if (namespace === xsdNamespace) {
-            // Its types are built in.
-            return;
-        }
         const locationAttribute = construct.attributes.get('schemaLocation');
         const location = locationAttribute && collapsed(locationAttribute);
         // The XML namespace's attributes are built in, so its import needs no file unless the catalog has one.
-        const path =
-            namespace === xmlNamespace
-                ? this.#fromCatalog(location, namespace)
-                : this.#locate(at, location, namespace);
+        // The XML Schema namespace's types are built in too, but a local schema of it may define others, so it
+        // is loaded like any other; a remote one, which is the schema for schemas, only from the catalog.
+        const isBuiltIn =
+            namespace === xmlNamespace ||
+            (namespace === xsdNamespace && location !== undefined && remoteLocation.test(location));
+        const path = isBuiltIn
+            ? this.#fromCatalog(location, namespace)
+            : this.#locate(at, location, namespace);
         if (path !== null) {
             await this.load(path, { at, namespace, kind: 'import' });
         }

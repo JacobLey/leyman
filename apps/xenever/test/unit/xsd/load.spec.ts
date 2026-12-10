@@ -475,6 +475,52 @@ suite('loadXsd files', () => {
                 /^`xs:other` is not a built-in type/v
             );
         });
+
+        test('Load when imported from a local file or the catalog, like any other', async () => {
+            const anyType = `<xs:complexType name="anyType" mixed="true">
+                <xs:sequence><xs:any minOccurs="0" maxOccurs="unbounded" processContents="lax"/></xs:sequence>
+                <xs:anyAttribute processContents="lax"/>
+            </xs:complexType>`;
+            const files = (location: string): Record<string, string> => ({
+                [mainPath]: schema(
+                    `<xs:import namespace="${xsdNamespace}" schemaLocation="${location}"/>
+                    <xs:element name="e" type="xs:mine"/>
+                    <xs:element name="any" type="xs:anyType"/>`
+                ),
+                '/schemas/b.xsd': schema(
+                    `${anyType}<xs:simpleType name="mine"><xs:restriction base="xs:int"/></xs:simpleType>`,
+                    xsdTns
+                ),
+            });
+            const { elements, types } = await loadFiles(files('b.xsd'));
+            expect(types.map(({ name, namespace }) => [namespace, name])).to.deep.equal([
+                [xsdNamespace, 'mine'],
+            ]);
+            expect(parse('<e>01</e>', elements[0]!)).to.equal(1);
+            expect(elements[1]!.type).to.include({ name: 'anyType', namespace: xsdNamespace });
+            const remote = 'https://www.w3.org/2001/XMLSchema.xsd';
+            const { elements: mapped } = await loadFiles(files(remote), {
+                catalog: { [remote]: '/schemas/b.xsd' },
+            });
+            expect(parse('<e>2</e>', mapped[0]!)).to.equal(2);
+        });
+
+        test('Throw that redefining a built-in type, as the schema for schemas does, is unsupported', async () => {
+            await expectSchemaError(
+                loadFiles({
+                    [mainPath]: schema(
+                        `<xs:import namespace="${xsdNamespace}" schemaLocation="b.xsd"/><xs:element name="e"/>`
+                    ),
+                    '/schemas/b.xsd': schema(
+                        '<xs:simpleType name="string"><xs:restriction base="xs:anySimpleType"/></xs:simpleType>',
+                        xsdTns
+                    ),
+                }),
+                XeneverUnsupportedError,
+                /^Type `string` in the XML Schema namespace is a built-in type, and redefining built-in types isn't supported/v,
+                { filePath: '/schemas/b.xsd' }
+            );
+        });
     });
 
     suite('`ordered`', () => {

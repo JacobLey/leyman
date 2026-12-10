@@ -888,9 +888,11 @@ export class SchemaBuilder {
                     // ([XSD 1.0 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema-1/#ur-type-itself), §3.14.7 and
                     // Part 2 §3), and two type definitions of one name are an error
                     // ([§3.15.6](https://www.w3.org/TR/xmlschema-1/#sch-props-correct), clause 2). The schema
-                    // for schemas defines `anyType` all the same, as it is, so stands for `xs:anyType` rather than
-                    // a second type; it can't define the simple types as they are, as no restriction may have
-                    // `xs:anySimpleType` as its base.
+                    // for schemas defines them all the same. Its `anyType` is defined as it is, so stands for
+                    // `xs:anyType` rather than a second type. Its simple types can't be written as they are, as
+                    // no restriction may have `xs:anySimpleType` as its base, so xenever can't read them as the
+                    // built-ins, and redefining one is unsupported rather than invalid, as the schema for
+                    // schemas itself does it.
                     if (localName === 'complexType' && name === 'anyType') {
                         // The built-in `anyType` is final for nothing and blocks nothing; the file's
                         // `finalDefault` and `blockDefault` are left out, as the schema for schemas has
@@ -908,9 +910,9 @@ export class SchemaBuilder {
                         this.#anyTypeDefinition = { at, type: this.#complexType(at, true) };
                         break;
                     }
-                    invalid(
+                    unsupported(
                         at,
-                        `Type \`${name}\` in the XML Schema namespace is a built-in type, which every schema has, so it can not be defined again`,
+                        `Type \`${name}\` in the XML Schema namespace is a built-in type, and redefining built-in types isn't supported`,
                         nameAttribute
                     );
                 }
