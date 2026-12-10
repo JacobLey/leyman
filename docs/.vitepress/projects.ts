@@ -569,6 +569,36 @@ export const packages: readonly Package[] = [
         ],
     },
     {
+        slug: 'constant-consistent-hash',
+        title: 'constant-consistent-hash',
+        category: 'Data and caching',
+        pitch: 'Stateless consistent hashing in constant time with no loops, which only moves keys into a newly added bucket. Specified so any language can return the same buckets.',
+        sources: ['tools/constant-consistent-hash/ts'],
+        surface: [
+            'tools/constant-consistent-hash/ts/SPEC.md',
+            'tools/constant-consistent-hash/go/README.md',
+            'tools/constant-consistent-hash/rust/README.md',
+            'tools/constant-consistent-hash/wasm/README.md',
+            'tools/constant-consistent-hash/test-vectors/README.md',
+        ],
+        pages: [
+            { text: 'Overview', link: '' },
+            { text: 'Getting started', link: 'getting-started' },
+            {
+                text: 'Guides',
+                items: [{ text: 'Other languages', link: 'guides/other-languages' }],
+            },
+            {
+                text: 'Reference',
+                items: [
+                    { text: 'API', link: 'reference/api' },
+                    { text: 'Specification', link: 'reference/specification' },
+                ],
+            },
+            { text: 'Why constant-consistent-hash', link: 'why' },
+        ],
+    },
+    {
         slug: 'normalized-react-query',
         title: 'normalized-react-query',
         category: 'Data and caching',

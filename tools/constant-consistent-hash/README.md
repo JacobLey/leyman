@@ -6,6 +6,8 @@ Stateless consistent hashing in constant time with no loops, which only moves ke
 
 Every implementation follows one [specification](./ts/SPEC.md) (currently version 1.0), written over UTF-8 bytes and 32-bit integer operations so that any language returns exactly the same bucket. For how the algorithm works, see [WHY-CONSTANT-CONSISTENT-HASH.md](./ts/WHY-CONSTANT-CONSISTENT-HASH.md).
 
+Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/constant-consistent-hash/).
+
 ## Packages
 
 | Package | Status |

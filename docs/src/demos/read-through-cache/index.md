@@ -4,7 +4,7 @@ description: A read-through cache on Valkey built from BentoCache and lease-cach
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:2efa81241f73dca2e1732822c1801aba Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:5793e3385edd7f54cdf39a09197fd30e Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
 
 # Read-through cache
 
@@ -273,7 +273,7 @@ The tests show both. By default, an invalidation from an instance with the old l
 
 With `invalidateEveryNode`, `ResizableValkeyTopology.resize()` refuses a step that skips size `0`, such as a node that joins with a size (or moves to another URL), or one removed before it's drained. How long to wait between steps is up to you. No instance can tell when every other instance has the change, or which of two node lists is newer, so a check across instances (comparing fingerprints of each one's node list) could report that a rollout is in progress, but couldn't make it safe.
 
-For nodes that only grow and shrink at the end of a list, [`constant-consistent-hash`](https://github.com/JacobLey/leyman/tree/main/tools/constant-consistent-hash/ts) places keys in constant time instead.
+For nodes that only grow and shrink at the end of a list, [`constant-consistent-hash`](/packages/constant-consistent-hash/) places keys in constant time instead.
 
 ## Composing with haywire
 

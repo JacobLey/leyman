@@ -41,6 +41,7 @@
     "aws-emulator-launch": "workspace:^",
     "barrelify": "workspace:^",
     "chai": "catalog:",
+    "constant-consistent-hash": "workspace:^",
     "drizzle-orm": "catalog:",
     "entry-script": "workspace:^",
     "enum-to-array": "workspace:^",

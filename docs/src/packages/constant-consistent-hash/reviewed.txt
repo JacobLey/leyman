@@ -1,0 +1,13 @@
+# Written by docs/scripts/docs-reviewed.mjs: the public surface of constant-consistent-hash that the pages
+# in this directory were last read against, each file with its SHA-256 (line endings normalized).
+# `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
+# rewrite this file with `nx run @leyman/docs:docs-reviewed -- constant-consistent-hash`, never by hand.
+c6d94e735e8b38b39d61df7a75d8ef70edb8c3ae446c05e50e5811abd271ce93  tools/constant-consistent-hash/go/README.md
+6afe9153f02f962c5c805ad239a78b803797d0f882dedc562dbac81387b7f866  tools/constant-consistent-hash/rust/README.md
+1a78dd219002f221c06ea928c2bf89bcb845d2a8261327a1160097aa8fc0e6fa  tools/constant-consistent-hash/test-vectors/README.md
+113566cfd4dfe27564ddc6e9f6b68f090542c3eb5f0ec85781121c32a0131b87  tools/constant-consistent-hash/ts/README.md
+c7d3e7a0fe67a4ab2d800668f93f0f6013cc22b9fc62263248ec9fece026a835  tools/constant-consistent-hash/ts/SPEC.md
+194f8b3228d30c465c14cc78964f9e8f820f0d5ba3fa7464cb23e8f9d7ccbd12  tools/constant-consistent-hash/ts/WHY-CONSTANT-CONSISTENT-HASH.md
+05c47a9b46910d1638e0cb9590f6fe8602deeb412d94e2f36bd725e8f6c7a260  tools/constant-consistent-hash/ts/dist/constant-consistent-hash.d.ts
+8b5bf07c26a0190f5aedea35b98fe7728eea02bc5d9882b57793b2e38f82df62  tools/constant-consistent-hash/ts/dist/lib/hash-key.d.ts
+311ffc595cf405e115e093ac6ec0cd5c645b862d6c614ecb3037fea9115bce2e  tools/constant-consistent-hash/wasm/README.md

@@ -2719,6 +2719,9 @@ importers:
       chai:
         specifier: 'catalog:'
         version: 6.3.0
+      constant-consistent-hash:
+        specifier: workspace:^
+        version: file:tools/constant-consistent-hash/ts
       drizzle-orm:
         specifier: 'catalog:'
         version: 0.45.4(@types/pg@8.23.1)(pg@8.23.1)

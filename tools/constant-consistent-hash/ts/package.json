@@ -13,7 +13,7 @@
     "url": "git+https://github.com/JacobLey/leyman.git",
     "directory": "tools/constant-consistent-hash/ts"
   },
-  "homepage": "https://github.com/JacobLey/leyman/tree/main/tools/constant-consistent-hash/ts#readme",
+  "homepage": "https://jacobley.github.io/leyman/packages/constant-consistent-hash/",
   "bugs": {
     "url": "https://github.com/JacobLey/leyman/issues"
   },

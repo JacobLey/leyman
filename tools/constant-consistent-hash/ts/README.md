@@ -19,6 +19,8 @@ The algorithm is specified over UTF-8 bytes and 32-bit integer operations, with 
 
 Buckets can only be added and removed at the end, so it doesn't suit removing an arbitrary bucket from the middle. The key hash is fast rather than cryptographic, so it isn't meant for keys chosen by an attacker either. For the design and the full comparison, see [WHY-CONSTANT-CONSISTENT-HASH.md](https://github.com/JacobLey/leyman/blob/main/tools/constant-consistent-hash/ts/WHY-CONSTANT-CONSISTENT-HASH.md).
 
+Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/constant-consistent-hash/).
+
 ## Contents
 
 - [Install](#install)
