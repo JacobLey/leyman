@@ -257,6 +257,7 @@ genever is tested to generate the same type Juniper infers, for Juniper schemas 
 - An object schema with no properties is `Record<string, unknown>`, not Juniper's empty object type.
 - In `if`/`then`/`else`, a property set to `false` in `else` is `?: never`.
 - An `additionalProperties` of `neverSchema()` allows no other key, as `false` does, where Juniper's index signature gives other keys the properties' types.
+- A `dependentSchemas` of an object that `additionalProperties: false` closes adds no key the object rejects, as `additionalProperties` only reads the `properties` and `patternProperties` beside it. So of `objectSchema({ properties: { a: stringSchema() }, additionalProperties: false }).dependentSchemas('a', objectSchema({ properties: { b: stringSchema() } }))`, genever's type rejects `{ a: 'x', b: 'y' }`, which Juniper's accepts and a validator rejects.
 - A type from `.cast<T>()` or `customSchema<T>()` exists only in TypeScript, so genever reads the JSON it emits instead.
 
 ## Strict mode

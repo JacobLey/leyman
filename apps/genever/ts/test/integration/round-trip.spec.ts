@@ -170,6 +170,17 @@ suite('round trip', () => {
             expectGenerated(fixtures.neverAdditional.toJSON(), { Schema: '{ a: string }' });
         });
 
+        test('a dependent of a closed object adds no key it rejects', () => {
+            // Juniper's type also allows `b`, which `additionalProperties: false` rejects, as it only reads the
+            // `properties` beside it
+            const schema = objectSchema({
+                properties: { a: stringSchema() },
+                additionalProperties: false,
+            }).dependentSchemas('a', objectSchema({ properties: { b: stringSchema() } }));
+
+            expectGenerated(schema.toJSON(), { Schema: '{ a?: string } & ({ a?: never } | {})' });
+        });
+
         test('an object without properties is any object, not an empty object', () => {
             expectGenerated(objectSchema().toJSON(), { Schema: 'Record<string, unknown>' });
         });
