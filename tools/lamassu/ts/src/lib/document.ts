@@ -1,0 +1,488 @@
+import { LamassuPolicyError } from '#internal/lib/errors.js';
+
+/**
+ * The policy document: the plain-data form of a policy (SPEC.md, "Policy documents"). The typed builder writes one,
+ * an imported spec file is one, and `definePolicy` reads only this form, so both ways of writing a policy behave the
+ * same. `policy.schema.json`, published beside the code, describes the same shape.
+ */
+
+/**
+ * The version of SPEC.md a document follows, in its `lamassu` field.
+ */
+export type DocumentVersion = '0.1';
+
+/**
+ * A scalar type: strings, safe integers, booleans, and timestamps as integer milliseconds since the epoch.
+ */
+export type ScalarTypeName = 'boolean' | 'integer' | 'string' | 'timestamp';
+
+/**
+ * A set of strings or of integers, read and written as an array (order and duplicates don't matter).
+ */
+export type SetTypeName = 'set<integer>' | 'set<string>';
+
+/**
+ * The type of a column, or of a field of a record fact. A `?` suffix allows `null`.
+ */
+export type ValueTypeName = `${ScalarTypeName | SetTypeName}?` | ScalarTypeName | SetTypeName;
+
+/**
+ * A record: a fact made of named fields (such as a share with its views and expiry), or `null` when `nullable`.
+ */
+export interface RecordType {
+    readonly fields: Readonly<Record<string, ValueTypeName>>;
+    readonly nullable: boolean;
+}
+
+/**
+ * The type of a fact's value.
+ */
+export type FactType = RecordType | ValueTypeName;
+
+/**
+ * A value a rule reads: a column of the row, a fact (or one field of a record fact), the gate's `now` or subject, or
+ * a literal.
+ */
+export type Operand =
+    | { readonly column: string }
+    | { readonly context: 'now' | 'subject' }
+    | { readonly fact: string; readonly field?: string }
+    | { readonly literal: boolean | number | string | readonly number[] | readonly string[] };
+
+/**
+ * A condition in the closed rule language (SPEC.md, "Conditions").
+ */
+export type Condition =
+    | { readonly and: readonly Condition[] }
+    | { readonly code: string }
+    | { readonly const: boolean }
+    | { readonly eq: readonly [Operand, Operand] }
+    | { readonly ge: readonly [Operand, Operand] }
+    | { readonly gt: readonly [Operand, Operand] }
+    | { readonly in: readonly [Operand, Operand] }
+    | { readonly intersects: readonly [Operand, Operand] }
+    | { readonly isNull: Operand }
+    | { readonly le: readonly [Operand, Operand] }
+    | { readonly lt: readonly [Operand, Operand] }
+    | { readonly ne: readonly [Operand, Operand] }
+    | { readonly not: Condition }
+    | { readonly or: readonly Condition[] }
+    | { readonly visible: { readonly view: string; readonly via: readonly string[] } };
+
+/**
+ * One allow, deny or near rule.
+ */
+export interface RuleDocument {
+    readonly name: string;
+    readonly condition: Condition;
+    /**
+     * A code safe to show the user when this rule is why access was denied.
+     */
+    readonly reason?: string;
+}
+
+/**
+ * A view: a group of columns (always including the key), with the rules that decide who sees it.
+ */
+export interface ViewDocument {
+    readonly columns: readonly string[];
+    readonly allow: readonly RuleDocument[];
+    readonly deny: readonly RuleDocument[];
+}
+
+/**
+ * A fact of the viewer, loaded once per gate.
+ */
+export interface ViewerFactDocument {
+    readonly name: string;
+    readonly type: FactType;
+}
+
+/**
+ * A fact of a row, loaded in batches by the values of its key columns.
+ */
+export interface RowFactDocument {
+    readonly name: string;
+    readonly key: readonly string[];
+    readonly type: FactType;
+}
+
+/**
+ * A code rule's declaration: what it reads. Its implementation is supplied when the policy is defined.
+ */
+export interface CodeDocument {
+    readonly name: string;
+    readonly columns: readonly string[];
+    readonly facts: readonly string[];
+    /**
+     * A hand-written condition that holds for every row the code rule can hold for, kept for a later scope compiler.
+     */
+    readonly scope?: Condition;
+}
+
+/**
+ * A resource type: its key, columns, facts, views and near rules.
+ */
+export interface ResourceDocument {
+    readonly key: readonly string[];
+    readonly columns: Readonly<Record<string, ValueTypeName>>;
+    readonly immutable: readonly string[];
+    readonly facts: readonly RowFactDocument[];
+    readonly code: readonly CodeDocument[];
+    readonly views: Readonly<Record<string, ViewDocument>>;
+    readonly near: readonly RuleDocument[];
+}
+
+/**
+ * A whole policy, as plain data.
+ */
+export interface PolicyDocument {
+    readonly lamassu: DocumentVersion;
+    readonly subject: 'integer' | 'string';
+    readonly facts: readonly ViewerFactDocument[];
+    readonly resources: Readonly<Record<string, ResourceDocument>>;
+}
+
+/**
+ * Names of resources, columns, facts, views, rules and code rules: ASCII, so every language orders and compares them
+ * the same way.
+ */
+export const identifierPattern = /^[A-Za-z]\w*$/v;
+
+/**
+ * A view's id: `resource.view`.
+ */
+export const viewIdPattern = /^[A-Za-z]\w*\.[A-Za-z]\w*$/v;
+
+/**
+ * Every type name a column or record field may have.
+ */
+export const valueTypeNames: readonly string[] = [
+    'boolean',
+    'boolean?',
+    'integer',
+    'integer?',
+    'set<integer>',
+    'set<integer>?',
+    'set<string>',
+    'set<string>?',
+    'string',
+    'string?',
+    'timestamp',
+    'timestamp?',
+];
+
+const comparisons = ['eq', 'ge', 'gt', 'in', 'intersects', 'le', 'lt', 'ne'] as const;
+const operators: readonly string[] = [
+    'and',
+    'code',
+    'const',
+    ...comparisons,
+    'isNull',
+    'not',
+    'or',
+    'visible',
+];
+
+const operatorList = operators.map(name => `"${name}"`).join(', ');
+
+const fail = (path: string, message: string): never => {
+    throw new LamassuPolicyError('shape', path, message);
+};
+
+const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+/**
+ * Checks `value` is an object with every `required` key and no keys outside `required` and `optional`.
+ *
+ * @param value - candidate
+ * @param path - JSON pointer of `value`, for the error
+ * @param required - keys it must have
+ * @param optional - keys it may have
+ * @returns `value`, typed as an object
+ */
+const object = (
+    value: unknown,
+    path: string,
+    required: readonly string[],
+    optional: readonly string[] = []
+): Readonly<Record<string, unknown>> => {
+    if (!isObject(value)) {
+        return fail(path, 'must be an object');
+    }
+    for (const key of required) {
+        if (!Object.hasOwn(value, key)) {
+            fail(path, `must have "${key}"`);
+        }
+    }
+    for (const key of Object.keys(value)) {
+        if (!required.includes(key) && !optional.includes(key)) {
+            fail(path, `may not have "${key}"`);
+        }
+    }
+    return value;
+};
+
+const array = (value: unknown, path: string): readonly unknown[] =>
+    Array.isArray(value) ? value : fail(path, 'must be an array');
+
+const identifier = (value: unknown, path: string): string =>
+    typeof value === 'string' && identifierPattern.test(value)
+        ? value
+        : fail(path, 'must be a name: an ASCII letter, then letters, digits or _');
+
+/**
+ * Checks a list of distinct names.
+ *
+ * @param value - candidate
+ * @param path - JSON pointer of `value`
+ * @param isRequired - whether it must hold at least one name
+ */
+const names = (value: unknown, path: string, isRequired: boolean): void => {
+    const items = array(value, path);
+    if (isRequired && items.length === 0) {
+        fail(path, 'must hold at least one name');
+    }
+    const seen = new Set<string>();
+    for (const [index, item] of items.entries()) {
+        const name = identifier(item, `${path}/${index}`);
+        if (seen.has(name)) {
+            fail(path, `holds "${name}" twice`);
+        }
+        seen.add(name);
+    }
+};
+
+const nameMap = (value: unknown, path: string): Readonly<Record<string, unknown>> => {
+    if (!isObject(value)) {
+        return fail(path, 'must be an object');
+    }
+    for (const key of Object.keys(value)) {
+        identifier(key, `${path}/${key}`);
+    }
+    return value;
+};
+
+const valueType = (value: unknown, path: string): void => {
+    if (typeof value !== 'string' || !valueTypeNames.includes(value)) {
+        fail(path, `must be one of ${valueTypeNames.join(', ')}`);
+    }
+};
+
+const factType = (value: unknown, path: string): void => {
+    if (typeof value === 'string') {
+        valueType(value, path);
+        return;
+    }
+    const record = object(value, path, ['fields', 'nullable']);
+    const fields = nameMap(record.fields, `${path}/fields`);
+    for (const [name, type] of Object.entries(fields)) {
+        valueType(type, `${path}/fields/${name}`);
+    }
+    if (typeof record.nullable !== 'boolean') {
+        fail(`${path}/nullable`, 'must be a boolean');
+    }
+};
+
+const isSafeInteger = (value: unknown): boolean => Number.isSafeInteger(value);
+
+const literal = (value: unknown, path: string): void => {
+    if (typeof value === 'string' || typeof value === 'boolean' || isSafeInteger(value)) {
+        return;
+    }
+    if (Array.isArray(value)) {
+        if (
+            value.every(item => typeof item === 'string') ||
+            value.every(item => isSafeInteger(item))
+        ) {
+            return;
+        }
+        fail(path, 'must be an array of strings or an array of safe integers');
+    }
+    fail(
+        path,
+        'must be a string, a safe integer, a boolean, or an array of strings or of safe integers'
+    );
+};
+
+const operand = (value: unknown, path: string): void => {
+    if (!isObject(value)) {
+        fail(path, 'must be an object');
+        return;
+    }
+    if (Object.hasOwn(value, 'column')) {
+        identifier(object(value, path, ['column']).column, `${path}/column`);
+    } else if (Object.hasOwn(value, 'fact')) {
+        const ref = object(value, path, ['fact'], ['field']);
+        identifier(ref.fact, `${path}/fact`);
+        if (Object.hasOwn(ref, 'field')) {
+            identifier(ref.field, `${path}/field`);
+        }
+    } else if (Object.hasOwn(value, 'context')) {
+        const { context } = object(value, path, ['context']);
+        if (context !== 'now' && context !== 'subject') {
+            fail(`${path}/context`, 'must be "now" or "subject"');
+        }
+    } else if (Object.hasOwn(value, 'literal')) {
+        literal(object(value, path, ['literal']).literal, `${path}/literal`);
+    } else {
+        fail(path, 'must have one of "column", "fact", "context" or "literal"');
+    }
+};
+
+/**
+ * Checks a condition's shape, recursively.
+ *
+ * @param value - candidate
+ * @param path - JSON pointer of `value`
+ */
+const condition = (value: unknown, path: string): void => {
+    if (!isObject(value)) {
+        fail(path, 'must be an object');
+        return;
+    }
+    const keys = Object.keys(value);
+    const [op] = keys;
+    if (op === undefined || keys.length !== 1 || !operators.includes(op)) {
+        fail(path, `must have exactly one of ${operatorList}`);
+        return;
+    }
+    const argument = value[op];
+    const at = `${path}/${op}`;
+    switch (op) {
+        case 'and':
+        case 'or': {
+            const parts = array(argument, at);
+            if (parts.length === 0) {
+                fail(at, 'must hold at least 1 condition');
+            }
+            for (const [index, part] of parts.entries()) {
+                condition(part, `${at}/${index}`);
+            }
+            break;
+        }
+        case 'not': {
+            condition(argument, at);
+            break;
+        }
+        case 'const': {
+            if (typeof argument !== 'boolean') {
+                fail(at, 'must be a boolean');
+            }
+            break;
+        }
+        case 'isNull': {
+            operand(argument, at);
+            break;
+        }
+        case 'code': {
+            identifier(argument, at);
+            break;
+        }
+        case 'visible': {
+            const target = object(argument, at, ['view', 'via']);
+            if (typeof target.view !== 'string' || !viewIdPattern.test(target.view)) {
+                fail(`${at}/view`, 'must be a view id: resource.view');
+            }
+            names(target.via, `${at}/via`, true);
+            break;
+        }
+        default: {
+            const pair = array(argument, at);
+            if (pair.length !== 2) {
+                fail(at, 'must hold exactly 2 operands');
+            }
+            operand(pair[0], `${at}/0`);
+            operand(pair[1], `${at}/1`);
+        }
+    }
+};
+
+const rule = (value: unknown, path: string): void => {
+    const doc = object(value, path, ['name', 'condition'], ['reason']);
+    identifier(doc.name, `${path}/name`);
+    condition(doc.condition, `${path}/condition`);
+    if (Object.hasOwn(doc, 'reason') && (typeof doc.reason !== 'string' || doc.reason === '')) {
+        fail(`${path}/reason`, 'must be a non-empty string');
+    }
+};
+
+const rules = (value: unknown, path: string): void => {
+    for (const [index, item] of array(value, path).entries()) {
+        rule(item, `${path}/${index}`);
+    }
+};
+
+const resource = (value: unknown, path: string): void => {
+    const doc = object(value, path, [
+        'key',
+        'columns',
+        'immutable',
+        'facts',
+        'code',
+        'views',
+        'near',
+    ]);
+    names(doc.key, `${path}/key`, true);
+    const columns = nameMap(doc.columns, `${path}/columns`);
+    for (const [name, type] of Object.entries(columns)) {
+        valueType(type, `${path}/columns/${name}`);
+    }
+    names(doc.immutable, `${path}/immutable`, false);
+    for (const [index, fact] of array(doc.facts, `${path}/facts`).entries()) {
+        const at = `${path}/facts/${index}`;
+        const factDoc = object(fact, at, ['name', 'key', 'type']);
+        identifier(factDoc.name, `${at}/name`);
+        names(factDoc.key, `${at}/key`, true);
+        factType(factDoc.type, `${at}/type`);
+    }
+    for (const [index, code] of array(doc.code, `${path}/code`).entries()) {
+        const at = `${path}/code/${index}`;
+        const codeDoc = object(code, at, ['name', 'columns', 'facts'], ['scope']);
+        identifier(codeDoc.name, `${at}/name`);
+        names(codeDoc.columns, `${at}/columns`, false);
+        names(codeDoc.facts, `${at}/facts`, false);
+        if (Object.hasOwn(codeDoc, 'scope')) {
+            condition(codeDoc.scope, `${at}/scope`);
+        }
+    }
+    const views = nameMap(doc.views, `${path}/views`);
+    for (const [name, view] of Object.entries(views)) {
+        const at = `${path}/views/${name}`;
+        const viewDoc = object(view, at, ['columns', 'allow', 'deny']);
+        names(viewDoc.columns, `${at}/columns`, true);
+        rules(viewDoc.allow, `${at}/allow`);
+        rules(viewDoc.deny, `${at}/deny`);
+    }
+    rules(doc.near, `${path}/near`);
+};
+
+/**
+ * Checks a document has the shape `policy.schema.json` describes, and nothing more: names, types and references are
+ * checked afterwards. Equivalent to validating against the schema, which a property test holds it to.
+ *
+ * @param value - an imported spec, or the builder's output
+ * @returns the same value, typed
+ * @throws {LamassuPolicyError} with `kind: 'shape'`, at the first place (in document order) the shape is wrong
+ */
+export const checkShape = (value: unknown): PolicyDocument => {
+    const doc = object(value, '', ['lamassu', 'subject', 'facts', 'resources']);
+    if (doc.lamassu !== '0.1') {
+        fail('/lamassu', 'must be "0.1", the version of SPEC.md this implementation follows');
+    }
+    if (doc.subject !== 'string' && doc.subject !== 'integer') {
+        fail('/subject', 'must be "string" or "integer"');
+    }
+    for (const [index, fact] of array(doc.facts, '/facts').entries()) {
+        const at = `/facts/${index}`;
+        const factDoc = object(fact, at, ['name', 'type']);
+        identifier(factDoc.name, `${at}/name`);
+        factType(factDoc.type, `${at}/type`);
+    }
+    const resources = nameMap(doc.resources, '/resources');
+    for (const [name, resourceDoc] of Object.entries(resources)) {
+        resource(resourceDoc, `/resources/${name}`);
+    }
+    return value as PolicyDocument;
+};

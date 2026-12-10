@@ -34,10 +34,15 @@
   "files": [
     "dist",
     "!dist/**/*.map",
-    "!dist/tsconfig.tsbuildinfo"
+    "!dist/tsconfig.tsbuildinfo",
+    "!dist/file-content.*",
+    "!dist/policy-schema.*",
+    "out",
+    "!out/.generated.json"
   ],
   "exports": {
-    ".": "./dist/lamassu.js"
+    ".": "./dist/lamassu.js",
+    "./policy.schema.json": "./out/policy.schema.json"
   },
   "imports": {
     "#internal/*": "./dist/*",

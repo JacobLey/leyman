@@ -1,0 +1,197 @@
+/* eslint-disable import-x/no-extraneous-dependencies -- only loaded by the build-time populate-files target and tests, never by consumers */
+import type { NestableSchema } from 'juniper';
+import {
+    arraySchema,
+    booleanSchema,
+    defineRecursive,
+    enumSchema,
+    mergeSchema,
+    numberSchema,
+    objectSchema,
+    stringSchema,
+    tupleSchema,
+} from 'juniper';
+
+// The patterns are written out rather than with `\w`, so they read the same in every regular expression dialect
+const identifierPattern = '^[A-Za-z][A-Za-z0-9_]*$';
+const identifier = stringSchema({ pattern: identifierPattern });
+
+const names = arraySchema(identifier).uniqueItems(true);
+const someNames = names.minItems(1);
+
+const valueType = enumSchema({
+    enum: [
+        'boolean',
+        'boolean?',
+        'integer',
+        'integer?',
+        'set<integer>',
+        'set<integer>?',
+        'set<string>',
+        'set<string>?',
+        'string',
+        'string?',
+        'timestamp',
+        'timestamp?',
+    ] as const,
+});
+
+const namedValueTypes = objectSchema()
+    .patternProperties(identifierPattern, valueType)
+    .additionalProperties(false);
+
+const recordType = objectSchema({
+    properties: { fields: namedValueTypes, nullable: booleanSchema() },
+    required: ['fields', 'nullable'],
+    additionalProperties: false,
+});
+
+const factType = mergeSchema().anyOf([valueType, recordType]);
+
+const safeInteger = numberSchema({
+    type: 'integer',
+    minimum: -Number.MAX_SAFE_INTEGER,
+    maximum: Number.MAX_SAFE_INTEGER,
+});
+
+const literalValue = mergeSchema().anyOf([
+    stringSchema(),
+    safeInteger,
+    booleanSchema(),
+    arraySchema(stringSchema()),
+    arraySchema(safeInteger),
+]);
+
+const contextName = enumSchema({ enum: ['now', 'subject'] as const });
+
+const operand = mergeSchema()
+    .anyOf([
+        objectSchema({
+            properties: { column: identifier },
+            required: ['column'],
+            additionalProperties: false,
+        }),
+        objectSchema({
+            properties: { fact: identifier, field: identifier },
+            required: ['fact'],
+            additionalProperties: false,
+        }),
+        objectSchema({
+            properties: { context: contextName },
+            required: ['context'],
+            additionalProperties: false,
+        }),
+        objectSchema({
+            properties: { literal: literalValue },
+            required: ['literal'],
+            additionalProperties: false,
+        }),
+    ])
+    .define('Operand');
+
+const pair = tupleSchema().prefixItem(operand).prefixItem(operand);
+
+const visibleTarget = objectSchema({
+    properties: {
+        view: stringSchema({ pattern: '^[A-Za-z][A-Za-z0-9_]*\\.[A-Za-z][A-Za-z0-9_]*$' }),
+        via: someNames,
+    },
+    required: ['view', 'via'],
+    additionalProperties: false,
+});
+
+/**
+ * An object of exactly one key: how every condition is written.
+ *
+ * @param key - the condition's operator
+ * @param value - schema of its argument
+ * @returns schema of the condition
+ */
+const only = (key: string, value: NestableSchema<unknown>): NestableSchema<unknown> =>
+    objectSchema({ required: [key] as never, additionalProperties: false }).properties({
+        [key]: value,
+    } as never);
+
+const comparisons = ['eq', 'ne', 'lt', 'le', 'gt', 'ge', 'in', 'intersects'] as const;
+
+const condition = defineRecursive<unknown>('Condition', self => {
+    const parts = arraySchema(self).minItems(1);
+    return mergeSchema().anyOf([
+        only('and', parts),
+        only('or', parts),
+        only('not', self),
+        only('const', booleanSchema()),
+        ...comparisons.map(op => only(op, pair)),
+        only('isNull', operand),
+        only('visible', visibleTarget),
+        only('code', identifier),
+    ]);
+});
+
+const rule = objectSchema({
+    properties: { name: identifier, reason: stringSchema({ minLength: 1 }), condition },
+    required: ['name', 'condition'],
+    additionalProperties: false,
+}).define('Rule');
+
+const rules = arraySchema(rule);
+
+const rowFact = objectSchema({
+    properties: { name: identifier, key: someNames, type: factType },
+    required: ['name', 'key', 'type'],
+    additionalProperties: false,
+});
+
+const codeRule = objectSchema({
+    properties: { name: identifier, columns: names, facts: names, scope: condition },
+    required: ['name', 'columns', 'facts'],
+    additionalProperties: false,
+});
+
+const view = objectSchema({
+    properties: { columns: someNames, allow: rules, deny: rules },
+    required: ['columns', 'allow', 'deny'],
+    additionalProperties: false,
+});
+
+const resource = objectSchema({
+    properties: {
+        key: someNames,
+        columns: namedValueTypes,
+        immutable: names,
+        facts: arraySchema(rowFact),
+        code: arraySchema(codeRule),
+        views: objectSchema()
+            .patternProperties(identifierPattern, view)
+            .additionalProperties(false),
+        near: rules,
+    },
+    required: ['key', 'columns', 'immutable', 'facts', 'code', 'views', 'near'],
+    additionalProperties: false,
+}).define('Resource');
+
+const viewerFact = objectSchema({
+    properties: { name: identifier, type: factType },
+    required: ['name', 'type'],
+    additionalProperties: false,
+});
+
+/**
+ * The JSON Schema of a policy document (SPEC.md, "Policy documents"), published as `lamassu/policy.schema.json`.
+ * Only the shape: names, types and references are checked when the policy is defined.
+ */
+export const policySchema = objectSchema({
+    title: 'lamassu policy document',
+    description:
+        'A lamassu policy as plain data. See SPEC.md in https://github.com/JacobLey/leyman/tree/main/tools/lamassu',
+    properties: {
+        lamassu: enumSchema({ enum: ['0.1'] as const }),
+        subject: enumSchema({ enum: ['integer', 'string'] as const }),
+        facts: arraySchema(viewerFact),
+        resources: objectSchema()
+            .patternProperties(identifierPattern, resource)
+            .additionalProperties(false),
+    },
+    required: ['lamassu', 'subject', 'facts', 'resources'],
+    additionalProperties: false,
+});

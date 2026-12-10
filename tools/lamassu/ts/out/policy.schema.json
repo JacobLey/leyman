@@ -1,0 +1,732 @@
+{
+  "type": "object",
+  "title": "lamassu policy document",
+  "description": "A lamassu policy as plain data. See SPEC.md in https://github.com/JacobLey/leyman/tree/main/tools/lamassu",
+  "additionalProperties": false,
+  "properties": {
+    "lamassu": {
+      "const": "0.1"
+    },
+    "subject": {
+      "enum": [
+        "integer",
+        "string"
+      ]
+    },
+    "facts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "boolean",
+                  "boolean?",
+                  "integer",
+                  "integer?",
+                  "set<integer>",
+                  "set<integer>?",
+                  "set<string>",
+                  "set<string>?",
+                  "string",
+                  "string?",
+                  "timestamp",
+                  "timestamp?"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "fields": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "patternProperties": {
+                      "^[A-Za-z][A-Za-z0-9_]*$": {
+                        "enum": [
+                          "boolean",
+                          "boolean?",
+                          "integer",
+                          "integer?",
+                          "set<integer>",
+                          "set<integer>?",
+                          "set<string>",
+                          "set<string>?",
+                          "string",
+                          "string?",
+                          "timestamp",
+                          "timestamp?"
+                        ]
+                      }
+                    }
+                  },
+                  "nullable": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "fields",
+                  "nullable"
+                ]
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "type"
+        ]
+      }
+    },
+    "resources": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^[A-Za-z][A-Za-z0-9_]*$": {
+          "$ref": "#/$defs/Resource"
+        }
+      }
+    }
+  },
+  "required": [
+    "lamassu",
+    "subject",
+    "facts",
+    "resources"
+  ],
+  "$defs": {
+    "Condition": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "and": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            }
+          },
+          "required": [
+            "and"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "or": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/Condition"
+              }
+            }
+          },
+          "required": [
+            "or"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/Condition"
+            }
+          },
+          "required": [
+            "not"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "const": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "const"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "eq": {
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2,
+              "items": false,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "$ref": "#/$defs/Operand"
+                }
+              ]
+            }
+          },
+          "required": [
+            "eq"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ne": {
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2,
+              "items": false,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "$ref": "#/$defs/Operand"
+                }
+              ]
+            }
+          },
+          "required": [
+            "ne"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "lt": {
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2,
+              "items": false,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "$ref": "#/$defs/Operand"
+                }
+              ]
+            }
+          },
+          "required": [
+            "lt"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "le": {
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2,
+              "items": false,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "$ref": "#/$defs/Operand"
+                }
+              ]
+            }
+          },
+          "required": [
+            "le"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "gt": {
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2,
+              "items": false,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "$ref": "#/$defs/Operand"
+                }
+              ]
+            }
+          },
+          "required": [
+            "gt"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "ge": {
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2,
+              "items": false,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "$ref": "#/$defs/Operand"
+                }
+              ]
+            }
+          },
+          "required": [
+            "ge"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "in": {
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2,
+              "items": false,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "$ref": "#/$defs/Operand"
+                }
+              ]
+            }
+          },
+          "required": [
+            "in"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "intersects": {
+              "type": "array",
+              "maxItems": 2,
+              "minItems": 2,
+              "items": false,
+              "prefixItems": [
+                {
+                  "$ref": "#/$defs/Operand"
+                },
+                {
+                  "$ref": "#/$defs/Operand"
+                }
+              ]
+            }
+          },
+          "required": [
+            "intersects"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "isNull": {
+              "$ref": "#/$defs/Operand"
+            }
+          },
+          "required": [
+            "isNull"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "visible": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "view": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]*\\.[A-Za-z][A-Za-z0-9_]*$"
+                },
+                "via": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                  }
+                }
+              },
+              "required": [
+                "view",
+                "via"
+              ]
+            }
+          },
+          "required": [
+            "visible"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+            }
+          },
+          "required": [
+            "code"
+          ]
+        }
+      ]
+    },
+    "Operand": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "column": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+            }
+          },
+          "required": [
+            "column"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "fact": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+            },
+            "field": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+            }
+          },
+          "required": [
+            "fact"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "context": {
+              "enum": [
+                "now",
+                "subject"
+              ]
+            }
+          },
+          "required": [
+            "context"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "literal": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "boolean"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                }
+              ]
+            }
+          },
+          "required": [
+            "literal"
+          ]
+        }
+      ]
+    },
+    "Resource": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "key": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+          }
+        },
+        "columns": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[A-Za-z][A-Za-z0-9_]*$": {
+              "enum": [
+                "boolean",
+                "boolean?",
+                "integer",
+                "integer?",
+                "set<integer>",
+                "set<integer>?",
+                "set<string>",
+                "set<string>?",
+                "string",
+                "string?",
+                "timestamp",
+                "timestamp?"
+              ]
+            }
+          }
+        },
+        "immutable": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+          }
+        },
+        "facts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+              },
+              "key": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                }
+              },
+              "type": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "boolean",
+                      "boolean?",
+                      "integer",
+                      "integer?",
+                      "set<integer>",
+                      "set<integer>?",
+                      "set<string>",
+                      "set<string>?",
+                      "string",
+                      "string?",
+                      "timestamp",
+                      "timestamp?"
+                    ]
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "fields": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "patternProperties": {
+                          "^[A-Za-z][A-Za-z0-9_]*$": {
+                            "enum": [
+                              "boolean",
+                              "boolean?",
+                              "integer",
+                              "integer?",
+                              "set<integer>",
+                              "set<integer>?",
+                              "set<string>",
+                              "set<string>?",
+                              "string",
+                              "string?",
+                              "timestamp",
+                              "timestamp?"
+                            ]
+                          }
+                        }
+                      },
+                      "nullable": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "fields",
+                      "nullable"
+                    ]
+                  }
+                ]
+              }
+            },
+            "required": [
+              "name",
+              "key",
+              "type"
+            ]
+          }
+        },
+        "code": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+              },
+              "columns": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                }
+              },
+              "facts": {
+                "type": "array",
+                "uniqueItems": true,
+                "items": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                }
+              },
+              "scope": {
+                "$ref": "#/$defs/Condition"
+              }
+            },
+            "required": [
+              "name",
+              "columns",
+              "facts"
+            ]
+          }
+        },
+        "views": {
+          "type": "object",
+          "additionalProperties": false,
+          "patternProperties": {
+            "^[A-Za-z][A-Za-z0-9_]*$": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "columns": {
+                  "type": "array",
+                  "minItems": 1,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                  }
+                },
+                "allow": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Rule"
+                  }
+                },
+                "deny": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/$defs/Rule"
+                  }
+                }
+              },
+              "required": [
+                "columns",
+                "allow",
+                "deny"
+              ]
+            }
+          }
+        },
+        "near": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rule"
+          }
+        }
+      },
+      "required": [
+        "key",
+        "columns",
+        "immutable",
+        "facts",
+        "code",
+        "views",
+        "near"
+      ]
+    },
+    "Rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "condition": {
+          "$ref": "#/$defs/Condition"
+        }
+      },
+      "required": [
+        "name",
+        "condition"
+      ]
+    }
+  }
+}
