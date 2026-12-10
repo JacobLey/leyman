@@ -6,6 +6,7 @@ packages:
   - tools/generated-signature/*
   - tools/aws-emulator-launch/*
   - tools/idempotency-keys/*
+  - tools/lamassu/*
   - tools/test-chain/*
   - e2e/*
   - demos/*

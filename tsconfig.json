@@ -204,6 +204,9 @@
     },
     {
       "path": "./e2e/juniper-comparison"
+    },
+    {
+      "path": "./tools/lamassu/ts"
     }
   ]
 }

@@ -3691,6 +3691,9 @@ importers:
       juniper-validator:
         specifier: workspace:^
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+      lamassu:
+        specifier: workspace:^
+        version: file:tools/lamassu/ts
       lease-cache:
         specifier: workspace:^
         version: file:tools/lease-cache
@@ -5418,6 +5421,75 @@ importers:
       sinon:
         specifier: 'catalog:'
         version: 22.1.0
+      typescript:
+        specifier: 'catalog:'
+        version: '@typescript/typescript6@6.0.2'
+
+  tools/lamassu/test-vectors:
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 'catalog:'
+        version: 2.6.4
+
+  tools/lamassu/ts:
+    devDependencies:
+      '@biomejs/biome':
+        specifier: 'catalog:'
+        version: 2.6.4
+      '@leyman/configs':
+        specifier: workspace:^
+        version: file:leyman/configs
+      '@leyman/eslint-config':
+        specifier: workspace:^
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+      '@leyman/expect':
+        specifier: workspace:^
+        version: file:leyman/expect
+      '@leyman/lamassu-test-vectors':
+        specifier: workspace:^
+        version: file:tools/lamassu/test-vectors
+      '@swc/cli':
+        specifier: 'catalog:'
+        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+      '@swc/core':
+        specifier: 'catalog:'
+        version: 1.16.20(@swc/helpers@0.5.23)
+      '@types/mocha':
+        specifier: 'catalog:'
+        version: 10.0.10
+      '@types/node':
+        specifier: catalog:node-22
+        version: 22.20.5
+      '@typescript/native':
+        specifier: 'catalog:'
+        version: typescript@7.0.2
+      ajv:
+        specifier: 'catalog:'
+        version: 8.20.0
+      c8:
+        specifier: 'catalog:'
+        version: 12.0.0
+      eslint:
+        specifier: 'catalog:'
+        version: 10.14.0(supports-color@10.2.2)
+      expect-type:
+        specifier: 'catalog:'
+        version: 1.4.0
+      fast-check:
+        specifier: 'catalog:'
+        version: 4.10.3
+      juniper:
+        specifier: workspace:^
+        version: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
+      load-populate-files:
+        specifier: workspace:^
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+      mocha:
+        specifier: 'catalog:'
+        version: 12.0.3
+      mocha-chain:
+        specifier: workspace:^
+        version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -8144,6 +8216,9 @@ packages:
 
   '@leyman/idempotency-keys-test-vectors@file:tools/idempotency-keys/test-vectors':
     resolution: {directory: tools/idempotency-keys/test-vectors, type: directory}
+
+  '@leyman/lamassu-test-vectors@file:tools/lamassu/test-vectors':
+    resolution: {directory: tools/lamassu/test-vectors, type: directory}
 
   '@leyman/mutation@file:leyman/mutation':
     resolution: {directory: leyman/mutation, type: directory}
@@ -11805,6 +11880,10 @@ packages:
   ky@2.2.0:
     resolution: {integrity: sha512-4+B63kyZt+Y8snQiUGydK1vgY9xYQJZEh9K/nIAIEts+gYJzy1EiAw3BbK8xpWRuWUpN70SNCMjqRGTm75xxIA==}
     engines: {node: '>=22'}
+
+  lamassu@file:tools/lamassu/ts:
+    resolution: {directory: tools/lamassu/ts, type: directory}
+    engines: {node: '>=22.12.0'}
 
   language-subtag-registry@0.3.23:
     resolution: {integrity: sha512-0K65Lea881pHotoGEa5gDlMxt3pctLi2RplBb7Ezh4rRdLEOtgi7n4EwK9lamnUCkKBqaeKRVebTq6BAxSkpXQ==}
@@ -17104,6 +17183,8 @@ snapshots:
 
   '@leyman/idempotency-keys-test-vectors@file:tools/idempotency-keys/test-vectors': {}
 
+  '@leyman/lamassu-test-vectors@file:tools/lamassu/test-vectors': {}
+
   '@leyman/mutation@file:leyman/mutation(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))':
     dependencies:
       '@leyman/nx-plugin': file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
@@ -21557,6 +21638,8 @@ snapshots:
       vary: 1.1.2
 
   ky@2.2.0: {}
+
+  lamassu@file:tools/lamassu/ts: {}
 
   language-subtag-registry@0.3.23: {}
 

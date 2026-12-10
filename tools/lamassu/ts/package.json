@@ -1,0 +1,68 @@
+{
+  "name": "lamassu",
+  "version": "0.0.1",
+  "description": "A typed authorization gate that checks every row before your app sees it, with rules as data, batched fact loading and verdicts that explain themselves.",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "type": "module",
+  "author": "JacobLey",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/JacobLey/leyman.git",
+    "directory": "tools/lamassu/ts"
+  },
+  "homepage": "https://github.com/JacobLey/leyman/tree/main/tools/lamassu/ts#readme",
+  "bugs": {
+    "url": "https://github.com/JacobLey/leyman/issues"
+  },
+  "keywords": [
+    "authorization",
+    "authz",
+    "access-control",
+    "permissions",
+    "row-level-security",
+    "policy",
+    "abac",
+    "rebac",
+    "fine-grained-authorization",
+    "typescript"
+  ],
+  "sideEffects": false,
+  "types": "./dist/lamassu.d.ts",
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/tsconfig.tsbuildinfo"
+  ],
+  "exports": {
+    ".": "./dist/lamassu.js"
+  },
+  "imports": {
+    "#internal/*": "./dist/*",
+    "#test/*": "./dist-test/*"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@leyman/configs": "workspace:^",
+    "@leyman/eslint-config": "workspace:^",
+    "@leyman/expect": "workspace:^",
+    "@leyman/lamassu-test-vectors": "workspace:^",
+    "@swc/cli": "catalog:",
+    "@swc/core": "catalog:",
+    "@types/mocha": "catalog:",
+    "@types/node": "catalog:node-22",
+    "@typescript/native": "catalog:",
+    "ajv": "catalog:",
+    "c8": "catalog:",
+    "eslint": "catalog:",
+    "expect-type": "catalog:",
+    "fast-check": "catalog:",
+    "juniper": "workspace:^",
+    "load-populate-files": "workspace:^",
+    "mocha": "catalog:",
+    "mocha-chain": "workspace:^",
+    "typescript": "catalog:"
+  }
+}
