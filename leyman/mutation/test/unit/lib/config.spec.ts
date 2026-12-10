@@ -85,6 +85,59 @@ suite('mutationConfig', () => {
         expect(options.buildCommand).to.contain(` ${Path.join(packageRoot, 'node_modules')} `);
     });
 
+    withPackage.test(
+        'Gives the sandbox the Biome config from a directory above',
+        async ({ packageRoot, write }) => {
+            await write('biome.json', '{}');
+            await write('nested/biome.jsonc', '{}');
+            await write('nested/package/package.json', JSON.stringify({ name: 'nested' }));
+            await write('nested/package/test/unit/a.spec.ts');
+
+            const { options } = await mutationConfig({
+                packageRoot: Path.join(packageRoot, 'nested/package'),
+                tempRoot,
+            });
+
+            expect(options.buildCommand).to.match(
+                new RegExp(
+                    String.raw`^bash \S+/scripts/build-sandbox\.sh \S+ \S+/swc-compile\.sh ${RegExp.escape(Path.join(packageRoot, 'nested/biome.jsonc'))}$`,
+                    'v'
+                )
+            );
+        }
+    );
+
+    withPackage.test(
+        'Prefers biome.json to biome.jsonc in one directory',
+        async ({ packageRoot, write }) => {
+            await write('biome.json', '{}');
+            await write('biome.jsonc', '{}');
+            await write('package/package.json', JSON.stringify({ name: 'nested' }));
+            await write('package/test/unit/a.spec.ts');
+
+            const { options } = await mutationConfig({
+                packageRoot: Path.join(packageRoot, 'package'),
+                tempRoot,
+            });
+
+            expect(options.buildCommand).to.match(
+                new RegExp(` ${RegExp.escape(Path.join(packageRoot, 'biome.json'))}$`, 'v')
+            );
+        }
+    );
+
+    withPackage.test(
+        'Leaves a Biome config of the package to its copy',
+        async ({ packageRoot, write }) => {
+            await write('biome.jsonc', '{}');
+            await write('test/unit/a.spec.ts');
+
+            const { options } = await mutationConfig({ packageRoot, tempRoot });
+
+            expect(options.buildCommand).to.match(/\/swc-compile\.sh$/v);
+        }
+    );
+
     withPackage.test('Loads the mocha runner by URL', async ({ packageRoot, write }) => {
         await write('test/unit/a.spec.ts');
 

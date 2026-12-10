@@ -101,6 +101,53 @@ const isDirectory = async (directory: string): Promise<boolean> => {
 };
 
 /**
+ * Whether a file exists.
+ *
+ * @param file - the path to check
+ * @returns true when it is a file
+ */
+const isFile = async (file: string): Promise<boolean> => {
+    try {
+        const stats = await stat(file);
+        return stats.isFile();
+    } catch {
+        return false;
+    }
+};
+
+/**
+ * The file names Biome looks for in each directory, in its order.
+ */
+const biomeConfigNames = ['biome.json', 'biome.jsonc'];
+
+/**
+ * The Biome config a package's files are formatted with when the package has none of its own: the nearest one in a
+ * directory above it, as Biome itself searches upward from where it runs.
+ *
+ * Tests that format content (populate-files' check of a generated file, for one) get the workspace's style in the
+ * package, but the sandbox is a copy of the package alone, under the temporary directory, where Biome would find no
+ * config and use its defaults. The build gives the sandbox a config extending this one, so tests format alike in both.
+ *
+ * @param packageRoot - the package's directory
+ * @returns the config's path, or null when the package has its own (copied with it) or none applies
+ */
+const inheritedBiomeConfig = async (packageRoot: string): Promise<string | null> => {
+    for (let directory = packageRoot; ; ) {
+        for (const name of biomeConfigNames) {
+            const config = Path.join(directory, name);
+            if (await isFile(config)) {
+                return directory === packageRoot ? null : config;
+            }
+        }
+        const parent = Path.dirname(directory);
+        if (parent === directory) {
+            return null;
+        }
+        directory = parent;
+    }
+};
+
+/**
  * Reads the name in a package's `package.json`.
  *
  * @param packageRoot - the package's directory
@@ -164,6 +211,7 @@ export const mutationConfig = async ({
     }
 
     const paths = mutationPaths({ packageName: name, tempRoot });
+    const biomeConfig = await inheritedBiomeConfig(packageRoot);
     return {
         options: {
             mutate: [...mutate],
@@ -177,7 +225,10 @@ export const mutationConfig = async ({
                 'no-config': true,
                 'no-package': true,
             },
-            buildCommand: `bash ${buildScript} ${Path.join(packageRoot, 'node_modules')} ${swcCompile}`,
+            buildCommand: [
+                `bash ${buildScript} ${Path.join(packageRoot, 'node_modules')} ${swcCompile}`,
+                ...(biomeConfig === null ? [] : [biomeConfig]),
+            ].join(' '),
             // The build links node_modules itself, since it needs the dependencies before StrykerJS would link them
             symlinkNodeModules: false,
             // StrykerJS rewrites the tsconfig it finds in the sandbox, loading `typescript` to do so. Nothing reads it
