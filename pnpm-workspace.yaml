@@ -141,6 +141,11 @@ overrides:
   # has had no release since. Remove once a miniflare 4 release depends on >=0.35.5.
   miniflare>sharp: 0.35.5
   # fork-manifest:end
+  # fork-manifest:repo-only
+  # @stryker-mutator/core 10 depends on typed-rest-client ~2.3.0 (for its dashboard reporter), which pins qs exactly at
+  # 6.15.1, below the DoS fixes in 6.16.1. typed-rest-client 3 allows ^6.16.1. Remove once StrykerJS depends on it.
+  typed-rest-client>qs: ^6.17.1
+  # fork-manifest:end
   # eslint, nx, mocha, test-exclude, typescript-estree, sonarjs and @swc/cli allow minimatch 10 (or 9) at most, below
   # the pattern amplification fix in 11.0.1, and mocha and test-exclude allow glob 13 at most, below the abort fix in
   # 14.0.2. They only call APIs both majors share. Remove each once none of them allows a version below its fix.
@@ -226,7 +231,7 @@ catalog:
   eslint: ^10.14.0
   eslint-config-prettier: ^10.1.8
   expect-type: ^1.4.0
-  fast-xml-parser: ^5.12.0
+  fast-xml-parser: ^5.12.1
   fast-check: ^4.10.3
   fast-equals: ^6.2.1
   fastify: ^5.12.6
