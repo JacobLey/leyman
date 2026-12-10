@@ -85,6 +85,29 @@ suite('loadXsd substitution groups', () => {
         });
     });
 
+    test("Includes members of members, but not other heads' members, and reads only an unqualified substitutionGroup", async () => {
+        const { elements } = await loadSchema(
+            `<xs:element name="r"><xs:complexType><xs:sequence>
+                <xs:element ref="h"/><xs:element ref="k"/>
+            </xs:sequence></xs:complexType></xs:element>
+            <xs:element name="h" type="xs:int"/>
+            <xs:element name="m1" type="xs:int" p:substitutionGroup="missing" substitutionGroup="h" xmlns:p="urn:p"/>
+            <xs:element name="m2" type="xs:int" substitutionGroup="m1"/>
+            <xs:element name="k" type="xs:int"/>
+            <xs:element name="n" type="xs:int" substitutionGroup="k"/>`
+        );
+        const [h, k] = (elements[0]!.type as x.ComplexType).content!.particles as x.Choice[];
+        expect(h!.particles.map(particle => (particle as x.Element).name)).to.deep.equal([
+            'h',
+            'm1',
+            'm2',
+        ]);
+        expect(k!.particles.map(particle => (particle as x.Element).name)).to.deep.equal([
+            'k',
+            'n',
+        ]);
+    });
+
     test('Uses the global declarations themselves as the particles', async () => {
         const set = await loadSchema(
             `${types}<xs:element name="shape" type="t:Shape"/>

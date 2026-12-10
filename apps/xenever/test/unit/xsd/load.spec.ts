@@ -185,6 +185,14 @@ suite('loadXsd files', () => {
             );
         });
 
+        test('A relative location with a colon after a slash is a local path', async () => {
+            const { elements } = await loadFiles({
+                [mainPath]: schema('<xs:include schemaLocation="ab/cd:e.xsd" id="included"/>'),
+                '/schemas/ab/cd:e.xsd': schema('<xs:element name="a"/>'),
+            });
+            expect(elements.map(({ name }) => name)).to.deep.equal(['a']);
+        });
+
         test('An unreadable include names where it is included', async () => {
             await expect(loadSchema('<xs:include schemaLocation="gone.xsd"/>')).to.be.rejectedWith(
                 XeneverLoadError,
@@ -244,6 +252,17 @@ suite('loadXsd files', () => {
                 XeneverInvalidSchemaError,
                 /The imported schema targets `urn:t`, not `urn:x`/v,
                 { filePath: '/schemas/a.xsd' }
+            );
+        });
+
+        test('An imported file without a target namespace targets no namespace', async () => {
+            await expectSchemaError(
+                loadFiles({
+                    [mainPath]: schema('<xs:import namespace="urn:a" schemaLocation="a.xsd"/>'),
+                    '/schemas/a.xsd': schema(''),
+                }),
+                XeneverInvalidSchemaError,
+                /^The imported schema targets no namespace, not `urn:a`/v
             );
         });
 
@@ -328,6 +347,20 @@ suite('loadXsd files', () => {
             expect(elements).to.have.length(1);
         });
 
+        test('Read only their unqualified name and id, and xml:lang, and annotations around includes and components', async () => {
+            const { elements } = await loadFiles({
+                [mainPath]: schema(
+                    `<xs:annotation/><xs:include schemaLocation="other.xsd"/><xs:annotation/>
+                    <xs:element p:name="c" p:id="1 2" p:lang="not a language" name="a" xmlns:p="urn:p"/>
+                    <xs:annotation><xs:appinfo><xs:element id="1a"/></xs:appinfo></xs:annotation>
+                    <xs:element name="r"><xs:complexType><xs:sequence id="s"><xs:element ref="a"/></xs:sequence></xs:complexType></xs:element>`,
+                    'blockDefault="extension" finalDefault="extension"'
+                ),
+                '/schemas/other.xsd': schema('<xs:element name="c"/>'),
+            });
+            expect(elements.map(({ name }) => name)).to.deep.equal(['a', 'r', 'c']);
+        });
+
         test('Take ids only from XSD elements, not from documentation', async () => {
             const { elements } = await loadSchema(
                 '<xs:annotation><xs:documentation><xs:element id="s"/></xs:documentation></xs:annotation><xs:element name="a" id="s"/>'
@@ -342,6 +375,10 @@ suite('loadXsd files', () => {
                 'xml:lang="EN"'
             );
             expect(elements).to.have.length(1);
+            const based = await loadSchema(
+                '<xs:element name="a" xml:base="https://example.com/"/>'
+            );
+            expect(based.elements).to.have.length(1);
             await expectSchemaError(
                 loadSchema('', 'xml:lang="en_US"'),
                 XeneverInvalidSchemaError,
@@ -428,6 +465,42 @@ suite('loadXsd files', () => {
             await expect(
                 loadSchema(body, attributes, { ordered: ['{urn:other}Body'] })
             ).to.be.rejectedWith(XeneverOptionError, /did you mean "\{urn:t\}Body"\?$/v);
+            await expect(loadSchema(body, attributes, { ordered: ['Head'] })).to.be.rejectedWith(
+                XeneverOptionError,
+                /or local alone for no namespace$/v
+            );
+        });
+
+        test('Suggests every name in another namespace with the local name, and no other', async () => {
+            await expect(
+                loadFiles(
+                    {
+                        [mainPath]: schema(
+                            `<xs:import namespace="urn:o" schemaLocation="other.xsd"/>
+                            <xs:complexType name="Body"><xs:sequence><xs:element name="p" type="xs:int"/></xs:sequence></xs:complexType>
+                            <xs:complexType name="Head"/>`,
+                            'targetNamespace="urn:t"'
+                        ),
+                        '/schemas/other.xsd': schema(
+                            '<xs:element name="Body"/>',
+                            'targetNamespace="urn:o"'
+                        ),
+                    },
+                    { ordered: ['Body'] }
+                )
+            ).to.be.rejectedWith(
+                XeneverOptionError,
+                /for no namespace: did you mean "\{urn:t\}Body" or "\{urn:o\}Body"\?$/v
+            );
+        });
+
+        test('Names a global element whose anonymous complex type follows an annotation', async () => {
+            const { elements } = await loadSchema(
+                '<xs:element name="e"><xs:annotation/><xs:complexType><xs:sequence><xs:element name="a" type="xs:int"/></xs:sequence></xs:complexType></xs:element>',
+                '',
+                { ordered: ['e'] }
+            );
+            expect(elements[0]!.type).to.include({ ordered: true });
         });
     });
 

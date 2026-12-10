@@ -92,6 +92,12 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
         /^`t:b` is not allowed in `xs:element`/v,
     ],
     [
+        'a foreign element with an id that is not an NCName',
+        '<xs:element name="a"><t:b id="1a"/></xs:element>',
+        XeneverInvalidSchemaError,
+        /^`t:b` is not allowed in `xs:element`/v,
+    ],
+    [
         'an id that is not an NCName',
         '<xs:element name="a" id="1a"/>',
         XeneverInvalidSchemaError,
@@ -176,6 +182,12 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
         '<xs:element name="a"><xs:key name="k"><xs:selector xpath="b"/><xs:field xpath="@p:c"/></xs:key></xs:element>',
         XeneverInvalidSchemaError,
         /^"@p:c" is not in the XPath subset of identity constraints: The prefix `p` is not bound to a namespace/v,
+    ],
+    [
+        'a field with a prefix only its selector binds',
+        '<xs:element name="a"><xs:key name="k"><xs:selector xpath="p:b" xmlns:p="urn:p"/><xs:field xpath="p:c"/></xs:key></xs:element>',
+        XeneverInvalidSchemaError,
+        /^"p:c" is not in the XPath subset of identity constraints: The prefix `p` is not bound to a namespace/v,
     ],
     [
         'a prefix bound to different namespaces in one constraint',
@@ -749,6 +761,44 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
         /^"t:C" is not a simple type/v,
     ],
     [
+        'an attribute of the complex type it is in',
+        '<xs:complexType name="C"><xs:attribute name="a" type="t:C"/></xs:complexType>',
+        XeneverInvalidSchemaError,
+        /^"t:C" is not a simple type/v,
+    ],
+    [
+        'a reference to an undeclared attribute with the local name of an XML attribute',
+        `<xs:import namespace="urn:p"/>${withAttributes('<xs:attribute ref="p:lang" xmlns:p="urn:p"/>')}`,
+        XeneverInvalidSchemaError,
+        /^Attribute \{urn:p\}lang is not declared/v,
+    ],
+    [
+        'a reference to an undefined attribute group of the XML namespace',
+        `<xs:import namespace="http://www.w3.org/XML/1998/namespace"/>${withAttributes('<xs:attributeGroup ref="xml:other"/>')}`,
+        XeneverInvalidSchemaError,
+        /^Attribute group \{http:[^\}]+\/XML\/1998\/namespace\}other is not defined/v,
+    ],
+    [
+        'a reference to an attribute group named specialAttrs outside the XML namespace',
+        `<xs:import namespace="urn:p"/>${withAttributes('<xs:attributeGroup ref="p:specialAttrs" xmlns:p="urn:p"/>')}`,
+        XeneverInvalidSchemaError,
+        /^Attribute group \{urn:p\}specialAttrs is not defined/v,
+    ],
+    [
+        'a restriction giving a fixed attribute a value its type can not read',
+        `<xs:complexType name="B"><xs:attribute name="a" type="xs:int" fixed="1"/></xs:complexType>
+        <xs:complexType name="D"><xs:complexContent><xs:restriction base="t:B"><xs:attribute name="a" type="xs:int" fixed="one"/></xs:restriction></xs:complexContent></xs:complexType>`,
+        XeneverInvalidSchemaError,
+        /^Attribute a is fixed to "1" by the base type/v,
+    ],
+    [
+        'a restriction of a fixed attribute whose value its type can not read',
+        `<xs:complexType name="B"><xs:attribute name="a" type="xs:int" fixed="one"/></xs:complexType>
+        <xs:complexType name="D"><xs:complexContent><xs:restriction base="t:B"><xs:attribute name="a" type="xs:int" fixed="1"/></xs:restriction></xs:complexContent></xs:complexType>`,
+        XeneverInvalidSchemaError,
+        /^Attribute a is fixed to "one" by the base type/v,
+    ],
+    [
         'a local attribute with a name and a ref',
         withAttributes('<xs:attribute name="a" ref="t:a"/>'),
         XeneverInvalidSchemaError,
@@ -891,6 +941,19 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
         '<xs:element name="e"><xs:complexType><xs:all><xs:element name="a" maxOccurs="2"/></xs:all></xs:complexType></xs:element>',
         XeneverUnsupportedError,
         /^An element that occurs more than once in `xs:all` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'a group reference in xs:all',
+        `<xs:group name="g"><xs:sequence><xs:element name="a"/></xs:sequence></xs:group>
+        <xs:element name="e"><xs:complexType><xs:all><xs:group ref="t:g"/></xs:all></xs:complexType></xs:element>`,
+        XeneverUnsupportedError,
+        /^`xs:group` in `xs:all` \(XSD 1\.1\) is not supported/v,
+    ],
+    [
+        'a sequence in xs:all',
+        '<xs:element name="e"><xs:complexType><xs:all><xs:sequence/></xs:all></xs:complexType></xs:element>',
+        XeneverInvalidSchemaError,
+        /^`xs:sequence` is not allowed here in `xs:all`/v,
     ],
     [
         'an undefined group',
@@ -1097,6 +1160,13 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
     [
         'an extension adding an xs:all',
         derive('extension', '<xs:all><xs:element name="b"/></xs:all>'),
+        XeneverInvalidSchemaError,
+        /^An extension can neither extend nor add an `xs:all`/v,
+    ],
+    [
+        'an extension of a type whose content is an xs:all',
+        `<xs:complexType name="A"><xs:all><xs:element name="a"/></xs:all></xs:complexType>
+        <xs:complexType name="D"><xs:complexContent><xs:extension base="t:A"><xs:sequence><xs:element name="b"/></xs:sequence></xs:extension></xs:complexContent></xs:complexType>`,
         XeneverInvalidSchemaError,
         /^An extension can neither extend nor add an `xs:all`/v,
     ],
@@ -1406,6 +1476,12 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
         /^`block` must be `#all` or a list of `extension`, `restriction` and `substitution`/v,
     ],
     [
+        'an unknown block keyword on a complex type',
+        '<xs:complexType name="C" block="substitution"/>',
+        XeneverInvalidSchemaError,
+        /^`block` must be `#all` or a list of `extension` and `restriction`/v,
+    ],
+    [
         'an unknown final keyword on an element',
         '<xs:element name="a" final="bogus"/>',
         XeneverInvalidSchemaError,
@@ -1461,6 +1537,15 @@ suite('loadXsd errors', () => {
         );
         expect(error.message).to.match(
             / \(at \/xs:schema\/xs:element\/@nillable in \/schemas\/main\.xsd, line 3, column 5\)$/v
+        );
+    });
+
+    test('Locates a declaration with both default and fixed at its fixed', async () => {
+        await expectSchemaError(
+            loadSchema('<xs:element name="a" type="xs:string" default="a" fixed="a"/>', tns),
+            XeneverInvalidSchemaError,
+            /^A declaration has either `default` or `fixed`, not both/v,
+            { path: '/xs:schema/xs:element/@fixed' }
         );
     });
 

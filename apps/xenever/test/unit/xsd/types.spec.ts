@@ -115,6 +115,7 @@ suite('loadXsd types', () => {
             expect(many!.get()).to.equal(section);
             expect(optional!.get()).to.equal(section);
             expect(once).to.include({ kind: 'lazy' });
+            expect(once!.get()).to.equal(section);
             expect(once).not.to.have.any.keys('minOccurs', 'maxOccurs');
         });
 
@@ -146,6 +147,24 @@ suite('loadXsd types', () => {
             });
             const wrapper = types[0]!.type as x.ComplexType;
             expect((wrapper.content!.particles[0] as x.Lazy).get().type).to.equal(wrapper);
+            // Plain data again: no cycle left for JSON to trip on.
+            expect(() => JSON.stringify(elements)).not.to.throw();
+        });
+
+        test('A group two types share keeps the lazy reference walking one of them made', async () => {
+            const { types } = await loadSchema(
+                `<xs:group name="G"><xs:sequence><xs:choice>
+                    <xs:element name="a" type="t:A" minOccurs="0"/>
+                </xs:choice></xs:sequence></xs:group>
+                <xs:complexType name="A"><xs:group ref="t:G"/></xs:complexType>
+                <xs:complexType name="B"><xs:group ref="t:G"/></xs:complexType>`,
+                tns
+            );
+            const [a, b] = types.map(({ type }) => type as x.ComplexType);
+            expect(b!.content).to.equal(a!.content);
+            const [choice] = a!.content!.particles as [x.Choice];
+            expect((choice.particles[0] as x.Lazy).get().type).to.equal(a);
+            expect(() => JSON.stringify(types)).not.to.throw();
         });
     });
 

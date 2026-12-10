@@ -15,7 +15,35 @@ import { loadSchema } from '#test/unit/xsd/helpers.js';
 const tmpDirectory = Path.resolve(import.meta.dirname, '../../tmp');
 
 /**
- * Generates TypeScript for an XSD and imports it (Node strips the types).
+ * Numbers each import's URL.
+ *
+ * @returns the next number
+ */
+const nextImport = ((): (() => number) => {
+    let imports = 0;
+    return () => {
+        imports += 1;
+        return imports;
+    };
+})();
+
+/**
+ * Writes generated TypeScript and imports it (Node strips the types), under a URL of its own: a module is
+ * evaluated once per URL, and mutation testing runs each test again in the same process for every mutant.
+ *
+ * @param fileName - written as `dist-test/tmp/<fileName>.ts`
+ * @param text - the generated TypeScript
+ * @returns the module's exports
+ */
+const importText = async (fileName: string, text: string): Promise<unknown> => {
+    const filePath = Path.join(tmpDirectory, `${fileName}.ts`);
+    await mkdir(tmpDirectory, { recursive: true });
+    await writeFile(filePath, text);
+    return import(`${pathToFileURL(filePath).href}?import=${nextImport()}`);
+};
+
+/**
+ * Generates TypeScript for an XSD and imports it.
  *
  * @param fileName - written as `dist-test/tmp/<fileName>.ts`
  * @param body - the children of `xs:schema`
@@ -24,12 +52,10 @@ const tmpDirectory = Path.resolve(import.meta.dirname, '../../tmp');
 const importGenerated = async (
     fileName: string,
     body: string
-): Promise<Readonly<Record<string, unknown>>> => {
-    const filePath = Path.join(tmpDirectory, `${fileName}.ts`);
-    await mkdir(tmpDirectory, { recursive: true });
-    await writeFile(filePath, generate(await loadSchema(body)).text);
-    return (await import(pathToFileURL(filePath).href)) as Readonly<Record<string, unknown>>;
-};
+): Promise<Readonly<Record<string, unknown>>> =>
+    (await importText(fileName, generate(await loadSchema(body)).text)) as Readonly<
+        Record<string, unknown>
+    >;
 
 suite('generate', () => {
     test('Names exports after the XSD names, suffixing collisions and reserved words in document order', () => {
@@ -70,16 +96,11 @@ suite('generate', () => {
     });
 
     test('Builds a content model that allows no children', async () => {
-        const filePath = Path.join(tmpDirectory, 'empty.ts');
         const type = x.complex({ content: x.choice([]) });
-        await mkdir(tmpDirectory, { recursive: true });
-        await writeFile(
-            filePath,
+        const generated = (await importText(
+            'empty',
             generate({ elements: [], types: [{ name: 'Empty', type }] }).text
-        );
-        const generated = (await import(pathToFileURL(filePath).href)) as Readonly<
-            Record<string, unknown>
-        >;
+        )) as Readonly<Record<string, unknown>>;
         expect(generated.Empty).to.deep.equal(type);
     });
 
@@ -102,22 +123,27 @@ suite('generate', () => {
     });
 
     test('Builds the types an xsi:type may select, saying one by its key', async () => {
-        const filePath = Path.join(tmpDirectory, 'types.ts');
         const base = x.complex({ name: 'Base', abstract: true });
         const keyed = x.complex({ name: 'Base', namespace: 'urn:other', key: 'Other' });
         const element = x.element('e', base, { types: () => [keyed] });
         const invalid = x.element('never', base);
-        await mkdir(tmpDirectory, { recursive: true });
-        await writeFile(
-            filePath,
-            generate({ elements: [element, invalid], types: [{ name: 'Base', type: base }] }).text
-        );
-        const generated = (await import(pathToFileURL(filePath).href)) as {
+        const { text } = generate({
+            elements: [element, invalid],
+            types: [{ name: 'Base', type: base }],
+        });
+        const generated = (await importText('types', text)) as {
             readonly e: typeof element;
             readonly never: typeof invalid;
         };
         expect(generated.never).to.deep.equal(invalid);
         expect(generated.e.types()).to.deep.equal([keyed]);
+        expect(text).to.include(
+            'export type E = ({ attributes: x.NoProperties } & { type: "Other" });'
+        );
+        expect(text).to.include(
+            'types: (): [x.ComplexOf<"Other", { attributes: x.NoProperties }>] =>'
+        );
+        expect(text).to.include('export type Never = never;');
         expect(
             parse(
                 '<e xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:o="urn:other" xsi:type="o:Base"/>',
@@ -147,6 +173,97 @@ suite('generate', () => {
         });
     });
 
+    test('Builds identity constraints, a keyref with the key it refers to', async () => {
+        const body = `<xs:element name="r"><xs:complexType><xs:sequence>
+                <xs:element name="i" maxOccurs="unbounded"><xs:complexType>
+                    <xs:attribute name="id" type="xs:int"/><xs:attribute name="ref" type="xs:int"/>
+                </xs:complexType></xs:element>
+            </xs:sequence></xs:complexType>
+            <xs:key name="k"><xs:selector xpath="i"/><xs:field xpath="@id"/></xs:key>
+            <xs:keyref name="kr" refer="k"><xs:selector xpath="i"/><xs:field xpath="@ref"/></xs:keyref>
+        </xs:element>`;
+        const [set, generated] = await Promise.all([
+            loadSchema(body),
+            importGenerated('identity', body),
+        ]);
+        expect(generated.r).to.deep.equal(set.elements[0]);
+        expect(() => parse('<r><i id="1"/><i id="3" ref="2"/></r>', generated.r as never)).to.throw(
+            /^Element `i` has values \("2"\) that match nothing of `k`/v
+        );
+    });
+
+    test('Declares the types of list items and union members before the types using them', async () => {
+        const item = '<xs:simpleType name="I"><xs:restriction base="xs:token"/></xs:simpleType>';
+        for (const [fileName, using, code] of [
+            [
+                'used-item',
+                '<xs:simpleType name="T"><xs:list itemType="I"/></xs:simpleType>',
+                'x.list(I)',
+            ],
+            [
+                'used-member',
+                '<xs:simpleType name="T"><xs:union memberTypes="I xs:int"/></xs:simpleType>',
+                'x.union([I, x.int()])',
+            ],
+            [
+                'used-element',
+                '<xs:complexType name="T"><xs:sequence><xs:element name="i" type="I"/></xs:sequence></xs:complexType>',
+                'x.element("i", I)',
+            ],
+        ] as const) {
+            const body = `${using}${item}`;
+            const [set, generated] = await Promise.all([
+                loadSchema(body),
+                importGenerated(fileName, body),
+            ]);
+            expect([generated.T, generated.I]).to.deep.equal(set.types.map(({ type }) => type));
+            expect(generate(set).text).to.include(code);
+        }
+    });
+
+    test('Prints the type of each value', async () => {
+        const { text } = generate(
+            await loadSchema(
+                `<xs:element name="r"><xs:complexType><xs:sequence>
+                    <xs:choice>
+                        <xs:element name="p" type="xs:int"/>
+                        <xs:sequence><xs:element name="p" type="xs:int"/></xs:sequence>
+                    </xs:choice>
+                    <xs:sequence maxOccurs="2"><xs:element name="q" type="xs:int"/></xs:sequence>
+                    <xs:element name="s" type="xs:int"/>
+                    <xs:element name="s" type="xs:int"/>
+                    <xs:choice maxOccurs="2"><xs:element name="a" type="xs:int"/><xs:element name="b" type="xs:int"/></xs:choice>
+                </xs:sequence></xs:complexType></xs:element>
+                <xs:simpleType name="F"><xs:restriction base="xs:float"><xs:maxInclusive value="NaN"/></xs:restriction></xs:simpleType>
+                <xs:simpleType name="B"><xs:restriction base="xs:base64Binary"><xs:enumeration value="AA=="/></xs:restriction></xs:simpleType>
+                <xs:element name="nested"><xs:complexType><xs:choice>
+                    <xs:sequence>
+                        <xs:choice><xs:element name="a" type="xs:int"/><xs:element name="b" type="xs:int"/></xs:choice>
+                        <xs:element name="c" type="xs:int"/>
+                    </xs:sequence>
+                    <xs:element name="d" type="xs:int"/>
+                </xs:choice></xs:complexType></xs:element>`
+            )
+        );
+        expect(text).to.include(
+            'children: { p: number; q: number[]; s: number[]; a?: number[]; b?: number[] }'
+        );
+        expect(text).to.include('x.float({ maxInclusive: Number.NaN })');
+        expect(text).to.include('export type B = string;');
+        expect(text).to.include(
+            'children: { a: number; b?: never; c: number; d?: never } | { a?: never; b: number; c: number; d?: never } | { a?: never; b?: never; c?: never; d: number } };'
+        );
+    });
+
+    test('Prints the types an element of xs:anyType and its wildcard may be given, unannotated', async () => {
+        const { text } = generate(
+            await loadSchema('<xs:element name="a"/><xs:complexType name="C"/>')
+        );
+        expect(text).to.include('types: (): x.Type[] => [C], minOccurs: 0');
+        expect(text).to.include('}), { types: (): x.Type[] => [C] });');
+        expect(text).to.include('{ name: "#any"; value: x.XmlNode }');
+    });
+
     test('Rejects an anonymous complex type that contains itself through a group', async () => {
         const set = await loadSchema(
             `<xs:group name="G"><xs:sequence>
@@ -154,9 +271,8 @@ suite('generate', () => {
             </xs:sequence></xs:group>
             <xs:element name="root"><xs:complexType><xs:group ref="G"/></xs:complexType></xs:element>`
         );
-        expect(() => generate(set)).to.throw(
-            XeneverUnsupportedError,
-            /^An anonymous complex type that contains itself/v
-        );
+        expect(() => generate(set))
+            .to.throw(XeneverUnsupportedError, /^An anonymous complex type that contains itself/v)
+            .with.property('path', '/');
     });
 });

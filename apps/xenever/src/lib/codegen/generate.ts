@@ -490,14 +490,14 @@ const atomicValue = (type: AtomicType): string => {
  * @param wildcard - an `xs:any` or `xs:anyAttribute` in the IR
  * @param declarations - the getter of the global declarations it validates against, if any
  * @param code - prints one of its declarations, building it or naming its const
- * @param typeCode - prints one of its `types`, naming its const
+ * @param typeCode - prints one of its `types`, naming its const; absent for an attribute wildcard, which has none
  * @returns the object literal, `{ ... }`
  */
 const wildcardOptions = <Declaration>(
     wildcard: Any | AnyAttribute,
     declarations: (() => readonly Declaration[]) | undefined,
     code: (declaration: Declaration) => string,
-    typeCode: (type: Type) => string
+    typeCode?: (type: Type) => string
 ): string => {
     const fields = Object.entries(wildcard)
         .filter(([key]) => key !== 'kind')
@@ -509,7 +509,7 @@ const wildcardOptions = <Declaration>(
             }
             if (key === 'types') {
                 const types = (value as () => readonly Type[])();
-                return `types: (): x.Type[] => [${types.map(type => typeCode(type)).join(', ')}]`;
+                return `types: (): x.Type[] => [${types.map(type => typeCode!(type)).join(', ')}]`;
             }
             return `${property(key)}: ${literal(value)}`;
         });
@@ -745,11 +745,8 @@ class Printer {
     #attributeCode(attribute: AnyAttribute | Attribute): string {
         if (attribute.kind === 'anyAttribute') {
             return call('anyAttribute', [
-                wildcardOptions(
-                    attribute,
-                    attribute.declarations,
-                    declaration => this.#attributeCode(declaration),
-                    type => this.#typeCode(type, true)
+                wildcardOptions(attribute, attribute.declarations, declaration =>
+                    this.#attributeCode(declaration)
                 ),
             ]);
         }

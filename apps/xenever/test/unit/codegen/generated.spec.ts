@@ -23,14 +23,23 @@ const readIfExists = async (path: string): Promise<string | null> => {
 };
 
 /**
- * Writes a file's new text, unless it already has it, so an up-to-date file is never written.
+ * Whether the tests run under mutation testing, whose mutants all share one copy of the package: a mutant's
+ * output written there would be what the next mutant's output is compared with. StrykerJS sets
+ * `STRYKER_MUTATOR_WORKER` in each worker (@stryker-mutator/core, dist/src/child-proxy/child-process-proxy.js).
+ */
+// eslint-disable-next-line n/no-process-env -- StrykerJS marks its workers only in the environment
+const isMutationTesting = process.env.STRYKER_MUTATOR_WORKER !== undefined;
+
+/**
+ * Writes a file's new text, unless it already has it, so an up-to-date file is never written, or the tests run
+ * under mutation testing.
  *
  * @param path - path of the file
  * @param committed - its current text, or `null` when there is none
  * @param text - the text it should have
  */
 const refresh = async (path: string, committed: string | null, text: string): Promise<void> => {
-    if (committed !== text) {
+    if (committed !== text && !isMutationTesting) {
         await writeFile(path, text);
     }
 };

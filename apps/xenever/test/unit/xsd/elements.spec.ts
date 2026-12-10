@@ -2,7 +2,7 @@ import type { x } from 'xenever';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { parse, XeneverValidationError } from 'xenever';
-import { loadSchema, withoutDeclarations, xs } from './helpers.js';
+import { loadFiles, loadSchema, mainPath, schema, withoutDeclarations, xs } from './helpers.js';
 
 const tns = 'targetNamespace="urn:t" xmlns:t="urn:t"';
 
@@ -264,6 +264,40 @@ suite('loadXsd elements and attributes', () => {
             expect(elements[0]!.type).to.deep.equal({ kind: 'string' });
         });
 
+        test('Records the prefixes of a default that only some of the types it may be read as read as a QName', async () => {
+            const { elements } = await loadSchema(
+                `<xs:element name="e" default="p:a" xmlns:p="urn:p"/>
+                <xs:simpleType name="Q"><xs:restriction base="xs:QName"/></xs:simpleType>
+                <xs:simpleType name="S"><xs:restriction base="xs:string"/></xs:simpleType>`
+            );
+            expect(elements[0]).to.have.deep.property('namespaces', { p: 'urn:p' });
+        });
+
+        test('Gives an element of a union that blocks restriction none of its member types', async () => {
+            const { elements } = await loadSchema(
+                `<xs:element name="e" type="U" block="restriction"/>
+                <xs:element name="f" type="U"/>
+                <xs:simpleType name="U"><xs:union memberTypes="M xs:int"/></xs:simpleType>
+                <xs:simpleType name="M"><xs:restriction base="xs:token"/></xs:simpleType>`
+            );
+            expect(elements[0]).not.to.have.property('types');
+            expect(elements[1]!.types!().map(type => (type as x.SimpleType).name)).to.deep.equal([
+                'M',
+            ]);
+        });
+
+        test('Gives an element of xs:anyType that blocks restriction only the types derived by extension', async () => {
+            const { elements } = await loadSchema(
+                `<xs:element name="e" block="restriction"/>
+                <xs:complexType name="Restricted"/>
+                <xs:complexType name="Extended"><xs:complexContent><xs:extension base="xs:anyType"/></xs:complexContent></xs:complexType>`
+            );
+            expect(elements[0]).to.include({ blockBuiltins: true });
+            expect(elements[0]!.types!().map(type => (type as x.ComplexType).name)).to.deep.equal([
+                'Extended',
+            ]);
+        });
+
         test('Holds an anonymous simple type', async () => {
             const { elements } = await loadSchema(
                 `<xs:element name="size">
@@ -374,6 +408,19 @@ suite('loadXsd elements and attributes', () => {
                 },
             });
         });
+
+        test('Drop elements that can never occur from xs:all', async () => {
+            const { elements } = await loadSchema(
+                `<xs:element name="e"><xs:complexType><xs:all>
+                    <xs:element name="a" type="xs:int" minOccurs="0" maxOccurs="0"/>
+                    <xs:element name="b" type="xs:int"/>
+                </xs:all></xs:complexType></xs:element>`
+            );
+            expect(parse('<e><b>1</b></e>', elements[0]!)).to.deep.equal({
+                attributes: {},
+                children: { b: 1 },
+            });
+        });
     });
 
     suite('Attributes', () => {
@@ -470,6 +517,16 @@ suite('loadXsd elements and attributes', () => {
                     fixed: '1',
                 },
             ]);
+        });
+
+        test('Wildcards read a namespace list with spaces around it', async () => {
+            const { elements } = await loadSchema(
+                '<xs:element name="e"><xs:complexType><xs:anyAttribute namespace=" ##any " processContents="skip"/></xs:complexType></xs:element>'
+            );
+            expect(withoutDeclarations(elements[0]!.type)).to.deep.equal({
+                kind: 'complex',
+                attributes: [{ kind: 'anyAttribute', processContents: 'skip' }],
+            });
         });
 
         test('Attribute groups are inlined, with their prohibitions and wildcards', async () => {
@@ -702,6 +759,102 @@ suite('loadXsd elements and attributes', () => {
             expect(() => parse('<e xml:lang="en"/>', notImported.elements[0]!)).to.throw(
                 XeneverValidationError,
                 /strict attribute wildcard/v
+            );
+        });
+
+        test('Attribute wildcards count the built-in XML attributes when any file imports the namespace', async () => {
+            const { elements } = await loadFiles({
+                [mainPath]: schema(
+                    `<xs:import namespace="http://www.w3.org/XML/1998/namespace"/>
+                    <xs:include schemaLocation="other.xsd"/>`
+                ),
+                '/schemas/other.xsd': schema(
+                    '<xs:element name="e"><xs:complexType><xs:anyAttribute namespace="##other"/></xs:complexType></xs:element>'
+                ),
+            });
+            expect(parse('<e xml:lang="en"/>', elements[0]!)).to.deep.equal({
+                attributes: {
+                    '#any': [
+                        {
+                            namespace: 'http://www.w3.org/XML/1998/namespace',
+                            localName: 'lang',
+                            value: 'en',
+                        },
+                    ],
+                },
+            });
+        });
+
+        test("Attribute wildcards validate against a mapped xml.xsd's declarations, not the built-in ones", async () => {
+            const { elements } = await loadFiles(
+                {
+                    [mainPath]: schema(
+                        `<xs:import namespace="http://www.w3.org/XML/1998/namespace" schemaLocation="xml.xsd"/>
+                        <xs:element name="e"><xs:complexType><xs:anyAttribute namespace="##other"/></xs:complexType></xs:element>`
+                    ),
+                    '/schemas/xml.xsd': schema(
+                        '<xs:attribute name="lang" type="xs:int"/>',
+                        'targetNamespace="http://www.w3.org/XML/1998/namespace"'
+                    ),
+                },
+                { catalog: { 'xml.xsd': '/schemas/xml.xsd' } }
+            );
+            expect(parse('<e xml:lang="1"/>', elements[0]!)).to.have.nested.property(
+                'attributes.#any[0].value',
+                '1'
+            );
+            expect(() => parse('<e xml:lang="en"/>', elements[0]!)).to.throw(
+                XeneverValidationError,
+                /"en" is not a valid int/v
+            );
+        });
+
+        test('Attribute wildcards count the built-in XML attributes beside global attributes of other namespaces', async () => {
+            const { elements } = await loadSchema(
+                `<xs:import namespace="http://www.w3.org/XML/1998/namespace"/>
+                <xs:attribute name="g" type="xs:int"/>
+                <xs:element name="e"><xs:complexType><xs:anyAttribute namespace="##other"/></xs:complexType></xs:element>`,
+                tns
+            );
+            const [wildcard] = (elements[0]!.type as x.ComplexType).attributes as [x.AnyAttribute];
+            expect(wildcard.declarations!().map(({ name }) => name)).to.deep.equal([
+                'lang',
+                'space',
+                'base',
+                'id',
+            ]);
+            expect(
+                parse('<t:e xmlns:t="urn:t" xml:lang="en"/>', elements[0]!)
+            ).to.have.nested.property('attributes.#any[0].localName', 'lang');
+        });
+
+        test('An extension keeps the attribute wildcard of its base type when it adds none', async () => {
+            const { elements } = await loadSchema(
+                `<xs:complexType name="B"><xs:anyAttribute processContents="skip"/></xs:complexType>
+                <xs:element name="e"><xs:complexType><xs:complexContent><xs:extension base="B">
+                    <xs:attribute name="a" type="xs:int"/>
+                </xs:extension></xs:complexContent></xs:complexType></xs:element>`
+            );
+            expect(parse('<e xmlns:o="urn:o" o:z="1" a="2"/>', elements[0]!)).to.deep.equal({
+                attributes: {
+                    a: 2,
+                    '#any': [{ namespace: 'urn:o', localName: 'z', value: '1' }],
+                },
+            });
+        });
+
+        test('A restriction drops an attribute its attribute group prohibits', async () => {
+            const { elements } = await loadSchema(
+                `<xs:attributeGroup name="G"><xs:attribute name="x" use="prohibited"/></xs:attributeGroup>
+                <xs:complexType name="B"><xs:attribute name="x" type="xs:int"/></xs:complexType>
+                <xs:element name="e"><xs:complexType><xs:complexContent><xs:restriction base="B">
+                    <xs:attributeGroup ref="G"/>
+                </xs:restriction></xs:complexContent></xs:complexType></xs:element>`
+            );
+            expect(parse('<e/>', elements[0]!)).to.deep.equal({ attributes: {} });
+            expect(() => parse('<e x="1"/>', elements[0]!)).to.throw(
+                XeneverValidationError,
+                /^Attribute `x` is not declared on `e`/v
             );
         });
 
