@@ -1618,7 +1618,7 @@ These errors name the path from the requested id to the failing binding, each id
 
 ## Compared to alternatives
 
-[InversifyJS](https://www.npmjs.com/package/inversify), [TSyringe](https://www.npmjs.com/package/tsyringe), [TypeDI](https://www.npmjs.com/package/typedi) and [NestJS](https://nestjs.com/)'s injector rely on decorators and string or token keys, and find missing bindings at runtime. [Awilix](https://www.npmjs.com/package/awilix) avoids decorators, but resolves by name at runtime.
+[InversifyJS](https://www.npmjs.com/package/inversify), [TSyringe](https://www.npmjs.com/package/tsyringe), [TypeDI](https://www.npmjs.com/package/typedi) and [NestJS](https://nestjs.com/)'s injector rely on decorators and string or token keys, and find missing bindings at runtime. [Awilix](https://www.npmjs.com/package/awilix) avoids decorators, but resolves by name at runtime. [typed-inject](https://www.npmjs.com/package/typed-inject) also checks dependencies at compile time, without decorators. Its injectors are built one binding at a time, so there are no circular dependencies or async providers, and binding a token again replaces it rather than failing to compile.
 
 ## Also See
 

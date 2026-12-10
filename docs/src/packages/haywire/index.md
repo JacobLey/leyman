@@ -50,8 +50,7 @@ Hover over any identifier in the examples on this site to see its inferred type.
 
 - [InversifyJS](https://www.npmjs.com/package/inversify), [TSyringe](https://www.npmjs.com/package/tsyringe), [TypeDI](https://www.npmjs.com/package/typedi) and [NestJS](https://nestjs.com/)'s injector rely on decorators and string or token keys, and find missing bindings at runtime.
 - [Awilix](https://www.npmjs.com/package/awilix) avoids decorators, but resolves dependencies by name at runtime.
-
-Of these, only Haywire checks at compile time that a container has every binding it needs.
+- [typed-inject](https://www.npmjs.com/package/typed-inject) also checks at compile time that every dependency is provided, without decorators. Its injectors are built one binding at a time, so there are no circular dependencies or async providers, and binding a token again replaces it rather than failing to compile.
 
 ## Related
 
