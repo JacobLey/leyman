@@ -1,0 +1,148 @@
+import type { CompiledPolicy } from '#internal/lib/analyze.js';
+import type { Key } from '#internal/lib/verdict.js';
+import { LamassuUsageError } from '#internal/lib/errors.js';
+
+/**
+ * Who is asking (SPEC.md, "Principals"). `scope` lists the views (`resource.view`) a delegated or service principal
+ * may use, and applies at every `visible` hop.
+ *
+ * - `user`: a signed-in user, with their own rights.
+ * - `delegated`: an agent or API key acting for `user`: the user's rights, intersected with `scope`.
+ * - `service`: a service acting about `about`: each view's allow rules are replaced by the resource's near rules for
+ *   that subject. Deny rules still apply.
+ * - `unbounded-service`: a service with no subject (an indexer, a retention job): every view in scope is allowed unless
+ *   a deny rule holds. It needs a `reason`, and the gate reports it to the audit sink when created.
+ *
+ * @template Subject - the policy's subject type
+ * @template ViewId - the views a scope may list, as `resource.view`
+ */
+export type Principal<Subject = number | string, ViewId extends string = string> =
+    | {
+          readonly kind: 'delegated';
+          readonly user: Subject;
+          readonly agent: string;
+          readonly scope: readonly ViewId[];
+      }
+    | {
+          readonly kind: 'service';
+          readonly name: string;
+          readonly about: Subject;
+          readonly scope: readonly ViewId[];
+      }
+    | {
+          readonly kind: 'unbounded-service';
+          readonly name: string;
+          readonly reason: string;
+          readonly scope: readonly ViewId[];
+      }
+    | { readonly kind: 'user'; readonly id: Subject };
+
+/**
+ * What the gate reports to its audit sink: every `unsafeBypass`, every unbounded service, and every gate call that
+ * ran a code rule (with the keys it ran for).
+ *
+ * @template Subject - the policy's subject type
+ */
+export type AuditEntry<Subject = number | string> =
+    | {
+          readonly kind: 'bypass';
+          readonly principal: Principal<Subject>;
+          readonly resource: string;
+          readonly keys: readonly Key[];
+          readonly reason: string;
+          readonly now: number;
+      }
+    | {
+          readonly kind: 'code-rule';
+          readonly principal: Principal<Subject>;
+          readonly resource: string;
+          readonly rule: string;
+          readonly keys: readonly Key[];
+          readonly now: number;
+      }
+    | {
+          readonly kind: 'unbounded-service';
+          readonly principal: Principal<Subject>;
+          readonly reason: string;
+          readonly now: number;
+      };
+
+const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
+    typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const checkNamed = (value: unknown, field: string): void => {
+    if (typeof value !== 'string' || value.trim() === '') {
+        throw new LamassuUsageError(`principal.${field} must be a non-empty string`);
+    }
+};
+
+/**
+ * Checks the principal is well-formed, with a subject of the policy's type and a scope of the policy's views.
+ *
+ * @param policy - compiled policy
+ * @param principal - candidate
+ * @returns the scope (`null` for a user) and the subject
+ * @throws {LamassuUsageError} naming the field that isn't valid
+ */
+export const checkPrincipal = (
+    policy: CompiledPolicy,
+    principal: Principal
+): { readonly scope: ReadonlySet<string> | null; readonly subject: number | string | null } => {
+    const subjectOf = (value: unknown, field: string): number | string => {
+        const isOk =
+            policy.subject === 'string' ? typeof value === 'string' : Number.isSafeInteger(value);
+        if (!isOk) {
+            throw new LamassuUsageError(
+                `principal.${field} must be ${policy.subject === 'string' ? 'a string' : 'a safe integer'}`
+            );
+        }
+        return value as number | string;
+    };
+    const scopeOf = (value: unknown): ReadonlySet<string> => {
+        if (!Array.isArray(value)) {
+            throw new LamassuUsageError('principal.scope must be an array of view ids');
+        }
+        const ids = new Set(
+            policy.resources
+                .values()
+                .flatMap(resource => resource.views.values().map(view => view.id))
+        );
+        for (const id of value as readonly unknown[]) {
+            if (typeof id !== 'string' || !ids.has(id)) {
+                throw new LamassuUsageError(
+                    `principal.scope names ${JSON.stringify(id)}, which isn't a view of the policy`
+                );
+            }
+        }
+        return new Set(value as readonly string[]);
+    };
+    if (!isRecord(principal)) {
+        throw new LamassuUsageError('principal must be an object');
+    }
+    switch (principal.kind) {
+        case 'user': {
+            return { scope: null, subject: subjectOf(principal.id, 'id') };
+        }
+        case 'delegated': {
+            checkNamed(principal.agent, 'agent');
+            return { scope: scopeOf(principal.scope), subject: subjectOf(principal.user, 'user') };
+        }
+        case 'service': {
+            checkNamed(principal.name, 'name');
+            return {
+                scope: scopeOf(principal.scope),
+                subject: subjectOf(principal.about, 'about'),
+            };
+        }
+        case 'unbounded-service': {
+            checkNamed(principal.name, 'name');
+            checkNamed(principal.reason, 'reason');
+            return { scope: scopeOf(principal.scope), subject: null };
+        }
+        default: {
+            throw new LamassuUsageError(
+                `principal.kind must be user, delegated, service or unbounded-service, not ${JSON.stringify((principal as { kind: unknown }).kind)}`
+            );
+        }
+    }
+};

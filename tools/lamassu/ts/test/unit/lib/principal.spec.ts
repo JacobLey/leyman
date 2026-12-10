@@ -1,0 +1,112 @@
+import { expect } from '@leyman/expect';
+import { suite, test } from 'mocha-chain';
+import { LamassuUsageError } from '#internal/lib/errors.js';
+import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
+import { domainDocument } from '#test/helpers/domain.js';
+import { labPolicy, labWorld } from '#test/helpers/lab.js';
+import { domainWorld } from '#test/helpers/world.js';
+
+const policy = definePolicy(domainDocument);
+
+const startWith = (principal: unknown, gatePolicy = policy, world: object = domainWorld): void => {
+    createGate(gatePolicy, {
+        sources: memorySources(gatePolicy, world).sources,
+        principal: principal as never,
+        audit: () => {},
+        now: 0,
+    });
+};
+
+suite('principal', () => {
+    test('Accepts every kind of principal', () => {
+        for (const principal of [
+            { kind: 'user', id: 'ada' },
+            { kind: 'delegated', user: 'ada', agent: 'assistant', scope: [] },
+            { kind: 'service', name: 'mailer', about: 'ada', scope: ['document.body'] },
+            {
+                kind: 'unbounded-service',
+                name: 'indexer',
+                reason: 'reindex',
+                scope: ['folder.envelope', 'attachment.content'],
+            },
+        ]) {
+            expect(() => {
+                startWith(principal);
+            }).to.not.throw();
+        }
+    });
+
+    test('Refuses a principal that is not valid, naming the field', () => {
+        for (const [principal, message] of [
+            [null, 'principal must be an object'],
+            [['user'], 'principal must be an object'],
+            [
+                { kind: 'admin' },
+                'principal.kind must be user, delegated, service or unbounded-service, not "admin"',
+            ],
+            [
+                { id: 'ada' },
+                'principal.kind must be user, delegated, service or unbounded-service, not undefined',
+            ],
+            [{ kind: 'user', id: 7 }, 'principal.id must be a string'],
+            [
+                { kind: 'delegated', user: 'ada', agent: '', scope: [] },
+                'principal.agent must be a non-empty string',
+            ],
+            [
+                { kind: 'delegated', user: 5, agent: 'assistant', scope: [] },
+                'principal.user must be a string',
+            ],
+            [
+                { kind: 'service', name: ' ', about: 'ada', scope: [] },
+                'principal.name must be a non-empty string',
+            ],
+            [
+                { kind: 'service', name: 'mailer', about: null, scope: [] },
+                'principal.about must be a string',
+            ],
+            [
+                { kind: 'unbounded-service', name: 'indexer', reason: '', scope: [] },
+                'principal.reason must be a non-empty string',
+            ],
+            [
+                { kind: 'unbounded-service', reason: 'reindex', scope: [] },
+                'principal.name must be a non-empty string',
+            ],
+        ] as const) {
+            expect(() => {
+                startWith(principal);
+            }).to.throw(LamassuUsageError, message);
+        }
+    });
+
+    test('Refuses a scope that names anything but a view of the policy', () => {
+        expect(() => {
+            startWith({
+                kind: 'delegated',
+                user: 'ada',
+                agent: 'assistant',
+                scope: 'document.body',
+            });
+        }).to.throw(LamassuUsageError, 'principal.scope must be an array of view ids');
+        for (const id of ['document.nope', 'nope.body', 'document.body.extra', 'document', '', 5]) {
+            expect(() => {
+                startWith({ kind: 'service', name: 'mailer', about: 'ada', scope: [id] });
+            }).to.throw(
+                LamassuUsageError,
+                `principal.scope names ${JSON.stringify(id)}, which isn't a view of the policy`
+            );
+        }
+    });
+
+    test("Checks the subject against the policy's subject type", () => {
+        expect(() => {
+            startWith({ kind: 'user', id: 7 }, labPolicy(), labWorld);
+        }).to.not.throw();
+        for (const id of ['7', 1.5, Number.MAX_SAFE_INTEGER + 1]) {
+            expect(() => {
+                startWith({ kind: 'user', id }, labPolicy(), labWorld);
+            }).to.throw(LamassuUsageError, 'principal.id must be a safe integer');
+        }
+    });
+});

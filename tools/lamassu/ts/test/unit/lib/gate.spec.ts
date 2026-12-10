@@ -1,0 +1,1503 @@
+import type { RuntimeSources } from '#internal/lib/gate.js';
+import type { MemoryWorld } from '#internal/lib/memory.js';
+import type { Gate, GateOptions, Policy, UntypedPolicy } from '#internal/lib/policy.js';
+import type { AuditEntry, Principal } from '#internal/lib/principal.js';
+import type { Verdict } from '#internal/lib/verdict.js';
+import type { DomainResource, RandomWorld } from '#test/helpers/world.js';
+import * as fc from 'fast-check';
+import { expect } from '@leyman/expect';
+import { suite, test } from 'mocha-chain';
+import {
+    LamassuCodeRuleError,
+    LamassuDeniedError,
+    LamassuLoaderError,
+    LamassuRowError,
+    LamassuUsageError,
+} from '#internal/lib/errors.js';
+import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
+import { domainDocument } from '#test/helpers/domain.js';
+import { labItems, labPolicy, labWorld } from '#test/helpers/lab.js';
+import {
+    domainWorld,
+    pickRows,
+    randomPrincipal,
+    randomRequest,
+    randomWorld,
+} from '#test/helpers/world.js';
+
+type Row = Readonly<Record<string, unknown>>;
+type AnyGate = Gate<UntypedPolicy>;
+
+const policy = definePolicy(domainDocument);
+const documents = domainWorld.resources.document.rows;
+const attachments = domainWorld.resources.attachment.rows;
+const [d1, d2, d3, d4] = documents;
+const ada: Principal = { kind: 'user', id: 'ada' };
+
+interface SetUp {
+    readonly policy?: Policy;
+    readonly world?: MemoryWorld;
+    readonly principal?: Principal;
+    readonly now?: number;
+    readonly change?: (sources: RuntimeSources) => RuntimeSources;
+}
+
+/**
+ * Creates a gate over an in-memory world, collecting its load log and audit entries.
+ *
+ * @param setUp - what differs from ada's gate over the example domain at `now = 1000`
+ * @returns the gate, its load log and its audit entries
+ */
+const gateOf = ({
+    policy: gatePolicy = policy,
+    world = domainWorld,
+    principal = ada,
+    now = 1000,
+    change = sources => sources,
+}: SetUp = {}): {
+    readonly gate: AnyGate;
+    readonly log: readonly unknown[];
+    readonly audit: readonly AuditEntry[];
+} => {
+    const { sources, log } = memorySources(gatePolicy, world);
+    const audit: AuditEntry[] = [];
+    const gate = createGate(gatePolicy, {
+        sources: change(sources as RuntimeSources) as typeof sources,
+        audit: entry => {
+            audit.push(entry);
+        },
+        principal: principal as GateOptions<UntypedPolicy>['principal'],
+        now,
+    });
+    return { gate, log, audit };
+};
+
+const withoutLoad =
+    (resources: readonly string[]) =>
+    (sources: RuntimeSources): RuntimeSources => ({
+        ...sources,
+        resources: Object.fromEntries(
+            Object.entries(sources.resources ?? {}).map(([name, resource]) => [
+                name,
+                resources.includes(name) ? { facts: resource.facts ?? {} } : resource,
+            ])
+        ),
+    });
+
+const replacing =
+    (path: readonly [string, string] | readonly [string], loader: unknown) =>
+    (sources: RuntimeSources): RuntimeSources => {
+        if (path.length === 1) {
+            return { ...sources, facts: { ...sources.facts, [path[0]]: loader } } as RuntimeSources;
+        }
+        const [resource, name] = path;
+        const current = sources.resources?.[resource] ?? {};
+        return {
+            ...sources,
+            resources: {
+                ...sources.resources,
+                [resource]:
+                    name === 'load'
+                        ? { ...current, load: loader }
+                        : { ...current, facts: { ...current.facts, [name]: loader } },
+            },
+        } as RuntimeSources;
+    };
+
+/**
+ * Decides one row and view in normal mode, through `require`.
+ *
+ * @param gate - gate to ask
+ * @param resource - the row's resource
+ * @param row - the row handed in
+ * @param view - the one view required
+ * @returns the verdict when denied, `null` when allowed
+ * @rejects {Error} any error of the call but a denial
+ */
+const normalVerdict = async (
+    gate: AnyGate,
+    resource: string,
+    row: Row,
+    view: string
+): Promise<Verdict | null> => {
+    try {
+        await gate.require(resource, [row], { require: [view] });
+        return null;
+    } catch (error) {
+        if (error instanceof LamassuDeniedError) {
+            return error.verdicts[0]!;
+        }
+        throw error;
+    }
+};
+
+/**
+ * Runs a call that must fail with a denial.
+ *
+ * @param call - the gate call, pending
+ * @returns the verdicts it carries
+ * @rejects {Error} any error of the call but a denial, and an error when it succeeds
+ */
+const deniedBy = async (call: Promise<unknown>): Promise<readonly Verdict[]> => {
+    try {
+        await call;
+    } catch (error) {
+        if (error instanceof LamassuDeniedError) {
+            return error.verdicts;
+        }
+        throw error;
+    }
+    throw new Error('Expected a denial');
+};
+
+/**
+ * Waits for a call that must fail.
+ *
+ * @param call - the gate call, pending
+ * @returns what it rejected with, or `null` when it succeeded
+ */
+const rejectionOf = async (call: Promise<unknown>): Promise<unknown> => {
+    try {
+        await call;
+    } catch (error) {
+        return error;
+    }
+    return null;
+};
+
+const without = (row: Row, ...columns: readonly string[]): Row =>
+    Object.fromEntries(Object.entries(row).filter(([column]) => !columns.includes(column)));
+
+const outcomes = (verdict: Verdict): string[] =>
+    verdict.rules.map(rule => `${rule.kind} ${rule.rule}: ${rule.outcome}`);
+
+suite('gate', () => {
+    test('Filters rows, loading only the facts the rules still need, in tier order', async () => {
+        const { sources, log } = memorySources(policy, domainWorld);
+        const audit: unknown[] = [];
+        const gate = createGate(policy, {
+            principal: { kind: 'user', id: 'ada' },
+            now: 1000,
+            audit: entry => {
+                audit.push(entry);
+            },
+            sources,
+        });
+        const { visible, deniedCount } = await gate.filter('document', documents, {
+            require: ['envelope'],
+            optional: ['body'],
+        });
+        expect(
+            visible.map(row => [row.id, (row.views as { body: { granted: boolean } }).body.granted])
+        ).to.deep.equal([
+            ['d1', true],
+            ['d3', true],
+            ['d4', false],
+        ]);
+        expect(deniedCount).to.equal(1);
+        expect(log).to.deep.equal([
+            { fact: 'memberWorkspaces' },
+            { fact: 'adminOrgs' },
+            { fact: 'suspended' },
+            { resource: 'document', fact: 'share', keys: [{ id: 'd2' }, { id: 'd3' }] },
+            {
+                resource: 'document',
+                fact: 'legalHold',
+                keys: [{ id: 'd1' }, { id: 'd2' }, { id: 'd3' }, { id: 'd4' }],
+            },
+            { resource: 'document', fact: 'orgAncestors', keys: [{ orgId: 'acme' }] },
+            { resource: 'folder', keys: [{ id: 'f2' }] },
+            { resource: 'folder', fact: 'orgAncestors', keys: [{ orgId: 'acme' }] },
+        ]);
+        expect(audit).to.deep.equal([]);
+    });
+
+    suite('createGate', () => {
+        test('Refuses options that are not valid', () => {
+            const { sources } = memorySources(policy, domainWorld);
+            const valid = { audit: () => {}, principal: ada, now: 1000, sources };
+            for (const [options, message] of [
+                [null, 'createGate needs options'],
+                [{ ...valid, now: 1.5 }, 'now must be a safe integer'],
+                [{ ...valid, now: '1000' }, 'now must be a safe integer'],
+                [{ ...valid, audit: undefined }, 'audit must be a function'],
+                [{ ...valid, sources: null }, 'sources must be an object'],
+                [{ ...valid, sources: [] }, 'sources must be an object'],
+            ] as const) {
+                expect(() => createGate(policy, options as never)).to.throw(
+                    LamassuUsageError,
+                    message
+                );
+            }
+        });
+
+        test('Refuses to start without a source a deny rule reads', () => {
+            for (const sources of [{}, { facts: { suspended: false }, resources: {} }]) {
+                expect(() =>
+                    createGate(policy, {
+                        principal: ada,
+                        now: 1000,
+                        sources: sources as never,
+                        audit: () => {},
+                    })
+                ).to.throw(
+                    LamassuUsageError,
+                    "Missing sources for facts that deny rules read: facts.suspended, resources.document.facts.legalHold. Without them the gate couldn't deny, so it refuses to start"
+                );
+            }
+            expect(() =>
+                createGate(labPolicy(), {
+                    principal: { kind: 'user', id: 7 },
+                    now: 1000,
+                    sources: { facts: { banned: () => false }, resources: {} },
+                    audit: () => {},
+                })
+            ).to.throw(LamassuUsageError, 'deny rules read: resources.team.load.');
+        });
+
+        test('Starts with only the sources deny rules read, skipping the allow rules that need the rest', async () => {
+            const gate = createGate(policy, {
+                principal: ada,
+                now: 1000,
+                sources: {
+                    facts: { suspended: () => false },
+                    resources: {
+                        document: { facts: { legalHold: keys => keys.map(() => false) } },
+                    },
+                },
+                audit: () => {},
+            });
+            const [verdict] = await gate.explain('document', [d2], ['body']);
+            expect(verdict).to.deep.equal({
+                resource: 'document',
+                key: { id: 'd2' },
+                view: 'body',
+                decision: 'deny',
+                decidedBy: { kind: 'no-allow' },
+                tier: 0,
+                rules: [
+                    { kind: 'deny', rule: 'legalHold', outcome: 'no' },
+                    { kind: 'deny', rule: 'suspended', outcome: 'no' },
+                    { kind: 'allow', rule: 'author', outcome: 'no' },
+                    {
+                        kind: 'allow',
+                        rule: 'member',
+                        outcome: 'skipped',
+                        missingFacts: ['memberWorkspaces'],
+                    },
+                    {
+                        kind: 'allow',
+                        rule: 'orgAdmin',
+                        outcome: 'skipped',
+                        missingFacts: ['adminOrgs', 'orgAncestors'],
+                    },
+                    {
+                        kind: 'allow',
+                        rule: 'shared',
+                        outcome: 'skipped',
+                        missingFacts: ['share'],
+                    },
+                ],
+                reasons: [],
+            });
+        });
+
+        test('Reports an unbounded service once, when created', async () => {
+            const principal: Principal = {
+                kind: 'unbounded-service',
+                name: 'indexer',
+                reason: 'reindex',
+                scope: ['document.envelope'],
+            };
+            const { gate, audit } = gateOf({ now: 5, principal });
+            await gate.filter('document', documents, { require: ['envelope'] });
+            expect(audit).to.deep.equal([
+                { kind: 'unbounded-service', reason: 'reindex', now: 5, principal },
+            ]);
+        });
+
+        test('Tells loaders the subject and now', async () => {
+            const contexts: unknown[] = [];
+            const isSuspended = (context: unknown): boolean => {
+                contexts.push(context);
+                return false;
+            };
+            for (const principal of [
+                ada,
+                { kind: 'delegated', user: 'bob', agent: 'assistant', scope: ['folder.envelope'] },
+                { kind: 'service', name: 'mailer', about: 'cy', scope: ['folder.envelope'] },
+                {
+                    kind: 'unbounded-service',
+                    name: 'indexer',
+                    reason: 'reindex',
+                    scope: ['folder.envelope'],
+                },
+            ] as const) {
+                const { gate } = gateOf({
+                    change: replacing(['suspended'], isSuspended),
+                    now: 42,
+                    principal,
+                });
+                await gate.explain('folder', domainWorld.resources.folder.rows, ['envelope']);
+            }
+            expect(contexts).to.deep.equal([
+                { subject: 'ada', now: 42 },
+                { subject: 'bob', now: 42 },
+                { subject: 'cy', now: 42 },
+                { subject: null, now: 42 },
+            ]);
+        });
+    });
+
+    suite('Deciding', () => {
+        test('Lets a deny rule override an allow rule that held, loading only what the deny rule reads', async () => {
+            const { gate, log } = gateOf({
+                world: { ...domainWorld, facts: { ...domainWorld.facts, suspended: true } },
+            });
+            const [verdict] = await deniedBy(
+                gate.require('document', [d1], { require: ['envelope'] })
+            );
+            expect(verdict).to.deep.equal({
+                resource: 'document',
+                key: { id: 'd1' },
+                view: 'envelope',
+                decision: 'deny',
+                decidedBy: { kind: 'deny', rule: 'suspended' },
+                tier: 3,
+                rules: [
+                    { kind: 'deny', rule: 'suspended', outcome: 'deny' },
+                    { kind: 'allow', rule: 'author', outcome: 'allow' },
+                    { kind: 'allow', rule: 'member', outcome: 'not-evaluated' },
+                    { kind: 'allow', rule: 'shared', outcome: 'not-evaluated' },
+                    { kind: 'allow', rule: 'inVisibleFolder', outcome: 'not-evaluated' },
+                ],
+                reasons: ['suspended'],
+            });
+            expect(log).to.deep.equal([{ fact: 'suspended' }]);
+        });
+
+        const noAllowWorld = {
+            facts: { memberWorkspaces: ['w1'], suspended: false },
+            resources: {
+                document: {
+                    rows: documents,
+                    facts: { legalHold: domainWorld.resources.document.facts.legalHold },
+                },
+            },
+        } satisfies MemoryWorld;
+
+        test('Denies once no allow rule can hold, without waiting on deny rules', async () => {
+            const { gate, log } = gateOf({ world: noAllowWorld });
+            const [verdict] = await deniedBy(
+                gate.require('document', [d3], { require: ['envelope'] })
+            );
+            expect(verdict).to.deep.equal({
+                resource: 'document',
+                key: { id: 'd3' },
+                view: 'envelope',
+                decision: 'deny',
+                decidedBy: { kind: 'no-allow' },
+                tier: 1,
+                rules: [
+                    { kind: 'deny', rule: 'suspended', outcome: 'not-evaluated' },
+                    { kind: 'allow', rule: 'author', outcome: 'no' },
+                    { kind: 'allow', rule: 'member', outcome: 'no' },
+                    {
+                        kind: 'allow',
+                        rule: 'shared',
+                        outcome: 'skipped',
+                        missingFacts: ['share'],
+                    },
+                    {
+                        kind: 'allow',
+                        rule: 'inVisibleFolder',
+                        outcome: 'skipped',
+                        missingFacts: ['visible(folder.envelope, via folderId)'],
+                    },
+                ],
+                reasons: ['not-a-member'],
+            });
+            expect(log).to.deep.equal([{ fact: 'memberWorkspaces' }]);
+        });
+
+        test('Explains every rule, with the decision, deciding rule and tier of normal mode', async () => {
+            const { gate, log } = gateOf({ world: noAllowWorld });
+            const [verdict] = await gate.explain('document', [d3], ['envelope']);
+            expect(verdict?.decidedBy).to.deep.equal({ kind: 'no-allow' });
+            expect(verdict?.tier).to.equal(1);
+            expect(outcomes(verdict!)).to.deep.equal([
+                'deny suspended: no',
+                'allow author: no',
+                'allow member: no',
+                'allow shared: skipped',
+                'allow inVisibleFolder: skipped',
+            ]);
+            expect(log).to.deep.equal([{ fact: 'memberWorkspaces' }, { fact: 'suspended' }]);
+        });
+
+        test('Names the first allow rule in declaration order that held', async () => {
+            const { gate } = gateOf();
+            const [verdict] = await gate.explain('document', [d1], ['envelope']);
+            expect(verdict).to.deep.equal({
+                resource: 'document',
+                key: { id: 'd1' },
+                view: 'envelope',
+                decision: 'allow',
+                decidedBy: { kind: 'allow', rule: 'author' },
+                tier: 3,
+                rules: [
+                    { kind: 'deny', rule: 'suspended', outcome: 'no' },
+                    { kind: 'allow', rule: 'author', outcome: 'allow' },
+                    { kind: 'allow', rule: 'member', outcome: 'allow' },
+                    { kind: 'allow', rule: 'shared', outcome: 'no' },
+                    { kind: 'allow', rule: 'inVisibleFolder', outcome: 'allow' },
+                ],
+                reasons: [],
+            });
+        });
+
+        test('Gives the reasons of every rule in play for no-allow, without duplicates', async () => {
+            const { gate } = gateOf({
+                policy: labPolicy(),
+                world: labWorld,
+                principal: { kind: 'user', id: 7 },
+            });
+            const [verdict] = await deniedBy(
+                gate.require('item', [labItems[3]], { require: ['summary'] })
+            );
+            expect(verdict?.decidedBy).to.deep.equal({ kind: 'no-allow' });
+            expect(verdict?.reasons).to.deep.equal(['closed']);
+        });
+
+        test('Freezes verdicts', async () => {
+            const { gate } = gateOf({ world: noAllowWorld });
+            const [verdict] = await gate.explain('document', [d3], ['envelope']);
+            for (const part of [
+                verdict,
+                verdict?.key,
+                verdict?.decidedBy,
+                verdict?.rules,
+                verdict?.rules[3],
+                (verdict?.rules[3] as { missingFacts: readonly string[] }).missingFacts,
+                verdict?.reasons,
+            ]) {
+                expect(Object.isFrozen(part)).to.equal(true);
+            }
+        });
+
+        test('Keeps a fact hidden from rules until its tier, even when an earlier call loaded it', async () => {
+            const cold = gateOf().gate;
+            const { gate: warm } = gateOf();
+            await warm.explain('document', documents, ['envelope', 'body']);
+            expect(await warm.explain('document', [d1], ['envelope'])).to.deep.equal(
+                await cold.explain('document', [d1], ['envelope'])
+            );
+            expect(await normalVerdict(warm, 'document', d2, 'envelope')).to.deep.equal(
+                await normalVerdict(gateOf().gate, 'document', d2, 'envelope')
+            );
+        });
+    });
+
+    suite('Delegations', () => {
+        const folderAdminWorld = {
+            ...domainWorld,
+            facts: { memberWorkspaces: [], adminOrgs: ['holding'], suspended: false },
+        } satisfies MemoryWorld;
+
+        test('Decides a delegated view with the same principal, loading the target rows by key', async () => {
+            const { gate, log } = gateOf({ world: folderAdminWorld });
+            const { visible } = await gate.filter('document', [d2, d4], { require: ['envelope'] });
+            expect(visible.map(row => row.id)).to.deep.equal(['d2', 'd4']);
+            expect(log).to.deep.equal([
+                { fact: 'memberWorkspaces' },
+                { fact: 'suspended' },
+                { resource: 'document', fact: 'share', keys: [{ id: 'd2' }, { id: 'd4' }] },
+                { resource: 'folder', keys: [{ id: 'f2' }, { id: 'f1' }] },
+                { fact: 'adminOrgs' },
+                { resource: 'folder', fact: 'orgAncestors', keys: [{ orgId: 'acme' }] },
+            ]);
+        });
+
+        test('Treats a null via value or a missing target row as not visible', async () => {
+            const { gate, log } = gateOf({
+                world: {
+                    ...folderAdminWorld,
+                    resources: {
+                        ...folderAdminWorld.resources,
+                        document: { facts: { legalHold: [] } },
+                    },
+                },
+            });
+            const lost = { ...d2, id: 'd9', folderId: 'f9' };
+            const verdicts = await gate.explain('document', [d3, lost], ['envelope']);
+            expect(
+                verdicts.map(verdict => [verdict.decidedBy, verdict.rules.at(-1)])
+            ).to.deep.equal([
+                [{ kind: 'no-allow' }, { kind: 'allow', rule: 'inVisibleFolder', outcome: 'no' }],
+                [{ kind: 'no-allow' }, { kind: 'allow', rule: 'inVisibleFolder', outcome: 'no' }],
+            ]);
+            expect(log).to.deep.include({ resource: 'folder', keys: [{ id: 'f9' }] });
+            expect(
+                log.filter(entry => (entry as { resource?: string }).resource === 'folder')
+            ).to.have.length(1);
+        });
+
+        test('Applies the scope at every hop', async () => {
+            const delegated = (scope: readonly string[]): Principal => ({
+                kind: 'delegated',
+                user: 'ada',
+                agent: 'assistant',
+                scope,
+            });
+            const narrow = gateOf({
+                world: folderAdminWorld,
+                principal: delegated(['document.envelope']),
+            });
+            const [verdict] = await deniedBy(
+                narrow.gate.require('document', [d4], { require: ['envelope'] })
+            );
+            expect(verdict?.decidedBy).to.deep.equal({ kind: 'no-allow' });
+            expect(verdict?.rules.at(-1)).to.deep.equal({
+                kind: 'allow',
+                rule: 'inVisibleFolder',
+                outcome: 'no',
+            });
+            const wide = gateOf({
+                world: folderAdminWorld,
+                principal: delegated(['document.envelope', 'folder.envelope']),
+            });
+            expect(
+                await wide.gate.require('document', [d4], { require: ['envelope'] })
+            ).to.have.length(1);
+        });
+
+        test('Decides a self-delegation from the row at hand, with no loader', async () => {
+            const { gate, log } = gateOf({
+                policy: labPolicy(),
+                world: labWorld,
+                principal: { kind: 'user', id: 7 },
+                change: withoutLoad(['item']),
+            });
+            const [verdict] = await gate.explain('item', [labItems[0]], ['detail']);
+            expect(verdict).to.deep.equal({
+                resource: 'item',
+                key: { id: 1 },
+                view: 'detail',
+                decision: 'allow',
+                decidedBy: { kind: 'allow', rule: 'summaryVisible' },
+                tier: 5,
+                rules: [
+                    { kind: 'deny', rule: 'draft', outcome: 'no' },
+                    { kind: 'deny', rule: 'teamClosed', outcome: 'no' },
+                    { kind: 'allow', rule: 'summaryVisible', outcome: 'allow' },
+                ],
+                reasons: [],
+            });
+            expect(log).to.deep.equal([
+                { fact: 'banned' },
+                { resource: 'team', keys: [{ id: 1 }] },
+            ]);
+        });
+
+        test('Skips a delegation a rule stopped needing before its tier', async () => {
+            const { gate, log } = gateOf({
+                policy: labPolicy(),
+                world: labWorld,
+                principal: { kind: 'user', id: 7 },
+            });
+            const [verdict] = await gate.explain('item', [labItems[0]], ['board']);
+            expect([verdict?.decision, verdict?.decidedBy, verdict?.tier]).to.deep.equal([
+                'allow',
+                { kind: 'allow', rule: 'flaggedOrTeam' },
+                5,
+            ]);
+            expect(log).to.deep.equal([
+                { resource: 'item', fact: 'flag', keys: [{ id: 1 }] },
+                { resource: 'team', keys: [{ id: 1 }] },
+            ]);
+        });
+
+        test('Gives no reason for a deny rule without one', async () => {
+            const { gate } = gateOf({
+                policy: labPolicy(),
+                world: labWorld,
+                principal: { kind: 'user', id: 8 },
+            });
+            const verdicts = await deniedBy(
+                gate.require('item', [labItems[3], labItems[2]], { require: ['detail'] })
+            );
+            expect(
+                verdicts.map(verdict => [verdict.key, verdict.decidedBy, verdict.reasons])
+            ).to.deep.equal([
+                [{ id: 4 }, { kind: 'deny', rule: 'teamClosed' }, []],
+                [{ id: 3 }, { kind: 'deny', rule: 'teamClosed' }, []],
+            ]);
+        });
+
+        test('Loads each target row once per gate, and decides each target once per view and key', async () => {
+            const { gate, log } = gateOf({ world: folderAdminWorld });
+            await gate.explain('document', [d1, d4], ['envelope']);
+            const loads = log.length;
+            await gate.filter('document', [d4, d1], { require: ['envelope'] });
+            expect(
+                await gate.read('folder', { id: 'f1' }, { require: ['envelope'] })
+            ).to.have.property('found', true);
+            expect(log.slice(loads)).to.deep.equal([]);
+        });
+    });
+
+    suite('Principals', () => {
+        test('Denies a view outside a delegated scope before any rule runs', async () => {
+            const principal: Principal = {
+                kind: 'delegated',
+                user: 'ada',
+                agent: 'assistant',
+                scope: ['document.envelope'],
+            };
+            const { gate, log } = gateOf({ principal });
+            const [verdict] = await deniedBy(gate.require('document', [d1], { require: ['body'] }));
+            expect(verdict).to.deep.equal({
+                resource: 'document',
+                key: { id: 'd1' },
+                view: 'body',
+                decision: 'deny',
+                decidedBy: { kind: 'outside-scope' },
+                tier: 0,
+                rules: [
+                    { kind: 'deny', rule: 'legalHold', outcome: 'outside-scope' },
+                    { kind: 'deny', rule: 'suspended', outcome: 'outside-scope' },
+                    { kind: 'allow', rule: 'author', outcome: 'outside-scope' },
+                    { kind: 'allow', rule: 'member', outcome: 'outside-scope' },
+                    { kind: 'allow', rule: 'orgAdmin', outcome: 'outside-scope' },
+                    { kind: 'allow', rule: 'shared', outcome: 'outside-scope' },
+                ],
+                reasons: [],
+            });
+            expect(log).to.deep.equal([]);
+            const { visible } = await gate.filter('document', [d1], {
+                require: ['envelope'],
+                optional: ['body'],
+            });
+            expect(visible).to.deep.equal([
+                {
+                    id: 'd1',
+                    title: 'Roadmap',
+                    folderId: 'f1',
+                    workspaceId: 'w1',
+                    orgId: 'acme',
+                    createdBy: 'ada',
+                    createdAt: 1000,
+                    views: { body: { granted: false } },
+                },
+            ]);
+        });
+
+        test('Replaces allow rules with near rules for a service, keeping deny rules', async () => {
+            const principal: Principal = {
+                kind: 'service',
+                name: 'mailer',
+                about: 'ada',
+                scope: ['document.envelope', 'document.body'],
+            };
+            const { gate } = gateOf({ principal });
+            const verdicts = await gate.explain('document', [d1, d4], ['body']);
+            expect(verdicts.map(verdict => [verdict.decidedBy, outcomes(verdict)])).to.deep.equal([
+                [
+                    { kind: 'near', rule: 'author' },
+                    [
+                        'deny legalHold: no',
+                        'deny suspended: no',
+                        'near author: allow',
+                        'near member: allow',
+                        'near orgMember: no',
+                    ],
+                ],
+                [
+                    { kind: 'deny', rule: 'legalHold' },
+                    [
+                        'deny legalHold: deny',
+                        'deny suspended: no',
+                        'near author: no',
+                        'near member: allow',
+                        'near orgMember: no',
+                    ],
+                ],
+            ]);
+        });
+
+        test('Allows an unbounded service every view in scope unless a deny rule holds', async () => {
+            const principal: Principal = {
+                kind: 'unbounded-service',
+                name: 'indexer',
+                reason: 'reindex',
+                scope: ['document.body'],
+            };
+            const { gate } = gateOf({ principal });
+            const verdicts = await gate.explain('document', [d1, d4], ['body', 'envelope']);
+            expect(
+                verdicts.map(verdict => [verdict.decision, verdict.decidedBy, verdict.tier])
+            ).to.deep.equal([
+                ['allow', { kind: 'unbounded-service' }, 5],
+                ['deny', { kind: 'outside-scope' }, 0],
+                ['deny', { kind: 'deny', rule: 'legalHold' }, 5],
+                ['deny', { kind: 'outside-scope' }, 0],
+            ]);
+            expect(verdicts[0]?.rules).to.deep.equal([
+                { kind: 'deny', rule: 'legalHold', outcome: 'no' },
+                { kind: 'deny', rule: 'suspended', outcome: 'no' },
+            ]);
+        });
+    });
+
+    suite('Calls', () => {
+        test("Returns the key and the required views' columns, and each optional view as granted or not, frozen", async () => {
+            const { gate } = gateOf();
+            const { visible } = await gate.filter('document', [d1, d4], {
+                require: ['body'],
+                optional: ['envelope'],
+            });
+            expect(visible).to.deep.equal([
+                {
+                    id: 'd1',
+                    body: 'Ship it',
+                    views: {
+                        envelope: {
+                            granted: true,
+                            value: {
+                                id: 'd1',
+                                title: 'Roadmap',
+                                folderId: 'f1',
+                                workspaceId: 'w1',
+                                orgId: 'acme',
+                                createdBy: 'ada',
+                                createdAt: 1000,
+                            },
+                        },
+                    },
+                },
+            ]);
+            const [row] = visible;
+            const envelope = (row?.views as { envelope: { value: unknown } }).envelope;
+            for (const part of [visible, row, row?.views, envelope, envelope.value]) {
+                expect(Object.isFrozen(part)).to.equal(true);
+            }
+            const result = await gate.filter('document', [], { require: ['body'] });
+            expect(result).to.deep.equal({ visible: [], deniedCount: 0 });
+            expect(Object.isFrozen(result)).to.equal(true);
+        });
+
+        test('Requires every row, with the verdict of each denied row and required view, in order', async () => {
+            const { gate } = gateOf();
+            const verdicts = await deniedBy(
+                gate.require('document', [d2, d1, d4], { require: ['envelope', 'body'] })
+            );
+            expect(
+                verdicts.map(verdict => [verdict.key, verdict.view, verdict.decidedBy])
+            ).to.deep.equal([
+                [{ id: 'd2' }, 'envelope', { kind: 'no-allow' }],
+                [{ id: 'd2' }, 'body', { kind: 'no-allow' }],
+                [{ id: 'd4' }, 'body', { kind: 'deny', rule: 'legalHold' }],
+            ]);
+            const rows = await gate.require('document', [d1, d3], { require: ['envelope'] });
+            expect(rows.map(row => row.id)).to.deep.equal(['d1', 'd3']);
+            expect(Object.isFrozen(rows)).to.equal(true);
+        });
+
+        test('Names at most three denials in the message', async () => {
+            const { gate } = gateOf({
+                world: { ...domainWorld, facts: { ...domainWorld.facts, suspended: true } },
+            });
+            await expect(
+                gate.require('document', [d1, d2], { require: ['envelope'] })
+            ).to.be.rejectedWith(
+                LamassuDeniedError,
+                'Denied 2 of the required rows and views: document.envelope {"id":"d1"}, document.envelope {"id":"d2"}'
+            );
+            await expect(
+                gate.require('document', documents, { require: ['envelope'] })
+            ).to.be.rejectedWith(
+                LamassuDeniedError,
+                /^Denied 4 of .*, document\.envelope \{"id":"d3"\}, \.\.\.$/v
+            );
+        });
+
+        test('Reads a row by key, reporting a denied row and a missing one alike', async () => {
+            const { gate, log } = gateOf();
+            expect(await gate.read('document', { id: 'd1' }, { require: ['body'] })).to.deep.equal({
+                found: true,
+                value: { id: 'd1', body: 'Ship it', views: {} },
+            });
+            const denied = await gate.read('document', { id: 'd2' }, { require: ['body'] });
+            const missing = await gate.read('document', { id: 'd9' }, { require: ['body'] });
+            expect(denied).to.deep.equal({ found: false });
+            expect(missing).to.deep.equal(denied);
+            expect(Object.isFrozen(denied)).to.equal(true);
+            expect(Object.isFrozen(missing)).to.equal(true);
+            const loads = log.length;
+            await gate.read('document', { id: 'd9' }, { require: ['body'] });
+            expect(log.slice(loads)).to.deep.equal([]);
+            expect(log.filter(entry => !('fact' in (entry as object)))).to.deep.equal([
+                { resource: 'document', keys: [{ id: 'd1' }] },
+                { resource: 'document', keys: [{ id: 'd2' }] },
+                { resource: 'document', keys: [{ id: 'd9' }] },
+            ]);
+        });
+
+        test('Refuses a key that is not valid, or a resource without a loader', async () => {
+            const { gate, log } = gateOf({ change: withoutLoad(['folder']) });
+            for (const [key, message] of [
+                ['d1', 'read needs a key object: { id }'],
+                [null, 'read needs a key object: { id }'],
+                [{ id: 'd1', title: 'x' }, "title isn't a key column of document"],
+                [{ id: 1 }, 'key id must be string, got number 1'],
+                [{}, 'key id must be string, got missing'],
+            ] as const) {
+                await expect(
+                    gate.read('document', key as never, { require: ['body'] })
+                ).to.be.rejectedWith(LamassuUsageError, message);
+            }
+            await expect(
+                gate.read('document', { id: 'd1' }, { require: [] as never })
+            ).to.be.rejectedWith(LamassuUsageError, 'views must name at least one required view');
+            await expect(
+                gate.read('folder', { id: 'f1' }, { require: ['envelope'] })
+            ).to.be.rejectedWith(
+                LamassuUsageError,
+                'No loader for folder (sources.resources.folder.load)'
+            );
+            expect(log).to.deep.equal([]);
+        });
+
+        test('Explains every row and view, row by row', async () => {
+            const { gate } = gateOf();
+            const verdicts = await gate.explain('document', [d4, d1], ['body', 'envelope']);
+            expect(
+                verdicts.map(verdict => [verdict.key.id, verdict.view, verdict.decision])
+            ).to.deep.equal([
+                ['d4', 'body', 'deny'],
+                ['d4', 'envelope', 'allow'],
+                ['d1', 'body', 'allow'],
+                ['d1', 'envelope', 'allow'],
+            ]);
+            expect(Object.isFrozen(verdicts)).to.equal(true);
+        });
+
+        test('Refuses views that are not valid', async () => {
+            const { gate } = gateOf();
+            for (const [views, message] of [
+                [null, 'views must name at least one required view'],
+                [{}, 'views must name at least one required view'],
+                [{ require: 'body' }, 'views must name at least one required view'],
+                [{ require: [] }, 'views must name at least one required view'],
+                [{ require: ['body'], optional: 'envelope' }, 'views.optional must be an array'],
+                [{ require: ['body'], optional: ['body'] }, 'View "body" is asked for twice'],
+                [{ require: ['body', 'body'] }, 'View "body" is asked for twice'],
+                [{ require: ['title'] }, 'document has no view "title"'],
+                [{ require: ['body'], optional: [7] }, 'document has no view 7'],
+            ] as const) {
+                await expect(gate.filter('document', [d1], views as never)).to.be.rejectedWith(
+                    LamassuUsageError,
+                    message
+                );
+            }
+            for (const [views, message] of [
+                [[], 'views must name at least one view'],
+                ['body', 'views must name at least one view'],
+                [['body', 'body'], 'View "body" is asked for twice'],
+                [['nope'], 'document has no view "nope"'],
+            ] as const) {
+                await expect(gate.explain('document', [d1], views as never)).to.be.rejectedWith(
+                    LamassuUsageError,
+                    message
+                );
+                await expect(gate.fromCopies('document', [d1], views as never)).to.be.rejectedWith(
+                    LamassuUsageError,
+                    message
+                );
+            }
+            for (const resource of ['memo', 7]) {
+                await expect(
+                    gate.filter(resource as never, [], { require: ['body'] })
+                ).to.be.rejectedWith(
+                    LamassuUsageError,
+                    `The policy has no resource ${JSON.stringify(resource)}`
+                );
+            }
+        });
+
+        test('Refuses rows that lack a column the rules or views read, or hold the wrong type', async () => {
+            const { gate } = gateOf();
+            await expect(
+                gate.filter('document', 'd1' as never, { require: ['body'] })
+            ).to.be.rejectedWith(LamassuUsageError, 'rows must be an array');
+            for (const [row, view, column, message] of [
+                [null, 'body', '*', 'document.*: a row must be an object'],
+                [[d1], 'body', '*', 'document.*: a row must be an object'],
+                [
+                    { ...d1, createdBy: undefined },
+                    'body',
+                    'createdBy',
+                    'document.createdBy: must be string, got missing',
+                ],
+                [
+                    { ...d1, createdAt: new Date(1000) },
+                    'envelope',
+                    'createdAt',
+                    'document.createdAt: must be timestamp, got object',
+                ],
+                [
+                    { ...d1, workspaceId: null },
+                    'body',
+                    'workspaceId',
+                    "document.workspaceId: is null, but string isn't nullable",
+                ],
+                [{ id: 'd1', body: 'x' }, 'body', 'createdBy', 'document.createdBy'],
+                [{ ...d1, body: 1 }, 'body', 'body', 'document.body: must be string'],
+            ] as const) {
+                const error = await rejectionOf(
+                    gate.filter('document', [row as never], { require: [view] })
+                );
+                expect(error).to.be.instanceOf(LamassuRowError);
+                expect((error as LamassuRowError).message).to.contain(message);
+                expect((error as LamassuRowError).column).to.equal(column);
+                expect((error as LamassuRowError).resource).to.equal('document');
+            }
+            // Only the columns the rules and views asked for are read: a timestamp no rule reads isn't checked
+            const envelopeOnly = without(d1, 'body', 'archivedAt');
+            expect(
+                await gate.filter('document', [{ ...d1, createdAt: 'never' }], {
+                    require: ['body'],
+                })
+            ).to.have.property('deniedCount', 0);
+            expect(
+                await gate.filter('document', [envelopeOnly], { require: ['envelope'] })
+            ).to.have.property('deniedCount', 0);
+        });
+
+        test('Decides from copies with copy-safe rules only, leaving the rest to recheck', async () => {
+            const { gate, log } = gateOf();
+            expect(await gate.fromCopies('attachment', attachments, ['content'])).to.deep.equal({
+                allowed: [],
+                denied: [{ id: 'a2' }],
+                recheck: [{ id: 'a1' }, { id: 'a3' }],
+            });
+            const copy = without(attachments[0], 'malware');
+            expect(await gate.fromCopies('attachment', [copy], ['content'])).to.deep.equal({
+                allowed: [],
+                denied: [],
+                recheck: [{ id: 'a1' }],
+            });
+            const result = await gate.fromCopies('document', [d2, d1], ['envelope', 'body']);
+            expect(result).to.deep.equal({
+                allowed: [
+                    {
+                        id: 'd1',
+                        title: 'Roadmap',
+                        folderId: 'f1',
+                        workspaceId: 'w1',
+                        orgId: 'acme',
+                        createdBy: 'ada',
+                        createdAt: 1000,
+                        body: 'Ship it',
+                        views: {},
+                    },
+                ],
+                denied: [{ id: 'd2' }],
+                recheck: [],
+            });
+            for (const part of [
+                result,
+                result.allowed,
+                result.denied,
+                result.recheck,
+                result.allowed[0],
+            ]) {
+                expect(Object.isFrozen(part)).to.equal(true);
+            }
+            expect(log).to.deep.include({
+                resource: 'document',
+                keys: [{ id: 'd1' }, { id: 'd4' }],
+            });
+        });
+
+        test('Rechecks a copy when only a rule that is not copy-safe could allow it', async () => {
+            const { gate } = gateOf({
+                policy: labPolicy(),
+                world: { ...labWorld, facts: { banned: false } },
+                principal: { kind: 'user', id: 7 },
+            });
+            expect(await gate.fromCopies('item', labItems, ['summary'])).to.deep.equal({
+                allowed: [
+                    { id: 1, title: 'One', views: {} },
+                    { id: 3, title: 'Three', views: {} },
+                ],
+                denied: [],
+                recheck: [{ id: 2 }, { id: 4 }],
+            });
+            const banned = gateOf({
+                policy: labPolicy(),
+                world: { ...labWorld, facts: { banned: true } },
+                principal: { kind: 'user', id: 7 },
+            });
+            expect(await banned.gate.fromCopies('item', labItems, ['summary'])).to.deep.equal({
+                allowed: [],
+                denied: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
+                recheck: [],
+            });
+        });
+
+        test('Returns rows unchecked from a bypass, and audits it', () => {
+            const { gate, audit, log } = gateOf();
+            const rows = [d2, d4];
+            const bypassed = gate.unsafeBypass('document', rows, { reason: 'migration' });
+            expect(bypassed).to.deep.equal(rows);
+            expect(bypassed).to.not.equal(rows);
+            expect(Object.isFrozen(bypassed)).to.equal(true);
+            expect(audit).to.deep.equal([
+                {
+                    kind: 'bypass',
+                    principal: ada,
+                    resource: 'document',
+                    keys: [{ id: 'd2' }, { id: 'd4' }],
+                    reason: 'migration',
+                    now: 1000,
+                },
+            ]);
+            expect(log).to.deep.equal([]);
+            for (const options of [
+                undefined,
+                {},
+                { reason: '' },
+                { reason: '  ' },
+                { reason: 5 },
+            ]) {
+                expect(() => gate.unsafeBypass('document', rows, options as never)).to.throw(
+                    LamassuUsageError,
+                    'unsafeBypass needs a reason'
+                );
+            }
+            expect(() =>
+                gate.unsafeBypass('document', 'd1' as never, { reason: 'migration' })
+            ).to.throw(LamassuUsageError, 'rows must be an array');
+            expect(() => gate.unsafeBypass('nope', rows, { reason: 'migration' })).to.throw(
+                LamassuUsageError,
+                'The policy has no resource "nope"'
+            );
+            expect(() =>
+                gate.unsafeBypass('document', [{ title: 'x' }], { reason: 'migration' })
+            ).to.throw(LamassuRowError, 'document.id');
+            expect(audit).to.have.length(1);
+        });
+    });
+
+    suite('Code rules', () => {
+        test('Runs a code rule once its facts load, and audits the keys each call ran it for', async () => {
+            const runs: unknown[] = [];
+            const { gate, audit, log } = gateOf({
+                policy: labPolicy((row, facts, context) => {
+                    runs.push({ row, facts, context });
+                    return row.status === 'open' && facts.flag === true;
+                }),
+                world: labWorld,
+                principal: { kind: 'user', id: 7 },
+                now: 9,
+            });
+            const { visible } = await gate.filter(
+                'item',
+                [labItems[1], labItems[0], labItems[2], labItems[1]],
+                {
+                    require: ['summary'],
+                }
+            );
+            expect(visible.map(row => row.id)).to.deep.equal([2, 1, 3, 2]);
+            expect(runs).to.deep.equal([
+                { row: { status: 'open' }, facts: { flag: true }, context: { now: 9, subject: 7 } },
+                {
+                    row: { status: 'closed' },
+                    facts: { flag: false },
+                    context: { now: 9, subject: 7 },
+                },
+                { row: { status: 'open' }, facts: { flag: true }, context: { now: 9, subject: 7 } },
+            ]);
+            expect(audit).to.deep.equal([
+                {
+                    kind: 'code-rule',
+                    principal: { kind: 'user', id: 7 },
+                    resource: 'item',
+                    rule: 'isOpen',
+                    keys: [{ id: 2 }, { id: 3 }],
+                    now: 9,
+                },
+            ]);
+            expect(Object.isFrozen((audit[0] as { keys: unknown }).keys)).to.equal(true);
+            expect(log).to.deep.equal([
+                { fact: 'banned' },
+                { resource: 'item', fact: 'flag', keys: [{ id: 2 }, { id: 3 }] },
+                { resource: 'item', fact: 'score', keys: [{ id: 3 }] },
+            ]);
+            await gate.filter('item', [labItems[0]], { require: ['summary'] });
+            expect(audit).to.have.length(1);
+        });
+
+        test('Audits a code rule that ran even when the call then fails', async () => {
+            const { gate, audit } = gateOf({
+                policy: labPolicy(),
+                world: labWorld,
+                principal: { kind: 'user', id: 7 },
+                change: replacing(['item', 'score'], (keys: readonly unknown[]) =>
+                    keys.map(() => 'high')
+                ),
+            });
+            await expect(
+                gate.filter('item', [labItems[2]], { require: ['summary'] })
+            ).to.be.rejectedWith(
+                LamassuLoaderError,
+                'Loader item.score: key [3]: must be integer, got string "high"'
+            );
+            expect(audit).to.deep.equal([
+                {
+                    kind: 'code-rule',
+                    principal: { kind: 'user', id: 7 },
+                    resource: 'item',
+                    rule: 'isOpen',
+                    keys: [{ id: 3 }],
+                    now: 1000,
+                },
+            ]);
+        });
+
+        test('Refuses a code rule that returns something other than a boolean', async () => {
+            const { gate, audit } = gateOf({
+                policy: labPolicy(),
+                world: labWorld,
+                principal: { kind: 'user', id: 7 },
+            });
+            await expect(
+                gate.explain('item', [{ ...labItems[1], status: 'weird' }], ['summary'])
+            ).to.be.rejectedWith(LamassuCodeRuleError, 'Code rule item.isOpen: returned string');
+            expect(audit).to.have.length(1);
+        });
+    });
+
+    suite('Loaders', () => {
+        const body = async (
+            change: (sources: RuntimeSources) => RuntimeSources
+        ): Promise<unknown> =>
+            rejectionOf(
+                gateOf({ change }).gate.filter('document', [d2, d3], { require: ['body'] })
+            );
+
+        test('Fails closed when a loader breaks its contract', async () => {
+            for (const [change, loader, message] of [
+                [
+                    replacing(['memberWorkspaces'], () => 'w1'),
+                    'memberWorkspaces',
+                    'must be an array of strings, got string "w1"',
+                ],
+                [
+                    replacing(['memberWorkspaces'], () => {}),
+                    'memberWorkspaces',
+                    'must be an array of strings, got missing',
+                ],
+                [
+                    replacing(['suspended'], async () => 1),
+                    'suspended',
+                    'must be boolean, got number 1',
+                ],
+                [
+                    replacing(['document', 'share'], () => ({})),
+                    'document.share',
+                    'must return an array, with one answer per key, in order',
+                ],
+                [
+                    replacing(['document', 'share'], () => [null]),
+                    'document.share',
+                    'didn\'t answer key {"id":"d3"}',
+                ],
+                [
+                    replacing(['document', 'share'], () => [null, undefined]),
+                    'document.share',
+                    'didn\'t answer key {"id":"d3"}',
+                ],
+                [
+                    replacing(['document', 'share'], () => [null, null, null]),
+                    'document.share',
+                    'returned 3 answers for 2 keys',
+                ],
+                [
+                    replacing(['document', 'share'], () => [
+                        null,
+                        { views: ['body'], expiresAt: new Date(5000) },
+                    ]),
+                    'document.share',
+                    'key ["d3"]: field expiresAt must be timestamp?, got object',
+                ],
+                [
+                    replacing(['document', 'share'], () => [
+                        null,
+                        { views: ['body'], expiresAt: 1.5 },
+                    ]),
+                    'document.share',
+                    'field expiresAt must be timestamp?, got 1.5, not a safe integer',
+                ],
+            ] as const) {
+                const error = await body(change);
+                expect(error).to.be.instanceOf(LamassuLoaderError);
+                expect((error as LamassuLoaderError).loader).to.equal(loader);
+                expect((error as LamassuLoaderError).message).to.contain(message);
+            }
+        });
+
+        test('Fails closed when a resource loader returns a row of another key, or a row that is not valid', async () => {
+            const folder = domainWorld.resources.folder.rows[1];
+            const world = { ...domainWorld, facts: { ...domainWorld.facts, memberWorkspaces: [] } };
+            for (const [answer, message] of [
+                [
+                    { ...folder, id: 'f1' },
+                    'Loader folder: answered key {"id":"f2"} with a row of another key',
+                ],
+                ['f2', 'Loader folder: answered key {"id":"f2"} with a row of another key'],
+                [
+                    { ...folder, workspaceId: 7 },
+                    'Loader folder: workspaceId must be string, got number 7',
+                ],
+            ] as const) {
+                const { gate } = gateOf({
+                    world,
+                    change: replacing(['folder', 'load'], () => [answer]),
+                });
+                await expect(
+                    gate.filter('document', [d2], { require: ['envelope'] })
+                ).to.be.rejectedWith(LamassuLoaderError, message);
+            }
+            const { gate } = gateOf({
+                change: replacing(['document', 'load'], () => [{ ...d1, createdBy: 5 }]),
+            });
+            await expect(
+                gate.read('document', { id: 'd1' }, { require: ['envelope'] })
+            ).to.be.rejectedWith(
+                LamassuLoaderError,
+                'Loader document: createdBy must be string, got number 5'
+            );
+        });
+    });
+
+    suite('Memo', () => {
+        test('Loads nothing again for the same rows', async () => {
+            const { gate, log } = gateOf();
+            const first = await gate.filter('attachment', attachments, { require: ['content'] });
+            const explained = await gate.explain('document', documents, ['envelope', 'body']);
+            const loads = log.length;
+            expect(
+                await gate.filter('attachment', attachments, { require: ['content'] })
+            ).to.deep.equal(first);
+            expect(await gate.explain('document', documents, ['envelope', 'body'])).to.deep.equal(
+                explained
+            );
+            expect(await gate.fromCopies('document', documents, ['envelope'])).to.have.property(
+                'allowed'
+            );
+            expect(log.slice(loads)).to.deep.equal([]);
+        });
+
+        test('Decides again when a column a rule reads differs, even through a self-delegation', async () => {
+            const { gate } = gateOf({
+                policy: labPolicy(),
+                world: labWorld,
+                principal: { kind: 'user', id: 7 },
+            });
+            const mine = labItems[0];
+            const theirs = { ...mine, ownerId: 8 };
+            expect(await gate.filter('item', [mine], { require: ['detail'] })).to.have.property(
+                'deniedCount',
+                0
+            );
+            expect(await gate.filter('item', [theirs], { require: ['detail'] })).to.have.property(
+                'deniedCount',
+                1
+            );
+            expect(await gate.filter('item', [mine], { require: ['detail'] })).to.have.property(
+                'deniedCount',
+                0
+            );
+            const domain = gateOf().gate;
+            expect(await domain.filter('document', [d4], { require: ['body'] })).to.have.property(
+                'deniedCount',
+                1
+            );
+            expect(
+                await domain.filter('document', [{ ...d4, id: 'd2' }], { require: ['envelope'] })
+            ).to.have.property('deniedCount', 0);
+            expect(
+                await domain.filter('document', [d2], { require: ['envelope'] })
+            ).to.have.property('deniedCount', 1);
+        });
+    });
+
+    suite('Properties', () => {
+        const gateFor = (
+            random: RandomWorld,
+            principal: Principal,
+            now: number
+        ): ReturnType<typeof gateOf> =>
+            gateOf({
+                world: random.world,
+                change: withoutLoad(random.withoutLoad),
+                principal,
+                now,
+            });
+
+        test('Explain mode decides as normal mode does, and leaves no rule unevaluated', async () => {
+            await fc.assert(
+                fc.asyncProperty(
+                    randomWorld,
+                    randomPrincipal,
+                    randomRequest,
+                    fc.integer({ min: 0, max: 3000 }),
+                    async (random, principal, request, now) => {
+                        const rows = pickRows(random, request);
+                        const { resource, views } = request;
+                        const verdicts = await gateFor(random, principal, now).gate.explain(
+                            resource,
+                            rows,
+                            views as [string, ...string[]]
+                        );
+                        expect(verdicts).to.have.length(rows.length * views.length);
+                        const normal = gateFor(random, principal, now).gate;
+                        for (const [index, verdict] of verdicts.entries()) {
+                            expect(verdict.rules.map(rule => rule.outcome)).to.not.include(
+                                'not-evaluated'
+                            );
+                            const expected = await normalVerdict(
+                                normal,
+                                resource,
+                                rows[Math.floor(index / views.length)]!,
+                                views[index % views.length]!
+                            );
+                            if (expected === null) {
+                                expect(verdict.decision).to.equal('allow');
+                                continue;
+                            }
+                            expect([
+                                verdict.decision,
+                                verdict.decidedBy,
+                                verdict.tier,
+                                verdict.reasons,
+                            ]).to.deep.equal([
+                                expected.decision,
+                                expected.decidedBy,
+                                expected.tier,
+                                expected.reasons,
+                            ]);
+                            for (const [ruleIndex, rule] of expected.rules.entries()) {
+                                if (rule.outcome !== 'not-evaluated') {
+                                    expect(verdict.rules[ruleIndex]).to.deep.equal(rule);
+                                }
+                            }
+                        }
+                        const { visible } = await gateFor(random, principal, now).gate.filter(
+                            resource,
+                            rows,
+                            {
+                                require: views as [string, ...string[]],
+                            }
+                        );
+                        expect(visible.map(row => row.id)).to.deep.equal(
+                            rows
+                                .filter((_row, rowIndex) =>
+                                    verdicts
+                                        .slice(
+                                            rowIndex * views.length,
+                                            (rowIndex + 1) * views.length
+                                        )
+                                        .every(verdict => verdict.decision === 'allow')
+                                )
+                                .map(row => row.id)
+                        );
+                    }
+                ),
+                { numRuns: 200 }
+            );
+        });
+
+        const randomCall = fc.record({
+            call: fc.constantFrom('filter', 'require', 'read', 'explain', 'fromCopies'),
+            request: randomRequest,
+            missing: fc.boolean(),
+        });
+
+        type RandomCall = typeof randomCall extends fc.Arbitrary<infer T> ? T : never;
+
+        const run = async (
+            gate: AnyGate,
+            random: RandomWorld,
+            { call, request, missing }: RandomCall
+        ): Promise<unknown> => {
+            const rows = pickRows(random, request);
+            const resource: DomainResource = request.resource;
+            const views = request.views as [string, ...string[]];
+            try {
+                if (call === 'filter') {
+                    return await gate.filter(resource, rows, {
+                        require: views.slice(0, 1) as [string],
+                        optional: views.slice(1),
+                    });
+                }
+                if (call === 'require') {
+                    return await gate.require(resource, rows, { require: views });
+                }
+                if (call === 'read') {
+                    return await gate.read(
+                        resource,
+                        { id: missing || rows.length === 0 ? 'x9' : rows[0]!.id },
+                        { require: views }
+                    );
+                }
+                if (call === 'explain') {
+                    return await gate.explain(resource, rows, views);
+                }
+                return await gate.fromCopies(resource, rows, views);
+            } catch (error) {
+                return {
+                    error: (error as Error).name,
+                    verdicts: error instanceof LamassuDeniedError ? error.verdicts : [],
+                };
+            }
+        };
+
+        test('Gives results that never depend on what the gate was asked before', async () => {
+            await fc.assert(
+                fc.asyncProperty(
+                    randomWorld,
+                    randomPrincipal,
+                    fc.array(randomCall, { minLength: 1, maxLength: 4 }),
+                    fc.integer({ min: 0, max: 3000 }),
+                    async (random, principal, calls, now) => {
+                        const forward = gateFor(random, principal, now);
+                        const results: unknown[] = [];
+                        for (const call of calls) {
+                            results.push(await run(forward.gate, random, call));
+                        }
+                        const loads = forward.log.length;
+                        for (const [index, call] of calls.entries()) {
+                            expect(await run(forward.gate, random, call)).to.deep.equal(
+                                results[index]
+                            );
+                        }
+                        expect(forward.log.slice(loads)).to.deep.equal([]);
+                        const backward = gateFor(random, principal, now).gate;
+                        for (const [index, call] of calls.entries().toArray().toReversed()) {
+                            expect(await run(backward, random, call)).to.deep.equal(results[index]);
+                        }
+                        for (const [index, call] of calls.entries()) {
+                            expect(
+                                await run(gateFor(random, principal, now).gate, random, call)
+                            ).to.deep.equal(results[index]);
+                        }
+                    }
+                ),
+                { numRuns: 200 }
+            );
+        });
+    });
+});
