@@ -2,7 +2,8 @@
 import * as z from 'zod';
 
 const user = z.strictObject({
-    id: z.string().startsWith('usr_'),
+    // A template literal types the prefix, where `.startsWith()` leaves it `string`
+    id: z.templateLiteral(['usr_', z.string()]),
     email: z.email(),
     name: z.string().min(1).max(100),
     nickname: z.string().nullable().optional(),

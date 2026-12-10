@@ -217,7 +217,8 @@ suite('createReport', () => {
             ...options,
             libraries: [
                 fake({
-                    load: async () => ({ jsonSchema: () => ({}) }),
+                    // Valid outside strict mode, which rejects a string keyword on a number
+                    load: async () => ({ jsonSchema: () => ({ type: 'number', maxLength: 10 }) }),
                     probes: {
                         ...juniperLibrary.probes,
                         wrongTypeKeyword: { control: 'numberSchema(', mistake: 'numberSchema()' },
@@ -227,8 +228,10 @@ suite('createReport', () => {
                 }),
             ],
         });
-        const { openApi30, probes } = libraries[0]!.results;
+        const { jsonSchema, strict, openApi30, probes } = libraries[0]!.results;
 
+        expect(jsonSchema).to.deep.equal(passed);
+        expect(strict.user).to.match(/^strict mode/v);
         expect(openApi30).to.equal(null);
         expect(probes.wrongTypeKeyword).to.have.property('broken').that.is.a('string');
         expect(probes.misspelledKeyword).to.equal('compiles');

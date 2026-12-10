@@ -4,7 +4,7 @@ Builds the same schemas with [`juniper`](../../apps/juniper) and the top JSON Sc
 
 The libraries are [TypeBox](https://github.com/sinclairzx81/typebox), [Zod](https://zod.dev) (with `z.toJSONSchema`), Zod Mini (the same package's functional API, `zod/mini`) and [Valibot](https://valibot.dev) (with `@valibot/to-json-schema`). fluent-json-schema isn't among them: it emits draft-07 only, and infers no type.
 
-Each library builds the schemas in [`src/schemas.ts`](./src/schemas.ts) in its own module under [`src/libraries/`](./src/libraries/), the way its documentation writes them: an object with optional, nullable, formatted and patterned fields, a tuple, a discriminated union, and a recursive tree. A string that must start with `usr_` uses each library's starts-with check, and TypeBox, which has none, a template literal. Each module imports only its library, so it is also what the bundle row measures.
+Each library builds the schemas in [`src/schemas.ts`](./src/schemas.ts) in its own module under [`src/libraries/`](./src/libraries/), the way its documentation writes them: an object with optional, nullable, formatted and patterned fields, a tuple, a discriminated union, and a recursive tree. A string that must start with `usr_` uses each library's most precise documented way to type it: a template literal in TypeBox and Zod, `startsWith()` in Juniper, which types the prefix, and `startsWith()` in Valibot, which leaves it `string`. Valibot's only typed alternative, `custom()`, can't be converted to JSON Schema. Each module imports only its library, so it is also what the bundle row measures.
 
 The rows:
 
