@@ -82,7 +82,7 @@ jobs:
 
       - name: Commit report
         run: |
-          for report in genever genever-go xenever lease-cache; do
+          for report in genever genever-go xenever lease-cache juniper; do
             jq empty "$RUNNER_TEMP/comparison-report/$report.json"
           done
           if git fetch origin refs/reports/comparison; then
@@ -91,10 +91,10 @@ jobs:
             git checkout --orphan comparison-report
             git rm -rfq .
           fi
-          for report in genever genever-go xenever lease-cache; do
+          for report in genever genever-go xenever lease-cache juniper; do
             cp "$RUNNER_TEMP/comparison-report/$report.json" .
           done
-          git add genever.json genever-go.json xenever.json lease-cache.json
+          git add genever.json genever-go.json xenever.json lease-cache.json juniper.json
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m "Report for $GITHUB_SHA"
           git push origin HEAD:refs/reports/comparison
