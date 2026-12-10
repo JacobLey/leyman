@@ -199,7 +199,7 @@ const anyType: x.ComplexType = x.complex({
 });
 ```
 
-`types` is a function, so it can list types declared further down. A type that holds an element it may itself be the type of, such as a group of shapes that is a shape, can't be inferred from its own initializer: annotate the getter's return type with `x.ComplexOf<Key, Value>`, as `x.ElementOf` does for `x.lazy`. Generated files always do.
+`types` is a function, so it can list types declared further down. A type that holds an element it may itself be the type of, such as a group of shapes that is a shape, can't be inferred from its own initializer: annotate the getter's return type with `x.ComplexOf<Key, Value>`, as `x.ElementOf` does for `x.lazy`. Generated files always do. A getter typed `x.ComplexType[]` or `x.Type[]` may return any type, so its value may be read as one it doesn't name, with a `string` as `type` and attributes and content that aren't known. That's a limit of TypeScript: it has no type for any string but `'Shape'` (`Exclude<string, 'Shape'>` is just `string`), so checking `value.type === 'Shape'` doesn't narrow that member away. Annotate the getter with a tuple, as generated files do, or let TypeScript infer it, and `type` stays a union of the names.
 
 Each element built with `x.element` also implements [Standard Schema](https://standardschema.dev/) (`StandardSchemaV1<string, T>`), so a library that takes one can validate an XML string with it. Its `validate` returns the document's problems as issues, and throws the schema value's own errors as `parse` does.
 

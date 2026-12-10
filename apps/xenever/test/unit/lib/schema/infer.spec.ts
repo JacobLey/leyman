@@ -503,7 +503,7 @@ suite('Infer', () => {
             >();
         });
 
-        test('An element whose types getter returns x.Type[] still says its type', () => {
+        test('An element whose types getter returns a wide list may be read as any type', () => {
             const typed = x.element('e', shape, { types: (): x.Type[] => [circle] });
             const readonlyTyped = x.element('e', shape, {
                 types: (): readonly x.Type[] => [circle],
@@ -511,9 +511,74 @@ suite('Infer', () => {
             const complexTyped = x.element('e', shape, {
                 types: (): x.ComplexType[] => [circle],
             });
-            expectTypeOf(inferred(typed)).toEqualTypeOf(inferred(complexTyped));
-            expectTypeOf(inferred(readonlyTyped)).toEqualTypeOf(inferred(complexTyped));
-            expectTypeOf(inferred(typed).type).toEqualTypeOf<'Shape'>();
+            expectTypeOf(inferred(typed)).toEqualTypeOf<
+                | ({
+                      attributes: Record<string, unknown>;
+                      children?: Record<string, unknown> | { name: string; value: unknown }[];
+                      text?: unknown;
+                  } & { type: string })
+                | ({ attributes: { id?: string } } & { type: 'Shape' })
+            >();
+            expectTypeOf(inferred(readonlyTyped)).toEqualTypeOf(inferred(typed));
+            expectTypeOf(inferred(complexTyped)).toEqualTypeOf(inferred(typed));
+            expectTypeOf(inferred(typed).type).toEqualTypeOf<string>();
+            const value = inferred(typed);
+            // eslint-disable-next-line leyman/no-conditional-in-test -- That a type outside the list compiles is under test
+            if (value.type === 'Circle') {
+                expectTypeOf(value.attributes).toEqualTypeOf<Record<string, unknown>>();
+            }
+        });
+
+        test('A type known only as x.ComplexType has a loose value', () => {
+            const known: x.ComplexType = circle;
+            expectTypeOf(inferred(x.element('e', known))).toEqualTypeOf<{
+                attributes: Record<string, unknown>;
+                children?: Record<string, unknown> | { name: string; value: unknown }[];
+                text?: unknown;
+            }>();
+        });
+
+        test('A wide list alongside specific types keeps their members', () => {
+            const element = x.element('e', shape, {
+                types: (): (x.Type | typeof circle)[] => [circle],
+            });
+            expectTypeOf(inferred(element)).toEqualTypeOf<
+                | ({
+                      attributes: Record<string, unknown>;
+                      children?: Record<string, unknown> | { name: string; value: unknown }[];
+                      text?: unknown;
+                  } & { type: string })
+                | ({ attributes: x.NoProperties; children: { radius: number } } & {
+                      type: 'Circle';
+                  })
+                | ({ attributes: { id?: string } } & { type: 'Shape' })
+            >();
+        });
+
+        test('An element whose types getter returns a tuple keeps the literal union', () => {
+            type Expected =
+                | ({ attributes: x.NoProperties; children: { radius: number } } & {
+                      type: 'Circle';
+                  })
+                | ({ attributes: { id?: string } } & { type: 'Shape' });
+            const tupleTyped = x.element('e', shape, {
+                types: (): [typeof circle] => [circle],
+            });
+            const readonlyTupleTyped = x.element('e', shape, {
+                types: (): readonly [typeof circle] => [circle],
+            });
+            expectTypeOf(
+                inferred(x.element('e', shape, { types: () => [circle] }))
+            ).toEqualTypeOf<Expected>();
+            expectTypeOf(inferred(tupleTyped)).toEqualTypeOf<Expected>();
+            expectTypeOf(inferred(readonlyTupleTyped)).toEqualTypeOf<Expected>();
+            const value = inferred(tupleTyped);
+            // eslint-disable-next-line leyman/no-conditional-in-test -- That `type` narrows the union is under test
+            if (value.type === 'Circle') {
+                expectTypeOf(value.children).toEqualTypeOf<{ radius: number }>();
+            } else {
+                expectTypeOf(value.type).toEqualTypeOf<'Shape'>();
+            }
         });
 
         test('An element without types keeps the value of its type', () => {

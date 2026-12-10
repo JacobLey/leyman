@@ -586,23 +586,45 @@ type ContentValue<
       : ChildrenValue<G>;
 
 /**
- * Value of a complex type.
+ * Value of a complex type known only as `ComplexType`: any attributes, and children (keyed or ordered), text,
+ * or neither.
+ */
+interface AnyComplexValue {
+    attributes: Record<string, unknown>;
+    children?: Record<string, unknown> | { name: string; value: unknown }[];
+    text?: unknown;
+}
+
+/**
+ * Whether a complex type is the whole `ComplexType` (as an annotation such as `x.ComplexType[]` gives) rather
+ * than one written with the builders: it has every property `ComplexType` may have, so its attributes,
+ * content and name aren't known. A type written with the builders never has both `content` and `text`.
  *
  * @template T - the type
  */
-export type ComplexValue<T extends ComplexType> = Simplify<
-    {
-        attributes: T extends {
-            readonly attributes: infer A extends readonly (AnyAttribute | Attribute)[];
-        }
-            ? AttributesValue<A>
-            : NoProperties;
-    } & (T extends { readonly content: infer G extends ModelGroup }
-        ? { children: ContentValue<G, FlagOf<T, 'mixed'>, FlagOf<T, 'ordered'>> }
-        : T extends { readonly text: infer S extends SimpleType }
-          ? { text: SimpleValue<S> }
-          : NoProperties)
->;
+type IsWideComplex<T> = keyof ComplexType extends keyof T ? true : false;
+
+/**
+ * Value of a complex type: loose for the whole `ComplexType`, whose attributes and content aren't known.
+ *
+ * @template T - the type
+ */
+export type ComplexValue<T extends ComplexType> =
+    IsWideComplex<T> extends true
+        ? AnyComplexValue
+        : Simplify<
+              {
+                  attributes: T extends {
+                      readonly attributes: infer A extends readonly (AnyAttribute | Attribute)[];
+                  }
+                      ? AttributesValue<A>
+                      : NoProperties;
+              } & (T extends { readonly content: infer G extends ModelGroup }
+                  ? { children: ContentValue<G, FlagOf<T, 'mixed'>, FlagOf<T, 'ordered'>> }
+                  : T extends { readonly text: infer S extends SimpleType }
+                    ? { text: SimpleValue<S> }
+                    : NoProperties)
+          >;
 
 /**
  * Brand of {@link ComplexOf}.
@@ -611,8 +633,9 @@ type ComplexOfBrand = symbol & keyof ComplexOf<string, unknown>;
 
 /**
  * Value of an element read as one of the complex types its `xsi:type` may select: the type's value (the one
- * its `x.ComplexOf` annotation gives, if any), with the type's key as `type`. An abstract type is never what
- * an element is read as.
+ * its `x.ComplexOf` annotation gives, if any), with the type's key as `type`. The whole `ComplexType`, from a
+ * getter typed `x.ComplexType[]` or `x.Type[]`, stands for any other type, so its `type` is a `string`. An
+ * abstract type is never what an element is read as.
  *
  * @template T - the declared type and those of `types`, as a union
  */
@@ -621,9 +644,11 @@ export type TypedValue<T> = T extends ComplexType
         ? NonNullable<T[ComplexOfBrand]> extends { readonly key: infer K; readonly value: infer V }
             ? V & { type: K }
             : never
-        : T extends { readonly abstract: true }
-          ? never
-          : ComplexValue<T> & { type: DeclarationKey<T> }
+        : IsWideComplex<T> extends true
+          ? ComplexValue<T> & { type: string }
+          : T extends { readonly abstract: true }
+            ? never
+            : ComplexValue<T> & { type: DeclarationKey<T> }
     : never;
 
 /**
@@ -637,8 +662,9 @@ interface AnyTypeName {
 /**
  * What `parse` returns for an element: its simple value, or an object of attributes and content; `null`
  * too when nillable. With `types` on an element of a complex type, a union over its type and each of them,
- * told apart by `type`: the complex types its getter returns, so one typed `x.Type[]`, as the getter of an
- * element of a simple type is, still gives the declared type's `type`. An element of a simple type or of
+ * told apart by `type`: the complex types its getter returns. A getter typed with a list of the whole
+ * `x.ComplexType` or `x.Type` may return any type, so its value's `type` is a `string`; a tuple, as generated
+ * files annotate, or the getter's inferred type keeps the union of literals. An element of a simple type or of
  * `xs:anyType` keeps its own type's value whatever `xsi:type` selects. An abstract element is never in a
  * document, and an element of an abstract type without `types` never valid, so they have no value.
  *
