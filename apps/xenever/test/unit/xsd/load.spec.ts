@@ -9,11 +9,13 @@ import {
     XeneverLoadError,
     XeneverOptionError,
     XeneverUnsupportedError,
+    XeneverValidationError,
 } from 'xenever';
 import { loadXsd } from 'xenever/xsd';
 import { expectSchemaError, loadFiles, loadSchema, mainPath, schema } from './helpers.js';
 
 const xmlNamespace = 'http://www.w3.org/XML/1998/namespace';
+const xsdNamespace = 'http://www.w3.org/2001/XMLSchema';
 
 suite('loadXsd files', () => {
     suite('From the file system', () => {
@@ -424,6 +426,53 @@ suite('loadXsd files', () => {
                 '<xs:element name="a"/><xs:complexType name="a"/><xs:attribute name="a"/><xs:group name="a"><xs:sequence/></xs:group><xs:attributeGroup name="a"/>'
             );
             expect([elements.length, types.length]).to.deep.equal([1, 1]);
+        });
+    });
+
+    suite('Schemas of the XML Schema namespace', () => {
+        const xsdTns = `targetNamespace="${xsdNamespace}" elementFormDefault="qualified"`;
+
+        test('Read a definition of xs:anyType as it is as xs:anyType, as the schema for schemas has', async () => {
+            const { elements, types } = await loadSchema(
+                `<xs:complexType name="anyType" mixed="true">
+                    <xs:sequence><xs:any minOccurs="0" maxOccurs="unbounded" processContents="lax"/></xs:sequence>
+                    <xs:anyAttribute processContents="lax"/>
+                </xs:complexType>
+                <xs:element name="e" type="xs:anyType"/>
+                <xs:element name="untyped"/>
+                <xs:element name="n" type="xs:int"/>`,
+                xsdTns
+            );
+            const [e, untyped] = elements;
+            expect(types).to.deep.equal([]);
+            expect(e!.type).to.equal(untyped!.type);
+            expect(e!.type).to.include({ name: 'anyType', namespace: xsdNamespace });
+            const document = (text: string): string =>
+                `<xs:e xmlns:xs="${xsdNamespace}">t<xs:n>${text}</xs:n></xs:e>`;
+            expect(parse(document('1'), e!)).to.have.nested.property('children.length', 2);
+            expect(() => parse(document('x'), e!)).to.throw(
+                XeneverValidationError,
+                /not a valid int/v
+            );
+        });
+
+        test('Resolve the types they define besides the built-in ones', async () => {
+            const { elements, types } = await loadSchema(
+                `<xs:simpleType name="code"><xs:restriction base="xs:token"><xs:length value="2"/></xs:restriction></xs:simpleType>
+                <xs:element name="e" type="xs:code"/>`,
+                xsdTns
+            );
+            expect(types.map(({ name, namespace }) => [namespace, name])).to.deep.equal([
+                [xsdNamespace, 'code'],
+            ]);
+            expect(parse(`<xs:e xmlns:xs="${xsdNamespace}"> ab </xs:e>`, elements[0]!)).to.equal(
+                'ab'
+            );
+            await expectSchemaError(
+                loadSchema('<xs:element name="e" type="xs:other"/>', xsdTns),
+                XeneverInvalidSchemaError,
+                /^`xs:other` is not a built-in type/v
+            );
         });
     });
 

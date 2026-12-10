@@ -48,6 +48,7 @@ import {
     atomicKinds,
     createAnyType,
     createXmlAttributes,
+    isAnyTypeDefinition,
     xmlSpecialAttributes,
     xsd11Types,
 } from './builtins.js';
@@ -680,6 +681,11 @@ export class SchemaBuilder {
     readonly #origins = new WeakMap<object, Located>();
     readonly #builtins = new Map<string, Type>();
     /**
+     * The definition of `anyType` of a schema document whose target namespace is the XML Schema namespace, as the
+     * schema for schemas has: checked once filled to define `xs:anyType` as it is, which it then stands for.
+     */
+    #anyTypeDefinition: { readonly at: Located; readonly type: ComplexType } | null = null;
+    /**
      * Local name of each built-in type built.
      */
     readonly #builtinNames = new Map<Type, string>();
@@ -814,6 +820,12 @@ export class SchemaBuilder {
         for (const { at, isGlobal } of this.#queue) {
             this.#fill(at, isGlobal);
         }
+        if (this.#anyTypeDefinition && !isAnyTypeDefinition(this.#anyTypeDefinition.type)) {
+            invalid(
+                this.#anyTypeDefinition.at,
+                'A complex type named `anyType` in the XML Schema namespace is `xs:anyType`, which every schema has, so it must define it as it is: mixed, with one lax wildcard of any element, any number of times, in a sequence, and one lax wildcard of any attribute'
+            );
+        }
         this.#checkRefers();
         this.#checkSubstitutionGroups();
         this.#assignTypes(types);
@@ -869,8 +881,28 @@ export class SchemaBuilder {
             case 'simpleType':
             case 'complexType': {
                 const { targetNamespace } = at.doc;
+                const nameAttribute = attributeNamed(at.node, 'name')!;
+                const name = readNcName(at, nameAttribute);
+                if (targetNamespace === xsdNamespace && this.#isBuiltinName(name)) {
+                    // Every schema has the built-in types
+                    // ([XSD 1.0 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema-1/#ur-type-itself), §3.14.7 and
+                    // Part 2 §3), and two type definitions of one name are an error
+                    // ([§3.15.6](https://www.w3.org/TR/xmlschema-1/#sch-props-correct), clause 2). The schema
+                    // for schemas defines `anyType` all the same, as it is, so stands for `xs:anyType` rather than
+                    // a second type; it can't define the simple types as they are, as no restriction may have
+                    // `xs:anySimpleType` as its base.
+                    if (localName === 'complexType' && name === 'anyType') {
+                        this.#anyTypeDefinition = { at, type: this.#complexType(at, true) };
+                        break;
+                    }
+                    invalid(
+                        at,
+                        `Type \`${name}\` in the XML Schema namespace is a built-in type, which every schema has, so it can not be defined again`,
+                        nameAttribute
+                    );
+                }
                 types.push({
-                    name: readNcName(at, attributeNamed(at.node, 'name')!),
+                    name,
                     ...(targetNamespace !== null && { namespace: targetNamespace }),
                     type:
                         localName === 'simpleType'
@@ -1011,6 +1043,16 @@ export class SchemaBuilder {
             return unsupported(at, `\`xs:${localName}\` (XSD 1.1) is not supported`, attribute);
         }
         return invalid(at, `\`xs:${localName}\` is not a built-in type`, attribute);
+    }
+
+    /**
+     * Whether a local name in the XML Schema namespace is of a built-in type of XSD 1.0, supported or not.
+     *
+     * @param localName - a local name in the XML Schema namespace
+     * @returns whether it is
+     */
+    #isBuiltinName(localName: string): boolean {
+        return localName === 'NOTATION' || this.#builtin(localName) !== null;
     }
 
     /**
@@ -1439,10 +1481,14 @@ export class SchemaBuilder {
         derivation?: Derivation
     ): Type {
         const { namespace, localName } = resolveQName(at, attribute, text);
-        if (namespace === xsdNamespace) {
+        const name = clark(namespace, localName);
+        // A schema whose target namespace is the XML Schema namespace may define types besides the built-in ones.
+        if (
+            namespace === xsdNamespace &&
+            (this.#isBuiltinName(localName) || !this.#tables.types.has(name))
+        ) {
             return this.#builtinType(at, localName, attribute);
         }
-        const name = clark(namespace, localName);
         const component =
             this.#tables.types.get(name) ?? invalid(at, `Type ${name} is not defined`, attribute);
         if (derivation !== undefined && isFinal(component, derivation)) {

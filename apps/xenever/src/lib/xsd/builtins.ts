@@ -62,6 +62,38 @@ export const createAnyType = (
 };
 
 /**
+ * Whether a complex type defines `xs:anyType` as {@link createAnyType} builds it, as the schema for schemas
+ * does: mixed, with one lax wildcard of any element, any number of times, as its sequence, and one lax wildcard
+ * of any attribute as its only attribute ([XSD 1.0 Part 1 §3.4.7](https://www.w3.org/TR/xmlschema-1/#ur-type-itself)).
+ *
+ * @param type - the type, as the loader built it
+ * @returns whether it does
+ */
+export const isAnyTypeDefinition = (type: ComplexType): boolean => {
+    const [attribute, ...otherAttributes] = type.attributes ?? [];
+    const { content } = type;
+    const [particle, ...otherParticles] = content?.kind === 'sequence' ? content.particles : [];
+    return (
+        type.mixed === true &&
+        type.abstract === undefined &&
+        otherAttributes.length === 0 &&
+        attribute?.kind === 'anyAttribute' &&
+        attribute.processContents === 'lax' &&
+        attribute.namespace === undefined &&
+        attribute.notNamespace === undefined &&
+        content?.minOccurs === undefined &&
+        content?.maxOccurs === undefined &&
+        otherParticles.length === 0 &&
+        particle?.kind === 'any' &&
+        particle.processContents === 'lax' &&
+        particle.namespace === undefined &&
+        particle.notNamespace === undefined &&
+        particle.minOccurs === 0 &&
+        particle.maxOccurs === 'unbounded'
+    );
+};
+
+/**
  * Builds the attributes of the XML namespace, as `xml.xsd` declares them
  * ([XML namespace document](https://www.w3.org/2001/xml.xsd)), so importing that namespace needs no file.
  *
