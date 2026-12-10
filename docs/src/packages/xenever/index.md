@@ -52,7 +52,7 @@ const value = parse('<order id="A-17"><price>9.50</price></order>', order);
 
 ## Limits
 
-xenever doesn't write XML yet. `xs:redefine`, XSD 1.1, length facets on QNames, Unicode block escapes in patterns and occurrence bounds past `Number.MAX_SAFE_INTEGER` are not supported, and fail when the XSD is loaded. The [README](https://github.com/JacobLey/leyman/blob/main/apps/xenever/README.md#limits) lists every limit.
+xenever doesn't write XML yet. `xs:redefine`, XSD 1.1, Unicode block escapes in patterns and occurrence bounds past `Number.MAX_SAFE_INTEGER` are not supported, and fail when the XSD is loaded. The [README](https://github.com/JacobLey/leyman/blob/main/apps/xenever/README.md#limits) lists every limit.
 
 ## Compared to
 

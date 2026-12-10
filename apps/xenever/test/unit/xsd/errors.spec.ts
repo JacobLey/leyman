@@ -478,10 +478,19 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
         /^`minInclusive` is not valid for the base type: /v,
     ],
     [
-        'a length of QNames',
-        simpleType('<xs:restriction base="xs:QName"><xs:length value="1"/></xs:restriction>'),
+        'a QName length a restriction loosens',
+        `<xs:simpleType name="A"><xs:restriction base="xs:QName"><xs:maxLength value="3"/></xs:restriction></xs:simpleType>
+        ${simpleType('<xs:restriction base="t:A"><xs:maxLength value="4"/></xs:restriction>')}`,
+        XeneverInvalidSchemaError,
+        /^`maxLength` is outside the lengths of the base type/v,
+    ],
+    [
+        'a pattern with a block escape',
+        simpleType(
+            '<xs:restriction base="xs:string"><xs:pattern value="\\p{IsBasicLatin}"/></xs:restriction>'
+        ),
         XeneverUnsupportedError,
-        /^The facet `length` is not supported on this type/v,
+        /uses the block escape `\\p\{IsBasicLatin\}`/v,
     ],
     [
         'enumeration values of QNames binding one prefix to different namespaces',

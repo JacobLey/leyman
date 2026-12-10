@@ -1,9 +1,8 @@
-import type { XeneverInvalidSchemaError } from '#internal/lib/errors.js';
+import type { XeneverInvalidSchemaError, XeneverUnsupportedError } from '#internal/lib/errors.js';
 import type { QNameValue } from '#internal/lib/schema/infer.js';
 import type { AtomicKind, BigIntegerKind, DateKind } from '#internal/lib/schema/ir.js';
 import type { Builtin, BuiltinValue, Namespaces, Whitespace } from './builtins.js';
 import type { Decimal } from './decimal.js';
-import { XeneverUnsupportedError } from '#internal/lib/errors.js';
 import {
     checkArray,
     checkInteger,
@@ -193,34 +192,28 @@ const rangeFacets = ['minInclusive', 'maxInclusive', 'minExclusive', 'maxExclusi
 const digitsFacets = ['totalDigits', 'fractionDigits'] as const;
 
 /**
- * Facets each family takes, and those XSD allows but xenever doesn't support yet
- * ([XSD 1.1 Part 2 §4.1.5](https://www.w3.org/TR/xmlschema11-2/#rf-facets)). `namespaces` is no facet of XSD's,
- * but the prefixes the `enumeration` values of a type whose values may be `QName`s use.
+ * Facets each family takes ([XSD 1.1 Part 2 §4.1.5](https://www.w3.org/TR/xmlschema11-2/#rf-facets)).
+ * `namespaces` is no facet of XSD's, but the prefixes the `enumeration` values of a type whose values may be
+ * `QName`s use.
+ *
+ * A `QName` takes the length facets, whose values are checked as any type's, but every value passes them: XSD
+ * 1.0 deprecates them there, and makes any value facet-valid
+ * ([XSD 1.0 Part 2 §3.2.18.1](https://www.w3.org/TR/xmlschema-2/#QName-facets),
+ * [§4.3.1.3 clause 1.3](https://www.w3.org/TR/xmlschema-2/#cvc-length-valid), and the same clause of
+ * [`minLength`](https://www.w3.org/TR/xmlschema-2/#cvc-minLength-valid) and
+ * [`maxLength`](https://www.w3.org/TR/xmlschema-2/#cvc-maxLength-valid)). The `QName` built-in gives its
+ * values no length to check.
  */
-const familyFacets: Readonly<
-    Record<
-        Family,
-        { readonly supported: readonly string[]; readonly unsupported: readonly string[] }
-    >
-> = {
-    string: {
-        supported: [...lengthFacets, 'pattern', 'enumeration', 'whiteSpace'],
-        unsupported: [],
-    },
-    decimal: {
-        supported: [...rangeFacets, ...digitsFacets, 'pattern', 'enumeration'],
-        unsupported: [],
-    },
-    float: { supported: [...rangeFacets, 'pattern', 'enumeration'], unsupported: [] },
-    boolean: { supported: ['pattern'], unsupported: [] },
-    date: { supported: [...rangeFacets, 'pattern', 'enumeration'], unsupported: [] },
-    binary: { supported: [...lengthFacets, 'pattern', 'enumeration'], unsupported: [] },
-    qname: { supported: ['pattern', 'enumeration', 'namespaces'], unsupported: lengthFacets },
-    list: {
-        supported: [...lengthFacets, 'pattern', 'enumeration', 'namespaces'],
-        unsupported: [],
-    },
-    union: { supported: ['pattern', 'enumeration', 'namespaces'], unsupported: [] },
+const familyFacets: Readonly<Record<Family, readonly string[]>> = {
+    string: [...lengthFacets, 'pattern', 'enumeration', 'whiteSpace'],
+    decimal: [...rangeFacets, ...digitsFacets, 'pattern', 'enumeration'],
+    float: [...rangeFacets, 'pattern', 'enumeration'],
+    boolean: ['pattern'],
+    date: [...rangeFacets, 'pattern', 'enumeration'],
+    binary: [...lengthFacets, 'pattern', 'enumeration'],
+    qname: [...lengthFacets, 'pattern', 'enumeration', 'namespaces'],
+    list: [...lengthFacets, 'pattern', 'enumeration', 'namespaces'],
+    union: ['pattern', 'enumeration', 'namespaces'],
 };
 
 /**
@@ -244,7 +237,6 @@ const allFacets: ReadonlySet<string> = new Set([
  * @param path - path to the type
  * @returns them by name
  * @throws {XeneverInvalidSchemaError} when a facet doesn't apply to the type
- * @throws {XeneverUnsupportedError} when a facet applies but isn't supported
  */
 const readFacets = (
     value: unknown,
@@ -255,15 +247,9 @@ const readFacets = (
         return {};
     }
     const facetsPath = childPath(path, 'facets');
-    const { supported, unsupported } = familyFacets[family];
+    const supported = familyFacets[family];
     const facets = checkObject(value, [...allFacets], facetsPath);
     for (const facet of Object.keys(facets)) {
-        if (unsupported.includes(facet)) {
-            throw new XeneverUnsupportedError(
-                `The facet \`${facet}\` is not supported on this type`,
-                { path: childPath(facetsPath, facet) }
-            );
-        }
         if (!supported.includes(facet)) {
             invalidSchema(
                 `The facet \`${facet}\` doesn't apply to this type`,
@@ -1053,7 +1039,7 @@ const compiledSimple = new WeakMap<object, CompiledSimple>();
  * @param path - path to it
  * @returns its compiled form
  * @throws {XeneverInvalidSchemaError} when the type is invalid
- * @throws {XeneverUnsupportedError} when it uses a facet xenever doesn't support
+ * @throws {XeneverUnsupportedError} when a pattern uses a construct xenever doesn't support
  */
 export const compileSimple = (type: unknown, path: string): CompiledSimple => {
     const record = checkObject(

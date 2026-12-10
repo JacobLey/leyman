@@ -1,13 +1,7 @@
 import type { x as X } from 'xenever';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import {
-    parse,
-    x,
-    XeneverInvalidSchemaError,
-    XeneverUnsupportedError,
-    XeneverValidationError,
-} from 'xenever';
+import { parse, x, XeneverInvalidSchemaError, XeneverValidationError } from 'xenever';
 
 /**
  * Reads a text as a simple type, as the content of an element.
@@ -70,6 +64,27 @@ suite('Facets', () => {
             expect(read(x.base64Binary({ length: 2 }), 'aGk=')).to.equal('aGk=');
             expect(read(x.base64Binary({ length: 1 }), 'aA==')).to.equal('aA==');
             expectInvalid(x.base64Binary({ maxLength: 2 }), 'aGVsbG8h', /has length 6/v);
+        });
+
+        test('Passes every QName, as XSD 1.0 deprecates them there', () => {
+            expect(read(x.qname({ length: 1 }), 'abc')).to.deep.equal({
+                namespace: null,
+                localName: 'abc',
+            });
+            expect(read(x.qname({ minLength: 5, maxLength: 9 }), 'a')).to.deep.equal({
+                namespace: null,
+                localName: 'a',
+            });
+            expectInvalidSchema(
+                x.qname({ length: 1, maxLength: 2 }),
+                /`length` can't be combined with `minLength` or `maxLength`/v,
+                '/type/facets'
+            );
+            expectInvalidSchema(
+                x.qname({ minLength: 2, maxLength: 1 }),
+                /`minLength` is greater than `maxLength`/v,
+                '/type/facets'
+            );
         });
 
         test('Counts items of lists', () => {
@@ -575,12 +590,6 @@ suite('Facets', () => {
                 /Expected an object/v,
                 '/type/facets'
             );
-        });
-
-        test('Rejects a facet xenever does not support', () => {
-            expect(() => read({ kind: 'QName', facets: { length: 1 } } as never, ''))
-                .to.throw(XeneverUnsupportedError, /`length` is not supported/v)
-                .that.includes({ path: '/type/facets/length' });
         });
 
         test('Rejects `namespaces` on a type whose values are never QNames', () => {

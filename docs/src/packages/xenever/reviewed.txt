@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- xenever`, never by hand.
-2fe9eece6a50e6e1a0c9f45280ea5f5ab6bef8bf86953b15a2403623f15e5930  apps/xenever/README.md
+ffccee36234a47d1f6b7727b378bcbda21db59ee7915fafed0ed04d0aa108569  apps/xenever/README.md
 34486d08f09539ead9df9052643661f6f8a8eeb87f42ab194aa3f02465847ab9  apps/xenever/dist/index.d.ts
 8d13af918f1dc312fd44bcc2278e74871a0e724e5821721d78116bdd5b38aa15  apps/xenever/dist/lib/codegen/generate.d.ts
 4d4b6ba82a246e0b3ce0eaeffb1a706138ac2d212acc941cc36af9f8613a924c  apps/xenever/dist/lib/codegen/xenever-file.d.ts
@@ -10,7 +10,7 @@ d99ae5c8e0331d2a39cf1fe0d17cbd974a18930e9e87862f02f92401084e0c22  apps/xenever/d
 d7084f22517270842dbb1f9c9197f154bb003727efca7306ec975cd2cf7ef666  apps/xenever/dist/lib/parse.d.ts
 ce3e76015b06b5ec6531106ebadf7c1837c8b6b5ed5d4bba9ed0d8c71fa0ece2  apps/xenever/dist/lib/schema/builders.d.ts
 6e3b30829512d5d81e9984ff5244df36a675dce2a3aece05147a095d2a504a92  apps/xenever/dist/lib/schema/infer.d.ts
-67b38c4e338588675fd9382d8820d9c0623d8350179294e987db2c37689aff7b  apps/xenever/dist/lib/schema/ir.d.ts
+1b328a637ccaa5a67cd9dd1ae314f1539ef8302f9ffa1dae3d233e1de47756a2  apps/xenever/dist/lib/schema/ir.d.ts
 ce921e4f0cd2158211351dcd4a6bdd7220c552f66725923b94be7f96d26f2299  apps/xenever/dist/lib/standard-schema.d.ts
 eaed2b5563df51466e0fea54867e4e0a9990c0b1cd1097ca9f092ec38b0352fb  apps/xenever/dist/lib/x.d.ts
 1c73b4d10c563a076312c0258dad15a9bd8b833f185229cb9160fb8006e76eb1  apps/xenever/dist/lib/xml/nodes.d.ts

@@ -102,6 +102,8 @@ A `default` or `fixed` value is written as text, as in an XSD, and a `fixed` val
 
 An enumeration of binary values, QNames or a union compares values too, so it doesn't narrow the type. A binary value matches by its octets, so `0a` matches an enumerated `0A`. A QName in an enumeration resolves against the type's `namespaces`, as a `default` does against its declaration's: `x.qname({ enumeration: ['p:item'], namespaces: { p: 'urn:shop' } })`. A union reads each enumeration value as it reads a document's, with the first member that accepts it, and two values are equal only in the value space of one primitive type, as XSD has it: with `x.union([x.int(), x.float()])`, the float `1.0` doesn't match an enumerated int `1`, while `x.union([x.int(), x.decimal()])` matches `1` to an enumerated `1.0`, as both are decimals. `fixed` values of unions compare the same way.
 
+A QName takes `length`, `minLength` and `maxLength`, but every value passes them, as XSD 1.0 has it: it deprecates them on QNames ([Part 2 §4.3.1.3](https://www.w3.org/TR/xmlschema-2/#cvc-length-valid)).
+
 A wildcard validates what it matches as its `processContents` says, as XSD does, while the value keeps its untyped shape. The default is `'strict'`: each element needs one of the wildcard's `declarations`, the global declarations it may match by name, and is validated against it. `'lax'` validates only the elements that have a declaration, and `'skip'` validates nothing:
 
 <!-- twoslash
@@ -344,7 +346,6 @@ Each of these fails with `XeneverUnsupportedError` when the XSD is loaded, at th
 - Two declarations whose values would share a key, which the XSD gives no way to rename: elements of one content model (members of a substitution group included), attributes of one type, or types one element may be given by `xsi:type`, whose names differ only by namespace; and an element declared twice in one content model with the same type but a different `default`, `fixed` or `nillable`.
 - An identity constraint whose selector and fields bind one prefix to different namespaces.
 - `xs:redefine` and `xs:override`, notations, chameleon includes and XSD 1.1.
-- Length facets on QNames, which XSD 1.0 deprecates.
 - Enumeration values of one restriction that bind one prefix to different namespaces, as a type's `namespaces` binds each prefix once.
 - Unicode block escapes in patterns, such as `\p{IsBasicLatin}`, as JavaScript regular expressions have no Unicode blocks.
 - `minOccurs` or `maxOccurs` past `Number.MAX_SAFE_INTEGER`, which a number can't count exactly.

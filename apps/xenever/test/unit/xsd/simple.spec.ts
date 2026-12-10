@@ -56,6 +56,31 @@ suite('loadXsd simple types', () => {
         });
     });
 
+    test('Length facets on QNames, which every value passes', async () => {
+        const { elements } = await loadSchema(
+            `<xs:simpleType name="Short"><xs:restriction base="xs:QName">
+                <xs:maxLength value="2"/>
+            </xs:restriction></xs:simpleType>
+            <xs:simpleType name="Shorter"><xs:restriction base="t:Short">
+                <xs:length value="1"/>
+            </xs:restriction></xs:simpleType>
+            <xs:element name="e" type="t:Shorter"/>`,
+            tns
+        );
+        expect(elements[0]!.type).to.deep.equal({
+            name: 'Shorter',
+            namespace: 'urn:t',
+            kind: 'QName',
+            facets: { length: 1 },
+        });
+        expect(
+            parse('<e xmlns="urn:t" xmlns:t="urn:t">t:long-name</e>', elements[0]!)
+        ).to.deep.equal({
+            namespace: 'urn:t',
+            localName: 'long-name',
+        });
+    });
+
     test('Enumerations replace the base, read as the base type reads them', async () => {
         const types = await loadTypes(
             `<xs:simpleType name="Small"><xs:restriction base="xs:integer">

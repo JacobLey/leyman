@@ -85,6 +85,7 @@ export const expectedDisagreements: readonly ExpectedDisagreement[] = [
             'MS-DataTypes2006-07-15/NMTOKENS_minLength006_445',
             'MS-DataTypes2006-07-15/NMTOKEN_minLength006_423',
             'MS-DataTypes2006-07-15/Name_minLength006_466',
+            'MS-DataTypes2006-07-15/QName_minLength006_290',
             'MS-DataTypes2006-07-15/anyURI_minLength006_269',
             'MS-DataTypes2006-07-15/base64Binary_minLength006_248',
             'MS-DataTypes2006-07-15/byte_fractionDigits004_806',
@@ -741,10 +742,6 @@ export const expectedDisagreements: readonly ExpectedDisagreement[] = [
  * `## Limits`.
  */
 export const limits: readonly Limit[] = [
-    {
-        pattern: /^The facet `(?:length|maxLength|minLength)` is not supported on this type/v,
-        reason: 'Length facets on QName, which XSD 1.0 deprecates',
-    },
     {
         pattern: /uses the block escape `\\[Pp]\{Is/v,
         reason: 'Unicode block escapes, which need a table of blocks JavaScript does not have',

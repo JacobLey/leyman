@@ -221,9 +221,12 @@ export interface BinaryFacets extends LengthFacets, PatternFacet {
 
 /**
  * Facets of `QName`. Enumeration values are lexical forms, matched by namespace name and local name, their
- * prefixes resolved against `namespaces`, so an enumeration doesn't narrow the value's type.
+ * prefixes resolved against `namespaces`, so an enumeration doesn't narrow the value's type. Every value passes
+ * the length facets, which XSD 1.0 deprecates on `QName`
+ * ([XSD 1.0 Part 2 §4.3.1.3 clause 1.3](https://www.w3.org/TR/xmlschema-2/#cvc-length-valid)): they are
+ * accepted so an XSD that has them loads.
  */
-export interface QNameFacets extends EnumerationNamespaces, PatternFacet {
+export interface QNameFacets extends EnumerationNamespaces, LengthFacets, PatternFacet {
     readonly enumeration?: readonly string[];
 }
 
