@@ -23,6 +23,7 @@ import {
 } from '#test/data/api.js';
 import { authors, books, infiniteAuthors, infiniteBooksByAuthor } from '#test/data/normalized.js';
 import { createWrapper, renderHook, waitFor } from '#test/data/render.js';
+import { delayImmediate } from '#test/data/utils.js';
 
 const booksWithAuthor = books.propagate(book => ({
     ...book,
@@ -89,6 +90,47 @@ suite('infinite', () => {
                 )
             );
             expect(seeded).to.be.an.instanceOf(Object);
+        });
+
+        context.test('Reads what each page populated, and each page fetch updates it', async () => {
+            // Default `staleTime` of 0, with the populated queries' own `staleTime` set once for every path
+            const client = new QueryClient();
+            client.setQueryDefaults(['user'], { staleTime: Infinity });
+            const fetched: string[] = [];
+            const user = resource({
+                key: ({ id }: { id: string }) => ['user', id],
+                queryFn: async ({ params }) => {
+                    fetched.push(params.id);
+                    return { id: params.id, name: '<fetched>' };
+                },
+            });
+            let version = 0;
+            const userPages = infinite<void, { id: string }[], number>({
+                key: ['userPages'],
+                getInitialPageParam: 0,
+                getNextPageParam: ({ lastPageParam }) =>
+                    lastPageParam < 1 ? lastPageParam + 1 : undefined,
+                queryFn: async ({ client: queryClient, pageParam }) => {
+                    version++;
+                    return [`<${pageParam}>`].map(id =>
+                        user.populate(queryClient, { id }, { id, name: `<v${version}>` })
+                    );
+                },
+            }).propagate(({ page }) => page.map(params => user.link(params)));
+
+            const loaded = await userPages.infiniteQuery(client, undefined, { pages: 2 });
+            expect(loaded.pages.flat().map(link => link.getParams())).to.deep.equal([
+                { id: '<0>' },
+                { id: '<1>' },
+            ]);
+            expect(user.getQueryData(client, { id: '<1>' })?.name).to.equal('<v2>');
+
+            // Refetching every page writes each user again
+            await userPages.refetchQuery(client, undefined);
+            expect(user.getQueryData(client, { id: '<0>' })?.name).to.equal('<v3>');
+            expect(user.getQueryData(client, { id: '<1>' })?.name).to.equal('<v4>');
+            await delayImmediate();
+            expect(fetched).to.deep.equal([]);
         });
 
         context.test('Cannot be invoked directly', async () => {

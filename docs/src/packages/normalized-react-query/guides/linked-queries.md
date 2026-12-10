@@ -85,7 +85,7 @@ export const useAuthorName = (linked: LinkOf<typeof authors>) =>
 - Links aren't stored in the cache. The cache holds the plain data, and `propagate` runs again when the data is read, like a `select`. That keeps the cache serializable, for [server rendering](/packages/normalized-react-query/guides/server-rendering).
 - Linking the same query twice is safe. TanStack dedupes the requests.
 - A linked resource can link further. The book's author can link to their publisher, and so on.
-- `.link(params, options)` takes the options of `prefetchQuery`, plus `isolateErrors`. When it's `true`, a failure of that link doesn't fail a parent loaded with `awaitLinks`. It doesn't take `initialData`: to fill a linked query from the parent's data, [populate it](#fill-linked-queries-from-the-parent) instead.
+- `.link(params, options)` takes the options of `queryClient.query`, plus `revalidateIfStale` and `isolateErrors`. A link reads cached data as it is: `staleTime` only decides whether `revalidateIfStale` (on by default when the parent loads through `.query()` or `.prefetchQuery()` without `awaitLinks`) refetches it in the background. When `isolateErrors` is `true`, a failure of that link doesn't fail a parent loaded with `awaitLinks`. It doesn't take `initialData`: to fill a linked query from the parent's data, [populate it](#fill-linked-queries-from-the-parent) instead.
 
 ## Lists
 
@@ -126,6 +126,7 @@ interface User {
 declare const getUser: (id: number) => Promise<User>;
 declare const listUsers: () => Promise<User[]>;
 // ---cut---
+import { QueryClient } from '@tanstack/react-query';
 import { resource } from 'normalized-react-query';
 
 const users = resource({
@@ -134,14 +135,20 @@ const users = resource({
 });
 
 export const userList = resource({
-    key: ['users', 'list'],
+    key: ['userList'],
     queryFn: async ({ client }) => {
         const list = await listUsers();
         return list.map(user => users.populate(client, { id: user.id }, user));
     },
 }).propagate(list => list.map(params => users.link(params)));
+
+export const queryClient = new QueryClient();
+// How long a user's copy stays fresh, wherever it came from
+queryClient.setQueryDefaults(['users'], { staleTime: 60_000 });
 ```
 
-Each link finds its user already cached, so nothing is fetched. Every fetch of the list writes its users again, timestamped by that fetch, so they're never older than the list. The queries are written on the server too, so [server rendering](/packages/normalized-react-query/guides/server-rendering) dehydrates them with the list.
+Each link finds its user cached and fresh, so nothing is fetched. Every fetch of the list writes its users again, timestamped by that fetch. The queries are written on the server too, so [server rendering](/packages/normalized-react-query/guides/server-rendering) dehydrates them with the list.
 
-Whether a populated query is refetched later follows its `staleTime`, like any cached data. With TanStack's default `staleTime` of `0`, cached data is stale at once, so a link from `.query()` or a component that mounts refetches the user anyway. Set a `staleTime` that covers how long the list's copy is good for.
+- **Set the users' `staleTime`.** TanStack's default of `0` makes cached data stale at once, so a `.query()` of the list, or a component that mounts, would refetch every user it just populated. `setQueryDefaults` on the users' key covers every path at once. A `staleTime` on the link only covers its background refetch.
+- **The last write wins.** A user's own fetch that resolves after the list replaces the list's copy. The list's response replaces anything written to a user while the list was in flight, such as a mutation's result.
+- **Populated queries are garbage-collected on their own.** Like any unused query, a user that nothing reads is removed after its `gcTime`, while the list may stay cached. A link then fetches that user by its own `queryFn`, so it still needs a working one.

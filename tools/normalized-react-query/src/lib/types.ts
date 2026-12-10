@@ -129,6 +129,7 @@ export type InfiniteEnsureOptions<
  * `propagate` runs whenever the parent's data is read, so `initialData` there would seed the linked query on
  * the first read only, timestamped at that read rather than when the parent's data was fetched. To fill a linked
  * query from the parent's data, `populate` it in the parent's `queryFn`, where every fetch writes it.
+ * Typed `never` rather than only omitted, so options held in a variable can't carry them either.
  *
  * @template TEnsureOptions - ensure options of the linked query
  */
@@ -136,6 +137,8 @@ export type LinkOptions<TEnsureOptions> = Omit<
     TEnsureOptions,
     'initialData' | 'initialDataUpdatedAt'
 > & {
+    initialData?: never;
+    initialDataUpdatedAt?: never;
     isolateErrors?: boolean | undefined;
 };
 

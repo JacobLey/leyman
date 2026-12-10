@@ -2,12 +2,12 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- normalized-react-query`, never by hand.
-968a40252434d20b34f7e1d98b97fc10e93cdc2e402f4226dab74ddf779260fc  tools/normalized-react-query/README.md
+a33a7eb067f0411d664160b80b79daa3b733bf9b226029334f3bea52933ae9e9  tools/normalized-react-query/README.md
 263cf367f2ad58f09fac2c9f543f14a7efcd0d07954c1543c59bed5ffb5eba8b  tools/normalized-react-query/WHY-NORMALIZED-REACT-QUERY.md
 bd21973386020ad37370673716103ab28c8cb55f91db9a8d7f676065a1b9919e  tools/normalized-react-query/dist/index.d.ts
 41ee7121e5377084d9a50e21ccfae730262693e257ceeb60ec288a920396cc12  tools/normalized-react-query/dist/infinite.d.ts
 0c57a400cde6265d79f9e18d90147105e9b1c8459e8e1130c9061fa9b276086e  tools/normalized-react-query/dist/lib/linked.d.ts
 2d686806ab082cf684c6e2f89465bbeb0ca0158c6a348459bd9c7182f23d73bd  tools/normalized-react-query/dist/lib/queryable.d.ts
-8e4aa24ee0a8a03f2174ff0d9ccbf1992527efe0f428ad030abc1fef40a2876b  tools/normalized-react-query/dist/lib/types.d.ts
+39d432858400bbb8a0f4a3e216f33d9ce0111036107cc01592f80637ef4cb76d  tools/normalized-react-query/dist/lib/types.d.ts
 a9614fc0dc0f829ba9188daad6ba44e62446d973702b7b53b391b3824c4fa350  tools/normalized-react-query/dist/resource.d.ts
 942df20ed19fd89a6fcb66b3d451b2c873af3b7dfb05cb6396dc7e91c4c873af  tools/normalized-react-query/dist/types.d.ts

@@ -22,6 +22,7 @@ import {
 import { austenId, fellowshipOfTheRingId, prideAndPrejudiceId, tolkienId } from '#test/data/api.js';
 import { authors, books } from '#test/data/normalized.js';
 import { createWrapper, renderHook, suspenseWrapper, waitFor } from '#test/data/render.js';
+import { delayImmediate } from '#test/data/utils.js';
 
 const authorsWithFavoriteAuthor = authors.propagate(author => ({
     ...author,
@@ -116,12 +117,24 @@ suite('resource', () => {
                 // @ts-expect-error -- seed linked queries with `populate` in the parent's `queryFn`
                 self: authors.link({ authorId: author.id }, { initialData: author }),
             }));
+            const options = {
+                staleTime: 0,
+                initialData: { id: '', name: '', favoriteAuthor: null },
+            };
+            const seededFromVariable = authors.propagate(author => ({
+                ...author,
+                // @ts-expect-error -- not even through options held in a variable
+                self: authors.link({ authorId: author.id }, options),
+            }));
             expect(seeded).to.be.an.instanceOf(Object);
+            expect(seededFromVariable).to.be.an.instanceOf(Object);
         });
 
-        context.test(
-            'Reads what the parent populated, and each parent fetch updates it',
-            async ({ client }) => {
+        suite('Populated by the parent', () => {
+            const populatedContext = beforeEach(() => {
+                // Default `staleTime` of 0, with the populated queries' own `staleTime` set once for every path
+                const client = new QueryClient();
+                client.setQueryDefaults(['user'], { staleTime: Infinity });
                 const fetched: string[] = [];
                 const user = resource({
                     key: ({ id }: { id: string }) => ['user', id],
@@ -130,35 +143,72 @@ suite('resource', () => {
                         return { id: params.id, name: '<fetched>' };
                     },
                 });
-                let version = 0;
+                const listed = { version: 0 };
                 const userList = resource({
-                    key: ['user', 'list'],
+                    key: ['userList'],
                     queryFn: async ({ client: queryClient }) => {
-                        version++;
+                        listed.version++;
                         return ['<a>', '<b>'].map(id =>
-                            user.populate(queryClient, { id }, { id, name: `<v${version}>` })
+                            user.populate(queryClient, { id }, { id, name: `<v${listed.version}>` })
                         );
                     },
                 }).propagate(list => list.map(params => user.link(params)));
+                return { client, fetched, user, userList };
+            });
 
-                const links = await userList.query(client, undefined, { awaitLinks: true });
-                expect(links.map(link => link.getParams())).to.deep.equal([
-                    { id: '<a>' },
-                    { id: '<b>' },
-                ]);
-                expect(user.getQueryData(client, { id: '<b>' })).to.deep.equal({
-                    id: '<b>',
-                    name: '<v1>',
-                });
+            populatedContext.test(
+                'query links them without fetching, and each parent fetch updates them',
+                async ({ client, fetched, user, userList }) => {
+                    const links = await userList.query(client, undefined);
+                    expect(links.map(link => link.getParams())).to.deep.equal([
+                        { id: '<a>' },
+                        { id: '<b>' },
+                    ]);
+                    expect(user.getQueryData(client, { id: '<b>' })).to.deep.equal({
+                        id: '<b>',
+                        name: '<v1>',
+                    });
 
-                await userList.query(client, undefined, { staleTime: 0, awaitLinks: true });
-                expect(user.getQueryData(client, { id: '<b>' })).to.deep.equal({
-                    id: '<b>',
-                    name: '<v2>',
-                });
-                expect(fetched).to.deep.equal([]);
-            }
-        );
+                    // The list is stale, so it is fetched again
+                    await userList.query(client, undefined, { awaitLinks: true });
+                    expect(user.getQueryData(client, { id: '<b>' })).to.deep.equal({
+                        id: '<b>',
+                        name: '<v2>',
+                    });
+                    await delayImmediate();
+                    expect(fetched).to.deep.equal([]);
+                }
+            );
+
+            populatedContext.test(
+                'prefetchQuery links them without fetching',
+                async ({ client, fetched, user, userList }) => {
+                    await userList.prefetchQuery(client, undefined);
+                    expect(user.getQueryData(client, { id: '<a>' })?.name).to.equal('<v1>');
+                    await delayImmediate();
+                    expect(fetched).to.deep.equal([]);
+                }
+            );
+
+            populatedContext.test(
+                'Hooks read them without fetching',
+                async ({ client, fetched, userList }) => {
+                    const { result } = renderHook(
+                        () => {
+                            const list = useNormalizedQuery(userList, undefined);
+                            const first = useNormalizedPrefetchedQuery(list.data?.[0] ?? skipToken);
+                            return first.data;
+                        },
+                        { wrapper: createWrapper(client) }
+                    );
+
+                    await waitFor(() => {
+                        expect(result.current).to.deep.equal({ id: '<a>', name: '<v1>' });
+                    });
+                    expect(fetched).to.deep.equal([]);
+                }
+            );
+        });
 
         context.test('Cannot be invoked directly', async () => {
             expect(() => authors.link({ authorId: tolkienId })).to.throw(
