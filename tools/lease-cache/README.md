@@ -250,4 +250,4 @@ Every error extends `LeaseCacheError`. Whatever `load` throws is passed on uncha
 | Readers waiting on a load after an invalidation            | optional (`staleMs`) | ✅ (grace periods)                   |
 | Memory tier, stale-while-revalidate on expiry, many stores | ❌                   | ✅                                   |
 
-See [WHY-LEASE-CACHE.md](https://github.com/JacobLey/leyman/blob/main/tools/lease-cache/WHY-LEASE-CACHE.md#compared-to-alternatives) for the full comparison.
+The [comparison page](https://jacobley.github.io/leyman/packages/lease-cache/comparison) runs lease-cache and these libraries through the same scenarios every night. [WHY-LEASE-CACHE.md](https://github.com/JacobLey/leyman/blob/main/tools/lease-cache/WHY-LEASE-CACHE.md#compared-to-alternatives) covers what the report doesn't.

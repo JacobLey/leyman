@@ -75,16 +75,16 @@ The fill that loses its lease still returns what it loaded to its own caller. Th
 
 ## Compared to alternatives
 
-As of October 2026:
+The [comparison page](https://jacobley.github.io/leyman/packages/lease-cache/comparison) shows the report from last night's run. It runs lease-cache, [BentoCache](https://bentocache.dev), [cache-manager](https://github.com/jaredwray/cacheable) (with `@keyv/redis`) and [cachified](https://github.com/epicweb-dev/cachified) (with `cachified-redis-adapter`) through the same scenarios on Valkey: how many times a key is loaded when every instance misses it at once, what the next read returns after an invalidation lands mid-load, what the next read does after the loading instance crashes, what reads and invalidations do while Valkey is down, and how many commands Valkey runs for a miss and a hit. The results are there rather than here, so they stay current.
 
-|                                                     | lease-cache                       | [BentoCache](https://bentocache.dev) | [cache-manager](https://github.com/jaredwray/cacheable) | [cachified](https://github.com/epicweb-dev/cachified) |
-| --------------------------------------------------- | --------------------------------- | ------------------------------------ | ------------------------------------------------------- | ----------------------------------------------------- |
-| Concurrent misses in one instance                   | one load                          | one load                             | one load                                                | one load                                              |
-| Concurrent misses across instances                  | one load                          | one per instance                     | one per instance                                        | one per instance                                      |
-| Load finishing after an invalidation                | not cached                        | cached until it expires              | cached until it expires                                 | cached until it expires                               |
-| Stale values while the next load runs               | after an invalidation (`staleMs`) | grace periods                        | some                                                    | `staleWhileRevalidate`                                |
-| Memory tier, stale-while-revalidate on expiry, tags | ❌                                | ✅                                   | some                                                    | some                                                  |
-| Stores                                              | Valkey, Redis                     | many                                 | many (Keyv)                                             | many (adapters)                                       |
+What the report doesn't cover, as of BentoCache 1.6.1, cache-manager 7.2.9 and cachified 5.7.2:
+
+|                                       | lease-cache                       | BentoCache                                 | cache-manager                      | cachified              |
+| ------------------------------------- | --------------------------------- | ------------------------------------------ | ---------------------------------- | ---------------------- |
+| Stale values while the next load runs | after an invalidation (`staleMs`) | grace periods                              | before expiry (`refreshThreshold`) | `staleWhileRevalidate` |
+| Memory tier                           | ❌                                | ✅, kept in sync across instances by a bus | several stores, read in order      | one store per call     |
+| Tags                                  | ❌                                | ✅                                         | ❌                                 | ❌                     |
+| Stores                                | Valkey, Redis                     | many                                       | many (Keyv)                        | many (adapters)        |
 
 BentoCache's maintainer considered distributed locks and decided against them for now ([Julien-R44/bentocache#2](https://github.com/Julien-R44/bentocache/issues/2)). A distributed lock (e.g. Redlock) around the loader stops the stampede, but it doesn't help with the race. The lock only decides who loads, and has no say in whether the result may still be cached when the load finishes.
 
