@@ -49,33 +49,33 @@
   },
   "imports": {
     "#ecc": {
-      "types": "./dist/iso/ecc/types.js",
+      "types": "./dist/iso/ecc/types.d.ts",
       "browser": "./dist/iso/ecc/browser.js",
       "default": "./dist/iso/ecc/node.js"
     },
     "#encode": "./dist/iso/encode.js",
     "#derive": {
-      "types": "./dist/iso/derive/types.js",
+      "types": "./dist/iso/derive/types.d.ts",
       "browser": "./dist/iso/derive/browser.js",
       "default": "./dist/iso/derive/node.js"
     },
     "#encrypt": {
-      "types": "./dist/iso/encrypt/types.js",
+      "types": "./dist/iso/encrypt/types.d.ts",
       "browser": "./dist/iso/encrypt/browser.js",
       "default": "./dist/iso/encrypt/node.js"
     },
     "#hash": {
-      "types": "./dist/iso/hash/types.js",
+      "types": "./dist/iso/hash/types.d.ts",
       "browser": "./dist/iso/hash/browser.js",
       "default": "./dist/iso/hash/node.js"
     },
     "#hmac": {
-      "types": "./dist/iso/hmac/types.js",
+      "types": "./dist/iso/hmac/types.d.ts",
       "browser": "./dist/iso/hmac/browser.js",
       "default": "./dist/iso/hmac/node.js"
     },
     "#random": {
-      "types": "./dist/iso/random/types.js",
+      "types": "./dist/iso/random/types.d.ts",
       "browser": "./dist/iso/random/browser.js",
       "default": "./dist/iso/random/node.js"
     },
