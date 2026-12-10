@@ -46,6 +46,54 @@ suite('SessionStore', () => {
             }
         );
 
+        suite('Takes a lock to be dead once older than 35 s', () => {
+            // In whole seconds, which every file system keeps exactly
+            const sinceSeconds = 1_700_000_000;
+            const withHeldLock = withDirectory.beforeEach(async ({ directory }) => {
+                const holder = Path.join(directory, 'session.lock', 'held');
+                await mkdir(Path.dirname(holder));
+                await writeFile(holder, '');
+                await utimes(holder, sinceSeconds, sinceSeconds);
+                return { holder };
+            });
+
+            withHeldLock.test(
+                'Waits on a lock 35 s old, as a command may hold one that long',
+                async ({ directory }) => {
+                    const ages: number[] = [];
+                    const store = new SessionStore(directory, {
+                        now: () => {
+                            // The lock's age at each look: 35 s twice, then 35.001 s
+                            const ageMs = ages.length < 2 ? 35_000 : 35_001;
+                            ages.push(ageMs);
+                            return sinceSeconds * 1000 + ageMs;
+                        },
+                    });
+
+                    expect(await store.locked(async () => 'ran')).to.equal('ran');
+                    expect(ages).to.deep.equal([35_000, 35_000, 35_001]);
+                }
+            );
+
+            withHeldLock.test(
+                'Takes over a lock 35.001 s old at once',
+                async ({ directory, holder }) => {
+                    const ages: number[] = [];
+                    const store = new SessionStore(directory, {
+                        now: () => {
+                            ages.push(35_001);
+                            return sinceSeconds * 1000 + 35_001;
+                        },
+                    });
+
+                    expect(await store.locked(async () => readdir(Path.dirname(holder))))
+                        .to.have.length(1)
+                        .and.not.include('held');
+                    expect(ages).to.deep.equal([35_001]);
+                }
+            );
+        });
+
         withDirectory.test(
             'Lets only one of the commands waiting on a dead lock take it over',
             async ({ directory, store }) => {

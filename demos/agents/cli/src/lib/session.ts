@@ -33,6 +33,18 @@ export interface Session {
     readonly expiresAt: number | null;
 }
 
+/**
+ * How a `SessionStore` tells time.
+ */
+export interface SessionStoreOptions {
+    /**
+     * The current time, in milliseconds since the epoch: what a lock's age is measured against.
+     *
+     * @default Date.now
+     */
+    readonly now?: () => number;
+}
+
 const ownerOnlyDirectory = 0o700;
 const ownerOnlyFile = 0o600;
 
@@ -70,11 +82,17 @@ export class SessionStore {
     readonly #directory: string;
     readonly #file: string;
     readonly #lock: string;
+    readonly #now: () => number;
 
-    public constructor(directory: string) {
+    /**
+     * @param directory - Where the session and its lock are kept
+     * @param options - Tests pass their own clock, to age a lock without waiting
+     */
+    public constructor(directory: string, { now = Date.now }: SessionStoreOptions = {}) {
         this.#directory = directory;
         this.#file = Path.join(directory, 'session.json');
         this.#lock = Path.join(directory, 'session.lock');
+        this.#now = now;
     }
 
     public async load(): Promise<Session | null> {
@@ -156,7 +174,7 @@ export class SessionStore {
                     rethrowUnless(error, 'ENOTEMPTY', 'EEXIST');
                 }
                 const held = await this.#holder();
-                if (held && Date.now() - held.sinceMs > staleLockMs) {
+                if (held && this.#now() - held.sinceMs > staleLockMs) {
                     await this.#release(held.id);
                 } else if (held) {
                     await sleep(lockRetryMs);
