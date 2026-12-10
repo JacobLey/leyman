@@ -1,0 +1,61 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "a": {
+        "type": "string"
+      }
+    },
+    "additionalProperties": false,
+    "allOf": [
+      {
+        "properties": {
+          "b": {
+            "type": "number"
+          }
+        }
+      }
+    ],
+    "anyOf": [
+      {
+        "properties": {
+          "b": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "b"
+        ]
+      },
+      {
+        "required": [
+          "a"
+        ]
+      }
+    ]
+  },
+  "samples": [
+    {
+      "a": "a"
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "b": 1
+      }
+    },
+    {
+      "value": {
+        "a": "a",
+        "b": 1
+      }
+    },
+    {
+      "value": {},
+      "acceptedBy": {
+        "go": "A struct has no way to require one property of several, as anyOf may, so its property is optional"
+      }
+    }
+  ]
+}

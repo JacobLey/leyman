@@ -86,3 +86,38 @@ suite('Generated types accept the samples a validator accepts', () => {
         });
     }
 });
+
+/**
+ * Values a validator rejects, which the generated types must refuse: a literal of each doesn't type-check, as TypeScript
+ * rejects a key a closed object doesn't declare only in a literal. A value marked as accepted by TypeScript's types must
+ * still type-check, so the mark goes once they refuse it.
+ */
+suite('Generated types refuse the values a validator rejects', () => {
+    for (const [name, { schema, rejected = [] }] of Object.entries(sampleSchemas)) {
+        if (rejected.length === 0) {
+            continue;
+        }
+        test(name, () => {
+            const refused = rejected.filter(sample => sample.acceptedBy?.ts === undefined);
+            const accepted = rejected.filter(sample => sample.acceptedBy?.ts !== undefined);
+            const diagnostics = typeCheck({
+                'generated.ts': genever(schema, { strict: false }),
+                'refused.ts': [
+                    "import type { Schema } from './generated.js';",
+                    ...refused.map(
+                        ({ value }, index) =>
+                            `// @ts-expect-error -- rejected\nexport const Schema${index}: Schema = ${JSON.stringify(value)};`
+                    ),
+                ].join('\n'),
+                'accepted.ts': [
+                    "import type { Schema } from './generated.js';",
+                    assignments(
+                        'Schema',
+                        accepted.map(({ value }) => value)
+                    ),
+                ].join('\n'),
+            });
+            expect(assignability(diagnostics)).to.deep.equal([]);
+        });
+    }
+});

@@ -14,8 +14,18 @@ import (
 )
 
 type fixture struct {
-	Schema  json.RawMessage   `json:"schema"`
-	Samples []json.RawMessage `json:"samples"`
+	Schema   json.RawMessage   `json:"schema"`
+	Samples  []json.RawMessage `json:"samples"`
+	Rejected []rejectedSample  `json:"rejected"`
+}
+
+// A rejectedSample is a value a validator rejects, which the generated types must refuse, unless AcceptedBy says why Go's
+// types can't.
+type rejectedSample struct {
+	Value      json.RawMessage `json:"value"`
+	AcceptedBy struct {
+		Go string `json:"go"`
+	} `json:"acceptedBy"`
 }
 
 // readFixtures reads the schemas and samples of a directory of the vectors: Juniper's fixtures, in out/fixtures, or the
@@ -107,6 +117,22 @@ func check(name string, samples []json.RawMessage, roundTrip func([]byte) ([]byt
 	}
 }
 
+func refuse(name string, values []json.RawMessage, decode func([]byte) error) {
+	for _, value := range values {
+		if decode(value) == nil {
+			fmt.Printf("%s: %s decodes, though it is rejected\n", name, value)
+		}
+	}
+}
+
+func hold(name string, values []json.RawMessage, decode func([]byte) error) {
+	for _, value := range values {
+		if err := decode(value); err != nil {
+			fmt.Printf("%s: %s no longer decodes, so it isn't accepted by Go: %v\n", name, value, err)
+		}
+	}
+}
+
 func main() {
 	var fixtures map[string][]json.RawMessage
 	data, _ := os.ReadFile(os.Args[1])
@@ -116,30 +142,15 @@ func main() {
 `
 
 // Every value a fixture's schema accepts is held by the generated type, and written back as the same JSON: the types
-// are never narrower than the schema, and keep everything they read.
+// are never narrower than the schema, and keep everything they read. Every value a validator rejects fails to decode,
+// unless the vectors mark it as one Go's types can't refuse, which must then still decode.
 func TestSamplesRoundTrip(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
-	samples := map[string][]json.RawMessage{}
-
-	var imports, calls strings.Builder
-
-	// check adds a call checking the samples of a type of a generated package
-	imported := map[string]bool{}
-	check := func(pkg, typeName, key string, typeSamples []json.RawMessage) {
-		samples[key] = typeSamples
-
-		if !imported[pkg] {
-			imported[pkg] = true
-
-			imports.WriteString("\t" + pkg + " \"harness/" + pkg + "\"\n")
-		}
-
-		calls.WriteString("\tcheck(\"" + key + "\", fixtures[\"" + key + "\"], func(data []byte) ([]byte, error) {\n" +
-			"\t\tvar value " + pkg + "." + typeName + "\n" +
-			"\t\tif err := json.Unmarshal(data, &value); err != nil {\n\t\t\treturn nil, err\n\t\t}\n" +
-			"\t\treturn json.Marshal(value)\n\t})\n")
+	harness := &harnessBuilder{
+		samples: map[string][]json.RawMessage{}, imported: map[string]bool{}, imports: strings.Builder{},
+		calls: strings.Builder{},
 	}
 
 	// generate writes a schema's package
@@ -151,7 +162,7 @@ func TestSamplesRoundTrip(t *testing.T) {
 
 		writeFile(t, filepath.Join(dir, pkg, "schema.go"), source)
 		// Compiled even if no sample checks it
-		imports.WriteString("\t_ \"harness/" + pkg + "\"\n")
+		harness.imports.WriteString("\t_ \"harness/" + pkg + "\"\n")
 	}
 
 	for prefix, dir := range map[string]string{"f": "out/fixtures", "s": "out/samples"} {
@@ -161,8 +172,10 @@ func TestSamplesRoundTrip(t *testing.T) {
 
 			// One that accepts nothing is still generated, to compile
 			if len(value.Samples) > 0 {
-				check(pkg, "Schema", name, value.Samples)
+				harness.check(pkg, "Schema", name, value.Samples)
 			}
+
+			harness.checkRejected(pkg, name, value.Rejected)
 		}
 	}
 
@@ -171,11 +184,71 @@ func TestSamplesRoundTrip(t *testing.T) {
 		generate(version, pkg, document.Document)
 
 		for typeName, typeSamples := range document.Samples {
-			check(pkg, typeName, version+" "+typeName, typeSamples)
+			harness.check(pkg, typeName, version+" "+typeName, typeSamples)
 		}
 	}
 
-	runHarness(t, dir, samples, imports.String(), calls.String())
+	runHarness(t, dir, harness.samples, harness.imports.String(), harness.calls.String())
+}
+
+// A harnessBuilder collects the calls of the harness, the generated packages they use, and the samples they read.
+type harnessBuilder struct {
+	samples  map[string][]json.RawMessage
+	imported map[string]bool
+	imports  strings.Builder
+	calls    strings.Builder
+}
+
+// use imports a generated package by name, once.
+func (h *harnessBuilder) use(pkg string) {
+	if !h.imported[pkg] {
+		h.imported[pkg] = true
+
+		h.imports.WriteString("\t" + pkg + " \"harness/" + pkg + "\"\n")
+	}
+}
+
+// check adds a call checking the samples of a type of a generated package.
+func (h *harnessBuilder) check(pkg, typeName, key string, typeSamples []json.RawMessage) {
+	h.samples[key] = typeSamples
+
+	h.use(pkg)
+
+	h.calls.WriteString("\tcheck(\"" + key + "\", fixtures[\"" + key + "\"], func(data []byte) ([]byte, error) {\n" +
+		"\t\tvar value " + pkg + "." + typeName + "\n" +
+		"\t\tif err := json.Unmarshal(data, &value); err != nil {\n\t\t\treturn nil, err\n\t\t}\n" +
+		"\t\treturn json.Marshal(value)\n\t})\n")
+}
+
+// checkRejected adds calls checking the root type of a generated package refuses the rejected values Go's types can
+// refuse, and still decodes the others.
+func (h *harnessBuilder) checkRejected(pkg, key string, rejected []rejectedSample) {
+	var refused, accepted []json.RawMessage
+
+	for _, sample := range rejected {
+		if sample.AcceptedBy.Go == "" {
+			refused = append(refused, sample.Value)
+		} else {
+			accepted = append(accepted, sample.Value)
+		}
+	}
+
+	for _, call := range []struct {
+		name   string
+		values []json.RawMessage
+	}{{"refuse", refused}, {"hold", accepted}} {
+		if len(call.values) == 0 {
+			continue
+		}
+
+		valuesKey := key + " " + call.name
+		h.samples[valuesKey] = call.values
+
+		h.use(pkg)
+
+		h.calls.WriteString("\t" + call.name + "(\"" + valuesKey + "\", fixtures[\"" + valuesKey + "\"], " +
+			"func(data []byte) error {\n\t\tvar value " + pkg + ".Schema\n\t\treturn json.Unmarshal(data, &value)\n\t})\n")
+	}
 }
 
 // runHarness writes the harness into dir, beside the generated packages, and runs it on the samples.

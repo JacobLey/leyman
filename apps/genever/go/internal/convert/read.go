@@ -254,7 +254,7 @@ func jsonLiteral(value jsonv.Value) *model.Type {
 			}
 		}
 
-		return model.Object(properties, nil)
+		return model.Closed(properties, nil, model.ClosureOwn)
 	default:
 		return model.Literal(value)
 	}

@@ -323,7 +323,7 @@ suite('edges', () => {
                     unevaluatedProperties: false,
                     allOf: [{ properties: a }],
                 },
-                { Schema: '{ a?: string } & { [key: string]: never }' }
+                { Schema: 'Record<string, never>' }
             );
         });
 

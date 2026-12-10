@@ -1,0 +1,47 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "c": {}
+    },
+    "allOf": [
+      {
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        },
+        "allOf": [
+          {
+            "properties": {
+              "b": {
+                "type": "number"
+              }
+            }
+          }
+        ],
+        "unevaluatedProperties": false
+      }
+    ]
+  },
+  "samples": [
+    {},
+    {
+      "a": "a",
+      "b": 1
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "c": 1
+      }
+    },
+    {
+      "value": {
+        "a": "a",
+        "c": 1
+      }
+    }
+  ]
+}

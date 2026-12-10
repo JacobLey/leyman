@@ -1240,6 +1240,48 @@
       },
       "pointer": "#/dependentSchemas/a"
     },
+    "required property a closed allOf member rejects": {
+      "schema": {
+        "type": "object",
+        "allOf": [
+          {
+            "properties": {
+              "a": {}
+            },
+            "additionalProperties": false
+          },
+          {
+            "properties": {
+              "b": {}
+            },
+            "required": [
+              "b"
+            ]
+          }
+        ]
+      },
+      "pointer": "#"
+    },
+    "required property of an allOf member the closed object rejects": {
+      "schema": {
+        "type": "object",
+        "properties": {
+          "a": {}
+        },
+        "additionalProperties": false,
+        "allOf": [
+          {
+            "properties": {
+              "b": {}
+            },
+            "required": [
+              "b"
+            ]
+          }
+        ]
+      },
+      "pointer": "#"
+    },
     "dependents of a closed object in code unit order": {
       "schema": {
         "type": "object",

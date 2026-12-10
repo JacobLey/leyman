@@ -1,13 +1,27 @@
 /**
- * A schema Juniper can't build, and values a validator accepts under it.
+ * A value a validator rejects, which every implementation's types must refuse.
+ */
+export interface RejectedSample {
+    readonly value: unknown;
+    /**
+     * Why the types of an implementation can't refuse the value, keyed by its language (`ts` or `go`). Its runner
+     * checks the types still hold the value instead, so the mark goes once they refuse it.
+     */
+    readonly acceptedBy?: Readonly<Partial<Record<'go' | 'ts', string>>>;
+}
+
+/**
+ * A schema Juniper can't build, values a validator accepts under it, and values it rejects.
  */
 export interface SampleCase {
     readonly schema: unknown;
     readonly samples: readonly unknown[];
+    readonly rejected?: readonly RejectedSample[];
 }
 
 /**
- * Schemas whose generated types must hold every one of their samples, which a validator accepts.
+ * Schemas whose generated types must hold every one of their samples, which a validator accepts, and refuse every
+ * rejected value, which it doesn't.
  */
 export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
     // A key of `propertyNames` that a pattern matches is the pattern's, not `additionalProperties`'
@@ -39,6 +53,16 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         },
         samples: [{ x1: 'a' }, { x1: 'a', xy: 1 }],
     },
+    // `{ "not": {} }` closes the object as `false` does
+    additionalPropertiesNotEmpty: {
+        schema: {
+            type: 'object',
+            properties: { a: { type: 'string' } },
+            additionalProperties: { not: {} },
+        },
+        samples: [{}, { a: 'a' }],
+        rejected: [{ value: { b: 1 } }, { value: { a: 'a', b: 'b' } }, { value: { a: 1 } }],
+    },
     // `{ "not": {} }` closes the object as `false` does, allowing the keys of its `allOf` members
     unevaluatedPropertiesNotEmpty: {
         schema: {
@@ -48,6 +72,75 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
             unevaluatedProperties: { not: {} },
         },
         samples: [{}, { a: 'a' }, { a: 'a', b: 1 }],
+        rejected: [
+            { value: { c: 1 } },
+            { value: { a: 'a', b: 1, c: true } },
+            { value: { b: 'b' } },
+        ],
+    },
+    // A member's `additionalProperties` reads only the `properties` beside it, so it rejects the other members' keys
+    closedAllOfMember: {
+        schema: {
+            type: 'object',
+            allOf: [
+                { properties: { a: { type: 'string' } }, additionalProperties: false },
+                { properties: { b: { type: 'number' } } },
+            ],
+        },
+        samples: [{}, { a: 'a' }],
+        rejected: [{ value: { b: 1 } }, { value: { a: 'a', b: 1 } }],
+    },
+    // So does the schema's own, of its `allOf` members' keys, and a branch that requires one leaves only the others
+    closedBesideMembers: {
+        schema: {
+            type: 'object',
+            properties: { a: { type: 'string' } },
+            additionalProperties: false,
+            allOf: [{ properties: { b: { type: 'number' } } }],
+            anyOf: [
+                { properties: { b: { type: 'number' } }, required: ['b'] },
+                { required: ['a'] },
+            ],
+        },
+        samples: [{ a: 'a' }],
+        rejected: [
+            { value: { b: 1 } },
+            { value: { a: 'a', b: 1 } },
+            {
+                value: {},
+                acceptedBy: {
+                    go: 'A struct has no way to require one property of several, as anyOf may, so its property is optional',
+                },
+            },
+        ],
+    },
+    // A member that requires a key a closed member rejects leaves no value
+    closedMemberRequirement: {
+        schema: {
+            type: 'object',
+            allOf: [
+                { properties: { a: { type: 'string' } }, additionalProperties: false },
+                { properties: { b: { type: 'number' } }, required: ['b'] },
+            ],
+        },
+        samples: [],
+        rejected: [{ value: {} }, { value: { b: 1 } }, { value: { a: 'a', b: 1 } }],
+    },
+    // `unevaluatedProperties` evaluates only the keys of the members it is beside, not those of a schema it is a member of
+    unevaluatedInMember: {
+        schema: {
+            type: 'object',
+            properties: { c: {} },
+            allOf: [
+                {
+                    properties: { a: { type: 'string' } },
+                    allOf: [{ properties: { b: { type: 'number' } } }],
+                    unevaluatedProperties: false,
+                },
+            ],
+        },
+        samples: [{}, { a: 'a', b: 1 }],
+        rejected: [{ value: { c: 1 } }, { value: { a: 'a', c: 1 } }],
     },
     // A member's pattern evaluates keys the object doesn't declare, so `unevaluatedProperties` allows them
     unevaluatedPropertiesOfMemberPattern: {

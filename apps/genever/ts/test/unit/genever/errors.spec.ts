@@ -583,6 +583,10 @@ suite('errors', () => {
                 'Property "a" is never valid, as it requires "b", which the object doesn\'t allow (at #/dependentRequired/a)',
             'dependentSchemas requiring a key the closed object rejects':
                 'Property "a" is never valid, as its dependent schema requires a key the object doesn\'t allow (at #/dependentSchemas/a)',
+            'required property a closed allOf member rejects':
+                'Required property "b" is never valid, as another part of the schema doesn\'t allow it, so no value is valid (at #)',
+            'required property of an allOf member the closed object rejects':
+                'Required property "b" is never valid, as another part of the schema doesn\'t allow it, so no value is valid (at #)',
             'dependents of a closed object in code unit order':
                 'Property "a" is never valid, as it requires "y", which the object doesn\'t allow (at #/dependentRequired/a)',
             'propertyNames, before minProperties of a closed object':

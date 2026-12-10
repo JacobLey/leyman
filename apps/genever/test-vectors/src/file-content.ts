@@ -1,6 +1,7 @@
 /* eslint-disable import-x/no-extraneous-dependencies -- The whole file is only loaded by the populate-files target */
 import type { Schema } from 'juniper';
 import type { PopulateFileParams } from 'load-populate-files';
+import type { RejectedSample } from './sample-schemas.js';
 import { Ajv } from 'ajv';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import * as fc from 'fast-check';
@@ -60,6 +61,29 @@ const validSamples = (
     return samples;
 };
 
+/**
+ * Check every rejected value is invalid, as they are written by hand.
+ *
+ * @param name - case the values are of, which the error names
+ * @param schema - schema the values must be invalid against
+ * @param rejected - what the schema must reject
+ * @returns the same values, once checked
+ * @throws {Error} if the schema accepts one
+ */
+const invalidSamples = (
+    name: string,
+    schema: unknown,
+    rejected: readonly RejectedSample[]
+): readonly RejectedSample[] => {
+    const validate = ajv.compile(schema as object);
+    for (const { value } of rejected) {
+        if (validate(value)) {
+            throw new Error(`Rejected value ${JSON.stringify(value)} of ${name} is valid`);
+        }
+    }
+    return rejected;
+};
+
 // Each OpenAPI version, and how Juniper writes its schemas' components
 const openApiVersions = [
     { openapi: '3.0.3', options: { openApi30: true } },
@@ -95,9 +119,13 @@ export default [
             },
         },
     })),
-    ...Object.entries(sampleSchemas).map(([name, { schema, samples }]) => ({
+    ...Object.entries(sampleSchemas).map(([name, { schema, samples, rejected }]) => ({
         filePath: `./samples/${name}.json`,
-        content: { schema, samples: validSamples(name, schema, samples) },
+        content: {
+            schema,
+            samples: validSamples(name, schema, samples),
+            ...(rejected && { rejected: invalidSamples(name, schema, rejected) }),
+        },
     })),
     {
         filePath: './errors.json',

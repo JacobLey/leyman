@@ -181,6 +181,17 @@ suite('round trip', () => {
             expectGenerated(schema.toJSON(), { Schema: '{ a?: string } & ({ a?: never } | {})' });
         });
 
+        test('a closed object rejects the keys of an allOf member', () => {
+            // Juniper's type is the intersection, which also allows `b`, though `additionalProperties` only reads the
+            // `properties` beside it
+            const schema = objectSchema({
+                properties: { a: stringSchema() },
+                additionalProperties: false,
+            }).allOf(objectSchema({ properties: { b: numberSchema() } }));
+
+            expectGenerated(schema.toJSON(), { Schema: '{ a?: string }' });
+        });
+
         test('an object without properties is any object, not an empty object', () => {
             expectGenerated(objectSchema().toJSON(), { Schema: 'Record<string, unknown>' });
         });

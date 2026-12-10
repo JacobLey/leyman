@@ -134,20 +134,44 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 		return nil, err
 	}
 
+	closure := objectClosure(schema, hasAdditional, closed)
 	if len(properties) > 0 || len(index) > 0 {
-		return model.Intersection(append([]*model.Type{model.Object(properties, index)}, dependents...)...), nil
+		return model.Intersection(
+			append([]*model.Type{model.Closed(properties, index, closure)}, dependents...)...,
+		), nil
 	}
 
-	// `propertyNames: false` allows no keys, as `additionalProperties: false` does without properties. With dependents,
-	// which only name some keys, the object keeps every other key, as the object type would be dropped beside them
-	object := model.ObjectType
-	if closed || len(nameKeys) == 0 {
-		object = model.Object(nil, nil)
-	} else if len(dependents) > 0 {
-		object = model.Object(nil, []model.Index{{Key: model.StringType, Value: model.UnknownType}})
-	}
+	return model.Intersection(append([]*model.Type{keylessObject(closure, nameKeys, dependents)}, dependents...)...), nil
+}
 
-	return model.Intersection(append([]*model.Type{object}, dependents...)...), nil
+// objectClosure is how an object schema's object limits the keys of an intersection it is in. With
+// `additionalProperties`, its properties and index signatures name every key it allows. Closed by
+// `unevaluatedProperties`, it also allows the keys of the other parts, unless it has none (see isOwnKeys).
+func objectClosure(schema *jsonv.Object, hasAdditional, closed bool) model.Closure {
+	switch {
+	case hasAdditional || (closed && isOwnKeys(schema)):
+		return model.ClosureOwn
+	case closed:
+		return model.ClosureEvaluated
+	default:
+		return model.ClosureNone
+	}
+}
+
+// keylessObject is the object of a schema without properties or index signatures: closed, or any object.
+// `propertyNames: false` allows no keys, as `additionalProperties: false` does without properties. With dependents,
+// which only name some keys, the object keeps every other key, as the object type would be dropped beside them.
+func keylessObject(closure model.Closure, nameKeys, dependents []*model.Type) *model.Type {
+	switch {
+	case closure != model.ClosureNone:
+		return model.Closed(nil, nil, closure)
+	case len(nameKeys) == 0:
+		return model.Closed(nil, nil, model.ClosureOwn)
+	case len(dependents) > 0:
+		return model.Object(nil, []model.Index{{Key: model.StringType, Value: model.UnknownType}})
+	default:
+		return model.ObjectType
+	}
 }
 
 // closesUnevaluated reports whether `unevaluatedProperties: false` (or `{ "not": {} }`) closes a schema's objects as
@@ -320,7 +344,7 @@ func isOwnKeys(schema *jsonv.Object) bool {
 func allowedKeys(properties []model.Property, index []model.Index) func(string) bool {
 	return func(name string) bool {
 		return slices.ContainsFunc(properties, func(property model.Property) bool { return property.Name == name }) ||
-			slices.ContainsFunc(index, func(signature model.Index) bool { return canMatchPattern(signature.Key, name) })
+			slices.ContainsFunc(index, func(signature model.Index) bool { return model.CanMatchPattern(signature.Key, name) })
 	}
 }
 
@@ -420,7 +444,7 @@ func literalKeyType(value *model.Type, patterns []model.Index, name string) *mod
 	types := []*model.Type{value}
 
 	for _, pattern := range patterns {
-		if canMatchPattern(pattern.Key, name) {
+		if model.CanMatchPattern(pattern.Key, name) {
 			types = append(types, pattern.Value)
 		}
 	}

@@ -257,7 +257,7 @@ export const jsonLiteral = (value: unknown): TsType => {
     if (typeof value === 'object') {
         return {
             kind: 'object',
-            closed: true,
+            closed: 'own',
             index: [],
             properties: Object.entries(value).map(([name, property]) => ({
                 name,

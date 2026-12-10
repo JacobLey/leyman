@@ -19,7 +19,7 @@ import {
 import { TypeNames } from './names.js';
 import { operationHelpers } from './operation-helpers.js';
 import { operationTypes } from './operations.js';
-import { canMatchPattern, patternType } from './pattern.js';
+import { patternType } from './pattern.js';
 import { childPointer, decodeSegment } from './pointer.js';
 import {
     isFalseSchema,
@@ -37,6 +37,8 @@ import {
 import { draftOf, indexDocument, inputSchemas, resolveReference } from './resources.js';
 import {
     booleanType,
+    canMatchPattern,
+    closeEvaluated,
     exclude,
     intersection,
     isNever,
@@ -45,6 +47,7 @@ import {
     numberType,
     objectType,
     onlyKeys,
+    rejectedRequired,
     stringType,
     union,
     unknownType,
@@ -724,6 +727,23 @@ export class Converter {
     }
 
     /**
+     * Whether a schema's objects are closed by `unevaluatedProperties: false` (or `{ "not": {} }`, the same) without
+     * `additionalProperties`, as {@link #closesUnevaluated} says. Its schema is otherwise never read, so only
+     * `isFalseSchema` decides.
+     *
+     * @param schema - schema object
+     * @param pointer - JSON Pointer to the schema
+     * @returns true if `unevaluatedProperties` closes its objects
+     */
+    #isClosedUnevaluated(schema: SchemaObject, pointer: string): boolean {
+        return (
+            schema.additionalProperties === undefined &&
+            isFalseSchema(schema.unevaluatedProperties) &&
+            this.#closesUnevaluated(schema, pointer)
+        );
+    }
+
+    /**
      * Whether `unevaluatedProperties: false` closes a schema's objects as `additionalProperties: false` does, because the
      * keys it evaluates are known statically: those of the `properties` of the schema, its `allOf` members and the
      * schemas its `$ref`s refer to, at any depth, and of the schema's own `patternProperties`. A keyword that evaluates
@@ -1183,7 +1203,17 @@ export class Converter {
             parts.push(this.#reference(object.$ref, childPointer(pointer, '$ref'), scope));
         }
 
-        let type = intersection(parts);
+        const rejected = rejectedRequired(parts);
+        let type =
+            rejected === null
+                ? intersection(parts)
+                : this.#contradiction(
+                      `Required property "${rejected}" is never valid, as another part of the schema doesn't allow it`,
+                      pointer
+                  );
+        if (this.#isClosedUnevaluated(object, pointer) && !isOwnKeys(object)) {
+            type = closeEvaluated(type);
+        }
         if (object.not !== undefined) {
             type = this.#not(type, object.not, childPointer(pointer, 'not'), subScope);
         }
@@ -1500,10 +1530,7 @@ export class Converter {
         // `unevaluatedProperties: false` (or `{ "not": {} }`, the same) closes it as `additionalProperties: false` does,
         // where the keys other keywords evaluate are known statically: the other parts of the intersection keep the
         // properties they declare. Its schema is otherwise never read, so only `isFalseSchema` decides
-        const isClosedUnevaluated =
-            schema.additionalProperties === undefined &&
-            isFalseSchema(schema.unevaluatedProperties) &&
-            this.#closesUnevaluated(schema, pointer);
+        const isClosedUnevaluated = this.#isClosedUnevaluated(schema, pointer);
         // Absent, it allows any other key, as JSON Schema's default does. With `openObjects`, a type that declares keys
         // has an index signature for the rest, so a valid value always type-checks, where a type of only optional
         // properties would reject a value holding none of them (TypeScript's weak type check). Otherwise it has none,
@@ -1585,24 +1612,24 @@ export class Converter {
             return intersection([
                 {
                     kind: 'object',
-                    ...(value !== null && { closed: true }),
+                    ...(value !== null && { closed: isOwnKeys(schema) ? 'own' : 'evaluated' }),
                     properties,
                     index,
                 },
                 ...dependents,
             ]);
         }
-        if (isClosedUnevaluated && (schema.allOf !== undefined || schema.$ref !== undefined)) {
+        if (isClosedUnevaluated && !isOwnKeys(schema)) {
             // It allows the keys the other parts evaluate, which keep their properties beside it: as `{}`, it leaves
             // their properties as they are, and only removes their index signatures
             return intersection([
-                { kind: 'object', closed: true, properties: [], index: [] },
+                { kind: 'object', closed: 'evaluated', properties: [], index: [] },
                 ...dependents,
             ]);
         }
         const noProperties: TsType = {
             kind: 'object',
-            closed: true,
+            closed: 'own',
             properties: [],
             index: [{ key: stringType, value: neverType }],
         };

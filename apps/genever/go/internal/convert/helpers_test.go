@@ -94,8 +94,20 @@ func index(key, value *model.Type) model.Index {
 	return model.Index{Key: key, Value: value}
 }
 
+// object is an object closed to its own keys, as an object schema with additionalProperties false is.
 func object(properties ...model.Property) *model.Type {
-	return model.Object(properties, nil)
+	return model.Closed(properties, nil, model.ClosureOwn)
+}
+
+// evaluated is an object closed to the keys the other parts of its intersection evaluate, as an object schema with
+// unevaluatedProperties false beside a $ref is.
+func evaluated(properties ...model.Property) *model.Type {
+	return model.Closed(properties, nil, model.ClosureEvaluated)
+}
+
+// own is an object closed to its own keys, with index signatures, as an object schema with additionalProperties is.
+func own(properties []model.Property, signatures ...model.Index) *model.Type {
+	return model.Closed(properties, signatures, model.ClosureOwn)
 }
 
 // open is an object that keeps the keys it doesn't declare, as an object schema without additionalProperties does.

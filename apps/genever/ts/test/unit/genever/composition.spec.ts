@@ -116,11 +116,199 @@ suite('composition', () => {
                 );
             });
 
+            test('by an object enum, of the keys none of its objects has', () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        properties: { a: { type: 'string' }, c: {} },
+                        enum: [{ a: 'x' }, { a: 'y' }],
+                    },
+                    { Schema: '{ a?: string } & ({ a: "x" } | { a: "y" })' }
+                );
+            });
+
             test('by a const object', () => {
                 expectGenerated(
                     { type: 'object', properties: { a: { type: 'string' } }, const: { a: 'x' } },
                     { Schema: '{ a: "x" }' }
                 );
+            });
+
+            suite('to its own keys, as additionalProperties reads only the properties beside it', () => {
+                const closedMember = {
+                    type: 'object',
+                    properties: { a: { type: 'string' } },
+                    additionalProperties: false,
+                };
+
+                test('leaving out the properties of other members', () => {
+                    expectGenerated(
+                        { allOf: [closedMember, { type: 'object', properties: { b: {} } }] },
+                        { Schema: '{ a?: string }' }
+                    );
+                });
+
+                test('by the schema beside its members', () => {
+                    expectGenerated(
+                        {
+                            ...closedMember,
+                            allOf: [{ properties: { a: { type: 'string', minLength: 1 }, b: {} } }],
+                        },
+                        { Schema: '{ a?: string }' }
+                    );
+                });
+
+                test('by the index signatures it has', () => {
+                    expectGenerated(
+                        {
+                            allOf: [
+                                {
+                                    type: 'object',
+                                    patternProperties: { '^x-': { type: 'string' } },
+                                    additionalProperties: false,
+                                },
+                                { type: 'object', properties: { 'x-a': {}, b: {} } },
+                            ],
+                        },
+                        { Schema: '{ "x-a"?: unknown } & { [key: `x-${string}`]: string }' }
+                    );
+                });
+
+                test('not by an index signature of never', () => {
+                    expectGenerated(
+                        {
+                            allOf: [
+                                {
+                                    type: 'object',
+                                    patternProperties: { '^x-': false },
+                                    additionalProperties: false,
+                                },
+                                { type: 'object', properties: { 'x-a': {} } },
+                            ],
+                        },
+                        { Schema: '{ [key: `x-${string}`]: never }' },
+                        { strict: false }
+                    );
+                });
+
+                test('leaving out a branch that requires another key', () => {
+                    expectGenerated(
+                        {
+                            ...closedMember,
+                            properties: { a: { type: 'string' }, b: { type: 'number' } },
+                            anyOf: [{ required: ['c'] }, { required: ['b'] }],
+                        },
+                        { Schema: '{ a?: string; b: number }' },
+                        { strict: false }
+                    );
+                });
+
+                test('as a member closed to the same keys does', () => {
+                    expectGenerated(
+                        {
+                            allOf: [
+                                closedMember,
+                                {
+                                    type: 'object',
+                                    properties: { b: {} },
+                                    additionalProperties: false,
+                                },
+                            ],
+                        },
+                        { Schema: 'Record<string, never>' }
+                    );
+                });
+
+                test('so a member that requires another key leaves no value, without strict mode', () => {
+                    expectGenerated(
+                        {
+                            allOf: [
+                                closedMember,
+                                { type: 'object', properties: { b: {} }, required: ['b'] },
+                            ],
+                        },
+                        { Schema: 'never' },
+                        { strict: false }
+                    );
+                });
+
+                test('but not one closed to the keys of the other members', () => {
+                    expectGenerated(
+                        {
+                            type: 'object',
+                            properties: { a: { type: 'string' } },
+                            allOf: [{ properties: { b: { type: 'number' } } }],
+                            unevaluatedProperties: false,
+                        },
+                        { Schema: '{ a?: string; b?: number }' }
+                    );
+                });
+
+                test('which it is once they are merged into it', () => {
+                    expectGenerated(
+                        {
+                            type: 'object',
+                            properties: { c: {} },
+                            allOf: [
+                                {
+                                    properties: { a: { type: 'string' } },
+                                    allOf: [{ properties: { b: { type: 'number' } } }],
+                                    unevaluatedProperties: false,
+                                },
+                            ],
+                        },
+                        { Schema: '{ a?: string; b?: number }' }
+                    );
+                });
+
+                test('or null', () => {
+                    expectGenerated(
+                        {
+                            type: ['object', 'null'],
+                            properties: { c: {} },
+                            allOf: [
+                                {
+                                    type: ['object', 'null'],
+                                    properties: { a: { type: 'string' } },
+                                    allOf: [{ properties: { b: { type: 'number' } } }],
+                                    unevaluatedProperties: false,
+                                },
+                            ],
+                        },
+                        { Schema: '{ a?: string; b?: number } | null' }
+                    );
+                });
+
+                test('with its dependents', () => {
+                    expectGenerated(
+                        {
+                            type: 'object',
+                            properties: { a: { type: 'string' } },
+                            allOf: [{ properties: { b: { type: 'number' } } }],
+                            dependentRequired: { a: ['b'] },
+                            unevaluatedProperties: false,
+                        },
+                        { Schema: '{ a?: string; b?: number } & ({ a?: never } | { b: unknown })' }
+                    );
+                });
+
+                test('unless a reference keeps its keys beside it', () => {
+                    expectGenerated(
+                        {
+                            $defs: { B: { type: 'object', properties: { b: { type: 'number' } } } },
+                            type: 'object',
+                            properties: { c: {} },
+                            allOf: [
+                                {
+                                    properties: { a: { type: 'string' } },
+                                    $ref: '#/$defs/B',
+                                    unevaluatedProperties: false,
+                                },
+                            ],
+                        },
+                        { Schema: '{ c?: unknown; a?: string } & B', B: '{ b?: number }' }
+                    );
+                });
             });
 
             test('but not by a reference, whose type keeps its index signature', () => {

@@ -2,7 +2,7 @@
   "version": 1,
   "files": {
     "errors.json": {
-      "hash": "v1:badbfaa156c7af1c3d59011b142f4bf9"
+      "hash": "v1:d7ec8fd72968e1af0acb8484a78500ff"
     },
     "fixtures/allOf.json": {
       "hash": "v1:f61432f51eb474d0215c8bec544b1cf5"
@@ -157,6 +157,18 @@
     "openapi/3.1.0.json": {
       "hash": "v1:5978204f8e9a605ca00a4116d7baf81c"
     },
+    "samples/additionalPropertiesNotEmpty.json": {
+      "hash": "v1:8c49d979303c1e50c89163ef57395c07"
+    },
+    "samples/closedAllOfMember.json": {
+      "hash": "v1:1dd5824587fea913444355a7abaa998b"
+    },
+    "samples/closedBesideMembers.json": {
+      "hash": "v1:cc8bea7603da0b5dc48cda2df7a117db"
+    },
+    "samples/closedMemberRequirement.json": {
+      "hash": "v1:1b6f85ae8edb317870c6a05cf945fe48"
+    },
     "samples/dependentSchemasOfClosedObject.json": {
       "hash": "v1:949440e853334436eab854c9ae81ac3b"
     },
@@ -181,8 +193,11 @@
     "samples/refSiblingsDraft07.json": {
       "hash": "v1:098d6057b9fac2cb7c2106d50776a0a4"
     },
+    "samples/unevaluatedInMember.json": {
+      "hash": "v1:ccb2237b5c3f7e60792ebfc76147bf0a"
+    },
     "samples/unevaluatedPropertiesNotEmpty.json": {
-      "hash": "v1:1f23209ad1729cd2e73c376e4e8e4b0f"
+      "hash": "v1:e99cce14ca01446298404bb4510d3cbc"
     },
     "samples/unevaluatedPropertiesOfMemberPattern.json": {
       "hash": "v1:722f42d9273f5567da3bff98d49a4566"

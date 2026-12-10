@@ -692,6 +692,32 @@ func TestRecursiveFields(t *testing.T) {
 	expectFields(t, fields(t, pkg, "B"), map[string]string{"A": "*A"})
 }
 
+// A named type closed to its own keys closes the intersection it is part of, as its object would, and one of an
+// intersection with a closed part closes the intersection it is in.
+func TestClosedReferences(t *testing.T) {
+	t.Parallel()
+
+	closed := model.Closed([]model.Property{prop("a", model.NumberType, true)}, []model.Index{
+		{Key: model.Template([]model.TemplatePart{{Text: "x-", IsString: false}, {Text: "", IsString: true}}), Value: model.NumberType},
+	}, model.ClosureOwn)
+	pkg, _ := compile(t, []convert.NamedType{
+		named("Closed", closed),
+		named("Inner", model.Intersection(ref("Closed"), object(prop("a", model.NumberType, true)))),
+		named("Schema", model.Intersection(
+			ref("Closed"), openObject(model.UnknownType, prop("b", model.NumberType, false), prop("c", model.NumberType, true)),
+		)),
+		named("Outer", model.Intersection(ref("Inner"), openObject(model.UnknownType, prop("d", model.NumberType, true)))),
+		named("Merged", model.Intersection(model.NullType, ref("Merged"))),
+		named("Holder", object(prop("merged", ref("Merged"), true))),
+	})
+
+	expectFields(t, fields(t, pkg, "Schema"), map[string]string{
+		"A": "*float64", "B": "Never", "AdditionalProperties": "map[string]float64",
+	})
+	expectFields(t, fields(t, pkg, "Outer"), map[string]string{"A": "*float64"})
+	expectFields(t, fields(t, pkg, "Holder"), map[string]string{"Merged": "*Merged"})
+}
+
 func TestUnionConstants(t *testing.T) {
 	t.Parallel()
 

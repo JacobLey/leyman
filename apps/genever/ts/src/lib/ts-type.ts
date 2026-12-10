@@ -76,12 +76,17 @@ export type TsType =
     | {
           readonly kind: 'object';
           /**
-           * Whether it allows no key that none of its properties and index signatures names, as the object of a
-           * schema with `additionalProperties: false`, or a `const` object. Otherwise it constrains only the keys it
-           * names, as a dependent's required properties do. TypeScript has no closed object types: an intersection
-           * with a closed member keeps only the index signatures it allows, so another member's can't allow more keys.
+           * How it limits the keys of an intersection it is in, as TypeScript has no closed object types. Absent, it
+           * constrains only the keys it names, as a dependent's required properties do.
+           *
+           * - `own`: it allows no key that none of its properties and index signatures names, as the object of a
+           *   schema with `additionalProperties` (which reads only the `properties` and `patternProperties` beside
+           *   it), or a `const` object. Another member keeps only the properties and index signatures it allows.
+           * - `evaluated`: it allows no key that no member of the intersection names, as the object of a schema
+           *   with `unevaluatedProperties: false` beside `allOf` members or a `$ref`, whose keys it allows too.
+           *   Another member keeps its properties, and only the index signatures it allows.
            */
-          readonly closed?: boolean;
+          readonly closed?: 'evaluated' | 'own';
           readonly index: readonly TsIndex[];
           readonly properties: readonly TsProperty[];
       }
@@ -219,14 +224,54 @@ export const union = (members: readonly TsType[]): TsType => {
 };
 
 /**
+ * Whether a text matches a template literal type.
+ *
+ * @param parts - literal text and any strings, in order
+ * @param text - string the template may hold
+ * @returns true if the template's type holds the text
+ */
+const isInTemplate = (parts: readonly TsTemplatePart[], text: string): boolean => {
+    const [part, ...rest] = parts;
+    if (part === undefined) {
+        return text === '';
+    }
+    if (part.kind === 'text') {
+        return text.startsWith(part.text) && isInTemplate(rest, text.slice(part.text.length));
+    }
+    // Any string, so the rest may match from any position on
+    for (let i = 0; i <= text.length; i++) {
+        if (isInTemplate(rest, text.slice(i))) {
+            return true;
+        }
+    }
+    return false;
+};
+
+/**
+ * Whether the key of a `patternProperties` index signature, as `patternType` reads its pattern, may match a name.
+ *
+ * @param key - template literal of the pattern, or `string` for one that isn't read as a template
+ * @param name - property name
+ * @returns false only if the pattern doesn't match the name
+ */
+export const canMatchPattern = (key: TsType, name: string): boolean =>
+    key.kind !== 'template' || isInTemplate(key.parts, name);
+
+/**
  * Merge object types of an intersection into one object type.
  * A key in both is required if required in either, and its type is the intersection of both.
- * It is closed when one of them is, keeping the index signatures {@link closeTo} left.
+ * It is closed when one of them is, keeping the properties and index signatures {@link closeTo} left: to its own keys
+ * when one is, as they are all it allows.
  *
  * @param objects - object types to merge
+ * @param isAllKeys - whether the merged object names all the keys the intersection allows, with no closed union beside
+ * it
  * @returns single object type
  */
-const mergeObjects = (objects: readonly (TsType & { kind: 'object' })[]): TsType => {
+const mergeObjects = (
+    objects: readonly (TsType & { kind: 'object' })[],
+    isAllKeys: boolean
+): TsType => {
     const properties = new Map<string, TsProperty>();
     for (const object of objects) {
         for (const property of object.properties) {
@@ -248,70 +293,138 @@ const mergeObjects = (objects: readonly (TsType & { kind: 'object' })[]): TsType
             );
         }
     }
+    const merged = properties.values().toArray();
+    const index = objects.flatMap(object => object.index);
+    const isOwn = objects.some(object => object.closed === 'own');
     return {
         kind: 'object',
-        ...(objects.some(object => object.closed === true) && { closed: true }),
-        index: objects.flatMap(object => object.index),
-        properties: properties.values().toArray(),
+        ...(isOwn
+            ? { closed: 'own' as const }
+            : objects.some(object => object.closed === 'evaluated') && {
+                  closed: 'evaluated' as const,
+              }),
+        // With no key, an index signature of `never` says so, as `{}` would allow any value. Unless a closed union
+        // beside it allows the keys
+        index:
+            isOwn && isAllKeys && merged.length === 0 && index.length === 0
+                ? [{ key: stringType, value: neverType }]
+                : index,
+        properties: merged,
     };
 };
 
 /**
- * The keys of the index signatures of a closed member of an intersection, which are all the keys it allows beyond its
- * properties: of a closed object, or of a union of them, as of an `enum` of objects. `null` when it isn't closed.
+ * What a closed member of an intersection allows beyond its properties, as {@link closerOf} reads it.
+ */
+interface Closer {
+    readonly member: TsType;
+    /**
+     * Keys of its index signatures, which are all the keys it allows beyond its properties, or those of the other
+     * members too when it is closed to the keys they evaluate.
+     */
+    readonly keys: readonly TsType[];
+    /**
+     * Whether it allows a key a property of another member has: one it names, when it is closed to its own keys, or
+     * any, when it is closed to the keys the other members evaluate.
+     */
+    readonly isAllowed: (name: string) => boolean;
+}
+
+/**
+ * Whether a closed object allows a key: by a property, or an index signature that may match it, unless its values are
+ * `never`.
+ *
+ * @param object - object closed to its own keys
+ * @param name - key of a property
+ * @returns true if a valid value may have the key
+ */
+const canHaveKey = (object: TsType & { kind: 'object' }, name: string): boolean =>
+    object.properties.some(property => property.name === name) ||
+    object.index.some(
+        signature => !isKeyword(signature.value, neverType) && canMatchPattern(signature.key, name)
+    );
+
+/**
+ * What a closed member of an intersection allows: a closed object, or a union of them, as of an `enum` of objects,
+ * which allows a key any of them does. `null` when it isn't closed.
  *
  * @param type - member of an intersection
- * @returns keys of its index signatures, or `null`
+ * @returns what it allows, or `null`
  */
-const closedKeys = (type: TsType): readonly TsType[] | null => {
+const closerOf = (type: TsType): Closer | null => {
     if (type.kind === 'object') {
-        return type.closed === true ? type.index.map(signature => signature.key) : null;
+        if (type.closed === undefined) {
+            return null;
+        }
+        return {
+            member: type,
+            keys: type.index.map(signature => signature.key),
+            isAllowed: type.closed === 'own' ? name => canHaveKey(type, name) : () => true,
+        };
     }
     if (type.kind !== 'union') {
         return null;
     }
-    const keys: TsType[] = [];
+    const closers: Closer[] = [];
     for (const member of type.members) {
-        const memberKeys = closedKeys(member);
-        if (memberKeys === null) {
+        const closer = closerOf(member);
+        if (closer === null) {
             return null;
         }
-        keys.push(...memberKeys);
+        closers.push(closer);
     }
-    return keys;
+    return {
+        member: type,
+        keys: closers.flatMap(closer => closer.keys),
+        isAllowed: name => closers.some(closer => closer.isAllowed(name)),
+    };
 };
 
 /**
- * Remove from a member of an intersection the index signatures a closed member doesn't allow. TypeScript applies every
- * index signature a key matches, so a signature of keys the closed member also has one of (or one of every key) only
- * narrows them, but any other would allow keys the closed member doesn't: `{ [key: string]: unknown } & { a?: string }`
+ * The closed members of an intersection, as {@link closerOf} reads them.
+ *
+ * @param members - members of the intersection, none of which are intersections
+ * @returns what each closed member allows
+ */
+const closersOf = (members: readonly TsType[]): Closer[] =>
+    members.flatMap(member => closerOf(member) ?? []);
+
+/**
+ * Remove from a member of an intersection the keys a closed member doesn't allow. TypeScript applies every index
+ * signature a key matches, so a signature of keys the closed member also has one of (or one of every key) only narrows
+ * them, but any other would allow keys the closed member doesn't: `{ [key: string]: unknown } & { a?: string }`
  * accepts `{ b: 1 }`, which the closed `{ a?: string }` doesn't. The intersection is closed when any member is, so
  * `{ "allOf": [{ "properties": { "a": {} } }, { "properties": { "a": {} }, "additionalProperties": false }] }` allows
- * only `a`. Properties stay: one the closed member lacks is still typed, as genever only approximates a closed
- * object's keys of another member (see the README).
+ * only `a`. A member closed to its own keys also removes the properties it doesn't allow, as `additionalProperties`
+ * reads only the `properties` beside it: an optional one is dropped, and a required one makes the member `never`. So
+ * `{ "allOf": [{ "properties": { "a": {} }, "additionalProperties": false }, { "properties": { "b": {} } }] }` allows
+ * only `a` too. A member closed to the keys the other members evaluate (`unevaluatedProperties`) leaves their
+ * properties as they are.
  *
  * @param type - member of the intersection
- * @param closers - keys each closed member allows beyond its properties, as {@link closedKeys}, and the member itself
- * @returns the member, without the index signatures some closed member (other than itself) doesn't allow
+ * @param closers - what each closed member allows, as {@link closerOf}
+ * @returns the member, without the keys some closed member (other than itself) doesn't allow
  */
-const closeTo = (
-    type: TsType,
-    closers: readonly { readonly member: TsType; readonly keys: readonly TsType[] }[]
-): TsType => {
+const closeTo = (type: TsType, closers: readonly Closer[]): TsType => {
+    const others = closers.filter(({ member }) => member !== type);
     if (type.kind === 'object') {
         const index = type.index.filter(signature =>
-            closers.every(
-                ({ member, keys }) =>
-                    member === type ||
-                    keys.some(
-                        key => isKeyword(key, stringType) || typeKey(key) === typeKey(signature.key)
-                    )
+            others.every(({ keys }) =>
+                keys.some(
+                    key => isKeyword(key, stringType) || typeKey(key) === typeKey(signature.key)
+                )
             )
         );
+        const isAllowed = (name: string): boolean => others.every(closer => closer.isAllowed(name));
+        const properties = type.properties.filter(property => isAllowed(property.name));
+        if (properties.length < type.properties.length) {
+            return type.properties.some(property => !property.optional && !isAllowed(property.name))
+                ? neverType
+                : { ...type, properties, index };
+        }
         return index.length === type.index.length ? type : { ...type, index };
     }
     if (type.kind === 'union') {
-        const others = closers.filter(({ member }) => member !== type);
         return union(type.members.map(member => closeTo(member, others)));
     }
     return type.kind === 'intersection'
@@ -319,6 +432,78 @@ const closeTo = (
           intersection(type.members.map(member => closeTo(member, closers)))
         : type;
 };
+
+/**
+ * The first property an object of an intersection requires that a member closed to its own keys doesn't allow, which
+ * leaves the intersection no value. Only objects are read, not the branches of a union, of which another may hold.
+ *
+ * @param members - types to intersect
+ * @returns name of the property, or `null` if there is none
+ */
+export const rejectedRequired = (members: readonly TsType[]): string | null => {
+    const flat = members.flatMap(member =>
+        member.kind === 'intersection' ? member.members : member
+    );
+    const closers = closersOf(flat);
+    for (const member of flat) {
+        if (member.kind !== 'object') {
+            continue;
+        }
+        const rejected = member.properties.find(
+            property =>
+                !property.optional &&
+                closers.some(closer => closer.member !== member && !closer.isAllowed(property.name))
+        );
+        if (rejected) {
+            return rejected.name;
+        }
+    }
+    return null;
+};
+
+/**
+ * Whether a type is a reference, or a union or intersection with one.
+ *
+ * @param type - type to check
+ * @returns true if a named type is part of it
+ */
+const hasReference = (type: TsType): boolean =>
+    type.kind === 'reference' ||
+    ((type.kind === 'union' || type.kind === 'intersection') &&
+        type.members.some(member => hasReference(member)));
+
+/**
+ * Close the objects closed to the keys of their intersection to their own keys, as {@link closeEvaluated} does.
+ *
+ * @param type - type without references
+ * @returns the type, with those objects closed to their own keys
+ */
+const closeMerged = (type: TsType): TsType => {
+    if (type.kind === 'object') {
+        return type.closed === 'evaluated'
+            ? // eslint-disable-next-line @typescript-eslint/no-use-before-define -- `intersection` and this function call each other
+              intersection([{ ...type, closed: 'own' }])
+            : type;
+    }
+    if (type.kind === 'union') {
+        return union(type.members.map(member => closeMerged(member)));
+    }
+    return type.kind === 'intersection'
+        ? // eslint-disable-next-line @typescript-eslint/no-use-before-define -- `intersection` and this function call each other
+          intersection(type.members.map(member => closeMerged(member)))
+        : type;
+};
+
+/**
+ * Close the objects of a type that are closed to the keys the members of their intersection evaluate (see
+ * `evaluated` of an object type) to their own keys, as every member is merged into them by now. Unless a reference
+ * keeps a named type beside them, whose keys they allow but don't name: then the type is left as it is.
+ *
+ * @param type - type of a schema with `unevaluatedProperties`
+ * @returns the type, with those objects closed to their own keys
+ */
+export const closeEvaluated = (type: TsType): TsType =>
+    hasReference(type) ? type : closeMerged(type);
 
 /**
  * Leave out of a type's objects the properties a closed object beside it doesn't allow, as in a valid value its key can
@@ -399,13 +584,7 @@ const intersectFlat = (members: readonly TsType[]): TsType => {
     if (classes.size > 1) {
         return neverType;
     }
-    const closers: { readonly member: TsType; readonly keys: readonly TsType[] }[] = [];
-    for (const member of members) {
-        const keys = closedKeys(member);
-        if (keys !== null) {
-            closers.push({ member, keys });
-        }
-    }
+    const closers = closersOf(members);
     const closedMembers =
         closers.length === 0 ? members : members.map(member => closeTo(member, closers));
 
@@ -435,7 +614,12 @@ const intersectFlat = (members: readonly TsType[]): TsType => {
     }
     // A type that allows every value of its class (e.g. `string` or `unknown[]`)
     // is redundant next to a narrower type of the same class, e.g. `string & 'a'`
-    const kept = [...(objects.length > 0 ? [mergeObjects(objects)] : []), ...literals, ...others];
+    const isAllKeys = closers.every(({ member }) => member.kind === 'object');
+    const kept = [
+        ...(objects.length > 0 ? [mergeObjects(objects, isAllKeys)] : []),
+        ...literals,
+        ...others,
+    ];
     const narrowed = mergeArrays(
         kept.filter(
             member =>

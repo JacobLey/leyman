@@ -1,0 +1,42 @@
+{
+  "schema": {
+    "type": "object",
+    "allOf": [
+      {
+        "properties": {
+          "a": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      },
+      {
+        "properties": {
+          "b": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "b"
+        ]
+      }
+    ]
+  },
+  "samples": [],
+  "rejected": [
+    {
+      "value": {}
+    },
+    {
+      "value": {
+        "b": 1
+      }
+    },
+    {
+      "value": {
+        "a": "a",
+        "b": 1
+      }
+    }
+  ]
+}

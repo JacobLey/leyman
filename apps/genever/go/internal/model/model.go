@@ -87,7 +87,28 @@ type Type struct {
 	Parts      []TemplatePart
 	Kind       Kind
 	Keyword    Keyword
+	// Closure is how an object limits the keys of an intersection it is in.
+	Closure Closure
 }
+
+// A Closure is how an object limits the keys of an intersection it is in, as no Go type of an intersection is closed by
+// one part of it alone. An object without index signatures allows no key its properties don't name, whatever its
+// Closure, so an intersection with it keeps no index signature.
+type Closure int
+
+// Closures.
+const (
+	// ClosureNone limits the keys of an intersection only by its index signatures.
+	ClosureNone Closure = iota
+	// ClosureEvaluated allows no key that no part of its intersection names, as the object of a schema with
+	// `unevaluatedProperties: false` beside `allOf` members or a `$ref`, whose keys it allows too. Another part keeps
+	// its properties, and only the index signatures it allows.
+	ClosureEvaluated
+	// ClosureOwn allows no key that none of its properties and index signatures names, as the object of a schema with
+	// `additionalProperties` (which reads only the `properties` and `patternProperties` beside it), or a `const`
+	// object. Another part keeps only the properties and index signatures it allows.
+	ClosureOwn
+)
 
 // A Doc is documentation attached to a generated type or property.
 type Doc struct {
@@ -161,6 +182,7 @@ func newType(kind Kind) *Type {
 		Parts:      nil,
 		Kind:       kind,
 		Keyword:    Unknown,
+		Closure:    ClosureNone,
 	}
 }
 
@@ -176,6 +198,14 @@ func Object(properties []Property, index []Index) *Type {
 	t := newType(KindObject)
 	t.Properties = properties
 	t.Index = index
+
+	return t
+}
+
+// Closed returns an object type that limits the keys of an intersection it is in by closure.
+func Closed(properties []Property, index []Index, closure Closure) *Type {
+	t := Object(properties, index)
+	t.Closure = closure
 
 	return t
 }
@@ -372,6 +402,8 @@ func (t *Type) writeObjectKey(builder *strings.Builder) {
 	}
 
 	builder.WriteByte('|')
+	builder.WriteString(strconv.Itoa(int(t.Closure)))
+	builder.WriteByte('|')
 
 	for _, index := range t.Index {
 		index.Key.writeKey(builder)
@@ -488,18 +520,27 @@ func appendIndex(index, signatures []Index) []Index {
 }
 
 // mergeObjects merges the object types of an intersection into one object type. A key in both is required if required
-// in either, and its type is the intersection of both. When one is closed, with no index signatures, so is the merged
-// type, as a key it doesn't declare is in no value of it.
-func mergeObjects(objects []*Type) *Type {
+// in either, and its type is the intersection of both. Each keeps only the properties and index signatures the closed
+// members of the intersection other than itself allow (see closeTo), and the merged type is closed as the most closed
+// of them.
+func mergeObjects(objects []*Type, closers []Closer) *Type {
+	closure := ClosureNone
+
 	var (
-		names  []string
-		index  []Index
-		closed bool
+		names []string
+		index []Index
 	)
 
 	properties := map[string]Property{}
 
 	for _, object := range objects {
+		object = closeTo(object, closers)
+		if object.Is(Never) {
+			return NeverType
+		}
+
+		closure = max(closure, object.Closure)
+
 		for _, property := range object.Properties {
 			existing, ok := properties[property.Name]
 			if !ok {
@@ -529,7 +570,6 @@ func mergeObjects(objects []*Type) *Type {
 		}
 
 		index = appendIndex(index, object.Index)
-		closed = closed || len(object.Index) == 0
 	}
 
 	merged := make([]Property, len(names))
@@ -537,11 +577,7 @@ func mergeObjects(objects []*Type) *Type {
 		merged[i] = properties[name]
 	}
 
-	if closed {
-		index = nil
-	}
-
-	return Object(merged, index)
+	return Closed(merged, index, closure)
 }
 
 // Merge the arrays of an intersection (and at most one tuple) into one, intersecting their items, e.g.
@@ -648,7 +684,8 @@ func intersectFlat(members []*Type) *Type {
 
 	var kept []*Type
 	if len(objects) > 0 {
-		kept = append(kept, mergeObjects(objects))
+		// Closed by every closed member, unions too
+		kept = append(kept, mergeObjects(objects, closersOf(members)))
 	}
 
 	kept = append(kept, literals...)

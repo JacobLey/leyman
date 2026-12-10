@@ -412,7 +412,31 @@ func (c *converter) combine(
 		parts = append(parts, referenced)
 	}
 
-	return model.Intersection(parts...), nil
+	return c.intersect(schema, pointer, parts)
+}
+
+// intersect intersects the parts of a schema's type. A part closed to its own keys rejects a key another part requires,
+// which strict mode reports, as no value is valid. Closed by `unevaluatedProperties` to the keys of its parts, the
+// schema's object is closed to its own keys once they are merged into it.
+func (c *converter) intersect(schema *jsonv.Object, pointer string, parts []*model.Type) (*model.Type, error) {
+	if name, rejected := model.RejectedRequired(parts); rejected {
+		return c.contradiction("Required property "+quote(name)+
+			" is never valid, as another part of the schema doesn't allow it", pointer)
+	}
+
+	converted := model.Intersection(parts...)
+
+	// Without `additionalProperties`, and with `allOf` members or a `$ref`, whose keys it allows
+	if isOwnKeys(schema) {
+		return converted, nil
+	}
+
+	if unevaluated, ok := schema.Get(keywordUnevaluatedProperties); ok && isFalseSchema(unevaluated) &&
+		c.closesUnevaluated(schema, pointer) {
+		return model.CloseEvaluated(converted), nil
+	}
+
+	return converted, nil
 }
 
 // valueTypes are the types of `enum` and `const`.

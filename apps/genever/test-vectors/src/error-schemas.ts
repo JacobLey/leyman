@@ -462,6 +462,26 @@ export const strictSchemas: Readonly<Record<string, ErrorCase>> = {
         },
         pointer: '#/dependentSchemas/a',
     },
+    // `additionalProperties` reads only the `properties` beside it, so it rejects a key another part requires
+    'required property a closed allOf member rejects': {
+        schema: {
+            type: 'object',
+            allOf: [
+                { properties: { a: {} }, additionalProperties: false },
+                { properties: { b: {} }, required: ['b'] },
+            ],
+        },
+        pointer: '#',
+    },
+    'required property of an allOf member the closed object rejects': {
+        schema: {
+            type: 'object',
+            properties: { a: {} },
+            additionalProperties: false,
+            allOf: [{ properties: { b: {} }, required: ['b'] }],
+        },
+        pointer: '#',
+    },
     'dependents of a closed object in code unit order': {
         schema: {
             type: 'object',
