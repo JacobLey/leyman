@@ -1,0 +1,24 @@
+{
+  "schema": {
+    "properties": {
+      "foo2": {}
+    },
+    "dependentSchemas": {
+      "foo2": {
+        "properties": {
+          "bar": {}
+        }
+      }
+    },
+    "additionalProperties": false
+  },
+  "samples": [
+    {},
+    {
+      "foo2": 1
+    },
+    {
+      "foo2": null
+    }
+  ]
+}

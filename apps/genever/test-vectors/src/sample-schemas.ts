@@ -59,6 +59,15 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         },
         samples: [{ a: 'a', b: 1 }],
     },
+    // A dependent adds no key `additionalProperties: false` rejects (JSON-Schema-Test-Suite's additionalProperties.json)
+    dependentSchemasOfClosedObject: {
+        schema: {
+            properties: { foo2: {} },
+            dependentSchemas: { foo2: { properties: { bar: {} } } },
+            additionalProperties: false,
+        },
+        samples: [{}, { foo2: 1 }, { foo2: null }],
+    },
     // No item beyond the prefix can be present
     maxItemsOfPrefix: {
         schema: {

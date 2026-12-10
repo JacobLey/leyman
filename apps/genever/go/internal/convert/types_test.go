@@ -187,7 +187,7 @@ func TestUnevaluatedProperties(t *testing.T) {
 		"unevaluated anyOf":                 {model.Intersection(open(property("a", true, model.StringType)), model.Union(open(property("b", true, model.UnknownType)), model.StringType)), `{ "type": "object", "properties": { "a": { "type": "string" } }, "anyOf": [{ "properties": { "b": true } }, { "type": "string" }], "unevaluatedProperties": false }`},
 		"unevaluated if":                    {open(property("a", true, model.StringType)), `{ "type": "object", "properties": { "a": { "type": "string" } }, "if": { "properties": { "b": true } }, "unevaluatedProperties": false }`},
 		"unevaluated dependencies":          {model.Intersection(open(property("a", true, model.StringType)), model.Union(absent("b"), open(property("c", true, model.UnknownType)))), `{ "type": "object", "properties": { "a": { "type": "string" } }, "dependencies": { "b": { "properties": { "c": true } } }, "unevaluatedProperties": false }`},
-		"unevaluated required dependencies": {model.Intersection(object(property("a", true, model.StringType)), model.Union(absent("a"), open(property("b", false, model.UnknownType)))), `{ "type": "object", "properties": { "a": { "type": "string" } }, "dependencies": { "a": ["b"] }, "unevaluatedProperties": false }`},
+		"unevaluated required dependencies": {object(property("a", true, model.NeverType)), `{ "type": "object", "properties": { "a": { "type": "string" } }, "dependencies": { "a": ["b"] }, "unevaluatedProperties": false }`},
 		"unevaluated evaluates all":         {open(property("a", true, model.StringType)), `{ "type": "object", "properties": { "a": { "type": "string" } }, "allOf": [{ "additionalProperties": true }], "unevaluatedProperties": false }`},
 		"unevaluated in a $ref":             {model.Intersection(open(property("a", true, model.StringType)), model.Reference("D")), `{ "$defs": { "D": { "oneOf": [true] } }, "type": "object", "properties": { "a": { "type": "string" } }, "$ref": "#/$defs/D", "unevaluatedProperties": false }`},
 	}, lax())
@@ -240,4 +240,21 @@ func TestDialects(t *testing.T) {
 		"openapi keywords": {model.StringType, `{ "type": "string", "example": "a" }`},
 		"nullable ignored": {model.StringType, `{ "type": "string", "x-nullable": true }`},
 	}, openAPI31)
+}
+
+// A dependent of a closed object adds no key it rejects, as `additionalProperties` reads only the `properties` and
+// `patternProperties` beside it.
+func TestClosedDependents(t *testing.T) {
+	t.Parallel()
+
+	absent := func(name string) *model.Type { return open(property(name, true, model.NeverType)) }
+	xKey := model.Template([]model.TemplatePart{{IsString: false, Text: "x-"}, {IsString: true, Text: ""}})
+
+	runTypeCases(t, map[string]typeCase{
+		"adds no key":             {model.Intersection(object(property("foo2", true, model.UnknownType)), model.Union(absent("foo2"), open())), `{ "type": "object", "properties": { "foo2": {} }, "dependentSchemas": { "foo2": { "properties": { "bar": {} } } }, "additionalProperties": false }`},
+		"requires a rejected key": {object(property("a", true, model.NeverType)), `{ "type": "object", "properties": { "a": {} }, "dependentSchemas": { "a": { "properties": { "b": {} }, "required": ["b"] } }, "additionalProperties": false }`},
+		"keeps pattern keys":      {model.Intersection(model.Object([]model.Property{property("a", true, model.StringType)}, []model.Index{index(xKey, model.NumberType)}), model.Union(absent("a"), open(property("x-1", true, model.NumberType)))), `{ "type": "object", "properties": { "a": { "type": "string" } }, "patternProperties": { "^x-": { "type": "number" } }, "dependentSchemas": { "a": { "properties": { "x-1": { "type": "number" }, "y": {} } } }, "additionalProperties": false }`},
+		"members":                 {model.Intersection(object(property("a", true, model.UnknownType), property("b", true, model.UnknownType)), model.Union(absent("a"), open(property("b", true, model.StringType))), model.Union(absent("b"), model.Intersection(open(), model.Reference("D")))), `{ "$defs": { "D": { "type": "object", "properties": { "c": {} } } }, "type": "object", "properties": { "a": {}, "b": {} }, "dependentSchemas": { "a": { "anyOf": [{ "properties": { "c": {} }, "required": ["c"] }, { "properties": { "b": { "type": "string" } } }] }, "b": { "allOf": [{ "properties": { "c": {} } }, { "$ref": "#/$defs/D" }] } }, "additionalProperties": false }`},
+		"unevaluated allOf keys":  {model.Intersection(object(property("a", true, model.UnknownType), property("b", true, model.UnknownType)), model.Union(absent("a"), open(property("b", false, model.UnknownType)))), `{ "type": "object", "allOf": [{ "properties": { "b": {} } }], "properties": { "a": {} }, "dependentRequired": { "a": ["b"] }, "unevaluatedProperties": false }`},
+	}, lax())
 }

@@ -321,6 +321,34 @@ const closeTo = (
 };
 
 /**
+ * Leave out of a type's objects the properties a closed object beside it doesn't allow, as in a valid value its key can
+ * never be present: an optional one is dropped, and a required one makes its object `never`. A `$ref` keeps its named
+ * type as it is, as other types use it too.
+ *
+ * @param type - type intersected with the closed object, such as the schema of one of its dependents
+ * @param isAllowed - whether the closed object allows a key, by a property or an index signature
+ * @returns type of only the keys the closed object allows
+ */
+export const onlyKeys = (type: TsType, isAllowed: (name: string) => boolean): TsType => {
+    if (type.kind === 'object') {
+        const properties = type.properties.filter(property => isAllowed(property.name));
+        if (properties.length === type.properties.length) {
+            return type;
+        }
+        return type.properties.some(property => !property.optional && !isAllowed(property.name))
+            ? neverType
+            : { ...type, properties };
+    }
+    if (type.kind === 'union') {
+        return union(type.members.map(member => onlyKeys(member, isAllowed)));
+    }
+    return type.kind === 'intersection'
+        ? // eslint-disable-next-line @typescript-eslint/no-use-before-define -- `intersection` and this function call each other
+          intersection(type.members.map(member => onlyKeys(member, isAllowed)))
+        : type;
+};
+
+/**
  * Merge the arrays of an intersection (and at most one tuple) into one, intersecting their items,
  * e.g. `string[] & [unknown, ...unknown[]]` => `[string, ...string[]]`.
  * Two tuples are left as an intersection.

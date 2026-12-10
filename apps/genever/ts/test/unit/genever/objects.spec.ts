@@ -403,6 +403,100 @@ suite('objects', () => {
                 { Schema: 'Record<string, unknown> & ({ a?: never } | {})' }
             );
         });
+
+        suite('of a closed object', () => {
+            test('can not add a key additionalProperties false rejects', () => {
+                // JSON-Schema-Test-Suite's additionalProperties.json, with a type
+                expectGenerated(
+                    {
+                        type: 'object',
+                        properties: { foo2: {} },
+                        dependentSchemas: { foo2: { properties: { bar: {} } } },
+                        additionalProperties: false,
+                    },
+                    { Schema: '{ foo2?: unknown } & ({ foo2?: never } | {})' }
+                );
+            });
+
+            test('requiring a key it rejects can not apply', () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        properties: { a: {} },
+                        dependentSchemas: { a: { properties: { b: {} }, required: ['b'] } },
+                        additionalProperties: false,
+                    },
+                    { Schema: '{ a?: never }' }
+                );
+            });
+
+            test('keep the keys of its patterns', () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        properties: { a: { type: 'string' } },
+                        patternProperties: { '^x-': { type: 'number' } },
+                        dependentSchemas: {
+                            a: { properties: { 'x-1': { type: 'number' }, y: {} } },
+                        },
+                        additionalProperties: false,
+                    },
+                    {
+                        Schema: '{ a?: string; [key: `x-${string}`]: number } & ({ a?: never } | { "x-1"?: number })',
+                    }
+                );
+            });
+
+            test('of anyOf and allOf, in each member', () => {
+                expectGenerated(
+                    {
+                        $defs: { D: { type: 'object', properties: { c: {} } } },
+                        type: 'object',
+                        properties: { a: {}, b: {} },
+                        dependentSchemas: {
+                            a: {
+                                anyOf: [
+                                    { properties: { c: {} }, required: ['c'] },
+                                    { properties: { b: { type: 'string' } } },
+                                ],
+                            },
+                            b: { allOf: [{ properties: { c: {} } }, { $ref: '#/$defs/D' }] },
+                        },
+                        additionalProperties: false,
+                    },
+                    {
+                        // A `$ref` is a named type of its own, so it keeps its keys
+                        Schema: '{ a?: unknown; b?: unknown } & ({ a?: never } | { b?: string }) & ({ b?: never } | D)',
+                        D: '{ c?: unknown }',
+                    }
+                );
+            });
+
+            test('can not require a key unevaluatedProperties false rejects', () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        properties: { a: {} },
+                        dependentRequired: { a: ['b'] },
+                        unevaluatedProperties: false,
+                    },
+                    { Schema: '{ a?: never }' }
+                );
+            });
+
+            test('may require a key of an allOf member, which unevaluatedProperties allows', () => {
+                expectGenerated(
+                    {
+                        type: 'object',
+                        allOf: [{ properties: { b: {} } }],
+                        properties: { a: {} },
+                        dependentRequired: { a: ['b'] },
+                        unevaluatedProperties: false,
+                    },
+                    { Schema: '{ a?: unknown; b?: unknown } & ({ a?: never } | { b: unknown })' }
+                );
+            });
+        });
     });
 
     suite('unevaluatedProperties false', () => {

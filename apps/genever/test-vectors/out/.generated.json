@@ -157,6 +157,9 @@
     "openapi/3.1.0.json": {
       "hash": "v1:5978204f8e9a605ca00a4116d7baf81c"
     },
+    "samples/dependentSchemasOfClosedObject.json": {
+      "hash": "v1:949440e853334436eab854c9ae81ac3b"
+    },
     "samples/maxItemsOfPrefix.json": {
       "hash": "v1:9ae2357d2db7bf82b661ce10c87281d0"
     },

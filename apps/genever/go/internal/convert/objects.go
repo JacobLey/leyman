@@ -125,6 +125,14 @@ func (c *converter) objectType(schema *jsonv.Object, pointer string, sub scope) 
 		return nil, err
 	}
 
+	// `additionalProperties` reads only `properties` and `patternProperties` of the same schema
+	// (https://json-schema.org/draft/2020-12/json-schema-core#section-10.3.2.3), so a closed object rejects a key only
+	// a dependent declares, as it does any other. `unevaluatedProperties` allows the keys of `allOf` members and a
+	// `$ref` too, which its properties don't name
+	if closed && isOwnKeys(schema) {
+		dependents = closeDependents(dependents, properties, index)
+	}
+
 	if len(properties) > 0 || len(index) > 0 {
 		return model.Intersection(append([]*model.Type{model.Object(properties, index)}, dependents...)...), nil
 	}
@@ -289,19 +297,77 @@ func objectContradiction(schema *jsonv.Object, pointer string, required []string
 	return "", nil
 }
 
-// closedContradiction says why a closed object schema accepts no objects, or is empty if it does: it allows only its
-// own properties, by an `additionalProperties` no value is valid for, or by `unevaluatedProperties` without `allOf`
-// members or a `$ref` (whose keys it allows too), and `minProperties` needs more.
-func closedContradiction(schema *jsonv.Object, pointer string) string {
-	// Already read by objectContradiction, which fails on an invalid count
-	minProperties, _ := readCount(schema, "minProperties", pointer)
+// isOwnKeys reports whether a closed object schema allows only the keys of its own `properties` and
+// `patternProperties`: when `additionalProperties` closes it, or `unevaluatedProperties` does without `allOf` members or
+// a `$ref`, whose keys it allows too.
+func isOwnKeys(schema *jsonv.Object) bool {
 	_, hasAdditional := schema.Get(keywordAdditionalProperties)
 	_, hasAllOf := schema.Get(keywordAllOf)
 	_, hasRef := schema.Get("$ref")
-	_, hasPatterns := schema.Get("patternProperties")
-	isOwnKeys := hasAdditional || (!hasAllOf && !hasRef)
 
-	if isOwnKeys && !hasPatterns && minProperties > float64(declaredProperties(schema).Len()) {
+	return hasAdditional || (!hasAllOf && !hasRef)
+}
+
+// closeDependents leaves out of each dependent the properties a closed object of properties and index doesn't allow.
+func closeDependents(dependents []*model.Type, properties []model.Property, index []model.Index) []*model.Type {
+	isAllowed := func(name string) bool {
+		return slices.ContainsFunc(properties, func(property model.Property) bool { return property.Name == name }) ||
+			slices.ContainsFunc(index, func(signature model.Index) bool { return canMatchPattern(signature.Key, name) })
+	}
+
+	closed := make([]*model.Type, len(dependents))
+	for position, dependent := range dependents {
+		closed[position] = onlyKeys(dependent, isAllowed)
+	}
+
+	return closed
+}
+
+// onlyKeys leaves out of a type's objects the properties a closed object beside it doesn't allow, as in a valid value
+// its key can never be present: an optional one is dropped, and a required one makes its object never. A `$ref` keeps
+// its named type as it is, as other types use it too.
+func onlyKeys(value *model.Type, isAllowed func(string) bool) *model.Type {
+	if value.Kind == model.KindObject {
+		properties := slices.DeleteFunc(slices.Clone(value.Properties), func(property model.Property) bool {
+			return !isAllowed(property.Name)
+		})
+		if len(properties) == len(value.Properties) {
+			return value
+		}
+
+		if slices.ContainsFunc(value.Properties, func(property model.Property) bool {
+			return !property.Optional && !isAllowed(property.Name)
+		}) {
+			return model.NeverType
+		}
+
+		return model.Object(properties, value.Index)
+	}
+
+	if value.Kind != model.KindUnion && value.Kind != model.KindIntersection {
+		return value
+	}
+
+	members := make([]*model.Type, len(value.Members))
+	for position, member := range value.Members {
+		members[position] = onlyKeys(member, isAllowed)
+	}
+
+	if value.Kind == model.KindUnion {
+		return model.Union(members...)
+	}
+
+	return model.Intersection(members...)
+}
+
+// closedContradiction says why a closed object schema accepts no objects, or is empty if it does: it allows only its
+// own keys (see isOwnKeys), and `minProperties` needs more than its properties.
+func closedContradiction(schema *jsonv.Object, pointer string) string {
+	// Already read by objectContradiction, which fails on an invalid count
+	minProperties, _ := readCount(schema, "minProperties", pointer)
+	_, hasPatterns := schema.Get("patternProperties")
+
+	if isOwnKeys(schema) && !hasPatterns && minProperties > float64(declaredProperties(schema).Len()) {
 		return `"minProperties" is more than the properties allowed`
 	}
 

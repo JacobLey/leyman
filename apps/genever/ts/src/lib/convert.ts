@@ -42,6 +42,7 @@ import {
     nullType,
     numberType,
     objectType,
+    onlyKeys,
     stringType,
     union,
     unknownType,
@@ -409,21 +410,29 @@ const objectContradiction = (
 };
 
 /**
- * Why a closed object schema accepts no objects, if it doesn't: it allows only its own properties, by an
- * `additionalProperties` no value is valid for, or by `unevaluatedProperties` without `allOf` members or a `$ref`
- * (whose keys it allows too), and `minProperties` needs more.
+ * Whether a closed object schema allows only the keys of its own `properties` and `patternProperties`: when
+ * `additionalProperties` closes it, or `unevaluatedProperties` does without `allOf` members or a `$ref`, whose keys it
+ * allows too.
  *
- * @param schema - schema of the objects
+ * @param schema - schema of the closed objects
+ * @returns true if only its own keys are allowed
+ */
+const isOwnKeys = (schema: SchemaObject): boolean =>
+    schema.additionalProperties !== undefined ||
+    (schema.allOf === undefined && schema.$ref === undefined);
+
+/**
+ * Why a closed object schema accepts no objects, if it doesn't: it allows only its own keys (see {@link isOwnKeys}),
+ * and `minProperties` needs more than its properties.
+ *
+ * @param schema - schema of the closed objects
  * @param pointer - JSON Pointer to the schema
  * @returns description of the contradiction, or `null` if there is none
  */
 const closedContradiction = (schema: SchemaObject, pointer: string): string | null => {
     const minProperties =
         readCount(schema.minProperties, childPointer(pointer, 'minProperties')) ?? 0;
-    const isOwnKeys =
-        schema.additionalProperties !== undefined ||
-        (schema.allOf === undefined && schema.$ref === undefined);
-    return isOwnKeys &&
+    return isOwnKeys(schema) &&
         schema.patternProperties === undefined &&
         minProperties > Object.keys(schema.properties ?? {}).length
         ? '"minProperties" is more than the properties allowed'
@@ -1448,7 +1457,19 @@ export class Converter {
             }
         }
 
-        const dependents = this.#dependents(schema, pointer, scope);
+        // `additionalProperties` reads only `properties` and `patternProperties` of the same schema
+        // (https://json-schema.org/draft/2020-12/json-schema-core#section-10.3.2.3), so a closed object rejects a
+        // key only a dependent declares, as it does any other. `unevaluatedProperties` allows the keys of `allOf`
+        // members and a `$ref` too, which its properties don't name
+        const isAllowed =
+            isClosed && isOwnKeys(schema)
+                ? (name: string): boolean =>
+                      properties.some(property => property.name === name) ||
+                      index.some(signature => canMatchPattern(signature.key, name))
+                : null;
+        const dependents = this.#dependents(schema, pointer, scope).map(dependent =>
+            isAllowed === null ? dependent : onlyKeys(dependent, isAllowed)
+        );
         if (properties.length > 0 || index.length > 0) {
             // Its index signatures name every key it allows beyond its properties only when `additionalProperties`
             // is given (or `openObjects` gave it one). Without, it allows keys it has no signature for
