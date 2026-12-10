@@ -8,7 +8,7 @@ import {
     checkParams,
 } from '#internal/iso/lib/options.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
-import { hkdfKeySize, keySize, pbkdf2Iterations } from './options.js';
+import { hkdfInfo, hkdfKeySize, keySize, pbkdf2Iterations } from './options.js';
 
 const { crypto } = globalThis;
 
@@ -19,7 +19,8 @@ export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options = 
     const { secret, salt } = checkParams(params, "deriveKey's params");
     checkOptions(options, "deriveKey's options");
     checkDeriveAlgorithm(options.algorithm);
-    const hashOption = options.hash ?? defaultHash;
+    // A default for `undefined` alone, so `null` is refused like any other value outside the option's type
+    const { hash: hashOption = defaultHash } = options;
     checkHashAlgorithm(hashOption);
     const hash = hashAlgorithm(hashOption);
     const name = options.algorithm ?? 'PBKDF2';
@@ -32,7 +33,12 @@ export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options = 
 
     const algorithm: HkdfParams | Pbkdf2Params =
         options.algorithm === 'HKDF'
-            ? { name, hash, salt: decode(salt), info: decode(options.info ?? '') }
+            ? {
+                  name,
+                  hash,
+                  salt: decode(salt),
+                  info: decode(hkdfInfo(options)),
+              }
             : {
                   name,
                   hash,

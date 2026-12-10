@@ -11,7 +11,7 @@ import {
 } from '#internal/iso/lib/options.js';
 import { defaultHash } from '#internal/iso/lib/types.js';
 import { BITS_PER_BYTE } from './defaults.js';
-import { hkdfKeySize, keySize, pbkdf2Iterations } from './options.js';
+import { hkdfInfo, hkdfKeySize, keySize, pbkdf2Iterations } from './options.js';
 
 const hkdfAsync = promisify(hkdf);
 const pbkdf2Async = promisify(pbkdf2);
@@ -23,7 +23,8 @@ export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options = 
     const { secret, salt } = checkParams(params, "deriveKey's params");
     checkOptions(options, "deriveKey's options");
     checkDeriveAlgorithm(options.algorithm);
-    const hashOption = options.hash ?? defaultHash;
+    // A default for `undefined` alone, so `null` is refused like any other value outside the option's type
+    const { hash: hashOption = defaultHash } = options;
     checkHashAlgorithm(hashOption);
     const digest = hashAlgorithm(hashOption);
 
@@ -33,7 +34,7 @@ export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options = 
             digest,
             decode(secret),
             decode(salt),
-            decode(options.info ?? ''),
+            decode(hkdfInfo(options)),
             bytes
         );
         return new Uint8Array(key);

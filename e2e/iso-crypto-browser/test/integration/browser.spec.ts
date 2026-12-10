@@ -316,6 +316,28 @@ const failures: readonly Failure[] = [
         run: async iso => iso.hmac({ data: 'data', secret: 'secret' }, { hash: 'raw' as never }),
     },
     {
+        name: 'A key derivation hash of null',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso =>
+            iso.deriveKey(
+                { secret: 'secret', salt: 'salt' },
+                { hash: null as never, iterations: 1 }
+            ),
+    },
+    {
+        name: 'HKDF info of null',
+        error: 'IsoCryptoInputError',
+        cause: null,
+        legacy: 'TypeError',
+        run: async iso =>
+            iso.deriveKey(
+                { secret: 'secret', salt: 'salt' },
+                { algorithm: 'HKDF', info: null as never }
+            ),
+    },
+    {
         name: 'An unknown key derivation algorithm',
         error: 'IsoCryptoInputError',
         cause: null,

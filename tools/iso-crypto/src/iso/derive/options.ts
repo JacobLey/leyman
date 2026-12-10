@@ -1,4 +1,5 @@
-import type { HashAlgorithm } from '#internal/iso/lib/types.js';
+import type { HashAlgorithm, InputText } from '#internal/iso/lib/types.js';
+import type { HkdfOptions } from './types.js';
 import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
 import { received } from '#internal/iso/lib/options.js';
 import { Sizes } from '#internal/iso/lib/types.js';
@@ -92,3 +93,12 @@ export const pbkdf2Iterations = (iterations: number | undefined = defaultIterati
     }
     return iterations;
 };
+
+/**
+ * HKDF's info, which defaults to none (`''`) for `undefined` alone, so `null` reaches `decode` and is refused like any
+ * other input outside `InputText`.
+ *
+ * @param options - options of a derivation with HKDF
+ * @returns info to decode
+ */
+export const hkdfInfo = ({ info = '' }: Readonly<HkdfOptions>): InputText => info;

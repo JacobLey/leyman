@@ -504,6 +504,28 @@ const failures: readonly Failure[] = [
         outcomes: invalidOption,
     },
     {
+        name: 'A key derivation hash of null',
+        error: IsoCryptoInputError,
+        message: invalidHashAlgorithm,
+        run: async build =>
+            build.derive.deriveKey(
+                { secret, salt: 'salt' },
+                { hash: null as never, iterations: 1 }
+            ),
+        outcomes: invalidOption,
+    },
+    {
+        name: 'HKDF info of null',
+        error: IsoCryptoInputError,
+        message: invalidInput,
+        run: async build =>
+            build.derive.deriveKey(
+                { secret, salt: 'salt' },
+                { algorithm: 'HKDF', info: null as never }
+            ),
+        outcomes: invalidOption,
+    },
+    {
         name: 'An unknown key derivation algorithm',
         error: IsoCryptoInputError,
         message: "Key derivation algorithm must be 'PBKDF2' or 'HKDF'",
