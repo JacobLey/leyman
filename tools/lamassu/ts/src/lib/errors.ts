@@ -23,3 +23,17 @@ export class LamassuPolicyError extends LamassuError {
         this.path = path;
     }
 }
+
+/**
+ * A code rule that didn't return a boolean.
+ */
+export class LamassuCodeRuleError extends LamassuError {
+    public readonly resource: string;
+    public readonly rule: string;
+    public constructor(resource: string, rule: string, message: string) {
+        super(`Code rule ${resource}.${rule}: ${message}`);
+        this.name = 'LamassuCodeRuleError';
+        this.resource = resource;
+        this.rule = rule;
+    }
+}

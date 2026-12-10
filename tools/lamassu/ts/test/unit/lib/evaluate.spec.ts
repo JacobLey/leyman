@@ -1,0 +1,372 @@
+import type { CodeImplementation, CompiledResource, Node } from '#internal/lib/analyze.js';
+import type { Condition, Operand } from '#internal/lib/document.js';
+import type { Env, Partial } from '#internal/lib/evaluate.js';
+import type { RuntimeValue } from '#internal/lib/types.js';
+import * as fc from 'fast-check';
+import { expect } from '@leyman/expect';
+import { suite, test } from 'mocha-chain';
+import { analyze } from '#internal/lib/analyze.js';
+import { checkShape } from '#internal/lib/document.js';
+import { LamassuCodeRuleError } from '#internal/lib/errors.js';
+import { evaluate } from '#internal/lib/evaluate.js';
+
+/**
+ * Everything a condition in this suite can read, fully known.
+ */
+interface World {
+    readonly row: {
+        readonly s: string | null;
+        readonly n: number | null;
+        readonly t: number;
+        readonly b: boolean;
+        readonly tags: readonly string[] | null;
+        readonly parentId: string | null;
+    };
+    readonly groups: readonly string[];
+    readonly rank: number | null;
+    readonly meta: { readonly x: string | null } | null;
+    readonly visible: boolean;
+    readonly now: number;
+    readonly subject: string | null;
+}
+
+type FactName = 'groups' | 'meta' | 'rank' | 'visible(item.parent, via parentId)';
+
+const isChecked = (
+    row: Readonly<Record<string, unknown>>,
+    facts: Readonly<Record<string, unknown>>
+): boolean => row.b === true && facts.rank !== null;
+
+const compile = (
+    condition: Condition,
+    implementation: CodeImplementation = isChecked
+): { node: Node; resource: CompiledResource } => {
+    const policy = analyze(
+        checkShape({
+            lamassu: '0.1',
+            subject: 'string',
+            facts: [{ name: 'groups', type: 'set<string>' }],
+            resources: {
+                item: {
+                    key: ['id'],
+                    columns: {
+                        id: 'string',
+                        s: 'string?',
+                        n: 'integer?',
+                        t: 'timestamp',
+                        b: 'boolean',
+                        tags: 'set<string>?',
+                        parentId: 'string?',
+                    },
+                    immutable: [],
+                    facts: [
+                        { name: 'rank', key: ['id'], type: 'integer?' },
+                        {
+                            name: 'meta',
+                            key: ['id'],
+                            type: { fields: { x: 'string?' }, nullable: true },
+                        },
+                    ],
+                    code: [{ name: 'check', columns: ['b'], facts: ['rank'] }],
+                    views: {
+                        main: { columns: ['id'], allow: [{ name: 'rule', condition }], deny: [] },
+                        parent: { columns: ['id'], allow: [], deny: [] },
+                    },
+                    near: [],
+                },
+            },
+        }),
+        { item: { check: implementation } }
+    );
+    const resource = policy.resources.get('item')!;
+    return {
+        node: (resource.views.get('main')?.allow[0] as { condition: Node }).condition,
+        resource,
+    };
+};
+
+const runtimeFact = (name: FactName, world: World): { value: RuntimeValue; raw: unknown } => {
+    if (name === 'groups') {
+        return { value: new Set(world.groups), raw: world.groups };
+    }
+    if (name === 'rank' || name === 'meta') {
+        return { value: world[name], raw: world[name] };
+    }
+    return { value: world.visible, raw: world.visible };
+};
+
+const envOf = (
+    resource: CompiledResource,
+    world: World,
+    available: ReadonlySet<string>,
+    onCode: Env['onCode'] = () => {}
+): Env => ({
+    row: { ...world.row, id: 'r', tags: world.row.tags === null ? null : new Set(world.row.tags) },
+    rawRow: { ...world.row, id: 'r' },
+    now: world.now,
+    subject: world.subject,
+    fact: tier => {
+        const name = (resource.tiers[tier - 1] as { name: FactName }).name;
+        return available.has(name) ? runtimeFact(name, world) : undefined;
+    },
+    onCode,
+});
+
+const valueIn = (world: World, operand: Operand): unknown => {
+    if ('column' in operand) {
+        return world.row[operand.column as keyof World['row']];
+    }
+    if ('fact' in operand) {
+        const fact = world[operand.fact as 'groups' | 'meta' | 'rank'];
+        return fact === null || operand.field === undefined ? fact : (fact as { x: unknown }).x;
+    }
+    return 'context' in operand ? world[operand.context] : operand.literal;
+};
+
+/**
+ * The reference interpreter: SPEC.md's value semantics, read straight off the document with every fact known.
+ *
+ * @param condition - condition document
+ * @param world - every value
+ * @returns whether it holds
+ */
+const isReferenceTrue = (condition: Condition, world: World): boolean => {
+    if ('and' in condition) {
+        return condition.and.every(part => isReferenceTrue(part, world));
+    }
+    if ('or' in condition) {
+        return condition.or.some(part => isReferenceTrue(part, world));
+    }
+    if ('not' in condition) {
+        return !isReferenceTrue(condition.not, world);
+    }
+    if ('const' in condition) {
+        return condition.const;
+    }
+    if ('isNull' in condition) {
+        return valueIn(world, condition.isNull) === null;
+    }
+    if ('visible' in condition) {
+        return world.visible;
+    }
+    if ('code' in condition) {
+        return world.row.b && world.rank !== null;
+    }
+    const [op, operands] = Object.entries(condition)[0]!;
+    const [left, right] = [valueIn(world, operands[0]), valueIn(world, operands[1])];
+    if (left === null || right === null) {
+        return false;
+    }
+    const [a, b] = [left, right] as [number, number];
+    const comparisons: Record<string, () => boolean> = {
+        eq: () => a === b,
+        ne: () => a !== b,
+        lt: () => a < b,
+        le: () => a <= b,
+        gt: () => a > b,
+        ge: () => a >= b,
+        in: () => (b as unknown as unknown[]).includes(a),
+        intersects: () =>
+            (a as unknown as unknown[]).some(item => (b as unknown as unknown[]).includes(item)),
+    };
+    return (comparisons[op] as () => boolean)();
+};
+
+const literal = <T>(arbitrary: fc.Arbitrary<T>): fc.Arbitrary<Operand> =>
+    arbitrary.map(value => ({ literal: value }) as Operand);
+const strings = fc.oneof(
+    fc.constant<Operand>({ column: 's' }),
+    fc.constant<Operand>({ fact: 'meta', field: 'x' }),
+    fc.constant<Operand>({ context: 'subject' }),
+    literal(fc.constantFrom('a', 'b'))
+);
+const integers = fc.oneof(
+    fc.constant<Operand>({ column: 'n' }),
+    fc.constant<Operand>({ fact: 'rank' }),
+    literal(fc.integer({ min: 0, max: 2 }))
+);
+const timestamps = fc.oneof(
+    fc.constant<Operand>({ column: 't' }),
+    fc.constant<Operand>({ context: 'now' }),
+    literal(fc.integer({ min: 0, max: 2 }))
+);
+const booleans = fc.oneof(fc.constant<Operand>({ column: 'b' }), literal(fc.boolean()));
+const sets = fc.oneof(
+    fc.constant<Operand>({ column: 'tags' }),
+    fc.constant<Operand>({ fact: 'groups' }),
+    literal(fc.subarray(['a', 'b']))
+);
+const nullables = fc.constantFrom<Operand>(
+    { column: 's' },
+    { column: 'n' },
+    { column: 'tags' },
+    { column: 'parentId' },
+    { fact: 'rank' },
+    { fact: 'meta' },
+    { fact: 'meta', field: 'x' },
+    { context: 'subject' }
+);
+const pairOf = (arbitrary: fc.Arbitrary<Operand>): fc.Arbitrary<[Operand, Operand]> =>
+    fc.tuple(arbitrary, arbitrary);
+
+const conditions = fc.letrec<{ condition: Condition }>(tie => ({
+    condition: fc.oneof(
+        { depthSize: 'small', withCrossShrink: true },
+        fc.oneof(
+            fc
+                .constantFrom<'eq' | 'ne'>('eq', 'ne')
+                .chain(op =>
+                    fc
+                        .oneof(
+                            pairOf(strings),
+                            pairOf(integers),
+                            pairOf(timestamps),
+                            pairOf(booleans)
+                        )
+                        .map(operands => ({ [op]: operands }) as unknown as Condition)
+                ),
+            fc
+                .constantFrom<'ge' | 'gt' | 'le' | 'lt'>('lt', 'le', 'gt', 'ge')
+                .chain(op =>
+                    fc
+                        .oneof(pairOf(integers), pairOf(timestamps))
+                        .map(operands => ({ [op]: operands }) as unknown as Condition)
+                ),
+            fc.tuple(strings, sets).map(operands => ({ in: operands })),
+            pairOf(sets).map(operands => ({ intersects: operands })),
+            nullables.map(operand => ({ isNull: operand })),
+            fc.constant<Condition>({ visible: { view: 'item.parent', via: ['parentId'] } }),
+            fc.constant<Condition>({ code: 'check' }),
+            fc.boolean().map(value => ({ const: value }))
+        ),
+        fc.array(tie('condition'), { minLength: 1, maxLength: 3 }).map(parts => ({ and: parts })),
+        fc.array(tie('condition'), { minLength: 1, maxLength: 3 }).map(parts => ({ or: parts })),
+        tie('condition').map(part => ({ not: part }))
+    ),
+})).condition;
+
+const maybe = <T>(arbitrary: fc.Arbitrary<T>): fc.Arbitrary<T | null> =>
+    fc.option(arbitrary, { nil: null });
+const worlds: fc.Arbitrary<World> = fc.record({
+    row: fc.record({
+        s: maybe(fc.constantFrom('a', 'b')),
+        n: maybe(fc.integer({ min: 0, max: 2 })),
+        t: fc.integer({ min: 0, max: 2 }),
+        b: fc.boolean(),
+        tags: maybe(fc.subarray(['a', 'b'])),
+        parentId: maybe(fc.constant('p')),
+    }),
+    groups: fc.subarray(['a', 'b']),
+    rank: maybe(fc.integer({ min: 0, max: 2 })),
+    meta: maybe(fc.record({ x: maybe(fc.constantFrom('a', 'b')) })),
+    visible: fc.boolean(),
+    now: fc.integer({ min: 0, max: 2 }),
+    subject: maybe(fc.constantFrom('a', 'b')),
+});
+const everyFact: readonly FactName[] = [
+    'groups',
+    'rank',
+    'meta',
+    'visible(item.parent, via parentId)',
+];
+
+suite('evaluate', () => {
+    test('Agrees with the reference interpreter once every fact is known', () => {
+        fc.assert(
+            fc.property(conditions, worlds, (condition, world) => {
+                const { node, resource } = compile(condition);
+                expect(evaluate(node, envOf(resource, world, new Set(everyFact)))).to.equal(
+                    isReferenceTrue(condition, world)
+                );
+            }),
+            { numRuns: 1000 }
+        );
+    });
+
+    test('Decides early only when the missing facts cannot change the answer', () => {
+        fc.assert(
+            fc.property(
+                conditions,
+                worlds,
+                fc.subarray([...everyFact]),
+                (condition, world, available) => {
+                    const { node, resource } = compile(condition);
+                    const partial: Partial = evaluate(
+                        node,
+                        envOf(resource, world, new Set(available))
+                    );
+                    if (typeof partial === 'boolean') {
+                        expect(partial).to.equal(isReferenceTrue(condition, world));
+                    } else {
+                        expect(partial.deps.size).to.be.greaterThan(0);
+                        for (const tier of partial.deps) {
+                            const name = (resource.tiers[tier - 1] as { name: FactName }).name;
+                            expect(available).not.to.include(name);
+                        }
+                    }
+                }
+            ),
+            { numRuns: 1000 }
+        );
+    });
+
+    const world: World = {
+        row: { s: null, n: null, t: 0, b: true, tags: ['a'], parentId: null },
+        groups: [],
+        rank: 1,
+        meta: null,
+        visible: false,
+        now: 0,
+        subject: null,
+    };
+
+    test('Runs a code rule with the raw values it declares, once its facts are known', () => {
+        const calls: unknown[] = [];
+        const { node, resource } = compile({ code: 'check' }, (row, facts, context) => {
+            calls.push([row, facts, context]);
+            return true;
+        });
+        const ran: string[] = [];
+        expect(
+            evaluate(
+                node,
+                envOf(resource, world, new Set(), code => {
+                    ran.push(code.name);
+                })
+            )
+        ).to.deep.equal({
+            deps: new Set([1]),
+        });
+        expect(calls).to.deep.equal([]);
+        expect(
+            evaluate(
+                node,
+                envOf(resource, world, new Set(['rank']), code => {
+                    ran.push(code.name);
+                })
+            )
+        ).to.equal(true);
+        expect(calls).to.deep.equal([[{ b: true }, { rank: 1 }, { now: 0, subject: null }]]);
+        expect(ran).to.deep.equal(['check']);
+    });
+
+    test('Refuses a code rule that returns something other than a boolean', () => {
+        const { node, resource } = compile(
+            { code: 'check' },
+            () => Promise.resolve(true) as unknown as boolean
+        );
+        expect(() => evaluate(node, envOf(resource, world, new Set(['rank'])))).to.throw(
+            LamassuCodeRuleError,
+            'Code rule item.check: returned object, not a boolean (code rules are synchronous)'
+        );
+    });
+
+    test('Waits on every fact both sides of a comparison read', () => {
+        const { node, resource } = compile({
+            in: [{ fact: 'meta', field: 'x' }, { fact: 'groups' }],
+        });
+        expect(evaluate(node, envOf(resource, world, new Set()))).to.deep.equal({
+            deps: new Set([1, 2]),
+        });
+    });
+});
