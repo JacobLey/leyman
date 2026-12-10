@@ -12,4 +12,4 @@ export const vectors: Readonly<Record<string, unknown>> & { readonly specVersion
     ) as { readonly specVersion: string };
 
 export const readSpec = async (): Promise<string> =>
-    readFile(new URL('../../../SPEC.md', import.meta.url), 'utf8');
+    readFile(new URL('../../SPEC.md', import.meta.url), 'utf8');

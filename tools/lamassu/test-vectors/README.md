@@ -2,7 +2,7 @@
 
 Test vectors shared by every [lamassu](../ts/) implementation: policies, worlds of facts and rows, calls to a gate, and the results, loader calls and audit entries each must produce.
 
-Each implementation runs them in its own tests, so every one is held to the [specification](../SPEC.md) rather than to another implementation.
+Each implementation runs them in its own tests, so every one is held to the [specification](../ts/SPEC.md) rather than to another implementation.
 
 ```ts
 import testVectors from '@leyman/lamassu-test-vectors/test-vectors.json' with { type: 'json' };
@@ -14,7 +14,7 @@ Implementations in other languages read [`data/test-vectors.json`](./data/test-v
 
 ## Format
 
-Section 11 of the [specification](../SPEC.md#11-test-vectors) defines the format and how to run a case. In short:
+Section 11 of the [specification](../ts/SPEC.md#11-test-vectors) defines the format and how to run a case. In short:
 
 - `policies`: policy documents by id.
 - `invalidPolicies`: documents that fail checking, with the error's kind (`shape` or `meaning`) and JSON pointer.

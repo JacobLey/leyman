@@ -183,7 +183,7 @@ const viewerFact = objectSchema({
 export const policySchema = objectSchema({
     title: 'lamassu policy document',
     description:
-        'A lamassu policy as plain data. See SPEC.md in https://github.com/JacobLey/leyman/tree/main/tools/lamassu',
+        'A lamassu policy as plain data. See https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md',
     properties: {
         lamassu: enumSchema({ enum: ['0.1'] as const }),
         subject: enumSchema({ enum: ['integer', 'string'] as const }),

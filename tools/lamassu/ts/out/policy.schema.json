@@ -1,7 +1,7 @@
 {
   "type": "object",
   "title": "lamassu policy document",
-  "description": "A lamassu policy as plain data. See SPEC.md in https://github.com/JacobLey/leyman/tree/main/tools/lamassu",
+  "description": "A lamassu policy as plain data. See https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md",
   "additionalProperties": false,
   "properties": {
     "lamassu": {

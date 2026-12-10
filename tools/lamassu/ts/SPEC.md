@@ -97,7 +97,7 @@ into the document, and messages aren't specified.
 
 **Typing.** A column has its declared type; a fact its declared type; a record's field has the field's type, nullable
 if the field or the record is; `now` is `timestamp`; `subject` is the policy's subject type, nullable (an unbounded
-service has none); a string literal is `string`, a boolean literal `boolean`, an integer literal a *number literal*, an
+service has none); a string literal is `string`, a boolean literal `boolean`, an integer literal a _number literal_, an
 array literal a set of its element type (an empty one is a set of any type).
 
 - `eq`, `ne`: both scalars of the same type, ignoring nullability; a number literal matches `integer` and `timestamp`.
@@ -110,15 +110,15 @@ array literal a set of its element type (an empty one is a set of any type).
 
 ## 4. Values
 
-| Type           | Value handed in or loaded         | Notes                                    |
-| -------------- | --------------------------------- | ---------------------------------------- |
-| `string`       | string                            | compared by code units                   |
-| `integer`      | safe integer                      |                                          |
-| `timestamp`    | safe integer: milliseconds since the Unix epoch | no date objects, no floats  |
-| `boolean`      | boolean                           |                                          |
-| `set<string>`  | array of strings                  | duplicates are ignored                   |
-| `set<integer>` | array of safe integers            |                                          |
-| record         | object with every declared field  | extra fields are ignored                 |
+| Type           | Value handed in or loaded                       | Notes                      |
+| -------------- | ----------------------------------------------- | -------------------------- |
+| `string`       | string                                          | compared by code units     |
+| `integer`      | safe integer                                    |                            |
+| `timestamp`    | safe integer: milliseconds since the Unix epoch | no date objects, no floats |
+| `boolean`      | boolean                                         |                            |
+| `set<string>`  | array of strings                                | duplicates are ignored     |
+| `set<integer>` | array of safe integers                          |                            |
+| record         | object with every declared field                | extra fields are ignored   |
 
 A nullable type also takes null. Every value the gate reads (a column of a row handed in or loaded, a loaded fact) is
 checked against its declared type; a value that doesn't match is an error (section 9), never coerced.
@@ -192,12 +192,12 @@ deny never starts. It then audits an unbounded-service principal.
 
 ### 7.1 Principals
 
-| Kind                | Fields                     | Subject | Rules in play per view         |
-| ------------------- | -------------------------- | ------- | ------------------------------ |
-| `user`              | `id`                       | `id`    | the view's allow rules         |
-| `delegated`         | `user`, `agent`, `scope`   | `user`  | the view's allow rules         |
-| `service`           | `name`, `about`, `scope`   | `about` | the resource's near rules      |
-| `unbounded-service` | `name`, `reason`, `scope`  | null    | none: allowed unless denied    |
+| Kind                | Fields                    | Subject | Rules in play per view      |
+| ------------------- | ------------------------- | ------- | --------------------------- |
+| `user`              | `id`                      | `id`    | the view's allow rules      |
+| `delegated`         | `user`, `agent`, `scope`  | `user`  | the view's allow rules      |
+| `service`           | `name`, `about`, `scope`  | `about` | the resource's near rules   |
+| `unbounded-service` | `name`, `reason`, `scope` | null    | none: allowed unless denied |
 
 Deny rules always apply. `scope` is a list of view ids (`resource.view`); a view outside it is denied before any rule
 runs, at every delegation hop too, so a delegated principal never exceeds the intersection of its scope and the user's
@@ -325,15 +325,15 @@ decided in normal mode.
 
 ## 9. Errors
 
-| Kind            | When                                                                        |
-| --------------- | --------------------------------------------------------------------------- |
-| `policy-shape`  | the document doesn't match section 2 (with the JSON pointer)                 |
-| `policy-meaning`| it doesn't mean something (section 3)                                        |
-| `usage`         | an invalid gate input or call argument, or a missing required source         |
-| `row`           | a row the caller handed in lacks a needed column, or has one of the wrong type (a loaded row is a `loader` error) |
-| `loader`        | a loader broke its contract (section 7.2)                                    |
-| `code-rule`     | a code rule returned something other than a boolean                          |
-| `denied`        | `require` found a denied row, carrying the verdicts                          |
+| Kind             | When                                                                                                              |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `policy-shape`   | the document doesn't match section 2 (with the JSON pointer)                                                      |
+| `policy-meaning` | it doesn't mean something (section 3)                                                                             |
+| `usage`          | an invalid gate input or call argument, or a missing required source                                              |
+| `row`            | a row the caller handed in lacks a needed column, or has one of the wrong type (a loaded row is a `loader` error) |
+| `loader`         | a loader broke its contract (section 7.2)                                                                         |
+| `code-rule`      | a code rule returned something other than a boolean                                                               |
+| `denied`         | `require` found a denied row, carrying the verdicts                                                               |
 
 ## 10. Copies
 

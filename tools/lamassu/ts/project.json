@@ -9,12 +9,7 @@
     "update-ts-references": {},
     "tsc": {},
     "tsc-test": {},
-    "mocha-unit-test": {
-      "inputs": [
-        "...",
-        "{workspaceRoot}/tools/lamassu/SPEC.md"
-      ]
-    },
+    "mocha-unit-test": {},
     "coverage-report": {},
     "sync-injected": {},
     "populate-files": {},
