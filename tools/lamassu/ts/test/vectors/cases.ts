@@ -14,6 +14,7 @@ export type VectorCall =
           readonly resource: string;
           readonly rows: readonly Readonly<Record<string, unknown>>[];
           readonly views: readonly string[];
+          readonly optional?: readonly string[];
           /**
            * For explain, each verdict as `id view decision decidedBy[:rule] tier`, with `deny?` for a denial on unknowns
            * (`definite: false`); for fromCopies, each row as `id allowed|denied|recheck`.
@@ -53,6 +54,16 @@ export type VectorCall =
            * Whether the row was found.
            */
           readonly expect: boolean | { readonly error: string };
+      }
+    | {
+          readonly call: 'unsafeBypass';
+          readonly resource: string;
+          readonly rows: readonly Readonly<Record<string, unknown>>[];
+          readonly reason: unknown;
+          /**
+           * The ids of the rows returned, or the error kind.
+           */
+          readonly expect: readonly string[] | { readonly error: string };
       };
 
 /**
@@ -631,7 +642,54 @@ export const cases: readonly VectorCase[] = [
                 views: ['content'],
                 expect: ['a1 recheck', 'a2 denied', 'a3 recheck'],
             },
+            {
+                call: 'fromCopies',
+                resource: 'document',
+                rows: documents,
+                views: ['envelope'],
+                optional: ['body'],
+                expect: ['d1 allowed', 'd2 denied', 'd3 allowed', 'd4 allowed'],
+            },
+            {
+                call: 'explain',
+                resource: 'document',
+                rows: [documents[3]],
+                views: ['envelope'],
+                optional: ['body'],
+                expect: ['d4 envelope allow allow:member 3', 'd4 body deny deny:legalHold 6'],
+            },
         ],
+    },
+    {
+        name: 'A bypass returns the rows unchecked once audited, and needs a reason',
+        policy: 'domain',
+        world: domainWorld,
+        principal: ada,
+        now: 1000,
+        calls: [
+            {
+                call: 'unsafeBypass',
+                resource: 'document',
+                rows: [documents[1], documents[3]],
+                reason: 'migration',
+                expect: ['d2', 'd4'],
+            },
+            {
+                call: 'unsafeBypass',
+                resource: 'document',
+                rows: [documents[1]],
+                reason: ' ',
+                expect: { error: 'usage' },
+            },
+            {
+                call: 'unsafeBypass',
+                resource: 'document',
+                rows: [{ title: 'no key' }],
+                reason: 'migration',
+                expect: { error: 'row' },
+            },
+        ],
+        log: [],
     },
     {
         name: 'A delegation to another view of the same row uses the row at hand',

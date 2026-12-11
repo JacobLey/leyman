@@ -242,20 +242,20 @@ All loaders receive a context `{subject, now}`.
 
 ### 7.3 Calls
 
-`filter`, `require` and `read` take the views asked for as `{views, optional?}`: `views` lists one or more **required**
-views (a row is returned only when all are allowed), and `optional` lists views each reported as granted or not.
-`explain` and `fromCopies` take a list of one or more views. Naming no required view, an unknown view, or a view twice
-is a `usage` error. Rows handed
-in must have, valid for their types, the key, the columns of the requested views, and the columns of every rule that
-may run (section 5, including those of views reached by self-delegation); otherwise it's a `row` error.
+Every call but `unsafeBypass` takes the views asked for as `{views, optional?}`: `views` lists one or more
+**required** views (a row is returned only when all are allowed), and `optional` lists views each reported as granted
+or not. A call's units are its rows in order, and for each row its required views, then its optional views, each in
+the order given. Naming no required view, an unknown view, or a view twice is a `usage` error. Rows handed in must
+have, valid for their types, the key, the columns of the requested views, and the columns of every rule that may run
+(section 5, including those of views reached by self-delegation); otherwise it's a `row` error.
 
 - `filter(resource, rows, {views, optional?})` returns the visible rows, in order, and how many were dropped.
 - `require(resource, rows, {views, optional?})` returns every row, or fails (`denied`) carrying the verdict of every denied required
   (row, view), in row order then view order.
 - `read(resource, key, {views, optional?})` loads the row by key (memoized) and gates it; a row that doesn't exist and a row that is
   denied are both `{found: false}`, so existence never leaks. The key must name exactly the key columns.
-- `explain(resource, rows, views)` returns a verdict for every (row, view) in order (section 8).
-- `fromCopies(resource, copies, views)` decides from copies (section 10).
+- `explain(resource, rows, {views, optional?})` returns a verdict for every unit, in order (section 8).
+- `fromCopies(resource, copies, {views, optional?})` decides from copies (section 10).
 - `unsafeBypass(resource, rows, {reason})` audits a bypass and then returns the rows unchecked. The reason is
   required.
 
@@ -414,8 +414,11 @@ outcome `needs-fresh-row`. A unit is `recheck`, decidedBy `needs-fresh-row`, whe
 - a rule in play held and every copy-safe deny rule is false, but a deny rule isn't copy-safe; or
 - no copy-safe rule in play can hold, a rule in play isn't copy-safe, and every copy-safe deny rule is false.
 
-A copy-safe deny rule holding (`deny` or `unknown`) denies as usual, and an unknown copy-safe allow rule doesn't hold. A row is `denied` if any of its views is denied, `allowed` (output as in
-section 7.3, every view required) if all are allowed, and otherwise `recheck`, for the caller to read it by key.
+A copy-safe deny rule holding (`deny` or `unknown`) denies as usual, and an unknown copy-safe allow rule doesn't hold.
+A row is `denied` if any of its required views is denied; `allowed` (output as in section 7.3) if every required view
+is allowed and no optional view is `recheck`; and otherwise `recheck`, for the caller to read it by key. An optional
+view the copy can't decide sends the row to `recheck` rather than reporting it not granted, since reading the row by
+key may grant it.
 
 ## 11. Test vectors
 
@@ -434,11 +437,12 @@ World    = { "facts"?: { Name: value }, "resources"?: { Name: { "rows"?: [row ..
 Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies", "resource": Name,
              "rows"?: [row ...], "key"?: object, "views": [Name ...], "optional"?: [Name ...],
              "result"?: any, "error"?: ErrorKind }
+         | { "call": "unsafeBypass", "resource": Name, "rows": [row ...], "reason": any,
+             "result"?: any, "error"?: ErrorKind }
 ```
 
-A call's `views` and `optional` are its arguments of section 7.3, held flat: `filter`, `require` and `read` are called
-with `{views, optional}` (leaving `optional` out when the call has none), `explain` and `fromCopies` with the list
-`views`.
+A call's `views` and `optional` are its argument of section 7.3, held flat: the call gets `{views, optional}`, leaving
+`optional` out when the call has none. An `unsafeBypass` call gets `{reason}`.
 
 A case runs every call, in order, on one gate created from the case, with sources built from the world: a viewer fact
 or row fact is given a loader only if the world has it; a row fact loader answers each key with the world's value

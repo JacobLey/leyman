@@ -12998,6 +12998,238 @@
               }
             ]
           }
+        },
+        {
+          "call": "fromCopies",
+          "resource": "document",
+          "rows": [
+            {
+              "id": "d1",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Roadmap",
+              "body": "Ship it",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null
+            },
+            {
+              "id": "d2",
+              "folderId": "f2",
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Minutes",
+              "body": "Quiet quarter",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null
+            },
+            {
+              "id": "d3",
+              "folderId": null,
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Pitch",
+              "body": "Numbers",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null
+            },
+            {
+              "id": "d4",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Contract",
+              "body": "Terms",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": 1500
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
+          "result": {
+            "allowed": [
+              {
+                "id": "d1",
+                "title": "Roadmap",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "views": {
+                  "body": {
+                    "granted": true,
+                    "value": {
+                      "id": "d1",
+                      "body": "Ship it"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "d3",
+                "title": "Pitch",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "views": {
+                  "body": {
+                    "granted": true,
+                    "value": {
+                      "id": "d3",
+                      "body": "Numbers"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "d4",
+                "title": "Contract",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "views": {
+                  "body": {
+                    "granted": false
+                  }
+                }
+              }
+            ],
+            "denied": [
+              {
+                "id": "d2"
+              }
+            ],
+            "recheck": []
+          }
+        },
+        {
+          "call": "explain",
+          "resource": "document",
+          "rows": [
+            {
+              "id": "d4",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Contract",
+              "body": "Terms",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": 1500
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
+          "result": [
+            {
+              "resource": "document",
+              "key": {
+                "id": "d4"
+              },
+              "view": "envelope",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "member"
+              },
+              "definite": true,
+              "tier": 3,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "suspended",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "author",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "member",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "shared",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "inVisibleFolder",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "document",
+              "key": {
+                "id": "d4"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "legalHold"
+              },
+              "definite": true,
+              "tier": 6,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "legalHold",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "deny",
+                  "rule": "suspended",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "author",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "member",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "orgAdmin",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "shared",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": [
+                "legal-hold"
+              ]
+            }
+          ]
         }
       ],
       "log": [
@@ -13073,9 +13305,322 @@
               "id": "d4"
             }
           ]
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d4"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f1"
+            }
+          ]
         }
       ],
       "audit": []
+    },
+    {
+      "name": "A bypass returns the rows unchecked once audited, and needs a reason",
+      "policy": "domain",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "unsafeBypass",
+          "resource": "document",
+          "rows": [
+            {
+              "id": "d2",
+              "folderId": "f2",
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Minutes",
+              "body": "Quiet quarter",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null
+            },
+            {
+              "id": "d4",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Contract",
+              "body": "Terms",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": 1500
+            }
+          ],
+          "reason": "migration",
+          "result": [
+            {
+              "id": "d2",
+              "folderId": "f2",
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Minutes",
+              "body": "Quiet quarter",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null
+            },
+            {
+              "id": "d4",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Contract",
+              "body": "Terms",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": 1500
+            }
+          ]
+        },
+        {
+          "call": "unsafeBypass",
+          "resource": "document",
+          "rows": [
+            {
+              "id": "d2",
+              "folderId": "f2",
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Minutes",
+              "body": "Quiet quarter",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null
+            }
+          ],
+          "reason": " ",
+          "error": "usage"
+        },
+        {
+          "call": "unsafeBypass",
+          "resource": "document",
+          "rows": [
+            {
+              "title": "no key"
+            }
+          ],
+          "reason": "migration",
+          "error": "row"
+        }
+      ],
+      "log": [],
+      "audit": [
+        {
+          "kind": "bypass",
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d2"
+            },
+            {
+              "id": "d4"
+            }
+          ],
+          "reason": "migration",
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 1000
+        }
+      ]
     },
     {
       "name": "A delegation to another view of the same row uses the row at hand",

@@ -284,7 +284,7 @@ suite('gate', () => {
                 },
                 audit: () => {},
             });
-            const [verdict] = await gate.explain('document', [d2], ['body']);
+            const [verdict] = await gate.explain('document', [d2], { views: ['body'] });
             expect(verdict).to.deep.equal({
                 resource: 'document',
                 key: { id: 'd2' },
@@ -402,7 +402,9 @@ suite('gate', () => {
                     now: 42,
                     principal,
                 });
-                await gate.explain('folder', domainWorld.resources.folder.rows, ['envelope']);
+                await gate.explain('folder', domainWorld.resources.folder.rows, {
+                    views: ['envelope'],
+                });
             }
             expect(contexts).to.deep.equal([
                 { subject: 'ada', now: 42 },
@@ -485,7 +487,7 @@ suite('gate', () => {
 
         test('Explains every rule, with the decision, deciding rule and tier of normal mode', async () => {
             const { gate, log } = gateOf({ world: noAllowWorld });
-            const [verdict] = await gate.explain('document', [d3], ['envelope']);
+            const [verdict] = await gate.explain('document', [d3], { views: ['envelope'] });
             expect(verdict?.decidedBy).to.deep.equal({ kind: 'no-allow' });
             expect(verdict?.tier).to.equal(1);
             expect(outcomes(verdict!)).to.deep.equal([
@@ -500,7 +502,7 @@ suite('gate', () => {
 
         test('Names the first allow rule in declaration order that held', async () => {
             const { gate } = gateOf();
-            const [verdict] = await gate.explain('document', [d1], ['envelope']);
+            const [verdict] = await gate.explain('document', [d1], { views: ['envelope'] });
             expect(verdict).to.deep.equal({
                 resource: 'document',
                 key: { id: 'd1' },
@@ -535,7 +537,7 @@ suite('gate', () => {
 
         test('Freezes verdicts', async () => {
             const { gate } = gateOf({ world: noAllowWorld });
-            const [verdict] = await gate.explain('document', [d3], ['envelope']);
+            const [verdict] = await gate.explain('document', [d3], { views: ['envelope'] });
             for (const part of [
                 verdict,
                 verdict?.key,
@@ -552,9 +554,9 @@ suite('gate', () => {
         test('Keeps a fact hidden from rules until its tier, even when an earlier call loaded it', async () => {
             const cold = gateOf().gate;
             const { gate: warm } = gateOf();
-            await warm.explain('document', documents, ['envelope', 'body']);
-            expect(await warm.explain('document', [d1], ['envelope'])).to.deep.equal(
-                await cold.explain('document', [d1], ['envelope'])
+            await warm.explain('document', documents, { views: ['envelope', 'body'] });
+            expect(await warm.explain('document', [d1], { views: ['envelope'] })).to.deep.equal(
+                await cold.explain('document', [d1], { views: ['envelope'] })
             );
             expect(await normalVerdict(warm, 'document', d2, 'envelope')).to.deep.equal(
                 await normalVerdict(gateOf().gate, 'document', d2, 'envelope')
@@ -593,7 +595,7 @@ suite('gate', () => {
                 },
             });
             const lost = { ...d2, id: 'd9', folderId: 'f9' };
-            const verdicts = await gate.explain('document', [d3, lost], ['envelope']);
+            const verdicts = await gate.explain('document', [d3, lost], { views: ['envelope'] });
             expect(
                 verdicts.map(verdict => [verdict.decidedBy, verdict.rules.at(-1)])
             ).to.deep.equal([
@@ -742,7 +744,7 @@ suite('gate', () => {
                     policy: settlePolicy,
                     world: settleWorld(null, { granted: false, blocked: false }),
                 });
-                const [verdict] = await gate.explain('outer', outer, ['o']);
+                const [verdict] = await gate.explain('outer', outer, { views: ['o'] });
                 expect(verdict?.decision).to.equal('allow');
                 // Definite once `granted` is false: `blocked` never loads
                 expect(log).to.deep.equal([
@@ -756,7 +758,7 @@ suite('gate', () => {
                     policy: settlePolicy,
                     world: settleWorld(false, { blocked: true }),
                 });
-                const [verdict] = await gate.explain('outer', outer, ['o']);
+                const [verdict] = await gate.explain('outer', outer, { views: ['o'] });
                 expect(verdict?.decision).to.equal('allow');
             });
 
@@ -765,7 +767,7 @@ suite('gate', () => {
                     policy: settlePolicy,
                     world: settleWorld(null, { blocked: false }),
                 });
-                const [verdict] = await gate.explain('outer', outer, ['o']);
+                const [verdict] = await gate.explain('outer', outer, { views: ['o'] });
                 expect(verdict?.decision).to.equal('deny');
                 expect(verdict?.rules).to.deep.equal([
                     {
@@ -790,9 +792,9 @@ suite('gate', () => {
                         },
                     }).gate;
                 // `outer.p` is denied unless `target.v` is definitely denied
-                const [blocked] = await unbounded(true).explain('outer', outer, ['p']);
+                const [blocked] = await unbounded(true).explain('outer', outer, { views: ['p'] });
                 expect(blocked?.decidedBy).to.deep.equal({ kind: 'unbounded-service' });
-                const [open] = await unbounded(false).explain('outer', outer, ['p']);
+                const [open] = await unbounded(false).explain('outer', outer, { views: ['p'] });
                 expect(open?.decidedBy).to.deep.equal({ kind: 'deny', rule: 'targetVisible' });
                 expect(open?.definite).to.equal(false);
             });
@@ -805,7 +807,7 @@ suite('gate', () => {
                 principal: { kind: 'user', id: 7 },
                 change: withoutLoad(['item']),
             });
-            const [verdict] = await gate.explain('item', [labItems[0]], ['detail']);
+            const [verdict] = await gate.explain('item', [labItems[0]], { views: ['detail'] });
             expect(verdict).to.deep.equal({
                 resource: 'item',
                 key: { id: 1 },
@@ -833,7 +835,7 @@ suite('gate', () => {
                 world: labWorld,
                 principal: { kind: 'user', id: 7 },
             });
-            const [verdict] = await gate.explain('item', [labItems[0]], ['board']);
+            const [verdict] = await gate.explain('item', [labItems[0]], { views: ['board'] });
             expect([verdict?.decision, verdict?.decidedBy, verdict?.tier]).to.deep.equal([
                 'allow',
                 { kind: 'allow', rule: 'flaggedOrTeam' },
@@ -864,7 +866,7 @@ suite('gate', () => {
 
         test('Loads each target row once per gate, and decides each target once per view and key', async () => {
             const { gate, log } = gateOf({ world: folderAdminWorld });
-            await gate.explain('document', [d1, d4], ['envelope']);
+            await gate.explain('document', [d1, d4], { views: ['envelope'] });
             const loads = log.length;
             await gate.filter('document', [d4, d1], { views: ['envelope'] });
             expect(
@@ -929,7 +931,7 @@ suite('gate', () => {
                 scope: ['document.envelope', 'document.body'],
             };
             const { gate } = gateOf({ principal });
-            const verdicts = await gate.explain('document', [d1, d4], ['body']);
+            const verdicts = await gate.explain('document', [d1, d4], { views: ['body'] });
             expect(verdicts.map(verdict => [verdict.decidedBy, outcomes(verdict)])).to.deep.equal([
                 [
                     { kind: 'near', rule: 'author' },
@@ -950,7 +952,7 @@ suite('gate', () => {
                     ],
                 ],
             ]);
-            const envelope = await gate.explain('document', [d1], ['envelope']);
+            const envelope = await gate.explain('document', [d1], { views: ['envelope'] });
             expect(envelope.map(verdict => outcomes(verdict))).to.deep.equal([
                 [
                     'deny suspended: no',
@@ -999,7 +1001,9 @@ suite('gate', () => {
                 scope: ['document.body'],
             };
             const { gate } = gateOf({ principal });
-            const verdicts = await gate.explain('document', [d1, d4], ['body', 'envelope']);
+            const verdicts = await gate.explain('document', [d1, d4], {
+                views: ['body', 'envelope'],
+            });
             expect(
                 verdicts.map(verdict => [verdict.decision, verdict.decidedBy, verdict.tier])
             ).to.deep.equal([
@@ -1136,7 +1140,9 @@ suite('gate', () => {
 
         test('Explains every row and view, row by row', async () => {
             const { gate } = gateOf();
-            const verdicts = await gate.explain('document', [d4, d1], ['body', 'envelope']);
+            const verdicts = await gate.explain('document', [d4, d1], {
+                views: ['body', 'envelope'],
+            });
             expect(
                 verdicts.map(verdict => [verdict.key.id, verdict.view, verdict.decision])
             ).to.deep.equal([
@@ -1146,6 +1152,13 @@ suite('gate', () => {
                 ['d1', 'envelope', 'allow'],
             ]);
             expect(Object.isFrozen(verdicts)).to.equal(true);
+            // Optional views come after the required ones, and are explained alike
+            expect(
+                await gate.explain('document', [d4, d1], {
+                    views: ['envelope'],
+                    optional: ['body'],
+                })
+            ).to.deep.equal([verdicts[1], verdicts[0], verdicts[3], verdicts[2]]);
         });
 
         test('Refuses views that are not valid', async () => {
@@ -1161,25 +1174,16 @@ suite('gate', () => {
                 [{ views: ['title'] }, 'document has no view "title"'],
                 [{ views: ['body'], optional: [7] }, 'document has no view 7'],
             ] as const) {
-                await expect(gate.filter('document', [d1], views as never)).to.be.rejectedWith(
-                    LamassuUsageError,
-                    message
-                );
-            }
-            for (const [views, message] of [
-                [[], 'views must name at least one view'],
-                ['body', 'views must name at least one view'],
-                [['body', 'body'], 'View "body" is asked for twice'],
-                [['nope'], 'document has no view "nope"'],
-            ] as const) {
-                await expect(gate.explain('document', [d1], views as never)).to.be.rejectedWith(
-                    LamassuUsageError,
-                    message
-                );
-                await expect(gate.fromCopies('document', [d1], views as never)).to.be.rejectedWith(
-                    LamassuUsageError,
-                    message
-                );
+                // Every call takes the same view request
+                for (const call of [gate.filter, gate.require, gate.explain, gate.fromCopies]) {
+                    await expect(call('document', [d1], views as never)).to.be.rejectedWith(
+                        LamassuUsageError,
+                        message
+                    );
+                }
+                await expect(
+                    gate.read('document', { id: 'd1' }, views as never)
+                ).to.be.rejectedWith(LamassuUsageError, message);
             }
             for (const resource of ['memo', 7]) {
                 await expect(
@@ -1242,18 +1246,24 @@ suite('gate', () => {
 
         test('Decides from copies with copy-safe rules only, leaving the rest to recheck', async () => {
             const { gate, log } = gateOf();
-            expect(await gate.fromCopies('attachment', attachments, ['content'])).to.deep.equal({
+            expect(
+                await gate.fromCopies('attachment', attachments, { views: ['content'] })
+            ).to.deep.equal({
                 allowed: [],
                 denied: [{ id: 'a2' }],
                 recheck: [{ id: 'a1' }, { id: 'a3' }],
             });
             const copy = without(attachments[0], 'malware');
-            expect(await gate.fromCopies('attachment', [copy], ['content'])).to.deep.equal({
+            expect(
+                await gate.fromCopies('attachment', [copy], { views: ['content'] })
+            ).to.deep.equal({
                 allowed: [],
                 denied: [],
                 recheck: [{ id: 'a1' }],
             });
-            const result = await gate.fromCopies('document', [d2, d1], ['envelope', 'body']);
+            const result = await gate.fromCopies('document', [d2, d1], {
+                views: ['envelope', 'body'],
+            });
             expect(result).to.deep.equal({
                 allowed: [
                     {
@@ -1286,13 +1296,54 @@ suite('gate', () => {
             });
         });
 
+        test('Allows a copy only when its optional views are decided too', async () => {
+            const { gate } = gateOf();
+            const result = await gate.fromCopies('document', [d2, d1], {
+                views: ['envelope'],
+                optional: ['body'],
+            });
+            expect(result).to.deep.equal({
+                allowed: [
+                    {
+                        id: 'd1',
+                        title: 'Roadmap',
+                        folderId: 'f1',
+                        workspaceId: 'w1',
+                        orgId: 'acme',
+                        createdBy: 'ada',
+                        createdAt: 1000,
+                        views: { body: { granted: true, value: { id: 'd1', body: 'Ship it' } } },
+                    },
+                ],
+                denied: [{ id: 'd2' }],
+                recheck: [],
+            });
+            const lab = gateOf({
+                policy: labPolicy(),
+                world: { ...labWorld, facts: { banned: false } },
+                principal: { kind: 'user', id: 7 },
+            });
+            // Item 1's summary is decided from the copy, but its detail needs the code rule, so it is rechecked; item
+            // 3's detail is denied by a copy-safe rule, so it is allowed without it
+            expect(
+                await lab.gate.fromCopies('item', labItems, {
+                    views: ['summary'],
+                    optional: ['detail'],
+                })
+            ).to.deep.equal({
+                allowed: [{ id: 3, title: 'Three', views: { detail: { granted: false } } }],
+                denied: [],
+                recheck: [{ id: 1 }, { id: 2 }, { id: 4 }],
+            });
+        });
+
         test('Rechecks a copy when only a rule that is not copy-safe could allow it', async () => {
             const { gate } = gateOf({
                 policy: labPolicy(),
                 world: { ...labWorld, facts: { banned: false } },
                 principal: { kind: 'user', id: 7 },
             });
-            expect(await gate.fromCopies('item', labItems, ['summary'])).to.deep.equal({
+            expect(await gate.fromCopies('item', labItems, { views: ['summary'] })).to.deep.equal({
                 allowed: [
                     { id: 1, title: 'One', views: {} },
                     { id: 3, title: 'Three', views: {} },
@@ -1305,7 +1356,9 @@ suite('gate', () => {
                 world: { ...labWorld, facts: { banned: true } },
                 principal: { kind: 'user', id: 7 },
             });
-            expect(await banned.gate.fromCopies('item', labItems, ['summary'])).to.deep.equal({
+            expect(
+                await banned.gate.fromCopies('item', labItems, { views: ['summary'] })
+            ).to.deep.equal({
                 allowed: [],
                 denied: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
                 recheck: [],
@@ -1398,7 +1451,7 @@ suite('gate', () => {
             for (const call of [
                 rejecting.filter('document', [d1], { views: ['envelope'] }),
                 rejecting.read('document', { id: 'd1' }, { views: ['envelope'] }),
-                rejecting.explain('document', [d1], ['envelope']),
+                rejecting.explain('document', [d1], { views: ['envelope'] }),
             ]) {
                 await expect(call).to.be.rejectedWith(Error, 'audit store down');
             }
@@ -1496,7 +1549,7 @@ suite('gate', () => {
                 principal: { kind: 'user', id: 7 },
             });
             await expect(
-                gate.explain('item', [{ ...labItems[1], status: 'weird' }], ['summary'])
+                gate.explain('item', [{ ...labItems[1], status: 'weird' }], { views: ['summary'] })
             ).to.be.rejectedWith(LamassuCodeRuleError, 'Code rule item.isOpen: returned string');
             expect(audit).to.have.length(1);
         });
@@ -1607,17 +1660,19 @@ suite('gate', () => {
         test('Loads nothing again for the same rows', async () => {
             const { gate, log } = gateOf();
             const first = await gate.filter('attachment', attachments, { views: ['content'] });
-            const explained = await gate.explain('document', documents, ['envelope', 'body']);
+            const explained = await gate.explain('document', documents, {
+                views: ['envelope', 'body'],
+            });
             const loads = log.length;
             expect(
                 await gate.filter('attachment', attachments, { views: ['content'] })
             ).to.deep.equal(first);
-            expect(await gate.explain('document', documents, ['envelope', 'body'])).to.deep.equal(
-                explained
-            );
-            expect(await gate.fromCopies('document', documents, ['envelope'])).to.have.property(
-                'allowed'
-            );
+            expect(
+                await gate.explain('document', documents, { views: ['envelope', 'body'] })
+            ).to.deep.equal(explained);
+            expect(
+                await gate.fromCopies('document', documents, { views: ['envelope'] })
+            ).to.have.property('allowed');
             expect(log.slice(loads)).to.deep.equal([]);
         });
 
@@ -1682,7 +1737,7 @@ suite('gate', () => {
                         const verdicts = await gateFor(random, principal, now).gate.explain(
                             resource,
                             rows,
-                            views as [string, ...string[]]
+                            { views: views as [string, ...string[]] }
                         );
                         expect(verdicts).to.have.length(rows.length * views.length);
                         const normal = gateFor(random, principal, now).gate;
@@ -1775,10 +1830,10 @@ suite('gate', () => {
                         { views }
                     );
                 }
-                if (call === 'explain') {
-                    return await gate.explain(resource, rows, views);
-                }
-                return await gate.fromCopies(resource, rows, views);
+                const split = { views: views.slice(0, 1) as [string], optional: views.slice(1) };
+                return call === 'explain'
+                    ? await gate.explain(resource, rows, split)
+                    : await gate.fromCopies(resource, rows, split);
             } catch (error) {
                 return {
                     error: (error as Error).name,

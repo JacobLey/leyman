@@ -98,12 +98,12 @@ export interface RuntimeGate {
     explain: (
         resource: string,
         rows: readonly Row[],
-        views: readonly string[]
+        views: ViewRequest
     ) => Promise<readonly Verdict[]>;
     fromCopies: (
         resource: string,
         copies: readonly Row[],
-        views: readonly string[]
+        views: ViewRequest
     ) => Promise<{
         readonly allowed: readonly Row[];
         readonly denied: readonly Key[];
@@ -269,20 +269,6 @@ const viewRequest = (
         required: request.views.map(name => viewOf(resource, name)),
         optional: optionalNames.map(name => viewOf(resource, name)),
     };
-};
-
-const viewList = (
-    resource: CompiledResource,
-    names: readonly string[]
-): readonly CompiledView[] => {
-    if (!isList(names) || names.length === 0) {
-        throw new LamassuUsageError('views must name at least one view');
-    }
-    const duplicate = duplicateOf(names);
-    if (duplicate !== undefined) {
-        throw new LamassuUsageError(`View ${JSON.stringify(duplicate)} is asked for twice`);
-    }
-    return names.map(name => viewOf(resource, name));
 };
 
 /**
@@ -1282,28 +1268,37 @@ export const createRuntimeGate = (
                 ? freeze({ found: false as const })
                 : freeze({ found: true as const, value });
         },
-        explain: async (resourceName, rows, names) => {
+        explain: async (resourceName, rows, request) => {
             await ready();
             const resource = resourceOf(policy, resourceName);
-            const views = viewList(resource, names);
-            const { units } = await decide(resource, rows, views, 'explain');
+            const { required, optional } = viewRequest(resource, request);
+            const { units } = await decide(resource, rows, [...required, ...optional], 'explain');
             return freeze(units.map(unit => unit.verdict!));
         },
-        fromCopies: async (resourceName, copies, names) => {
+        fromCopies: async (resourceName, copies, request) => {
             await ready();
             const resource = resourceOf(policy, resourceName);
-            const views = viewList(resource, names);
+            const { required, optional } = viewRequest(resource, request);
+            const views = [...required, ...optional];
             const { prepared, units } = await decide(resource, copies, views, 'copy');
             const allowed: Row[] = [];
             const denied: Key[] = [];
             const recheck: Key[] = [];
             for (const [index, row] of prepared.entries()) {
                 const mine = units.slice(index * views.length, (index + 1) * views.length);
-                if (mine.some(unit => unit.verdict?.decision === 'deny')) {
+                if (
+                    mine.slice(0, required.length).some(unit => unit.verdict?.decision === 'deny')
+                ) {
                     denied.push(row.key);
-                } else if (mine.every(unit => unit.verdict?.decision === 'allow')) {
-                    allowed.push(output(row, mine, mine.length)!);
+                } else if (
+                    mine
+                        .slice(0, required.length)
+                        .every(unit => unit.verdict?.decision === 'allow') &&
+                    mine.slice(required.length).every(unit => unit.verdict?.decision !== 'recheck')
+                ) {
+                    allowed.push(output(row, mine, required.length)!);
                 } else {
+                    // A required view, or an optional one, can't be decided from the copy
                     recheck.push(row.key);
                 }
             }

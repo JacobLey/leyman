@@ -49,7 +49,7 @@ ESM only, with no dependencies.
 ## Example
 
 ```ts
-import { buildPolicy, createGate, definePolicy, defineSchema } from 'lamassu';
+import { buildPolicy, createGate, defineSchema } from 'lamassu';
 
 const schema = defineSchema({
     subject: 'string',
@@ -65,25 +65,23 @@ const schema = defineSchema({
     },
 });
 
-const policy = definePolicy(
-    buildPolicy(schema, {
-        document: $ => ({
-            views: {
-                envelope: {
-                    allow: [
-                        $.rule('author', $.eq($.col('createdBy'), $.subject())),
-                        $.rule('member', $.in($.col('workspaceId'), $.fact('memberWorkspaces'))),
-                    ],
-                    deny: [$.rule('suspended', $.is($.fact('suspended')), { reason: 'suspended' })],
-                },
-                body: {
-                    allow: [$.rule('envelope', $.visible('document.envelope', ['id']))],
-                    deny: [$.rule('legalHold', $.is($.fact('legalHold')), { reason: 'legal-hold' })],
-                },
+const policy = buildPolicy(schema, {
+    document: $ => ({
+        views: {
+            envelope: {
+                allow: [
+                    $.rule('author', $.eq($.col('createdBy'), $.subject())),
+                    $.rule('member', $.in($.col('workspaceId'), $.fact('memberWorkspaces'))),
+                ],
+                deny: [$.rule('suspended', $.is($.fact('suspended')), { reason: 'suspended' })],
             },
-        }),
-    })
-);
+            body: {
+                allow: [$.rule('envelope', $.visible('document.envelope', ['id']))],
+                deny: [$.rule('legalHold', $.is($.fact('legalHold')), { reason: 'legal-hold' })],
+            },
+        },
+    }),
+});
 
 const auditLog: unknown[] = [];
 const gate = createGate(policy, {
@@ -168,22 +166,26 @@ The `audit` sink may be async: each call awaits it, so a sink that rejects fails
 
 ### Copies
 
-`fromCopies` checks rows from a copy that may be stale, like a cache or a search index, without loading them. Only rules that give the same answer on a stale copy run: those that read immutable columns and facts the gate loads fresh. Rows it can't decide come back as `recheck`, to read by key.
+`fromCopies` checks rows from a copy that may be stale, like a cache or a search index, without loading them. Only rules that give the same answer on a stale copy run: those that read immutable columns and facts the gate loads fresh. Rows it can't decide, including those with an optional view it can't decide, come back as `recheck`, to read by key.
+
+Every call asks for views the same way, `{ views, optional }`: `filter`, `require`, `read`, `explain` and `fromCopies`.
 
 ### Importing a policy
 
-A policy is plain data, with a JSON Schema at `lamassu/policy.schema.json`. `built.document` is that data, and `definePolicy(document, { code })` checks and compiles one read from a file. A policy defined this way is typed loosely (any resource, view or column), and is checked the same way at run time.
+A policy is plain data, with a JSON Schema at `lamassu/policy.schema.json`. `policy.document` is that data, frozen, and `definePolicy(document, { code })` checks and compiles one read from a file. A policy defined this way is typed loosely (any resource, view or column), and is checked the same way at run time.
 
 ## API
 
-| Export                                                    | What it does                                                                                 |
-| --------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `defineSchema(schema)`                                    | declares a schema                                                                            |
-| `buildPolicy(schema, rules)`                              | writes a policy document and its code rules, typed                                           |
-| `definePolicy(built)`, `definePolicy(document, { code })` | checks and compiles a policy; throws `LamassuPolicyError` with a JSON pointer                |
-| `describePolicy(policy)`                                  | tiers, each rule's tier and copy-safety, required sources and delegations                    |
-| `createGate(policy, options)`                             | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `unsafeBypass` |
-| `memorySources(policy, world)`                            | loaders over values in memory, with a log of every call, for tests                           |
-| `SPEC_VERSION`                                            | the version of the specification this package implements                                     |
+| Export                             | What it does                                                                                 |
+| ---------------------------------- | -------------------------------------------------------------------------------------------- |
+| `defineSchema(schema)`             | declares a schema                                                                            |
+| `buildPolicy(schema, rules)`       | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer  |
+| `definePolicy(document, { code })` | checks and compiles a policy document read from a file, typed loosely                        |
+| `describePolicy(policy)`           | tiers, each rule's tier and copy-safety, required sources and delegations                    |
+| `createGate(policy, options)`      | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `unsafeBypass` |
+| `memorySources(policy, world)`     | loaders over values in memory, with a log of every call, for tests                           |
+| `SPEC_VERSION`                     | the version of the specification this package implements                                     |
+
+`Policy` is a type only: a policy comes from `buildPolicy` or `definePolicy`.
 
 Errors extend `LamassuError`: `LamassuPolicyError`, `LamassuUsageError`, `LamassuRowError`, `LamassuLoaderError`, `LamassuCodeRuleError` and `LamassuDeniedError`.

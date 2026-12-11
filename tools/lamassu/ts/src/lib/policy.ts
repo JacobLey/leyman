@@ -1,12 +1,12 @@
 import type { CodeImplementations, CompiledPolicy } from '#internal/lib/analyze.js';
 import type { PolicyTypes } from '#internal/lib/builder.js';
 import type { PolicyDescription } from '#internal/lib/describe.js';
+import type { PolicyDocument } from '#internal/lib/document.js';
 import type { LoaderContext, RuntimeGate } from '#internal/lib/gate.js';
 import type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Verdict } from '#internal/lib/verdict.js';
 import { analyze } from '#internal/lib/analyze.js';
-import { BuiltPolicy } from '#internal/lib/builder.js';
 import { describeCompiled } from '#internal/lib/describe.js';
 import { checkShape } from '#internal/lib/document.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
@@ -15,34 +15,64 @@ import { createMemorySources } from '#internal/lib/memory.js';
 
 declare const phantom: unique symbol;
 
-// Reads a policy's compiled form; set by the class, so the compiled form stays out of the public surface
-let compiledOf: (policy: unknown) => CompiledPolicy;
-
 /**
- * A policy checked and compiled, ready to create gates from. Typed by `T` when built with `buildPolicy`; an imported
- * document is typed loosely, and checked at run time alike.
+ * A policy checked and compiled, ready to create gates from: made only by `buildPolicy` and `definePolicy`. Typed by `T`
+ * when built with `buildPolicy`; an imported document is typed loosely, and checked at run time alike.
  *
  * @template T - the policy's types: subject, facts, and per resource its row, key, facts and views
  */
-export class Policy<T extends PolicyTypes = UntypedPolicy> {
-    static {
-        compiledOf = policy => {
-            // A brand check, not instanceof: an object made from Policy.prototype has no compiled form
-            if (typeof policy !== 'object' || policy === null || !(#compiled in policy)) {
-                throw new LamassuUsageError('Expected a policy from definePolicy');
-            }
-            return policy.#compiled;
-        };
-    }
-
-    declare public readonly [phantom]?: T;
-    readonly #compiled: CompiledPolicy;
-
-    public constructor(compiled: CompiledPolicy) {
-        this.#compiled = compiled;
-        Object.freeze(this);
-    }
+export interface Policy<T extends PolicyTypes = UntypedPolicy> {
+    readonly [phantom]?: T;
+    /**
+     * The policy document: plain data, the same an exported spec file holds, deeply frozen.
+     */
+    readonly document: PolicyDocument;
 }
+
+// Each policy's compiled form, kept out of the public surface. A brand check too: an object that only looks like a
+// policy has none
+const compiledPolicies = new WeakMap<Policy<PolicyTypes>, CompiledPolicy>();
+
+const compiledOf = (policy: unknown): CompiledPolicy => {
+    const compiled =
+        typeof policy === 'object' && policy !== null
+            ? compiledPolicies.get(policy as Policy<PolicyTypes>)
+            : undefined;
+    if (compiled === undefined) {
+        throw new LamassuUsageError('Expected a policy from buildPolicy or definePolicy');
+    }
+    return compiled;
+};
+
+const deepFreeze = <V>(value: V): V => {
+    if (typeof value === 'object' && value !== null) {
+        for (const nested of Object.values(value)) {
+            deepFreeze(nested);
+        }
+        Object.freeze(value);
+    }
+    return value;
+};
+
+/**
+ * Checks and compiles a policy document: its shape, then its meaning. The policy holds a frozen copy, so changing the
+ * document afterwards changes nothing.
+ *
+ * @template T - the policy's types
+ * @param document - plain data, from a file or the builder
+ * @param code - code rule implementations, by resource then name
+ * @returns the policy, holding the copy and its compiled form
+ * @throws {Error} a `LamassuPolicyError` when it isn't a valid policy
+ */
+export const compilePolicy = <T extends PolicyTypes>(
+    document: unknown,
+    code: CodeImplementations
+): Policy<T> => {
+    const copy = deepFreeze(structuredClone(checkShape(document)));
+    const policy: Policy<T> = Object.freeze({ document: copy });
+    compiledPolicies.set(policy, analyze(copy, code));
+    return policy;
+};
 
 /**
  * The types of a policy imported as a document: any resource, view, fact or column, each optional.
@@ -69,16 +99,8 @@ export interface UntypedPolicy extends PolicyTypes {
 }
 
 /**
- * Checks and compiles a policy built with `buildPolicy` (SPEC.md, "Checking a policy"): its shape, then its meaning.
- *
- * @template T - the built policy's types
- * @param policy - from `buildPolicy`, with its code rules
- * @returns the policy, typed by the builder
- * @throws {Error} a `LamassuPolicyError` when it isn't a valid policy
- */
-export function definePolicy<T extends PolicyTypes>(policy: BuiltPolicy<T>): Policy<T>;
-/**
- * Checks and compiles a policy document (SPEC.md, "Checking a policy"): its shape, then its meaning.
+ * Checks and compiles a policy document read from a file (SPEC.md, "Checking a policy"): its shape, then its meaning.
+ * `buildPolicy` returns a policy already; this is for documents written or exported elsewhere.
  *
  * @param policy - a policy document (parsed JSON or YAML)
  * @param options - the implementations of its code rules
@@ -86,20 +108,10 @@ export function definePolicy<T extends PolicyTypes>(policy: BuiltPolicy<T>): Pol
  * @returns the policy, typed loosely
  * @throws {Error} a `LamassuPolicyError` when it isn't a valid policy
  */
-export function definePolicy(
-    policy: unknown,
-    options?: { readonly code?: CodeImplementations }
-): Policy;
-export function definePolicy(
+export const definePolicy = (
     policy: unknown,
     options: { readonly code?: CodeImplementations } = {}
-): Policy<PolicyTypes> {
-    const [document, code] =
-        policy instanceof BuiltPolicy
-            ? [policy.document, policy.code]
-            : [policy, options.code ?? {}];
-    return new Policy(analyze(checkShape(document), code));
-}
+): Policy => compilePolicy(policy, options.code ?? {});
 
 /**
  * Describes what the analyzer derived from a policy: tiers, each rule's tier and copy-safety, required sources, and
@@ -243,8 +255,8 @@ export interface GateOptions<T extends PolicyTypes> {
 }
 
 /**
- * Which views a call asks for. Rows are returned only when every view in `views` is allowed; each `optional` view is
- * reported as granted or not.
+ * Which views a call asks for, the same for every call. Rows are returned only when every view in `views` is allowed;
+ * each `optional` view is reported as granted or not.
  *
  * @template Req - the names of the required views
  * @template Opt - the names of the optional views
@@ -303,23 +315,33 @@ export interface Gate<T extends PolicyTypes> {
         { readonly found: false } | { readonly found: true; readonly value: Viewed<T, R, Req, Opt> }
     >;
     /**
-     * Evaluates every rule for each row and view, and returns the verdicts. Decides as `filter` does.
+     * Evaluates every rule for each row and view (required views, then optional ones), and returns the verdicts, row by
+     * row. Decides as `filter` does.
      */
-    explain: <R extends ResourceName<T>>(
+    explain: <
+        R extends ResourceName<T>,
+        const Req extends ViewName<T, R>,
+        const Opt extends ViewName<T, R> = never,
+    >(
         resource: R,
         rows: readonly RowOf<T, R>[],
-        views: readonly [ViewName<T, R>, ...ViewName<T, R>[]]
+        views: Views<Req, Opt>
     ) => Promise<readonly Verdict[]>;
     /**
      * Checks copies of rows (a cache, a search index) without loading the rows: only rules that give the same answer
-     * on a stale copy run. The rest of the rows are returned as `recheck`, to read by key.
+     * on a stale copy run. A row is denied when a required view is; allowed when every required view is and every
+     * optional one is decided; and otherwise returned as `recheck`, to read by key.
      */
-    fromCopies: <R extends ResourceName<T>, const Vs extends ViewName<T, R>>(
+    fromCopies: <
+        R extends ResourceName<T>,
+        const Req extends ViewName<T, R>,
+        const Opt extends ViewName<T, R> = never,
+    >(
         resource: R,
         copies: readonly RowOf<T, R>[],
-        views: readonly [Vs, ...Vs[]]
+        views: Views<Req, Opt>
     ) => Promise<{
-        readonly allowed: readonly Viewed<T, R, Vs, never>[];
+        readonly allowed: readonly Viewed<T, R, Req, Opt>[];
         readonly denied: readonly KeyOf<T, R>[];
         readonly recheck: readonly KeyOf<T, R>[];
     }>;

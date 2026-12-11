@@ -71,12 +71,16 @@ export interface CaseVector {
 }
 
 /**
- * The view options of a filter, require or read call: a vector holds them flat, beside the call's other inputs.
+ * The view options of a call: a vector holds them flat, beside the call's other inputs.
  *
- * @param call - a filter, require or read call, as the vectors hold it
+ * @param call - a filter, require, read, explain or fromCopies call, as the vectors hold it
  * @returns its `views` and, when given, `optional`
  */
-const viewOptions = (call: CallInput & { readonly optional?: readonly string[] }): never =>
+const viewOptions = (
+    call: Exclude<CallInput, { readonly call: 'unsafeBypass' }> & {
+        readonly optional?: readonly string[];
+    }
+): never =>
     (call.optional === undefined
         ? { views: call.views }
         : { views: call.views, optional: call.optional }) as never;
@@ -100,10 +104,13 @@ const callGate = async (gate: ReturnType<typeof createGate>, call: CallInput): P
             return gate.read(call.resource, call.key, viewOptions(call));
         }
         case 'explain': {
-            return gate.explain(call.resource, call.rows, call.views as never);
+            return gate.explain(call.resource, call.rows, viewOptions(call));
         }
         case 'fromCopies': {
-            return gate.fromCopies(call.resource, call.rows, call.views as never);
+            return gate.fromCopies(call.resource, call.rows, viewOptions(call));
+        }
+        case 'unsafeBypass': {
+            return gate.unsafeBypass(call.resource, call.rows, { reason: call.reason as string });
         }
         default: {
             throw new TypeError(`Unknown call ${String((call as { call: unknown }).call)}`);
@@ -198,6 +205,9 @@ const summarize = (call: CallVector): unknown => {
         }
         case 'read': {
             return result.found;
+        }
+        case 'unsafeBypass': {
+            return (call.result as { id: string }[]).map(row => row.id);
         }
         case 'explain': {
             return (call.result as Verdict[]).map(verdict => describeVerdict(verdict));

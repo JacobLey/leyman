@@ -1,3 +1,4 @@
+import type { CodeImplementation } from '#internal/lib/analyze.js';
 import type { Rule, TypesOfPolicy } from '#internal/lib/builder.js';
 import type { Sources } from '#internal/lib/policy.js';
 import { expectTypeOf } from 'expect-type';
@@ -155,7 +156,6 @@ suite('buildPolicy', () => {
         expect(built.document.resources.document?.code).to.deep.equal([
             { name: 'titled', columns: ['title'], facts: ['legalHold'] },
         ]);
-        expect(built.code).to.deep.equal({ document: { titled: isTitled } });
         expect(
             built.document.resources.document?.views.envelope?.allow[2]?.condition
         ).to.deep.equal({
@@ -179,12 +179,13 @@ suite('buildPolicy', () => {
     });
 
     test('Defines the same policy as its serialized document', () => {
-        const typed = definePolicy(built);
         // eslint-disable-next-line unicorn/prefer-structured-clone -- the JSON round trip is the point: the serialized document must behave the same
         const imported = definePolicy(JSON.parse(JSON.stringify(built.document)), {
-            code: built.code,
+            // An imported document's code rules are typed loosely: rows and facts arrive as unknown values
+            code: { document: { titled: isTitled as unknown as CodeImplementation } },
         });
-        expect(describePolicy(imported)).to.deep.equal(describePolicy(typed));
+        expect(describePolicy(imported)).to.deep.equal(describePolicy(built));
+        expect(Object.isFrozen(built.document.resources.document?.views.body?.near)).to.equal(true);
     });
 
     test('Defaults a schema without viewer facts, and a resource without immutable columns or facts', () => {
@@ -249,7 +250,7 @@ suite('buildPolicy', () => {
         type Built = TypesOfPolicy<typeof built>;
 
         test('Requires a source for every fact a deny rule reads, and no other', () => {
-            const policy = definePolicy(built);
+            const policy = built;
             type S = Sources<Built>;
             expectTypeOf<S['facts']>().toEqualTypeOf<
                 {
@@ -308,32 +309,27 @@ suite('buildPolicy', () => {
         });
 
         test('Requires the loader of a resource a deny rule delegates to', () => {
-            const delegating = definePolicy(
-                buildPolicy(schema, {
-                    folder: () => ({ views: { envelope: {} } }),
-                    document: $ => ({
-                        views: {
-                            envelope: {
-                                deny: [
-                                    $.rule(
-                                        'hiddenFolder',
-                                        $.not($.visible('folder.envelope', ['folderId']))
-                                    ),
-                                ],
-                            },
-                            // A self-delegation needs no loader
-                            body: {
-                                deny: [
-                                    $.rule(
-                                        'noEnvelope',
-                                        $.not($.visible('document.envelope', ['id']))
-                                    ),
-                                ],
-                            },
+            const delegating = buildPolicy(schema, {
+                folder: () => ({ views: { envelope: {} } }),
+                document: $ => ({
+                    views: {
+                        envelope: {
+                            deny: [
+                                $.rule(
+                                    'hiddenFolder',
+                                    $.not($.visible('folder.envelope', ['folderId']))
+                                ),
+                            ],
                         },
-                    }),
-                })
-            );
+                        // A self-delegation needs no loader
+                        body: {
+                            deny: [
+                                $.rule('noEnvelope', $.not($.visible('document.envelope', ['id']))),
+                            ],
+                        },
+                    },
+                }),
+            });
             const audit = (): void => {};
             expect(() =>
                 createGate(delegating, {
@@ -370,7 +366,7 @@ suite('buildPolicy', () => {
         });
 
         test('Types gated rows by the views asked for', async () => {
-            const policy = definePolicy(built);
+            const policy = built;
             const gate = createGate(policy, {
                 principal: { kind: 'user', id: 'ada' },
                 now: 0,
@@ -416,62 +412,64 @@ suite('buildPolicy', () => {
         });
 
         test('Checks names and types where rules are written', () => {
-            buildPolicy(schema, {
-                folder: $ => ({
-                    views: {
-                        envelope: {
-                            allow: [
-                                // @ts-expect-error -- no such column
-                                $.rule('a', $.isNull($.col('name'))),
-                                // @ts-expect-error -- workspaceId is never null
-                                $.rule('b', $.isNull($.col('workspaceId'))),
-                                // @ts-expect-error -- no such fact on folder
-                                $.rule('c', $.is($.fact('legalHold'))),
-                                // @ts-expect-error -- strings aren't ordered
-                                $.rule('d', $.lt($.col('workspaceId'), $.col('id'))),
-                                // @ts-expect-error -- a string doesn't equal a number
-                                $.rule('e', $.eq($.col('workspaceId'), 1)),
-                                // @ts-expect-error -- no such view
-                                $.rule('f', $.visible('folder.body', ['id'])),
-                            ],
+            // The checks run again when the policy is built, so the first mistake throws
+            const build = (): unknown =>
+                buildPolicy(schema, {
+                    folder: $ => ({
+                        views: {
+                            envelope: {
+                                allow: [
+                                    // @ts-expect-error -- no such column
+                                    $.rule('a', $.isNull($.col('name'))),
+                                    // @ts-expect-error -- workspaceId is never null
+                                    $.rule('b', $.isNull($.col('workspaceId'))),
+                                    // @ts-expect-error -- no such fact on folder
+                                    $.rule('c', $.is($.fact('legalHold'))),
+                                    // @ts-expect-error -- strings aren't ordered
+                                    $.rule('d', $.lt($.col('workspaceId'), $.col('id'))),
+                                    // @ts-expect-error -- a string doesn't equal a number
+                                    $.rule('e', $.eq($.col('workspaceId'), 1)),
+                                    // @ts-expect-error -- no such view
+                                    $.rule('f', $.visible('folder.body', ['id'])),
+                                ],
+                            },
                         },
-                    },
-                }),
-                document: $ => ({
-                    views: {
-                        envelope: {
-                            allow: [
-                                // @ts-expect-error -- a set element must have the set's type
-                                $.rule('g', $.in(1, $.field('share', 'views'))),
-                                // @ts-expect-error -- legalHold isn't a record
-                                $.rule('h', $.isNull($.field('legalHold', 'views'))),
-                                $.rule(
-                                    'i',
-                                    $.unsafeCode('i', { columns: [], facts: [] }, () => true)
-                                ),
-                                $.rule(
-                                    'k',
-                                    $.unsafeCode(
+                    }),
+                    document: $ => ({
+                        views: {
+                            envelope: {
+                                allow: [
+                                    // @ts-expect-error -- a set element must have the set's type
+                                    $.rule('g', $.in(1, $.field('share', 'views'))),
+                                    // @ts-expect-error -- legalHold isn't a record
+                                    $.rule('h', $.isNull($.field('legalHold', 'views'))),
+                                    $.rule(
+                                        'i',
+                                        $.unsafeCode('i', { columns: [], facts: [] }, () => true)
+                                    ),
+                                    $.rule(
                                         'k',
-                                        { columns: ['title'], facts: ['share'] },
-                                        (row, facts) => {
-                                            expectTypeOf(row).toEqualTypeOf<
-                                                Pick<Readonly<{ title: string }>, 'title'>
-                                            >();
-                                            expectTypeOf(facts.share).toEqualTypeOf<{
-                                                readonly views: readonly string[];
-                                                readonly expiresAt: number | null;
-                                            } | null>();
-                                            return true;
-                                        }
-                                    )
-                                ),
-                            ],
+                                        $.unsafeCode(
+                                            'k',
+                                            { columns: ['title'], facts: ['share'] },
+                                            (row, facts) => {
+                                                expectTypeOf(row).toEqualTypeOf<
+                                                    Pick<Readonly<{ title: string }>, 'title'>
+                                                >();
+                                                expectTypeOf(facts.share).toEqualTypeOf<{
+                                                    readonly views: readonly string[];
+                                                    readonly expiresAt: number | null;
+                                                } | null>();
+                                                return true;
+                                            }
+                                        )
+                                    ),
+                                ],
+                            },
                         },
-                    },
-                }),
-            });
-            expect(true).to.equal(true);
+                    }),
+                });
+            expect(build).to.throw(LamassuPolicyError, 'folder has no column "name"');
         });
 
         test('Keeps the facts a rule reads from its own condition, not its context', () => {

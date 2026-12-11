@@ -1,15 +1,16 @@
-import type { CodeImplementation, CodeImplementations } from '#internal/lib/analyze.js';
+import type { CodeImplementation } from '#internal/lib/analyze.js';
 import type {
     CodeDocument,
     Condition,
     Operand,
-    PolicyDocument,
     RecordType,
     ResourceDocument,
     RuleDocument,
     ValueTypeName,
 } from '#internal/lib/document.js';
+import type { Policy } from '#internal/lib/policy.js';
 import { LamassuPolicyError } from '#internal/lib/errors.js';
+import { compilePolicy } from '#internal/lib/policy.js';
 
 declare const phantom: unique symbol;
 
@@ -602,27 +603,11 @@ export interface TypesOf<S extends SchemaInput, Rs> {
 }
 
 /**
- * A policy built with the typed builder: its document and code rule implementations, typed by `T`.
- *
- * @template T - the policy's types: subject, facts, resources
- */
-export class BuiltPolicy<T extends PolicyTypes> {
-    declare public readonly [phantom]?: T;
-    public readonly document: PolicyDocument;
-    public readonly code: CodeImplementations;
-
-    public constructor(document: PolicyDocument, code: CodeImplementations) {
-        this.document = document;
-        this.code = code;
-    }
-}
-
-/**
  * The types of a built policy, for typing code around it (a loader, a fixture).
  *
- * @template P - a built policy, or anything else (which yields `never`)
+ * @template P - a policy, or anything else (which yields `never`)
  */
-export type TypesOfPolicy<P> = P extends BuiltPolicy<infer T> ? T : never;
+export type TypesOfPolicy<P> = P extends Policy<infer T> ? T : never;
 
 /**
  * Declares a schema, checking its column names.
@@ -636,17 +621,18 @@ const toList = (value: OneOrMany<string>): readonly string[] =>
     typeof value === 'string' ? [value] : value;
 
 /**
- * Builds a policy from a schema and each resource's rules, written with the typed kit. The result holds the policy
- * document (the same plain data an imported spec file holds) and the code rule implementations.
+ * Builds a policy from a schema and each resource's rules, written with the typed kit, and checks and compiles it as
+ * `definePolicy` does. Its `document` is the same plain data an imported spec file holds.
  *
  * @param schema - from `defineSchema`
  * @param rules - each resource's rules
- * @returns the built policy
+ * @returns the policy, typed by the schema and rules
+ * @throws {LamassuPolicyError} when the rules don't make a valid policy
  */
 export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesInput<S>>(
     schema: S,
     rules: Rs
-): BuiltPolicy<TypesOf<S, Rs> extends infer T extends PolicyTypes ? T : never> => {
+): Policy<TypesOf<S, Rs> extends infer T extends PolicyTypes ? T : never> => {
     const kit = createKit();
     const code: Record<string, Record<string, CodeImplementation>> = {};
     const resources: Record<string, ResourceDocument> = {};
@@ -720,7 +706,7 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
             );
         }
     }
-    return new BuiltPolicy(
+    return compilePolicy(
         {
             lamassu: '0.1',
             subject: schema.subject,

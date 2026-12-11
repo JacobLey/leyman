@@ -1,6 +1,5 @@
 export type { CodeImplementation, CodeImplementations, RuleKind } from '#internal/lib/analyze.js';
 export {
-    BuiltPolicy,
     buildPolicy,
     type CheckSchema,
     type Cond,
@@ -59,7 +58,7 @@ export {
     type GateOptions,
     type KeyOf,
     memorySources,
-    Policy,
+    type Policy,
     type Sources,
     type UntypedPolicy,
     type Viewed,
