@@ -1,3 +1,4 @@
+import type { PolicyDocument } from '#internal/lib/document.js';
 import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { Policy } from '#internal/lib/policy.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
@@ -13,7 +14,8 @@ import {
     LamassuUsageError,
 } from '#internal/lib/errors.js';
 import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
-import { domainWorld } from '#test/helpers/world.js';
+import { isMissingRequired, randomPolicy, referenceVerdicts } from '#test/helpers/reference.js';
+import { domainWorld, randomPrincipal, randomWorld } from '#test/helpers/world.js';
 import { cases, invalidPolicies, policies } from '#test/vectors/cases.js';
 
 type CallInput = VectorCall extends infer C
@@ -372,6 +374,61 @@ const generatedCases = (): VectorCase[] => {
 };
 
 /**
+ * Cases on random policies over the example domain's schema, each in a random world (which may leave out a source a
+ * deny rule reads, so the gate refuses to start), deciding every resource's rows.
+ *
+ * @returns the policies by id, and the cases using them
+ */
+const randomPolicyCases = (): {
+    readonly policies: Readonly<Record<string, PolicyDocument>>;
+    readonly cases: readonly (VectorCase & { readonly withoutLoad: readonly string[] })[];
+} => {
+    const samples = fc.sample(
+        fc.tuple(randomPolicy, randomWorld, randomPrincipal, fc.constantFrom(1000, 2000)),
+        { seed: 20_261_211, numRuns: 6 }
+    );
+    const generated: Record<string, PolicyDocument> = {};
+    const randomCases = samples.map(([policy, random, principal, now], index) => {
+        const id = `random${index + 1}`;
+        generated[id] = policy;
+        const views = {
+            document: ['envelope', 'body'],
+            folder: ['envelope'],
+            attachment: ['content'],
+        };
+        return {
+            principal,
+            now,
+            name: `Random policy ${index + 1}`,
+            policy: id,
+            // A resource the world leaves without a loader gets no rows, so it has no load
+            world: {
+                ...random.world,
+                resources: Object.fromEntries(
+                    Object.entries(random.world.resources ?? {}).map(([name, resource]) => [
+                        name,
+                        random.withoutLoad.includes(name as never)
+                            ? { facts: resource.facts ?? {} }
+                            : resource,
+                    ])
+                ),
+            },
+            withoutLoad: random.withoutLoad,
+            calls: Object.entries(views).map(
+                ([resource, names]): VectorCall => ({
+                    resource,
+                    call: 'explain',
+                    rows: random.rows[resource as keyof typeof random.rows],
+                    views: names,
+                    expect: [],
+                })
+            ),
+        };
+    });
+    return { policies: generated, cases: randomCases };
+};
+
+/**
  * Computes the test vectors from the hand-written cases (checking each against what was checked by hand) and the
  * generated ones.
  *
@@ -415,9 +472,44 @@ export const computeVectors = async (specVersion: string): Promise<unknown> => {
     for (const vectorCase of generatedCases()) {
         computed.push(await runCase(compiled[vectorCase.policy]!, vectorCase));
     }
+    const random = randomPolicyCases();
+    for (const [id, document] of Object.entries(random.policies)) {
+        compiled[id] = definePolicy(document);
+    }
+    for (const { withoutLoad, ...vectorCase } of random.cases) {
+        const result = await runCase(compiled[vectorCase.policy]!, vectorCase);
+        // The naive reference model decides every unit with every fact known: the gate must agree
+        const setting = {
+            withoutLoad,
+            policy: random.policies[vectorCase.policy]!,
+            world: vectorCase.world,
+            principal: vectorCase.principal,
+            now: vectorCase.now,
+        };
+        if ((result.createError !== undefined) !== isMissingRequired(setting)) {
+            throw new Error(`${vectorCase.name}: gate creation disagrees with the reference model`);
+        }
+        for (const call of result.calls) {
+            const input = call as CallInput & {
+                readonly rows: readonly Readonly<Record<string, unknown>>[];
+                readonly views: readonly string[];
+            };
+            const expected = referenceVerdicts(setting, input.resource, input.rows, input.views);
+            const decisions = (call.result as Verdict[]).map(verdict => verdict.decision);
+            if (
+                !isSameJson(
+                    decisions,
+                    expected.map(verdict => verdict.decision)
+                )
+            ) {
+                throw new Error(`${vectorCase.name}: the gate disagrees with the reference model`);
+            }
+        }
+        computed.push(result);
+    }
     return {
         specVersion,
-        policies,
+        policies: { ...policies, ...random.policies },
         invalidPolicies: invalidPolicies.map(({ name, policy, kind, path }) => {
             try {
                 definePolicy(policy);

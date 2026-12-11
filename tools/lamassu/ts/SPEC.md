@@ -526,7 +526,7 @@ A call's `views` and `optional` are its argument of section 7.3, held flat: the 
 
 A case runs every call, in order, on one gate created from the case, with sources built from the world: a viewer fact
 or row fact is given a loader only if the world has it; a row fact loader answers each key with the world's value
-(leaving a key out of the world leaves it unanswered); every resource in the world gets a `load`. `log` and `audit`
+(leaving a key out of the world leaves it unanswered); a resource gets a `load` only if the world gives it `rows`. `log` and `audit`
 cover the whole case. A case with `createError` expects creating the gate to fail with that kind, and has no calls. Each call has a `result` (the call's output as JSON) or an `error` (section 9's kind). `require`
 results that fail are `{ "error": "denied", "verdicts": [...] }`. Descriptions are `describePolicy` output. Code rules
 are host-language functions, so the vectors have none.

@@ -31,13 +31,15 @@ suite('memorySources', () => {
     test('Gives no source for what the world leaves out, and leaves unanswered a key it leaves out', async () => {
         const { sources } = memorySources(policy, {
             facts: { suspended: false },
-            resources: { document: { facts: { legalHold: [] } }, folder: {} },
+            resources: { document: { facts: { legalHold: [] } }, folder: { rows: [] } },
         });
         expect(sources.facts).to.have.keys(['suspended']);
         expect(sources.resources.document?.facts).to.have.keys(['legalHold']);
+        // Rows, even none, give a load; a resource without rows has none
         expect(await sources.resources.folder?.load?.([{ id: 'f1' }], context)).to.deep.equal([
             null,
         ]);
+        expect(sources.resources.document?.load).to.equal(undefined);
         const gate = createGate(policy, {
             principal: { kind: 'user', id: 'ada' },
             audit: () => {},

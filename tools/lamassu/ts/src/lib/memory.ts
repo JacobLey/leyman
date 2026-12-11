@@ -95,15 +95,18 @@ export const createMemorySources = (
                     ];
                 })
             );
+            // A resource the world gives no rows has no load, so a world can leave a loader out
             return [
                 name,
-                {
-                    load: (keys: readonly Key[]) => {
-                        log.push({ resource: name, keys });
-                        return keys.map(key => rows.get(idOf(keyColumns, key)) ?? null);
-                    },
-                    facts: rowFacts,
-                },
+                resourceWorld.rows === undefined
+                    ? { facts: rowFacts }
+                    : {
+                          load: (keys: readonly Key[]) => {
+                              log.push({ resource: name, keys });
+                              return keys.map(key => rows.get(idOf(keyColumns, key)) ?? null);
+                          },
+                          facts: rowFacts,
+                      },
             ];
         })
     );

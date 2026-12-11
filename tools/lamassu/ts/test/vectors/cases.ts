@@ -218,6 +218,79 @@ const wallsPolicy = {
     },
 };
 
+// Room bookings: a slot has a composite key (room, day), opens and closes at instants, and is frozen by a row fact
+// keyed by the same two columns; a booking's detail is visible when its slot is open, through both key columns.
+// Boundaries are inclusive at the opening (`le`) and exclusive at the closing (`gt`); a freeze holds from its instant
+// on (`ge`), and a null freeze is no freeze because the deny rule tests isNull first.
+const calendarPolicy = {
+    lamassu: '0.1',
+    subject: 'string',
+    facts: [],
+    resources: {
+        slot: {
+            key: ['roomId', 'day'],
+            columns: {
+                roomId: 'string',
+                day: 'integer',
+                opensAt: 'timestamp',
+                closesAt: 'timestamp',
+            },
+            immutable: ['roomId', 'day'],
+            facts: [{ name: 'frozenAt', key: ['roomId', 'day'], type: 'timestamp?' }],
+            code: [],
+            views: {
+                open: {
+                    columns: ['roomId', 'day', 'opensAt', 'closesAt'],
+                    allow: [
+                        {
+                            name: 'inHours',
+                            condition: {
+                                and: [
+                                    { le: [{ column: 'opensAt' }, { context: 'now' }] },
+                                    { gt: [{ column: 'closesAt' }, { context: 'now' }] },
+                                ],
+                            },
+                        },
+                    ],
+                    deny: [
+                        {
+                            name: 'frozen',
+                            condition: {
+                                and: [
+                                    { not: { isNull: { fact: 'frozenAt' } } },
+                                    { ge: [{ context: 'now' }, { fact: 'frozenAt' }] },
+                                ],
+                            },
+                            reason: 'frozen',
+                        },
+                    ],
+                    near: [],
+                },
+            },
+        },
+        booking: {
+            key: ['id'],
+            columns: { id: 'integer', roomId: 'string', day: 'integer', guest: 'string' },
+            immutable: ['roomId', 'day'],
+            facts: [],
+            code: [],
+            views: {
+                detail: {
+                    columns: ['id', 'guest'],
+                    allow: [
+                        {
+                            name: 'slotOpen',
+                            condition: { visible: { view: 'slot.open', via: ['roomId', 'day'] } },
+                        },
+                    ],
+                    deny: [],
+                    near: [],
+                },
+            },
+        },
+    },
+};
+
 /**
  * Every policy the cases use, by id.
  */
@@ -237,6 +310,7 @@ export const policies: Readonly<Record<string, unknown>> = {
     ]),
     nulls: nullsPolicy,
     walls: wallsPolicy,
+    calendar: calendarPolicy,
 };
 
 const documents = domainWorld.resources.document.rows;
@@ -257,6 +331,32 @@ const agentOf = (scope: readonly string[]): Principal => ({
     scope,
 });
 const both = { views: ['envelope'], optional: ['body'] } as const;
+
+const slots = [
+    { roomId: 'r1', day: 1, opensAt: 1000, closesAt: 2000 },
+    { roomId: 'r1', day: 2, opensAt: 1000, closesAt: 2000 },
+    { roomId: 'r2', day: 1, opensAt: 1500, closesAt: 3000 },
+];
+const calendarWorld: MemoryWorld = {
+    resources: {
+        slot: {
+            rows: slots,
+            facts: {
+                frozenAt: [
+                    { key: { roomId: 'r1', day: 1 }, value: null },
+                    { key: { roomId: 'r1', day: 2 }, value: 1500 },
+                    { key: { roomId: 'r2', day: 1 }, value: 2500 },
+                ],
+            },
+        },
+    },
+};
+const bookings = [
+    { id: 1, roomId: 'r1', day: 1, guest: 'Ada' },
+    { id: 2, roomId: 'r1', day: 2, guest: 'Bob' },
+    { id: 3, roomId: 'r2', day: 1, guest: 'Cy' },
+    { id: 4, roomId: 'r9', day: 1, guest: 'Dee' },
+];
 
 const worldWith = (changes: readonly (readonly [string, unknown])[]): MemoryWorld =>
     withChange(domainWorld, changes) as MemoryWorld;
@@ -657,6 +757,165 @@ export const cases: readonly VectorCase[] = [
                 views: ['envelope'],
                 optional: ['body'],
                 expect: ['d4 envelope allow allow:member 3', 'd4 body deny deny:legalHold 6'],
+            },
+        ],
+    },
+    {
+        name: 'Opening is inclusive and closing exclusive, at the exact instant',
+        policy: 'calendar',
+        world: calendarWorld,
+        principal: ada,
+        now: 1000,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'slot',
+                rows: slots,
+                views: ['open'],
+                expect: [
+                    'r1,1 open allow allow:inHours 1',
+                    'r1,2 open allow allow:inHours 1',
+                    'r2,1 open deny no-allow 0',
+                ],
+            },
+        ],
+        log: [
+            {
+                resource: 'slot',
+                fact: 'frozenAt',
+                // Explain mode evaluates every rule, so r2's freeze loads too though r2 is decided at tier 0
+                keys: [
+                    { roomId: 'r1', day: 1 },
+                    { roomId: 'r1', day: 2 },
+                    { roomId: 'r2', day: 1 },
+                ],
+            },
+        ],
+    },
+    {
+        name: 'A freeze denies from its instant on, and the closing instant is already closed',
+        policy: 'calendar',
+        world: calendarWorld,
+        principal: ada,
+        now: 1500,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'slot',
+                rows: slots,
+                views: ['open'],
+                expect: [
+                    'r1,1 open allow allow:inHours 1',
+                    'r1,2 open deny deny:frozen 1',
+                    'r2,1 open allow allow:inHours 1',
+                ],
+            },
+            {
+                call: 'filter',
+                resource: 'slot',
+                rows: slots.map(slot => ({ ...slot, closesAt: 1500 })),
+                views: ['open'],
+                expect: [],
+            },
+        ],
+    },
+    {
+        name: 'A delegation through a composite key loads each slot once, and a missing slot is not visible',
+        policy: 'calendar',
+        world: calendarWorld,
+        principal: ada,
+        now: 2400,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'booking',
+                rows: bookings,
+                views: ['detail'],
+                expect: [
+                    '1 detail deny no-allow 1',
+                    '2 detail deny no-allow 1',
+                    '3 detail allow allow:slotOpen 1',
+                    '4 detail deny no-allow 1',
+                ],
+            },
+        ],
+        // One batch of slots by both key columns; only the slot still open needs its freeze
+        log: [
+            {
+                resource: 'slot',
+                keys: [
+                    { roomId: 'r1', day: 1 },
+                    { roomId: 'r1', day: 2 },
+                    { roomId: 'r2', day: 1 },
+                    { roomId: 'r9', day: 1 },
+                ],
+            },
+            { resource: 'slot', fact: 'frozenAt', keys: [{ roomId: 'r2', day: 1 }] },
+        ],
+    },
+    {
+        name: 'A row or loaded value of the wrong shape fails the call',
+        policy: 'calendar',
+        world: {
+            resources: {
+                slot: {
+                    rows: [{ roomId: 'r1', day: 1, opensAt: 'nine', closesAt: 2000 }],
+                    facts: { frozenAt: [{ key: { roomId: 'r1', day: 1 }, value: 'soon' }] },
+                },
+            },
+        },
+        principal: ada,
+        now: 1500,
+        calls: [
+            {
+                call: 'filter',
+                resource: 'slot',
+                rows: [{ roomId: 'r1', day: 1, opensAt: 1000 }],
+                views: ['open'],
+                expect: { error: 'row' },
+            },
+            {
+                call: 'filter',
+                resource: 'slot',
+                rows: [{ roomId: 'r1', day: 1.5, opensAt: 1000, closesAt: 2000 }],
+                views: ['open'],
+                expect: { error: 'row' },
+            },
+            {
+                call: 'filter',
+                resource: 'slot',
+                rows: [slots[0]!],
+                views: ['open'],
+                expect: { error: 'loader' },
+            },
+            {
+                call: 'read',
+                resource: 'slot',
+                key: { roomId: 'r1', day: 1 },
+                views: ['open'],
+                expect: { error: 'loader' },
+            },
+            {
+                call: 'read',
+                resource: 'slot',
+                key: { roomId: 'r1' },
+                views: ['open'],
+                expect: { error: 'usage' },
+            },
+            {
+                call: 'filter',
+                resource: 'room',
+                rows: [],
+                views: ['open'],
+                expect: { error: 'usage' },
+            },
+            {
+                call: 'explain',
+                resource: 'slot',
+                rows: [slots[0]!],
+                views: ['open'],
+                optional: ['open'],
+                expect: { error: 'usage' },
             },
         ],
     },
