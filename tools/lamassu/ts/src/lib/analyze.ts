@@ -7,6 +7,7 @@ import type {
     RuleDocument,
 } from '#internal/lib/document.js';
 import type { RuntimeValue, TypeInfo } from '#internal/lib/types.js';
+import { byCodeUnit, sortedEntries } from '#internal/lib/document.js';
 import { LamassuPolicyError } from '#internal/lib/errors.js';
 import { parseFactType, parseValueType, typeName } from '#internal/lib/types.js';
 
@@ -295,16 +296,6 @@ interface CompiledResourceDraft {
     >;
     readonly codeDocs: ReadonlyMap<string, CodeDocument>;
 }
-
-/**
- * Orders strings by code unit, so names (ASCII) sort the same in every language.
- *
- * @param a - first string
- * @param b - second string
- * @returns negative when `a` sorts first, positive when `b` does, 0 when equal
- */
-// eslint-disable-next-line sonarjs/strings-comparison -- code unit order is the point: names are ASCII, so it is language-neutral
-const byCodeUnit = (a: string, b: string): number => Number(a > b) - Number(a < b);
 
 const visibleName = (view: string, via: readonly string[]): string =>
     `visible(${view}, via ${via.join(', ')})`;
@@ -708,7 +699,7 @@ const draftResource = (
             }
         }
     }
-    for (const [viewName, view] of Object.entries(doc.views)) {
+    for (const [viewName, view] of sortedEntries(doc.views)) {
         const at = `${path}/views/${viewName}`;
         for (const [index, viewColumn] of view.columns.entries()) {
             column(viewColumn, `${at}/columns/${index}`);
@@ -740,7 +731,7 @@ interface RuleSite {
 }
 
 const ruleSites = (name: string, doc: ResourceDocument): RuleSite[] =>
-    Object.entries(doc.views).flatMap(([viewName, view]) => [
+    sortedEntries(doc.views).flatMap(([viewName, view]) => [
         ...view.deny.map((rule, index) => ({
             rule,
             kind: 'deny' as const,
@@ -824,13 +815,13 @@ export const analyze = (
     checkNames(doc.facts, '/facts', 'Viewer fact');
     const viewerFacts = new Map(doc.facts.map(fact => [fact.name, parseFactType(fact.type)]));
     const drafts = new Map(
-        Object.entries(doc.resources).map(([name, resource]) => [
+        sortedEntries(doc.resources).map(([name, resource]) => [
             name,
             draftResource(name, resource, viewerFacts),
         ])
     );
-    for (const [resource, codes] of Object.entries(implementations)) {
-        for (const name of Object.keys(codes)) {
+    for (const [resource, codes] of sortedEntries(implementations)) {
+        for (const name of Object.keys(codes).toSorted(byCodeUnit)) {
             if (drafts.get(resource)?.codeDocs.has(name) !== true) {
                 fail(
                     `/resources/${resource}/code`,
@@ -989,7 +980,7 @@ export const analyze = (
         };
         const views = new Map<string, CompiledView>();
         const compiledSites = sites.map(site => ({ site, rule: compileRule(site) }));
-        for (const [viewName, viewDoc] of Object.entries(draft.doc.views)) {
+        for (const [viewName, viewDoc] of sortedEntries(draft.doc.views)) {
             const id = `${name}.${viewName}`;
             const ofView = compiledSites.filter(({ site }) =>
                 site.path.startsWith(`/resources/${name}/views/${viewName}/`)

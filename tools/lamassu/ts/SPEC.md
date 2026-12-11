@@ -41,7 +41,9 @@ subject. They never read a clock or do I/O.
 A policy is plain data (JSON, or anything that parses to the same values). The TypeScript builder writes one, and an
 imported spec file is one; both are checked and evaluated the same way. Its JSON Schema is published as
 `lamassu/policy.schema.json`. Ordered things are arrays, because order matters (tiers, the load log, rule order in
-verdicts) and some languages' maps have none.
+verdicts) and some languages' maps have none. The order of an object's keys (`resources`, `columns`, `views`, a
+record's `fields`) means nothing: wherever this specification walks an object, in checking and in every derivation, it
+goes by name in **code-unit order** (comparing UTF-16 code units; names are ASCII, so this is byte order).
 
 ```text
 Policy      = { "lamassu": "0.1", "subject": "string" | "integer",
@@ -69,45 +71,77 @@ Name        = ^[A-Za-z][A-Za-z0-9_]*$
 ```
 
 Every object has exactly the keys shown (`?` marks optional ones); a condition has exactly one key. Lists of names hold
-no duplicates. Integer literals are safe integers (|n| ≤ 2^53 − 1). An array literal is a set literal, of one element
-type. The column name `views` is reserved.
+no duplicates. Integer literals are safe integers (|n| ≤ 2^53 − 1); a JSON number is an integer when its value is
+whole, however it is written (`1`, `1.0` and `1e3` are integers, `1.5` isn't). An array literal is a set literal, of
+one element type. The column name `views` is reserved.
 
 ## 3. Checking a policy
 
 Checking has two stages, each reporting the first error it finds as `(kind, path, message)`: `path` is a JSON pointer
-into the document, and messages aren't specified.
+(RFC 6901) into the document, and messages aren't specified.
 
-1. **Shape** (`kind: shape`): the document matches section 2. Errors are found in document order (keys in the order
-   section 2 lists them, arrays in index order).
+1. **Shape** (`kind: shape`): the document matches section 2. Each object is checked before its contents: a missing
+   key (in the order section 2 lists them), then a key it may not have (in code-unit order); then its values, in the
+   order section 2 lists the keys, names of an object in code-unit order and arrays in index order.
 2. **Meaning** (`kind: meaning`), in this order:
    - Viewer fact names are distinct.
-   - For each resource, in document order: `views` isn't a column; key columns exist and are scalar and not nullable;
+   - For each resource, in name order: `views` isn't a column; key columns exist and are scalar and not nullable;
      immutable columns exist; row facts have distinct names that aren't viewer fact names, keyed by existing scalar
-     columns; code rules have distinct names and declare existing columns and facts; each view's columns exist and
-     include every key column; rule names are distinct within each list.
-   - Code rule implementations: none is given for an undeclared code rule.
-   - Then for each resource, in document order:
-     - every rule, in order (views in document order, each view's deny rules, then allow rules, then near rules): each
+     columns; code rules have distinct names and declare existing columns and facts; each view (in name order) has
+     existing columns that include every key column; rule names are distinct within each list.
+   - Code rule implementations, by resource then name, in name order: none is given for an undeclared code rule.
+   - Then for each resource, in name order:
+     - every rule, in order (views in name order, each view's deny rules, then allow rules, then near rules): each
        column, fact and code rule it names exists, and each delegation names an existing resource and view, via
        existing columns, as many as the target's key, each a scalar of the type of the matching key column;
      - each declared code rule has an implementation;
      - every rule, in the same order, type-checks (below).
    - The delegation graph is acyclic: view A delegates to view B when a deny, allow or near rule of A contains
-     `visible(B, ...)`. A cycle is reported at the path of the first view in it, in the order the
-     graph is walked (resources in document order, views in document order).
+     `visible(B, ...)`. The graph is walked depth first from each view in turn (resources in name order, views in name
+     order), following each view's delegation targets in order of first appearance (its deny, then allow, then near
+     rules, each rule's delegations in tier order); a cycle is reported at the view where the walk first meets it
+     again.
+
+**Error paths.** Shape errors point at the value that is wrong: the object for a missing key or one it may not have,
+the list for a duplicate name, otherwise the offending value. Meaning errors point at:
+
+| Check                                                                | Path                                              |
+| -------------------------------------------------------------------- | ------------------------------------------------- |
+| duplicate viewer fact, row fact, code rule or rule name              | the second declaration's `/name`                  |
+| `views` declared as a column                                         | `/resources/<r>/columns/views`                    |
+| key, immutable, row fact key, code rule or view column doesn't exist | that entry of the list                            |
+| key column a set or nullable; row fact key column a set              | that entry of the list                            |
+| row fact named like a viewer fact                                    | the row fact's `/name`                            |
+| code rule declares a missing fact                                    | that entry of its `facts`                         |
+| view lacks a key column                                              | the view's `/columns`                             |
+| implementation for an undeclared code rule                           | `/resources/<r>/code`                             |
+| declared code rule without an implementation                         | `/resources/<r>/code/<i>`                         |
+| operand names a missing column or fact                               | the operand's `/column` or `/fact`                |
+| field of a fact that isn't a record, or a missing field              | the operand's `/field`                            |
+| a record operand outside `isNull`                                    | the operand                                       |
+| `code` names a missing code rule                                     | the condition's `/code`                           |
+| delegation to a missing resource or view                             | the condition's `/visible/view`                   |
+| via column missing, or not the type of its key column                | that entry of `/visible/via`                      |
+| via count unlike the target's key                                    | the condition's `/visible/via`                    |
+| a comparison, `in` or `intersects` that doesn't type-check           | the condition's operator key (`.../condition/eq`) |
+| `isNull` of a value that is never null                               | the condition's `/isNull`                         |
+| a delegation cycle                                                   | `/resources/<r>/views/<v>` of the view reported   |
 
 **Typing.** A column has its declared type; a fact its declared type; a record's field has the field's type, nullable
 if the field or the record is; `now` is `timestamp`; `subject` is the policy's subject type, nullable (an unbounded
 service has none); a string literal is `string`, a boolean literal `boolean`, an integer literal a _number literal_, an
-array literal a set of its element type (an empty one is a set of any type).
+array literal of strings `set<string>`, of integers `set<integer>`, and an empty one a set of any type.
 
 - `eq`, `ne`: both scalars of the same type, ignoring nullability; a number literal matches `integer` and `timestamp`.
 - `lt`, `le`, `gt`, `ge`: both `integer` or both `timestamp` (number literals match either). Strings and booleans
   aren't ordered.
-- `in`: a scalar in a set of its type.
+- `in`: a scalar in a set of its type. Sets hold strings or integers, never timestamps, so a timestamp is never `in`
+  anything.
 - `intersects`: two sets of one element type.
-- `isNull`: a nullable operand (a nullable value, a nullable record, or the subject).
+- `isNull`: a nullable operand (a nullable value, a nullable record, or the subject). A literal is never null.
 - A record operand appears only in `isNull`; compare its fields.
+
+Both operands may be literals (`eq(1, 2)`); the same rules apply, and the comparison is a constant.
 
 ## 4. Values
 
@@ -164,8 +198,9 @@ loads entry `i`; tier 0 has nothing loaded. A **self-delegation** is one to a vi
 the key columns, in key order: it is decided from the row at hand and loads nothing.
 
 **A rule's tier** is the highest tier among the facts it reads, or 0. **A rule's columns** are the columns it reads
-directly (operands and code rule columns), plus the key columns of each row fact it reads and the via columns of each
-delegation.
+directly (operands, left to right and depth first, and a code rule's declared columns in order), then the key columns
+of each row fact and the via columns of each delegation it reads, in tier order; each listed once, where it first
+appears.
 
 **Copy-safe rules.** A rule is copy-safe, meaning a stale copy of the row gives the same answer as the row, when it
 runs no code rule, every column it reads directly is immutable, and every fact it reads is a viewer fact, a row fact
@@ -173,9 +208,33 @@ keyed only by immutable columns, or a delegation that isn't a self-delegation, v
 delegated rows are loaded fresh by the gate, so only the copy's own columns can be stale.)
 
 **Required sources.** Every viewer fact, row fact and (for non-self delegations) target resource loader read by some
-deny rule must be given to a gate. Listed as viewer facts in policy order, row facts per resource in declaration
-order, and loaders sorted by resource name. What a delegated view's own allow rules read isn't required: a missing
-source there makes the delegation unknown, which holds in a deny rule.
+deny rule must be given to a gate. Listed as viewer facts in policy order, row facts per resource (resources in name
+order) in declaration order, and loaders in name order. What a delegated view's own allow rules read isn't required: a
+missing source there makes the delegation unknown, which holds in a deny rule.
+
+**Delegations** lists every edge of the delegation graph (section 3) as `{from, to}` view ids, in the order the walk
+there visits views and their targets, and **delegation depth** is the longest chain of edges (0 with none).
+
+`describePolicy` returns all of it as plain data:
+
+```text
+Description = { "required": { "viewerFacts": [Name ...], "rowFacts": { Name: [Name ...1+] ... },
+                              "loaders": [Name ...] },
+                "delegations": [ { "from": ViewId, "to": ViewId } ... ], "delegationDepth": integer,
+                "resources": { Name: { "tiers": [Tier ...],
+                                       "views": { Name: { "columns": [Name ...],
+                                                          "allow": [RuleInfo ...], "deny": [RuleInfo ...],
+                                                          "near": [RuleInfo ...] } ... } } ... } }
+Tier        = { "tier": integer, "readByDeny": boolean } and one of
+              { "kind": "viewer", "name": Name } | { "kind": "row", "name": Name, "key": [Name ...1+] }
+            | { "kind": "visible", "name": string, "view": ViewId, "via": [Name ...1+], "self": boolean }
+RuleInfo    = { "name": Name, "tier": integer, "columns": [Name ...], "copySafe": boolean, "code": boolean }
+ViewId      = "resource.view"
+```
+
+`rowFacts` has an entry only for a resource with a required row fact. A view's `columns` are as declared, and its rule
+lists in declaration order. `readByDeny` says whether a deny rule reads the tier's fact (for a self-delegation, which
+needs no source, it is informational).
 
 ## 6. Partial evaluation
 
@@ -245,9 +304,16 @@ All loaders receive a context `{subject, now}`.
 Every call but `unsafeBypass` takes the views asked for as `{views, optional?}`: `views` lists one or more
 **required** views (a row is returned only when all are allowed), and `optional` lists views each reported as granted
 or not. A call's units are its rows in order, and for each row its required views, then its optional views, each in
-the order given. Naming no required view, an unknown view, or a view twice is a `usage` error. Rows handed in must
-have, valid for their types, the key, the columns of the requested views, and the columns of every rule that may run
-(section 5, including those of views reached by self-delegation); otherwise it's a `row` error.
+the order given. Naming no required view, an unknown view, or a view twice is a `usage` error.
+
+Rows handed in must have, valid for their types, the key, the columns of the requested views, and the columns of every
+deny, allow and near rule of those views (section 5), and likewise of every view they reach by self-delegation;
+otherwise it's a `row` error. The columns needed depend only on the views, never on the principal or its scope, so a
+view outside the scope needs its columns too. `fromCopies` needs only the key, the views' columns, and the columns of
+their copy-safe rules (section 10).
+
+A call checks its arguments before reading any row, so a `usage` error wins over a `row` error: the resource, then the
+views (or, for `unsafeBypass`, the reason), then that `rows` is a list (for `read`, the key), then each row in order.
 
 - `filter(resource, rows, {views, optional?})` returns the visible rows, in order, and how many were dropped.
 - `require(resource, rows, {views, optional?})` returns every row, or fails (`denied`) carrying the verdict of every denied required
@@ -260,7 +326,19 @@ have, valid for their types, the key, the columns of the requested views, and th
   required.
 
 A returned row has the key columns and every required view's columns as fields, and `views`, mapping each optional view
-to `{granted: true, value: <the key and that view's columns>}` or `{granted: false}`.
+to `{granted: true, value: <the key and that view's columns>}` or `{granted: false}`. The results:
+
+```text
+filter     -> { "visible": [Row ...], "deniedCount": integer }
+require    -> [Row ...]                         (one per row handed in, in order)
+read       -> { "found": false } | { "found": true, "value": Row }
+explain    -> [Verdict ...]                     (one per unit, in order)
+fromCopies -> { "allowed": [Row ...], "denied": [Key ...], "recheck": [Key ...] }   (each in the order handed in)
+unsafeBypass -> [row ...]                       (the rows as handed in)
+Row        = { <key and required views' columns>..., "views": { Name: { "granted": false }
+                                                                   | { "granted": true, "value": object } ... } }
+Key        = { <key columns> }
+```
 
 ### 7.4 Deciding a row and view
 
@@ -415,6 +493,8 @@ outcome `needs-fresh-row`. A unit is `recheck`, decidedBy `needs-fresh-row`, whe
 - no copy-safe rule in play can hold, a rule in play isn't copy-safe, and every copy-safe deny rule is false.
 
 A copy-safe deny rule holding (`deny` or `unknown`) denies as usual, and an unknown copy-safe allow rule doesn't hold.
+An unbounded service has no rules in play, so its unit is allowed when no deny rule holds and every deny rule is
+copy-safe, and `recheck` when no copy-safe deny rule holds but some deny rule isn't copy-safe.
 A row is `denied` if any of its required views is denied; `allowed` (output as in section 7.3) if every required view
 is allowed and no optional view is `recheck`; and otherwise `recheck`, for the caller to read it by key. An optional
 view the copy can't decide sends the row to `recheck` rather than reporting it not granted, since reading the row by

@@ -191,6 +191,34 @@ const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
+ * Orders names by UTF-16 code units, the order every walk over a JSON object uses (SPEC.md section 2), so results never
+ * depend on the order a parser kept an object's keys in.
+ *
+ * @param a - a name
+ * @param b - another name
+ * @returns negative, zero or positive, as `a` sorts before, with or after `b`
+ */
+// eslint-disable-next-line sonarjs/strings-comparison -- code-unit order is the point: it is the same in every language
+export const byCodeUnit = (a: string, b: string): number => Number(a > b) - Number(a < b);
+
+/**
+ * An object's entries, ordered by name in code-unit order.
+ *
+ * @param value - an object of names, from a policy document
+ * @returns its own entries, sorted by key
+ */
+export const sortedEntries = <V>(value: Readonly<Record<string, V>>): [string, V][] =>
+    Object.entries(value).toSorted(([a], [b]) => byCodeUnit(a, b));
+
+/**
+ * Escapes a name as a JSON pointer reference token (RFC 6901): `~` as `~0`, `/` as `~1`.
+ *
+ * @param name - an object key
+ * @returns the escaped name, safe to append to a pointer after a `/`
+ */
+const token = (name: string): string => name.replaceAll('~', '~0').replaceAll('/', '~1');
+
+/**
  * Checks `value` is an object with every `required` key and no keys outside `required` and `optional`.
  *
  * @param value - candidate
@@ -213,7 +241,7 @@ const object = (
             fail(path, `must have "${key}"`);
         }
     }
-    for (const key of Object.keys(value)) {
+    for (const key of Object.keys(value).toSorted(byCodeUnit)) {
         if (!required.includes(key) && !optional.includes(key)) {
             fail(path, `may not have "${key}"`);
         }
@@ -255,8 +283,8 @@ const nameMap = (value: unknown, path: string): Readonly<Record<string, unknown>
     if (!isObject(value)) {
         return fail(path, 'must be an object');
     }
-    for (const key of Object.keys(value)) {
-        identifier(key, `${path}/${key}`);
+    for (const key of Object.keys(value).toSorted(byCodeUnit)) {
+        identifier(key, `${path}/${token(key)}`);
     }
     return value;
 };
@@ -274,7 +302,7 @@ const factType = (value: unknown, path: string): void => {
     }
     const record = object(value, path, ['fields', 'nullable']);
     const fields = nameMap(record.fields, `${path}/fields`);
-    for (const [name, type] of Object.entries(fields)) {
+    for (const [name, type] of sortedEntries(fields)) {
         valueType(type, `${path}/fields/${name}`);
     }
     if (typeof record.nullable !== 'boolean') {
@@ -415,7 +443,7 @@ const resource = (value: unknown, path: string): void => {
     const doc = object(value, path, ['key', 'columns', 'immutable', 'facts', 'code', 'views']);
     names(doc.key, `${path}/key`, true);
     const columns = nameMap(doc.columns, `${path}/columns`);
-    for (const [name, type] of Object.entries(columns)) {
+    for (const [name, type] of sortedEntries(columns)) {
         valueType(type, `${path}/columns/${name}`);
     }
     names(doc.immutable, `${path}/immutable`, false);
@@ -434,7 +462,7 @@ const resource = (value: unknown, path: string): void => {
         names(codeDoc.facts, `${at}/facts`, false);
     }
     const views = nameMap(doc.views, `${path}/views`);
-    for (const [name, view] of Object.entries(views)) {
+    for (const [name, view] of sortedEntries(views)) {
         const at = `${path}/views/${name}`;
         const viewDoc = object(view, at, ['columns', 'allow', 'deny', 'near']);
         names(viewDoc.columns, `${at}/columns`, true);
@@ -450,7 +478,8 @@ const resource = (value: unknown, path: string): void => {
  *
  * @param value - an imported spec, or the builder's output
  * @returns the same value, typed
- * @throws {LamassuPolicyError} with `kind: 'shape'`, at the first place (in document order) the shape is wrong
+ * @throws {LamassuPolicyError} with `kind: 'shape'`, at the first place the shape is wrong: keys in the order SPEC.md
+ * section 2 lists them, names in code-unit order, arrays in index order
  */
 export const checkShape = (value: unknown): PolicyDocument => {
     const doc = object(value, '', ['lamassu', 'subject', 'facts', 'resources']);
@@ -467,7 +496,7 @@ export const checkShape = (value: unknown): PolicyDocument => {
         factType(factDoc.type, `${at}/type`);
     }
     const resources = nameMap(doc.resources, '/resources');
-    for (const [name, resourceDoc] of Object.entries(resources)) {
+    for (const [name, resourceDoc] of sortedEntries(resources)) {
         resource(resourceDoc, `/resources/${name}`);
     }
     return value as PolicyDocument;

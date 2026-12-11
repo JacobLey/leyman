@@ -3,6 +3,27 @@ import { suite, test } from 'mocha-chain';
 import { LamassuPolicyError, LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
 import { copyDocument, domainDocument } from '#test/helpers/domain.js';
+import { domainWorld } from '#test/helpers/world.js';
+
+/**
+ * Rebuilds every object of a document with its keys in reverse order, as a parser that keeps no key order might.
+ *
+ * @param value - part of a document
+ * @returns the same data, keys reversed
+ */
+const reversed = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+        return value.map(item => reversed(item));
+    }
+    if (typeof value === 'object' && value !== null) {
+        return Object.fromEntries(
+            Object.entries(value)
+                .toReversed()
+                .map(([key, item]) => [key, reversed(item)])
+        );
+    }
+    return value;
+};
 
 suite('policy', () => {
     test('Defines a policy from a document, holding a frozen copy of it', () => {
@@ -18,6 +39,41 @@ suite('policy', () => {
         // Changing the document afterwards changes nothing
         (document.resources as Record<string, unknown>).document = undefined;
         expect(describePolicy(policy).resources.document).to.not.equal(undefined);
+    });
+
+    test("Never depends on the order of an object's keys", async () => {
+        const policy = definePolicy(domainDocument);
+        const flipped = definePolicy(reversed(domainDocument));
+        expect(JSON.stringify(describePolicy(flipped).delegations)).to.equal(
+            JSON.stringify(describePolicy(policy).delegations)
+        );
+        expect(describePolicy(flipped)).to.deep.equal(describePolicy(policy));
+        const run = async (subject: typeof policy): Promise<unknown> => {
+            const { sources, log } = memorySources(subject, domainWorld);
+            const gate = createGate(subject, {
+                sources,
+                principal: { kind: 'user', id: 'ada' },
+                audit: () => {},
+                now: 1000,
+            });
+            const verdicts = await gate.explain('document', domainWorld.resources.document.rows, {
+                views: ['envelope', 'body'],
+            });
+            return { verdicts, log };
+        };
+        expect(JSON.stringify(await run(flipped))).to.equal(JSON.stringify(await run(policy)));
+        // With mistakes in two resources and two views, the same one is reported either way
+        const broken = structuredClone(copyDocument()) as {
+            resources: Record<string, { views: Record<string, { columns: string[] }> }>;
+        };
+        broken.resources.folder!.views.envelope!.columns.push('nope');
+        broken.resources.document!.views.envelope!.columns.push('nope');
+        broken.resources.document!.views.body!.columns.push('nope');
+        for (const document of [broken, reversed(broken)]) {
+            expect(() => definePolicy(document))
+                .to.throw(LamassuPolicyError)
+                .with.property('path', '/resources/document/views/body/columns/2');
+        }
     });
 
     test('Refuses a document that is not a valid policy', () => {

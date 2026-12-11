@@ -364,8 +364,9 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
                 { visible: { view: 'document.body', via: ['id'] } },
             ],
         ],
-        `${doc}/views/envelope`,
-        'delegates in a cycle: document.envelope -> document.body -> document.envelope',
+        // Views are walked in code-unit order, so the cycle is reported at body
+        `${doc}/views/body`,
+        'delegates in a cycle: document.body -> document.envelope -> document.body',
     ],
 ];
 
@@ -610,9 +611,10 @@ suite('analyze', () => {
 
     test('Lists delegations, including those of near rules, and their depth', () => {
         const policy = compile();
+        // Resources in code-unit order, whatever order the document lists them in
         expect(policy.delegations).to.deep.equal([
-            { from: 'document.envelope', to: 'folder.envelope' },
             { from: 'attachment.content', to: 'document.body' },
+            { from: 'document.envelope', to: 'folder.envelope' },
         ]);
         expect(policy.delegationDepth).to.equal(1);
         expect(

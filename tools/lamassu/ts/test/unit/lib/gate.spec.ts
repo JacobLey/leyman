@@ -963,6 +963,42 @@ suite('gate', () => {
             ]);
         });
 
+        test('Needs the same columns of a row whoever asks', async () => {
+            const titledNear = definePolicy({
+                ...domainDocument,
+                resources: {
+                    ...domainDocument.resources,
+                    document: {
+                        ...domainDocument.resources.document,
+                        views: {
+                            ...domainDocument.resources.document.views,
+                            body: {
+                                ...domainDocument.resources.document.views.body,
+                                near: [
+                                    {
+                                        name: 'titled',
+                                        condition: { eq: [{ column: 'title' }, { literal: 'x' }] },
+                                    },
+                                ],
+                            },
+                        },
+                    },
+                },
+            });
+            const row = without(d1, 'title');
+            // Only a service's near rule reads title, yet a user, and a principal outside scope, must hand it in too
+            for (const principal of [
+                ada,
+                { kind: 'delegated', user: 'ada', agent: 'bot', scope: ['folder.envelope'] },
+                { kind: 'service', name: 'mailer', about: 'ada', scope: ['document.body'] },
+            ] as const) {
+                const { gate } = gateOf({ policy: titledNear, principal });
+                await expect(
+                    gate.filter('document', [row], { views: ['body'] })
+                ).to.be.rejectedWith(LamassuRowError, 'document.title');
+            }
+        });
+
         test('Allows a service nothing on a view without near rules', async () => {
             const { gate } = gateOf({
                 policy: definePolicy({
@@ -1185,6 +1221,13 @@ suite('gate', () => {
                     gate.read('document', { id: 'd1' }, views as never)
                 ).to.be.rejectedWith(LamassuUsageError, message);
             }
+            // Arguments are checked before any row, so a usage error wins over a row error
+            await expect(
+                gate.filter('document', [{ title: 'x' }], { views: ['nope'] } as never)
+            ).to.be.rejectedWith(LamassuUsageError, 'document has no view "nope"');
+            await expect(
+                gate.unsafeBypass('nope', [{ title: 'x' }], { reason: '' })
+            ).to.be.rejectedWith(LamassuUsageError, 'The policy has no resource "nope"');
             for (const resource of ['memo', 7]) {
                 await expect(
                     gate.filter(resource as never, [], { views: ['body'] })

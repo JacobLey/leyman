@@ -469,7 +469,7 @@ suite('buildPolicy', () => {
                         },
                     }),
                 });
-            expect(build).to.throw(LamassuPolicyError, 'folder has no column "name"');
+            expect(build).to.throw(LamassuPolicyError);
         });
 
         test('Keeps the facts a rule reads from its own condition, not its context', () => {

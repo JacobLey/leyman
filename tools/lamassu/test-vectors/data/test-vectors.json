@@ -5661,7 +5661,7 @@
       },
       "error": {
         "kind": "meaning",
-        "path": "/resources/folder/views/envelope"
+        "path": "/resources/document/views/envelope"
       }
     },
     {
@@ -6237,69 +6237,43 @@
         },
         "delegations": [
           {
-            "from": "document.envelope",
-            "to": "folder.envelope"
-          },
-          {
             "from": "attachment.content",
             "to": "document.body"
+          },
+          {
+            "from": "document.envelope",
+            "to": "folder.envelope"
           }
         ],
         "delegationDepth": 1,
         "resources": {
-          "folder": {
+          "attachment": {
             "tiers": [
               {
                 "tier": 1,
                 "readByDeny": false,
-                "kind": "viewer",
-                "name": "memberWorkspaces"
-              },
-              {
-                "tier": 2,
-                "readByDeny": false,
-                "kind": "viewer",
-                "name": "adminOrgs"
-              },
-              {
-                "tier": 3,
-                "readByDeny": true,
-                "kind": "viewer",
-                "name": "suspended"
-              },
-              {
-                "tier": 4,
-                "readByDeny": false,
-                "kind": "row",
-                "name": "orgAncestors",
-                "key": [
-                  "orgId"
-                ]
+                "kind": "visible",
+                "name": "visible(document.body, via documentId)",
+                "view": "document.body",
+                "via": [
+                  "documentId"
+                ],
+                "self": false
               }
             ],
             "views": {
-              "envelope": {
+              "content": {
                 "columns": [
                   "id",
-                  "workspaceId",
-                  "orgId",
-                  "name"
+                  "documentId",
+                  "filename"
                 ],
                 "allow": [
                   {
-                    "name": "member",
+                    "name": "documentBody",
                     "tier": 1,
                     "columns": [
-                      "workspaceId"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  },
-                  {
-                    "name": "orgAdmin",
-                    "tier": 4,
-                    "columns": [
-                      "orgId"
+                      "documentId"
                     ],
                     "copySafe": true,
                     "code": false
@@ -6307,19 +6281,21 @@
                 ],
                 "deny": [
                   {
-                    "name": "suspended",
-                    "tier": 3,
-                    "columns": [],
-                    "copySafe": true,
+                    "name": "malware",
+                    "tier": 0,
+                    "columns": [
+                      "malware"
+                    ],
+                    "copySafe": false,
                     "code": false
                   }
                 ],
                 "near": [
                   {
-                    "name": "member",
+                    "name": "documentBody",
                     "tier": 1,
                     "columns": [
-                      "workspaceId"
+                      "documentId"
                     ],
                     "copySafe": true,
                     "code": false
@@ -6388,6 +6364,88 @@
               }
             ],
             "views": {
+              "body": {
+                "columns": [
+                  "id",
+                  "body"
+                ],
+                "allow": [
+                  {
+                    "name": "author",
+                    "tier": 0,
+                    "columns": [
+                      "createdBy"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "member",
+                    "tier": 1,
+                    "columns": [
+                      "workspaceId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "orgAdmin",
+                    "tier": 5,
+                    "columns": [
+                      "orgId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "shared",
+                    "tier": 4,
+                    "columns": [
+                      "id"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "legalHold",
+                    "tier": 6,
+                    "columns": [
+                      "id"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "suspended",
+                    "tier": 3,
+                    "columns": [],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "tier": 0,
+                    "columns": [
+                      "createdBy"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "member",
+                    "tier": 1,
+                    "columns": [
+                      "workspaceId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ]
+              },
               "envelope": {
                 "columns": [
                   "id",
@@ -6474,181 +6532,9 @@
                     "code": false
                   }
                 ]
-              },
-              "body": {
-                "columns": [
-                  "id",
-                  "body"
-                ],
-                "allow": [
-                  {
-                    "name": "author",
-                    "tier": 0,
-                    "columns": [
-                      "createdBy"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  },
-                  {
-                    "name": "member",
-                    "tier": 1,
-                    "columns": [
-                      "workspaceId"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  },
-                  {
-                    "name": "orgAdmin",
-                    "tier": 5,
-                    "columns": [
-                      "orgId"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  },
-                  {
-                    "name": "shared",
-                    "tier": 4,
-                    "columns": [
-                      "id"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  }
-                ],
-                "deny": [
-                  {
-                    "name": "legalHold",
-                    "tier": 6,
-                    "columns": [
-                      "id"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  },
-                  {
-                    "name": "suspended",
-                    "tier": 3,
-                    "columns": [],
-                    "copySafe": true,
-                    "code": false
-                  }
-                ],
-                "near": [
-                  {
-                    "name": "author",
-                    "tier": 0,
-                    "columns": [
-                      "createdBy"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  },
-                  {
-                    "name": "member",
-                    "tier": 1,
-                    "columns": [
-                      "workspaceId"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  }
-                ]
               }
             }
           },
-          "attachment": {
-            "tiers": [
-              {
-                "tier": 1,
-                "readByDeny": false,
-                "kind": "visible",
-                "name": "visible(document.body, via documentId)",
-                "view": "document.body",
-                "via": [
-                  "documentId"
-                ],
-                "self": false
-              }
-            ],
-            "views": {
-              "content": {
-                "columns": [
-                  "id",
-                  "documentId",
-                  "filename"
-                ],
-                "allow": [
-                  {
-                    "name": "documentBody",
-                    "tier": 1,
-                    "columns": [
-                      "documentId"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  }
-                ],
-                "deny": [
-                  {
-                    "name": "malware",
-                    "tier": 0,
-                    "columns": [
-                      "malware"
-                    ],
-                    "copySafe": false,
-                    "code": false
-                  }
-                ],
-                "near": [
-                  {
-                    "name": "documentBody",
-                    "tier": 1,
-                    "columns": [
-                      "documentId"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  }
-                ]
-              }
-            }
-          }
-        }
-      }
-    },
-    {
-      "policy": "selfDelegation",
-      "description": {
-        "required": {
-          "viewerFacts": [
-            "suspended"
-          ],
-          "rowFacts": {
-            "document": [
-              "legalHold"
-            ]
-          },
-          "loaders": []
-        },
-        "delegations": [
-          {
-            "from": "document.envelope",
-            "to": "folder.envelope"
-          },
-          {
-            "from": "document.body",
-            "to": "document.envelope"
-          },
-          {
-            "from": "attachment.content",
-            "to": "document.body"
-          }
-        ],
-        "delegationDepth": 3,
-        "resources": {
           "folder": {
             "tiers": [
               {
@@ -6729,6 +6615,96 @@
                 ]
               }
             }
+          }
+        }
+      }
+    },
+    {
+      "policy": "selfDelegation",
+      "description": {
+        "required": {
+          "viewerFacts": [
+            "suspended"
+          ],
+          "rowFacts": {
+            "document": [
+              "legalHold"
+            ]
+          },
+          "loaders": []
+        },
+        "delegations": [
+          {
+            "from": "attachment.content",
+            "to": "document.body"
+          },
+          {
+            "from": "document.body",
+            "to": "document.envelope"
+          },
+          {
+            "from": "document.envelope",
+            "to": "folder.envelope"
+          }
+        ],
+        "delegationDepth": 3,
+        "resources": {
+          "attachment": {
+            "tiers": [
+              {
+                "tier": 1,
+                "readByDeny": false,
+                "kind": "visible",
+                "name": "visible(document.body, via documentId)",
+                "view": "document.body",
+                "via": [
+                  "documentId"
+                ],
+                "self": false
+              }
+            ],
+            "views": {
+              "content": {
+                "columns": [
+                  "id",
+                  "documentId",
+                  "filename"
+                ],
+                "allow": [
+                  {
+                    "name": "documentBody",
+                    "tier": 1,
+                    "columns": [
+                      "documentId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "malware",
+                    "tier": 0,
+                    "columns": [
+                      "malware"
+                    ],
+                    "copySafe": false,
+                    "code": false
+                  }
+                ],
+                "near": [
+                  {
+                    "name": "documentBody",
+                    "tier": 1,
+                    "columns": [
+                      "documentId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ]
+              }
+            }
           },
           "document": {
             "tiers": [
@@ -6801,6 +6777,61 @@
               }
             ],
             "views": {
+              "body": {
+                "columns": [
+                  "id",
+                  "body"
+                ],
+                "allow": [
+                  {
+                    "name": "envelope",
+                    "tier": 7,
+                    "columns": [
+                      "id"
+                    ],
+                    "copySafe": false,
+                    "code": false
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "legalHold",
+                    "tier": 6,
+                    "columns": [
+                      "id"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "suspended",
+                    "tier": 3,
+                    "columns": [],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ],
+                "near": [
+                  {
+                    "name": "author",
+                    "tier": 0,
+                    "columns": [
+                      "createdBy"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  },
+                  {
+                    "name": "member",
+                    "tier": 1,
+                    "columns": [
+                      "workspaceId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ]
+              },
               "envelope": {
                 "columns": [
                   "id",
@@ -6887,33 +6918,68 @@
                     "code": false
                   }
                 ]
+              }
+            }
+          },
+          "folder": {
+            "tiers": [
+              {
+                "tier": 1,
+                "readByDeny": false,
+                "kind": "viewer",
+                "name": "memberWorkspaces"
               },
-              "body": {
+              {
+                "tier": 2,
+                "readByDeny": false,
+                "kind": "viewer",
+                "name": "adminOrgs"
+              },
+              {
+                "tier": 3,
+                "readByDeny": true,
+                "kind": "viewer",
+                "name": "suspended"
+              },
+              {
+                "tier": 4,
+                "readByDeny": false,
+                "kind": "row",
+                "name": "orgAncestors",
+                "key": [
+                  "orgId"
+                ]
+              }
+            ],
+            "views": {
+              "envelope": {
                 "columns": [
                   "id",
-                  "body"
+                  "workspaceId",
+                  "orgId",
+                  "name"
                 ],
                 "allow": [
                   {
-                    "name": "envelope",
-                    "tier": 7,
+                    "name": "member",
+                    "tier": 1,
                     "columns": [
-                      "id"
-                    ],
-                    "copySafe": false,
-                    "code": false
-                  }
-                ],
-                "deny": [
-                  {
-                    "name": "legalHold",
-                    "tier": 6,
-                    "columns": [
-                      "id"
+                      "workspaceId"
                     ],
                     "copySafe": true,
                     "code": false
                   },
+                  {
+                    "name": "orgAdmin",
+                    "tier": 4,
+                    "columns": [
+                      "orgId"
+                    ],
+                    "copySafe": true,
+                    "code": false
+                  }
+                ],
+                "deny": [
                   {
                     "name": "suspended",
                     "tier": 3,
@@ -6924,76 +6990,10 @@
                 ],
                 "near": [
                   {
-                    "name": "author",
-                    "tier": 0,
-                    "columns": [
-                      "createdBy"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  },
-                  {
                     "name": "member",
                     "tier": 1,
                     "columns": [
                       "workspaceId"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  }
-                ]
-              }
-            }
-          },
-          "attachment": {
-            "tiers": [
-              {
-                "tier": 1,
-                "readByDeny": false,
-                "kind": "visible",
-                "name": "visible(document.body, via documentId)",
-                "view": "document.body",
-                "via": [
-                  "documentId"
-                ],
-                "self": false
-              }
-            ],
-            "views": {
-              "content": {
-                "columns": [
-                  "id",
-                  "documentId",
-                  "filename"
-                ],
-                "allow": [
-                  {
-                    "name": "documentBody",
-                    "tier": 1,
-                    "columns": [
-                      "documentId"
-                    ],
-                    "copySafe": true,
-                    "code": false
-                  }
-                ],
-                "deny": [
-                  {
-                    "name": "malware",
-                    "tier": 0,
-                    "columns": [
-                      "malware"
-                    ],
-                    "copySafe": false,
-                    "code": false
-                  }
-                ],
-                "near": [
-                  {
-                    "name": "documentBody",
-                    "tier": 1,
-                    "columns": [
-                      "documentId"
                     ],
                     "copySafe": true,
                     "code": false

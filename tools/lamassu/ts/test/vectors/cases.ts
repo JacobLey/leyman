@@ -914,7 +914,8 @@ export const invalidPolicies: readonly {
             ],
         ]),
         kind: 'meaning',
-        path: '/resources/folder/views/envelope',
+        // Resources are walked in code-unit order, so the cycle is reported at document, not folder
+        path: '/resources/document/views/envelope',
     },
     {
         name: 'A code rule without an implementation',

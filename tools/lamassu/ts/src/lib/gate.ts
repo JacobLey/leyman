@@ -167,7 +167,7 @@ type Play = 'allow' | 'near' | 'unbounded';
 // Checks that don't narrow, for arguments that are typed but may not match their types at run time
 const isObject = (value: unknown): boolean =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
-const isList = (value: unknown): boolean => Array.isArray(value);
+const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 
 const isRecord = (value: unknown): value is Row => isObject(value);
 
@@ -311,6 +311,80 @@ const missingSources = (policy: CompiledPolicy, sources: RuntimeSources): string
     return missing;
 };
 
+/**
+ * Checks a call was handed a list of rows.
+ *
+ * @param rows - what the call was handed
+ * @returns the same list
+ * @throws {LamassuUsageError} when it isn't an array
+ */
+const rowList = (rows: unknown): readonly unknown[] => {
+    if (!isList(rows)) {
+        throw new LamassuUsageError('rows must be an array');
+    }
+    return rows;
+};
+
+/**
+ * Reads the reason of an `unsafeBypass`, which the audit entry carries.
+ *
+ * @param bypass - the call's options
+ * @returns the non-blank reason string
+ * @throws {LamassuUsageError} when there is no reason, or it is blank
+ */
+const bypassReason = (bypass: unknown): string => {
+    if (!isRecord(bypass) || typeof bypass.reason !== 'string' || bypass.reason.trim() === '') {
+        throw new LamassuUsageError('unsafeBypass needs a reason, which goes to the audit sink');
+    }
+    return bypass.reason;
+};
+
+/**
+ * How a call evaluates: `normal` stops at the first decision, `explain` evaluates every rule, and `copy` runs only
+ * copy-safe rules.
+ */
+type Mode = 'copy' | 'explain' | 'normal';
+
+/**
+ * The columns deciding some views reads from a row: the key, and the columns of every deny, allow and near rule of the
+ * views (whoever asks, so a row that works for one principal works for every one), including those of other views of
+ * the same row they delegate to.
+ *
+ * @param resource - the row's resource
+ * @param views - views to decide
+ * @param evaluation - from copies, only copy-safe rules run
+ * @returns the key columns first, then the rules' columns in declaration order
+ */
+const columnsFor = (
+    resource: CompiledResource,
+    views: readonly CompiledView[],
+    evaluation: Mode
+): Set<string> => {
+    const columns = new Set(resource.key);
+    for (const view of views) {
+        // Every rule of the view, whoever asks: the rows a call needs never depend on the principal or its scope
+        for (const rule of [...view.deny, ...view.allow, ...view.near]) {
+            if (evaluation === 'copy' && !rule.copySafe) {
+                continue;
+            }
+            for (const column of rule.columns) {
+                columns.add(column);
+            }
+            for (const tier of rule.tiers) {
+                const entry = resource.tiers[tier - 1]!;
+                if (entry.kind !== 'visible' || !entry.self) {
+                    continue;
+                }
+                const target = resource.views.get(entry.view)!;
+                for (const column of columnsFor(resource, [target], 'normal')) {
+                    columns.add(column);
+                }
+            }
+        }
+    }
+    return columns;
+};
+
 const verdictOf = (resource: CompiledResource, unit: Unit): Verdict =>
     buildVerdict(
         { resource: resource.name, key: unit.row.key, view: unit.view.name },
@@ -332,11 +406,6 @@ export const createRuntimeGate = (
     policy: CompiledPolicy,
     options: RuntimeGateOptions
 ): RuntimeGate => {
-    /**
-     * How a call evaluates: `normal` stops at the first decision, `explain` evaluates every rule, and `copy` runs only
-     * copy-safe rules.
-     */
-    type Mode = 'copy' | 'explain' | 'normal';
     /**
      * What a delegation reads of the view it delegates to: true when allowed, false when definitely denied, and
      * otherwise unknown, with the causes.
@@ -460,43 +529,6 @@ export const createRuntimeGate = (
             raw: row,
             values,
         };
-    };
-    /**
-     * The columns deciding some views reads from a row: the key, and the columns of every rule that may run, including
-     * the rules of other views of the same row they delegate to.
-     *
-     * @param resource - the row's resource
-     * @param views - views to decide
-     * @param evaluation - from copies, only copy-safe rules run
-     * @returns the key columns first, then the rules' columns in declaration order
-     */
-    const columnsFor = (
-        resource: CompiledResource,
-        views: readonly CompiledView[],
-        evaluation: Mode
-    ): Set<string> => {
-        const columns = new Set(resource.key);
-        for (const view of views) {
-            for (const rule of [...view.deny, ...inPlay(view)]) {
-                if (evaluation === 'copy' && !rule.copySafe) {
-                    continue;
-                }
-                for (const column of rule.columns) {
-                    columns.add(column);
-                }
-                for (const tier of rule.tiers) {
-                    const entry = resource.tiers[tier - 1]!;
-                    if (entry.kind !== 'visible' || !entry.self) {
-                        continue;
-                    }
-                    const target = resource.views.get(entry.view)!;
-                    for (const column of columnsFor(resource, [target], 'normal')) {
-                        columns.add(column);
-                    }
-                }
-            }
-        }
-        return columns;
     };
     /**
      * Awaits the loads of some keys, each started by this call or another.
@@ -1140,9 +1172,7 @@ export const createRuntimeGate = (
         evaluation: Mode,
         fail?: (column: string, message: string) => Error
     ): Promise<{ readonly prepared: readonly Prepared[]; readonly units: readonly Unit[] }> => {
-        if (!isList(rows)) {
-            throw new LamassuUsageError('rows must be an array');
-        }
+        rowList(rows);
         const columns = columnsFor(resource, views, evaluation);
         for (const view of views) {
             for (const column of view.columns) {
@@ -1310,26 +1340,17 @@ export const createRuntimeGate = (
         },
         unsafeBypass: async (resourceName, rows, bypass) => {
             await ready();
-            if (
-                !isRecord(bypass) ||
-                typeof bypass.reason !== 'string' ||
-                bypass.reason.trim() === ''
-            ) {
-                throw new LamassuUsageError(
-                    'unsafeBypass needs a reason, which goes to the audit sink'
-                );
-            }
-            if (!isList(rows)) {
-                throw new LamassuUsageError('rows must be an array');
-            }
             const resource = resourceOf(policy, resourceName);
-            const keys = rows.map(row => prepare(resource, row, new Set(resource.key)).key);
+            const reason = bypassReason(bypass);
+            const keys = rowList(rows).map(
+                row => prepare(resource, row, new Set(resource.key)).key
+            );
             // The rows are returned only once the sink has accepted the entry
             await audit({
                 kind: 'bypass',
                 resource: resource.name,
                 keys: freeze(keys),
-                reason: bypass.reason,
+                reason,
                 principal,
                 now,
             });
