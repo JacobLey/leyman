@@ -457,6 +457,25 @@ suite('evaluate', () => {
         );
     });
 
+    test('Waits on the other side of a comparison with an unknown side, to report its causes too', () => {
+        const { node, resource } = compile({
+            in: [{ fact: 'meta', field: 'x' }, { fact: 'groups' }],
+        });
+        const unsourced = new Set(['groups']);
+        expect(
+            evaluate(
+                node,
+                envOf(resource, world, new Set(), () => {}, unsourced)
+            )
+        ).to.deep.equal({ deps: new Set([2]) });
+        expect(
+            evaluate(
+                node,
+                envOf(resource, world, new Set(['meta']), () => {}, unsourced)
+            )
+        ).to.deep.equal(unknownOf(['missing-source', 'null'], [1]));
+    });
+
     test('Waits on every fact both sides of a comparison read', () => {
         const { node, resource } = compile({
             in: [{ fact: 'meta', field: 'x' }, { fact: 'groups' }],

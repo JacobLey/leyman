@@ -194,6 +194,12 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
         'no resource "comment"',
     ],
     [
+        'a delegation to a resource named like an object property',
+        [[allow, { visible: { view: 'constructor.text', via: ['id'] } }]],
+        `${allow}/visible/view`,
+        'no resource "constructor"',
+    ],
+    [
         'a delegation to a missing view',
         [[allow, { visible: { view: 'folder.contents', via: ['folderId'] } }]],
         `${allow}/visible/view`,
@@ -257,6 +263,24 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
         "is string, which can't be null",
     ],
     [
+        'isNull of a field that is never null, of a record that is never null',
+        [
+            [
+                `${doc}/facts/3`,
+                { name: 'meta', key: ['id'], type: { fields: { x: 'string' }, nullable: false } },
+            ],
+            [allow, { isNull: fact('meta', 'x') }],
+        ],
+        `${allow}/isNull`,
+        "is string, which can't be null",
+    ],
+    [
+        'isNull of now',
+        [[allow, { isNull: { context: 'now' } }]],
+        `${allow}/isNull`,
+        "is timestamp, which can't be null",
+    ],
+    [
         'isNull of an empty literal set',
         [[allow, { isNull: literal([]) }]],
         `${allow}/isNull`,
@@ -305,6 +329,12 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
         'intersects two sets, not string and set<string>',
     ],
     [
+        'intersects with a scalar on the right',
+        [[allow, { intersects: [fact('adminOrgs'), column('id')] }]],
+        `${allow}/intersects`,
+        'intersects two sets, not set<string> and string',
+    ],
+    [
         'intersects with a set of another type',
         [[allow, { intersects: [fact('adminOrgs'), literal([1])] }]],
         `${allow}/intersects`,
@@ -338,6 +368,18 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
         'compares integer with string',
     ],
     [
+        'eq of a string with a number',
+        [[allow, { eq: [column('title'), literal(1)] }]],
+        `${allow}/eq`,
+        'compares string with integer',
+    ],
+    [
+        'eq of a string literal with a timestamp',
+        [[allow, { eq: [literal('1'), column('createdAt')] }]],
+        `${allow}/eq`,
+        'compares string with timestamp',
+    ],
+    [
         'ordering strings',
         [[allow, { lt: [column('title'), column('body')] }]],
         `${allow}/lt`,
@@ -367,6 +409,83 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
         // Views are walked in code-unit order, so the cycle is reported at body
         `${doc}/views/body`,
         'delegates in a cycle: document.body -> document.envelope -> document.body',
+    ],
+    [
+        'views that delegate to each other, after a delegation that ends',
+        [
+            [allow, { visible: { view: 'folder.envelope', via: ['folderId'] } }],
+            [
+                `${doc}/views/body/allow/1/condition`,
+                { visible: { view: 'document.envelope', via: ['id'] } },
+            ],
+            [
+                `${doc}/views/envelope/allow/0/condition`,
+                { visible: { view: 'document.body', via: ['id'] } },
+            ],
+        ],
+        `${doc}/views/body`,
+        'delegates in a cycle: document.body -> document.envelope -> document.body',
+    ],
+    // Errors inside and, or, not and comparisons name where they are
+    [
+        'a missing column inside and',
+        [[allow, { and: [{ const: true }, { isNull: column('size') }] }]],
+        `${allow}/and/1/isNull/column`,
+        'document has no column "size"',
+    ],
+    [
+        'a missing column inside or',
+        [[allow, { or: [{ isNull: column('size') }, { const: true }] }]],
+        `${allow}/or/0/isNull/column`,
+        'document has no column "size"',
+    ],
+    [
+        'a missing column inside not',
+        [[allow, { not: { isNull: column('size') } }]],
+        `${allow}/not/isNull/column`,
+        'document has no column "size"',
+    ],
+    [
+        'a missing column on the left of a comparison',
+        [[allow, { eq: [column('size'), literal('x')] }]],
+        `${allow}/eq/0/column`,
+        'document has no column "size"',
+    ],
+    [
+        'a missing column on the right of a comparison',
+        [[allow, { eq: [literal('x'), column('size')] }]],
+        `${allow}/eq/1/column`,
+        'document has no column "size"',
+    ],
+    [
+        'a type error inside and',
+        [[allow, { and: [{ const: true }, { isNull: column('title') }] }]],
+        `${allow}/and/1/isNull`,
+        "is string, which can't be null",
+    ],
+    [
+        'a type error inside or',
+        [[allow, { or: [{ isNull: column('title') }, { const: true }] }]],
+        `${allow}/or/0/isNull`,
+        "is string, which can't be null",
+    ],
+    [
+        'a type error inside not',
+        [[allow, { not: { isNull: column('title') } }]],
+        `${allow}/not/isNull`,
+        "is string, which can't be null",
+    ],
+    [
+        'a missing field on the left of a comparison',
+        [[allow, { eq: [fact('legalHold', 'since'), literal(true)] }]],
+        `${allow}/eq/0/field`,
+        'fact legalHold is boolean, not a record',
+    ],
+    [
+        'a missing field on the right of a comparison',
+        [[allow, { eq: [literal(true), fact('legalHold', 'since')] }]],
+        `${allow}/eq/1/field`,
+        'fact legalHold is boolean, not a record',
     ],
 ];
 
@@ -422,7 +541,18 @@ suite('analyze', () => {
                 'eq of nullable columns',
                 [[allow, { ne: [column('archivedAt'), column('createdAt')] }]],
             ],
+            [
+                'a number literal compared with an integer',
+                [
+                    [`${doc}/columns/revision`, 'integer'],
+                    [allow, { eq: [literal(5), column('revision')] }],
+                ],
+            ],
             ['isNull of a record', [[allow, { not: { isNull: fact('share') } }]]],
+            [
+                'isNull of a field that is never null, of a record that can be',
+                [[allow, { isNull: fact('share', 'views') }]],
+            ],
             ['isNull of the subject', [[allow, { isNull: { context: 'subject' } }]]],
             ['now', [[allow, { le: [{ context: 'now' }, column('createdAt')] }]]],
             ['a constant', [[allow, { const: false }]]],
@@ -571,6 +701,92 @@ suite('analyze', () => {
         ]);
     });
 
+    test('Tells a delegation to the same row from one to another row, and needs every key column immutable', () => {
+        const policy = compile([
+            [
+                '/resources/slot',
+                {
+                    key: ['roomId', 'day'],
+                    columns: { roomId: 'string', day: 'integer', nextDay: 'integer' },
+                    immutable: [],
+                    facts: [{ name: 'nextFrozen', key: ['roomId', 'nextDay'], type: 'boolean' }],
+                    code: [],
+                    views: {
+                        main: {
+                            columns: ['roomId', 'day'],
+                            near: [],
+                            allow: [
+                                {
+                                    name: 'open',
+                                    condition: { eq: [fact('nextFrozen'), literal(false)] },
+                                },
+                                {
+                                    name: 'same',
+                                    condition: {
+                                        visible: { view: 'slot.peek', via: ['roomId', 'day'] },
+                                    },
+                                },
+                            ],
+                            deny: [
+                                {
+                                    name: 'next',
+                                    condition: {
+                                        visible: { view: 'slot.peek', via: ['roomId', 'nextDay'] },
+                                    },
+                                },
+                            ],
+                        },
+                        peek: { columns: ['roomId', 'day'], allow: [], deny: [], near: [] },
+                    },
+                },
+            ],
+            // Another resource, through a column named like this one's key
+            [
+                `${doc}/views/envelope/deny/1`,
+                {
+                    name: 'attached',
+                    condition: { visible: { view: 'attachment.content', via: ['id'] } },
+                },
+            ],
+        ]);
+        const main = policy.resources.get('slot')?.views.get('main');
+        // The key columns are immutable, but nextDay is not
+        expect(main?.allow.map(compiled => [compiled.name, compiled.copySafe])).to.deep.equal([
+            ['open', false],
+            ['same', false],
+        ]);
+        expect(main?.deny.map(compiled => [compiled.name, compiled.copySafe])).to.deep.equal([
+            ['next', false],
+        ]);
+        // A delegation to the same row needs no loader
+        expect(policy.required.loaders).to.deep.equal(['attachment', 'slot']);
+        expect(
+            compile([
+                [
+                    `${doc}/views/envelope/deny/1`,
+                    {
+                        name: 'self',
+                        condition: { visible: { view: 'document.body', via: ['id'] } },
+                    },
+                ],
+            ]).required.loaders
+        ).to.deep.equal([]);
+    });
+
+    test('Marks a rule with a code rule anywhere in it', () => {
+        const policy = compile(
+            [
+                [`${doc}/code/0`, code],
+                [allow, { or: [{ const: false }, { code: 'business' }] }],
+                [`${doc}/views/body/allow/1/condition`, { not: { code: 'business' } }],
+            ],
+            { document: always }
+        );
+        expect(rule(policy, 'allow')?.code).to.equal(true);
+        expect(rule(policy, 'allow', 1)?.code).to.equal(true);
+        expect(rule(policy, 'allow', 2)?.code).to.equal(false);
+    });
+
     test('Requires a source for everything a deny rule reads', () => {
         const policy = compile([
             [
@@ -653,6 +869,7 @@ suite('analyze', () => {
 
     test('Reads the columns of every kind of condition', () => {
         const policy = compile([
+            [`${doc}/columns/tags`, 'set<string>'],
             [
                 deny,
                 {
@@ -661,6 +878,7 @@ suite('analyze', () => {
                         { in: [literal('a'), fact('memberWorkspaces')] },
                         { isNull: column('archivedAt') },
                         { intersects: [literal(['a']), fact('adminOrgs')] },
+                        { intersects: [column('tags'), fact('adminOrgs')] },
                         { not: { const: true } },
                         { lt: [literal(1), column('createdAt')] },
                     ],
@@ -670,6 +888,7 @@ suite('analyze', () => {
         expect([...(rule(policy, 'deny')?.columns ?? [])]).to.deep.equal([
             'title',
             'archivedAt',
+            'tags',
             'createdAt',
         ]);
     });

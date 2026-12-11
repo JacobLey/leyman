@@ -209,14 +209,12 @@ interface ArgType {
      * `[]`, which is a set of any element type.
      */
     readonly emptySet: boolean;
-    readonly literal: boolean;
 }
 
 const plain = (type: TypeInfo): ArgType => ({
     type,
     numberLiteral: false,
     emptySet: false,
-    literal: false,
 });
 
 const literalScalar = (literal: unknown): 'boolean' | 'integer' | 'string' => {
@@ -228,20 +226,19 @@ const literalScalar = (literal: unknown): 'boolean' | 'integer' | 'string' => {
 
 const literalType = (value: Operand & { readonly literal: unknown }): ArgType => {
     const { literal } = value;
+    const isNumber = typeof literal === 'number';
     if (Array.isArray(literal)) {
         const element = typeof literal[0] === 'number' ? 'integer' : 'string';
         return {
             type: { element, kind: 'set', nullable: false },
-            numberLiteral: false,
+            numberLiteral: isNumber,
             emptySet: literal.length === 0,
-            literal: true,
         };
     }
     return {
         type: { kind: 'scalar', scalar: literalScalar(literal), nullable: false },
-        numberLiteral: typeof literal === 'number',
+        numberLiteral: isNumber,
         emptySet: false,
-        literal: true,
     };
 };
 
@@ -249,11 +246,6 @@ const literalValue = (literal: Operand & { readonly literal: unknown }): Runtime
     Array.isArray(literal.literal)
         ? new Set(literal.literal as readonly (number | string)[])
         : (literal.literal as boolean | number | string);
-
-const isNumeric = (type: ArgType): boolean =>
-    type.numberLiteral ||
-    (type.type.kind === 'scalar' &&
-        (type.type.scalar === 'integer' || type.type.scalar === 'timestamp'));
 
 /**
  * Whether two scalar operands can be compared for equality.
@@ -266,11 +258,12 @@ const sharedScalar = (left: ArgType, right: ArgType): string | null => {
     if (left.type.kind !== 'scalar' || right.type.kind !== 'scalar') {
         return null;
     }
-    if (left.numberLiteral && isNumeric(right)) {
-        return right.type.scalar;
-    }
-    if (right.numberLiteral && isNumeric(left)) {
-        return left.type.scalar;
+    // A number literal is an integer, and compares with timestamps too
+    if (
+        (left.numberLiteral && right.type.scalar === 'timestamp') ||
+        (right.numberLiteral && left.type.scalar === 'timestamp')
+    ) {
+        return 'timestamp';
     }
     return left.type.scalar === right.type.scalar ? left.type.scalar : null;
 };
@@ -338,9 +331,12 @@ const collect = (
         operand(condition.isNull, `${path}/isNull`);
     } else if ('visible' in condition) {
         const { view, via } = condition.visible;
-        const [resource = '', viewName = ''] = view.split('.', 2);
-        const target = scope.doc.resources[resource];
-        if (target === undefined || !Object.hasOwn(scope.doc.resources, resource)) {
+        // The shape check holds view ids to `resource.view`
+        const [resource, viewName] = view.split('.') as [string, string];
+        const target = Object.hasOwn(scope.doc.resources, resource)
+            ? scope.doc.resources[resource]
+            : undefined;
+        if (target === undefined) {
             fail(`${path}/visible/view`, `no resource "${resource}"`);
             return;
         }
@@ -362,14 +358,11 @@ const collect = (
             );
         }
         for (const [index, column] of via.entries()) {
-            const viaType = scope.resource.columns.get(column);
+            // Every via column exists (checked above), and key columns are scalars that aren't nullable
+            const viaType = scope.resource.columns.get(column)!;
             const keyColumn = target.key[index]!;
             const keyType = parseValueType(target.columns[keyColumn]!);
-            if (
-                viaType?.kind !== 'scalar' ||
-                keyType.kind !== 'scalar' ||
-                viaType.scalar !== keyType.scalar
-            ) {
+            if (typeName({ ...viaType, nullable: false }) !== typeName(keyType)) {
                 fail(
                     `${path}/visible/via/${index}`,
                     `${column} must have the type of ${resource}.${keyColumn}`
@@ -832,7 +825,7 @@ export const analyze = (
     }
     const resources = new Map<string, CompiledResource>();
     const requiredViewer = new Set<string>();
-    const requiredRow = new Map<string, readonly string[]>();
+    const requiredRow = new Map<string, Set<string>>();
     const requiredLoaders = new Set<string>();
     const edges = new Map<string, Set<string>>();
     for (const [name, draft] of drafts) {
@@ -840,13 +833,14 @@ export const analyze = (
         const sites = ruleSites(name, draft.doc);
         const referenced = new Map<string, string | Condition>();
         const denyReferenced = new Map<string, string | Condition>();
+        const siteRefs = new Map<RuleSite, ReadonlyMap<string, string | Condition>>();
         for (const site of sites) {
-            collect(
-                scope,
-                site.rule.condition,
-                `${site.path}/condition`,
-                site.kind === 'deny' ? denyReferenced : referenced
-            );
+            const refs = new Map<string, string | Condition>();
+            collect(scope, site.rule.condition, `${site.path}/condition`, refs);
+            siteRefs.set(site, refs);
+            for (const [ref, value] of refs) {
+                (site.kind === 'deny' ? denyReferenced : referenced).set(ref, value);
+            }
         }
         for (const [ref, value] of denyReferenced) {
             referenced.set(ref, value);
@@ -894,16 +888,16 @@ export const analyze = (
                         const { view, via } = (
                             condition as { visible: { view: string; via: readonly string[] } }
                         ).visible;
-                        const [resource = ''] = view.split('.', 1);
+                        const [resource] = view.split('.') as [string, string];
                         return {
                             resource,
                             via,
                             kind: 'visible' as const,
                             name: visible,
                             view: view.slice(resource.length + 1),
+                            // A via has as many columns as the target's key (checked by collect)
                             self:
                                 resource === name &&
-                                via.length === draft.key.length &&
                                 via.every((column, index) => column === draft.key[index]),
                         };
                     })
@@ -946,9 +940,8 @@ export const analyze = (
                 site.rule.condition,
                 `${site.path}/condition`
             );
-            const ruleRefs = new Map<string, string | Condition>();
-            collect(scope, site.rule.condition, `${site.path}/condition`, ruleRefs);
-            const ruleTiers = ruleRefs
+            const ruleTiers = siteRefs
+                .get(site)!
                 .keys()
                 .map(ref => tierOf.get(ref)!)
                 .toArray()
@@ -1009,9 +1002,9 @@ export const analyze = (
                     if (entry.kind === 'viewer') {
                         requiredViewer.add(entry.name);
                     } else if (entry.kind === 'row') {
-                        requiredRow.set(name, [
-                            ...new Set([...(requiredRow.get(name) ?? []), entry.name]),
-                        ]);
+                        const facts = requiredRow.get(name) ?? new Set<string>();
+                        facts.add(entry.name);
+                        requiredRow.set(name, facts);
                     } else if (!entry.self) {
                         requiredLoaders.add(entry.resource);
                     }
@@ -1041,7 +1034,7 @@ export const analyze = (
                 [...requiredRow].map(([resource, facts]) => [
                     resource,
                     doc.resources[resource]!.facts.map(fact => fact.name).filter(fact =>
-                        facts.includes(fact)
+                        facts.has(fact)
                     ),
                 ])
             ),
