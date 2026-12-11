@@ -8,6 +8,6 @@ Every implementation follows one [specification](./ts/SPEC.md) and passes the sa
 
 | Directory                         | What it is                                                                       |
 | --------------------------------- | -------------------------------------------------------------------------------- |
-| [`ts`](./ts/)                     | The TypeScript implementation, published as [`lamassu`](https://www.npmjs.com/package/lamassu) |
+| [`ts`](./ts/)                     | The TypeScript implementation (private for now)                                  |
 | [`test-vectors`](./test-vectors/) | The cases every implementation passes (not published)                            |
 | [`ts/SPEC.md`](./ts/SPEC.md)      | The specification, version 0.1                                                   |

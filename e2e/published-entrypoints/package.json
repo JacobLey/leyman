@@ -48,7 +48,6 @@
     "juniper": "workspace:^",
     "juniper-arbitrary": "workspace:^",
     "juniper-validator": "workspace:^",
-    "lamassu": "workspace:^",
     "lease-cache": "workspace:^",
     "lifecycle-planner": "workspace:^",
     "load-populate-files": "workspace:^",

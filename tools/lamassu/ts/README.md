@@ -4,9 +4,6 @@
 
 A typed authorization gate that checks every row before your app sees it, with rules as data, batched fact loading and verdicts that explain themselves.
 
-[![npm package](https://badge.fury.io/js/lamassu.svg)](https://www.npmjs.com/package/lamassu)
-[![License](https://img.shields.io/npm/l/lamassu.svg)](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/LICENSE)
-
 </div>
 
 Most apps check permissions in the handler: load the document, then ask whether this user may see it. Every new endpoint, export or background job has to remember to ask, and the one that forgets leaks. Rules written as code are also opaque: nothing can list which facts they read, batch the lookups for a page of rows, or say why a row was hidden.
@@ -25,9 +22,10 @@ It follows a language-neutral [specification](https://github.com/JacobLey/leyman
 
 Don't use it for rules that need unbounded recursion or a graph search: hierarchies are facts your loaders compute.
 
+It is private for now, so depend on it from the workspace (`"lamassu": "workspace:^"`). It is ESM only, with no dependencies.
+
 ## Contents
 
-- [Install](#install)
 - [Example](#example)
 - [Usage](#usage)
   - [Writing rules](#writing-rules)
@@ -37,14 +35,6 @@ Don't use it for rules that need unbounded recursion or a graph search: hierarch
   - [Copies](#copies)
   - [Importing a policy](#importing-a-policy)
 - [API](#api)
-
-## Install
-
-```sh
-npm i lamassu
-```
-
-ESM only, with no dependencies.
 
 ## Example
 

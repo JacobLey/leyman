@@ -3691,9 +3691,6 @@ importers:
       juniper-validator:
         specifier: workspace:^
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
-      lamassu:
-        specifier: workspace:^
-        version: file:tools/lamassu/ts
       lease-cache:
         specifier: workspace:^
         version: file:tools/lease-cache
@@ -11880,10 +11877,6 @@ packages:
   ky@2.2.0:
     resolution: {integrity: sha512-4+B63kyZt+Y8snQiUGydK1vgY9xYQJZEh9K/nIAIEts+gYJzy1EiAw3BbK8xpWRuWUpN70SNCMjqRGTm75xxIA==}
     engines: {node: '>=22'}
-
-  lamassu@file:tools/lamassu/ts:
-    resolution: {directory: tools/lamassu/ts, type: directory}
-    engines: {node: '>=22.12.0'}
 
   language-subtag-registry@0.3.23:
     resolution: {integrity: sha512-0K65Lea881pHotoGEa5gDlMxt3pctLi2RplBb7Ezh4rRdLEOtgi7n4EwK9lamnUCkKBqaeKRVebTq6BAxSkpXQ==}
@@ -21638,8 +21631,6 @@ snapshots:
       vary: 1.1.2
 
   ky@2.2.0: {}
-
-  lamassu@file:tools/lamassu/ts: {}
 
   language-subtag-registry@0.3.23: {}
 
