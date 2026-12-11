@@ -1,0 +1,319 @@
+{
+  "generatedAt": "2026-12-11T03:49:04.064Z",
+  "commit": "d760edefeb341d4bb8668b0e9dcb84f60127097c",
+  "settings": {
+    "instances": 5,
+    "readsPerInstance": 4,
+    "ttlMs": 60000,
+    "leaseMs": 500,
+    "pollMs": 10,
+    "waitMs": 20000,
+    "stampedeLeaseMs": 10000,
+    "stallMs": 5000
+  },
+  "rows": [
+    {
+      "id": "stampede",
+      "title": "Loads when every instance misses at once",
+      "description": "5 instances each read the same missing key 4 times at once. Times the loader ran."
+    },
+    {
+      "id": "invalidation",
+      "title": "Read after an invalidation that lands mid-load",
+      "description": "One instance reads the row and is still loading when another changes the row and invalidates the key. What the next read returns."
+    },
+    {
+      "id": "crash",
+      "title": "Next read after the loading instance crashes",
+      "description": "The instance loading a key crashes before its load returns, and a read on another instance follows. When that read's load started, from the start of the crashed read, whose lease-cache lease runs out after 500 ms. And whether it cached what it loaded."
+    },
+    {
+      "id": "unavailable-read",
+      "title": "Read while Valkey is down",
+      "description": "Valkey refuses every connection. What a read does."
+    },
+    {
+      "id": "unavailable-invalidate",
+      "title": "Invalidate while Valkey is down",
+      "description": "Valkey refuses every connection. What an invalidation does, which is how the writer finds out the old value may still be cached."
+    },
+    {
+      "id": "commands-miss",
+      "title": "Valkey commands for a miss",
+      "description": "Commands Valkey runs for one read of a missing key that no one else reads, counting a script and each command it runs."
+    },
+    {
+      "id": "commands-hit",
+      "title": "Valkey commands for a hit",
+      "description": "Commands Valkey runs for one read of a cached key, counting a script and each command it runs."
+    }
+  ],
+  "libraries": [
+    {
+      "name": "lease-cache",
+      "packageName": "lease-cache",
+      "version": "0.4.5",
+      "with": [
+        {
+          "packageName": "ioredis",
+          "version": "5.11.1"
+        }
+      ],
+      "unavailableOption": "onUnavailable",
+      "cells": [
+        {
+          "text": "1 load"
+        },
+        {
+          "text": "The new row"
+        },
+        {
+          "text": "Loads 507 ms after the crashed read began, and caches"
+        },
+        {
+          "text": "Loads, and returns the value"
+        },
+        {
+          "text": "Rejects (Stream isn't writeable and enableOfflineQueue options is false)"
+        },
+        {
+          "text": "7"
+        },
+        {
+          "text": "3"
+        }
+      ],
+      "results": {
+        "stampede": {
+          "loads": 1,
+          "reads": 20,
+          "returned": 20
+        },
+        "invalidation": {
+          "inFlightRead": "old",
+          "nextRead": "new"
+        },
+        "crash": {
+          "loadDelayMs": 507,
+          "cached": true
+        },
+        "unavailable": {
+          "read": {
+            "outcome": "resolved",
+            "value": "loaded"
+          },
+          "loads": 1,
+          "invalidate": {
+            "outcome": "rejected",
+            "error": "Stream isn't writeable and enableOfflineQueue options is false"
+          }
+        },
+        "commands": {
+          "miss": 7,
+          "hit": 3
+        }
+      }
+    },
+    {
+      "name": "BentoCache",
+      "packageName": "bentocache",
+      "version": "1.6.1",
+      "with": [
+        {
+          "packageName": "ioredis",
+          "version": "5.11.1"
+        }
+      ],
+      "unavailableOption": "suppressL2Errors: true",
+      "cells": [
+        {
+          "text": "5 loads"
+        },
+        {
+          "text": "The old row, cached until it expires"
+        },
+        {
+          "text": "Loads 0 ms after the crashed read began, and caches"
+        },
+        {
+          "text": "Loads, and returns the value"
+        },
+        {
+          "text": "Resolves, though nothing was deleted"
+        },
+        {
+          "text": "3"
+        },
+        {
+          "text": "1"
+        }
+      ],
+      "results": {
+        "stampede": {
+          "loads": 5,
+          "reads": 20,
+          "returned": 20
+        },
+        "invalidation": {
+          "inFlightRead": "old",
+          "nextRead": "old"
+        },
+        "crash": {
+          "loadDelayMs": 0,
+          "cached": true
+        },
+        "unavailable": {
+          "read": {
+            "outcome": "resolved",
+            "value": "loaded"
+          },
+          "loads": 1,
+          "invalidate": {
+            "outcome": "resolved"
+          }
+        },
+        "commands": {
+          "miss": 3,
+          "hit": 1
+        }
+      }
+    },
+    {
+      "name": "cache-manager",
+      "packageName": "cache-manager",
+      "version": "7.2.9",
+      "with": [
+        {
+          "packageName": "keyv",
+          "version": "5.6.0"
+        },
+        {
+          "packageName": "@keyv/redis",
+          "version": "5.1.6"
+        }
+      ],
+      "unavailableOption": "throwOnErrors: false",
+      "cells": [
+        {
+          "text": "5 loads"
+        },
+        {
+          "text": "The old row, cached until it expires"
+        },
+        {
+          "text": "Loads 8 ms after the crashed read began, and caches"
+        },
+        {
+          "text": "Loads, and returns the value"
+        },
+        {
+          "text": "Resolves, though nothing was deleted"
+        },
+        {
+          "text": "2"
+        },
+        {
+          "text": "1"
+        }
+      ],
+      "results": {
+        "stampede": {
+          "loads": 5,
+          "reads": 20,
+          "returned": 20
+        },
+        "invalidation": {
+          "inFlightRead": "old",
+          "nextRead": "old"
+        },
+        "crash": {
+          "loadDelayMs": 8,
+          "cached": true
+        },
+        "unavailable": {
+          "read": {
+            "outcome": "resolved",
+            "value": "loaded"
+          },
+          "loads": 1,
+          "invalidate": {
+            "outcome": "resolved"
+          }
+        },
+        "commands": {
+          "miss": 2,
+          "hit": 1
+        }
+      }
+    },
+    {
+      "name": "cachified",
+      "packageName": "@epic-web/cachified",
+      "version": "5.7.2",
+      "with": [
+        {
+          "packageName": "cachified-redis-adapter",
+          "version": "2.0.2"
+        },
+        {
+          "packageName": "redis",
+          "version": "6.3.1"
+        }
+      ],
+      "unavailableOption": null,
+      "cells": [
+        {
+          "text": "5 loads"
+        },
+        {
+          "text": "The old row, cached until it expires"
+        },
+        {
+          "text": "Loads 0 ms after the crashed read began, and caches"
+        },
+        {
+          "text": "Rejects (The client is offline)"
+        },
+        {
+          "text": "Rejects (The client is offline)"
+        },
+        {
+          "text": "2"
+        },
+        {
+          "text": "1"
+        }
+      ],
+      "results": {
+        "stampede": {
+          "loads": 5,
+          "reads": 20,
+          "returned": 20
+        },
+        "invalidation": {
+          "inFlightRead": "old",
+          "nextRead": "old"
+        },
+        "crash": {
+          "loadDelayMs": 0,
+          "cached": true
+        },
+        "unavailable": {
+          "read": {
+            "outcome": "rejected",
+            "error": "The client is offline"
+          },
+          "loads": 0,
+          "invalidate": {
+            "outcome": "rejected",
+            "error": "The client is offline"
+          }
+        },
+        "commands": {
+          "miss": 2,
+          "hit": 1
+        }
+      }
+    }
+  ]
+}

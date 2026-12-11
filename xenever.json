@@ -1,6 +1,6 @@
 {
-  "commit": "01b53bafe860d2e8f704ecc6fff81cc5733eac61",
-  "generatedAt": "2026-12-10T01:06:49.403Z",
+  "commit": "d760edefeb341d4bb8668b0e9dcb84f60127097c",
+  "generatedAt": "2026-12-11T03:49:07.134Z",
   "probes": [
     {
       "feature": "One or many, from maxOccurs",
@@ -769,12 +769,12 @@
         }
       ],
       "bundle": {
-        "minified": 84660,
-        "gzip": 28692,
+        "minified": 85818,
+        "gzip": 29188,
         "nodeBuiltins": []
       },
       "parse": {
-        "ms": 16.484191999999894
+        "ms": 18.32695600000011
       }
     },
     {
@@ -1125,8 +1125,8 @@
         }
       ],
       "bundle": {
-        "minified": 7172894,
-        "gzip": 1645046,
+        "minified": 7172922,
+        "gzip": 1645057,
         "nodeBuiltins": [
           "crypto",
           "fs",
@@ -1140,7 +1140,7 @@
         ]
       },
       "parse": {
-        "ms": 21.381781000000046
+        "ms": 23.26649899999984
       }
     },
     {
@@ -1496,13 +1496,13 @@
         ]
       },
       "parse": {
-        "ms": 13.696195999999873
+        "ms": 14.972523999999794
       }
     },
     {
       "name": "fast-xml-parser",
       "packageName": "fast-xml-parser",
-      "version": "5.12.0",
+      "version": "5.12.1",
       "errors": [],
       "probes": [
         {
@@ -1813,12 +1813,12 @@
         }
       ],
       "bundle": {
-        "minified": 64632,
-        "gzip": 21727,
+        "minified": 64667,
+        "gzip": 21732,
         "nodeBuiltins": []
       },
       "parse": {
-        "ms": 12.538809000000128
+        "ms": 12.987523000000238
       }
     }
   ]

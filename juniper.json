@@ -1,0 +1,785 @@
+{
+  "generatedAt": "2026-12-11T03:49:01.540Z",
+  "commit": "d760edefeb341d4bb8668b0e9dcb84f60127097c",
+  "samples": [
+    {
+      "schema": "user",
+      "label": "every required key",
+      "value": {
+        "id": "usr_1",
+        "email": "ann@example.com",
+        "name": "Ann",
+        "createdAt": "2026-12-10T00:00:00Z",
+        "tags": [
+          "admin"
+        ]
+      },
+      "valid": true
+    },
+    {
+      "schema": "user",
+      "label": "a null nickname",
+      "value": {
+        "id": "usr_1",
+        "email": "ann@example.com",
+        "name": "Ann",
+        "createdAt": "2026-12-10T00:00:00Z",
+        "tags": [
+          "admin"
+        ],
+        "nickname": null
+      },
+      "valid": true
+    },
+    {
+      "schema": "user",
+      "label": "every optional key",
+      "value": {
+        "id": "usr_1",
+        "email": "ann@example.com",
+        "name": "Ann",
+        "createdAt": "2026-12-10T00:00:00Z",
+        "tags": [
+          "admin"
+        ],
+        "nickname": "Annie",
+        "age": 30
+      },
+      "valid": true
+    },
+    {
+      "schema": "user",
+      "label": "no email",
+      "value": {
+        "id": "usr_1",
+        "name": "Ann",
+        "createdAt": "2026-12-10T00:00:00Z",
+        "tags": [
+          "admin"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "schema": "user",
+      "label": "an id without the usr_ prefix",
+      "value": {
+        "id": "user_1",
+        "email": "ann@example.com",
+        "name": "Ann",
+        "createdAt": "2026-12-10T00:00:00Z",
+        "tags": [
+          "admin"
+        ]
+      },
+      "valid": false
+    },
+    {
+      "schema": "user",
+      "label": "a numeric nickname",
+      "value": {
+        "id": "usr_1",
+        "email": "ann@example.com",
+        "name": "Ann",
+        "createdAt": "2026-12-10T00:00:00Z",
+        "tags": [
+          "admin"
+        ],
+        "nickname": 5
+      },
+      "valid": false
+    },
+    {
+      "schema": "pair",
+      "label": "a string and a number",
+      "value": [
+        "a",
+        1
+      ],
+      "valid": true
+    },
+    {
+      "schema": "pair",
+      "label": "one item",
+      "value": [
+        "a"
+      ],
+      "valid": false
+    },
+    {
+      "schema": "pair",
+      "label": "an extra item",
+      "value": [
+        "a",
+        1,
+        2
+      ],
+      "valid": false
+    },
+    {
+      "schema": "pair",
+      "label": "the items swapped",
+      "value": [
+        1,
+        "a"
+      ],
+      "valid": false
+    },
+    {
+      "schema": "shape",
+      "label": "a circle",
+      "value": {
+        "kind": "circle",
+        "radius": 1
+      },
+      "valid": true
+    },
+    {
+      "schema": "shape",
+      "label": "a square",
+      "value": {
+        "kind": "square",
+        "side": 2
+      },
+      "valid": true
+    },
+    {
+      "schema": "shape",
+      "label": "a circle with a square's side",
+      "value": {
+        "kind": "circle",
+        "side": 2
+      },
+      "valid": false
+    },
+    {
+      "schema": "shape",
+      "label": "an unknown kind",
+      "value": {
+        "kind": "triangle",
+        "side": 1
+      },
+      "valid": false
+    },
+    {
+      "schema": "tree",
+      "label": "a leaf",
+      "value": {
+        "value": 1,
+        "children": []
+      },
+      "valid": true
+    },
+    {
+      "schema": "tree",
+      "label": "a node with a child",
+      "value": {
+        "value": 1,
+        "children": [
+          {
+            "value": 2,
+            "children": []
+          }
+        ]
+      },
+      "valid": true
+    },
+    {
+      "schema": "tree",
+      "label": "no children",
+      "value": {
+        "value": 1
+      },
+      "valid": false
+    },
+    {
+      "schema": "tree",
+      "label": "a child with a string value",
+      "value": {
+        "value": 1,
+        "children": [
+          {
+            "value": "x",
+            "children": []
+          }
+        ]
+      },
+      "valid": false
+    }
+  ],
+  "schemas": [
+    "user",
+    "pair",
+    "shape",
+    "tree"
+  ],
+  "rows": [
+    {
+      "id": "json-schema",
+      "title": "Valid JSON Schema 2020-12",
+      "description": "Each schema is emitted as JSON Schema 2020-12 and compiled by Ajv outside strict mode, which checks it against the 2020-12 meta-schema and resolves its references. Schemas that pass."
+    },
+    {
+      "id": "strict",
+      "title": "Compiles in Ajv's strict mode",
+      "description": "Each schema compiled by Ajv 2020-12 with strict: true and ajv-formats, which rejects unknown keywords and formats, and keywords for a type the schema does not have. Schemas that pass."
+    },
+    {
+      "id": "schema-samples",
+      "title": "JSON Schema accepts the right samples",
+      "description": "Each schema has samples that are valid or invalid by design. Samples the emitted JSON Schema, compiled outside strict mode, gets right."
+    },
+    {
+      "id": "type-samples",
+      "title": "Inferred type accepts the right samples",
+      "description": "The same samples, each assigned to the schema's inferred type and checked by TypeScript with strict and exactOptionalPropertyTypes. None breaks a rule a type can't express, such as a length, a pattern or a format. Samples the type gets right."
+    },
+    {
+      "id": "openapi-valid",
+      "title": "Valid OpenAPI 3.0",
+      "description": "Every schema emitted for OpenAPI 3.0 and placed in components.schemas, with any definitions it needs, then the document checked by @apidevtools/swagger-parser against OpenAPI 3.0's own schema."
+    },
+    {
+      "id": "openapi-samples",
+      "title": "OpenAPI 3.0 schemas accept the right samples",
+      "description": "The same samples, each checked against its schema's place in that document, with references resolved in the document as OpenAPI resolves them. OpenAPI 3.0 has no way to type each item of a tuple. Samples the schemas get right."
+    },
+    {
+      "id": "wrong-type-keyword",
+      "title": "A keyword for another type fails to compile",
+      "description": "maxLength, a string keyword, set on a number. Whether TypeScript reports it.",
+      "probe": "wrongTypeKeyword"
+    },
+    {
+      "id": "misspelled-keyword",
+      "title": "A misspelled keyword fails to compile",
+      "description": "maxLength spelled maxLenght, on a string. Whether TypeScript reports it.",
+      "probe": "misspelledKeyword"
+    },
+    {
+      "id": "annotation-keyword",
+      "title": "A keyword set as an annotation fails to compile",
+      "description": "maximum, a validation keyword, set through the API for annotations (metadata), which puts it in the emitted JSON Schema without the library itself enforcing it. Whether TypeScript reports it.",
+      "probe": "annotationKeyword"
+    },
+    {
+      "id": "required-mismatch",
+      "title": "A required key missing from properties fails to compile",
+      "description": "required lists foobar, where properties has fooBar. Whether TypeScript reports it. A library that derives required from the properties can't make this mistake.",
+      "probe": "requiredMismatch"
+    },
+    {
+      "id": "bundle",
+      "title": "Bundle size, minified and gzipped",
+      "description": "What it takes to build these schemas and emit them (as JSON Schema 2020-12 and, where there is one, OpenAPI 3.0), bundled by esbuild for the browser, minified, and gzipped at the best compression. Documentation only, never a test."
+    }
+  ],
+  "libraries": [
+    {
+      "results": {
+        "jsonSchema": {
+          "user": null,
+          "pair": null,
+          "shape": null,
+          "tree": null
+        },
+        "strict": {
+          "user": null,
+          "pair": null,
+          "shape": null,
+          "tree": null
+        },
+        "schemaSamples": {
+          "wrong": [],
+          "unchecked": {}
+        },
+        "typeSamples": {
+          "wrong": [],
+          "unchecked": {}
+        },
+        "probes": {
+          "wrongTypeKeyword": "caught",
+          "misspelledKeyword": "caught",
+          "annotationKeyword": "caught",
+          "requiredMismatch": "caught"
+        },
+        "openApi30": {
+          "error": null,
+          "samples": {
+            "wrong": [
+              "pair: the items swapped"
+            ],
+            "unchecked": {}
+          }
+        },
+        "bundle": {
+          "minified": 25539,
+          "gzip": 7966
+        }
+      },
+      "name": "Juniper",
+      "packageName": "juniper",
+      "version": "2.10.1",
+      "with": [],
+      "probes": {
+        "wrongTypeKeyword": {
+          "control": "numberSchema({ maximum: 10 })",
+          "mistake": "numberSchema({ maxLength: 10 })"
+        },
+        "misspelledKeyword": {
+          "control": "stringSchema({ maxLength: 10 })",
+          "mistake": "stringSchema({ maxLenght: 10 })"
+        },
+        "annotationKeyword": {
+          "control": "numberSchema().metadata('x-unit', 'cm')",
+          "mistake": "numberSchema().metadata('maximum', 5)"
+        },
+        "requiredMismatch": {
+          "control": "objectSchema({ properties: { fooBar: stringSchema() }, required: ['fooBar'] })",
+          "mistake": "objectSchema({ properties: { fooBar: stringSchema() }, required: ['foobar'] })"
+        }
+      },
+      "cells": [
+        {
+          "text": "All 4 schemas"
+        },
+        {
+          "text": "All 4 schemas"
+        },
+        {
+          "text": "All 18 samples"
+        },
+        {
+          "text": "All 18 samples"
+        },
+        {
+          "text": "Valid"
+        },
+        {
+          "text": "17 of 18. Accepts pair: the items swapped."
+        },
+        {
+          "text": "Compile error"
+        },
+        {
+          "text": "Compile error"
+        },
+        {
+          "text": "Compile error"
+        },
+        {
+          "text": "Compile error"
+        },
+        {
+          "text": "8.0 kB (25.5 kB minified)"
+        }
+      ]
+    },
+    {
+      "results": {
+        "jsonSchema": {
+          "user": null,
+          "pair": "schema is invalid: data/items must be object,boolean",
+          "shape": null,
+          "tree": null
+        },
+        "strict": {
+          "user": null,
+          "pair": "schema is invalid: data/items must be object,boolean",
+          "shape": null,
+          "tree": null
+        },
+        "schemaSamples": {
+          "wrong": [],
+          "unchecked": {
+            "pair": "schema is invalid: data/items must be object,boolean"
+          }
+        },
+        "typeSamples": {
+          "wrong": [],
+          "unchecked": {}
+        },
+        "probes": {
+          "wrongTypeKeyword": "compiles",
+          "misspelledKeyword": "compiles",
+          "annotationKeyword": {
+            "cannot": "annotations go in the same options as keywords"
+          },
+          "requiredMismatch": {
+            "cannot": "`required` comes from which properties are optional"
+          }
+        },
+        "openApi30": null,
+        "bundle": {
+          "minified": 77565,
+          "gzip": 19822
+        }
+      },
+      "name": "TypeBox",
+      "packageName": "typebox",
+      "version": "1.4.3",
+      "with": [],
+      "probes": {
+        "wrongTypeKeyword": {
+          "control": "Type.Number({ maximum: 10 })",
+          "mistake": "Type.Number({ maxLength: 10 })"
+        },
+        "misspelledKeyword": {
+          "control": "Type.String({ maxLength: 10 })",
+          "mistake": "Type.String({ maxLenght: 10 })"
+        },
+        "annotationKeyword": {
+          "cannot": "annotations go in the same options as keywords"
+        },
+        "requiredMismatch": {
+          "cannot": "`required` comes from which properties are optional"
+        }
+      },
+      "cells": [
+        {
+          "text": "3 of 4. pair: schema is invalid: data/items must be object,boolean"
+        },
+        {
+          "text": "3 of 4. pair: schema is invalid: data/items must be object,boolean"
+        },
+        {
+          "text": "14 of 14 checked. 4 not checked: pair (schema is invalid: data/items must be object,boolean)."
+        },
+        {
+          "text": "All 18 samples"
+        },
+        {
+          "text": "No OpenAPI 3.0 output"
+        },
+        {
+          "text": "No OpenAPI 3.0 output"
+        },
+        {
+          "text": "Compiles"
+        },
+        {
+          "text": "Compiles"
+        },
+        {
+          "text": "Can't be written: annotations go in the same options as keywords"
+        },
+        {
+          "text": "Can't be written: `required` comes from which properties are optional"
+        },
+        {
+          "text": "19.8 kB (77.6 kB minified)"
+        }
+      ]
+    },
+    {
+      "results": {
+        "jsonSchema": {
+          "user": null,
+          "pair": null,
+          "shape": null,
+          "tree": null
+        },
+        "strict": {
+          "user": null,
+          "pair": null,
+          "shape": null,
+          "tree": null
+        },
+        "schemaSamples": {
+          "wrong": [],
+          "unchecked": {}
+        },
+        "typeSamples": {
+          "wrong": [],
+          "unchecked": {}
+        },
+        "probes": {
+          "wrongTypeKeyword": "caught",
+          "misspelledKeyword": "caught",
+          "annotationKeyword": "compiles",
+          "requiredMismatch": {
+            "cannot": "`required` comes from which properties are optional"
+          }
+        },
+        "openApi30": {
+          "error": "Swagger schema validation failed.\n  #/components/schemas/user must NOT have additional properties\n  #/components/schemas/user must have required property '$ref'\n  #/components/schemas/user must match exactly one schema in oneOf\n  #/components/schemas/pair must NOT have additional properties\n  #/com…",
+          "samples": {
+            "wrong": [
+              "pair: the items swapped"
+            ],
+            "unchecked": {}
+          }
+        },
+        "bundle": {
+          "minified": 103027,
+          "gzip": 30005
+        }
+      },
+      "name": "Zod",
+      "packageName": "zod",
+      "version": "4.6.7",
+      "with": [],
+      "probes": {
+        "wrongTypeKeyword": {
+          "control": "z.number().max(10)",
+          "mistake": "z.number().maxLength(10)"
+        },
+        "misspelledKeyword": {
+          "control": "z.string().max(10)",
+          "mistake": "z.string().maxLenght(10)"
+        },
+        "annotationKeyword": {
+          "control": "z.number().meta({ 'x-unit': 'cm' })",
+          "mistake": "z.number().meta({ maximum: 5 })"
+        },
+        "requiredMismatch": {
+          "cannot": "`required` comes from which properties are optional"
+        }
+      },
+      "cells": [
+        {
+          "text": "All 4 schemas"
+        },
+        {
+          "text": "All 4 schemas"
+        },
+        {
+          "text": "All 18 samples"
+        },
+        {
+          "text": "All 18 samples"
+        },
+        {
+          "text": "Invalid: Swagger schema validation failed.\n  #/components/schemas/user must NOT have additional properties\n  #/components/schemas/user must have required property '$ref'\n  #/components/schemas/user must match exactly one schema in oneOf\n  #/components/schemas/pair must NOT have additional properties\n  #/com…"
+        },
+        {
+          "text": "17 of 18. Accepts pair: the items swapped."
+        },
+        {
+          "text": "Compile error"
+        },
+        {
+          "text": "Compile error"
+        },
+        {
+          "text": "Compiles"
+        },
+        {
+          "text": "Can't be written: `required` comes from which properties are optional"
+        },
+        {
+          "text": "30.0 kB (103.0 kB minified)"
+        }
+      ]
+    },
+    {
+      "results": {
+        "jsonSchema": {
+          "user": null,
+          "pair": null,
+          "shape": null,
+          "tree": null
+        },
+        "strict": {
+          "user": null,
+          "pair": null,
+          "shape": null,
+          "tree": null
+        },
+        "schemaSamples": {
+          "wrong": [],
+          "unchecked": {}
+        },
+        "typeSamples": {
+          "wrong": [],
+          "unchecked": {}
+        },
+        "probes": {
+          "wrongTypeKeyword": "caught",
+          "misspelledKeyword": "caught",
+          "annotationKeyword": "compiles",
+          "requiredMismatch": {
+            "cannot": "`required` comes from which properties are optional"
+          }
+        },
+        "openApi30": {
+          "error": "Swagger schema validation failed.\n  #/components/schemas/user must NOT have additional properties\n  #/components/schemas/user must have required property '$ref'\n  #/components/schemas/user must match exactly one schema in oneOf\n  #/components/schemas/pair must NOT have additional properties\n  #/com…",
+          "samples": {
+            "wrong": [
+              "pair: the items swapped"
+            ],
+            "unchecked": {}
+          }
+        },
+        "bundle": {
+          "minified": 52285,
+          "gzip": 16517
+        }
+      },
+      "name": "Zod Mini",
+      "packageName": "zod",
+      "version": "4.6.7",
+      "with": [],
+      "probes": {
+        "wrongTypeKeyword": {
+          "control": "z.number().check(z.maximum(10))",
+          "mistake": "z.number().check(z.maxLength(10))"
+        },
+        "misspelledKeyword": {
+          "control": "z.string().check(z.maxLength(10))",
+          "mistake": "z.string().check(z.maxLenght(10))"
+        },
+        "annotationKeyword": {
+          "control": "z.number().check(z.meta({ 'x-unit': 'cm' }))",
+          "mistake": "z.number().check(z.meta({ maximum: 5 }))"
+        },
+        "requiredMismatch": {
+          "cannot": "`required` comes from which properties are optional"
+        }
+      },
+      "cells": [
+        {
+          "text": "All 4 schemas"
+        },
+        {
+          "text": "All 4 schemas"
+        },
+        {
+          "text": "All 18 samples"
+        },
+        {
+          "text": "All 18 samples"
+        },
+        {
+          "text": "Invalid: Swagger schema validation failed.\n  #/components/schemas/user must NOT have additional properties\n  #/components/schemas/user must have required property '$ref'\n  #/components/schemas/user must match exactly one schema in oneOf\n  #/components/schemas/pair must NOT have additional properties\n  #/com…"
+        },
+        {
+          "text": "17 of 18. Accepts pair: the items swapped."
+        },
+        {
+          "text": "Compile error"
+        },
+        {
+          "text": "Compile error"
+        },
+        {
+          "text": "Compiles"
+        },
+        {
+          "text": "Can't be written: `required` comes from which properties are optional"
+        },
+        {
+          "text": "16.5 kB (52.3 kB minified)"
+        }
+      ]
+    },
+    {
+      "results": {
+        "jsonSchema": {
+          "user": null,
+          "pair": null,
+          "shape": null,
+          "tree": null
+        },
+        "strict": {
+          "user": null,
+          "pair": null,
+          "shape": null,
+          "tree": null
+        },
+        "schemaSamples": {
+          "wrong": [],
+          "unchecked": {}
+        },
+        "typeSamples": {
+          "wrong": [
+            "user: an id without the usr_ prefix"
+          ],
+          "unchecked": {}
+        },
+        "probes": {
+          "wrongTypeKeyword": "caught",
+          "misspelledKeyword": "caught",
+          "annotationKeyword": "compiles",
+          "requiredMismatch": {
+            "cannot": "`required` comes from which properties are optional"
+          }
+        },
+        "openApi30": {
+          "error": null,
+          "samples": {
+            "wrong": [
+              "pair: the items swapped"
+            ],
+            "unchecked": {}
+          }
+        },
+        "bundle": {
+          "minified": 22581,
+          "gzip": 6005
+        }
+      },
+      "name": "Valibot",
+      "packageName": "valibot",
+      "version": "1.5.0",
+      "with": [
+        {
+          "packageName": "@valibot/to-json-schema",
+          "version": "1.8.0"
+        }
+      ],
+      "probes": {
+        "wrongTypeKeyword": {
+          "control": "v.pipe(v.number(), v.maxValue(10))",
+          "mistake": "v.pipe(v.number(), v.maxLength(10))"
+        },
+        "misspelledKeyword": {
+          "control": "v.pipe(v.string(), v.maxLength(10))",
+          "mistake": "v.pipe(v.string(), v.maxLenght(10))"
+        },
+        "annotationKeyword": {
+          "control": "v.pipe(v.number(), v.metadata({ 'x-unit': 'cm' }))",
+          "mistake": "v.pipe(v.number(), v.metadata({ maximum: 5 }))"
+        },
+        "requiredMismatch": {
+          "cannot": "`required` comes from which properties are optional"
+        }
+      },
+      "cells": [
+        {
+          "text": "All 4 schemas"
+        },
+        {
+          "text": "All 4 schemas"
+        },
+        {
+          "text": "All 18 samples"
+        },
+        {
+          "text": "17 of 18. Accepts user: an id without the usr_ prefix."
+        },
+        {
+          "text": "Valid"
+        },
+        {
+          "text": "17 of 18. Accepts pair: the items swapped."
+        },
+        {
+          "text": "Compile error"
+        },
+        {
+          "text": "Compile error"
+        },
+        {
+          "text": "Compiles"
+        },
+        {
+          "text": "Can't be written: `required` comes from which properties are optional"
+        },
+        {
+          "text": "6.0 kB (22.6 kB minified)"
+        }
+      ]
+    }
+  ]
+}
