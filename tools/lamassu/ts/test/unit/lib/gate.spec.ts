@@ -968,6 +968,91 @@ suite('gate', () => {
         });
     });
 
+    test("Decides a delegation's target once per gate, so its code rules run and are audited once", async () => {
+        let runs = 0;
+        const tickets = definePolicy(
+            {
+                lamassu: '0.1',
+                subject: 'string',
+                facts: [],
+                resources: {
+                    comment: {
+                        key: ['id'],
+                        columns: { id: 'string', ticketId: 'string' },
+                        immutable: [],
+                        facts: [],
+                        code: [],
+                        views: {
+                            text: {
+                                columns: ['id'],
+                                allow: [
+                                    {
+                                        name: 'onTicket',
+                                        condition: {
+                                            visible: { view: 'ticket.summary', via: ['ticketId'] },
+                                        },
+                                    },
+                                ],
+                                deny: [],
+                                near: [],
+                            },
+                        },
+                    },
+                    ticket: {
+                        key: ['id'],
+                        columns: { id: 'string' },
+                        immutable: [],
+                        facts: [],
+                        code: [{ name: 'open', columns: [], facts: [] }],
+                        views: {
+                            summary: {
+                                columns: ['id'],
+                                allow: [{ name: 'isOpen', condition: { code: 'open' } }],
+                                deny: [],
+                                near: [],
+                            },
+                        },
+                    },
+                },
+            },
+            {
+                code: {
+                    ticket: {
+                        open: () => {
+                            runs += 1;
+                            return true;
+                        },
+                    },
+                },
+            }
+        );
+        const audit: unknown[] = [];
+        const gate = createGate(tickets, {
+            principal: ada,
+            now: 0,
+            sources: {
+                facts: {},
+                resources: { ticket: { load: keys => keys.map(key => ({ ...key })) } },
+            },
+            audit: entry => {
+                audit.push(entry);
+            },
+        });
+        const comments = [
+            { id: 'c1', ticketId: 't1' },
+            { id: 'c2', ticketId: 't2' },
+        ];
+        const first = await gate.filter('comment', comments.slice(0, 1), { views: ['text'] });
+        expect(first.visible.map(row => row.id)).to.deep.equal(['c1']);
+        const { visible } = await gate.filter('comment', comments, { views: ['text'] });
+        expect(visible.map(row => row.id)).to.deep.equal(['c1', 'c2']);
+        expect(runs).to.equal(2);
+        expect(audit.map(entry => (entry as { keys: unknown }).keys)).to.deep.equal([
+            [{ id: 't1' }],
+            [{ id: 't2' }],
+        ]);
+    });
+
     suite('Principals', () => {
         test('Denies a view outside a delegated scope before any rule runs', async () => {
             const principal: Principal = {

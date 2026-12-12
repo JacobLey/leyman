@@ -1101,11 +1101,17 @@ export const createRuntimeGate = (
             );
             return;
         }
-        // Only rows waiting on the delegation are here: their via values aren't null, and their targets aren't memoized
+        // Only rows waiting on the delegation are here, so their via values aren't null. A target whose standing an
+        // earlier call recorded isn't decided again, so its code rules don't run again (SPEC.md, "Audit")
         const keys = new Map<string, Key>();
         for (const row of rows) {
             const key = targetKey(entry, row)!;
-            keys.set(key.id, key.key);
+            if (!visibleMemo.has(`${view.id}:${key.id}`)) {
+                keys.set(key.id, key.key);
+            }
+        }
+        if (keys.size === 0) {
+            return;
         }
         const loaded = await loadRows(target, keys);
         const found = loaded
