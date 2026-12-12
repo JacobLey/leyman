@@ -1,5 +1,11 @@
 # @leyman/check-package
 
+## 0.4.1
+
+### Patch Changes
+
+- 1296c12: Document in the README that the CLI also prints why and exits with 1 when the package directory or its `package.json` is missing, as `checkPackage` rejects with `CheckPackageDirectoryError`.
+
 ## 0.4.0
 
 ### Minor Changes

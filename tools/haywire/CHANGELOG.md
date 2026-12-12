@@ -1,5 +1,11 @@
 # haywire
 
+## 2.0.12
+
+### Patch Changes
+
+- b44fa4d: README and WHY: compare with typed-inject, which also checks dependencies at compile time.
+
 ## 2.0.11
 
 ### Patch Changes

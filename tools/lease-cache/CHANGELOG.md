@@ -1,5 +1,12 @@
 # lease-cache
 
+## 0.4.6
+
+### Patch Changes
+
+- 0cbd95b: README and WHY: link to the new [comparison page](https://jacobley.github.io/leyman/packages/lease-cache/comparison), which runs lease-cache, BentoCache, cache-manager and cachified through the same scenarios on Valkey every night, in place of the hand-written comparison from October 2026. What the report doesn't cover stays in the WHY file, with the versions inspected.
+- 47f0530: Document in the README that `undefined` is the only loaded value checked at runtime, so a `Date` in a value typed `any` is cached as a string while the read that loaded it returns the `Date`.
+
 ## 0.4.5
 
 ### Patch Changes
