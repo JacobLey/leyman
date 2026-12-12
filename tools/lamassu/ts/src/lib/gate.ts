@@ -196,7 +196,7 @@ const playOf = (principal: Principal): Play => {
 };
 
 const resourceOf = (policy: CompiledPolicy, name: string): CompiledResource => {
-    const resource = typeof name === 'string' ? policy.resources.get(name) : undefined;
+    const resource = policy.resources.get(name);
     if (resource === undefined) {
         throw new LamassuUsageError(`The policy has no resource ${JSON.stringify(name)}`);
     }
@@ -204,7 +204,7 @@ const resourceOf = (policy: CompiledPolicy, name: string): CompiledResource => {
 };
 
 const viewOf = (resource: CompiledResource, name: string): CompiledView => {
-    const view = typeof name === 'string' ? resource.views.get(name) : undefined;
+    const view = resource.views.get(name);
     if (view === undefined) {
         throw new LamassuUsageError(`${resource.name} has no view ${JSON.stringify(name)}`);
     }
@@ -591,7 +591,7 @@ export const createRuntimeGate = (
             );
         }
         for (const [index, key] of keys.entries()) {
-            if (index >= answers.length || answers[index] === undefined) {
+            if (answers[index] === undefined) {
                 throw new LamassuLoaderError(
                     name,
                     `didn't answer key ${JSON.stringify(key)} (null is an answer; a missing one fails closed)`
@@ -847,9 +847,7 @@ export const createRuntimeGate = (
                     use = { resource: code.resource, rule: code.name, keys: new Map() };
                     call.code.set(id, use);
                 }
-                if (!use.keys.has(row.keyId)) {
-                    use.keys.set(row.keyId, row.key);
-                }
+                use.keys.set(row.keyId, row.key);
             },
             now,
             subject,
@@ -1103,15 +1101,11 @@ export const createRuntimeGate = (
             );
             return;
         }
+        // Only rows waiting on the delegation are here: their via values aren't null, and their targets aren't memoized
         const keys = new Map<string, Key>();
         for (const row of rows) {
-            const key = targetKey(entry, row);
-            if (key !== null && !visibleMemo.has(`${view.id}:${key.id}`) && !keys.has(key.id)) {
-                keys.set(key.id, key.key);
-            }
-        }
-        if (keys.size === 0) {
-            return;
+            const key = targetKey(entry, row)!;
+            keys.set(key.id, key.key);
         }
         const loaded = await loadRows(target, keys);
         const found = loaded
@@ -1199,7 +1193,7 @@ export const createRuntimeGate = (
      * @returns the row, or `null` when a required view was denied
      */
     const output = (row: Prepared, mine: readonly Unit[], required: number): Row | null => {
-        if (mine.slice(0, required).some(unit => unit.verdict?.decision !== 'allow')) {
+        if (mine.slice(0, required).some(unit => unit.verdict!.decision !== 'allow')) {
             return null;
         }
         const value = pick(
@@ -1209,7 +1203,7 @@ export const createRuntimeGate = (
         const views: Record<string, unknown> = {};
         for (const unit of mine.slice(required)) {
             views[unit.view.name] =
-                unit.verdict?.decision === 'allow'
+                unit.verdict!.decision === 'allow'
                     ? freeze({ granted: true, value: freeze(pick(row.raw, unit.view.columns)) })
                     : freeze({ granted: false });
         }
@@ -1260,7 +1254,7 @@ export const createRuntimeGate = (
             await ready();
             const { results, units, required, views } = await gated(resourceName, rows, request);
             const denied = units.filter(
-                (unit, index) => index % views < required && unit.verdict?.decision !== 'allow'
+                (unit, index) => index % views < required && unit.verdict!.decision !== 'allow'
             );
             if (denied.length > 0) {
                 throw new LamassuDeniedError(denied.map(unit => unit.verdict!));
@@ -1293,8 +1287,8 @@ export const createRuntimeGate = (
                 return freeze({ found: false as const });
             }
             const { results } = await gated(resourceName, [row], request, loaderFail(resource));
-            const [value] = results;
-            return value === null || value === undefined
+            const [value] = results as readonly [Row | null];
+            return value === null
                 ? freeze({ found: false as const })
                 : freeze({ found: true as const, value });
         },
@@ -1317,15 +1311,11 @@ export const createRuntimeGate = (
             for (const [index, row] of prepared.entries()) {
                 const mine = units.slice(index * views.length, (index + 1) * views.length);
                 if (
-                    mine.slice(0, required.length).some(unit => unit.verdict?.decision === 'deny')
+                    mine.slice(0, required.length).some(unit => unit.verdict!.decision === 'deny')
                 ) {
                     denied.push(row.key);
-                } else if (
-                    mine
-                        .slice(0, required.length)
-                        .every(unit => unit.verdict?.decision === 'allow') &&
-                    mine.slice(required.length).every(unit => unit.verdict?.decision !== 'recheck')
-                ) {
+                } else if (mine.every(unit => unit.verdict!.decision !== 'recheck')) {
+                    // No required view is denied or recheck, so every one is allowed
                     allowed.push(output(row, mine, required.length)!);
                 } else {
                     // A required view, or an optional one, can't be decided from the copy

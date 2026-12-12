@@ -16,7 +16,7 @@ import {
 } from '#internal/lib/errors.js';
 import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
 import { domainDocument } from '#test/helpers/domain.js';
-import { labItems, labPolicy, labWorld } from '#test/helpers/lab.js';
+import { labDocument, labItems, labPolicy, labWorld } from '#test/helpers/lab.js';
 import {
     domainWorld,
     pickRows,
@@ -24,6 +24,7 @@ import {
     randomRequest,
     randomWorld,
 } from '#test/helpers/world.js';
+import { policies } from '#test/vectors/cases.js';
 
 type Row = Readonly<Record<string, unknown>>;
 type AnyGate = Gate<UntypedPolicy>;
@@ -564,6 +565,72 @@ suite('gate', () => {
         });
     });
 
+    test('Leaves the rules a decision did not need not-evaluated', async () => {
+        const ruleOutcomes = async (principal: Principal, row: Row): Promise<readonly string[]> => {
+            const verdict = await normalVerdict(
+                gateOf({ principal }).gate,
+                'document',
+                row,
+                'body'
+            );
+            return verdict?.rules.map(rule => rule.outcome) ?? [];
+        };
+        // Body denies by legalHold and suspended, and allows by author, member, orgAdmin and shared
+        // No allow rule can hold, so legalHold never loads
+        expect(await ruleOutcomes(ada, d2)).to.deep.equal([
+            'not-evaluated',
+            'no',
+            'no',
+            'no',
+            'no',
+            'no',
+        ]);
+        // Once member holds, the allow rules after it are skipped; legalHold then denies
+        expect(await ruleOutcomes(ada, d4)).to.deep.equal([
+            'deny',
+            'no',
+            'no',
+            'allow',
+            'not-evaluated',
+            'not-evaluated',
+        ]);
+        expect(await ruleOutcomes({ kind: 'user', id: 'bob' }, d4)).to.deep.equal([
+            'deny',
+            'no',
+            'allow',
+            'not-evaluated',
+            'not-evaluated',
+            'not-evaluated',
+        ]);
+        // Even an allow rule decidable in the same step as the one that held
+        const anyone = definePolicy({
+            ...domainDocument,
+            resources: {
+                ...domainDocument.resources,
+                document: {
+                    ...domainDocument.resources.document,
+                    views: {
+                        ...domainDocument.resources.document.views,
+                        body: {
+                            ...domainDocument.resources.document.views.body,
+                            allow: [
+                                ...domainDocument.resources.document.views.body.allow,
+                                { name: 'anyone', condition: { const: true } },
+                            ],
+                        },
+                    },
+                },
+            },
+        });
+        const verdict = await normalVerdict(
+            gateOf({ policy: anyone, principal: { kind: 'user', id: 'bob' } }).gate,
+            'document',
+            d4,
+            'body'
+        );
+        expect(verdict?.rules.at(-1)?.outcome).to.equal('not-evaluated');
+    });
+
     suite('Delegations', () => {
         const folderAdminWorld = {
             ...domainWorld,
@@ -680,6 +747,20 @@ suite('gate', () => {
                                 ],
                                 near: [],
                             },
+                            // Allowed exactly when the same row's `v` is definitely denied
+                            w: {
+                                columns: ['id'],
+                                allow: [
+                                    {
+                                        name: 'vDenied',
+                                        condition: {
+                                            not: { visible: { view: 'target.v', via: ['id'] } },
+                                        },
+                                    },
+                                ],
+                                deny: [],
+                                near: [],
+                            },
                         },
                     },
                     outer: {
@@ -751,6 +832,17 @@ suite('gate', () => {
                     { resource: 'target', keys: [{ id: 't' }] },
                     { resource: 'target', fact: 'granted', keys: [{ id: 't' }] },
                 ]);
+            });
+
+            test('A delegation to the same row settles too', async () => {
+                const { gate } = gateOf({
+                    policy: settlePolicy,
+                    world: settleWorld(null, { granted: false, blocked: false }),
+                });
+                const [verdict] = await gate.explain('target', [{ id: 't', flag: null }], {
+                    views: ['w'],
+                });
+                expect(verdict?.decision).to.equal('allow');
             });
 
             test('An unknown allow rule, then a deny rule definitely true', async () => {
@@ -963,6 +1055,37 @@ suite('gate', () => {
             ]);
         });
 
+        test("Needs the columns of the views a row's rules delegate to on the same row", async () => {
+            const delegating = definePolicy({
+                ...domainDocument,
+                resources: {
+                    ...domainDocument.resources,
+                    document: {
+                        ...domainDocument.resources.document,
+                        views: {
+                            ...domainDocument.resources.document.views,
+                            body: {
+                                ...domainDocument.resources.document.views.body,
+                                allow: [
+                                    {
+                                        name: 'envelope',
+                                        condition: {
+                                            visible: { view: 'document.envelope', via: ['id'] },
+                                        },
+                                    },
+                                ],
+                            },
+                        },
+                    },
+                },
+            });
+            // Only envelope's inVisibleFolder reads folderId, and legalHold denies d4 before envelope is decided
+            const { gate } = gateOf({ policy: delegating });
+            await expect(
+                gate.filter('document', [without(d4, 'folderId')], { views: ['body'] })
+            ).to.be.rejectedWith(LamassuRowError, 'folderId');
+        });
+
         test('Needs the same columns of a row whoever asks', async () => {
             const titledNear = definePolicy({
                 ...domainDocument,
@@ -1147,6 +1270,26 @@ suite('gate', () => {
                 { resource: 'document', keys: [{ id: 'd2' }] },
                 { resource: 'document', keys: [{ id: 'd9' }] },
             ]);
+        });
+
+        test('Lets require pass a row whose optional view is denied', async () => {
+            const { gate } = gateOf();
+            const [row] = await gate.require('document', [d4], {
+                views: ['envelope'],
+                optional: ['body'],
+            });
+            expect(row?.views).to.deep.equal({ body: { granted: false } });
+        });
+
+        test('Names every key column when read is not given a key object', async () => {
+            const { gate } = gateOf({
+                policy: definePolicy(policies.calendar),
+                world: { resources: { slot: { facts: { frozenAt: [] } } } },
+            });
+            await expect(gate.read('slot', 'r1' as never, { views: ['open'] })).to.be.rejectedWith(
+                LamassuUsageError,
+                'read needs a key object: { roomId, day }'
+            );
         });
 
         test('Refuses a key that is not valid, or a resource without a loader', async () => {
@@ -1336,6 +1479,38 @@ suite('gate', () => {
             expect(log).to.deep.include({
                 resource: 'document',
                 keys: [{ id: 'd1' }, { id: 'd4' }],
+            });
+        });
+
+        test('Rechecks a copy when any deny rule is not copy-safe', async () => {
+            const retitled = definePolicy({
+                ...domainDocument,
+                resources: {
+                    ...domainDocument.resources,
+                    document: {
+                        ...domainDocument.resources.document,
+                        views: {
+                            ...domainDocument.resources.document.views,
+                            body: {
+                                ...domainDocument.resources.document.views.body,
+                                deny: [
+                                    ...domainDocument.resources.document.views.body.deny,
+                                    {
+                                        name: 'retitled',
+                                        condition: { eq: [{ column: 'title' }, { literal: 'x' }] },
+                                    },
+                                ],
+                            },
+                        },
+                    },
+                },
+            });
+            // The deny rules legalHold and suspended are copy-safe, and title can change
+            const { gate } = gateOf({ policy: retitled });
+            expect(await gate.fromCopies('document', [d1], { views: ['body'] })).to.deep.equal({
+                allowed: [],
+                denied: [],
+                recheck: [{ id: 'd1' }],
             });
         });
 
@@ -1556,6 +1731,48 @@ suite('gate', () => {
             ]);
             await gate.filter('item', [labItems[0]], { views: ['summary'] });
             expect(audit).to.have.length(1);
+        });
+
+        test('Audits each code rule that ran on its own', async () => {
+            const twoRules = definePolicy(
+                {
+                    ...labDocument,
+                    resources: {
+                        ...labDocument.resources,
+                        item: {
+                            ...labDocument.resources.item,
+                            code: [
+                                ...labDocument.resources.item.code,
+                                { name: 'isTitled', columns: ['title'], facts: [] },
+                            ],
+                            views: {
+                                ...labDocument.resources.item.views,
+                                summary: {
+                                    ...labDocument.resources.item.views.summary,
+                                    allow: [
+                                        { name: 'titled', condition: { code: 'isTitled' } },
+                                        ...labDocument.resources.item.views.summary.allow,
+                                    ],
+                                },
+                            },
+                        },
+                    },
+                },
+                { code: { item: { isOpen: () => true, isTitled: () => false } } }
+            );
+            const { gate, audit } = gateOf({
+                policy: twoRules,
+                world: labWorld,
+                principal: { kind: 'user', id: 7 },
+                now: 9,
+            });
+            await gate.filter('item', [labItems[1]], { views: ['summary'] });
+            expect(
+                audit.map(entry => [entry.kind, (entry as { rule?: string }).rule])
+            ).to.deep.equal([
+                ['code-rule', 'isTitled'],
+                ['code-rule', 'isOpen'],
+            ]);
         });
 
         test('Audits a code rule that ran even when the call then fails', async () => {
