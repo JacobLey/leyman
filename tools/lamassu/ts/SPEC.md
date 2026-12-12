@@ -79,9 +79,10 @@ integer when that double is whole and safe (|n| ≤ 2^53 − 1), however it is w
 `1.5` and `1e300` aren't. A number literal that isn't an integer is a shape error.
 
 **Duplicate keys.** An object with the same key twice isn't a policy document. An implementation that parses JSON text
-itself rejects it as a shape error at that object. One that takes values already parsed, as the TypeScript
-`definePolicy` does, never sees the duplicate: JavaScript's `JSON.parse` keeps the last value without a warning, so
-text from a source that isn't trusted should be checked for duplicate keys before it is parsed.
+itself rejects it as a shape error at that object, found while parsing and so before any other check. One that takes
+values already parsed, as the TypeScript `definePolicy` does, never sees the duplicate: JavaScript's `JSON.parse` keeps
+the last value without a warning, so text from a source that isn't trusted should be checked for duplicate keys before
+it is parsed.
 
 **Strings.** A **non-blank** string holds at least one character that isn't white space. White space is exactly
 Unicode's `White_Space` property: U+0009 to U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029,
@@ -285,9 +286,10 @@ A condition is evaluated against the facts available so far. Its value is true, 
   B's **standing** for the row it points to: true when allowed, false when definitely denied or when the row doesn't
   exist, and otherwise unknown with the causes of B's unknown rules (section 7.4).
 - A code rule is unknown (`missing-source`) when a declared fact has no source, else waiting on its declared facts'
-  tiers until all have loaded; then its implementation runs with the declared columns (as handed in), the declared
-  facts (as loaded), and `{now, subject}`. It must return a boolean. A code rule that throws (or returns an error,
-  in a language that has them) fails the call with that error, unchanged (section 9).
+  tiers until all have loaded; then its implementation runs with the declared columns (as handed in), the declared facts
+  (as loaded), and `{now, subject}`. It must return a boolean. It may run more than once for a row in a call (an
+  implementation may also keep its first result): only its audit entry, listing each key once, shows it ran. A code rule
+  that throws (or returns an error, in a language that has them) fails the call with that error, unchanged (section 9).
 - `and`: false if any part is false; else waiting on the union of the waiting parts' tiers, if any; else unknown if any
   part is (with the union of their causes); else true. `or` dually. `not` negates a boolean and keeps unknown and
   waiting. `const` is its value. Parts are evaluated in order; a decisive part stops the evaluation of the rest.
@@ -307,11 +309,11 @@ A gate is created per request with:
 - `audit`: a sink receiving audit entries (section 7.6), required.
 
 Creation fails (`usage`) when an input isn't valid or a required source (section 5) is missing; a gate that couldn't
-deny never starts. An input isn't valid when the principal isn't (section 7.1), `now` isn't a safe integer, there is
-no audit sink, or `sources` names a viewer fact, resource or row fact the policy doesn't declare, gives a resource
-anything but `load` and `facts`, or gives a source that isn't a loader. A source left out is simply not given (in
-JavaScript, a member that is `undefined` is left out too). The order of these checks isn't specified, since each fails
-with `usage`. The gate then audits an unbounded-service principal.
+deny never starts. An input isn't valid when the principal isn't (section 7.1), `now` isn't a safe integer, there is no
+audit sink, or `sources` names a viewer fact, resource or row fact the policy doesn't declare, gives a resource anything
+but `load` and `facts`, or gives a source that isn't a loader. A source left out is simply not given, and so is one
+whose value is the language's absent value (`undefined` in JavaScript, a nil function in Go). The order of these checks
+isn't specified, since each fails with `usage`. The gate then audits an unbounded-service principal.
 
 ### 7.1 Principals
 
@@ -345,8 +347,9 @@ All loaders receive a context `{subject, now}`.
   an answer.
 - A loaded row is checked for what the gate reads or returns of it, like a row handed in: for `read`, the columns a
   handed-in row needs for those views (section 7.3); for a delegation, the key and the columns of the target view's
-  rules, and of views they reach by self-delegation, but not the view's own columns, which aren't returned. Other
-  columns aren't read. A mismatch is a `loader` error.
+  rules, and of the rules of views they reach by self-delegation, but not the views' own columns, which aren't
+  returned. Other columns aren't read. A mismatch is a `loader` error of the call that reads the row; the row stays
+  memoized, so every later call reading it fails the same way (the load itself didn't fail, section 7.5).
 - A loader that throws (or returns an error) fails the call with that error, unchanged: the gate didn't find the
   loader breaking its contract, it was told of a failure (section 9).
 

@@ -821,6 +821,22 @@ export const cases: readonly VectorCase[] = [
         ],
     },
     {
+        name: 'A loader that leaves a nullable key unanswered fails closed, since absent is not null',
+        policy: 'domain',
+        world: worldWith([['/resources/document/facts/share/1', undefined]]),
+        principal: ada,
+        now: 1000,
+        calls: [
+            {
+                call: 'filter',
+                resource: 'document',
+                rows: documents.slice(1, 2),
+                views: ['envelope'],
+                expect: { error: 'loader' },
+            },
+        ],
+    },
+    {
         name: 'A gate without a source a deny rule reads refuses to start',
         policy: 'domain',
         world: worldWith([['/resources/document/facts/legalHold', undefined]]),
@@ -1472,6 +1488,42 @@ export const cases: readonly VectorCase[] = [
         createError: 'usage',
     },
     {
+        name: 'An unbounded service is stepped at tier 0 even on a view without rules',
+        policy: 'nulls',
+        world: {},
+        principal: {
+            kind: 'unbounded-service',
+            name: 'indexer',
+            reason: 'search index',
+            scope: ['item.main'],
+        },
+        now: 0,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'item',
+                rows: [{ id: 1, label: null, size: null, tags: null }],
+                views: ['main'],
+                expect: ['1 main allow unbounded-service 0'],
+            },
+        ],
+        log: [],
+    },
+    {
+        name: 'An unbounded service with a blank name is refused',
+        policy: 'nulls',
+        world: {},
+        principal: {
+            kind: 'unbounded-service',
+            name: '\u{3000}',
+            reason: 'search index',
+            scope: [],
+        },
+        now: 0,
+        calls: [],
+        createError: 'usage',
+    },
+    {
         name: 'A delegation keeps deciding a view denied on unknowns until it is definite or nothing is left',
         policy: 'settle',
         world: settleWorld,
@@ -1763,6 +1815,34 @@ export const invalidPolicies: readonly {
         ]),
         kind: 'meaning',
         path: '/resources/item/views/main/deny/1/name',
+    },
+    {
+        name: 'Row fact names are all checked before any row fact key',
+        policy: withChange(tinyPolicy, [
+            [
+                '/resources/item/facts',
+                [
+                    { name: 'tag', key: ['size'], type: 'string' },
+                    { name: 'tag', key: ['id'], type: 'string' },
+                ],
+            ],
+        ]),
+        kind: 'meaning',
+        path: '/resources/item/facts/1/name',
+    },
+    {
+        name: 'Code rule names are all checked before any code rule column',
+        policy: withChange(tinyPolicy, [
+            [
+                '/resources/item/code',
+                [
+                    { name: 'x', columns: ['size'], facts: [] },
+                    { name: 'x', columns: ['id'], facts: [] },
+                ],
+            ],
+        ]),
+        kind: 'meaning',
+        path: '/resources/item/code/1/name',
     },
     {
         name: "A code rule's declaration, checked before the views",

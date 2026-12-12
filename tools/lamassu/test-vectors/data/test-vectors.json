@@ -6884,6 +6884,154 @@
       }
     },
     {
+      "name": "Row fact names are all checked before any row fact key",
+      "policy": {
+        "lamassu": "0.1",
+        "subject": "string",
+        "facts": [],
+        "resources": {
+          "item": {
+            "key": [
+              "id"
+            ],
+            "columns": {
+              "id": "string",
+              "name": "string"
+            },
+            "immutable": [],
+            "facts": [
+              {
+                "name": "tag",
+                "key": [
+                  "size"
+                ],
+                "type": "string"
+              },
+              {
+                "name": "tag",
+                "key": [
+                  "id"
+                ],
+                "type": "string"
+              }
+            ],
+            "code": [],
+            "views": {
+              "main": {
+                "columns": [
+                  "id",
+                  "name"
+                ],
+                "allow": [
+                  {
+                    "name": "named",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "name"
+                        },
+                        {
+                          "literal": "a"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "unnamed",
+                    "condition": {
+                      "const": false
+                    },
+                    "reason": "hidden"
+                  }
+                ],
+                "near": []
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "kind": "meaning",
+        "path": "/resources/item/facts/1/name"
+      }
+    },
+    {
+      "name": "Code rule names are all checked before any code rule column",
+      "policy": {
+        "lamassu": "0.1",
+        "subject": "string",
+        "facts": [],
+        "resources": {
+          "item": {
+            "key": [
+              "id"
+            ],
+            "columns": {
+              "id": "string",
+              "name": "string"
+            },
+            "immutable": [],
+            "facts": [],
+            "code": [
+              {
+                "name": "x",
+                "columns": [
+                  "size"
+                ],
+                "facts": []
+              },
+              {
+                "name": "x",
+                "columns": [
+                  "id"
+                ],
+                "facts": []
+              }
+            ],
+            "views": {
+              "main": {
+                "columns": [
+                  "id",
+                  "name"
+                ],
+                "allow": [
+                  {
+                    "name": "named",
+                    "condition": {
+                      "eq": [
+                        {
+                          "column": "name"
+                        },
+                        {
+                          "literal": "a"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "unnamed",
+                    "condition": {
+                      "const": false
+                    },
+                    "reason": "hidden"
+                  }
+                ],
+                "near": []
+              }
+            }
+          }
+        }
+      },
+      "error": {
+        "kind": "meaning",
+        "path": "/resources/item/code/1/name"
+      }
+    },
+    {
       "name": "A code rule's declaration, checked before the views",
       "policy": {
         "lamassu": "0.1",
@@ -16243,6 +16391,231 @@
       "audit": []
     },
     {
+      "name": "A loader that leaves a nullable key unanswered fails closed, since absent is not null",
+      "policy": "domain",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "document",
+          "rows": [
+            {
+              "id": "d2",
+              "folderId": "f2",
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Minutes",
+              "body": "Quiet quarter",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "error": "loader"
+        }
+      ],
+      "log": [
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d2"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
       "name": "A gate without a source a deny rule reads refuses to start",
       "policy": "domain",
       "world": {
@@ -22971,6 +23344,86 @@
         "kind": "service",
         "name": "\t\u2028",
         "about": 1,
+        "scope": []
+      },
+      "now": 0,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "An unbounded service is stepped at tier 0 even on a view without rules",
+      "policy": "nulls",
+      "world": {},
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "indexer",
+        "reason": "search index",
+        "scope": [
+          "item.main"
+        ]
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "item",
+          "rows": [
+            {
+              "id": 1,
+              "label": null,
+              "size": null,
+              "tags": null
+            }
+          ],
+          "views": [
+            "main"
+          ],
+          "result": [
+            {
+              "resource": "item",
+              "key": {
+                "id": 1
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "unbounded-service"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [],
+      "audit": [
+        {
+          "kind": "unbounded-service",
+          "reason": "search index",
+          "principal": {
+            "kind": "unbounded-service",
+            "name": "indexer",
+            "reason": "search index",
+            "scope": [
+              "item.main"
+            ]
+          },
+          "now": 0
+        }
+      ]
+    },
+    {
+      "name": "An unbounded service with a blank name is refused",
+      "policy": "nulls",
+      "world": {},
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "\u3000",
+        "reason": "search index",
         "scope": []
       },
       "now": 0,
