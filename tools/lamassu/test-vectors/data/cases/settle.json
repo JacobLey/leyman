@@ -1,0 +1,1020 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "A delegation keeps deciding a view denied on unknowns until it is definite or nothing is left",
+      "policy": "settle",
+      "world": {
+        "resources": {
+          "secret": {
+            "rows": [
+              {
+                "id": "s1",
+                "title": "Atlas",
+                "level": 1
+              },
+              {
+                "id": "s2",
+                "title": "Borealis",
+                "level": null
+              },
+              {
+                "id": "s3",
+                "title": "Cygnus",
+                "level": null
+              },
+              {
+                "id": "s4",
+                "title": "Draco",
+                "level": null
+              }
+            ],
+            "facts": {
+              "hint": [
+                {
+                  "key": {
+                    "id": "s1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "s2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s3"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "s4"
+                  },
+                  "value": null
+                }
+              ],
+              "vetted": [
+                {
+                  "key": {
+                    "id": "s1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s4"
+                  },
+                  "value": false
+                }
+              ],
+              "locked": [
+                {
+                  "key": {
+                    "id": "s1"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "s2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s4"
+                  },
+                  "value": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "note",
+          "rows": [
+            {
+              "id": "n1",
+              "secretId": "s1"
+            },
+            {
+              "id": "n2",
+              "secretId": "s2"
+            },
+            {
+              "id": "n3",
+              "secretId": "s3"
+            },
+            {
+              "id": "n4",
+              "secretId": "s4"
+            },
+            {
+              "id": "n5",
+              "secretId": "s9"
+            }
+          ],
+          "views": [
+            "body"
+          ],
+          "result": [
+            {
+              "resource": "note",
+              "key": {
+                "id": "n1"
+              },
+              "view": "body",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "anyone"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "readsSecret",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "note",
+              "key": {
+                "id": "n2"
+              },
+              "view": "body",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "anyone"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "readsSecret",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "note",
+              "key": {
+                "id": "n3"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "readsSecret"
+              },
+              "definite": false,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "readsSecret",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "note",
+              "key": {
+                "id": "n4"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "readsSecret"
+              },
+              "definite": false,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "readsSecret",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "note",
+              "key": {
+                "id": "n5"
+              },
+              "view": "body",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "anyone"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "readsSecret",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "call": "filter",
+          "resource": "note",
+          "rows": [
+            {
+              "id": "n1",
+              "secretId": "s1"
+            },
+            {
+              "id": "n2",
+              "secretId": "s2"
+            },
+            {
+              "id": "n3",
+              "secretId": "s3"
+            },
+            {
+              "id": "n4",
+              "secretId": "s4"
+            },
+            {
+              "id": "n5",
+              "secretId": "s9"
+            }
+          ],
+          "views": [
+            "body"
+          ],
+          "result": {
+            "visible": [
+              {
+                "id": "n1",
+                "views": {}
+              },
+              {
+                "id": "n2",
+                "views": {}
+              },
+              {
+                "id": "n5",
+                "views": {}
+              }
+            ],
+            "deniedCount": 2
+          }
+        }
+      ],
+      "log": [
+        {
+          "resource": "secret",
+          "keys": [
+            {
+              "id": "s1"
+            },
+            {
+              "id": "s2"
+            },
+            {
+              "id": "s3"
+            },
+            {
+              "id": "s4"
+            },
+            {
+              "id": "s9"
+            }
+          ]
+        },
+        {
+          "resource": "secret",
+          "fact": "hint",
+          "keys": [
+            {
+              "id": "s1"
+            },
+            {
+              "id": "s2"
+            },
+            {
+              "id": "s3"
+            },
+            {
+              "id": "s4"
+            }
+          ]
+        },
+        {
+          "resource": "secret",
+          "fact": "vetted",
+          "keys": [
+            {
+              "id": "s1"
+            },
+            {
+              "id": "s2"
+            }
+          ]
+        },
+        {
+          "resource": "secret",
+          "fact": "locked",
+          "keys": [
+            {
+              "id": "s1"
+            },
+            {
+              "id": "s3"
+            },
+            {
+              "id": "s4"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A view denied on unknowns at the top level stays as decided, in explain mode too",
+      "policy": "settle",
+      "world": {
+        "resources": {
+          "secret": {
+            "rows": [
+              {
+                "id": "s1",
+                "title": "Atlas",
+                "level": 1
+              },
+              {
+                "id": "s2",
+                "title": "Borealis",
+                "level": null
+              },
+              {
+                "id": "s3",
+                "title": "Cygnus",
+                "level": null
+              },
+              {
+                "id": "s4",
+                "title": "Draco",
+                "level": null
+              }
+            ],
+            "facts": {
+              "hint": [
+                {
+                  "key": {
+                    "id": "s1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "s2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s3"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "s4"
+                  },
+                  "value": null
+                }
+              ],
+              "vetted": [
+                {
+                  "key": {
+                    "id": "s1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s4"
+                  },
+                  "value": false
+                }
+              ],
+              "locked": [
+                {
+                  "key": {
+                    "id": "s1"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "s2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s4"
+                  },
+                  "value": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "secret",
+          "rows": [
+            {
+              "id": "s1",
+              "title": "Atlas",
+              "level": 1
+            },
+            {
+              "id": "s2",
+              "title": "Borealis",
+              "level": null
+            },
+            {
+              "id": "s3",
+              "title": "Cygnus",
+              "level": null
+            },
+            {
+              "id": "s4",
+              "title": "Draco",
+              "level": null
+            }
+          ],
+          "views": [
+            "read"
+          ],
+          "result": {
+            "visible": [],
+            "deniedCount": 4
+          }
+        },
+        {
+          "call": "explain",
+          "resource": "secret",
+          "rows": [
+            {
+              "id": "s1",
+              "title": "Atlas",
+              "level": 1
+            },
+            {
+              "id": "s2",
+              "title": "Borealis",
+              "level": null
+            },
+            {
+              "id": "s3",
+              "title": "Cygnus",
+              "level": null
+            },
+            {
+              "id": "s4",
+              "title": "Draco",
+              "level": null
+            }
+          ],
+          "views": [
+            "read"
+          ],
+          "result": [
+            {
+              "resource": "secret",
+              "key": {
+                "id": "s1"
+              },
+              "view": "read",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": false,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "high",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "deny",
+                  "rule": "locked",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "hinted",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "vetted",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "secret",
+              "key": {
+                "id": "s2"
+              },
+              "view": "read",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "high"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "high",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "deny",
+                  "rule": "locked",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "hinted",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "vetted",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": [
+                "classified"
+              ]
+            },
+            {
+              "resource": "secret",
+              "key": {
+                "id": "s3"
+              },
+              "view": "read",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "high"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "high",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "deny",
+                  "rule": "locked",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "hinted",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "vetted",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": [
+                "classified"
+              ]
+            },
+            {
+              "resource": "secret",
+              "key": {
+                "id": "s4"
+              },
+              "view": "read",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "high"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "high",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "deny",
+                  "rule": "locked",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "hinted",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "vetted",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": [
+                "classified"
+              ]
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "resource": "secret",
+          "fact": "hint",
+          "keys": [
+            {
+              "id": "s1"
+            }
+          ]
+        },
+        {
+          "resource": "secret",
+          "fact": "vetted",
+          "keys": [
+            {
+              "id": "s1"
+            }
+          ]
+        },
+        {
+          "resource": "secret",
+          "fact": "hint",
+          "keys": [
+            {
+              "id": "s2"
+            },
+            {
+              "id": "s3"
+            },
+            {
+              "id": "s4"
+            }
+          ]
+        },
+        {
+          "resource": "secret",
+          "fact": "vetted",
+          "keys": [
+            {
+              "id": "s2"
+            },
+            {
+              "id": "s3"
+            },
+            {
+              "id": "s4"
+            }
+          ]
+        },
+        {
+          "resource": "secret",
+          "fact": "locked",
+          "keys": [
+            {
+              "id": "s1"
+            },
+            {
+              "id": "s2"
+            },
+            {
+              "id": "s3"
+            },
+            {
+              "id": "s4"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A delegation checks the columns of a loaded row its rules read, and read those it returns",
+      "policy": "settle",
+      "world": {
+        "resources": {
+          "secret": {
+            "rows": [
+              {
+                "id": "s1",
+                "title": 42,
+                "level": 1
+              },
+              {
+                "id": "s2",
+                "title": "Borealis",
+                "level": null
+              },
+              {
+                "id": "s3",
+                "title": "Cygnus",
+                "level": null
+              },
+              {
+                "id": "s4",
+                "title": "Draco",
+                "level": null
+              }
+            ],
+            "facts": {
+              "hint": [
+                {
+                  "key": {
+                    "id": "s1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "s2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s3"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "s4"
+                  },
+                  "value": null
+                }
+              ],
+              "vetted": [
+                {
+                  "key": {
+                    "id": "s1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s4"
+                  },
+                  "value": false
+                }
+              ],
+              "locked": [
+                {
+                  "key": {
+                    "id": "s1"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "s2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "s4"
+                  },
+                  "value": false
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "note",
+          "rows": [
+            {
+              "id": "n1",
+              "secretId": "s1"
+            }
+          ],
+          "views": [
+            "body"
+          ],
+          "result": {
+            "visible": [
+              {
+                "id": "n1",
+                "views": {}
+              }
+            ],
+            "deniedCount": 0
+          }
+        },
+        {
+          "call": "read",
+          "resource": "secret",
+          "key": {
+            "id": "s1"
+          },
+          "views": [
+            "read"
+          ],
+          "error": "loader"
+        }
+      ],
+      "log": [
+        {
+          "resource": "secret",
+          "keys": [
+            {
+              "id": "s1"
+            }
+          ]
+        },
+        {
+          "resource": "secret",
+          "fact": "hint",
+          "keys": [
+            {
+              "id": "s1"
+            }
+          ]
+        },
+        {
+          "resource": "secret",
+          "fact": "vetted",
+          "keys": [
+            {
+              "id": "s1"
+            }
+          ]
+        },
+        {
+          "resource": "secret",
+          "fact": "locked",
+          "keys": [
+            {
+              "id": "s1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    }
+  ]
+}

@@ -1,0 +1,497 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "Random policy 5",
+      "policy": "random5",
+      "world": {
+        "facts": {
+          "suspended": false,
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": []
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "name": "Folder 1",
+                "workspaceId": "w3",
+                "orgId": "beta"
+              },
+              {
+                "id": "f2",
+                "name": "Folder 2",
+                "workspaceId": "w1",
+                "orgId": "beta"
+              },
+              {
+                "id": "f3",
+                "name": "Folder 3",
+                "workspaceId": "w2",
+                "orgId": "beta"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme"
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": "beta"
+                  },
+                  "value": []
+                }
+              ]
+            }
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "title": "Document 1",
+                "body": "Body 1",
+                "folderId": null,
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "cy",
+                "createdAt": 7,
+                "archivedAt": 4
+              }
+            ],
+            "facts": {
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": true
+                }
+              ],
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope"
+                    ],
+                    "expiresAt": 1
+                  }
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "filename": "file1.pdf",
+                "documentId": "d1",
+                "malware": true
+              },
+              {
+                "id": "a2",
+                "filename": "file2.pdf",
+                "documentId": "d4",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "filename": "file3.pdf",
+                "documentId": "d2",
+                "malware": false
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "delegated",
+        "user": "ada",
+        "agent": "assistant",
+        "scope": [
+          "folder.envelope",
+          "document.envelope",
+          "document.body",
+          "attachment.content"
+        ]
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "resource": "document",
+          "call": "explain",
+          "rows": [
+            {
+              "id": "d1",
+              "title": "Document 1",
+              "body": "Body 1",
+              "folderId": null,
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "createdBy": "cy",
+              "createdAt": 7,
+              "archivedAt": 4
+            }
+          ],
+          "views": [
+            "envelope",
+            "body"
+          ],
+          "result": [
+            {
+              "resource": "document",
+              "key": {
+                "id": "d1"
+              },
+              "view": "envelope",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "allow0"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "document",
+              "key": {
+                "id": "d1"
+              },
+              "view": "body",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "allow0"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "call": "explain",
+          "rows": [
+            {
+              "id": "f1",
+              "name": "Folder 1",
+              "workspaceId": "w3",
+              "orgId": "beta"
+            },
+            {
+              "id": "f2",
+              "name": "Folder 2",
+              "workspaceId": "w1",
+              "orgId": "beta"
+            },
+            {
+              "id": "f3",
+              "name": "Folder 3",
+              "workspaceId": "w2",
+              "orgId": "beta"
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "result": [
+            {
+              "resource": "folder",
+              "key": {
+                "id": "f1"
+              },
+              "view": "envelope",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "deny0"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow1",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "deny0-reason"
+              ]
+            },
+            {
+              "resource": "folder",
+              "key": {
+                "id": "f2"
+              },
+              "view": "envelope",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "deny0"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow1",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "deny0-reason"
+              ]
+            },
+            {
+              "resource": "folder",
+              "key": {
+                "id": "f3"
+              },
+              "view": "envelope",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "deny0"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow1",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "deny0-reason"
+              ]
+            }
+          ]
+        },
+        {
+          "resource": "attachment",
+          "call": "explain",
+          "rows": [
+            {
+              "id": "a1",
+              "filename": "file1.pdf",
+              "documentId": "d1",
+              "malware": true
+            },
+            {
+              "id": "a2",
+              "filename": "file2.pdf",
+              "documentId": "d4",
+              "malware": false
+            },
+            {
+              "id": "a3",
+              "filename": "file3.pdf",
+              "documentId": "d2",
+              "malware": false
+            }
+          ],
+          "views": [
+            "content"
+          ],
+          "result": [
+            {
+              "resource": "attachment",
+              "key": {
+                "id": "a1"
+              },
+              "view": "content",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "deny0"
+              },
+              "definite": true,
+              "tier": 4,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow1",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow2",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "deny0-reason"
+              ]
+            },
+            {
+              "resource": "attachment",
+              "key": {
+                "id": "a2"
+              },
+              "view": "content",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "allow0"
+              },
+              "definite": true,
+              "tier": 4,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow1",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow2",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "attachment",
+              "key": {
+                "id": "a3"
+              },
+              "view": "content",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "allow0"
+              },
+              "definite": true,
+              "tier": 4,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow1",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow2",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "fact": "adminOrgs"
+        },
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            },
+            {
+              "id": "d4"
+            },
+            {
+              "id": "d2"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    }
+  ]
+}

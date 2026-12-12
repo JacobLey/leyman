@@ -1,0 +1,451 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "Code rules run with their fixed meanings, audited once per call in the order they first ran",
+      "policy": "code",
+      "world": {
+        "resources": {
+          "ticket": {
+            "rows": [
+              {
+                "id": "t1",
+                "number": 1,
+                "size": 2
+              },
+              {
+                "id": "t2",
+                "number": 2,
+                "size": 4
+              },
+              {
+                "id": "t3",
+                "number": 4,
+                "size": 3
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "ticket",
+          "rows": [
+            {
+              "id": "t1",
+              "number": 1,
+              "size": 2
+            },
+            {
+              "id": "t2",
+              "number": 2,
+              "size": 4
+            },
+            {
+              "id": "t3",
+              "number": 4,
+              "size": 3
+            }
+          ],
+          "views": [
+            "summary"
+          ],
+          "result": {
+            "visible": [
+              {
+                "id": "t2",
+                "size": 4,
+                "views": {}
+              }
+            ],
+            "deniedCount": 2
+          }
+        },
+        {
+          "call": "filter",
+          "resource": "comment",
+          "rows": [
+            {
+              "id": "c1",
+              "ticketId": "t2"
+            },
+            {
+              "id": "c2",
+              "ticketId": "t2"
+            },
+            {
+              "id": "c3",
+              "ticketId": "t1"
+            }
+          ],
+          "views": [
+            "text"
+          ],
+          "result": {
+            "visible": [
+              {
+                "id": "c1",
+                "views": {}
+              },
+              {
+                "id": "c2",
+                "views": {}
+              }
+            ],
+            "deniedCount": 1
+          }
+        },
+        {
+          "call": "filter",
+          "resource": "comment",
+          "rows": [
+            {
+              "id": "c1",
+              "ticketId": "t2"
+            },
+            {
+              "id": "c2",
+              "ticketId": "t2"
+            },
+            {
+              "id": "c3",
+              "ticketId": "t1"
+            }
+          ],
+          "views": [
+            "text"
+          ],
+          "result": {
+            "visible": [
+              {
+                "id": "c1",
+                "views": {}
+              },
+              {
+                "id": "c2",
+                "views": {}
+              }
+            ],
+            "deniedCount": 1
+          }
+        },
+        {
+          "call": "explain",
+          "resource": "ticket",
+          "rows": [
+            {
+              "id": "t1",
+              "number": 1,
+              "size": 2
+            }
+          ],
+          "views": [
+            "vipOnly"
+          ],
+          "result": [
+            {
+              "resource": "ticket",
+              "key": {
+                "id": "t1"
+              },
+              "view": "vipOnly",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "forVip",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
+                  "missingFacts": [
+                    "vip"
+                  ]
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "call": "filter",
+          "resource": "ticket",
+          "rows": [
+            {
+              "id": "t1",
+              "number": 1,
+              "size": 2
+            },
+            {
+              "id": "t2",
+              "number": 2,
+              "size": 4
+            }
+          ],
+          "views": [
+            "risky"
+          ],
+          "error": "thrown"
+        }
+      ],
+      "log": [
+        {
+          "resource": "ticket",
+          "keys": [
+            {
+              "id": "t2"
+            },
+            {
+              "id": "t1"
+            }
+          ]
+        }
+      ],
+      "audit": [
+        {
+          "kind": "code-rule",
+          "resource": "ticket",
+          "rule": "sizeEven",
+          "keys": [
+            {
+              "id": "t1"
+            },
+            {
+              "id": "t2"
+            },
+            {
+              "id": "t3"
+            }
+          ],
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 0
+        },
+        {
+          "kind": "code-rule",
+          "resource": "ticket",
+          "rule": "numberEven",
+          "keys": [
+            {
+              "id": "t1"
+            },
+            {
+              "id": "t2"
+            }
+          ],
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 0
+        },
+        {
+          "kind": "code-rule",
+          "resource": "ticket",
+          "rule": "sizeEven",
+          "keys": [
+            {
+              "id": "t2"
+            },
+            {
+              "id": "t1"
+            }
+          ],
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 0
+        },
+        {
+          "kind": "code-rule",
+          "resource": "ticket",
+          "rule": "numberEven",
+          "keys": [
+            {
+              "id": "t2"
+            },
+            {
+              "id": "t1"
+            }
+          ],
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 0
+        },
+        {
+          "kind": "code-rule",
+          "resource": "ticket",
+          "rule": "sizeEven",
+          "keys": [
+            {
+              "id": "t1"
+            }
+          ],
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 0
+        },
+        {
+          "kind": "code-rule",
+          "resource": "ticket",
+          "rule": "boom",
+          "keys": [
+            {
+              "id": "t1"
+            }
+          ],
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 0
+        }
+      ]
+    },
+    {
+      "name": "A code rule gets the facts it declares, once they load",
+      "policy": "code",
+      "world": {
+        "facts": {
+          "vip": true
+        },
+        "resources": {
+          "ticket": {
+            "rows": [
+              {
+                "id": "t1",
+                "number": 1,
+                "size": 2
+              },
+              {
+                "id": "t2",
+                "number": 2,
+                "size": 4
+              },
+              {
+                "id": "t3",
+                "number": 4,
+                "size": 3
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "ticket",
+          "rows": [
+            {
+              "id": "t1",
+              "number": 1,
+              "size": 2
+            },
+            {
+              "id": "t2",
+              "number": 2,
+              "size": 4
+            }
+          ],
+          "views": [
+            "vipOnly"
+          ],
+          "result": [
+            {
+              "resource": "ticket",
+              "key": {
+                "id": "t1"
+              },
+              "view": "vipOnly",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "forVip"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "forVip",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "ticket",
+              "key": {
+                "id": "t2"
+              },
+              "view": "vipOnly",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "forVip"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "forVip",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "fact": "vip"
+        }
+      ],
+      "audit": [
+        {
+          "kind": "code-rule",
+          "resource": "ticket",
+          "rule": "isVip",
+          "keys": [
+            {
+              "id": "t1"
+            },
+            {
+              "id": "t2"
+            }
+          ],
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 0
+        }
+      ]
+    }
+  ]
+}

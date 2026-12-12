@@ -1,0 +1,922 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "Opening is inclusive and closing exclusive, at the exact instant",
+      "policy": "calendar",
+      "world": {
+        "resources": {
+          "slot": {
+            "rows": [
+              {
+                "roomId": "r1",
+                "day": 1,
+                "opensAt": 1000,
+                "closesAt": 2000
+              },
+              {
+                "roomId": "r1",
+                "day": 2,
+                "opensAt": 1000,
+                "closesAt": 2000
+              },
+              {
+                "roomId": "r2",
+                "day": 1,
+                "opensAt": 1500,
+                "closesAt": 3000
+              }
+            ],
+            "facts": {
+              "frozenAt": [
+                {
+                  "key": {
+                    "roomId": "r1",
+                    "day": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "roomId": "r1",
+                    "day": 2
+                  },
+                  "value": 1500
+                },
+                {
+                  "key": {
+                    "roomId": "r2",
+                    "day": 1
+                  },
+                  "value": 2500
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "slot",
+          "rows": [
+            {
+              "roomId": "r1",
+              "day": 1,
+              "opensAt": 1000,
+              "closesAt": 2000
+            },
+            {
+              "roomId": "r1",
+              "day": 2,
+              "opensAt": 1000,
+              "closesAt": 2000
+            },
+            {
+              "roomId": "r2",
+              "day": 1,
+              "opensAt": 1500,
+              "closesAt": 3000
+            }
+          ],
+          "views": [
+            "open"
+          ],
+          "result": [
+            {
+              "resource": "slot",
+              "key": {
+                "roomId": "r1",
+                "day": 1
+              },
+              "view": "open",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "inHours"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "frozen",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "inHours",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "slot",
+              "key": {
+                "roomId": "r1",
+                "day": 2
+              },
+              "view": "open",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "inHours"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "frozen",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "inHours",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "slot",
+              "key": {
+                "roomId": "r2",
+                "day": 1
+              },
+              "view": "open",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "frozen",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "inHours",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "resource": "slot",
+          "fact": "frozenAt",
+          "keys": [
+            {
+              "roomId": "r1",
+              "day": 1
+            },
+            {
+              "roomId": "r1",
+              "day": 2
+            },
+            {
+              "roomId": "r2",
+              "day": 1
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A freeze denies from its instant on, and the closing instant is already closed",
+      "policy": "calendar",
+      "world": {
+        "resources": {
+          "slot": {
+            "rows": [
+              {
+                "roomId": "r1",
+                "day": 1,
+                "opensAt": 1000,
+                "closesAt": 2000
+              },
+              {
+                "roomId": "r1",
+                "day": 2,
+                "opensAt": 1000,
+                "closesAt": 2000
+              },
+              {
+                "roomId": "r2",
+                "day": 1,
+                "opensAt": 1500,
+                "closesAt": 3000
+              }
+            ],
+            "facts": {
+              "frozenAt": [
+                {
+                  "key": {
+                    "roomId": "r1",
+                    "day": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "roomId": "r1",
+                    "day": 2
+                  },
+                  "value": 1500
+                },
+                {
+                  "key": {
+                    "roomId": "r2",
+                    "day": 1
+                  },
+                  "value": 2500
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1500,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "slot",
+          "rows": [
+            {
+              "roomId": "r1",
+              "day": 1,
+              "opensAt": 1000,
+              "closesAt": 2000
+            },
+            {
+              "roomId": "r1",
+              "day": 2,
+              "opensAt": 1000,
+              "closesAt": 2000
+            },
+            {
+              "roomId": "r2",
+              "day": 1,
+              "opensAt": 1500,
+              "closesAt": 3000
+            }
+          ],
+          "views": [
+            "open"
+          ],
+          "result": [
+            {
+              "resource": "slot",
+              "key": {
+                "roomId": "r1",
+                "day": 1
+              },
+              "view": "open",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "inHours"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "frozen",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "inHours",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "slot",
+              "key": {
+                "roomId": "r1",
+                "day": 2
+              },
+              "view": "open",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "frozen"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "frozen",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "inHours",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "frozen"
+              ]
+            },
+            {
+              "resource": "slot",
+              "key": {
+                "roomId": "r2",
+                "day": 1
+              },
+              "view": "open",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "inHours"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "frozen",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "inHours",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "call": "filter",
+          "resource": "slot",
+          "rows": [
+            {
+              "roomId": "r1",
+              "day": 1,
+              "opensAt": 1000,
+              "closesAt": 1500
+            },
+            {
+              "roomId": "r1",
+              "day": 2,
+              "opensAt": 1000,
+              "closesAt": 1500
+            },
+            {
+              "roomId": "r2",
+              "day": 1,
+              "opensAt": 1500,
+              "closesAt": 1500
+            }
+          ],
+          "views": [
+            "open"
+          ],
+          "result": {
+            "visible": [],
+            "deniedCount": 3
+          }
+        }
+      ],
+      "log": [
+        {
+          "resource": "slot",
+          "fact": "frozenAt",
+          "keys": [
+            {
+              "roomId": "r1",
+              "day": 1
+            },
+            {
+              "roomId": "r1",
+              "day": 2
+            },
+            {
+              "roomId": "r2",
+              "day": 1
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A delegation through a composite key loads each slot once, and a missing slot is not visible",
+      "policy": "calendar",
+      "world": {
+        "resources": {
+          "slot": {
+            "rows": [
+              {
+                "roomId": "r1",
+                "day": 1,
+                "opensAt": 1000,
+                "closesAt": 2000
+              },
+              {
+                "roomId": "r1",
+                "day": 2,
+                "opensAt": 1000,
+                "closesAt": 2000
+              },
+              {
+                "roomId": "r2",
+                "day": 1,
+                "opensAt": 1500,
+                "closesAt": 3000
+              }
+            ],
+            "facts": {
+              "frozenAt": [
+                {
+                  "key": {
+                    "roomId": "r1",
+                    "day": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "roomId": "r1",
+                    "day": 2
+                  },
+                  "value": 1500
+                },
+                {
+                  "key": {
+                    "roomId": "r2",
+                    "day": 1
+                  },
+                  "value": 2500
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 2400,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "booking",
+          "rows": [
+            {
+              "id": 1,
+              "roomId": "r1",
+              "day": 1,
+              "guest": "Ada"
+            },
+            {
+              "id": 2,
+              "roomId": "r1",
+              "day": 2,
+              "guest": "Bob"
+            },
+            {
+              "id": 3,
+              "roomId": "r2",
+              "day": 1,
+              "guest": "Cy"
+            },
+            {
+              "id": 4,
+              "roomId": "r9",
+              "day": 1,
+              "guest": "Dee"
+            }
+          ],
+          "views": [
+            "detail"
+          ],
+          "result": [
+            {
+              "resource": "booking",
+              "key": {
+                "id": 1
+              },
+              "view": "detail",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "slotOpen",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "booking",
+              "key": {
+                "id": 2
+              },
+              "view": "detail",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "slotOpen",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "booking",
+              "key": {
+                "id": 3
+              },
+              "view": "detail",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "slotOpen"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "slotOpen",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "booking",
+              "key": {
+                "id": 4
+              },
+              "view": "detail",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "slotOpen",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "resource": "slot",
+          "keys": [
+            {
+              "roomId": "r1",
+              "day": 1
+            },
+            {
+              "roomId": "r1",
+              "day": 2
+            },
+            {
+              "roomId": "r2",
+              "day": 1
+            },
+            {
+              "roomId": "r9",
+              "day": 1
+            }
+          ]
+        },
+        {
+          "resource": "slot",
+          "fact": "frozenAt",
+          "keys": [
+            {
+              "roomId": "r2",
+              "day": 1
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A row or loaded value of the wrong shape fails the call",
+      "policy": "calendar",
+      "world": {
+        "resources": {
+          "slot": {
+            "rows": [
+              {
+                "roomId": "r1",
+                "day": 1,
+                "opensAt": "nine",
+                "closesAt": 2000
+              }
+            ],
+            "facts": {
+              "frozenAt": [
+                {
+                  "key": {
+                    "roomId": "r1",
+                    "day": 1
+                  },
+                  "value": "soon"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1500,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "slot",
+          "rows": [
+            {
+              "roomId": "r1",
+              "day": 1,
+              "opensAt": 1000
+            }
+          ],
+          "views": [
+            "open"
+          ],
+          "error": "row"
+        },
+        {
+          "call": "filter",
+          "resource": "slot",
+          "rows": [
+            {
+              "roomId": "r1",
+              "day": 1.5,
+              "opensAt": 1000,
+              "closesAt": 2000
+            }
+          ],
+          "views": [
+            "open"
+          ],
+          "error": "row"
+        },
+        {
+          "call": "filter",
+          "resource": "slot",
+          "rows": [
+            {
+              "roomId": "r1",
+              "day": 1,
+              "opensAt": 1000,
+              "closesAt": 2000
+            }
+          ],
+          "views": [
+            "open"
+          ],
+          "error": "loader"
+        },
+        {
+          "call": "read",
+          "resource": "slot",
+          "key": {
+            "roomId": "r1",
+            "day": 1
+          },
+          "views": [
+            "open"
+          ],
+          "error": "loader"
+        },
+        {
+          "call": "read",
+          "resource": "slot",
+          "key": {
+            "roomId": "r1"
+          },
+          "views": [
+            "open"
+          ],
+          "error": "usage"
+        },
+        {
+          "call": "filter",
+          "resource": "room",
+          "rows": [],
+          "views": [
+            "open"
+          ],
+          "error": "usage"
+        },
+        {
+          "call": "explain",
+          "resource": "slot",
+          "rows": [
+            {
+              "roomId": "r1",
+              "day": 1,
+              "opensAt": 1000,
+              "closesAt": 2000
+            }
+          ],
+          "views": [
+            "open"
+          ],
+          "optional": [
+            "open"
+          ],
+          "error": "usage"
+        }
+      ],
+      "log": [
+        {
+          "resource": "slot",
+          "fact": "frozenAt",
+          "keys": [
+            {
+              "roomId": "r1",
+              "day": 1
+            }
+          ]
+        },
+        {
+          "resource": "slot",
+          "keys": [
+            {
+              "roomId": "r1",
+              "day": 1
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A delegation whose target has no load is unknown, and names its tier as a missing fact",
+      "policy": "calendar",
+      "world": {
+        "resources": {
+          "slot": {
+            "facts": {
+              "frozenAt": [
+                {
+                  "key": {
+                    "roomId": "r1",
+                    "day": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "roomId": "r1",
+                    "day": 2
+                  },
+                  "value": 1500
+                },
+                {
+                  "key": {
+                    "roomId": "r2",
+                    "day": 1
+                  },
+                  "value": 2500
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 2400,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "booking",
+          "rows": [
+            {
+              "id": 1,
+              "roomId": "r1",
+              "day": 1,
+              "guest": "Ada"
+            },
+            {
+              "id": 2,
+              "roomId": "r1",
+              "day": 2,
+              "guest": "Bob"
+            }
+          ],
+          "views": [
+            "detail"
+          ],
+          "result": [
+            {
+              "resource": "booking",
+              "key": {
+                "id": 1
+              },
+              "view": "detail",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "slotOpen",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
+                  "missingFacts": [
+                    "visible(slot.open, via roomId, day)"
+                  ]
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "booking",
+              "key": {
+                "id": 2
+              },
+              "view": "detail",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "slotOpen",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
+                  "missingFacts": [
+                    "visible(slot.open, via roomId, day)"
+                  ]
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [],
+      "audit": []
+    }
+  ]
+}

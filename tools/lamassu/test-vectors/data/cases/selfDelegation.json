@@ -1,0 +1,440 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "A delegation to another view of the same row uses the row at hand",
+      "policy": "selfDelegation",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "document",
+          "rows": [
+            {
+              "id": "d1",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Roadmap",
+              "body": "Ship it",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null
+            },
+            {
+              "id": "d2",
+              "folderId": "f2",
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Minutes",
+              "body": "Quiet quarter",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null
+            },
+            {
+              "id": "d3",
+              "folderId": null,
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Pitch",
+              "body": "Numbers",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null
+            },
+            {
+              "id": "d4",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Contract",
+              "body": "Terms",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": 1500
+            }
+          ],
+          "views": [
+            "body"
+          ],
+          "result": [
+            {
+              "resource": "document",
+              "key": {
+                "id": "d1"
+              },
+              "view": "body",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "envelope"
+              },
+              "definite": true,
+              "tier": 7,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "legalHold",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "deny",
+                  "rule": "suspended",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "envelope",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "document",
+              "key": {
+                "id": "d2"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": true,
+              "tier": 7,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "legalHold",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "deny",
+                  "rule": "suspended",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "envelope",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "document",
+              "key": {
+                "id": "d3"
+              },
+              "view": "body",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "envelope"
+              },
+              "definite": true,
+              "tier": 7,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "legalHold",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "deny",
+                  "rule": "suspended",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "envelope",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "document",
+              "key": {
+                "id": "d4"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "legalHold"
+              },
+              "definite": true,
+              "tier": 6,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "legalHold",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "deny",
+                  "rule": "suspended",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "envelope",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "legal-hold"
+              ]
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            },
+            {
+              "id": "d2"
+            },
+            {
+              "id": "d3"
+            },
+            {
+              "id": "d4"
+            }
+          ]
+        },
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d2"
+            },
+            {
+              "id": "d3"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f2"
+            }
+          ]
+        },
+        {
+          "fact": "adminOrgs"
+        },
+        {
+          "resource": "folder",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    }
+  ]
+}

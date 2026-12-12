@@ -1,0 +1,371 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "Random policy 3",
+      "policy": "random3",
+      "world": {
+        "facts": {
+          "suspended": false,
+          "memberWorkspaces": []
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "name": "Folder 1",
+                "workspaceId": "w1",
+                "orgId": "beta"
+              },
+              {
+                "id": "f2",
+                "name": "Folder 2",
+                "workspaceId": "w1",
+                "orgId": "beta"
+              },
+              {
+                "id": "f3",
+                "name": "Folder 3",
+                "workspaceId": "w1",
+                "orgId": "acme"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": "beta"
+                  },
+                  "value": [
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "document": {
+            "facts": {
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                }
+              ],
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope"
+                    ],
+                    "expiresAt": 1450
+                  }
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "filename": "file1.pdf",
+                "documentId": "d2",
+                "malware": true
+              },
+              {
+                "id": "a2",
+                "filename": "file2.pdf",
+                "documentId": "d4",
+                "malware": true
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "indexer",
+        "reason": "reindex",
+        "scope": [
+          "folder.envelope",
+          "document.body"
+        ]
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "resource": "document",
+          "call": "explain",
+          "rows": [
+            {
+              "id": "d1",
+              "title": "Document 1",
+              "body": "Body 1",
+              "folderId": "f3",
+              "workspaceId": "w3",
+              "orgId": "beta",
+              "createdBy": "cy",
+              "createdAt": 2363,
+              "archivedAt": 2996
+            }
+          ],
+          "views": [
+            "envelope",
+            "body"
+          ],
+          "result": [
+            {
+              "resource": "document",
+              "key": {
+                "id": "d1"
+              },
+              "view": "envelope",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "outside-scope"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [],
+              "reasons": []
+            },
+            {
+              "resource": "document",
+              "key": {
+                "id": "d1"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "deny0"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "deny",
+                  "rule": "deny1",
+                  "outcome": "deny"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "call": "explain",
+          "rows": [
+            {
+              "id": "f1",
+              "name": "Folder 1",
+              "workspaceId": "w1",
+              "orgId": "beta"
+            },
+            {
+              "id": "f2",
+              "name": "Folder 2",
+              "workspaceId": "w1",
+              "orgId": "beta"
+            },
+            {
+              "id": "f3",
+              "name": "Folder 3",
+              "workspaceId": "w1",
+              "orgId": "acme"
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "result": [
+            {
+              "resource": "folder",
+              "key": {
+                "id": "f1"
+              },
+              "view": "envelope",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "deny1"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "deny",
+                  "rule": "deny1",
+                  "outcome": "deny"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "folder",
+              "key": {
+                "id": "f2"
+              },
+              "view": "envelope",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "deny1"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "deny",
+                  "rule": "deny1",
+                  "outcome": "deny"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "folder",
+              "key": {
+                "id": "f3"
+              },
+              "view": "envelope",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "deny1"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "deny",
+                  "rule": "deny1",
+                  "outcome": "deny"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "resource": "attachment",
+          "call": "explain",
+          "rows": [
+            {
+              "id": "a1",
+              "filename": "file1.pdf",
+              "documentId": "d2",
+              "malware": true
+            },
+            {
+              "id": "a2",
+              "filename": "file2.pdf",
+              "documentId": "d4",
+              "malware": true
+            }
+          ],
+          "views": [
+            "content"
+          ],
+          "result": [
+            {
+              "resource": "attachment",
+              "key": {
+                "id": "a1"
+              },
+              "view": "content",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "outside-scope"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [],
+              "reasons": []
+            },
+            {
+              "resource": "attachment",
+              "key": {
+                "id": "a2"
+              },
+              "view": "content",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "outside-scope"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        }
+      ],
+      "audit": [
+        {
+          "kind": "unbounded-service",
+          "reason": "reindex",
+          "principal": {
+            "kind": "unbounded-service",
+            "name": "indexer",
+            "reason": "reindex",
+            "scope": [
+              "folder.envelope",
+              "document.body"
+            ]
+          },
+          "now": 1000
+        }
+      ]
+    }
+  ]
+}

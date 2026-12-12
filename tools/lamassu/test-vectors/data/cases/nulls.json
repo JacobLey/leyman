@@ -1,0 +1,319 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "A comparison with null is unknown, so it never allows, and isNull is the only test for null",
+      "policy": "nulls",
+      "world": {},
+      "principal": {
+        "kind": "user",
+        "id": 1
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "item",
+          "rows": [
+            {
+              "id": 1,
+              "label": null,
+              "size": null,
+              "tags": null
+            },
+            {
+              "id": 2,
+              "label": "a",
+              "size": 5,
+              "tags": [
+                "x"
+              ]
+            }
+          ],
+          "views": [
+            "main"
+          ],
+          "result": [
+            {
+              "resource": "item",
+              "key": {
+                "id": 1
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "noSize"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "neA",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "notEqA",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "small",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "notSmall",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "tagged",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "noSize",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "mine",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "underLimit",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source",
+                    "null"
+                  ],
+                  "missingFacts": [
+                    "limit"
+                  ]
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "item",
+              "key": {
+                "id": 2
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "notSmall"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "neA",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "notEqA",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "small",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "notSmall",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "tagged",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "noSize",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "mine",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "underLimit",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
+                  "missingFacts": [
+                    "limit"
+                  ]
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "Sources for a fact the policy does not declare are refused",
+      "policy": "nulls",
+      "world": {
+        "facts": {
+          "lmit": 3
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 1
+      },
+      "now": 0,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "A scope naming a view the policy does not have is refused",
+      "policy": "nulls",
+      "world": {},
+      "principal": {
+        "kind": "delegated",
+        "user": 1,
+        "agent": "assistant",
+        "scope": [
+          "item.main",
+          "item.summary"
+        ]
+      },
+      "now": 0,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "A principal name of only white space is refused",
+      "policy": "nulls",
+      "world": {},
+      "principal": {
+        "kind": "service",
+        "name": "\t\u2028",
+        "about": 1,
+        "scope": []
+      },
+      "now": 0,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "An unbounded service is stepped at tier 0 even on a view without rules",
+      "policy": "nulls",
+      "world": {},
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "indexer",
+        "reason": "search index",
+        "scope": [
+          "item.main"
+        ]
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "item",
+          "rows": [
+            {
+              "id": 1,
+              "label": null,
+              "size": null,
+              "tags": null
+            }
+          ],
+          "views": [
+            "main"
+          ],
+          "result": [
+            {
+              "resource": "item",
+              "key": {
+                "id": 1
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "unbounded-service"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [],
+      "audit": [
+        {
+          "kind": "unbounded-service",
+          "reason": "search index",
+          "principal": {
+            "kind": "unbounded-service",
+            "name": "indexer",
+            "reason": "search index",
+            "scope": [
+              "item.main"
+            ]
+          },
+          "now": 0
+        }
+      ]
+    },
+    {
+      "name": "An unbounded service with a blank name is refused",
+      "policy": "nulls",
+      "world": {},
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "\u3000",
+        "reason": "search index",
+        "scope": []
+      },
+      "now": 0,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    }
+  ]
+}

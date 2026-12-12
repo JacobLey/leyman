@@ -1,0 +1,363 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "Random policy 6",
+      "policy": "random6",
+      "world": {
+        "facts": {
+          "suspended": false,
+          "memberWorkspaces": [
+            "w2"
+          ],
+          "adminOrgs": [
+            "holding"
+          ]
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "name": "Folder 1",
+                "workspaceId": "w1",
+                "orgId": "acme"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": "beta"
+                  },
+                  "value": []
+                }
+              ]
+            }
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "title": "Document 1",
+                "body": "Body 1",
+                "folderId": "f3",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "createdBy": "cy",
+                "createdAt": 0,
+                "archivedAt": 4
+              },
+              {
+                "id": "d2",
+                "title": "Document 2",
+                "body": "Body 2",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "beta",
+                "createdBy": "cy",
+                "createdAt": 2214,
+                "archivedAt": null
+              }
+            ],
+            "facts": {
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": true
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "filename": "file1.pdf",
+                "documentId": "d3",
+                "malware": true
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "delegated",
+        "user": "ada",
+        "agent": "assistant",
+        "scope": []
+      },
+      "now": 2000,
+      "calls": [
+        {
+          "resource": "document",
+          "call": "explain",
+          "rows": [
+            {
+              "id": "d1",
+              "title": "Document 1",
+              "body": "Body 1",
+              "folderId": "f3",
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "createdBy": "cy",
+              "createdAt": 0,
+              "archivedAt": 4
+            },
+            {
+              "id": "d2",
+              "title": "Document 2",
+              "body": "Body 2",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "beta",
+              "createdBy": "cy",
+              "createdAt": 2214,
+              "archivedAt": null
+            }
+          ],
+          "views": [
+            "envelope",
+            "body"
+          ],
+          "result": [
+            {
+              "resource": "document",
+              "key": {
+                "id": "d1"
+              },
+              "view": "envelope",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "outside-scope"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow1",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow2",
+                  "outcome": "outside-scope"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "document",
+              "key": {
+                "id": "d1"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "outside-scope"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "outside-scope"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "document",
+              "key": {
+                "id": "d2"
+              },
+              "view": "envelope",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "outside-scope"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow1",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow2",
+                  "outcome": "outside-scope"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "document",
+              "key": {
+                "id": "d2"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "outside-scope"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "outside-scope"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "call": "explain",
+          "rows": [
+            {
+              "id": "f1",
+              "name": "Folder 1",
+              "workspaceId": "w1",
+              "orgId": "acme"
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "result": [
+            {
+              "resource": "folder",
+              "key": {
+                "id": "f1"
+              },
+              "view": "envelope",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "outside-scope"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow1",
+                  "outcome": "outside-scope"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "resource": "attachment",
+          "call": "explain",
+          "rows": [
+            {
+              "id": "a1",
+              "filename": "file1.pdf",
+              "documentId": "d3",
+              "malware": true
+            }
+          ],
+          "views": [
+            "content"
+          ],
+          "result": [
+            {
+              "resource": "attachment",
+              "key": {
+                "id": "a1"
+              },
+              "view": "content",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "outside-scope"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "deny0",
+                  "outcome": "outside-scope"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "allow0",
+                  "outcome": "outside-scope"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [],
+      "audit": []
+    }
+  ]
+}

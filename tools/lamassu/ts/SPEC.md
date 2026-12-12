@@ -583,18 +583,17 @@ key may grant it.
 
 ## 11. Test vectors
 
-`test-vectors/data/test-vectors.json` holds:
+The vectors are JSON files under `test-vectors/data/`, each an object whose first key is `"specVersion": "0.1"`, so
+none nears the size some tools stop formatting at. A case or scope names its policy by id, from `policies.json`:
 
 ```text
-{ "specVersion": "0.1",
-  "policies": { Id: Policy ... },
-  "code": { Id: CodeRules ... },
-  "invalidPolicies": [ { "name", "policy": any, "code"?: CodeRules,
-                         "error": { "kind": "shape" | "meaning", "path": string } } ... ],
-  "descriptions": [ { "policy": Id, "description": Description } ... ],
-  "cases": [ { "name", "policy": Id, "world": World, "principal": Principal, "now": integer,
-               "createError"?: ErrorKind,
-               "calls": [ Call ... ], "log": [LoadLogEntry ...], "audit": [AuditEntry ...] } ... ] }
+policies.json          { "specVersion", "policies": { Id: Policy ... }, "code": { Id: CodeRules ... } }
+invalid-policies.json  { "specVersion", "invalidPolicies": [ { "name", "policy": any, "code"?: CodeRules,
+                           "error": { "kind": "shape" | "meaning", "path": string } } ... ] }
+descriptions.json      { "specVersion", "descriptions": [ { "policy": Id, "description": Description } ... ] }
+cases/<Id>.json        { "specVersion", "cases": [ { "name", "policy": Id, "world": World, "principal": Principal,
+                           "now": integer, "createError"?: ErrorKind,
+                           "calls": [ Call ... ], "log": [LoadLogEntry ...], "audit": [AuditEntry ...] } ... ] }
 World    = { "facts"?: { Name: value }, "resources"?: { Name: { "rows"?: [row ...],
              "facts"?: { Name: [ { "key": object, "value": any } ... ] } } } }
 Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies", "resource": Name,

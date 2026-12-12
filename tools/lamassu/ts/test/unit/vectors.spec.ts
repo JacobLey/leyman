@@ -5,7 +5,8 @@ import { suite, test } from 'mocha-chain';
 import { LamassuPolicyError } from '#internal/lib/errors.js';
 import { definePolicy, describePolicy } from '#internal/lib/policy.js';
 import { SPEC_VERSION } from '#internal/lib/spec-version.js';
-import { vectors } from '#test/helpers/vectors.js';
+import { vectorFiles as committedFiles, vectors } from '#test/helpers/vectors.js';
+import { vectorFiles } from '#test/vectors/files.js';
 import { computeVectors, implementationsOf, runCase } from '#test/vectors/vectors.js';
 
 interface Vectors {
@@ -28,7 +29,7 @@ const policyOf = (id: string) =>
 
 suite('Test vectors', () => {
     test('Are what the cases compute (regenerate with nx run lamassu:generate-vectors)', async () => {
-        expect(await computeVectors(SPEC_VERSION)).to.deep.equal(vectors);
+        expect(vectorFiles(await computeVectors(SPEC_VERSION))).to.deep.equal(committedFiles);
     });
 
     suite('Invalid policies', () => {

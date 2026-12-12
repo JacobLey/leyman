@@ -61,7 +61,7 @@
       "options": {
         "commands": [
           "node ./dist-test/vectors/write.js",
-          "biome format --write ../test-vectors/data/test-vectors.json"
+          "biome format --write ../test-vectors/data"
         ],
         "parallel": false,
         "cwd": "{projectRoot}"

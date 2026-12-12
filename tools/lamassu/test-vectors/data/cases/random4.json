@@ -1,0 +1,159 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "Random policy 4",
+      "policy": "random4",
+      "world": {
+        "facts": {
+          "suspended": false,
+          "memberWorkspaces": [
+            "w2"
+          ],
+          "adminOrgs": [
+            "beta"
+          ]
+        },
+        "resources": {
+          "folder": {
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "holding"
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": "beta"
+                  },
+                  "value": [
+                    "beta"
+                  ]
+                }
+              ]
+            }
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "title": "Document 1",
+                "body": "Body 1",
+                "folderId": "f4",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 2,
+                "archivedAt": null
+              },
+              {
+                "id": "d2",
+                "title": "Document 2",
+                "body": "Body 2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 3000,
+                "archivedAt": 2224
+              },
+              {
+                "id": "d3",
+                "title": "Document 3",
+                "body": "Body 3",
+                "folderId": "f2",
+                "workspaceId": "w3",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 9,
+                "archivedAt": 2278
+              },
+              {
+                "id": "d4",
+                "title": "Document 4",
+                "body": "Body 4",
+                "folderId": "f4",
+                "workspaceId": "w3",
+                "orgId": "beta",
+                "createdBy": "cy",
+                "createdAt": 1733,
+                "archivedAt": 1962
+              }
+            ],
+            "facts": {
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "holding"
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": "beta"
+                  },
+                  "value": [
+                    "beta"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "filename": "file1.pdf",
+                "documentId": "d4",
+                "malware": true
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "delegated",
+        "user": "cy",
+        "agent": "assistant",
+        "scope": []
+      },
+      "now": 2000,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    }
+  ]
+}

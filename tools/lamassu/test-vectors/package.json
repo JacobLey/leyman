@@ -13,7 +13,7 @@
   },
   "sideEffects": false,
   "exports": {
-    "./test-vectors.json": "./data/test-vectors.json"
+    "./*.json": "./data/*.json"
   },
   "files": [
     "data"

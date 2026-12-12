@@ -1,0 +1,4985 @@
+{
+  "specVersion": "0.1",
+  "policies": {
+    "domain": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "memberWorkspaces",
+          "type": "set<string>"
+        },
+        {
+          "name": "adminOrgs",
+          "type": "set<string>"
+        },
+        {
+          "name": "suspended",
+          "type": "boolean"
+        }
+      ],
+      "resources": {
+        "folder": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "workspaceId": "string",
+            "orgId": "string",
+            "name": "string"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId"
+          ],
+          "facts": [
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "workspaceId",
+                "orgId",
+                "name"
+              ],
+              "allow": [
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  },
+                  "reason": "not-a-member"
+                },
+                {
+                  "name": "orgAdmin",
+                  "condition": {
+                    "intersects": [
+                      {
+                        "fact": "orgAncestors"
+                      },
+                      {
+                        "fact": "adminOrgs"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "suspended",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "suspended"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "suspended"
+                }
+              ],
+              "near": [
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "document": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "folderId": "string?",
+            "workspaceId": "string",
+            "orgId": "string",
+            "title": "string",
+            "body": "string",
+            "createdBy": "string",
+            "createdAt": "timestamp",
+            "archivedAt": "timestamp?"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId",
+            "createdBy",
+            "createdAt",
+            "folderId"
+          ],
+          "facts": [
+            {
+              "name": "share",
+              "key": [
+                "id"
+              ],
+              "type": {
+                "fields": {
+                  "views": "set<string>",
+                  "expiresAt": "timestamp?"
+                },
+                "nullable": true
+              }
+            },
+            {
+              "name": "legalHold",
+              "key": [
+                "id"
+              ],
+              "type": "boolean"
+            },
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "title",
+                "folderId",
+                "workspaceId",
+                "orgId",
+                "createdBy",
+                "createdAt"
+              ],
+              "allow": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  },
+                  "reason": "not-a-member"
+                },
+                {
+                  "name": "shared",
+                  "condition": {
+                    "and": [
+                      {
+                        "not": {
+                          "isNull": {
+                            "fact": "share"
+                          }
+                        }
+                      },
+                      {
+                        "in": [
+                          {
+                            "literal": "envelope"
+                          },
+                          {
+                            "fact": "share",
+                            "field": "views"
+                          }
+                        ]
+                      },
+                      {
+                        "or": [
+                          {
+                            "isNull": {
+                              "fact": "share",
+                              "field": "expiresAt"
+                            }
+                          },
+                          {
+                            "gt": [
+                              {
+                                "fact": "share",
+                                "field": "expiresAt"
+                              },
+                              {
+                                "context": "now"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "inVisibleFolder",
+                  "condition": {
+                    "visible": {
+                      "view": "folder.envelope",
+                      "via": [
+                        "folderId"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "suspended",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "suspended"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "suspended"
+                }
+              ],
+              "near": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "orgMember",
+                  "condition": {
+                    "intersects": [
+                      {
+                        "fact": "orgAncestors"
+                      },
+                      {
+                        "fact": "adminOrgs"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "body": {
+              "columns": [
+                "id",
+                "body"
+              ],
+              "allow": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "orgAdmin",
+                  "condition": {
+                    "intersects": [
+                      {
+                        "fact": "orgAncestors"
+                      },
+                      {
+                        "fact": "adminOrgs"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "shared",
+                  "condition": {
+                    "and": [
+                      {
+                        "not": {
+                          "isNull": {
+                            "fact": "share"
+                          }
+                        }
+                      },
+                      {
+                        "in": [
+                          {
+                            "literal": "body"
+                          },
+                          {
+                            "fact": "share",
+                            "field": "views"
+                          }
+                        ]
+                      },
+                      {
+                        "or": [
+                          {
+                            "isNull": {
+                              "fact": "share",
+                              "field": "expiresAt"
+                            }
+                          },
+                          {
+                            "gt": [
+                              {
+                                "fact": "share",
+                                "field": "expiresAt"
+                              },
+                              {
+                                "context": "now"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "legalHold",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "legalHold"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "legal-hold"
+                },
+                {
+                  "name": "suspended",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "suspended"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "suspended"
+                }
+              ],
+              "near": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "attachment": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "documentId": "string",
+            "filename": "string",
+            "malware": "boolean"
+          },
+          "immutable": [
+            "documentId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "content": {
+              "columns": [
+                "id",
+                "documentId",
+                "filename"
+              ],
+              "allow": [
+                {
+                  "name": "documentBody",
+                  "condition": {
+                    "visible": {
+                      "view": "document.body",
+                      "via": [
+                        "documentId"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "malware",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "malware"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "malware"
+                }
+              ],
+              "near": [
+                {
+                  "name": "documentBody",
+                  "condition": {
+                    "visible": {
+                      "view": "document.body",
+                      "via": [
+                        "documentId"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "selfDelegation": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "memberWorkspaces",
+          "type": "set<string>"
+        },
+        {
+          "name": "adminOrgs",
+          "type": "set<string>"
+        },
+        {
+          "name": "suspended",
+          "type": "boolean"
+        }
+      ],
+      "resources": {
+        "folder": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "workspaceId": "string",
+            "orgId": "string",
+            "name": "string"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId"
+          ],
+          "facts": [
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "workspaceId",
+                "orgId",
+                "name"
+              ],
+              "allow": [
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  },
+                  "reason": "not-a-member"
+                },
+                {
+                  "name": "orgAdmin",
+                  "condition": {
+                    "intersects": [
+                      {
+                        "fact": "orgAncestors"
+                      },
+                      {
+                        "fact": "adminOrgs"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "suspended",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "suspended"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "suspended"
+                }
+              ],
+              "near": [
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "document": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "folderId": "string?",
+            "workspaceId": "string",
+            "orgId": "string",
+            "title": "string",
+            "body": "string",
+            "createdBy": "string",
+            "createdAt": "timestamp",
+            "archivedAt": "timestamp?"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId",
+            "createdBy",
+            "createdAt",
+            "folderId"
+          ],
+          "facts": [
+            {
+              "name": "share",
+              "key": [
+                "id"
+              ],
+              "type": {
+                "fields": {
+                  "views": "set<string>",
+                  "expiresAt": "timestamp?"
+                },
+                "nullable": true
+              }
+            },
+            {
+              "name": "legalHold",
+              "key": [
+                "id"
+              ],
+              "type": "boolean"
+            },
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "title",
+                "folderId",
+                "workspaceId",
+                "orgId",
+                "createdBy",
+                "createdAt"
+              ],
+              "allow": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  },
+                  "reason": "not-a-member"
+                },
+                {
+                  "name": "shared",
+                  "condition": {
+                    "and": [
+                      {
+                        "not": {
+                          "isNull": {
+                            "fact": "share"
+                          }
+                        }
+                      },
+                      {
+                        "in": [
+                          {
+                            "literal": "envelope"
+                          },
+                          {
+                            "fact": "share",
+                            "field": "views"
+                          }
+                        ]
+                      },
+                      {
+                        "or": [
+                          {
+                            "isNull": {
+                              "fact": "share",
+                              "field": "expiresAt"
+                            }
+                          },
+                          {
+                            "gt": [
+                              {
+                                "fact": "share",
+                                "field": "expiresAt"
+                              },
+                              {
+                                "context": "now"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "inVisibleFolder",
+                  "condition": {
+                    "visible": {
+                      "view": "folder.envelope",
+                      "via": [
+                        "folderId"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "suspended",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "suspended"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "suspended"
+                }
+              ],
+              "near": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "orgMember",
+                  "condition": {
+                    "intersects": [
+                      {
+                        "fact": "orgAncestors"
+                      },
+                      {
+                        "fact": "adminOrgs"
+                      }
+                    ]
+                  }
+                }
+              ]
+            },
+            "body": {
+              "columns": [
+                "id",
+                "body"
+              ],
+              "allow": [
+                {
+                  "name": "envelope",
+                  "condition": {
+                    "visible": {
+                      "view": "document.envelope",
+                      "via": [
+                        "id"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "legalHold",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "legalHold"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "legal-hold"
+                },
+                {
+                  "name": "suspended",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "suspended"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "suspended"
+                }
+              ],
+              "near": [
+                {
+                  "name": "author",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "createdBy"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "memberWorkspaces"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "attachment": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "documentId": "string",
+            "filename": "string",
+            "malware": "boolean"
+          },
+          "immutable": [
+            "documentId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "content": {
+              "columns": [
+                "id",
+                "documentId",
+                "filename"
+              ],
+              "allow": [
+                {
+                  "name": "documentBody",
+                  "condition": {
+                    "visible": {
+                      "view": "document.body",
+                      "via": [
+                        "documentId"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "malware",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "malware"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "malware"
+                }
+              ],
+              "near": [
+                {
+                  "name": "documentBody",
+                  "condition": {
+                    "visible": {
+                      "view": "document.body",
+                      "via": [
+                        "documentId"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "nulls": {
+      "lamassu": "0.1",
+      "subject": "integer",
+      "facts": [
+        {
+          "name": "limit",
+          "type": "integer"
+        }
+      ],
+      "resources": {
+        "item": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "integer",
+            "label": "string?",
+            "size": "integer?",
+            "tags": "set<string>?"
+          },
+          "immutable": [],
+          "facts": [],
+          "code": [],
+          "views": {
+            "main": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "neA",
+                  "condition": {
+                    "ne": [
+                      {
+                        "column": "label"
+                      },
+                      {
+                        "literal": "a"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "notEqA",
+                  "condition": {
+                    "not": {
+                      "eq": [
+                        {
+                          "column": "label"
+                        },
+                        {
+                          "literal": "a"
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "small",
+                  "condition": {
+                    "lt": [
+                      {
+                        "column": "size"
+                      },
+                      {
+                        "literal": 3
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "notSmall",
+                  "condition": {
+                    "not": {
+                      "lt": [
+                        {
+                          "column": "size"
+                        },
+                        {
+                          "literal": 3
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "tagged",
+                  "condition": {
+                    "in": [
+                      {
+                        "literal": "x"
+                      },
+                      {
+                        "column": "tags"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "noSize",
+                  "condition": {
+                    "isNull": {
+                      "column": "size"
+                    }
+                  }
+                },
+                {
+                  "name": "mine",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "id"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "underLimit",
+                  "condition": {
+                    "lt": [
+                      {
+                        "column": "size"
+                      },
+                      {
+                        "fact": "limit"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            }
+          }
+        }
+      }
+    },
+    "walls": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "memberOrgs",
+          "type": "set<string>"
+        },
+        {
+          "name": "homeOrg",
+          "type": "string?"
+        }
+      ],
+      "resources": {
+        "matter": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "orgId": "string"
+          },
+          "immutable": [],
+          "facts": [],
+          "code": [],
+          "views": {
+            "record": {
+              "columns": [
+                "id",
+                "orgId"
+              ],
+              "allow": [
+                {
+                  "name": "member",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "orgId"
+                      },
+                      {
+                        "fact": "memberOrgs"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            }
+          }
+        },
+        "memo": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "matterId": "string?",
+            "orgId": "string",
+            "body": "string"
+          },
+          "immutable": [
+            "matterId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "body": {
+              "columns": [
+                "id",
+                "body"
+              ],
+              "allow": [
+                {
+                  "name": "anyone",
+                  "condition": {
+                    "const": true
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "walled",
+                  "condition": {
+                    "visible": {
+                      "view": "matter.record",
+                      "via": [
+                        "matterId"
+                      ]
+                    }
+                  },
+                  "reason": "ethical-wall"
+                }
+              ],
+              "near": []
+            },
+            "clean": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "outsideWall",
+                  "condition": {
+                    "not": {
+                      "visible": {
+                        "view": "matter.record",
+                        "via": [
+                          "matterId"
+                        ]
+                      }
+                    }
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            },
+            "home": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "anyone",
+                  "condition": {
+                    "const": true
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "foreign",
+                  "condition": {
+                    "ne": [
+                      {
+                        "column": "orgId"
+                      },
+                      {
+                        "fact": "homeOrg"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "near": []
+            }
+          }
+        }
+      }
+    },
+    "calendar": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [],
+      "resources": {
+        "slot": {
+          "key": [
+            "roomId",
+            "day"
+          ],
+          "columns": {
+            "roomId": "string",
+            "day": "integer",
+            "opensAt": "timestamp",
+            "closesAt": "timestamp"
+          },
+          "immutable": [
+            "roomId",
+            "day"
+          ],
+          "facts": [
+            {
+              "name": "frozenAt",
+              "key": [
+                "roomId",
+                "day"
+              ],
+              "type": "timestamp?"
+            }
+          ],
+          "code": [],
+          "views": {
+            "open": {
+              "columns": [
+                "roomId",
+                "day",
+                "opensAt",
+                "closesAt"
+              ],
+              "allow": [
+                {
+                  "name": "inHours",
+                  "condition": {
+                    "and": [
+                      {
+                        "le": [
+                          {
+                            "column": "opensAt"
+                          },
+                          {
+                            "context": "now"
+                          }
+                        ]
+                      },
+                      {
+                        "gt": [
+                          {
+                            "column": "closesAt"
+                          },
+                          {
+                            "context": "now"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "frozen",
+                  "condition": {
+                    "and": [
+                      {
+                        "not": {
+                          "isNull": {
+                            "fact": "frozenAt"
+                          }
+                        }
+                      },
+                      {
+                        "ge": [
+                          {
+                            "context": "now"
+                          },
+                          {
+                            "fact": "frozenAt"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "reason": "frozen"
+                }
+              ],
+              "near": []
+            }
+          }
+        },
+        "booking": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "integer",
+            "roomId": "string",
+            "day": "integer",
+            "guest": "string"
+          },
+          "immutable": [
+            "roomId",
+            "day"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "detail": {
+              "columns": [
+                "id",
+                "guest"
+              ],
+              "allow": [
+                {
+                  "name": "slotOpen",
+                  "condition": {
+                    "visible": {
+                      "view": "slot.open",
+                      "via": [
+                        "roomId",
+                        "day"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            }
+          }
+        }
+      }
+    },
+    "settle": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [],
+      "resources": {
+        "secret": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "title": "string",
+            "level": "integer?"
+          },
+          "immutable": [],
+          "facts": [
+            {
+              "name": "hint",
+              "key": [
+                "id"
+              ],
+              "type": "boolean?"
+            },
+            {
+              "name": "vetted",
+              "key": [
+                "id"
+              ],
+              "type": "boolean"
+            },
+            {
+              "name": "locked",
+              "key": [
+                "id"
+              ],
+              "type": "boolean"
+            }
+          ],
+          "code": [],
+          "views": {
+            "read": {
+              "columns": [
+                "id",
+                "title"
+              ],
+              "allow": [
+                {
+                  "name": "hinted",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "hint"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "vetted",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "vetted"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "high",
+                  "condition": {
+                    "gt": [
+                      {
+                        "column": "level"
+                      },
+                      {
+                        "literal": 3
+                      }
+                    ]
+                  },
+                  "reason": "classified"
+                },
+                {
+                  "name": "locked",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "locked"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "locked"
+                }
+              ],
+              "near": []
+            }
+          }
+        },
+        "note": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "secretId": "string"
+          },
+          "immutable": [
+            "secretId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "body": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "anyone",
+                  "condition": {
+                    "const": true
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "readsSecret",
+                  "condition": {
+                    "visible": {
+                      "view": "secret.read",
+                      "via": [
+                        "secretId"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "near": []
+            }
+          }
+        }
+      }
+    },
+    "code": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "vip",
+          "type": "boolean"
+        }
+      ],
+      "resources": {
+        "ticket": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "number": "integer",
+            "size": "integer?"
+          },
+          "immutable": [
+            "id",
+            "number"
+          ],
+          "facts": [],
+          "code": [
+            {
+              "name": "numberEven",
+              "columns": [
+                "number"
+              ],
+              "facts": []
+            },
+            {
+              "name": "sizeEven",
+              "columns": [
+                "size"
+              ],
+              "facts": []
+            },
+            {
+              "name": "boom",
+              "columns": [],
+              "facts": []
+            },
+            {
+              "name": "isVip",
+              "columns": [],
+              "facts": [
+                "vip"
+              ]
+            }
+          ],
+          "views": {
+            "summary": {
+              "columns": [
+                "id",
+                "size"
+              ],
+              "allow": [
+                {
+                  "name": "evenTicket",
+                  "condition": {
+                    "code": "numberEven"
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "oddSize",
+                  "condition": {
+                    "not": {
+                      "code": "sizeEven"
+                    }
+                  }
+                }
+              ],
+              "near": []
+            },
+            "risky": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "explodes",
+                  "condition": {
+                    "code": "boom"
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "oddSize",
+                  "condition": {
+                    "not": {
+                      "code": "sizeEven"
+                    }
+                  }
+                }
+              ],
+              "near": []
+            },
+            "vipOnly": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "forVip",
+                  "condition": {
+                    "code": "isVip"
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            }
+          }
+        },
+        "comment": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "ticketId": "string"
+          },
+          "immutable": [],
+          "facts": [],
+          "code": [],
+          "views": {
+            "text": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "onTicket",
+                  "condition": {
+                    "visible": {
+                      "view": "ticket.summary",
+                      "via": [
+                        "ticketId"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            }
+          }
+        }
+      }
+    },
+    "edges": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [],
+      "resources": {
+        "hub": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string"
+          },
+          "immutable": [],
+          "facts": [],
+          "code": [],
+          "views": {
+            "x": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "self",
+                  "condition": {
+                    "visible": {
+                      "view": "hub.y",
+                      "via": [
+                        "id"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "wall",
+                  "condition": {
+                    "visible": {
+                      "view": "leaf.q",
+                      "via": [
+                        "id"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "near": []
+            },
+            "y": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "either",
+                  "condition": {
+                    "or": [
+                      {
+                        "visible": {
+                          "view": "leaf.q",
+                          "via": [
+                            "id"
+                          ]
+                        }
+                      },
+                      {
+                        "visible": {
+                          "view": "spoke.z",
+                          "via": [
+                            "id"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [],
+              "near": [
+                {
+                  "name": "nearP",
+                  "condition": {
+                    "visible": {
+                      "view": "leaf.p",
+                      "via": [
+                        "id"
+                      ]
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "leaf": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string"
+          },
+          "immutable": [],
+          "facts": [],
+          "code": [],
+          "views": {
+            "p": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "anyone",
+                  "condition": {
+                    "const": true
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            },
+            "q": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "anyone",
+                  "condition": {
+                    "const": true
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            }
+          }
+        },
+        "spoke": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string"
+          },
+          "immutable": [],
+          "facts": [],
+          "code": [],
+          "views": {
+            "z": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "viaLeaf",
+                  "condition": {
+                    "visible": {
+                      "view": "leaf.p",
+                      "via": [
+                        "id"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            }
+          }
+        }
+      }
+    },
+    "random1": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "memberWorkspaces",
+          "type": "set<string>"
+        },
+        {
+          "name": "adminOrgs",
+          "type": "set<string>"
+        },
+        {
+          "name": "suspended",
+          "type": "boolean"
+        }
+      ],
+      "resources": {
+        "folder": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "workspaceId": "string",
+            "orgId": "string",
+            "name": "string"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId"
+          ],
+          "facts": [
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "workspaceId",
+                "orgId",
+                "name"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "not": {
+                      "ne": [
+                        {
+                          "literal": true
+                        },
+                        {
+                          "fact": "suspended"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "orgId"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  },
+                  "reason": "deny0-reason"
+                }
+              ],
+              "near": []
+            }
+          }
+        },
+        "document": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "folderId": "string?",
+            "workspaceId": "string",
+            "orgId": "string",
+            "title": "string",
+            "body": "string",
+            "createdBy": "string",
+            "createdAt": "timestamp",
+            "archivedAt": "timestamp?"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId",
+            "createdBy",
+            "createdAt",
+            "folderId"
+          ],
+          "facts": [
+            {
+              "name": "share",
+              "key": [
+                "id"
+              ],
+              "type": {
+                "fields": {
+                  "views": "set<string>",
+                  "expiresAt": "timestamp?"
+                },
+                "nullable": true
+              }
+            },
+            {
+              "name": "legalHold",
+              "key": [
+                "id"
+              ],
+              "type": "boolean"
+            },
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "title",
+                "folderId",
+                "workspaceId",
+                "orgId",
+                "createdBy",
+                "createdAt"
+              ],
+              "allow": [],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "or": [
+                      {
+                        "or": [
+                          {
+                            "le": [
+                              {
+                                "column": "createdAt"
+                              },
+                              {
+                                "column": "createdAt"
+                              }
+                            ]
+                          },
+                          {
+                            "ne": [
+                              {
+                                "literal": "w1"
+                              },
+                              {
+                                "literal": "acme"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "intersects": [
+                          {
+                            "fact": "adminOrgs"
+                          },
+                          {
+                            "literal": [
+                              "envelope",
+                              "w1",
+                              "acme"
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "deny1",
+                  "condition": {
+                    "visible": {
+                      "view": "folder.envelope",
+                      "via": [
+                        "folderId"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "or": [
+                      {
+                        "visible": {
+                          "view": "folder.envelope",
+                          "via": [
+                            "folderId"
+                          ]
+                        }
+                      },
+                      {
+                        "or": [
+                          {
+                            "or": [
+                              {
+                                "and": [
+                                  {
+                                    "isNull": {
+                                      "fact": "share",
+                                      "field": "expiresAt"
+                                    }
+                                  },
+                                  {
+                                    "isNull": {
+                                      "column": "archivedAt"
+                                    }
+                                  }
+                                ]
+                              },
+                              {
+                                "or": [
+                                  {
+                                    "ne": [
+                                      {
+                                        "context": "subject"
+                                      },
+                                      {
+                                        "context": "subject"
+                                      }
+                                    ]
+                                  },
+                                  {
+                                    "eq": [
+                                      {
+                                        "column": "folderId"
+                                      },
+                                      {
+                                        "context": "subject"
+                                      }
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "visible": {
+                              "view": "folder.envelope",
+                              "via": [
+                                "folderId"
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "reason": "near0-reason"
+                }
+              ]
+            },
+            "body": {
+              "columns": [
+                "id",
+                "body"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "ne": [
+                      {
+                        "fact": "legalHold"
+                      },
+                      {
+                        "literal": false
+                      }
+                    ]
+                  },
+                  "reason": "allow0-reason"
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "or": [
+                      {
+                        "not": {
+                          "not": {
+                            "or": [
+                              {
+                                "visible": {
+                                  "view": "document.envelope",
+                                  "via": [
+                                    "id"
+                                  ]
+                                }
+                              },
+                              {
+                                "visible": {
+                                  "view": "folder.envelope",
+                                  "via": [
+                                    "folderId"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "and": [
+                          {
+                            "ne": [
+                              {
+                                "context": "subject"
+                              },
+                              {
+                                "column": "workspaceId"
+                              }
+                            ]
+                          },
+                          {
+                            "and": [
+                              {
+                                "const": true
+                              },
+                              {
+                                "ge": [
+                                  {
+                                    "context": "now"
+                                  },
+                                  {
+                                    "context": "now"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "allow2",
+                  "condition": {
+                    "visible": {
+                      "view": "folder.envelope",
+                      "via": [
+                        "folderId"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "eq": [
+                      {
+                        "literal": "f1"
+                      },
+                      {
+                        "literal": "acme"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "or": [
+                      {
+                        "eq": [
+                          {
+                            "context": "now"
+                          },
+                          {
+                            "literal": 2000
+                          }
+                        ]
+                      },
+                      {
+                        "and": [
+                          {
+                            "isNull": {
+                              "column": "archivedAt"
+                            }
+                          },
+                          {
+                            "or": [
+                              {
+                                "const": true
+                              },
+                              {
+                                "visible": {
+                                  "view": "document.envelope",
+                                  "via": [
+                                    "id"
+                                  ]
+                                }
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "attachment": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "documentId": "string",
+            "filename": "string",
+            "malware": "boolean"
+          },
+          "immutable": [
+            "documentId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "content": {
+              "columns": [
+                "id",
+                "documentId",
+                "filename"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "not": {
+                      "or": [
+                        {
+                          "and": [
+                            {
+                              "ne": [
+                                {
+                                  "literal": false
+                                },
+                                {
+                                  "column": "malware"
+                                }
+                              ]
+                            },
+                            {
+                              "ne": [
+                                {
+                                  "column": "filename"
+                                },
+                                {
+                                  "context": "subject"
+                                }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "ne": [
+                            {
+                              "column": "id"
+                            },
+                            {
+                              "context": "subject"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "not": {
+                      "not": {
+                        "and": [
+                          {
+                            "isNull": {
+                              "context": "subject"
+                            }
+                          },
+                          {
+                            "or": [
+                              {
+                                "eq": [
+                                  {
+                                    "column": "malware"
+                                  },
+                                  {
+                                    "literal": false
+                                  }
+                                ]
+                              },
+                              {
+                                "intersects": [
+                                  {
+                                    "literal": [
+                                      "d1",
+                                      "ada"
+                                    ]
+                                  },
+                                  {
+                                    "fact": "memberWorkspaces"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "allow2",
+                  "condition": {
+                    "ne": [
+                      {
+                        "literal": false
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "allow2-reason"
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "or": [
+                      {
+                        "and": [
+                          {
+                            "ne": [
+                              {
+                                "column": "documentId"
+                              },
+                              {
+                                "column": "filename"
+                              }
+                            ]
+                          },
+                          {
+                            "intersects": [
+                              {
+                                "literal": [
+                                  "d1",
+                                  "ada"
+                                ]
+                              },
+                              {
+                                "literal": [
+                                  "d1",
+                                  "ada"
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "or": [
+                          {
+                            "not": {
+                              "visible": {
+                                "view": "document.envelope",
+                                "via": [
+                                  "documentId"
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "const": false
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "reason": "deny0-reason"
+                }
+              ],
+              "near": []
+            }
+          }
+        }
+      }
+    },
+    "random2": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "memberWorkspaces",
+          "type": "set<string>"
+        },
+        {
+          "name": "adminOrgs",
+          "type": "set<string>"
+        },
+        {
+          "name": "suspended",
+          "type": "boolean"
+        }
+      ],
+      "resources": {
+        "folder": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "workspaceId": "string",
+            "orgId": "string",
+            "name": "string"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId"
+          ],
+          "facts": [
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "workspaceId",
+                "orgId",
+                "name"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "not": {
+                      "not": {
+                        "in": [
+                          {
+                            "literal": "acme"
+                          },
+                          {
+                            "fact": "memberWorkspaces"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "reason": "allow0-reason"
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "and": [
+                      {
+                        "not": {
+                          "and": [
+                            {
+                              "and": [
+                                {
+                                  "ne": [
+                                    {
+                                      "literal": true
+                                    },
+                                    {
+                                      "fact": "suspended"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "ne": [
+                                    {
+                                      "fact": "suspended"
+                                    },
+                                    {
+                                      "fact": "suspended"
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "intersects": [
+                                {
+                                  "literal": [
+                                    "w1",
+                                    "acme",
+                                    "ada"
+                                  ]
+                                },
+                                {
+                                  "literal": []
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "eq": [
+                          {
+                            "literal": 2000
+                          },
+                          {
+                            "context": "now"
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "allow2",
+                  "condition": {
+                    "ne": [
+                      {
+                        "literal": true
+                      },
+                      {
+                        "fact": "suspended"
+                      }
+                    ]
+                  },
+                  "reason": "allow2-reason"
+                }
+              ],
+              "deny": [],
+              "near": []
+            }
+          }
+        },
+        "document": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "folderId": "string?",
+            "workspaceId": "string",
+            "orgId": "string",
+            "title": "string",
+            "body": "string",
+            "createdBy": "string",
+            "createdAt": "timestamp",
+            "archivedAt": "timestamp?"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId",
+            "createdBy",
+            "createdAt",
+            "folderId"
+          ],
+          "facts": [
+            {
+              "name": "share",
+              "key": [
+                "id"
+              ],
+              "type": {
+                "fields": {
+                  "views": "set<string>",
+                  "expiresAt": "timestamp?"
+                },
+                "nullable": true
+              }
+            },
+            {
+              "name": "legalHold",
+              "key": [
+                "id"
+              ],
+              "type": "boolean"
+            },
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "title",
+                "folderId",
+                "workspaceId",
+                "orgId",
+                "createdBy",
+                "createdAt"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "not": {
+                      "eq": [
+                        {
+                          "fact": "suspended"
+                        },
+                        {
+                          "fact": "legalHold"
+                        }
+                      ]
+                    }
+                  },
+                  "reason": "allow0-reason"
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "not": {
+                      "and": [
+                        {
+                          "eq": [
+                            {
+                              "context": "now"
+                            },
+                            {
+                              "column": "createdAt"
+                            }
+                          ]
+                        },
+                        {
+                          "visible": {
+                            "view": "folder.envelope",
+                            "via": [
+                              "folderId"
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "near": []
+            },
+            "body": {
+              "columns": [
+                "id",
+                "body"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "ne": [
+                      {
+                        "literal": true
+                      },
+                      {
+                        "fact": "legalHold"
+                      }
+                    ]
+                  },
+                  "reason": "allow0-reason"
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "and": [
+                      {
+                        "lt": [
+                          {
+                            "fact": "share",
+                            "field": "expiresAt"
+                          },
+                          {
+                            "literal": 1000
+                          }
+                        ]
+                      },
+                      {
+                        "and": [
+                          {
+                            "eq": [
+                              {
+                                "literal": false
+                              },
+                              {
+                                "fact": "legalHold"
+                              }
+                            ]
+                          },
+                          {
+                            "lt": [
+                              {
+                                "fact": "share",
+                                "field": "expiresAt"
+                              },
+                              {
+                                "column": "createdAt"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "allow2",
+                  "condition": {
+                    "or": [
+                      {
+                        "not": {
+                          "const": true
+                        }
+                      },
+                      {
+                        "not": {
+                          "eq": [
+                            {
+                              "fact": "legalHold"
+                            },
+                            {
+                              "literal": false
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "folderId"
+                      },
+                      {
+                        "fact": "share",
+                        "field": "views"
+                      }
+                    ]
+                  },
+                  "reason": "deny0-reason"
+                }
+              ],
+              "near": []
+            }
+          }
+        },
+        "attachment": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "documentId": "string",
+            "filename": "string",
+            "malware": "boolean"
+          },
+          "immutable": [
+            "documentId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "content": {
+              "columns": [
+                "id",
+                "documentId",
+                "filename"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "eq": [
+                      {
+                        "literal": 2000
+                      },
+                      {
+                        "literal": 1000
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "const": true
+                  },
+                  "reason": "near0-reason"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "random3": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "memberWorkspaces",
+          "type": "set<string>"
+        },
+        {
+          "name": "adminOrgs",
+          "type": "set<string>"
+        },
+        {
+          "name": "suspended",
+          "type": "boolean"
+        }
+      ],
+      "resources": {
+        "folder": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "workspaceId": "string",
+            "orgId": "string",
+            "name": "string"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId"
+          ],
+          "facts": [
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "workspaceId",
+                "orgId",
+                "name"
+              ],
+              "allow": [],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "not": {
+                      "not": {
+                        "in": [
+                          {
+                            "literal": "ada"
+                          },
+                          {
+                            "fact": "memberWorkspaces"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "reason": "deny0-reason"
+                },
+                {
+                  "name": "deny1",
+                  "condition": {
+                    "and": [
+                      {
+                        "and": [
+                          {
+                            "not": {
+                              "not": {
+                                "eq": [
+                                  {
+                                    "literal": true
+                                  },
+                                  {
+                                    "literal": true
+                                  }
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "isNull": {
+                              "context": "subject"
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "and": [
+                          {
+                            "ne": [
+                              {
+                                "literal": true
+                              },
+                              {
+                                "literal": false
+                              }
+                            ]
+                          },
+                          {
+                            "isNull": {
+                              "context": "subject"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "near": []
+            }
+          }
+        },
+        "document": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "folderId": "string?",
+            "workspaceId": "string",
+            "orgId": "string",
+            "title": "string",
+            "body": "string",
+            "createdBy": "string",
+            "createdAt": "timestamp",
+            "archivedAt": "timestamp?"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId",
+            "createdBy",
+            "createdAt",
+            "folderId"
+          ],
+          "facts": [
+            {
+              "name": "share",
+              "key": [
+                "id"
+              ],
+              "type": {
+                "fields": {
+                  "views": "set<string>",
+                  "expiresAt": "timestamp?"
+                },
+                "nullable": true
+              }
+            },
+            {
+              "name": "legalHold",
+              "key": [
+                "id"
+              ],
+              "type": "boolean"
+            },
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "title",
+                "folderId",
+                "workspaceId",
+                "orgId",
+                "createdBy",
+                "createdAt"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "and": [
+                      {
+                        "visible": {
+                          "view": "folder.envelope",
+                          "via": [
+                            "folderId"
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "eq": [
+                            {
+                              "literal": false
+                            },
+                            {
+                              "literal": true
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "reason": "allow0-reason"
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "lt": [
+                      {
+                        "literal": 2000
+                      },
+                      {
+                        "fact": "share",
+                        "field": "expiresAt"
+                      }
+                    ]
+                  },
+                  "reason": "allow1-reason"
+                },
+                {
+                  "name": "allow2",
+                  "condition": {
+                    "or": [
+                      {
+                        "not": {
+                          "ne": [
+                            {
+                              "fact": "suspended"
+                            },
+                            {
+                              "fact": "suspended"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "visible": {
+                          "view": "folder.envelope",
+                          "via": [
+                            "folderId"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            },
+            "body": {
+              "columns": [
+                "id",
+                "body"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "le": [
+                      {
+                        "column": "createdAt"
+                      },
+                      {
+                        "column": "createdAt"
+                      }
+                    ]
+                  },
+                  "reason": "allow0-reason"
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "or": [
+                      {
+                        "intersects": [
+                          {
+                            "literal": [
+                              "envelope",
+                              "w1",
+                              "acme"
+                            ]
+                          },
+                          {
+                            "fact": "memberWorkspaces"
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "isNull": {
+                            "column": "archivedAt"
+                          }
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "deny1",
+                  "condition": {
+                    "and": [
+                      {
+                        "or": [
+                          {
+                            "not": {
+                              "visible": {
+                                "view": "folder.envelope",
+                                "via": [
+                                  "folderId"
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "not": {
+                              "isNull": {
+                                "fact": "share"
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "intersects": [
+                            {
+                              "literal": [
+                                "envelope",
+                                "w1",
+                                "acme"
+                              ]
+                            },
+                            {
+                              "fact": "memberWorkspaces"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "reason": "deny1-reason"
+                }
+              ],
+              "near": []
+            }
+          }
+        },
+        "attachment": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "documentId": "string",
+            "filename": "string",
+            "malware": "boolean"
+          },
+          "immutable": [
+            "documentId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "content": {
+              "columns": [
+                "id",
+                "documentId",
+                "filename"
+              ],
+              "allow": [],
+              "deny": [],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "eq": [
+                      {
+                        "literal": true
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  },
+                  "reason": "near0-reason"
+                },
+                {
+                  "name": "near1",
+                  "condition": {
+                    "not": {
+                      "not": {
+                        "const": true
+                      }
+                    }
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "random4": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "memberWorkspaces",
+          "type": "set<string>"
+        },
+        {
+          "name": "adminOrgs",
+          "type": "set<string>"
+        },
+        {
+          "name": "suspended",
+          "type": "boolean"
+        }
+      ],
+      "resources": {
+        "folder": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "workspaceId": "string",
+            "orgId": "string",
+            "name": "string"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId"
+          ],
+          "facts": [
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "workspaceId",
+                "orgId",
+                "name"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "not": {
+                      "not": {
+                        "ge": [
+                          {
+                            "literal": 2000
+                          },
+                          {
+                            "literal": 1000
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "not": {
+                      "not": {
+                        "eq": [
+                          {
+                            "literal": "w1"
+                          },
+                          {
+                            "column": "orgId"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "reason": "allow1-reason"
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "or": [
+                      {
+                        "not": {
+                          "in": [
+                            {
+                              "literal": "acme"
+                            },
+                            {
+                              "fact": "orgAncestors"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "and": [
+                          {
+                            "ne": [
+                              {
+                                "literal": false
+                              },
+                              {
+                                "fact": "suspended"
+                              }
+                            ]
+                          },
+                          {
+                            "intersects": [
+                              {
+                                "fact": "orgAncestors"
+                              },
+                              {
+                                "literal": [
+                                  "w1",
+                                  "acme",
+                                  "ada"
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "reason": "deny0-reason"
+                },
+                {
+                  "name": "deny1",
+                  "condition": {
+                    "in": [
+                      {
+                        "literal": "w1"
+                      },
+                      {
+                        "literal": [
+                          "w1",
+                          "acme",
+                          "ada"
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "ne": [
+                      {
+                        "literal": "ada"
+                      },
+                      {
+                        "column": "orgId"
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "document": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "folderId": "string?",
+            "workspaceId": "string",
+            "orgId": "string",
+            "title": "string",
+            "body": "string",
+            "createdBy": "string",
+            "createdAt": "timestamp",
+            "archivedAt": "timestamp?"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId",
+            "createdBy",
+            "createdAt",
+            "folderId"
+          ],
+          "facts": [
+            {
+              "name": "share",
+              "key": [
+                "id"
+              ],
+              "type": {
+                "fields": {
+                  "views": "set<string>",
+                  "expiresAt": "timestamp?"
+                },
+                "nullable": true
+              }
+            },
+            {
+              "name": "legalHold",
+              "key": [
+                "id"
+              ],
+              "type": "boolean"
+            },
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "title",
+                "folderId",
+                "workspaceId",
+                "orgId",
+                "createdBy",
+                "createdAt"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "or": [
+                      {
+                        "not": {
+                          "ne": [
+                            {
+                              "literal": true
+                            },
+                            {
+                              "literal": false
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "in": [
+                            {
+                              "column": "workspaceId"
+                            },
+                            {
+                              "fact": "share",
+                              "field": "views"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "reason": "allow0-reason"
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "not": {
+                      "eq": [
+                        {
+                          "column": "createdBy"
+                        },
+                        {
+                          "column": "id"
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "and": [
+                      {
+                        "or": [
+                          {
+                            "and": [
+                              {
+                                "ge": [
+                                  {
+                                    "fact": "share",
+                                    "field": "expiresAt"
+                                  },
+                                  {
+                                    "literal": 1000
+                                  }
+                                ]
+                              },
+                              {
+                                "isNull": {
+                                  "column": "archivedAt"
+                                }
+                              }
+                            ]
+                          },
+                          {
+                            "const": true
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "const": false
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "near": []
+            },
+            "body": {
+              "columns": [
+                "id",
+                "body"
+              ],
+              "allow": [],
+              "deny": [],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "not": {
+                      "not": {
+                        "ne": [
+                          {
+                            "fact": "legalHold"
+                          },
+                          {
+                            "fact": "suspended"
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "reason": "near0-reason"
+                }
+              ]
+            }
+          }
+        },
+        "attachment": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "documentId": "string",
+            "filename": "string",
+            "malware": "boolean"
+          },
+          "immutable": [
+            "documentId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "content": {
+              "columns": [
+                "id",
+                "documentId",
+                "filename"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "visible": {
+                      "view": "document.body",
+                      "via": [
+                        "documentId"
+                      ]
+                    }
+                  },
+                  "reason": "allow0-reason"
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "not": {
+                      "isNull": {
+                        "context": "subject"
+                      }
+                    }
+                  },
+                  "reason": "deny0-reason"
+                }
+              ],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "not": {
+                      "not": {
+                        "and": [
+                          {
+                            "const": false
+                          },
+                          {
+                            "intersects": [
+                              {
+                                "literal": []
+                              },
+                              {
+                                "literal": []
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  "reason": "near0-reason"
+                },
+                {
+                  "name": "near1",
+                  "condition": {
+                    "or": [
+                      {
+                        "intersects": [
+                          {
+                            "fact": "memberWorkspaces"
+                          },
+                          {
+                            "fact": "memberWorkspaces"
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "or": [
+                            {
+                              "ne": [
+                                {
+                                  "context": "subject"
+                                },
+                                {
+                                  "column": "filename"
+                                }
+                              ]
+                            },
+                            {
+                              "visible": {
+                                "view": "document.body",
+                                "via": [
+                                  "documentId"
+                                ]
+                              }
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "random5": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "memberWorkspaces",
+          "type": "set<string>"
+        },
+        {
+          "name": "adminOrgs",
+          "type": "set<string>"
+        },
+        {
+          "name": "suspended",
+          "type": "boolean"
+        }
+      ],
+      "resources": {
+        "folder": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "workspaceId": "string",
+            "orgId": "string",
+            "name": "string"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId"
+          ],
+          "facts": [
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "workspaceId",
+                "orgId",
+                "name"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "and": [
+                      {
+                        "not": {
+                          "eq": [
+                            {
+                              "fact": "suspended"
+                            },
+                            {
+                              "fact": "suspended"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "intersects": [
+                          {
+                            "fact": "adminOrgs"
+                          },
+                          {
+                            "literal": []
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "le": [
+                      {
+                        "context": "now"
+                      },
+                      {
+                        "literal": 1000
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "ge": [
+                      {
+                        "context": "now"
+                      },
+                      {
+                        "context": "now"
+                      }
+                    ]
+                  },
+                  "reason": "deny0-reason"
+                }
+              ],
+              "near": []
+            }
+          }
+        },
+        "document": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "folderId": "string?",
+            "workspaceId": "string",
+            "orgId": "string",
+            "title": "string",
+            "body": "string",
+            "createdBy": "string",
+            "createdAt": "timestamp",
+            "archivedAt": "timestamp?"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId",
+            "createdBy",
+            "createdAt",
+            "folderId"
+          ],
+          "facts": [
+            {
+              "name": "share",
+              "key": [
+                "id"
+              ],
+              "type": {
+                "fields": {
+                  "views": "set<string>",
+                  "expiresAt": "timestamp?"
+                },
+                "nullable": true
+              }
+            },
+            {
+              "name": "legalHold",
+              "key": [
+                "id"
+              ],
+              "type": "boolean"
+            },
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "title",
+                "folderId",
+                "workspaceId",
+                "orgId",
+                "createdBy",
+                "createdAt"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "or": [
+                      {
+                        "or": [
+                          {
+                            "const": true
+                          },
+                          {
+                            "visible": {
+                              "view": "folder.envelope",
+                              "via": [
+                                "folderId"
+                              ]
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "visible": {
+                          "view": "folder.envelope",
+                          "via": [
+                            "folderId"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            },
+            "body": {
+              "columns": [
+                "id",
+                "body"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "not": {
+                      "and": [
+                        {
+                          "visible": {
+                            "view": "folder.envelope",
+                            "via": [
+                              "folderId"
+                            ]
+                          }
+                        },
+                        {
+                          "const": false
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "legalHold"
+                      },
+                      {
+                        "fact": "suspended"
+                      }
+                    ]
+                  },
+                  "reason": "near0-reason"
+                },
+                {
+                  "name": "near1",
+                  "condition": {
+                    "or": [
+                      {
+                        "visible": {
+                          "view": "document.envelope",
+                          "via": [
+                            "id"
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "lt": [
+                            {
+                              "context": "now"
+                            },
+                            {
+                              "context": "now"
+                            }
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "attachment": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "documentId": "string",
+            "filename": "string",
+            "malware": "boolean"
+          },
+          "immutable": [
+            "documentId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "content": {
+              "columns": [
+                "id",
+                "documentId",
+                "filename"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "or": [
+                      {
+                        "not": {
+                          "intersects": [
+                            {
+                              "literal": [
+                                "d1",
+                                "ada"
+                              ]
+                            },
+                            {
+                              "fact": "memberWorkspaces"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "and": [
+                          {
+                            "visible": {
+                              "view": "document.envelope",
+                              "via": [
+                                "documentId"
+                              ]
+                            }
+                          },
+                          {
+                            "eq": [
+                              {
+                                "column": "malware"
+                              },
+                              {
+                                "column": "malware"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "not": {
+                      "not": {
+                        "or": [
+                          {
+                            "const": false
+                          },
+                          {
+                            "isNull": {
+                              "context": "subject"
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  }
+                },
+                {
+                  "name": "allow2",
+                  "condition": {
+                    "visible": {
+                      "view": "document.envelope",
+                      "via": [
+                        "documentId"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "or": [
+                      {
+                        "and": [
+                          {
+                            "not": {
+                              "ne": [
+                                {
+                                  "column": "malware"
+                                },
+                                {
+                                  "literal": true
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "ne": [
+                              {
+                                "literal": true
+                              },
+                              {
+                                "column": "malware"
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "visible": {
+                          "view": "document.body",
+                          "via": [
+                            "documentId"
+                          ]
+                        }
+                      }
+                    ]
+                  },
+                  "reason": "deny0-reason"
+                }
+              ],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "and": [
+                      {
+                        "not": {
+                          "in": [
+                            {
+                              "column": "documentId"
+                            },
+                            {
+                              "fact": "adminOrgs"
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "isNull": {
+                            "context": "subject"
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "reason": "near0-reason"
+                },
+                {
+                  "name": "near1",
+                  "condition": {
+                    "or": [
+                      {
+                        "not": {
+                          "gt": [
+                            {
+                              "literal": 2000
+                            },
+                            {
+                              "literal": 1000
+                            }
+                          ]
+                        }
+                      },
+                      {
+                        "ne": [
+                          {
+                            "literal": "ada"
+                          },
+                          {
+                            "context": "subject"
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "reason": "near1-reason"
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
+    "random6": {
+      "lamassu": "0.1",
+      "subject": "string",
+      "facts": [
+        {
+          "name": "memberWorkspaces",
+          "type": "set<string>"
+        },
+        {
+          "name": "adminOrgs",
+          "type": "set<string>"
+        },
+        {
+          "name": "suspended",
+          "type": "boolean"
+        }
+      ],
+      "resources": {
+        "folder": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "workspaceId": "string",
+            "orgId": "string",
+            "name": "string"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId"
+          ],
+          "facts": [
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "workspaceId",
+                "orgId",
+                "name"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "not": {
+                      "eq": [
+                        {
+                          "literal": true
+                        },
+                        {
+                          "fact": "suspended"
+                        }
+                      ]
+                    }
+                  },
+                  "reason": "allow0-reason"
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "isNull": {
+                      "context": "subject"
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "isNull": {
+                      "context": "subject"
+                    }
+                  }
+                }
+              ],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "not": {
+                      "or": [
+                        {
+                          "intersects": [
+                            {
+                              "literal": []
+                            },
+                            {
+                              "literal": [
+                                "w1",
+                                "acme",
+                                "ada"
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "eq": [
+                            {
+                              "literal": false
+                            },
+                            {
+                              "fact": "suspended"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  },
+                  "reason": "near0-reason"
+                }
+              ]
+            }
+          }
+        },
+        "document": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "folderId": "string?",
+            "workspaceId": "string",
+            "orgId": "string",
+            "title": "string",
+            "body": "string",
+            "createdBy": "string",
+            "createdAt": "timestamp",
+            "archivedAt": "timestamp?"
+          },
+          "immutable": [
+            "workspaceId",
+            "orgId",
+            "createdBy",
+            "createdAt",
+            "folderId"
+          ],
+          "facts": [
+            {
+              "name": "share",
+              "key": [
+                "id"
+              ],
+              "type": {
+                "fields": {
+                  "views": "set<string>",
+                  "expiresAt": "timestamp?"
+                },
+                "nullable": true
+              }
+            },
+            {
+              "name": "legalHold",
+              "key": [
+                "id"
+              ],
+              "type": "boolean"
+            },
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<string>"
+            }
+          ],
+          "code": [],
+          "views": {
+            "envelope": {
+              "columns": [
+                "id",
+                "title",
+                "folderId",
+                "workspaceId",
+                "orgId",
+                "createdBy",
+                "createdAt"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "or": [
+                      {
+                        "const": true
+                      },
+                      {
+                        "and": [
+                          {
+                            "visible": {
+                              "view": "folder.envelope",
+                              "via": [
+                                "folderId"
+                              ]
+                            }
+                          },
+                          {
+                            "and": [
+                              {
+                                "in": [
+                                  {
+                                    "literal": "f1"
+                                  },
+                                  {
+                                    "literal": [
+                                      "envelope",
+                                      "w1",
+                                      "acme"
+                                    ]
+                                  }
+                                ]
+                              },
+                              {
+                                "in": [
+                                  {
+                                    "literal": "acme"
+                                  },
+                                  {
+                                    "literal": [
+                                      "envelope",
+                                      "w1",
+                                      "acme"
+                                    ]
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "allow1",
+                  "condition": {
+                    "or": [
+                      {
+                        "not": {
+                          "visible": {
+                            "view": "folder.envelope",
+                            "via": [
+                              "folderId"
+                            ]
+                          }
+                        }
+                      },
+                      {
+                        "and": [
+                          {
+                            "eq": [
+                              {
+                                "fact": "legalHold"
+                              },
+                              {
+                                "literal": true
+                              }
+                            ]
+                          },
+                          {
+                            "and": [
+                              {
+                                "ne": [
+                                  {
+                                    "fact": "suspended"
+                                  },
+                                  {
+                                    "literal": true
+                                  }
+                                ]
+                              },
+                              {
+                                "intersects": [
+                                  {
+                                    "fact": "memberWorkspaces"
+                                  },
+                                  {
+                                    "fact": "adminOrgs"
+                                  }
+                                ]
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "reason": "allow1-reason"
+                },
+                {
+                  "name": "allow2",
+                  "condition": {
+                    "and": [
+                      {
+                        "visible": {
+                          "view": "folder.envelope",
+                          "via": [
+                            "folderId"
+                          ]
+                        }
+                      },
+                      {
+                        "or": [
+                          {
+                            "visible": {
+                              "view": "folder.envelope",
+                              "via": [
+                                "folderId"
+                              ]
+                            }
+                          },
+                          {
+                            "intersects": [
+                              {
+                                "fact": "orgAncestors"
+                              },
+                              {
+                                "fact": "share",
+                                "field": "views"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "reason": "allow2-reason"
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "visible": {
+                      "view": "folder.envelope",
+                      "via": [
+                        "folderId"
+                      ]
+                    }
+                  },
+                  "reason": "deny0-reason"
+                }
+              ],
+              "near": []
+            },
+            "body": {
+              "columns": [
+                "id",
+                "body"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "workspaceId"
+                      },
+                      {
+                        "fact": "orgAncestors"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "and": [
+                      {
+                        "in": [
+                          {
+                            "literal": "ada"
+                          },
+                          {
+                            "fact": "adminOrgs"
+                          }
+                        ]
+                      },
+                      {
+                        "not": {
+                          "visible": {
+                            "view": "document.envelope",
+                            "via": [
+                              "id"
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  "reason": "deny0-reason"
+                }
+              ],
+              "near": [
+                {
+                  "name": "near0",
+                  "condition": {
+                    "or": [
+                      {
+                        "visible": {
+                          "view": "document.envelope",
+                          "via": [
+                            "id"
+                          ]
+                        }
+                      },
+                      {
+                        "or": [
+                          {
+                            "intersects": [
+                              {
+                                "fact": "adminOrgs"
+                              },
+                              {
+                                "fact": "memberWorkspaces"
+                              }
+                            ]
+                          },
+                          {
+                            "and": [
+                              {
+                                "visible": {
+                                  "view": "document.envelope",
+                                  "via": [
+                                    "id"
+                                  ]
+                                }
+                              },
+                              {
+                                "const": true
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  "reason": "near0-reason"
+                },
+                {
+                  "name": "near1",
+                  "condition": {
+                    "and": [
+                      {
+                        "visible": {
+                          "view": "folder.envelope",
+                          "via": [
+                            "folderId"
+                          ]
+                        }
+                      },
+                      {
+                        "not": {
+                          "not": {
+                            "in": [
+                              {
+                                "context": "subject"
+                              },
+                              {
+                                "literal": []
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        },
+        "attachment": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "string",
+            "documentId": "string",
+            "filename": "string",
+            "malware": "boolean"
+          },
+          "immutable": [
+            "documentId"
+          ],
+          "facts": [],
+          "code": [],
+          "views": {
+            "content": {
+              "columns": [
+                "id",
+                "documentId",
+                "filename"
+              ],
+              "allow": [
+                {
+                  "name": "allow0",
+                  "condition": {
+                    "not": {
+                      "or": [
+                        {
+                          "ne": [
+                            {
+                              "literal": "d1"
+                            },
+                            {
+                              "column": "documentId"
+                            }
+                          ]
+                        },
+                        {
+                          "not": {
+                            "ne": [
+                              {
+                                "fact": "suspended"
+                              },
+                              {
+                                "literal": false
+                              }
+                            ]
+                          }
+                        }
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "deny0",
+                  "condition": {
+                    "and": [
+                      {
+                        "or": [
+                          {
+                            "intersects": [
+                              {
+                                "fact": "memberWorkspaces"
+                              },
+                              {
+                                "literal": [
+                                  "d1",
+                                  "ada"
+                                ]
+                              }
+                            ]
+                          },
+                          {
+                            "not": {
+                              "not": {
+                                "lt": [
+                                  {
+                                    "context": "now"
+                                  },
+                                  {
+                                    "literal": 1000
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        ]
+                      },
+                      {
+                        "and": [
+                          {
+                            "not": {
+                              "visible": {
+                                "view": "document.envelope",
+                                "via": [
+                                  "documentId"
+                                ]
+                              }
+                            }
+                          },
+                          {
+                            "not": {
+                              "in": [
+                                {
+                                  "literal": "d1"
+                                },
+                                {
+                                  "fact": "adminOrgs"
+                                }
+                              ]
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "near": []
+            }
+          }
+        }
+      }
+    }
+  },
+  "code": {
+    "code": {
+      "ticket": {
+        "numberEven": "even",
+        "sizeEven": "even",
+        "boom": "throw",
+        "isVip": "fact"
+      }
+    }
+  }
+}

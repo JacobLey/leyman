@@ -1,0 +1,675 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "A deny rule that delegates holds when the view it delegates to is allowed",
+      "policy": "walls",
+      "world": {
+        "facts": {
+          "memberOrgs": [
+            "o1"
+          ],
+          "homeOrg": "o1"
+        },
+        "resources": {
+          "matter": {
+            "rows": [
+              {
+                "id": "x1",
+                "orgId": "o1"
+              }
+            ]
+          },
+          "memo": {}
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            },
+            {
+              "id": "m2",
+              "matterId": null,
+              "orgId": "o2",
+              "body": "Lunch"
+            }
+          ],
+          "views": [
+            "body",
+            "clean"
+          ],
+          "result": [
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "walled"
+              },
+              "definite": true,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "walled",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "ethical-wall"
+              ]
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "clean",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": true,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "outsideWall",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m2"
+              },
+              "view": "body",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "anyone"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "walled",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m2"
+              },
+              "view": "clean",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "outsideWall"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "outsideWall",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "resource": "matter",
+          "keys": [
+            {
+              "id": "x1"
+            }
+          ]
+        },
+        {
+          "fact": "memberOrgs"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "An agent whose scope lacks the view a deny rule delegates to is denied, not let through",
+      "policy": "walls",
+      "world": {
+        "facts": {
+          "memberOrgs": [
+            "o1"
+          ],
+          "homeOrg": "o1"
+        },
+        "resources": {
+          "matter": {
+            "rows": [
+              {
+                "id": "x1",
+                "orgId": "o1"
+              }
+            ]
+          },
+          "memo": {}
+        }
+      },
+      "principal": {
+        "kind": "delegated",
+        "user": "ada",
+        "agent": "assistant",
+        "scope": [
+          "memo.body",
+          "memo.clean"
+        ]
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            },
+            {
+              "id": "m2",
+              "matterId": null,
+              "orgId": "o2",
+              "body": "Lunch"
+            }
+          ],
+          "views": [
+            "body",
+            "clean"
+          ],
+          "result": [
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "walled"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "walled",
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "ethical-wall"
+              ]
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "clean",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": false,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "outsideWall",
+                  "outcome": "unknown",
+                  "causes": [
+                    "outside-scope"
+                  ]
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m2"
+              },
+              "view": "body",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "anyone"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "walled",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m2"
+              },
+              "view": "clean",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "outsideWall"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "outsideWall",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "A missing optional source makes a delegated view unknown, so a deny rule reading it holds",
+      "policy": "walls",
+      "world": {
+        "facts": {
+          "homeOrg": "o1"
+        },
+        "resources": {
+          "matter": {
+            "rows": [
+              {
+                "id": "x1",
+                "orgId": "o1"
+              }
+            ]
+          },
+          "memo": {}
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            },
+            {
+              "id": "m2",
+              "matterId": null,
+              "orgId": "o2",
+              "body": "Lunch"
+            }
+          ],
+          "views": [
+            "body"
+          ],
+          "result": {
+            "visible": [
+              {
+                "id": "m2",
+                "body": "Lunch",
+                "views": {}
+              }
+            ],
+            "deniedCount": 1
+          }
+        },
+        {
+          "call": "explain",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            }
+          ],
+          "views": [
+            "body",
+            "clean"
+          ],
+          "result": [
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "body",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "walled"
+              },
+              "definite": false,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "walled",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": [
+                "ethical-wall"
+              ]
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "clean",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": false,
+              "tier": 2,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "outsideWall",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ]
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "resource": "matter",
+          "keys": [
+            {
+              "id": "x1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A deny rule with a null operand holds",
+      "policy": "walls",
+      "world": {
+        "facts": {
+          "memberOrgs": [],
+          "homeOrg": null
+        },
+        "resources": {
+          "matter": {
+            "rows": [
+              {
+                "id": "x1",
+                "orgId": "o1"
+              }
+            ]
+          },
+          "memo": {}
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            },
+            {
+              "id": "m2",
+              "matterId": null,
+              "orgId": "o2",
+              "body": "Lunch"
+            }
+          ],
+          "views": [
+            "home"
+          ],
+          "result": [
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m1"
+              },
+              "view": "home",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "foreign"
+              },
+              "definite": false,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "foreign",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "memo",
+              "key": {
+                "id": "m2"
+              },
+              "view": "home",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "foreign"
+              },
+              "definite": false,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "foreign",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "anyone",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "fact": "homeOrg"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A deny rule with known operands holds only when its condition is true",
+      "policy": "walls",
+      "world": {
+        "facts": {
+          "memberOrgs": [
+            "o1"
+          ],
+          "homeOrg": "o1"
+        },
+        "resources": {
+          "matter": {
+            "rows": [
+              {
+                "id": "x1",
+                "orgId": "o1"
+              }
+            ]
+          },
+          "memo": {}
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "memo",
+          "rows": [
+            {
+              "id": "m1",
+              "matterId": "x1",
+              "orgId": "o1",
+              "body": "Strategy"
+            },
+            {
+              "id": "m2",
+              "matterId": null,
+              "orgId": "o2",
+              "body": "Lunch"
+            }
+          ],
+          "views": [
+            "home"
+          ],
+          "result": {
+            "visible": [
+              {
+                "id": "m1",
+                "views": {}
+              }
+            ],
+            "deniedCount": 1
+          }
+        },
+        {
+          "call": "read",
+          "resource": "memo",
+          "key": {
+            "id": "m1"
+          },
+          "views": [
+            "home"
+          ],
+          "error": "usage"
+        }
+      ],
+      "log": [
+        {
+          "fact": "homeOrg"
+        }
+      ],
+      "audit": []
+    }
+  ]
+}

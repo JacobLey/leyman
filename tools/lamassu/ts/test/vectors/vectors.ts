@@ -5,6 +5,7 @@ import type { Policy } from '#internal/lib/policy.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Verdict } from '#internal/lib/verdict.js';
 import type { CodeBehavior, CodeMap, VectorCall, VectorCase } from '#test/vectors/cases.js';
+import type { AllVectors } from '#test/vectors/files.js';
 import * as fc from 'fast-check';
 import {
     LamassuCodeRuleError,
@@ -481,11 +482,11 @@ const randomPolicyCases = (): {
  * generated ones.
  *
  * @param specVersion - the SPEC.md version the vectors are written against
- * @returns the content of `test-vectors.json`
+ * @returns the vectors, as one value (`files.ts` splits them into files)
  * @rejects {Error} when a computed result disagrees with a hand-written expectation
  * @throws {Error} when a computed result disagrees with a hand-written expectation
  */
-export const computeVectors = async (specVersion: string): Promise<unknown> => {
+export const computeVectors = async (specVersion: string): Promise<AllVectors> => {
     const compiled = Object.fromEntries(
         Object.entries(policies).map(([id, document]) => [
             id,
@@ -581,6 +582,7 @@ export const computeVectors = async (specVersion: string): Promise<unknown> => {
             policy: id,
             description: toJson(describePolicy(policy)),
         })),
+        scopes: [],
         cases: computed,
     };
 };

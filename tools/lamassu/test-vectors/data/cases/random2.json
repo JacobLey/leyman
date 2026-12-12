@@ -1,0 +1,76 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "Random policy 2",
+      "policy": "random2",
+      "world": {
+        "facts": {
+          "suspended": false,
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [
+            "beta"
+          ]
+        },
+        "resources": {
+          "folder": {
+            "facts": {}
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "title": "Document 1",
+                "body": "Body 1",
+                "folderId": "f1",
+                "workspaceId": "w3",
+                "orgId": "acme",
+                "createdBy": "cy",
+                "createdAt": 2989,
+                "archivedAt": 146
+              }
+            ],
+            "facts": {
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "filename": "file1.pdf",
+                "documentId": "d3",
+                "malware": false
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "service",
+        "name": "mailer",
+        "about": "cy",
+        "scope": [
+          "folder.envelope",
+          "document.envelope",
+          "document.body",
+          "attachment.content"
+        ]
+      },
+      "now": 2000,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    }
+  ]
+}
