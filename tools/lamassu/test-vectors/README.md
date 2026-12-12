@@ -17,7 +17,8 @@ Implementations in other languages read [`data/test-vectors.json`](./data/test-v
 Section 11 of the [specification](../ts/SPEC.md#11-test-vectors) defines the format and how to run a case. In short:
 
 - `policies`: policy documents by id.
-- `invalidPolicies`: documents that fail checking, with the error's kind (`shape` or `meaning`) and JSON pointer.
+- `code`: what each code rule of those policies does, as one of three behaviors every implementation's harness provides: `even` (its first declared column holds an even integer), `fact` (its first declared fact is `true`) and `throw` (it throws, and the call fails with `"error": "thrown"`).
+- `invalidPolicies`: documents that fail checking, with the error's kind (`shape` or `meaning`) and JSON pointer, and the code rules of any that need them.
 - `descriptions`: what the analyzer derives from each policy (tiers, rule tiers, copy-safety, required sources, delegations).
 - `cases`: a policy, a world, a principal and `now`; the calls made on one gate, each with its result or error kind; and the load log and audit entries of the whole case.
 

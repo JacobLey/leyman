@@ -31,7 +31,7 @@ A **policy** says who may see which parts of which rows.
   key is the values of the `via` columns (an attachment is visible when its document's body is). It is false only when
   that view is definitely denied, and unknown when it can't be told (section 6).
 - A **code rule** is a condition written in the host language: opaque to every tool that reads the policy, never
-  copy-safe, and audited each time it runs. It is an escape hatch, not part of the language.
+  copy-safe, and audited by every call that runs it. It is an escape hatch, not part of the language.
 
 Rules are pure and synchronous: a condition is a function of the row's columns, the facts it reads, `now` and the
 subject. They never read a clock or do I/O.
@@ -62,18 +62,26 @@ Condition   = { "and": [Condition ...1+] } | { "or": [Condition ...1+] } | { "no
             | { "const": boolean }
             | { Cmp: [Operand, Operand] }      Cmp = "eq" | "ne" | "lt" | "le" | "gt" | "ge" | "in" | "intersects"
             | { "isNull": Operand }
-            | { "visible": { "view": "resource.view", "via": [Name ...1+] } }
+            | { "visible": { "view": ViewId, "via": [Name ...1+] } }
             | { "code": Name }
 Operand     = { "column": Name } | { "fact": Name } | { "fact": Name, "field": Name }
             | { "context": "now" | "subject" }
             | { "literal": string | integer | boolean | [string ...] | [integer ...] }
 Name        = ^[A-Za-z][A-Za-z0-9_]*$
+ViewId      = ^[A-Za-z][A-Za-z0-9_]*\.[A-Za-z][A-Za-z0-9_]*$       (a resource's name, ".", one of its views' names)
 ```
 
 Every object has exactly the keys shown (`?` marks optional ones); a condition has exactly one key. Lists of names hold
-no duplicates. Integer literals are safe integers (|n| ≤ 2^53 − 1); a JSON number is an integer when its value is
-whole, however it is written (`1`, `1.0` and `1e3` are integers, `1.5` isn't). An array literal is a set literal, of
-one element type. The column name `views` is reserved.
+no duplicates. An array literal is a set literal, of one element type. The column name `views` is reserved.
+
+**Numbers.** A JSON number is read as the nearest IEEE 754 double, as JSON parsers in most languages read it. It is an
+integer when that double is whole and safe (|n| ≤ 2^53 − 1), however it is written: `1`, `1.0` and `1e3` are integers,
+`1.5` and `1e300` aren't. A number literal that isn't an integer is a shape error.
+
+**Duplicate keys.** An object with the same key twice isn't a policy document. An implementation that parses JSON text
+itself rejects it as a shape error at that object. One that takes values already parsed, as the TypeScript
+`definePolicy` does, never sees the duplicate: JavaScript's `JSON.parse` keeps the last value without a warning, so
+text from a source that isn't trusted should be checked for duplicate keys before it is parsed.
 
 **Strings.** A **non-blank** string holds at least one character that isn't white space. White space is exactly
 Unicode's `White_Space` property: U+0009 to U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029,
@@ -89,19 +97,28 @@ Checking has two stages, each reporting the first error it finds as `(kind, path
 
 1. **Shape** (`kind: shape`): the document matches section 2. Each object is checked before its contents: a missing
    key (in the order section 2 lists them), then a key it may not have (in code-unit order); then its values, in the
-   order section 2 lists the keys, names of an object in code-unit order and arrays in index order.
+   order section 2 lists the keys, and arrays in index order. An object of names (`resources`, `columns`, `views`, a
+   record's `fields`) has all its names checked first, in code-unit order, each against `Name` at its member's path
+   (`/resources/<name>`), and then its values, in the same order.
 2. **Meaning** (`kind: meaning`), in this order:
    - Viewer fact names are distinct.
-   - For each resource, in name order: `views` isn't a column; key columns exist and are scalar and not nullable;
-     immutable columns exist; row facts have distinct names that aren't viewer fact names, keyed by existing scalar
-     columns; code rules have distinct names and declare existing columns and facts; each view (in name order) has
-     existing columns that include every key column; rule names are distinct within its deny rules, then within its
-     allow rules, then within its near rules.
-   - Code rule implementations, by resource then name, in name order: none is given for an undeclared code rule.
+   - For each resource, in name order:
+     1. `views` isn't a column;
+     2. each key column, in order, exists, then is a scalar that isn't nullable;
+     3. each immutable column, in order, exists;
+     4. row fact names are distinct; then each row fact, in order: its name isn't a viewer fact's, then each of its key
+        columns, in order, exists, then isn't a set;
+     5. code rule names are distinct; then each code rule, in order: each of its columns exists, then each of its
+        facts is a viewer fact or one of the resource's row facts;
+     6. each view, in name order: each of its columns exists, then it includes each key column (in key order), then
+        rule names are distinct within its deny rules, then within its allow rules, then within its near rules.
+   - Code rule implementations, by resource then name, each in name order: none is given for a code rule the resource
+     doesn't declare, including for a resource the policy doesn't have.
    - Then for each resource, in name order:
-     - every rule, in order (views in name order, each view's deny rules, then allow rules, then near rules): each
-       column, fact and code rule it names exists, and each delegation names an existing resource and view, via
-       existing columns, as many as the target's key, each a scalar of the type of the matching key column;
+     - every rule, in order (views in name order, each view's deny rules, then allow rules, then near rules), its
+       condition walked depth first and operands left to right: each column, fact and code rule it names exists, and
+       each delegation names an existing resource, then an existing view of it, via existing columns (each in
+       order), as many as the target's key, each a scalar of the type of the matching key column (each in order);
      - each declared code rule has an implementation;
      - every rule, in the same order, type-checks (below).
    - The delegation graph is acyclic: view A delegates to view B when a deny, allow or near rule of A contains
@@ -110,8 +127,10 @@ Checking has two stages, each reporting the first error it finds as `(kind, path
      rules, each rule's delegations in tier order); a cycle is reported at the view where the walk first meets it
      again.
 
-**Error paths.** Shape errors point at the value that is wrong: the object for a missing key or one it may not have,
-the list for a duplicate name, otherwise the offending value. Meaning errors point at:
+**Error paths.** Shape errors point at the value that is wrong: the object for a missing key, one it may not have, or
+a duplicate key (section 2), the list for a duplicate name, otherwise the offending value. An array literal that mixes
+strings and integers, or holds anything else, is wrong as a whole: the error points at its `/literal`. Meaning errors
+point at:
 
 | Check                                                                | Path                                              |
 | -------------------------------------------------------------------- | ------------------------------------------------- |
@@ -122,7 +141,7 @@ the list for a duplicate name, otherwise the offending value. Meaning errors poi
 | row fact named like a viewer fact                                    | the row fact's `/name`                            |
 | code rule declares a missing fact                                    | that entry of its `facts`                         |
 | view lacks a key column                                              | the view's `/columns`                             |
-| implementation for an undeclared code rule                           | `/resources/<r>/code`                             |
+| implementation for an undeclared code rule                           | `/resources/<r>/code`, even with no resource `r`  |
 | declared code rule without an implementation                         | `/resources/<r>/code/<i>`                         |
 | operand names a missing column or fact                               | the operand's `/column` or `/fact`                |
 | field of a fact that isn't a record, or a missing field              | the operand's `/field`                            |
@@ -220,8 +239,11 @@ deny rule must be given to a gate. Listed as viewer facts in policy order, row f
 order) in declaration order, and loaders in name order. What a delegated view's own allow rules read isn't required: a
 missing source there makes the delegation unknown, which holds in a deny rule.
 
-**Delegations** lists every edge of the delegation graph (section 3) as `{from, to}` view ids, in the order the walk
-there visits views and their targets, and **delegation depth** is the longest chain of edges (0 with none).
+**Delegations** lists every edge of the delegation graph (section 3) as `{from, to}` view ids, grouped by the view
+they leave (resources in name order, each resource's views in name order), each view's edges in the order the cycle
+check follows them: its targets in order of first appearance in its deny, then allow, then near rules, each rule's
+delegations in tier order. It is a list of edges by source, not the order a walk meets them. **Delegation depth** is
+the longest chain of edges (0 with none).
 
 `describePolicy` returns all of it as plain data:
 
@@ -251,10 +273,12 @@ A condition is evaluated against the facts available so far. Its value is true, 
 
 - A fact whose tier has no source is unknown (`missing-source`) at every tier. Otherwise it is waiting on its tier
   until that tier has loaded it for the row.
-- A comparison: if an operand is null, it is unknown at once, whatever the other operand is (which can only add
-  `null`). Otherwise, if an operand is waiting, it waits on the union of its operands' tiers. Otherwise, if an operand
-  is unknown, it is unknown with the operands' causes. Otherwise it follows section 4. `isNull` of a waiting operand
-  waits, of an unknown one is unknown, and else tests for null.
+- A comparison: if an operand is null, it is unknown at once, with the cause `null`, and also the causes (and the
+  fact without a source) of the other operand when that one is unknown; another operand still waiting isn't waited
+  for. Otherwise, if an operand is waiting, it waits on the union of its operands' tiers. Otherwise, if an operand is
+  unknown, it is unknown with the operands' causes. Otherwise it follows section 4. `isNull` of a waiting operand
+  waits, of an unknown one is unknown, and else tests for null. (An operand is unknown only when it reads a fact
+  without a source, which holds at every tier, so the causes never depend on what has loaded.)
 - `visible(B, via)`, in this order: false when a via value is null (there is no such row); unknown (`outside-scope`)
   when B isn't in the principal's scope; unknown (`missing-source`) when B's resource has no `load` (for a delegation
   that isn't a self-delegation). These need no load and hold at every tier. Otherwise it waits on its tier, and then is
@@ -262,14 +286,16 @@ A condition is evaluated against the facts available so far. Its value is true, 
   exist, and otherwise unknown with the causes of B's unknown rules (section 7.4).
 - A code rule is unknown (`missing-source`) when a declared fact has no source, else waiting on its declared facts'
   tiers until all have loaded; then its implementation runs with the declared columns (as handed in), the declared
-  facts (as loaded), and `{now, subject}`. It must return a boolean.
+  facts (as loaded), and `{now, subject}`. It must return a boolean. A code rule that throws (or returns an error,
+  in a language that has them) fails the call with that error, unchanged (section 9).
 - `and`: false if any part is false; else waiting on the union of the waiting parts' tiers, if any; else unknown if any
   part is (with the union of their causes); else true. `or` dually. `not` negates a boolean and keeps unknown and
   waiting. `const` is its value. Parts are evaluated in order; a decisive part stops the evaluation of the rest.
 
-A fact of tier `k` is available to an evaluation at tier `t` only if `k ≤ t`, it has a source, and it has been loaded
-for that row. Because of this, a rule's value at a tier depends only on the row, the facts, the principal's scope and
-which sources exist, never on which other rows or calls caused a load.
+A fact of tier `k` is available to an evaluation at tier `t` only if `k ≤ t`, it has a source, and its value for the
+row is in the gate's memo (section 7.5), whichever call or row caused the load. Because of this, a rule's value at a
+tier depends only on the row, the facts, the principal's scope and which sources exist, never on which other rows or
+calls caused a load: a value memoized by an earlier call still counts only from its own tier on.
 
 ## 7. The gate
 
@@ -312,6 +338,17 @@ All loaders receive a context `{subject, now}`.
   null when it doesn't exist.
 - Null is an answer. Not returning a list, returning fewer answers (or an absent value for a key), more answers, a
   value of the wrong type, or a row whose key differs from the one asked is an error (`loader`): the gate fails closed.
+  A viewer fact loader that returns no value (absent) is an error too.
+- **Absent is not null.** In JavaScript an absent answer is `undefined`. An implementation in a language with no value
+  apart from null for this gives its loaders another way to leave a key unanswered, such as a found flag or an optional
+  per answer, or a marker value; it never reads an absent answer as null, since that would turn a broken loader into
+  an answer.
+- A loaded row is checked for what the gate reads or returns of it, like a row handed in: for `read`, the columns a
+  handed-in row needs for those views (section 7.3); for a delegation, the key and the columns of the target view's
+  rules, and of views they reach by self-delegation, but not the view's own columns, which aren't returned. Other
+  columns aren't read. A mismatch is a `loader` error.
+- A loader that throws (or returns an error) fails the call with that error, unchanged: the gate didn't find the
+  loader breaking its contract, it was told of a failure (section 9).
 
 ### 7.3 Calls
 
@@ -327,17 +364,20 @@ view outside the scope needs its columns too. `fromCopies` needs only the key, t
 their copy-safe rules (section 10).
 
 A call checks its arguments before reading any row, so a `usage` error wins over a `row` error: the resource, then the
-views (or, for `unsafeBypass`, the reason), then that `rows` is a list (for `read`, the key), then each row in order.
+views (or, for `unsafeBypass`, the reason), then that `rows` is a list (for `read`, the key, then that the gate has a
+`load` for the resource), then each row in order.
 
 - `filter(resource, rows, {views, optional?})` returns the visible rows, in order, and how many were dropped.
 - `require(resource, rows, {views, optional?})` returns every row, or fails (`denied`) carrying the verdict of every denied required
   (row, view), in row order then view order.
 - `read(resource, key, {views, optional?})` loads the row by key (memoized) and gates it; a row that doesn't exist and a row that is
-  denied are both `{found: false}`, so existence never leaks. The key must name exactly the key columns.
+  denied are both `{found: false}`, so existence never leaks. The key must name exactly the key columns, and the gate
+  must have the resource's `load` (else `usage`).
 - `explain(resource, rows, {views, optional?})` returns a verdict for every unit, in order (section 8).
 - `fromCopies(resource, copies, {views, optional?})` decides from copies (section 10).
-- `unsafeBypass(resource, rows, {reason})` audits a bypass and then returns the rows unchecked. The reason is
-  required and non-blank.
+- `unsafeBypass(resource, rows, {reason})` audits a bypass and then returns the rows unchecked, as handed in. The
+  reason is required and non-blank. Each row must be an object with a valid key (else `row`), which the audit entry
+  lists; nothing else of it is read.
 
 A returned row has the key columns and every required view's columns as fields, and `views`, mapping each optional view
 to `{granted: true, value: <the key and that view's columns>}` or `{granted: false}`. The results:
@@ -361,12 +401,12 @@ deny rule and per rule in play: value (initially not evaluated) and outcome (`al
 none). A deny rule **holds** when its outcome is `deny` or `unknown`.
 
 A unit outside the principal's scope is decided at once: `deny`, decidedBy `outside-scope`, not definite, tier 0,
-every rule `outside-scope`. Every other unit is **active**. Then, for `t = 0, 1, …, number of tiers`, stopping early
-once no active unit has a relevant rule:
+every rule `outside-scope`. Every other unit is **active**. Then, for `t = 0, 1, …, number of tiers`:
 
 1. If `t ≥ 1`: the rows that need tier `t` are those of active units with a relevant rule waiting on `t`. If any,
    load it for them (section 7.5).
 2. Step every active unit, in order.
+3. Stop if no active unit has a relevant rule left. (So every unit is stepped at `t = 0`, even one with no rule.)
 
 A rule is **relevant** to a unit while it has no outcome and:
 
@@ -384,16 +424,21 @@ A **step**:
    `deny`, or if none, the first with `unknown`, at tier `t`. It is **definite** when some deny rule has outcome
    `deny`.
 3. Evaluate rules in play without an outcome, in declaration order, the same way (true gives `allow`, false `no`,
-   unknown `unknown`):
-   - if undecided, no rule in play has held yet, and the principal isn't an unbounded service: stop at the first that
-     holds (outcome `allow`), which is the one that **held**;
-   - in explain mode: every one;
-   - if settling, while every rule in play is `no` or without an outcome.
+   unknown `unknown`). Which of them, by the first case that applies:
+   - in explain mode, every one;
+   - if undecided and no rule in play has held: each until one has outcome `allow`, leaving the rest;
+   - if settling: each while every rule in play is `no` or without an outcome;
+   - otherwise, none.
+
+   When the unit is undecided after step 2 and no rule in play has held yet, the first rule (in declaration order)
+   that this step gives outcome `allow` **held**, in explain mode too. Once a rule has held, it stays the one that
+   held.
 4. If still undecided:
    - if a rule held, or the principal is an unbounded service, and no deny rule is without an outcome: `allow`,
      decidedBy that rule (`allow`, or `near` for a service), or `unbounded-service`; always definite;
-   - otherwise, if no rule held and every rule in play has an outcome: `deny`, decidedBy `no-allow` (even with deny
-     rules still pending: nothing could allow it), definite when every rule in play is `no`.
+   - otherwise, unless the principal is an unbounded service (which has no rules in play, and waits for its deny
+     rules), if every rule in play has an outcome and none held: `deny`, decidedBy `no-allow` (even with deny rules
+     still pending: nothing could allow it), definite when every rule in play is `no`.
 5. If settling: the unit becomes definite once a deny rule has outcome `deny`, or (unless the principal is an
    unbounded service) every rule in play is `no`.
 
@@ -404,15 +449,20 @@ one. Normal mode stops evaluating a unit once decided (its other rules stay `not
 **settling**: it keeps being evaluated after the decision until it becomes definite or has no relevant rule, since
 `visible` reads the difference. Its decision, decidedBy and tier stay as decided. Its **standing** is then true when
 allowed, false when definite, and otherwise unknown, with the union of the causes of its rules with outcome `unknown`.
-Top-level units don't settle: a denial on unknowns stays a denial, its verdict not definite, and its rules show why.
+For example, a unit denied `no-allow` because its only allow rule is unknown still loads its deny rules' facts, and is
+false once one of them holds; a unit denied by an unknown deny rule still evaluates its rules in play, and is false
+once all are `no`; a unit whose rule in play held, or became unknown, has nothing left that could make it definite.
+Top-level units don't settle: a denial on unknowns stays a denial, its verdict not definite (in explain mode too,
+where its other rules are still evaluated), and its rules show why.
 
 **Delegations.** Loading tier `t` for a delegation `visible(B, via)` from a resource other than B's (or via other
 columns than the key): take the via values of the needing rows (none is null, and B is in scope, or the delegation
-wouldn't wait); skip keys already known for B; load the remaining distinct keys through B's resource `load`, in the
-order first needed (rows memoized from earlier loads aren't loaded again); decide view B for the rows found, as one
-nested evaluation of B's resource in normal mode, with the same principal, settling; record each key's standing
-(missing rows: false). A self-delegation instead decides view B for the needing rows themselves, as a nested
-evaluation of the same resource, settling. Nested evaluations load what they need as they go, inside the outer tier.
+wouldn't wait); skip keys whose standing for B is memoized (section 7.5), which aren't decided again; load the remaining
+distinct keys through B's resource `load`, in the order first needed (rows memoized from earlier loads aren't loaded
+again); decide view B for the rows found, as one nested evaluation of B's resource in normal mode, with the same
+principal, settling; record each key's standing (missing rows: false). A self-delegation instead decides view B for the
+needing rows themselves, as a nested evaluation of the same resource, settling. Nested evaluations load what they need
+as they go, inside the outer tier.
 
 ### 7.5 Load order and memo
 
@@ -423,8 +473,13 @@ rows by key likewise. A load with nothing left to ask makes no call.
 
 A gate memoizes, for its lifetime: viewer facts; row facts by (resource, fact, key); rows by (resource, key); and the
 standings of delegations that aren't self-delegations, by (view, key). A self-delegation's target is the row at hand,
-whose contents can differ between calls, so its standing is never memoized; nor are verdicts. Memoized values never
-change a decision: results don't depend on what was asked before.
+whose contents can differ between calls, so its standing is never memoized; nor are verdicts. A memoized value counts
+as loaded for every row with that key, from its tier on (section 6), so memoized values never change a decision:
+results don't depend on what was asked before.
+
+A load that fails (a `loader` error, or an error the loader threw) fails every key it asked for, for the gate's
+lifetime: a later call that needs one of those keys fails the same way, without asking again. A gate serves one
+request, which a retry would start over.
 
 **Concurrent calls.** A gate's calls may run at the same time. A load in flight is shared: a viewer fact, row fact
 key or row key that another call has already asked for is awaited, not asked again, so concurrent calls never load a
@@ -441,7 +496,8 @@ The load log, as the test vectors record it: `{"fact": name}` for a viewer fact,
 The sink may be asynchronous: every write to it is awaited, one at a time, in the order below.
 
 - An unbounded-service entry is written when the gate is created: a sink that throws fails creation, and every call
-  awaits the write before anything else, so a sink that rejects fails every call.
+  awaits the write before anything else, so a sink that rejects fails every call. (With a synchronous sink, creation
+  writes it, and there is nothing for calls to await.)
 - A bypass entry is written before `unsafeBypass` returns; if the sink rejects, the call rejects and the rows aren't
   returned.
 - Code-rule entries are written after the call's evaluation, also when it failed; if the sink rejects, the call
@@ -454,8 +510,11 @@ The sink receives:
 
 - `{kind: "unbounded-service", principal, reason, now}` when a gate is created for one;
 - `{kind: "bypass", principal, resource, keys, reason, now}` on each `unsafeBypass`;
-- `{kind: "code-rule", principal, resource, rule, keys, now}` once per public call that ran a code rule, listing each
-  row key it ran for once, in first-run order (also when the call then fails).
+- `{kind: "code-rule", principal, resource, rule, keys, now}` once per public call and code rule it ran, in the order
+  each code rule first ran in the call. `rule` is the code rule's name (not the name of the rule that uses it), and
+  `resource` and `keys` are those of the rows it ran for, each key once, in first-run order: in a delegation's nested
+  evaluation, the target resource's. A run is recorded as it starts, so a run that throws is audited too, and the
+  entries are written also when the call then fails.
 
 ## 8. Verdicts and explain mode
 
@@ -475,10 +534,12 @@ Cause     = "missing-source" | "null" | "outside-scope"
 ```
 
 `rules` lists the view's deny rules, then the rules in play, each in declaration order. An `unknown` outcome lists its
-causes in code-unit order, and `missingFacts` names the rule's own facts without a source that it read, in tier order,
-when there are any (a missing source deeper, inside a delegation, adds only the cause). `definite` is as decided in
-section 7.4: true for an allow, and for a denial that rests on no unknown; a `recheck` is never definite. `reasons` is the deciding deny rule's reason, or for `no-allow` the reasons of the rules in play that
-have one, without duplicates, in order; otherwise empty.
+causes in code-unit order, and `missingFacts` names the tiers of the rule's own resource without a source that it read
+(section 5): facts, a code rule's declared facts among them, by name, and a delegation whose target resource has no
+`load` by its tier name (`visible(resource.view, via col)`), in tier order, when there are any. A missing source deeper,
+inside a delegation's nested evaluation, adds only the cause. `definite` is as decided in section 7.4: true for an
+allow, and for a denial that rests on no unknown; a `recheck` is never definite. `reasons` is the deciding deny rule's
+reason, or for `no-allow` the reasons of the rules in play that have one, without duplicates, in order; otherwise empty.
 
 **Explain mode** decides with the same procedure, but every rule in play keeps being evaluated (and its facts loaded)
 until it has an outcome, after the unit is decided. Because a rule's value at a tier depends only on the facts of
@@ -487,15 +548,18 @@ decision, decidedBy, definite and tier as normal mode. Delegations inside it are
 
 ## 9. Errors
 
-| Kind             | When                                                                                                              |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `policy-shape`   | the document doesn't match section 2 (with the JSON pointer)                                                      |
-| `policy-meaning` | it doesn't mean something (section 3)                                                                             |
-| `usage`          | an invalid gate input or call argument, or a missing required source                                              |
-| `row`            | a row the caller handed in lacks a needed column, or has one of the wrong type (a loaded row is a `loader` error) |
-| `loader`         | a loader broke its contract (section 7.2)                                                                         |
-| `code-rule`      | a code rule returned something other than a boolean                                                               |
-| `denied`         | `require` found a denied row, carrying the verdicts                                                               |
+| Kind        | When                                                                                                              |
+| ----------- | ----------------------------------------------------------------------------------------------------------------- |
+| `shape`     | a policy document doesn't match section 2 (with the JSON pointer)                                                 |
+| `meaning`   | it doesn't mean something (section 3)                                                                             |
+| `usage`     | an invalid gate input or call argument, or a missing required source                                              |
+| `row`       | a row the caller handed in lacks a needed column, or has one of the wrong type (a loaded row is a `loader` error) |
+| `loader`    | a loader broke its contract (section 7.2)                                                                         |
+| `code-rule` | a code rule returned something other than a boolean (an implementation whose types rule that out never has it)    |
+| `denied`    | `require` found a denied row, carrying the verdicts                                                               |
+
+`shape` and `meaning` are the two kinds of one policy error. An error thrown by the application's own code (a loader,
+a code rule, the audit sink) isn't one of these kinds: the call fails with that error, unchanged.
 
 ## 10. Copies
 
@@ -521,7 +585,9 @@ key may grant it.
 ```text
 { "specVersion": "0.1",
   "policies": { Id: Policy ... },
-  "invalidPolicies": [ { "name", "policy": any, "error": { "kind": "shape" | "meaning", "path": string } } ... ],
+  "code": { Id: CodeRules ... },
+  "invalidPolicies": [ { "name", "policy": any, "code"?: CodeRules,
+                         "error": { "kind": "shape" | "meaning", "path": string } } ... ],
   "descriptions": [ { "policy": Id, "description": Description } ... ],
   "cases": [ { "name", "policy": Id, "world": World, "principal": Principal, "now": integer,
                "createError"?: ErrorKind,
@@ -533,6 +599,8 @@ Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies", "
              "result"?: any, "error"?: ErrorKind }
          | { "call": "unsafeBypass", "resource": Name, "rows": [row ...], "reason": any,
              "result"?: any, "error"?: ErrorKind }
+CodeRules = { Name: { Name: "even" | "fact" | "throw" ... } ... }      (resource, then code rule)
+ErrorKind = section 9's kind | "thrown"
 ```
 
 A call's `views` and `optional` are its argument of section 7.3, held flat: the call gets `{views, optional}`, leaving
@@ -541,14 +609,27 @@ A call's `views` and `optional` are its argument of section 7.3, held flat: the 
 A case runs every call, in order, on one gate created from the case, with sources built from the world: a viewer fact
 or row fact is given a loader only if the world has it; a row fact loader answers each key with the world's value
 (leaving a key out of the world leaves it unanswered); a resource gets a `load` only if the world gives it `rows`. `log` and `audit`
-cover the whole case. A case with `createError` expects creating the gate to fail with that kind, and has no calls. Each call has a `result` (the call's output as JSON) or an `error` (section 9's kind). `require`
-results that fail are `{ "error": "denied", "verdicts": [...] }`. Descriptions are `describePolicy` output. Code rules
-are host-language functions, so the vectors have none.
+cover the whole case. A case with `createError` expects creating the gate to fail with that kind, and has no calls.
+A world holding a fact or resource the policy doesn't declare gives the gate a source it refuses (section 7). Each call
+has a `result` (the call's output as JSON) or an `error` (section 9's kind). `require` results that fail are
+`{ "error": "denied", "verdicts": [...] }`. Descriptions are `describePolicy` output.
+
+**Code rules.** Code rules are host-language functions, so the vectors give each a behavior with a fixed meaning,
+which every harness implements: `code` lists them for each policy that has code rules (by policy id, then resource,
+then code rule), and an invalid policy's `code` for that policy alone. A policy is defined with those implementations.
+
+| Behavior | Returns                                                                                        |
+| -------- | ---------------------------------------------------------------------------------------------- |
+| `even`   | true when its first declared column's value is an integer that is even, else false (also null) |
+| `fact`   | true when its first declared fact's value is `true`, else false                                |
+| `throw`  | nothing: it throws (or returns) an error of the harness's own                                  |
+
+A call that fails with the error a `throw` code rule raised records `"error": "thrown"`.
 
 ## Changelog
 
 ### 0.1
 
 First version: the policy language, checking, derivations, three-valued (Kleene) values in which an unknown never
-grants and always denies, partial evaluation, the gate with tiered loading and its load log, principals, verdicts and
-explain mode, copies, and audit.
+grants and always denies, partial evaluation, the gate with tiered loading, settling and its load log, principals,
+verdicts and explain mode, copies, code rules, audit, and the test vectors.

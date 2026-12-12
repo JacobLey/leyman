@@ -1,9 +1,10 @@
+import type { CodeImplementations } from '#internal/lib/analyze.js';
 import type { PolicyDocument } from '#internal/lib/document.js';
 import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { Policy } from '#internal/lib/policy.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Verdict } from '#internal/lib/verdict.js';
-import type { VectorCall, VectorCase } from '#test/vectors/cases.js';
+import type { CodeBehavior, CodeMap, VectorCall, VectorCase } from '#test/vectors/cases.js';
 import * as fc from 'fast-check';
 import {
     LamassuCodeRuleError,
@@ -16,7 +17,7 @@ import {
 import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
 import { isMissingRequired, randomPolicy, referenceVerdicts } from '#test/helpers/reference.js';
 import { domainWorld, randomPrincipal, randomWorld } from '#test/helpers/world.js';
-import { cases, invalidPolicies, policies } from '#test/vectors/cases.js';
+import { cases, codeRules, invalidPolicies, policies } from '#test/vectors/cases.js';
 
 type CallInput = VectorCall extends infer C
     ? C extends VectorCall
@@ -25,15 +26,57 @@ type CallInput = VectorCall extends infer C
     : never;
 
 /**
- * The error kind of SPEC.md section 9.
+ * What the `throw` code rule of the vectors throws: a call failing with it is recorded as `thrown`.
+ */
+export class ThrownByCodeRuleError extends Error {
+    public constructor() {
+        super("The vectors' throw code rule ran");
+        this.name = 'ThrownByCodeRuleError';
+    }
+}
+
+// The fixed meanings of the vectors' code rules (SPEC.md section 11). A code rule gets its declared columns and facts
+// in declaration order, so the first value is the first declared one
+const behaviors: Readonly<Record<CodeBehavior, CodeImplementations[string][string]>> = {
+    even: row => {
+        const [value] = Object.values(row);
+        return Number.isSafeInteger(value) && (value as number) % 2 === 0;
+    },
+    fact: (_row, facts) => Object.values(facts)[0] === true,
+    throw: () => {
+        throw new ThrownByCodeRuleError();
+    },
+};
+
+/**
+ * The implementations of a policy's code rules, from the behaviors the vectors give them.
+ *
+ * @param code - each code rule's behavior, by resource then name
+ * @returns the implementations `definePolicy` takes
+ */
+export const implementationsOf = (code: CodeMap = {}): CodeImplementations =>
+    Object.fromEntries(
+        Object.entries(code).map(([resource, rules]) => [
+            resource,
+            Object.fromEntries(
+                Object.entries(rules).map(([name, behavior]) => [name, behaviors[behavior]])
+            ),
+        ])
+    );
+
+/**
+ * The error kind of SPEC.md section 9, or `thrown` for the error the vectors' `throw` code rule throws.
  *
  * @param error - thrown value
  * @returns its kind
  * @throws {unknown} the error itself when it is none of the library's kinds
  */
 export const errorKind = (error: unknown): string => {
+    if (error instanceof ThrownByCodeRuleError) {
+        return 'thrown';
+    }
     if (error instanceof LamassuPolicyError) {
-        return `policy-${error.kind}`;
+        return error.kind;
     }
     const kinds: readonly (readonly [abstract new (...args: never[]) => Error, string])[] = [
         [LamassuUsageError, 'usage'],
@@ -131,7 +174,6 @@ export const runCase = async (
     policy: Policy,
     vectorCase: Omit<VectorCase, 'calls'> & { readonly calls: readonly CallInput[] }
 ): Promise<CaseVector> => {
-    const { sources, log } = memorySources(policy, vectorCase.world);
     const audit: AuditEntry[] = [];
     const base = {
         name: vectorCase.name,
@@ -141,7 +183,13 @@ export const runCase = async (
         now: vectorCase.now,
     };
     let gate: ReturnType<typeof createGate>;
+    let log: readonly unknown[] = [];
     try {
+        // A world with a fact or resource the policy doesn't declare gives a source the gate refuses: memorySources
+        // refuses it first, with the same kind of error
+        const memory = memorySources(policy, vectorCase.world);
+        ({ log } = memory);
+        const { sources } = memory;
         gate = createGate(policy, {
             sources,
             principal: vectorCase.principal as never,
@@ -439,7 +487,10 @@ const randomPolicyCases = (): {
  */
 export const computeVectors = async (specVersion: string): Promise<unknown> => {
     const compiled = Object.fromEntries(
-        Object.entries(policies).map(([id, document]) => [id, definePolicy(document)])
+        Object.entries(policies).map(([id, document]) => [
+            id,
+            definePolicy(document, { code: implementationsOf(codeRules[id]) }),
+        ])
     );
     const computed: CaseVector[] = [];
     // Every disagreement is reported at once, so one regeneration shows all the expectations a change moved
@@ -510,16 +561,17 @@ export const computeVectors = async (specVersion: string): Promise<unknown> => {
     return {
         specVersion,
         policies: { ...policies, ...random.policies },
-        invalidPolicies: invalidPolicies.map(({ name, policy, kind, path }) => {
+        code: codeRules,
+        invalidPolicies: invalidPolicies.map(({ name, policy, code, kind, path }) => {
             try {
-                definePolicy(policy);
+                definePolicy(policy, { code: implementationsOf(code) });
             } catch (error) {
                 if (
                     error instanceof LamassuPolicyError &&
                     error.kind === kind &&
                     error.path === path
                 ) {
-                    return { name, policy, error: { kind, path } };
+                    return { name, policy, ...(code && { code }), error: { kind, path } };
                 }
                 throw error;
             }

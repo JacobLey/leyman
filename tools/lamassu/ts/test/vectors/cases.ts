@@ -100,7 +100,8 @@ const withChange = (
 const nullsPolicy = {
     lamassu: '0.1',
     subject: 'integer',
-    facts: [],
+    // No case gives limit a source, so a comparison with it is unknown, and with a null too
+    facts: [{ name: 'limit', type: 'integer' }],
     resources: {
         item: {
             key: ['id'],
@@ -130,6 +131,10 @@ const nullsPolicy = {
                         {
                             name: 'mine',
                             condition: { eq: [{ column: 'id' }, { context: 'subject' }] },
+                        },
+                        {
+                            name: 'underLimit',
+                            condition: { lt: [{ column: 'size' }, { fact: 'limit' }] },
                         },
                     ],
                     deny: [],
@@ -291,6 +296,204 @@ const calendarPolicy = {
     },
 };
 
+// A note's body is hidden while its secret can be read. Each secret's read view is decided in the note's delegation,
+// denied on unknowns, and then settles: s1 becomes definite through a deny rule, s2 because every allow rule is
+// false, and S3 and s4 stay unknown. `title` is read by no rule.
+const settlePolicy = {
+    lamassu: '0.1',
+    subject: 'string',
+    facts: [],
+    resources: {
+        secret: {
+            key: ['id'],
+            columns: { id: 'string', title: 'string', level: 'integer?' },
+            immutable: [],
+            facts: [
+                { name: 'hint', key: ['id'], type: 'boolean?' },
+                { name: 'vetted', key: ['id'], type: 'boolean' },
+                { name: 'locked', key: ['id'], type: 'boolean' },
+            ],
+            code: [],
+            views: {
+                read: {
+                    columns: ['id', 'title'],
+                    allow: [
+                        {
+                            name: 'hinted',
+                            condition: { eq: [{ fact: 'hint' }, { literal: true }] },
+                        },
+                        {
+                            name: 'vetted',
+                            condition: { eq: [{ fact: 'vetted' }, { literal: true }] },
+                        },
+                    ],
+                    deny: [
+                        {
+                            name: 'high',
+                            condition: { gt: [{ column: 'level' }, { literal: 3 }] },
+                            reason: 'classified',
+                        },
+                        {
+                            name: 'locked',
+                            condition: { eq: [{ fact: 'locked' }, { literal: true }] },
+                            reason: 'locked',
+                        },
+                    ],
+                    near: [],
+                },
+            },
+        },
+        note: {
+            key: ['id'],
+            columns: { id: 'string', secretId: 'string' },
+            immutable: ['secretId'],
+            facts: [],
+            code: [],
+            views: {
+                body: {
+                    columns: ['id'],
+                    allow: [{ name: 'anyone', condition: { const: true } }],
+                    deny: [
+                        {
+                            name: 'readsSecret',
+                            condition: { visible: { view: 'secret.read', via: ['secretId'] } },
+                        },
+                    ],
+                    near: [],
+                },
+            },
+        },
+    },
+};
+
+const codeRule = (name: string, columns: readonly string[], facts: readonly string[] = []) => ({
+    name,
+    columns,
+    facts,
+});
+
+// Tickets decided by code rules with the fixed meanings of SPEC.md section 11, and comments that delegate to them
+const codePolicy = {
+    lamassu: '0.1',
+    subject: 'string',
+    facts: [{ name: 'vip', type: 'boolean' }],
+    resources: {
+        ticket: {
+            key: ['id'],
+            columns: { id: 'string', number: 'integer', size: 'integer?' },
+            immutable: ['id', 'number'],
+            facts: [],
+            code: [
+                codeRule('numberEven', ['number']),
+                codeRule('sizeEven', ['size']),
+                codeRule('boom', []),
+                codeRule('isVip', [], ['vip']),
+            ],
+            views: {
+                summary: {
+                    columns: ['id', 'size'],
+                    allow: [{ name: 'evenTicket', condition: { code: 'numberEven' } }],
+                    deny: [{ name: 'oddSize', condition: { not: { code: 'sizeEven' } } }],
+                    near: [],
+                },
+                risky: {
+                    columns: ['id'],
+                    allow: [{ name: 'explodes', condition: { code: 'boom' } }],
+                    deny: [{ name: 'oddSize', condition: { not: { code: 'sizeEven' } } }],
+                    near: [],
+                },
+                vipOnly: {
+                    columns: ['id'],
+                    allow: [{ name: 'forVip', condition: { code: 'isVip' } }],
+                    deny: [],
+                    near: [],
+                },
+            },
+        },
+        comment: {
+            key: ['id'],
+            columns: { id: 'string', ticketId: 'string' },
+            immutable: [],
+            facts: [],
+            code: [],
+            views: {
+                text: {
+                    columns: ['id'],
+                    allow: [
+                        {
+                            name: 'onTicket',
+                            condition: { visible: { view: 'ticket.summary', via: ['ticketId'] } },
+                        },
+                    ],
+                    deny: [],
+                    near: [],
+                },
+            },
+        },
+    },
+};
+
+const anyone = [{ name: 'anyone', condition: { const: true } }];
+const via = (view: string) => ({ visible: { view, via: ['id'] } });
+const plainView = (
+    allow: readonly unknown[],
+    deny: readonly unknown[] = [],
+    near: readonly unknown[] = []
+) => ({
+    columns: ['id'],
+    allow,
+    deny,
+    near,
+});
+const plainResource = (views: Readonly<Record<string, unknown>>) => ({
+    key: ['id'],
+    columns: { id: 'string' },
+    immutable: [],
+    facts: [],
+    code: [],
+    views,
+});
+
+// Only for its description: delegation edges are listed by source view, each view's targets in order of first
+// appearance (deny, allow, near rules; each rule's delegations in tier order), not in the order a walk meets them
+const edgesPolicy = {
+    lamassu: '0.1',
+    subject: 'string',
+    facts: [],
+    resources: {
+        hub: plainResource({
+            x: plainView(
+                [{ name: 'self', condition: via('hub.y') }],
+                [{ name: 'wall', condition: via('leaf.q') }]
+            ),
+            y: plainView(
+                [{ name: 'either', condition: { or: [via('leaf.q'), via('spoke.z')] } }],
+                [],
+                [{ name: 'nearP', condition: via('leaf.p') }]
+            ),
+        }),
+        leaf: plainResource({ p: plainView(anyone), q: plainView(anyone) }),
+        spoke: plainResource({ z: plainView([{ name: 'viaLeaf', condition: via('leaf.p') }]) }),
+    },
+};
+
+/**
+ * What a code rule of the vectors does: SPEC.md section 11 fixes the meaning of each.
+ */
+export type CodeBehavior = 'even' | 'fact' | 'throw';
+
+/**
+ * Code rule behaviors by resource, then by code rule name.
+ */
+export type CodeMap = Readonly<Record<string, Readonly<Record<string, CodeBehavior>>>>;
+
+/**
+ * The code rules of each policy that has any, by policy id.
+ */
+export const codeRules: Readonly<Record<string, CodeMap>> = {
+    code: { ticket: { numberEven: 'even', sizeEven: 'even', boom: 'throw', isVip: 'fact' } },
+};
+
 /**
  * Every policy the cases use, by id.
  */
@@ -311,6 +514,9 @@ export const policies: Readonly<Record<string, unknown>> = {
     nulls: nullsPolicy,
     walls: wallsPolicy,
     calendar: calendarPolicy,
+    settle: settlePolicy,
+    code: codePolicy,
+    edges: edgesPolicy,
 };
 
 const documents = domainWorld.resources.document.rows;
@@ -356,6 +562,42 @@ const bookings = [
     { id: 2, roomId: 'r1', day: 2, guest: 'Bob' },
     { id: 3, roomId: 'r2', day: 1, guest: 'Cy' },
     { id: 4, roomId: 'r9', day: 1, guest: 'Dee' },
+];
+
+const secrets = [
+    { id: 's1', title: 'Atlas', level: 1 },
+    { id: 's2', title: 'Borealis', level: null },
+    { id: 's3', title: 'Cygnus', level: null },
+    { id: 's4', title: 'Draco', level: null },
+];
+const bySecret = (values: readonly unknown[]) =>
+    secrets.map(({ id }, index) => ({ key: { id }, value: values[index] }));
+const settleWorld: MemoryWorld = {
+    resources: {
+        secret: {
+            rows: secrets,
+            facts: {
+                hint: bySecret([null, false, true, null]),
+                vetted: bySecret([false, false, false, false]),
+                locked: bySecret([true, false, false, false]),
+            },
+        },
+    },
+};
+const notes = ['s1', 's2', 's3', 's4', 's9'].map((secretId, index) => ({
+    id: `n${index + 1}`,
+    secretId,
+}));
+
+const tickets = [
+    { id: 't1', number: 1, size: 2 },
+    { id: 't2', number: 2, size: 4 },
+    { id: 't3', number: 4, size: 3 },
+];
+const comments = [
+    { id: 'c1', ticketId: 't2' },
+    { id: 'c2', ticketId: 't2' },
+    { id: 'c3', ticketId: 't1' },
 ];
 
 const worldWith = (changes: readonly (readonly [string, unknown])[]): MemoryWorld =>
@@ -539,6 +781,42 @@ export const cases: readonly VectorCase[] = [
                 rows: documents,
                 views: ['body'],
                 expect: { error: 'loader' },
+            },
+            {
+                call: 'filter',
+                resource: 'document',
+                rows: documents,
+                views: ['body'],
+                expect: { error: 'loader' },
+            },
+            // D1 was answered, but in the batch that failed
+            {
+                call: 'filter',
+                resource: 'document',
+                rows: documents.slice(0, 1),
+                views: ['body'],
+                expect: { error: 'loader' },
+            },
+            // D2 is decided before the legal hold loads
+            {
+                call: 'filter',
+                resource: 'document',
+                rows: documents.slice(1, 2),
+                views: ['body'],
+                expect: [],
+            },
+        ],
+        // A failed load stays failed for the gate's life: it is never asked again
+        log: [
+            { fact: 'memberWorkspaces' },
+            { fact: 'adminOrgs' },
+            { fact: 'suspended' },
+            { resource: 'document', fact: 'share', keys: [{ id: 'd2' }, { id: 'd3' }] },
+            { resource: 'document', fact: 'orgAncestors', keys: [{ orgId: 'acme' }] },
+            {
+                resource: 'document',
+                fact: 'legalHold',
+                keys: [{ id: 'd1' }, { id: 'd3' }, { id: 'd4' }],
             },
         ],
     },
@@ -940,6 +1218,29 @@ export const cases: readonly VectorCase[] = [
                 reason: ' ',
                 expect: { error: 'usage' },
             },
+            // White space is Unicode's White_Space: NEL is blank, a byte order mark isn't
+            {
+                call: 'unsafeBypass',
+                resource: 'document',
+                rows: [documents[1]],
+                reason: '\u{85}\u{3000}',
+                expect: { error: 'usage' },
+            },
+            {
+                call: 'unsafeBypass',
+                resource: 'document',
+                rows: [documents[0]],
+                reason: '\u{FEFF}',
+                expect: ['d1'],
+            },
+            // Only the key is checked, and the rows come back as handed in
+            {
+                call: 'unsafeBypass',
+                resource: 'document',
+                rows: [{ id: 'd9' }, { id: 'd8', title: 7 }],
+                reason: 'migration',
+                expect: ['d9', 'd8'],
+            },
             {
                 call: 'unsafeBypass',
                 resource: 'document',
@@ -1088,9 +1389,308 @@ export const cases: readonly VectorCase[] = [
                 views: ['home'],
                 expect: ['m1'],
             },
+            // The world gives memo no rows, so the gate has no load to read one with
+            {
+                call: 'read',
+                resource: 'memo',
+                key: { id: 'm1' },
+                views: ['home'],
+                expect: { error: 'usage' },
+            },
         ],
     },
+    {
+        name: 'A delegation whose target has no load is unknown, and names its tier as a missing fact',
+        policy: 'calendar',
+        world: worldWithout(calendarWorld, '/resources/slot/rows'),
+        principal: ada,
+        now: 2400,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'booking',
+                rows: bookings.slice(0, 2),
+                views: ['detail'],
+                expect: ['1 detail deny? no-allow 0', '2 detail deny? no-allow 0'],
+            },
+        ],
+        log: [],
+    },
+    {
+        name: 'A memoized fact counts only from its own tier, so a second call decides at the same tiers',
+        policy: 'domain',
+        world: domainWorld,
+        principal: ada,
+        now: 1000,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'document',
+                rows: documents.slice(1, 3),
+                views: ['envelope'],
+                expect: ['d2 envelope deny no-allow 7', 'd3 envelope allow allow:shared 4'],
+            },
+            {
+                call: 'explain',
+                resource: 'document',
+                rows: documents.slice(1, 3),
+                views: ['envelope'],
+                expect: ['d2 envelope deny no-allow 7', 'd3 envelope allow allow:shared 4'],
+            },
+        ],
+    },
+    {
+        name: 'Sources for a fact the policy does not declare are refused',
+        policy: 'nulls',
+        world: { facts: { lmit: 3 } },
+        principal: { kind: 'user', id: 1 },
+        now: 0,
+        calls: [],
+        createError: 'usage',
+    },
+    {
+        name: 'A scope naming a view the policy does not have is refused',
+        policy: 'nulls',
+        world: {},
+        principal: {
+            kind: 'delegated',
+            user: 1,
+            agent: 'assistant',
+            scope: ['item.main', 'item.summary'],
+        },
+        now: 0,
+        calls: [],
+        createError: 'usage',
+    },
+    {
+        name: 'A principal name of only white space is refused',
+        policy: 'nulls',
+        world: {},
+        principal: { kind: 'service', name: '\t\u{2028}', about: 1, scope: [] },
+        now: 0,
+        calls: [],
+        createError: 'usage',
+    },
+    {
+        name: 'A delegation keeps deciding a view denied on unknowns until it is definite or nothing is left',
+        policy: 'settle',
+        world: settleWorld,
+        principal: ada,
+        now: 0,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'note',
+                rows: notes,
+                views: ['body'],
+                expect: [
+                    // S1 is denied no-allow on an unknown hint, then definitely through its lock
+                    'n1 body allow allow:anyone 1',
+                    // S2 is denied on its unknown level, then definitely once every allow rule is false
+                    'n2 body allow allow:anyone 1',
+                    // S3 is allowed by its hint, so nothing can make its denial definite
+                    'n3 body deny? deny:readsSecret 1',
+                    // S4's hint is unknown, so vetted can't make its denial definite and isn't loaded
+                    'n4 body deny? deny:readsSecret 1',
+                    // S9 doesn't exist
+                    'n5 body allow allow:anyone 1',
+                ],
+            },
+            // Standings are memoized: nothing loads again
+            {
+                call: 'filter',
+                resource: 'note',
+                rows: notes,
+                views: ['body'],
+                expect: ['n1', 'n2', 'n5'],
+            },
+        ],
+        log: [
+            {
+                resource: 'secret',
+                keys: [{ id: 's1' }, { id: 's2' }, { id: 's3' }, { id: 's4' }, { id: 's9' }],
+            },
+            {
+                resource: 'secret',
+                fact: 'hint',
+                keys: [{ id: 's1' }, { id: 's2' }, { id: 's3' }, { id: 's4' }],
+            },
+            { resource: 'secret', fact: 'vetted', keys: [{ id: 's1' }, { id: 's2' }] },
+            {
+                resource: 'secret',
+                fact: 'locked',
+                keys: [{ id: 's1' }, { id: 's3' }, { id: 's4' }],
+            },
+        ],
+    },
+    {
+        name: 'A view denied on unknowns at the top level stays as decided, in explain mode too',
+        policy: 'settle',
+        world: settleWorld,
+        principal: ada,
+        now: 0,
+        calls: [
+            {
+                call: 'filter',
+                resource: 'secret',
+                rows: secrets,
+                views: ['read'],
+                expect: [],
+            },
+            {
+                call: 'explain',
+                resource: 'secret',
+                rows: secrets,
+                views: ['read'],
+                expect: [
+                    // Its lock holds, but the decision was made, not definite, before it loaded
+                    's1 read deny? no-allow 2',
+                    's2 read deny? deny:high 0',
+                    's3 read deny? deny:high 0',
+                    's4 read deny? deny:high 0',
+                ],
+            },
+        ],
+        // Filter stops at each decision; explain then loads the rest
+        log: [
+            { resource: 'secret', fact: 'hint', keys: [{ id: 's1' }] },
+            { resource: 'secret', fact: 'vetted', keys: [{ id: 's1' }] },
+            {
+                resource: 'secret',
+                fact: 'hint',
+                keys: [{ id: 's2' }, { id: 's3' }, { id: 's4' }],
+            },
+            {
+                resource: 'secret',
+                fact: 'vetted',
+                keys: [{ id: 's2' }, { id: 's3' }, { id: 's4' }],
+            },
+            {
+                resource: 'secret',
+                fact: 'locked',
+                keys: [{ id: 's1' }, { id: 's2' }, { id: 's3' }, { id: 's4' }],
+            },
+        ],
+    },
+    {
+        name: 'A delegation checks the columns of a loaded row its rules read, and read those it returns',
+        policy: 'settle',
+        world: withChange(settleWorld, [['/resources/secret/rows/0/title', 42]]) as MemoryWorld,
+        principal: ada,
+        now: 0,
+        calls: [
+            {
+                call: 'filter',
+                resource: 'note',
+                rows: notes.slice(0, 1),
+                views: ['body'],
+                expect: ['n1'],
+            },
+            {
+                call: 'read',
+                resource: 'secret',
+                key: { id: 's1' },
+                views: ['read'],
+                expect: { error: 'loader' },
+            },
+        ],
+    },
+    {
+        name: 'Code rules run with their fixed meanings, audited once per call in the order they first ran',
+        policy: 'code',
+        world: { resources: { ticket: { rows: tickets } } },
+        principal: ada,
+        now: 0,
+        calls: [
+            {
+                call: 'filter',
+                resource: 'ticket',
+                rows: tickets,
+                views: ['summary'],
+                expect: ['t2'],
+            },
+            // The delegation's code rules are audited by this call, with the ticket keys they ran for
+            {
+                call: 'filter',
+                resource: 'comment',
+                rows: comments,
+                views: ['text'],
+                expect: ['c1', 'c2'],
+            },
+            // The standings are memoized, so no code rule runs and nothing is audited
+            {
+                call: 'filter',
+                resource: 'comment',
+                rows: comments,
+                views: ['text'],
+                expect: ['c1', 'c2'],
+            },
+            // A code rule whose fact has no source is unknown, and doesn't run
+            {
+                call: 'explain',
+                resource: 'ticket',
+                rows: tickets.slice(0, 1),
+                views: ['vipOnly'],
+                expect: ['t1 vipOnly deny? no-allow 0'],
+            },
+            // A code rule that throws fails the call with its own error, and its run is audited
+            {
+                call: 'filter',
+                resource: 'ticket',
+                rows: tickets.slice(0, 2),
+                views: ['risky'],
+                expect: { error: 'thrown' },
+            },
+        ],
+        log: [{ resource: 'ticket', keys: [{ id: 't2' }, { id: 't1' }] }],
+    },
+    {
+        name: 'A code rule gets the facts it declares, once they load',
+        policy: 'code',
+        world: { facts: { vip: true }, resources: { ticket: { rows: tickets } } },
+        principal: ada,
+        now: 0,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'ticket',
+                rows: tickets.slice(0, 2),
+                views: ['vipOnly'],
+                expect: ['t1 vipOnly allow allow:forVip 1', 't2 vipOnly allow allow:forVip 1'],
+            },
+        ],
+        log: [{ fact: 'vip' }],
+    },
 ];
+
+// A small valid policy, to change into invalid ones
+const tinyPolicy = {
+    lamassu: '0.1',
+    subject: 'string',
+    facts: [],
+    resources: {
+        item: {
+            key: ['id'],
+            columns: { id: 'string', name: 'string' },
+            immutable: [],
+            facts: [],
+            code: [],
+            views: {
+                main: {
+                    columns: ['id', 'name'],
+                    allow: [
+                        {
+                            name: 'named',
+                            condition: { eq: [{ column: 'name' }, { literal: 'a' }] },
+                        },
+                    ],
+                    deny: [{ name: 'unnamed', condition: { const: false }, reason: 'hidden' }],
+                    near: [],
+                },
+            },
+        },
+    },
+};
 
 /**
  * Policies that fail checking, with where.
@@ -1098,6 +1698,7 @@ export const cases: readonly VectorCase[] = [
 export const invalidPolicies: readonly {
     readonly name: string;
     readonly policy: unknown;
+    readonly code?: CodeMap;
     readonly path: string;
     readonly kind: 'meaning' | 'shape';
 }[] = [
@@ -1125,6 +1726,66 @@ export const invalidPolicies: readonly {
         ]),
         kind: 'shape',
         path: '/resources/folder/views/envelope/near/0/condition/eq/1/literal',
+    },
+    {
+        name: 'A member name that is not a name, reported before any member value',
+        policy: withChange(tinyPolicy, [
+            ['/resources/item/columns/name', 'text'],
+            ['/resources/item/columns/zz-top', 'string'],
+        ]),
+        kind: 'shape',
+        path: '/resources/item/columns/zz-top',
+    },
+    {
+        name: 'A set literal of mixed types',
+        policy: withChange(tinyPolicy, [
+            [
+                '/resources/item/views/main/allow/0/condition',
+                { in: [{ column: 'name' }, { literal: ['a', 1] }] },
+            ],
+        ]),
+        kind: 'shape',
+        path: '/resources/item/views/main/allow/0/condition/in/1/literal',
+    },
+    {
+        name: 'A reason of only white space',
+        policy: withChange(tinyPolicy, [
+            ['/resources/item/views/main/deny/0/reason', '\u{2028}\u{3000}'],
+        ]),
+        kind: 'shape',
+        path: '/resources/item/views/main/deny/0/reason',
+    },
+    {
+        name: 'Rule names repeated in two lists, reported in the deny rules first',
+        policy: withChange(tinyPolicy, [
+            ['/resources/item/views/main/allow/1', { name: 'named', condition: { const: true } }],
+            ['/resources/item/views/main/deny/1', { name: 'unnamed', condition: { const: true } }],
+        ]),
+        kind: 'meaning',
+        path: '/resources/item/views/main/deny/1/name',
+    },
+    {
+        name: "A code rule's declaration, checked before the views",
+        policy: withChange(tinyPolicy, [
+            ['/resources/item/code/0', { name: 'x', columns: ['size'], facts: [] }],
+            ['/resources/item/views/main/columns', ['name']],
+        ]),
+        kind: 'meaning',
+        path: '/resources/item/code/0/columns/0',
+    },
+    {
+        name: 'An implementation for an undeclared code rule',
+        policy: tinyPolicy,
+        code: { item: { nameEven: 'even' } },
+        kind: 'meaning',
+        path: '/resources/item/code',
+    },
+    {
+        name: 'An implementation for a resource the policy does not have',
+        policy: tinyPolicy,
+        code: { room: { sizeEven: 'even' } },
+        kind: 'meaning',
+        path: '/resources/room/code',
     },
     {
         name: 'An unknown column',

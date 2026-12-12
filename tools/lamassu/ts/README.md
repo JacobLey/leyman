@@ -125,13 +125,13 @@ A row is allowed a view when some allow rule holds and no deny rule does; deny r
 
 Conditions follow SQL's three-valued logic. A comparison with null is unknown, `isNull` is the only test for null, and `not` of unknown is unknown. An unknown always resolves against access: an unknown allow rule doesn't hold, and an unknown deny rule does. So a null, a missing source or a narrower scope can only hide rows, never reveal them. Test `isNull` first where null should simply mean "no": `$.and($.not($.isNull($.fact('share'))), ...)`.
 
-`$.unsafeCode` is the escape hatch for what the language can't say. It declares the columns and facts it reads, gets them typed, and must return a boolean synchronously. Nothing can read inside it, so it is never safe on a stale copy, and each call that runs it is reported to the audit sink.
+`$.unsafeCode` is the escape hatch for what the language can't say. It declares the columns and facts it reads, gets them typed, and must return a boolean synchronously. Nothing can read inside it, so it is never safe on a stale copy, and each call that runs it is reported to the audit sink. An error it throws fails the call as it is.
 
 ### Sources
 
 Facts and rows come from your loaders, given to `createGate` as `sources`. A viewer fact loader returns the value; a row fact loader gets a batch of keys and returns one value per key, in order; a resource's `load` gets keys and returns each row or `null`. Every loader gets `{ subject, now }`.
 
-The gate loads facts in a fixed order of tiers: viewer facts, then row facts, then delegations, and within each, what only allow rules read before what a deny rule reads, so a row nothing could allow is dropped before any deny lookup. At each tier it loads a fact, in one batch, for the rows whose pending rules still need it, so a row decided by its columns never causes a lookup. `null` is an answer; a loader that leaves a key unanswered, or answers with a value of the wrong type, throws `LamassuLoaderError` rather than guessing.
+The gate loads facts in a fixed order of tiers: viewer facts, then row facts, then delegations, and within each, what only allow rules read before what a deny rule reads, so a row nothing could allow is dropped before any deny lookup. At each tier it loads a fact, in one batch, for the rows whose pending rules still need it, so a row decided by its columns never causes a lookup. `null` is an answer; a loader that leaves a key unanswered, or answers with a value of the wrong type, throws `LamassuLoaderError` rather than guessing. An error your loader throws fails the call as it is, unwrapped. A load that failed stays failed for the gate's lifetime, so a later call needing the same key fails too rather than asking again.
 
 Every fact a deny rule reads must have a source, which the types enforce and `createGate` checks. It also refuses a source for a fact or resource the policy doesn't declare, which is most likely a misspelled name. An allow rule whose facts have no source is unknown, so it can't hold, and its verdict outcome says `missing-source`.
 
@@ -163,6 +163,8 @@ Every call asks for views the same way, `{ views, optional }`: `filter`, `requir
 ### Importing a policy
 
 A policy is plain data, with a JSON Schema at `lamassu/policy.schema.json`. `policy.document` is that data, frozen, and `definePolicy(document, { code })` checks and compiles one read from a file. A policy defined this way is typed loosely (any resource, view or column), and is checked the same way at run time.
+
+`definePolicy` takes the parsed value, so it can't see a key written twice in the same object: `JSON.parse` keeps the last one without a warning. The specification doesn't allow duplicate keys, so check text from a source you don't trust before parsing it.
 
 ## API
 
