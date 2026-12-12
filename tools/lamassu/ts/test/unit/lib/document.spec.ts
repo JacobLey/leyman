@@ -107,6 +107,12 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
         `${resource}/views/body/allow/0/reason`,
     ],
     [
+        'a reason of only white space',
+        `${resource}/views/body/allow/0/reason`,
+        '\u{A0}\u{2029}',
+        `${resource}/views/body/allow/0/reason`,
+    ],
+    [
         'near rules that are not an array',
         `${resource}/views/body/near`,
         {},
@@ -230,7 +236,19 @@ suite('checkShape', () => {
     }
 
     test('Agrees with the JSON Schema on any one change to a valid document', () => {
-        const names = ['id', 'body', 'share', 'now', 'subject', 'document.body', '1x', '', 'a-b'];
+        const names = [
+            'id',
+            'body',
+            'share',
+            'now',
+            'subject',
+            'document.body',
+            '1x',
+            '',
+            'a-b',
+            ' \u{85}',
+            '\u{FEFF}',
+        ];
         const keys = [
             'and',
             'or',

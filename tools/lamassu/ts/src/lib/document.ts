@@ -1,4 +1,5 @@
 import { LamassuPolicyError } from '#internal/lib/errors.js';
+import { isBlank } from '#internal/lib/text.js';
 
 /**
  * The policy document: the plain-data form of a policy (SPEC.md, "Policy documents"). The typed builder writes one,
@@ -428,8 +429,8 @@ const rule = (value: unknown, path: string): void => {
     const doc = object(value, path, ['name', 'condition'], ['reason']);
     identifier(doc.name, `${path}/name`);
     condition(doc.condition, `${path}/condition`);
-    if (Object.hasOwn(doc, 'reason') && (typeof doc.reason !== 'string' || doc.reason === '')) {
-        fail(`${path}/reason`, 'must be a non-empty string');
+    if (Object.hasOwn(doc, 'reason') && (typeof doc.reason !== 'string' || isBlank(doc.reason))) {
+        fail(`${path}/reason`, 'must be a non-blank string');
     }
 };
 

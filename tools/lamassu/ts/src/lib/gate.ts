@@ -18,6 +18,7 @@ import {
 } from '#internal/lib/errors.js';
 import { evaluate, isUnknown, isWaiting, unknownOf } from '#internal/lib/evaluate.js';
 import { checkPrincipal } from '#internal/lib/principal.js';
+import { isBlank } from '#internal/lib/text.js';
 import { toRuntimeValue } from '#internal/lib/types.js';
 import { buildVerdict } from '#internal/lib/verdict.js';
 
@@ -283,6 +284,90 @@ const loaderFail =
         new LamassuLoaderError(resource.name, `${column} ${message}`);
 
 /**
+ * Checks each member of an object of sources. A member that is `undefined` counts as absent, and isn't checked.
+ *
+ * @param value - `sources`, `sources.facts`, `sources.resources`, or a resource's sources
+ * @param path - where it is in `sources`, for the error
+ * @param check - throws for a name that isn't known, or a value that isn't valid there
+ * @throws {LamassuUsageError} when it isn't an object
+ */
+const eachSource = (
+    value: unknown,
+    path: string,
+    check: (name: string, source: unknown) => void
+): void => {
+    if (!isRecord(value)) {
+        throw new LamassuUsageError(`${path} must be an object`);
+    }
+    for (const [name, source] of Object.entries(value)) {
+        if (source !== undefined) {
+            check(name, source);
+        }
+    }
+};
+
+const loaderAt = (source: unknown, path: string): void => {
+    if (typeof source !== 'function') {
+        throw new LamassuUsageError(`${path} must be a function`);
+    }
+};
+
+/**
+ * Checks the sources name only facts and resources the policy declares, each with a function: a name it doesn't
+ * know is most likely a typo, which would leave the fact it was meant for without a source.
+ *
+ * @param policy - compiled policy
+ * @param sources - what the gate was given, already known to be an object
+ * @throws {LamassuUsageError} naming the first source that isn't valid
+ */
+const checkSources = (policy: CompiledPolicy, sources: object): void => {
+    eachSource(sources, 'sources', (name, source) => {
+        if (name === 'facts') {
+            eachSource(source, 'sources.facts', (fact, loader) => {
+                if (!policy.viewerFacts.has(fact)) {
+                    throw new LamassuUsageError(
+                        `sources.facts names ${JSON.stringify(fact)}, which isn't a viewer fact of the policy`
+                    );
+                }
+                loaderAt(loader, `sources.facts.${fact}`);
+            });
+        } else if (name === 'resources') {
+            eachSource(source, 'sources.resources', (resourceName, resourceSources) => {
+                const resource = policy.resources.get(resourceName);
+                if (resource === undefined) {
+                    throw new LamassuUsageError(
+                        `sources.resources names ${JSON.stringify(resourceName)}, which isn't a resource of the policy`
+                    );
+                }
+                const at = `sources.resources.${resourceName}`;
+                eachSource(resourceSources, at, (member, value) => {
+                    if (member === 'load') {
+                        loaderAt(value, `${at}.load`);
+                    } else if (member === 'facts') {
+                        eachSource(value, `${at}.facts`, (fact, loader) => {
+                            if (!resource.rowFacts.has(fact)) {
+                                throw new LamassuUsageError(
+                                    `${at}.facts names ${JSON.stringify(fact)}, which isn't a row fact of ${resourceName}`
+                                );
+                            }
+                            loaderAt(loader, `${at}.facts.${fact}`);
+                        });
+                    } else {
+                        throw new LamassuUsageError(
+                            `${at} may have only load and facts, not ${JSON.stringify(member)}`
+                        );
+                    }
+                });
+            });
+        } else {
+            throw new LamassuUsageError(
+                `sources may have only facts and resources, not ${JSON.stringify(name)}`
+            );
+        }
+    });
+};
+
+/**
  * Lists the sources a deny rule reads that the gate wasn't given.
  *
  * @param policy - compiled policy
@@ -333,7 +418,7 @@ const rowList = (rows: unknown): readonly unknown[] => {
  * @throws {LamassuUsageError} when there is no reason, or it is blank
  */
 const bypassReason = (bypass: unknown): string => {
-    if (!isRecord(bypass) || typeof bypass.reason !== 'string' || bypass.reason.trim() === '') {
+    if (!isRecord(bypass) || typeof bypass.reason !== 'string' || isBlank(bypass.reason)) {
         throw new LamassuUsageError('unsafeBypass needs a reason, which goes to the audit sink');
     }
     return bypass.reason;
@@ -426,6 +511,7 @@ export const createRuntimeGate = (
     if (!isObject(sources)) {
         throw new LamassuUsageError('sources must be an object');
     }
+    checkSources(policy, sources);
     const { scope, subject } = checkPrincipal(policy, principal);
     const missing = missingSources(policy, sources);
     if (missing.length > 0) {

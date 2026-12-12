@@ -51,15 +51,15 @@ suite('principal', () => {
             [{ kind: 'user', id: 7 }, 'principal.id must be a string'],
             [
                 { kind: 'delegated', user: 'ada', agent: '', scope: [] },
-                'principal.agent must be a non-empty string',
+                'principal.agent must be a non-blank string',
             ],
             [
                 { kind: 'delegated', user: 5, agent: 'assistant', scope: [] },
                 'principal.user must be a string',
             ],
             [
-                { kind: 'service', name: ' ', about: 'ada', scope: [] },
-                'principal.name must be a non-empty string',
+                { kind: 'service', name: ' \u{85}\u{3000}', about: 'ada', scope: [] },
+                'principal.name must be a non-blank string',
             ],
             [
                 { kind: 'service', name: 'mailer', about: null, scope: [] },
@@ -67,17 +67,26 @@ suite('principal', () => {
             ],
             [
                 { kind: 'unbounded-service', name: 'indexer', reason: '', scope: [] },
-                'principal.reason must be a non-empty string',
+                'principal.reason must be a non-blank string',
             ],
             [
                 { kind: 'unbounded-service', reason: 'reindex', scope: [] },
-                'principal.name must be a non-empty string',
+                'principal.name must be a non-blank string',
             ],
         ] as const) {
             expect(() => {
                 startWith(principal);
             }).to.throw(LamassuUsageError, message);
         }
+    });
+
+    test("Counts only Unicode's white space as blank, not what a trim function removes", () => {
+        expect(() => {
+            startWith({ kind: 'service', name: '\u{FEFF}', about: 'ada', scope: [] });
+        }).to.not.throw();
+        expect(() => {
+            startWith({ kind: 'service', name: '\u{2028}\t', about: 'ada', scope: [] });
+        }).to.throw(LamassuUsageError, 'principal.name must be a non-blank string');
     });
 
     test('Refuses a scope that names anything but a view of the policy', () => {

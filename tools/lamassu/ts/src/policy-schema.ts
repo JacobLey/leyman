@@ -11,6 +11,7 @@ import {
     stringSchema,
     tupleSchema,
 } from 'juniper';
+import { nonBlankPattern } from '#internal/lib/text.js';
 
 // The patterns are written out rather than with `\w`, so they read the same in every regular expression dialect
 const identifierPattern = '^[A-Za-z][A-Za-z0-9_]*$';
@@ -129,7 +130,7 @@ const condition = defineRecursive<unknown>('Condition', self => {
 });
 
 const rule = objectSchema({
-    properties: { name: identifier, reason: stringSchema({ minLength: 1 }), condition },
+    properties: { name: identifier, reason: stringSchema({ pattern: nonBlankPattern }), condition },
     required: ['name', 'condition'],
     additionalProperties: false,
 }).define('Rule');

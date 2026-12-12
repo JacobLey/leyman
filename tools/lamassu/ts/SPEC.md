@@ -54,7 +54,7 @@ Resource    = { "key": [Name ...1+], "columns": { Name: ValueType ... }, "immuta
                 "code": [ { "name": Name, "columns": [Name ...], "facts": [Name ...] } ... ],
                 "views": { Name: { "columns": [Name ...1+], "allow": [Rule ...], "deny": [Rule ...],
                                    "near": [Rule ...] } ... } }
-Rule        = { "name": Name, "condition": Condition, "reason"?: non-empty string }
+Rule        = { "name": Name, "condition": Condition, "reason"?: non-blank string }
 ValueType   = "string" | "integer" | "boolean" | "timestamp" | "set<string>" | "set<integer>", each optionally
               suffixed "?" (nullable)
 FactType    = ValueType | { "fields": { Name: ValueType ... }, "nullable": boolean }      (a record)
@@ -75,6 +75,13 @@ no duplicates. Integer literals are safe integers (|n| ≤ 2^53 − 1); a JSON n
 whole, however it is written (`1`, `1.0` and `1e3` are integers, `1.5` isn't). An array literal is a set literal, of
 one element type. The column name `views` is reserved.
 
+**Strings.** A **non-blank** string holds at least one character that isn't white space. White space is exactly
+Unicode's `White_Space` property: U+0009 to U+000D, U+0020, U+0085, U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029,
+U+202F, U+205F and U+3000. Trim functions differ from it (JavaScript's `trim` also removes U+FEFF and keeps U+0085, for
+one), so implementations test against this list. A rule's `reason` is non-blank, as are a principal's `name`, `agent`
+and `reason` (section 7.1) and the reason of an `unsafeBypass` (section 7.3). No other string is checked for blankness:
+names and view ids follow their patterns, and a string subject is a value like a column's, so `""` is a subject.
+
 ## 3. Checking a policy
 
 Checking has two stages, each reporting the first error it finds as `(kind, path, message)`: `path` is a JSON pointer
@@ -88,7 +95,8 @@ Checking has two stages, each reporting the first error it finds as `(kind, path
    - For each resource, in name order: `views` isn't a column; key columns exist and are scalar and not nullable;
      immutable columns exist; row facts have distinct names that aren't viewer fact names, keyed by existing scalar
      columns; code rules have distinct names and declare existing columns and facts; each view (in name order) has
-     existing columns that include every key column; rule names are distinct within each list.
+     existing columns that include every key column; rule names are distinct within its deny rules, then within its
+     allow rules, then within its near rules.
    - Code rule implementations, by resource then name, in name order: none is given for an undeclared code rule.
    - Then for each resource, in name order:
      - every rule, in order (views in name order, each view's deny rules, then allow rules, then near rules): each
@@ -270,10 +278,14 @@ A gate is created per request with:
 - `principal` (section 7.1);
 - `now`: a safe integer, milliseconds since the epoch, fixed for the gate;
 - `sources`: viewer fact loaders by name, and per resource an optional row `load` and row fact loaders by name;
-- `audit`: a sink receiving audit entries (section 7.6).
+- `audit`: a sink receiving audit entries (section 7.6), required.
 
 Creation fails (`usage`) when an input isn't valid or a required source (section 5) is missing; a gate that couldn't
-deny never starts. It then audits an unbounded-service principal.
+deny never starts. An input isn't valid when the principal isn't (section 7.1), `now` isn't a safe integer, there is
+no audit sink, or `sources` names a viewer fact, resource or row fact the policy doesn't declare, gives a resource
+anything but `load` and `facts`, or gives a source that isn't a loader. A source left out is simply not given (in
+JavaScript, a member that is `undefined` is left out too). The order of these checks isn't specified, since each fails
+with `usage`. The gate then audits an unbounded-service principal.
 
 ### 7.1 Principals
 
@@ -286,7 +298,9 @@ deny never starts. It then audits an unbounded-service principal.
 
 Deny rules always apply. `scope` is a list of view ids (`resource.view`); a view outside it is denied before any rule
 runs, and at a delegation hop is unknown (section 6), so a delegated principal never exceeds the intersection of its
-scope and the user's rights, in a deny rule or under a `not` too. The subject has the policy's subject type; names and reasons are non-empty strings.
+scope and the user's rights, in a deny rule or under a `not` too. Every id in a scope names a view of the policy
+(else `usage`); an id listed twice counts once. The subject has the policy's subject type, and `name`, `agent` and
+`reason` are non-blank strings (section 2).
 
 ### 7.2 Loaders
 
@@ -323,7 +337,7 @@ views (or, for `unsafeBypass`, the reason), then that `rows` is a list (for `rea
 - `explain(resource, rows, {views, optional?})` returns a verdict for every unit, in order (section 8).
 - `fromCopies(resource, copies, {views, optional?})` decides from copies (section 10).
 - `unsafeBypass(resource, rows, {reason})` audits a bypass and then returns the rows unchecked. The reason is
-  required.
+  required and non-blank.
 
 A returned row has the key columns and every required view's columns as fields, and `views`, mapping each optional view
 to `{granted: true, value: <the key and that view's columns>}` or `{granted: false}`. The results:

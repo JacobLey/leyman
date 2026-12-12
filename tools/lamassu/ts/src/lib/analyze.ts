@@ -702,8 +702,9 @@ const draftResource = (
                 fail(`${at}/columns`, `must include the key column ${key}`);
             }
         }
-        checkNames(view.allow, `${at}/allow`, 'Allow rule');
+        // Deny rules first, as every walk over a view's rules goes
         checkNames(view.deny, `${at}/deny`, 'Deny rule');
+        checkNames(view.allow, `${at}/allow`, 'Allow rule');
         checkNames(view.near, `${at}/near`, 'Near rule');
     }
     return {

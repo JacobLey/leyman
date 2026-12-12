@@ -249,8 +249,46 @@ suite('gate', () => {
             }
         });
 
+        test('Refuses sources the policy has no use for, or that are not functions', () => {
+            const loader = () => [];
+            for (const [sources, message] of [
+                [{ fact: {} }, 'sources may have only facts and resources, not "fact"'],
+                [{ facts: [] }, 'sources.facts must be an object'],
+                [{ facts: { suspend: loader } }, 'sources.facts names "suspend"'],
+                [{ facts: { suspended: false } }, 'sources.facts.suspended must be a function'],
+                [{ resources: null }, 'sources.resources must be an object'],
+                [{ resources: { doc: {} } }, 'sources.resources names "doc"'],
+                [{ resources: { document: [] } }, 'sources.resources.document must be an object'],
+                [
+                    { resources: { document: { loader } } },
+                    'sources.resources.document may have only load and facts, not "loader"',
+                ],
+                [
+                    { resources: { document: { load: {} } } },
+                    'sources.resources.document.load must be a function',
+                ],
+                [
+                    { resources: { document: { facts: { hold: loader } } } },
+                    'sources.resources.document.facts names "hold"',
+                ],
+                [
+                    { resources: { document: { facts: { share: 'loader' } } } },
+                    'sources.resources.document.facts.share must be a function',
+                ],
+            ] as const) {
+                expect(() =>
+                    createGate(policy, {
+                        principal: ada,
+                        now: 1000,
+                        sources: sources as never,
+                        audit: () => {},
+                    })
+                ).to.throw(LamassuUsageError, message);
+            }
+        });
+
         test('Refuses to start without a source a deny rule reads', () => {
-            for (const sources of [{}, { facts: { suspended: false }, resources: {} }]) {
+            for (const sources of [{}, { facts: { suspended: undefined }, resources: {} }]) {
                 expect(() =>
                     createGate(policy, {
                         principal: ada,

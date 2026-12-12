@@ -714,7 +714,7 @@
         },
         "reason": {
           "type": "string",
-          "minLength": 1
+          "pattern": "[^\t\n\u000b\f\r                  　]"
         },
         "condition": {
           "$ref": "#/$defs/Condition"

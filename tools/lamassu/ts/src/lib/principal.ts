@@ -1,6 +1,7 @@
 import type { CompiledPolicy } from '#internal/lib/analyze.js';
 import type { Key } from '#internal/lib/verdict.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
+import { isBlank } from '#internal/lib/text.js';
 
 /**
  * Who is asking (SPEC.md, "Principals"). `scope` lists the views (`resource.view`) a delegated or service principal
@@ -71,8 +72,8 @@ const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
 const checkNamed = (value: unknown, field: string): void => {
-    if (typeof value !== 'string' || value.trim() === '') {
-        throw new LamassuUsageError(`principal.${field} must be a non-empty string`);
+    if (typeof value !== 'string' || isBlank(value)) {
+        throw new LamassuUsageError(`principal.${field} must be a non-blank string`);
     }
 };
 

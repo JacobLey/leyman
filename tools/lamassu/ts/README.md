@@ -133,7 +133,7 @@ Facts and rows come from your loaders, given to `createGate` as `sources`. A vie
 
 The gate loads facts in a fixed order of tiers: viewer facts, then row facts, then delegations, and within each, what only allow rules read before what a deny rule reads, so a row nothing could allow is dropped before any deny lookup. At each tier it loads a fact, in one batch, for the rows whose pending rules still need it, so a row decided by its columns never causes a lookup. `null` is an answer; a loader that leaves a key unanswered, or answers with a value of the wrong type, throws `LamassuLoaderError` rather than guessing.
 
-Every fact a deny rule reads must have a source, which the types enforce and `createGate` checks. An allow rule whose facts have no source is unknown, so it can't hold, and its verdict outcome says `missing-source`.
+Every fact a deny rule reads must have a source, which the types enforce and `createGate` checks. It also refuses a source for a fact or resource the policy doesn't declare, which is most likely a misspelled name. An allow rule whose facts have no source is unknown, so it can't hold, and its verdict outcome says `missing-source`.
 
 ### Principals
 
