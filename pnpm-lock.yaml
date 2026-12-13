@@ -477,8 +477,8 @@ catalogs:
       version: 24.19.2
   typescript-next:
     '@typescript/native':
-      specifier: npm:typescript@7.1.0-beta
-      version: 7.1.0-beta
+      specifier: npm:typescript@7.1.1-rc
+      version: 7.1.1-rc
 
 overrides:
   undici@7: ^7.30.1
@@ -534,16 +534,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -610,16 +610,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -680,16 +680,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -741,16 +741,16 @@ importers:
         version: file:demos/openapi/spec(eslint@10.14.0(supports-color@8.1.1))
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -759,7 +759,7 @@ importers:
         version: 26.6.6
       '@typescript/native':
         specifier: catalog:typescript-next
-        version: typescript@7.1.0-beta
+        version: typescript@7.1.1-rc
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -793,13 +793,13 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.6
@@ -860,7 +860,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -869,10 +869,10 @@ importers:
         version: file:apps/genever/test-vectors(eslint@10.14.0(supports-color@10.2.2))
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -933,16 +933,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1003,16 +1003,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1073,16 +1073,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1133,7 +1133,7 @@ importers:
     dependencies:
       '@nx/devkit':
         specifier: 'catalog:'
-        version: 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+        version: 24.0.5(nx@24.0.5(@swc/core@1.16.20))
       ci-info:
         specifier: 'catalog:'
         version: 4.4.0
@@ -1163,7 +1163,7 @@ importers:
         version: file:tools/lifecycle-planner
       nx:
         specifier: 'catalog:'
-        version: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
+        version: 24.0.5(@swc/core@1.16.20)
       parse-cwd:
         specifier: workspace:^
         version: file:tools/parse-cwd
@@ -1182,16 +1182,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1264,16 +1264,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1349,16 +1349,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1428,7 +1428,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1437,10 +1437,10 @@ importers:
         version: file:apps/populate-files/test-vectors
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1482,16 +1482,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1500,7 +1500,7 @@ importers:
         version: 26.6.6
       '@typescript/native':
         specifier: catalog:typescript-next
-        version: typescript@7.1.0-beta
+        version: typescript@7.1.1-rc
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1570,16 +1570,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1649,7 +1649,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1658,10 +1658,10 @@ importers:
         version: 1.1.0
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1737,16 +1737,16 @@ importers:
         version: file:demos/openapi/server(@types/pg@8.23.1)(eslint@10.14.0(supports-color@8.1.1))
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1837,7 +1837,7 @@ importers:
         version: file:demos/openapi/server(@types/pg@8.23.1)(eslint@10.14.0(supports-color@8.1.1))
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1846,10 +1846,10 @@ importers:
         version: 2.4.0
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1922,7 +1922,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -1931,10 +1931,10 @@ importers:
         version: 2.4.0
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -1980,16 +1980,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2035,16 +2035,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2096,16 +2096,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2145,16 +2145,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2163,7 +2163,7 @@ importers:
         version: 26.6.6
       '@typescript/native':
         specifier: catalog:typescript-next
-        version: typescript@7.1.0-beta
+        version: typescript@7.1.1-rc
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2203,16 +2203,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2306,16 +2306,16 @@ importers:
         version: file:demos/openapi/client(eslint@10.14.0(supports-color@8.1.1))
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2327,7 +2327,7 @@ importers:
         version: 8.23.1
       '@typescript/native':
         specifier: catalog:typescript-next
-        version: typescript@7.1.0-beta
+        version: typescript@7.1.1-rc
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -2385,16 +2385,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2455,16 +2455,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2531,16 +2531,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2592,16 +2592,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2662,16 +2662,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2854,7 +2854,7 @@ importers:
         version: file:tools/normalized-react-query(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react@19.3.1)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20(@swc/helpers@0.5.23))(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
       openapi3-ts:
         specifier: 'catalog:'
         version: 4.6.2
@@ -2920,16 +2920,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -2974,16 +2974,16 @@ importers:
         version: file:tools/constant-consistent-hash/wasm
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3028,16 +3028,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3107,16 +3107,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3170,7 +3170,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3179,10 +3179,10 @@ importers:
         version: file:tools/idempotency-keys/test-vectors
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3245,16 +3245,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3336,16 +3336,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3381,16 +3381,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3465,16 +3465,16 @@ importers:
         version: file:demos/openapi/spec(eslint@10.14.0(supports-color@10.2.2))
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3547,16 +3547,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3595,16 +3595,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.105.0(@types/react@19.3.0)(react@19.3.1)
@@ -3667,7 +3667,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -3676,13 +3676,13 @@ importers:
         version: file:leyman/framework
       '@leyman/nx-plugin':
         specifier: workspace:^
-        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20))
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.105.0(@types/react@19.3.0)(react@19.3.1)
@@ -3778,7 +3778,7 @@ importers:
         version: file:tools/normalized-react-query(@tanstack/react-query@5.105.0(@types/react@19.3.0)(react@19.3.1))(react@19.3.1)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20(@swc/helpers@0.5.23))(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
       parse-cwd:
         specifier: workspace:^
         version: file:tools/parse-cwd
@@ -3844,16 +3844,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3898,16 +3898,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -3977,16 +3977,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4019,7 +4019,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -4028,10 +4028,10 @@ importers:
         version: 5.2.0
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4073,16 +4073,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4148,7 +4148,7 @@ importers:
         version: 10.1.8(eslint@10.14.0(supports-color@8.1.1))
       eslint-plugin-import-x:
         specifier: catalog:eslint-rules
-        version: 4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)
+        version: 4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)
       eslint-plugin-jsdoc:
         specifier: catalog:eslint-rules
         version: 65.4.2(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
@@ -4188,10 +4188,10 @@ importers:
         version: file:leyman/configs
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/chai':
         specifier: 'catalog:'
         version: 5.2.3
@@ -4246,13 +4246,13 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4298,16 +4298,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4352,22 +4352,22 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/mutation':
         specifier: workspace:^
-        version: file:leyman/mutation(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+        version: file:leyman/mutation(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20))
       '@leyman/nx-plugin':
         specifier: workspace:^
-        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20))
       '@leyman/readme-typecheck':
         specifier: workspace:^
         version: file:leyman/readme-typecheck
       '@naxodev/gonx':
         specifier: 'catalog:'
-        version: 5.0.0(@nx/devkit@24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+        version: 5.0.0(@nx/devkit@24.0.5(nx@24.0.5(@swc/core@1.16.20)))(nx@24.0.5(@swc/core@1.16.20))
       '@nx/js':
         specifier: 'catalog:'
-        version: 24.0.5(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc/cli@0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.20(@swc/helpers@0.5.23))(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))(supports-color@8.1.1)
+        version: 24.0.5(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc/cli@0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.20)(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.20))(supports-color@8.1.1)
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.0.2
@@ -4397,10 +4397,10 @@ importers:
         version: 3.0.0
       nx:
         specifier: 'catalog:'
-        version: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
+        version: 24.0.5(@swc/core@1.16.20)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20(@swc/helpers@0.5.23))(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -4412,7 +4412,7 @@ importers:
     dependencies:
       '@leyman/nx-plugin':
         specifier: workspace:^
-        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@10.2.2))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@10.2.2))(nx@24.0.5(@swc/core@1.16.20))
       '@stryker-mutator/core':
         specifier: 'catalog:'
         version: 10.1.1(@types/node@26.6.6)
@@ -4437,16 +4437,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4476,7 +4476,7 @@ importers:
     dependencies:
       '@nx/devkit':
         specifier: 'catalog:'
-        version: 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+        version: 24.0.5(nx@24.0.5(@swc/core@1.16.20))
       juniper:
         specifier: workspace:^
         version: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
@@ -4501,19 +4501,19 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@nx/js':
         specifier: 'catalog:'
-        version: 24.0.5(@babel/traverse@7.29.8(supports-color@10.2.2))(@swc/cli@0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2))(@swc/core@1.16.20(@swc/helpers@0.5.23))(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))(supports-color@10.2.2)
+        version: 24.0.5(@babel/traverse@7.29.8(supports-color@10.2.2))(@swc/cli@0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2))(@swc/core@1.16.20)(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.20))(supports-color@10.2.2)
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4543,10 +4543,10 @@ importers:
         version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
       nx:
         specifier: 'catalog:'
-        version: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
+        version: 24.0.5(@swc/core@1.16.20)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20(@swc/helpers@0.5.23))(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -4574,16 +4574,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4623,16 +4623,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4674,16 +4674,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4737,16 +4737,16 @@ importers:
         version: file:tools/constant-consistent-hash/test-vectors
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4795,16 +4795,16 @@ importers:
         version: file:tools/constant-consistent-hash/test-vectors
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4850,16 +4850,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -4901,16 +4901,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/chai':
         specifier: 'catalog:'
         version: 5.2.3
@@ -4959,16 +4959,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/express':
         specifier: 'catalog:'
         version: 5.0.6
@@ -5010,16 +5010,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5062,16 +5062,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5117,16 +5117,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5180,7 +5180,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5189,10 +5189,10 @@ importers:
         version: file:tools/generated-signature/test-vectors
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5235,16 +5235,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/express':
         specifier: 'catalog:'
         version: 5.0.6
@@ -5295,16 +5295,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5364,7 +5364,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5373,10 +5373,10 @@ importers:
         version: file:tools/idempotency-keys/test-vectors
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5436,7 +5436,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5445,10 +5445,10 @@ importers:
         version: 2.4.0
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5505,7 +5505,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5514,10 +5514,10 @@ importers:
         version: file:tools/lamassu/test-vectors
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5577,16 +5577,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5644,16 +5644,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5707,16 +5707,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@tanstack/react-query':
         specifier: 'catalog:'
         version: 5.105.0(@types/react@19.3.0)(react@19.3.1)
@@ -5783,7 +5783,7 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
@@ -5792,10 +5792,10 @@ importers:
         version: 2.4.0
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5840,16 +5840,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5889,16 +5889,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/chai':
         specifier: 'catalog:'
         version: 5.2.3
@@ -5946,16 +5946,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -5997,16 +5997,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -6052,16 +6052,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -6107,16 +6107,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -6153,13 +6153,13 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/node':
         specifier: catalog:node-22
         version: 22.20.5
@@ -6192,16 +6192,16 @@ importers:
         version: file:leyman/configs
       '@leyman/eslint-config':
         specifier: workspace:^
-        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
+        version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/expect':
         specifier: workspace:^
         version: file:leyman/expect
       '@swc/cli':
         specifier: 'catalog:'
-        version: 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+        version: 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
       '@swc/core':
         specifier: 'catalog:'
-        version: 1.16.20(@swc/helpers@0.5.23)
+        version: 1.16.20
       '@types/mocha':
         specifier: 'catalog:'
         version: 10.0.10
@@ -9047,9 +9047,6 @@ packages:
   '@swc/counter@0.1.3':
     resolution: {integrity: sha512-e2BR4lsJkkRlKZ/qCHPw9ZaSxc0MVUd7gtbtaB7aMvHeJVYe8sOB8DBZkP2DtISHGSku9sCK6T6cnY0CtXrOCQ==}
 
-  '@swc/helpers@0.5.23':
-    resolution: {integrity: sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw==}
-
   '@swc/types@0.1.28':
     resolution: {integrity: sha512-V6Mnml8v09QALx6K0elJ7o9K/MkVDtW3t6L+7Ou/JcWtb3xwId2AH4FeOceySd2JaO87IMw4+6vSZxLm34LPbw==}
 
@@ -9393,14 +9390,14 @@ packages:
     cpu: [ppc64]
     os: [aix]
 
-  '@typescript/typescript-aix-ppc64@7.1.0-beta':
-    resolution: {integrity: sha512-DXDG+jIWxBHGdoO70tcHON33rCnSzsEZj9P13oyf/r/KEGIo6awsdSNVNjAw0uMwEpqRu75IrgCcW58YcVkZHg==}
+  '@typescript/typescript-aix-ppc64@7.1.1-rc':
+    resolution: {integrity: sha512-A4w6SXmeiCvQ634pXF0uOkSy71F+sox5D/gLaZSkvVi7bhaV8DF+lygrYx4VqFZCnK1mlK2VPUJsLAjix3MhIA==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [aix]
 
-  '@typescript/typescript-android-arm64@7.1.0-beta':
-    resolution: {integrity: sha512-UZx6PxoQavuvaVTrSf3aw0Oy/J/uJpRylipA0kzc038jMvZXh0UtE8vnQp20FqtdgD5bhXZ0aJrRJyoTSUO58Q==}
+  '@typescript/typescript-android-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-4ApWgFCkpkxVg5LSJqR0DUvstN71Cx2nkdkREougUsycuURmfmDvgQD5zcEzBHAJKAHWuP1hhDak6Sz6ga7rVQ==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [android]
@@ -9411,8 +9408,8 @@ packages:
     cpu: [arm64]
     os: [darwin]
 
-  '@typescript/typescript-darwin-arm64@7.1.0-beta':
-    resolution: {integrity: sha512-q7mxblcyX0E7hXsY4k+Q6KWKK5mGmfVq+BDesdTgRVgjodk27aIxER77Zyj9+TgSTlCje8F7+JM6f6hl2BuNdw==}
+  '@typescript/typescript-darwin-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-tDIUuPQ93gwgsbuihcx9P+at7hERjA2GzD6UTDcWr866htKfXPlsNP1ZFk5gupy7VqV2NOgRU9ySLkYUoV12Zw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [darwin]
@@ -9423,8 +9420,8 @@ packages:
     cpu: [x64]
     os: [darwin]
 
-  '@typescript/typescript-darwin-x64@7.1.0-beta':
-    resolution: {integrity: sha512-D5EYqG5Wm/guw9+0j8+Mn1Jbr/gfS/VtFTuoH8PJtFbcqeDaQGMulc7SW8q51QG6Y3wGOGX3nbsTOw6fIKWWAA==}
+  '@typescript/typescript-darwin-x64@7.1.1-rc':
+    resolution: {integrity: sha512-AvI90uGM3PU/N/dRiMxx4ptQB22p0/GNFzKRhGqj1hKB4bSFghaFbiWbYYQwD/PW7iWsenrAiivAu0/TWpgYcA==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [darwin]
@@ -9435,8 +9432,8 @@ packages:
     cpu: [arm64]
     os: [freebsd]
 
-  '@typescript/typescript-freebsd-arm64@7.1.0-beta':
-    resolution: {integrity: sha512-9A0XX0tcnH9qPdolSKKzSjTb93dlB0UEcAJbHYEsrFX2fkFNSum9+dvkQQJ9vLc+7vxHetDPujq9Qe6wx+Xhow==}
+  '@typescript/typescript-freebsd-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-jMSdYpmNcSZXowveJgfbwvW2b9QTfi3Ceb4M2Yej9KKc2iJSK2Wrn/5juBA7xmYXFSEaWtxazXV2Pw+BCwjbYQ==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [freebsd]
@@ -9447,8 +9444,8 @@ packages:
     cpu: [x64]
     os: [freebsd]
 
-  '@typescript/typescript-freebsd-x64@7.1.0-beta':
-    resolution: {integrity: sha512-EDf/dBHfY0TxX3NmUTek0hbffeyZlh3+ls6WQW3ICB8vYxwYLFnzg7wkgEUvl9eRlpiJ/nmc2S8arPMzINJ7rg==}
+  '@typescript/typescript-freebsd-x64@7.1.1-rc':
+    resolution: {integrity: sha512-SfIXX+6hwJ63gU7Vv27lwNKOsshaXd4+pcv7UQzC4ztdDnYwKZI7P4NziiJ/ltibJ0fohL01ElhieggC0mYvLg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [freebsd]
@@ -9459,8 +9456,8 @@ packages:
     cpu: [arm64]
     os: [linux]
 
-  '@typescript/typescript-linux-arm64@7.1.0-beta':
-    resolution: {integrity: sha512-hNqQBgQ5b5oGqN76QqbAU6CwYhJZ6iOcWc2kPTUs2OentgpxZktETziH6KIyRFJPaiBncognwn2ZLu3DNhHiWw==}
+  '@typescript/typescript-linux-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-ErmrZiVDmcGamESqbZlT5LzazOY7BGrgb11pwFOdB03fkb8bAAsodxSqvGhzHvVy1J2egPU1ioGLSFgIwm3TBQ==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [linux]
@@ -9471,8 +9468,8 @@ packages:
     cpu: [arm]
     os: [linux]
 
-  '@typescript/typescript-linux-arm@7.1.0-beta':
-    resolution: {integrity: sha512-AvN9HmzOQh46G4312ooSgMHhbB7DtnLwg8D9mo324X49B7weMwtJrBG1MxT9IyI8kzDd7YRtW+1hWGun7WG7Qw==}
+  '@typescript/typescript-linux-arm@7.1.1-rc':
+    resolution: {integrity: sha512-dz1xJhzb1PW1JDxUh8FTfZx866dimt+hmgVS/3MuWhDEjGN/6SwbW7LGXaMzh6fYbwmzetoFtMqb4Szi/KvUfw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm]
     os: [linux]
@@ -9483,8 +9480,8 @@ packages:
     cpu: [loong64]
     os: [linux]
 
-  '@typescript/typescript-linux-loong64@7.1.0-beta':
-    resolution: {integrity: sha512-xbUustlBrFflt2pNEyG5ye+d4WGPc/rfr2xK29MXeobPSw297JqwuKRrvbKM5o3fE/eUM/c+urVm6jQ3IaMVTw==}
+  '@typescript/typescript-linux-loong64@7.1.1-rc':
+    resolution: {integrity: sha512-HG6dsMWtAKJGuGE7paSIHaPr86ZgVxqvmsphpXhaSlayjmfYykZajUOxc1WTGLN2aVqOtgFu6+gOqszlYj0pyg==}
     engines: {node: '>=16.20.0'}
     cpu: [loong64]
     os: [linux]
@@ -9495,8 +9492,8 @@ packages:
     cpu: [mips64el]
     os: [linux]
 
-  '@typescript/typescript-linux-mips64el@7.1.0-beta':
-    resolution: {integrity: sha512-fS4/G7/0bXZ3NSq3nBMAXyg65I3tO4S7j08VNQ2g1aNC/qq79gE7Qne1BNjVsjMFfHBVBFjQYoTQCjmVU2iFlg==}
+  '@typescript/typescript-linux-mips64el@7.1.1-rc':
+    resolution: {integrity: sha512-+p0bdIkkO5ZbMOf6miW5qMYf4+TnFqubl3g0NGcW0mzqe4S9uh0MeeeWo6pFVD3wnHr9YSGsuHUaJ+CBDoMdYQ==}
     engines: {node: '>=16.20.0'}
     cpu: [mips64el]
     os: [linux]
@@ -9507,8 +9504,8 @@ packages:
     cpu: [ppc64]
     os: [linux]
 
-  '@typescript/typescript-linux-ppc64@7.1.0-beta':
-    resolution: {integrity: sha512-0upCCxYPX8X6gOwkvfv+Ee7/ufyy7k97mTrGE0e5BxLlnUEa+w+rtgnv2dsKcxFdwdeZYVlZKCqgN/xCBV08+A==}
+  '@typescript/typescript-linux-ppc64@7.1.1-rc':
+    resolution: {integrity: sha512-QX6q4gS0+rUkLecprR6IgifQJWfqlD1ykEEoPFDVxxR+EwyWeg3zAujSAYXpZvqdqcVVkFYkwELpQCHfPZvEug==}
     engines: {node: '>=16.20.0'}
     cpu: [ppc64]
     os: [linux]
@@ -9519,8 +9516,8 @@ packages:
     cpu: [riscv64]
     os: [linux]
 
-  '@typescript/typescript-linux-riscv64@7.1.0-beta':
-    resolution: {integrity: sha512-0jKU9YRgOPRgiy5V/UWv37kB53PaTpIbwGCbbOMUPPAkrjVRNOIAJaz7Wa7s3H7mdDebX1LopUEPEJR+7Xa7zg==}
+  '@typescript/typescript-linux-riscv64@7.1.1-rc':
+    resolution: {integrity: sha512-PEFoeMgDQNQJ3h8H8b87VGoPv7d4Ui24nZlkSkhNkiofrmm/Cych1w+EFHU75fIuEpB17pfnwT5PnNRX+halZA==}
     engines: {node: '>=16.20.0'}
     cpu: [riscv64]
     os: [linux]
@@ -9531,8 +9528,8 @@ packages:
     cpu: [s390x]
     os: [linux]
 
-  '@typescript/typescript-linux-s390x@7.1.0-beta':
-    resolution: {integrity: sha512-j+d04s2kxaPQh6DLPb01sknAQfzsrdSZy15jBRHyLEZoaaQ19dVjbFRlkNVvYwUG7ZdP8+y5b/7RmPxdtHUKdQ==}
+  '@typescript/typescript-linux-s390x@7.1.1-rc':
+    resolution: {integrity: sha512-lPgkut29s/0qf4pMgEMhmMZUtDd/tEgLGTaj9UT7LN+/OmEXuyOmFhcvdPRETvMGE9eN6Ta0pIrqg+V4Jreq6w==}
     engines: {node: '>=16.20.0'}
     cpu: [s390x]
     os: [linux]
@@ -9543,8 +9540,8 @@ packages:
     cpu: [x64]
     os: [linux]
 
-  '@typescript/typescript-linux-x64@7.1.0-beta':
-    resolution: {integrity: sha512-kcD51ihf+pnI5KT4uQQYG04OpwznaZYBlIQhDhl8fflFd27NktxXsUeguxZyvUMyWfum7IF2bBS6Jv7ox0AgFQ==}
+  '@typescript/typescript-linux-x64@7.1.1-rc':
+    resolution: {integrity: sha512-LNBMfa46T4ENnklipKrmutbPK+oUaU0f9zf35z+9xNy3eT9OGUyNP0ggDk2pEvBXxn/JkH3GsxPL0BPHarhuXg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [linux]
@@ -9555,8 +9552,8 @@ packages:
     cpu: [arm64]
     os: [netbsd]
 
-  '@typescript/typescript-netbsd-arm64@7.1.0-beta':
-    resolution: {integrity: sha512-8W85YyoGK+rgGoSU9jJQUpELbrKcZcbdJk2jPNQ6UKDKI7ryPlPFTrV2jCE5RQuv4Tt96hMDTc33s4YfRrLFBA==}
+  '@typescript/typescript-netbsd-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-gtOtQe0F5ZmKrGK8fM0SIl+LB/Au2ERlRK5iUOH8dUW2+TvkMpJvy+7Jc3r0sPNc9v6ESL6TUQsEorGVFD3lIA==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [netbsd]
@@ -9567,8 +9564,8 @@ packages:
     cpu: [x64]
     os: [netbsd]
 
-  '@typescript/typescript-netbsd-x64@7.1.0-beta':
-    resolution: {integrity: sha512-iGsTE0ve2PG0AcyZinwAR0LnGEZhu/y4dceS0hZsYCaKdYETvQtvtlNWlmYKempsBr6C7Il7dMXHVk+VFm9u0g==}
+  '@typescript/typescript-netbsd-x64@7.1.1-rc':
+    resolution: {integrity: sha512-6Y0jfH6JBr4aPajy2tj+XaEUmpAFICa5yiFIgWOXKaGI75LzOAtr2Zi3XsMYHT7hfQ1SHP3SxmBxQN6lCxtoQw==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [netbsd]
@@ -9579,8 +9576,8 @@ packages:
     cpu: [arm64]
     os: [openbsd]
 
-  '@typescript/typescript-openbsd-arm64@7.1.0-beta':
-    resolution: {integrity: sha512-Z2FERdHB9fAKI+KGqdWn04O7uNlnB+VYiEm6INE1aZuzzLNd3KBqQ6IpKUJF2ny4GigGU6nVu75XD9tAUODPng==}
+  '@typescript/typescript-openbsd-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-BL5QTLuMuFbfcQAOfICnceIre/LM9w0eHzUVWifgfvAYucBoXHxD/lmHXl0Qw45JlDR6sacafiwwRTBVOGsHuw==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [openbsd]
@@ -9591,8 +9588,8 @@ packages:
     cpu: [x64]
     os: [openbsd]
 
-  '@typescript/typescript-openbsd-x64@7.1.0-beta':
-    resolution: {integrity: sha512-NVG3qeyCq/rJEOhaRjR3LsWgjrjo5vJW25omVLeHAVnpKIG4pE4cenwwKGR06DiJ1s0QTOymcJeKXMEpsiNBVg==}
+  '@typescript/typescript-openbsd-x64@7.1.1-rc':
+    resolution: {integrity: sha512-OruZLHTYZZ5hZMnVvt5YtI1CXybAMBgLjLKhBXm/xZIiF+84BvTvgg+ev5Qzb9ZDTJFqR6xx2PXeBycZixTgqg==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [openbsd]
@@ -9603,8 +9600,8 @@ packages:
     cpu: [x64]
     os: [sunos]
 
-  '@typescript/typescript-sunos-x64@7.1.0-beta':
-    resolution: {integrity: sha512-ovAdoWXEn2B5/fyWG69pLU3FWmQwPWOjQV5TFbcxtpnOv+R3g8ySGHl1NYRq7Lb/GYdFDvaGcZ+SiU7iKuiMsA==}
+  '@typescript/typescript-sunos-x64@7.1.1-rc':
+    resolution: {integrity: sha512-75crwI/S0hLmu3IXKosIm05tlWfKtkekE5O96b/fiRzATg5o7pFGJtbR2U28vAaBFcKk61M5JVs+e77iNI55ig==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [sunos]
@@ -9615,8 +9612,8 @@ packages:
     cpu: [arm64]
     os: [win32]
 
-  '@typescript/typescript-win32-arm64@7.1.0-beta':
-    resolution: {integrity: sha512-lJbo71IEOfL7ZZIZnArRaOLqjn9BAfoSzyUQn0aSjfSpDZL4ru0afUsdBfo6PQEjD6ssdmi0n/RwaPADX6bsvQ==}
+  '@typescript/typescript-win32-arm64@7.1.1-rc':
+    resolution: {integrity: sha512-5eXVf7hOBk2irt5TEXkGP5FZ4utPgyNo8MVXNroByNp2DyzQbs5YvgONR6N5rvIrgovtsV8iXm6be3kKPlfdmg==}
     engines: {node: '>=16.20.0'}
     cpu: [arm64]
     os: [win32]
@@ -9627,8 +9624,8 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@typescript/typescript-win32-x64@7.1.0-beta':
-    resolution: {integrity: sha512-UKcHvbybY2tDTvFW2b1vwiAvDlIRooo69lh8CXWVhOQejcvpM5+IgbiFW9EIwR5Wi5X/v+BdN7gdWbigBuJ3rw==}
+  '@typescript/typescript-win32-x64@7.1.1-rc':
+    resolution: {integrity: sha512-iahyJSETEqURiPK5066Y3oruzTRMvnwvr0mFB/AiJoaPJ1SE2lop2dtHWxUzJ1JaAdmow0fdSV1AzDWFxfKPCw==}
     engines: {node: '>=16.20.0'}
     cpu: [x64]
     os: [win32]
@@ -10571,14 +10568,6 @@ packages:
     resolution: {integrity: sha512-BS8PfmtDGnrgYdOonGZQdLZslWIeCGFP9tpan0hi1Co2Zr2NKADsvGYA8XxuG/4UWgJ6Cjtv+YJnB6MM69QGlQ==}
     engines: {node: '>= 0.4'}
 
-  debug@3.2.7:
-    resolution: {integrity: sha512-CFjzYYAi4ThfiQvizrFQevTTXHtnCqWfe7x1AhgEscTz6ZbLbfoLRLPugTQyBth6f8ZERVUSyWHFD/7Wu4t1XQ==}
-    peerDependencies:
-      supports-color: '*'
-    peerDependenciesMeta:
-      supports-color:
-        optional: true
-
   debug@4.4.3:
     resolution: {integrity: sha512-RGwwWnwQvkVfavKVt22FGLw+xYSdzARwm0ru6DhTVA3umU5hZc28V3kO4stgYryrTlLpuvgI9GiijltAjNbcqA==}
     engines: {node: '>=6.0'}
@@ -10947,9 +10936,6 @@ packages:
     peerDependenciesMeta:
       unrs-resolver:
         optional: true
-
-  eslint-import-resolver-node@0.3.9:
-    resolution: {integrity: sha512-WFj2isz22JahUv+B788TlO3N6zL3nNJGU8CcZbPZvVEkBPaJdCV4vy5wyghty5ROFbCRnm132v8BScu5/1BQ8g==}
 
   eslint-plugin-es-x@7.8.0:
     resolution: {integrity: sha512-7Ds8+wAAoV3T+LAKeu39Y5BzXCrGKrcISfgKEqTS4BDN8SFEDQd0S43jiQ8vIa3wUKD07qitZdfzlenSi8/0qQ==}
@@ -13689,8 +13675,8 @@ packages:
     engines: {node: '>=16.20.0'}
     hasBin: true
 
-  typescript@7.1.0-beta:
-    resolution: {integrity: sha512-cjWjZAJDsmZzsNC5GwHNlW0YPM65jZa5oR0KyQcYX3KSVIfTvtBq//vewISyatKk4OLi5grZjHhIVE9fdrw1UQ==}
+  typescript@7.1.1-rc:
+    resolution: {integrity: sha512-8GBeyPI2xalJAR8T1dyYUyU026yDCUXBxPzApVh4lihpeeNZ2Co5IXx3Wzx8PTwzscvKs/w6akFPJHOXAqjVjA==}
     engines: {node: '>=16.20.0'}
     hasBin: true
 
@@ -17150,7 +17136,7 @@ snapshots:
       idempotency-keys: file:tools/idempotency-keys/ts
       iso-crypto: file:tools/iso-crypto
 
-  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)':
+  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)':
     dependencies:
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.14.0(supports-color@10.2.2))
       '@eslint/js': 10.0.1(eslint@10.14.0(supports-color@10.2.2))
@@ -17161,7 +17147,7 @@ snapshots:
       ajv: 8.20.0
       eslint: 10.14.0(supports-color@10.2.2)
       eslint-config-prettier: 10.1.8(eslint@10.14.0(supports-color@10.2.2))
-      eslint-plugin-import-x: 4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)
+      eslint-plugin-import-x: 4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)
       eslint-plugin-jsdoc: 65.4.2(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.14.0(supports-color@10.2.2))
       eslint-plugin-n: 18.5.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))
@@ -17179,7 +17165,7 @@ snapshots:
       - supports-color
       - ts-declaration-location
 
-  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)':
+  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)':
     dependencies:
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.14.0(supports-color@8.1.1))
       '@eslint/js': 10.0.1(eslint@10.14.0(supports-color@8.1.1))
@@ -17190,7 +17176,7 @@ snapshots:
       ajv: 8.20.0
       eslint: 10.14.0(supports-color@8.1.1)
       eslint-config-prettier: 10.1.8(eslint@10.14.0(supports-color@8.1.1))
-      eslint-plugin-import-x: 4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)
+      eslint-plugin-import-x: 4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)
       eslint-plugin-jsdoc: 65.4.2(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.14.0(supports-color@8.1.1))
       eslint-plugin-n: 18.5.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))
@@ -17208,22 +17194,22 @@ snapshots:
       - supports-color
       - ts-declaration-location
 
-  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)':
+  '@leyman/eslint-config@file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)':
     dependencies:
       '@eslint-community/eslint-plugin-eslint-comments': 4.8.1(eslint@10.14.0(supports-color@8.1.1))
       '@eslint/js': 10.0.1(eslint@10.14.0(supports-color@8.1.1))
       '@stylistic/eslint-plugin': 5.10.0(eslint@10.14.0(supports-color@8.1.1))
-      '@typescript-eslint/eslint-plugin': 8.74.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta))(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
-      '@typescript-eslint/parser': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
-      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+      '@typescript-eslint/eslint-plugin': 8.74.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc))(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+      '@typescript-eslint/parser': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       ajv: 8.20.0
       eslint: 10.14.0(supports-color@8.1.1)
       eslint-config-prettier: 10.1.8(eslint@10.14.0(supports-color@8.1.1))
-      eslint-plugin-import-x: 4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta))(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)
-      eslint-plugin-jsdoc: 65.4.2(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+      eslint-plugin-import-x: 4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)
+      eslint-plugin-jsdoc: 65.4.2(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       eslint-plugin-jsx-a11y: 6.10.2(eslint@10.14.0(supports-color@8.1.1))
       eslint-plugin-n: 18.5.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))
-      eslint-plugin-perfectionist: 5.13.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+      eslint-plugin-perfectionist: 5.13.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       eslint-plugin-react: 7.37.5(eslint@10.14.0(supports-color@8.1.1))
       eslint-plugin-react-hooks: 7.1.1(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)
       eslint-plugin-regexp: 3.3.2(eslint@10.14.0(supports-color@8.1.1))
@@ -17263,9 +17249,9 @@ snapshots:
 
   '@leyman/lamassu-test-vectors@file:tools/lamassu/test-vectors': {}
 
-  '@leyman/mutation@file:leyman/mutation(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))':
+  '@leyman/mutation@file:leyman/mutation(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20))':
     dependencies:
-      '@leyman/nx-plugin': file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+      '@leyman/nx-plugin': file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20))
       '@stryker-mutator/core': 10.1.1(@types/node@26.6.6)
       '@stryker-mutator/mocha-runner': 10.1.1(patch_hash=d496530aa16ee71cfeeba8cdd44820c829087766f7576fe902e92b8d8ebe0177)(@stryker-mutator/core@10.1.1(@types/node@26.6.6))(mocha@12.0.3)
       entry-script: file:tools/entry-script
@@ -17276,9 +17262,9 @@ snapshots:
       - eslint
       - nx
 
-  '@leyman/nx-plugin@file:leyman/nx-plugin(eslint@10.14.0(supports-color@10.2.2))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))':
+  '@leyman/nx-plugin@file:leyman/nx-plugin(eslint@10.14.0(supports-color@10.2.2))(nx@24.0.5(@swc/core@1.16.20))':
     dependencies:
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20))
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
       semver: 7.8.5
@@ -17287,9 +17273,9 @@ snapshots:
       - eslint
       - nx
 
-  '@leyman/nx-plugin@file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))':
+  '@leyman/nx-plugin@file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.20))':
     dependencies:
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20))
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       semver: 7.8.5
@@ -17454,13 +17440,13 @@ snapshots:
       '@tybys/wasm-util': 0.10.4
     optional: true
 
-  '@naxodev/gonx@5.0.0(@nx/devkit@24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))))(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))':
+  '@naxodev/gonx@5.0.0(@nx/devkit@24.0.5(nx@24.0.5(@swc/core@1.16.20)))(nx@24.0.5(@swc/core@1.16.20))':
     dependencies:
       '@melkeydev/go-blueprint': 0.10.11
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20))
       chalk: 4.1.2
       npm-run-path: 4.0.1
-      nx: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
+      nx: 24.0.5(@swc/core@1.16.20)
       p-limit: 6.2.0
       tree-sitter-go: 0.25.0
       tslib: 2.8.1
@@ -17472,16 +17458,16 @@ snapshots:
 
   '@nodable/entities@3.1.0': {}
 
-  '@nx/devkit@24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))':
+  '@nx/devkit@24.0.5(nx@24.0.5(@swc/core@1.16.20))':
     dependencies:
       ejs: 5.0.1
       minimatch: 11.0.10
-      nx: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
+      nx: 24.0.5(@swc/core@1.16.20)
       semver: 7.8.5
       tslib: 2.8.1
       yargs-parser: 21.1.1
 
-  '@nx/js@24.0.5(@babel/traverse@7.29.8(supports-color@10.2.2))(@swc/cli@0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2))(@swc/core@1.16.20(@swc/helpers@0.5.23))(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))(supports-color@10.2.2)':
+  '@nx/js@24.0.5(@babel/traverse@7.29.8(supports-color@10.2.2))(@swc/cli@0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2))(@swc/core@1.16.20)(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.20))(supports-color@10.2.2)':
     dependencies:
       '@babel/core': 7.29.7(supports-color@10.2.2)
       '@babel/plugin-proposal-decorators': 7.28.6(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)
@@ -17493,8 +17479,8 @@ snapshots:
       '@babel/preset-env': 7.28.6(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/preset-typescript': 7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/runtime': 7.29.7
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
-      '@nx/workspace': 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
+      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20))
+      '@nx/workspace': 24.0.5(@swc/core@1.16.20)
       '@zkochan/js-yaml': 0.0.7
       babel-plugin-const-enum: 1.2.0(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)
       babel-plugin-macros: 3.1.0
@@ -17514,7 +17500,7 @@ snapshots:
       tslib: 2.8.1
       typescript: '@typescript/typescript6@6.0.2'
     optionalDependencies:
-      '@swc/cli': 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)
+      '@swc/cli': 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@babel/traverse'
       - '@swc-node/register'
@@ -17522,7 +17508,7 @@ snapshots:
       - nx
       - supports-color
 
-  '@nx/js@24.0.5(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc/cli@0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.20(@swc/helpers@0.5.23))(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))(supports-color@8.1.1)':
+  '@nx/js@24.0.5(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc/cli@0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.20)(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.20))(supports-color@8.1.1)':
     dependencies:
       '@babel/core': 7.29.7(supports-color@8.1.1)
       '@babel/plugin-proposal-decorators': 7.28.6(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
@@ -17534,8 +17520,8 @@ snapshots:
       '@babel/preset-env': 7.28.6(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
       '@babel/preset-typescript': 7.28.5(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
       '@babel/runtime': 7.29.7
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
-      '@nx/workspace': 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
+      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20))
+      '@nx/workspace': 24.0.5(@swc/core@1.16.20)
       '@zkochan/js-yaml': 0.0.7
       babel-plugin-const-enum: 1.2.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
       babel-plugin-macros: 3.1.0
@@ -17555,7 +17541,7 @@ snapshots:
       tslib: 2.8.1
       typescript: '@typescript/typescript6@6.0.2'
     optionalDependencies:
-      '@swc/cli': 0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)
+      '@swc/cli': 0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)
     transitivePeerDependencies:
       - '@babel/traverse'
       - '@swc-node/register'
@@ -17593,12 +17579,12 @@ snapshots:
   '@nx/nx-win32-x64-msvc@24.0.5':
     optional: true
 
-  '@nx/workspace@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))':
+  '@nx/workspace@24.0.5(@swc/core@1.16.20)':
     dependencies:
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20))
       '@zkochan/js-yaml': 0.0.7
       chalk: 4.1.2
-      nx: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
+      nx: 24.0.5(@swc/core@1.16.20)
       picomatch: 4.0.7
       semver: 7.8.5
       tslib: 2.8.1
@@ -17987,9 +17973,9 @@ snapshots:
       estraverse: 5.3.0
       picomatch: 4.0.7
 
-  '@swc/cli@0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@10.2.2)':
+  '@swc/cli@0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@10.2.2)':
     dependencies:
-      '@swc/core': 1.16.20(@swc/helpers@0.5.23)
+      '@swc/core': 1.16.20
       '@swc/counter': 0.1.3
       '@xhmikosr/bin-wrapper': 14.5.1(supports-color@10.2.2)
       commander: 8.3.0
@@ -18005,9 +17991,9 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@swc/cli@0.8.2(@swc/core@1.16.20(@swc/helpers@0.5.23))(chokidar@5.0.0)(supports-color@8.1.1)':
+  '@swc/cli@0.8.2(@swc/core@1.16.20)(chokidar@5.0.0)(supports-color@8.1.1)':
     dependencies:
-      '@swc/core': 1.16.20(@swc/helpers@0.5.23)
+      '@swc/core': 1.16.20
       '@swc/counter': 0.1.3
       '@xhmikosr/bin-wrapper': 14.5.1(supports-color@8.1.1)
       commander: 8.3.0
@@ -18059,7 +18045,7 @@ snapshots:
   '@swc/core-win32-x64-msvc@1.16.20':
     optional: true
 
-  '@swc/core@1.16.20(@swc/helpers@0.5.23)':
+  '@swc/core@1.16.20':
     dependencies:
       '@swc/counter': 0.1.3
       '@swc/types': 0.1.28
@@ -18076,14 +18062,8 @@ snapshots:
       '@swc/core-win32-arm64-msvc': 1.16.20
       '@swc/core-win32-ia32-msvc': 1.16.20
       '@swc/core-win32-x64-msvc': 1.16.20
-      '@swc/helpers': 0.5.23
 
   '@swc/counter@0.1.3': {}
-
-  '@swc/helpers@0.5.23':
-    dependencies:
-      tslib: 2.8.1
-    optional: true
 
   '@swc/types@0.1.28':
     dependencies:
@@ -18405,13 +18385,13 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta))(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)':
+  '@typescript-eslint/eslint-plugin@8.74.0(@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc))(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)':
     dependencies:
       '@eslint-community/regexpp': 4.12.4
-      '@typescript-eslint/parser': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+      '@typescript-eslint/parser': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       '@typescript-eslint/scope-manager': 8.74.0
-      '@typescript-eslint/type-utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
-      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+      '@typescript-eslint/type-utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
+      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       '@typescript-eslint/visitor-keys': 8.74.0
       eslint: 10.14.0(supports-color@8.1.1)
       ignore: 7.0.14
@@ -18448,11 +18428,11 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)':
+  '@typescript-eslint/parser@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)':
     dependencies:
       '@typescript-eslint/scope-manager': 8.74.0
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.0-beta)
+      '@typescript-eslint/typescript-estree': 8.74.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.1-rc)
       '@typescript-eslint/visitor-keys': 8.74.0
       debug: 4.4.3(supports-color@8.1.1)
       eslint: 10.14.0(supports-color@8.1.1)
@@ -18514,11 +18494,11 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/type-utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)':
+  '@typescript-eslint/type-utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)':
     dependencies:
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.0-beta)
-      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+      '@typescript-eslint/typescript-estree': 8.74.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.1-rc)
+      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       debug: 4.4.3(supports-color@8.1.1)
       eslint: 10.14.0(supports-color@8.1.1)
       ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
@@ -18569,7 +18549,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  '@typescript-eslint/typescript-estree@8.74.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.0-beta)':
+  '@typescript-eslint/typescript-estree@8.74.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.1-rc)':
     dependencies:
       '@typescript-eslint/project-service': 8.74.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)
       '@typescript-eslint/tsconfig-utils': 8.74.0(@typescript/typescript6@6.0.2)
@@ -18582,7 +18562,7 @@ snapshots:
       ts-api-utils: 2.5.0(@typescript/typescript6@6.0.2)
       typescript: '@typescript/typescript6@6.0.2'
     optionalDependencies:
-      '@typescript/native': typescript@7.1.0-beta
+      '@typescript/native': typescript@7.1.1-rc
     transitivePeerDependencies:
       - supports-color
 
@@ -18610,12 +18590,12 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  '@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)':
+  '@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)':
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.14.0(supports-color@8.1.1))
       '@typescript-eslint/scope-manager': 8.74.0
       '@typescript-eslint/types': 8.74.0
-      '@typescript-eslint/typescript-estree': 8.74.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.0-beta)
+      '@typescript-eslint/typescript-estree': 8.74.0(@typescript/typescript6@6.0.2)(supports-color@8.1.1)(typescript@7.1.1-rc)
       eslint: 10.14.0(supports-color@8.1.1)
       typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
@@ -18630,124 +18610,124 @@ snapshots:
   '@typescript/typescript-aix-ppc64@7.0.2':
     optional: true
 
-  '@typescript/typescript-aix-ppc64@7.1.0-beta':
+  '@typescript/typescript-aix-ppc64@7.1.1-rc':
     optional: true
 
-  '@typescript/typescript-android-arm64@7.1.0-beta':
+  '@typescript/typescript-android-arm64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-darwin-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-darwin-arm64@7.1.0-beta':
+  '@typescript/typescript-darwin-arm64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-darwin-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-darwin-x64@7.1.0-beta':
+  '@typescript/typescript-darwin-x64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-freebsd-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-freebsd-arm64@7.1.0-beta':
+  '@typescript/typescript-freebsd-arm64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-freebsd-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-freebsd-x64@7.1.0-beta':
+  '@typescript/typescript-freebsd-x64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-linux-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-arm64@7.1.0-beta':
+  '@typescript/typescript-linux-arm64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-linux-arm@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-arm@7.1.0-beta':
+  '@typescript/typescript-linux-arm@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-linux-loong64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-loong64@7.1.0-beta':
+  '@typescript/typescript-linux-loong64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-linux-mips64el@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-mips64el@7.1.0-beta':
+  '@typescript/typescript-linux-mips64el@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-linux-ppc64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-ppc64@7.1.0-beta':
+  '@typescript/typescript-linux-ppc64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-linux-riscv64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-riscv64@7.1.0-beta':
+  '@typescript/typescript-linux-riscv64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-linux-s390x@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-s390x@7.1.0-beta':
+  '@typescript/typescript-linux-s390x@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-linux-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-linux-x64@7.1.0-beta':
+  '@typescript/typescript-linux-x64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-netbsd-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-netbsd-arm64@7.1.0-beta':
+  '@typescript/typescript-netbsd-arm64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-netbsd-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-netbsd-x64@7.1.0-beta':
+  '@typescript/typescript-netbsd-x64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-openbsd-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-openbsd-arm64@7.1.0-beta':
+  '@typescript/typescript-openbsd-arm64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-openbsd-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-openbsd-x64@7.1.0-beta':
+  '@typescript/typescript-openbsd-x64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-sunos-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-sunos-x64@7.1.0-beta':
+  '@typescript/typescript-sunos-x64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-win32-arm64@7.0.2':
     optional: true
 
-  '@typescript/typescript-win32-arm64@7.1.0-beta':
+  '@typescript/typescript-win32-arm64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@typescript/typescript-win32-x64@7.1.0-beta':
+  '@typescript/typescript-win32-x64@7.1.1-rc':
     optional: true
 
   '@typescript/typescript6@6.0.2':
@@ -19799,20 +19779,6 @@ snapshots:
       es-errors: 1.3.0
       is-data-view: 1.0.2
 
-  debug@3.2.7(supports-color@10.2.2):
-    dependencies:
-      ms: 2.1.3
-    optionalDependencies:
-      supports-color: 10.2.2
-    optional: true
-
-  debug@3.2.7(supports-color@8.1.1):
-    dependencies:
-      ms: 2.1.3
-    optionalDependencies:
-      supports-color: 8.1.1
-    optional: true
-
   debug@4.4.3(supports-color@10.2.2):
     dependencies:
       ms: 2.1.3
@@ -20173,24 +20139,6 @@ snapshots:
     optionalDependencies:
       unrs-resolver: 1.12.2
 
-  eslint-import-resolver-node@0.3.9(supports-color@10.2.2):
-    dependencies:
-      debug: 3.2.7(supports-color@10.2.2)
-      is-core-module: 2.16.1
-      resolve: 1.22.10
-    transitivePeerDependencies:
-      - supports-color
-    optional: true
-
-  eslint-import-resolver-node@0.3.9(supports-color@8.1.1):
-    dependencies:
-      debug: 3.2.7(supports-color@8.1.1)
-      is-core-module: 2.16.1
-      resolve: 1.22.10
-    transitivePeerDependencies:
-      - supports-color
-    optional: true
-
   eslint-plugin-es-x@7.8.0(eslint@10.14.0(supports-color@10.2.2)):
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.14.0(supports-color@10.2.2))
@@ -20205,7 +20153,7 @@ snapshots:
       eslint: 10.14.0(supports-color@8.1.1)
       eslint-compat-utils: 0.5.1(eslint@10.14.0(supports-color@8.1.1))
 
-  eslint-plugin-import-x@4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(eslint-import-resolver-node@0.3.9(supports-color@10.2.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2):
+  eslint-plugin-import-x@4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2))(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2):
     dependencies:
       '@typescript-eslint/types': 8.72.1
       cjs-module-lexer: 2.3.0
@@ -20221,11 +20169,10 @@ snapshots:
       unrs-resolver: 1.12.2
     optionalDependencies:
       '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(supports-color@10.2.2)(typescript@7.0.2)
-      eslint-import-resolver-node: 0.3.9(supports-color@10.2.2)
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import-x@4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1):
+  eslint-plugin-import-x@4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
       '@typescript-eslint/types': 8.72.1
       cjs-module-lexer: 2.3.0
@@ -20241,11 +20188,10 @@ snapshots:
       unrs-resolver: 1.12.2
     optionalDependencies:
       '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
-      eslint-import-resolver-node: 0.3.9(supports-color@8.1.1)
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import-x@4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta))(eslint-import-resolver-node@0.3.9(supports-color@8.1.1))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1):
+  eslint-plugin-import-x@4.18.0(@typescript-eslint/utils@8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc))(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1):
     dependencies:
       '@typescript-eslint/types': 8.72.1
       cjs-module-lexer: 2.3.0
@@ -20260,8 +20206,7 @@ snapshots:
       stable-hash-x: 0.2.0
       unrs-resolver: 1.12.2
     optionalDependencies:
-      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
-      eslint-import-resolver-node: 0.3.9(supports-color@8.1.1)
+      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
     transitivePeerDependencies:
       - supports-color
 
@@ -20315,12 +20260,12 @@ snapshots:
       - '@typescript/native'
       - supports-color
 
-  eslint-plugin-jsdoc@65.4.2(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta):
+  eslint-plugin-jsdoc@65.4.2(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc):
     dependencies:
       '@es-joy/escodegen': 4.2.0
       '@es-joy/jsdoccomment': 1.0.0
       '@es-joy/resolve.exports': 1.2.0
-      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       are-docs-informative: 0.1.1
       comment-parser: 1.4.9
       debug: 4.4.3(supports-color@8.1.1)
@@ -20432,10 +20377,10 @@ snapshots:
       - supports-color
       - typescript
 
-  eslint-plugin-perfectionist@5.13.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta):
+  eslint-plugin-perfectionist@5.13.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc):
     dependencies:
       '@typescript-eslint/types': 8.72.1
-      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.0-beta)
+      '@typescript-eslint/utils': 8.74.0(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.1.1-rc)
       natural-orderby: 5.0.0
     optionalDependencies:
       eslint: 10.14.0(supports-color@8.1.1)
@@ -22424,9 +22369,9 @@ snapshots:
       path-key: 4.0.0
       unicorn-magic: 0.3.0
 
-  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20(@swc/helpers@0.5.23))(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10):
+  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10):
     dependencies:
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20))
       ci-info: 4.4.0
       entry-script: file:tools/entry-script
       fast-equals: 6.2.1
@@ -22436,7 +22381,7 @@ snapshots:
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
       lifecycle-planner: file:tools/lifecycle-planner
-      nx: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
+      nx: 24.0.5(@swc/core@1.16.20)
       parse-cwd: file:tools/parse-cwd
       unknown-error: file:tools/unknown-error
       yargs: 18.2.0
@@ -22447,9 +22392,9 @@ snapshots:
       - eslint
       - prettier
 
-  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20(@swc/helpers@0.5.23))(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10):
+  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.20)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10):
     dependencies:
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)))
+      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.20))
       ci-info: 4.4.0
       entry-script: file:tools/entry-script
       fast-equals: 6.2.1
@@ -22459,7 +22404,7 @@ snapshots:
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       lifecycle-planner: file:tools/lifecycle-planner
-      nx: 24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23))
+      nx: 24.0.5(@swc/core@1.16.20)
       parse-cwd: file:tools/parse-cwd
       unknown-error: file:tools/unknown-error
       yargs: 18.2.0
@@ -22470,7 +22415,7 @@ snapshots:
       - eslint
       - prettier
 
-  nx@24.0.5(@swc/core@1.16.20(@swc/helpers@0.5.23)):
+  nx@24.0.5(@swc/core@1.16.20):
     dependencies:
       '@clack/core': 1.4.3
       '@clack/prompts': 1.7.0
@@ -22571,7 +22516,7 @@ snapshots:
       '@nx/nx-linux-x64-musl': 24.0.5
       '@nx/nx-win32-arm64-msvc': 24.0.5
       '@nx/nx-win32-x64-msvc': 24.0.5
-      '@swc/core': 1.16.20(@swc/helpers@0.5.23)
+      '@swc/core': 1.16.20
 
   oauth-dev-server@file:tools/oauth-dev-server(@modelcontextprotocol/client@2.4.0)(supports-color@8.1.1):
     dependencies:
@@ -23926,29 +23871,29 @@ snapshots:
       '@typescript/typescript-win32-arm64': 7.0.2
       '@typescript/typescript-win32-x64': 7.0.2
 
-  typescript@7.1.0-beta:
+  typescript@7.1.1-rc:
     optionalDependencies:
-      '@typescript/typescript-aix-ppc64': 7.1.0-beta
-      '@typescript/typescript-android-arm64': 7.1.0-beta
-      '@typescript/typescript-darwin-arm64': 7.1.0-beta
-      '@typescript/typescript-darwin-x64': 7.1.0-beta
-      '@typescript/typescript-freebsd-arm64': 7.1.0-beta
-      '@typescript/typescript-freebsd-x64': 7.1.0-beta
-      '@typescript/typescript-linux-arm': 7.1.0-beta
-      '@typescript/typescript-linux-arm64': 7.1.0-beta
-      '@typescript/typescript-linux-loong64': 7.1.0-beta
-      '@typescript/typescript-linux-mips64el': 7.1.0-beta
-      '@typescript/typescript-linux-ppc64': 7.1.0-beta
-      '@typescript/typescript-linux-riscv64': 7.1.0-beta
-      '@typescript/typescript-linux-s390x': 7.1.0-beta
-      '@typescript/typescript-linux-x64': 7.1.0-beta
-      '@typescript/typescript-netbsd-arm64': 7.1.0-beta
-      '@typescript/typescript-netbsd-x64': 7.1.0-beta
-      '@typescript/typescript-openbsd-arm64': 7.1.0-beta
-      '@typescript/typescript-openbsd-x64': 7.1.0-beta
-      '@typescript/typescript-sunos-x64': 7.1.0-beta
-      '@typescript/typescript-win32-arm64': 7.1.0-beta
-      '@typescript/typescript-win32-x64': 7.1.0-beta
+      '@typescript/typescript-aix-ppc64': 7.1.1-rc
+      '@typescript/typescript-android-arm64': 7.1.1-rc
+      '@typescript/typescript-darwin-arm64': 7.1.1-rc
+      '@typescript/typescript-darwin-x64': 7.1.1-rc
+      '@typescript/typescript-freebsd-arm64': 7.1.1-rc
+      '@typescript/typescript-freebsd-x64': 7.1.1-rc
+      '@typescript/typescript-linux-arm': 7.1.1-rc
+      '@typescript/typescript-linux-arm64': 7.1.1-rc
+      '@typescript/typescript-linux-loong64': 7.1.1-rc
+      '@typescript/typescript-linux-mips64el': 7.1.1-rc
+      '@typescript/typescript-linux-ppc64': 7.1.1-rc
+      '@typescript/typescript-linux-riscv64': 7.1.1-rc
+      '@typescript/typescript-linux-s390x': 7.1.1-rc
+      '@typescript/typescript-linux-x64': 7.1.1-rc
+      '@typescript/typescript-netbsd-arm64': 7.1.1-rc
+      '@typescript/typescript-netbsd-x64': 7.1.1-rc
+      '@typescript/typescript-openbsd-arm64': 7.1.1-rc
+      '@typescript/typescript-openbsd-x64': 7.1.1-rc
+      '@typescript/typescript-sunos-x64': 7.1.1-rc
+      '@typescript/typescript-win32-arm64': 7.1.1-rc
+      '@typescript/typescript-win32-x64': 7.1.1-rc
 
   uc.micro@3.0.0: {}
 

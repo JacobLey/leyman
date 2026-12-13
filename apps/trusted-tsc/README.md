@@ -30,7 +30,7 @@ List the content mappers you trust in the `package.json` of the project that use
 {
     "devDependencies": {
         "genever-content-mapper": "^1.0.0",
-        "typescript": "7.1.0-beta"
+        "typescript": "7.1.1-rc"
     },
     "trustedContentMappers": ["genever-content-mapper"]
 }
