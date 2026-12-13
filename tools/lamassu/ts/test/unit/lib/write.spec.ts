@@ -1,7 +1,14 @@
 import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { Gate, UntypedPolicy } from '#internal/lib/policy.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
-import type { Applier, ApplierInput, Approval, WriteVerdict } from '#internal/lib/write.js';
+import type {
+    Applier,
+    ApplierInput,
+    Approval,
+    Authorized,
+    AuthorizedMany,
+    WriteVerdict,
+} from '#internal/lib/write.js';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { LamassuApplyError, LamassuLoaderError, LamassuUsageError } from '#internal/lib/errors.js';
@@ -9,6 +16,14 @@ import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js
 import { writesDocument, writesWorld } from '#test/helpers/writes-domain.js';
 
 type Row = Readonly<Record<string, unknown>>;
+
+/**
+ * The gate, taking requests of any shape: these tests send malformed ones on purpose, which it must refuse at run time.
+ */
+type LooseGate = Omit<Gate<UntypedPolicy>, 'authorize' | 'authorizeMany'> & {
+    readonly authorize: (resource: string, request: object) => Promise<Authorized>;
+    readonly authorizeMany: (resource: string, request: object) => Promise<AuthorizedMany>;
+};
 
 const policy = definePolicy(writesDocument);
 const ada: Principal<string, `${string}.${string}`> = { kind: 'user', id: 'ada' };
@@ -18,7 +33,7 @@ const gateOf = (
     principal: Principal<string, `${string}.${string}`> = ada,
     world: MemoryWorld = writesWorld
 ): {
-    readonly gate: Gate<UntypedPolicy>;
+    readonly gate: LooseGate;
     readonly log: readonly unknown[];
     readonly audit: readonly AuditEntry[];
 } => {
@@ -32,7 +47,7 @@ const gateOf = (
             audit: entry => {
                 audit.push(entry);
             },
-        }),
+        }) as unknown as LooseGate,
         log,
         audit,
     };

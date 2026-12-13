@@ -3,11 +3,14 @@ import type {
     CodeDocument,
     Condition,
     FactRelation,
+    GroupDocument,
     Operand,
     RecordType,
     ResourceDocument,
     RuleDocument,
+    RuleSetDocument,
     ValueTypeName,
+    WritesDocument,
 } from '#internal/lib/document.js';
 import type { Policy } from '#internal/lib/policy.js';
 import { LamassuPolicyError } from '#internal/lib/errors.js';
@@ -55,6 +58,11 @@ export interface ResourceInput {
      * Columns that never change once the row exists, which the datastore enforces. The key columns always count.
      */
     readonly immutable?: readonly string[];
+    /**
+     * Columns that hold another row's key: a resource's writes give each one reference rules, deciding which rows a
+     * writer may point it at.
+     */
+    readonly foreignKeys?: readonly string[];
     readonly facts?: Readonly<Record<string, RowFactInput>>;
     /**
      * Each view's columns, which must include the key.
@@ -86,6 +94,7 @@ export type CheckSchema<S> = S extends { readonly resources: infer Resources }
               readonly [R in keyof Resources]: {
                   readonly key: OneOrMany<ColumnOf<Resources[R]>>;
                   readonly immutable?: readonly ColumnOf<Resources[R]>[];
+                  readonly foreignKeys?: readonly ColumnOf<Resources[R]>[];
                   readonly facts?: {
                       readonly [F in keyof FactsOf<Resources[R]>]: {
                           readonly key: OneOrMany<ColumnOf<Resources[R]>>;
@@ -343,6 +352,11 @@ type FactValues<S, R, Fs extends readonly string[]> = {
  */
 export interface Kit<S extends SchemaInput, R extends string> {
     col: <C extends ColumnOf<ResourceOf<S, R>>>(column: C) => Op<ColumnsOf<ResourceOf<S, R>>[C]>;
+    /**
+     * A column's value after an update, as only the rules that see the change read it: `update` and a group's `rules`
+     * or transitions (SPEC.md, "Writes"). Anywhere else the policy is refused.
+     */
+    after: <C extends ColumnOf<ResourceOf<S, R>>>(column: C) => Op<ColumnsOf<ResourceOf<S, R>>[C]>;
     fact: <N extends FactName<S, R>>(
         fact: N
     ) => Op<AsOp<FactTypeOf<S, R, N>>, AsViewer<S, N>, AsRow<S, N>>;
@@ -483,6 +497,7 @@ const comparison =
 const createKit = (): Kit<SchemaInput, string> => {
     const kit = {
         col: (column: string) => op({ column }),
+        after: (column: string) => op({ after: column }),
         fact: (fact: string) => op({ fact }),
         field: (fact: string, field: string) => op({ fact, field }),
         now: () => op({ context: 'now' }),
@@ -532,13 +547,109 @@ const createKit = (): Kit<SchemaInput, string> => {
     return kit as unknown as Kit<SchemaInput, string>;
 };
 
+type ImmutableOf<Res> = Res extends { readonly immutable: readonly (infer C)[] }
+    ? string & C
+    : never;
+type MutableColumnOf<Res> = Exclude<ColumnOf<Res>, ImmutableOf<Res> | KeyColumnOf<Res>>;
+type ForeignKeyOf<Res> = Res extends { readonly foreignKeys: readonly (infer C)[] }
+    ? string & C
+    : never;
+type TransitionColumnOf<Res> = {
+    [C in MutableColumnOf<Res>]: ColumnsOf<Res>[C] extends 'boolean' | 'integer' | 'string'
+        ? C
+        : never;
+}[MutableColumnOf<Res>];
+type NonEmpty<T> = readonly [T, ...T[]];
 /**
- * The rules of one resource: each view's allow and deny rules, and the near rules a service acting about a subject
- * uses in place of that view's allow rules (a view without near rules allows such a service nothing).
+ * A group's name as an op lists it. It is any string, but the union with literal members keeps TypeScript from widening
+ * the names written to `string` (it keeps literals only where the expected type has some), so `buildPolicy` can check
+ * each against the groups declared.
+ */
+type GroupName = '' | (string & {});
+
+/**
+ * A write's rule set: it allows the write when an allow rule holds and no deny rule does.
+ */
+export interface RuleSetInput {
+    readonly allow?: readonly Rule[];
+    readonly deny?: readonly Rule[];
+}
+
+/**
+ * What must hold once a row is written: a view of it the writer can still read, or the reason it may lose sight of it.
  *
  * @template Views - the names of the resource's views
  */
-export interface ResourceRules<Views extends string> {
+export type AfterInput<Views extends string> =
+    | { readonly mayLoseVisibility: string }
+    | { readonly mustRead: Views };
+
+/**
+ * A field group: columns an update changes together, and the rules a change to them needs. Plain `rules`, `leave` and
+ * `enter` rules for a move, or a transition table over one string, integer or boolean column that isn't nullable.
+ *
+ * @template Res - the resource's schema
+ */
+export type GroupInput<Res> =
+    | {
+          [C in TransitionColumnOf<Res>]: {
+              readonly columns: readonly [C];
+              readonly transitions: NonEmpty<{
+                  readonly from: ValueOf<ColumnsOf<Res>[C]>;
+                  readonly to: ValueOf<ColumnsOf<Res>[C]>;
+                  readonly rules: RuleSetInput;
+              }>;
+          };
+      }[TransitionColumnOf<Res>]
+    | {
+          readonly columns: NonEmpty<MutableColumnOf<Res>>;
+          readonly leave: RuleSetInput;
+          readonly enter: RuleSetInput;
+      }
+    | { readonly columns: NonEmpty<MutableColumnOf<Res>>; readonly rules: RuleSetInput };
+
+/**
+ * How a resource's rows are written (SPEC.md, "Writes"). Its groups must cover every column that isn't immutable, each
+ * once, and its references every foreign key: anything else is a compile error.
+ *
+ * @template Res - the resource's schema
+ * @template Views - the names of the resource's views
+ */
+export interface WritesInput<Res, Views extends string> {
+    /**
+     * The view a writer must be allowed to write a row at all: a row it denies is not found.
+     */
+    readonly target: Views;
+    readonly references: Readonly<Record<ForeignKeyOf<Res>, RuleSetInput>>;
+    readonly groups: Readonly<Record<string, GroupInput<Res>>>;
+    readonly create: { readonly rules: RuleSetInput; readonly after: AfterInput<Views> };
+    /**
+     * The rules every update needs, whatever it changes.
+     */
+    readonly update: RuleSetInput;
+    readonly delete: RuleSetInput;
+    /**
+     * Each named update: the groups it may change.
+     */
+    readonly ops: Readonly<
+        Record<string, { readonly groups: NonEmpty<GroupName>; readonly after: AfterInput<Views> }>
+    >;
+    /**
+     * The key column, a foreign key, whose reference rules an upsert checks before it says whether the row exists.
+     */
+    readonly upsert?: { readonly scopedBy: ForeignKeyOf<Res> & KeyColumnOf<Res> };
+}
+
+/**
+ * The rules of one resource: each view's allow and deny rules, and the near rules a service acting about a subject
+ * uses in place of that view's allow rules (a view without near rules allows such a service nothing); and how its rows
+ * are written, if they are.
+ *
+ * @template Views - the names of the resource's views
+ * @template Res - the resource's schema
+ */
+export interface ResourceRules<Views extends string, Res = ResourceInput> {
+    readonly writes?: WritesInput<Res, Views>;
     readonly views: Readonly<
         Partial<
             Record<
@@ -562,7 +673,53 @@ type ViewsOf<S, R> =
  * @template S - the schema the rules are written against
  */
 export type RulesInput<S extends SchemaInput> = {
-    readonly [R in string & keyof S['resources']]: ($: Kit<S, R>) => ResourceRules<ViewsOf<S, R>>;
+    readonly [R in string & keyof S['resources']]: (
+        $: Kit<S, R>
+    ) => ResourceRules<ViewsOf<S, R>, ResourceOf<S, R>>;
+};
+
+type WritesOf<Out> = Out extends { readonly writes: infer W } ? W : never;
+type GroupColumnsOf<G> = G extends { readonly columns: readonly (infer C)[] } ? C : never;
+type CoveredBy<Gs> = { [K in keyof Gs]: GroupColumnsOf<Gs[K]> }[keyof Gs];
+type InTwoGroups<Gs> = {
+    [K in keyof Gs]: CoveredBy<Omit<Gs, K>> & GroupColumnsOf<Gs[K]>;
+}[keyof Gs];
+type OpsOf<W> = W extends { readonly ops: infer Os } ? Os : never;
+type OpGroupsOf<W> = {
+    [O in keyof OpsOf<W>]: OpsOf<W>[O] extends { readonly groups: readonly (infer G)[] }
+        ? G
+        : never;
+}[keyof OpsOf<W>];
+
+/**
+ * What's wrong with a resource's writes that the types can tell: a column that isn't immutable in no group or in two,
+ * or an op naming a group that isn't declared.
+ *
+ * @template Res - the resource's schema
+ * @template W - its writes, as written
+ */
+type WriteProblem<Res, W> = W extends { readonly groups: infer Gs }
+    ? [Exclude<MutableColumnOf<Res>, CoveredBy<Gs>>] extends [never]
+        ? [InTwoGroups<Gs>] extends [never]
+            ? [Exclude<OpGroupsOf<W>, keyof Gs>] extends [never]
+                ? never
+                : `an op names group ${string & Exclude<OpGroupsOf<W>, keyof Gs>}, which isn't declared`
+            : `column ${string & InTwoGroups<Gs>} is in two groups`
+        : `column ${string & Exclude<MutableColumnOf<Res>, CoveredBy<Gs>>} isn't immutable, so it must be in a group`
+    : never;
+
+/**
+ * Narrows each resource's rules so a mistake in its writes the types can tell is a compile error on the rules.
+ *
+ * @template S - the schema the rules are written against
+ * @template Rs - the rules as written
+ */
+export type CheckRules<S extends SchemaInput, Rs> = {
+    readonly [R in keyof Rs]: Rs[R] extends (...args: never[]) => infer Out
+        ? [WriteProblem<ResourceOf<S, R>, WritesOf<Out>>] extends [never]
+            ? unknown
+            : { readonly writesProblem: WriteProblem<ResourceOf<S, R>, WritesOf<Out>> }
+        : unknown;
 };
 
 type DenyRules<Rs> = Rs extends { readonly views: infer Vs }
@@ -570,6 +727,40 @@ type DenyRules<Rs> = Rs extends { readonly views: infer Vs }
           [V in keyof Vs]: Vs[V] extends { readonly deny: readonly (infer D)[] } ? D : never;
       }[keyof Vs]
     : never;
+type DenyOf<RuleSet> = RuleSet extends { readonly deny: readonly (infer D)[] } ? D : never;
+type SetsOfGroup<G> = G extends { readonly rules: infer X }
+    ? X
+    : G extends { readonly leave: infer L; readonly enter: infer E }
+      ? E | L
+      : G extends { readonly transitions: readonly (infer T)[] }
+        ? T extends { readonly rules: infer X }
+            ? X
+            : never
+        : never;
+type WriteSets<W> = W extends {
+    readonly references: infer Refs;
+    readonly groups: infer Gs;
+    readonly create: { readonly rules: infer C };
+    readonly update: infer U;
+    readonly delete: infer D;
+}
+    ? C | D | Refs[keyof Refs] | SetsOfGroup<Gs[keyof Gs]> | U
+    : never;
+type AllDenyRules<Out> = DenyOf<WriteSets<WritesOf<Out>>> | DenyRules<Out>;
+type WritesTypes<Out> = [WritesOf<Out>] extends [never]
+    ? null
+    : {
+          readonly ops: {
+              readonly [O in keyof OpsOf<WritesOf<Out>>]: OpsOf<WritesOf<Out>>[O] extends {
+                  readonly groups: readonly (infer G)[];
+              }
+                  ? WritesOf<Out> extends { readonly groups: infer Gs }
+                      ? string & GroupColumnsOf<Gs[G & keyof Gs]>
+                      : never
+                  : never;
+          };
+          readonly upsert: WritesOf<Out> extends { readonly upsert: object } ? true : false;
+      };
 type RuleViewer<X> = X extends Rule<infer V> ? V : never;
 type RuleRow<X> = X extends Rule<string, infer F> ? F : never;
 type RuleLoaders<X> = X extends Rule<string, string, infer L> ? L : never;
@@ -594,6 +785,14 @@ export interface PolicyTypes {
                 readonly views: Readonly<Record<string, string>>;
                 readonly requiredFacts: string;
                 readonly requiredLoaders: string;
+                /**
+                 * `null` for a resource without writes; otherwise the columns each named update may change, and
+                 * whether it has upserts.
+                 */
+                readonly writes: {
+                    readonly ops: Readonly<Record<string, string>>;
+                    readonly upsert: boolean;
+                } | null;
             }
         >
     >;
@@ -616,7 +815,7 @@ export interface TypesOf<S extends SchemaInput, Rs> {
     readonly viewerFacts: { readonly [N in keyof ViewerFacts<S>]: FactValueOf<ViewerFacts<S>[N]> };
     readonly requiredViewerFacts: {
         [R in keyof Rs]: Rs[R] extends (...args: never[]) => infer Out
-            ? RuleViewer<DenyRules<Out>>
+            ? RuleViewer<AllDenyRules<Out>>
             : never;
     }[keyof Rs];
     readonly resources: {
@@ -637,18 +836,23 @@ export interface TypesOf<S extends SchemaInput, Rs> {
             readonly views: ViewColumns<S['resources'][R]>;
             readonly requiredFacts: R extends keyof Rs
                 ? Rs[R] extends (...args: never[]) => infer Out
-                    ? RuleRow<DenyRules<Out>>
+                    ? RuleRow<AllDenyRules<Out>>
                     : never
                 : never;
             readonly requiredLoaders: {
                 [Q in keyof Rs]: Rs[Q] extends (...args: never[]) => infer Out
-                    ? RuleLoaders<DenyRules<Out>>
+                    ? RuleLoaders<AllDenyRules<Out>>
                     : never;
             }[keyof Rs] extends infer L
                 ? R extends L
                     ? 'load'
                     : never
                 : never;
+            readonly writes: R extends keyof Rs
+                ? Rs[R] extends (...args: never[]) => infer Out
+                    ? WritesTypes<Out>
+                    : null
+                : null;
         };
     };
 }
@@ -672,6 +876,115 @@ const toList = (value: OneOrMany<string>): readonly string[] =>
     typeof value === 'string' ? [value] : value;
 
 /**
+ * A resource's writes as the builder reads them at run time, whatever the types checked.
+ */
+interface LooseWrites {
+    readonly target: string;
+    readonly references: Readonly<Record<string, RuleSetInput>>;
+    readonly groups: Readonly<
+        Record<
+            string,
+            | {
+                  readonly columns: readonly string[];
+                  readonly leave: RuleSetInput;
+                  readonly enter: RuleSetInput;
+              }
+            | { readonly columns: readonly string[]; readonly rules: RuleSetInput }
+            | {
+                  readonly columns: readonly string[];
+                  readonly transitions: readonly {
+                      readonly from: boolean | number | string;
+                      readonly to: boolean | number | string;
+                      readonly rules: RuleSetInput;
+                  }[];
+              }
+        >
+    >;
+    readonly create: { readonly rules: RuleSetInput; readonly after: AfterInput<string> };
+    readonly update: RuleSetInput;
+    readonly delete: RuleSetInput;
+    readonly ops: Readonly<
+        Record<string, { readonly groups: readonly string[]; readonly after: AfterInput<string> }>
+    >;
+    readonly upsert?: { readonly scopedBy: string };
+}
+
+/**
+ * Builds a resource's writes document from its writes as written, checking its references name exactly its foreign
+ * keys (the types check it too, but a policy built from untyped code must still fail closed).
+ *
+ * @param name - the resource's name
+ * @param resource - its schema
+ * @param writes - its writes, as written with the kit
+ * @param collectCode - takes a list of rules to their documents, gathering their code rules
+ * @returns the document `definePolicy` checks
+ * @throws {LamassuPolicyError} for a foreign key without reference rules, or reference rules on another column
+ */
+const writesDocument = (
+    name: string,
+    resource: ResourceInput,
+    writes: LooseWrites,
+    collectCode: (list: readonly Rule[] | undefined) => RuleDocument[]
+): WritesDocument => {
+    const ruleSet = (set: RuleSetInput): RuleSetDocument => ({
+        allow: collectCode(set.allow),
+        deny: collectCode(set.deny),
+    });
+    const foreignKeys = new Set(resource.foreignKeys);
+    const referenced = Object.keys(writes.references);
+    const unreferenced = [...foreignKeys].find(column => !referenced.includes(column));
+    if (unreferenced !== undefined) {
+        throw new LamassuPolicyError(
+            'meaning',
+            `/resources/${name}/writes/references`,
+            `foreign key ${unreferenced} needs reference rules`
+        );
+    }
+    const stray = referenced.find(column => !foreignKeys.has(column));
+    if (stray !== undefined) {
+        throw new LamassuPolicyError(
+            'meaning',
+            `/resources/${name}/writes/references`,
+            `${stray} isn't one of ${name}'s foreignKeys, so it has no reference rules`
+        );
+    }
+    const group = (input: LooseWrites['groups'][string]): GroupDocument => {
+        if ('transitions' in input) {
+            return {
+                columns: input.columns,
+                transitions: input.transitions.map(transition => ({
+                    from: transition.from,
+                    to: transition.to,
+                    rules: ruleSet(transition.rules),
+                })),
+            };
+        }
+        return 'rules' in input
+            ? { columns: input.columns, rules: ruleSet(input.rules) }
+            : { columns: input.columns, leave: ruleSet(input.leave), enter: ruleSet(input.enter) };
+    };
+    return {
+        target: writes.target,
+        references: Object.fromEntries(
+            Object.entries(writes.references).map(([column, set]) => [column, ruleSet(set)])
+        ),
+        groups: Object.fromEntries(
+            Object.entries(writes.groups).map(([groupName, input]) => [groupName, group(input)])
+        ),
+        create: { rules: ruleSet(writes.create.rules), after: writes.create.after },
+        update: ruleSet(writes.update),
+        delete: ruleSet(writes.delete),
+        ops: Object.fromEntries(
+            Object.entries(writes.ops).map(([opName, input]) => [
+                opName,
+                { groups: input.groups, after: input.after },
+            ])
+        ),
+        ...(writes.upsert !== undefined && { upsert: { scopedBy: writes.upsert.scopedBy } }),
+    };
+};
+
+/**
  * Builds a policy from a schema and each resource's rules, written with the typed kit, and checks and compiles it as
  * `definePolicy` does. Its `document` is the same plain data an imported spec file holds.
  *
@@ -682,7 +995,7 @@ const toList = (value: OneOrMany<string>): readonly string[] =>
  */
 export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesInput<S>>(
     schema: S,
-    rules: Rs
+    rules: CheckRules<S, NoInfer<Rs>> & Rs
 ): Policy<TypesOf<S, Rs> extends infer T extends PolicyTypes ? T : never> => {
     const kit = createKit();
     const code: Record<string, Record<string, CodeImplementation>> = {};
@@ -728,7 +1041,14 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
                 ];
             })
         );
+        const writes =
+            written.writes === undefined
+                ? {}
+                : {
+                      writes: writesDocument(name, resource, written.writes, collectCode),
+                  };
         resources[name] = {
+            ...writes,
             key: toList(resource.key),
             columns: resource.columns,
             immutable: resource.immutable ?? [],

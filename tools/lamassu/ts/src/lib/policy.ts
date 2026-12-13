@@ -105,6 +105,10 @@ export interface UntypedPolicy extends PolicyTypes {
                 readonly views: Readonly<Record<string, string>>;
                 readonly requiredFacts: never;
                 readonly requiredLoaders: never;
+                readonly writes: {
+                    readonly ops: Readonly<Record<string, string>>;
+                    readonly upsert: true;
+                };
             }
         >
     >;
@@ -141,8 +145,8 @@ export const definePolicy = (
  */
 export const closeScope = <T extends PolicyTypes>(
     policy: Policy<T>,
-    views: readonly ViewIdOf<T>[]
-): readonly ViewIdOf<T>[] => {
+    views: readonly ScopeIdOf<T>[]
+): readonly ScopeIdOf<T>[] => {
     const compiled = compiledOf(policy);
     const targets = new Map<string, readonly string[]>(
         Map.groupBy(compiled.delegations, edge => edge.from)
@@ -182,7 +186,7 @@ export const closeScope = <T extends PolicyTypes>(
             reach(to);
         }
     }
-    return Object.freeze(closed) as readonly ViewIdOf<T>[];
+    return Object.freeze(closed) as readonly ScopeIdOf<T>[];
 };
 
 /**
@@ -227,6 +231,148 @@ export type KeyOf<T extends PolicyTypes, R extends ResourceName<T>> = Pick<
 type ViewIdOf<T extends PolicyTypes> = {
     [R in ResourceName<T>]: `${R}.${ViewName<T, R>}`;
 }[ResourceName<T>];
+
+/**
+ * The resources whose rows are written.
+ *
+ * @template T - the policy's types
+ */
+type WritableName<T extends PolicyTypes> = {
+    [R in ResourceName<T>]: Resources<T>[R]['writes'] extends null ? never : R;
+}[ResourceName<T>];
+type WritesTypesOf<T extends PolicyTypes, R extends ResourceName<T>> = NonNullable<
+    Resources<T>[R]['writes']
+>;
+type UpdateOpOf<T extends PolicyTypes, R extends ResourceName<T>> = string &
+    keyof WritesTypesOf<T, R>['ops'];
+
+/**
+ * What a scope lists: a view, or a write op (`resource.create`, `resource.delete`, `resource.<update>`).
+ *
+ * @template T - the policy's types
+ */
+type ScopeIdOf<T extends PolicyTypes> =
+    | ViewIdOf<T>
+    | {
+          [R in WritableName<T>]: `${R}.${'create' | 'delete' | UpdateOpOf<T, R>}`;
+      }[WritableName<T>];
+
+/**
+ * A value as a write takes it: typed, or unchecked (input from a client, say), which the gate checks either way.
+ *
+ * @template V - the value's type
+ */
+type Given<V> = Unchecked<V> | V;
+
+/**
+ * The columns an update op may change, each optional.
+ *
+ * @template T - the policy's types
+ * @template R - the resource written
+ * @template O - the update op
+ */
+type PatchOf<
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    O extends UpdateOpOf<T, R>,
+> = Partial<Pick<InputOf<T, R>, WritesTypesOf<T, R>['ops'][O]>>;
+
+/**
+ * The views a write returns of the row it leaves: every one of `views` must be allowed, possibly none (then nothing is
+ * returned), and each `optional` one is reported as granted or not.
+ *
+ * @template Req - the names of the required views
+ * @template Opt - the names of the optional views
+ */
+export interface WriteViews<Req extends string, Opt extends string> {
+    readonly views: readonly Req[];
+    readonly optional?: readonly Opt[];
+}
+
+/**
+ * A request to `authorize`: a create, a delete, an update op with its patch, or an upsert.
+ *
+ * @template T - the policy's types
+ * @template R - the resource written
+ * @template Req - the views returned
+ * @template Opt - the optional views returned
+ */
+export type WriteRequest<
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    Req extends ViewName<T, R>,
+    Opt extends ViewName<T, R>,
+> =
+    | {
+          [O in UpdateOpOf<T, R>]: WriteViews<Req, Opt> & {
+              readonly op: O;
+              readonly key: KeyInput<T, R>;
+              readonly patch: Given<PatchOf<T, R, O>>;
+          };
+      }[UpdateOpOf<T, R>]
+    | { readonly op: 'delete'; readonly key: KeyInput<T, R> }
+    | (WritesTypesOf<T, R>['upsert'] extends true
+          ? WriteViews<Req, Opt> & {
+                readonly op: 'upsert';
+                readonly row: Given<InputOf<T, R>>;
+                readonly onConflict: {
+                    [O in UpdateOpOf<T, R>]: {
+                        readonly op: O;
+                        readonly patch: Given<PatchOf<T, R, O>>;
+                    };
+                }[UpdateOpOf<T, R>];
+            }
+          : never)
+    | (WriteViews<Req, Opt> & { readonly op: 'create'; readonly row: Given<InputOf<T, R>> });
+
+/**
+ * How `authorizeMany` treats a denied row: `'all-or-nothing'` approves every row or none, `'permitted-only'` approves
+ * those allowed. There is no default.
+ */
+export type WriteManyMode = 'all-or-nothing' | 'permitted-only';
+
+/**
+ * A request to `authorizeMany`: new rows, or keys to delete, or keys to update with one patch, and the mode.
+ *
+ * @template T - the policy's types
+ * @template R - the resource written
+ * @template Req - the views returned
+ * @template Opt - the optional views returned
+ */
+export type WriteManyRequest<
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    Req extends ViewName<T, R>,
+    Opt extends ViewName<T, R>,
+> = { readonly mode: WriteManyMode } & (
+    | {
+          [O in UpdateOpOf<T, R>]: WriteViews<Req, Opt> & {
+              readonly op: O;
+              readonly keys: readonly KeyInput<T, R>[];
+              readonly patch: Given<PatchOf<T, R, O>>;
+          };
+      }[UpdateOpOf<T, R>]
+    | { readonly op: 'delete'; readonly keys: readonly KeyInput<T, R>[] }
+    | (WriteViews<Req, Opt> & {
+          readonly op: 'create';
+          readonly rows: readonly Given<InputOf<T, R>>[];
+      })
+);
+
+/**
+ * What `apply` returns for a row written: the views asked for, or `null` when none were.
+ *
+ * @template T - the policy's types
+ * @template R - the resource written
+ * @template Req - the views returned
+ * @template Opt - the optional views returned
+ */
+type WrittenRow<
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    Req extends ViewName<T, R>,
+    Opt extends ViewName<T, R>,
+> = [Req] extends [never] ? null : Viewed<T, R, Req, Opt>;
 
 /**
  * The rows' own type, or every encoding the gate takes when a call was handed no rows to infer it from.
@@ -452,7 +598,7 @@ export interface Sources<T extends PolicyTypes> {
  * @template T - the policy's types
  */
 export interface GateOptions<T extends PolicyTypes> {
-    readonly principal: Principal<T['subject'], ViewIdOf<T>>;
+    readonly principal: Principal<T['subject'], ScopeIdOf<T>>;
     /**
      * Milliseconds since the epoch, fixed for the gate: rules never read a clock.
      */
@@ -654,25 +800,36 @@ export interface Gate<T extends PolicyTypes> {
      * check that denied it), or the request's row or patch as invalid. The approval holds the rows decided on; nothing
      * is written until `apply`.
      */
-    authorize: (
-        resource: ResourceName<T>,
-        request: Readonly<Record<string, unknown>>
-    ) => Promise<Authorized>;
+    authorize: <
+        R extends WritableName<T>,
+        const Req extends ViewName<T, R> = never,
+        const Opt extends ViewName<T, R> = never,
+    >(
+        resource: R,
+        request: WriteRequest<T, R, Req, Opt>
+    ) => Promise<Authorized<WrittenRow<T, R, Req, Opt>, InputOf<T, R>>>;
     /**
      * Decides a write of many rows with one op. `mode` is required: `'all-or-nothing'` approves every row or none (not
      * found when any key has no row the principal can target, else forbidden), `'permitted-only'` approves the rows
      * allowed and counts the rest.
      */
-    authorizeMany: (
-        resource: ResourceName<T>,
-        request: Readonly<Record<string, unknown>>
-    ) => Promise<AuthorizedMany>;
+    authorizeMany: <
+        R extends WritableName<T>,
+        const Req extends ViewName<T, R> = never,
+        const Opt extends ViewName<T, R> = never,
+    >(
+        resource: R,
+        request: WriteManyRequest<T, R, Req, Opt>
+    ) => Promise<AuthorizedMany<WrittenRow<T, R, Req, Opt>, InputOf<T, R>>>;
     /**
      * Applies an approval of this gate through the app's applier, then spends the gate: any later call is refused. The
      * applier writes the rows and returns each as written; a row that isn't exactly the one approved throws
      * `LamassuApplyError`, and a `null` (a row found changed or gone) gives `conflict`.
      */
-    apply: (approval: Approval, applier: Applier) => Promise<Applied>;
+    apply: <After, Written extends Readonly<Record<string, unknown>>>(
+        approval: Approval<After, Written>,
+        applier: Applier<Written>
+    ) => Promise<Applied<After>>;
     /**
      * Reports a write the gate doesn't decide to the audit sink, spends the gate, then runs the write. For migrations and
      * support tools.

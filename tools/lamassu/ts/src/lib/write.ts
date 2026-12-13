@@ -39,11 +39,17 @@ export interface WriteVerdict {
     readonly reasons: Verdict['reasons'];
 }
 
+declare const approved: unique symbol;
+
 /**
  * What the gate approved: the op, and the key of each row it writes. The gate holds the rows it decided on; `apply`
  * writes exactly those.
+ *
+ * @template After - what `apply` returns for the rows written
+ * @template Written - a row as the applier is given it
  */
-export interface Approval {
+export interface Approval<After = unknown, Written extends Row = Row> {
+    readonly [approved]?: { readonly after: After; readonly written: Written };
     readonly resource: string;
     /**
      * `create`, `delete` or the update's name; for an upsert, the one it took.
@@ -56,32 +62,40 @@ export interface Approval {
 /**
  * What an applier is asked to write, one entry per row, in order. `row` is a new row with every column; `set` holds
  * only the columns an update changes; `before` is the row as the gate decided on it, for a write conditioned on it.
+ *
+ * @template Written - a row of the resource
  */
-export type ApplierInput =
+export type ApplierInput<Written extends Row = Row> =
     | {
           readonly kind: 'create';
           readonly resource: string;
           readonly op: string;
-          readonly rows: readonly { readonly key: Key; readonly row: Row }[];
+          readonly rows: readonly { readonly key: Key; readonly row: Written }[];
       }
     | {
           readonly kind: 'delete';
           readonly resource: string;
           readonly op: string;
-          readonly rows: readonly { readonly key: Key; readonly before: Row }[];
+          readonly rows: readonly { readonly key: Key; readonly before: Written }[];
       }
     | {
           readonly kind: 'update';
           readonly resource: string;
           readonly op: string;
-          readonly rows: readonly { readonly key: Key; readonly set: Row; readonly before: Row }[];
+          readonly rows: readonly {
+              readonly key: Key;
+              readonly set: Partial<Written>;
+              readonly before: Written;
+          }[];
       };
 
 /**
  * The app's write: it writes the rows and returns each as written (a delete, as it was), or `null` for a row it found
- * changed or gone, in order.
+ * changed or gone, in order. What it returns is checked, never trusted.
+ *
+ * @template Written - a row as the applier is given it
  */
-export type Applier = (write: ApplierInput) => unknown;
+export type Applier<Written extends Row = Row> = (write: ApplierInput<Written>) => unknown;
 
 /**
  * A request's row or patch that can't be written: a column that isn't the op's, a value of the wrong type, or a new
@@ -95,20 +109,26 @@ export interface Invalid {
 
 /**
  * What `authorize` decided.
+ *
+ * @template After - what `apply` returns for the row written
+ * @template Written - a row as the applier is given it
  */
-export type Authorized =
+export type Authorized<After = unknown, Written extends Row = Row> =
     | Invalid
-    | { readonly outcome: 'approved'; readonly approval: Approval }
+    | { readonly outcome: 'approved'; readonly approval: Approval<After, Written> }
     | { readonly outcome: 'forbidden'; readonly verdicts: readonly WriteVerdict[] }
     | { readonly outcome: 'not-found' };
 
 /**
  * What `authorizeMany` decided. `index` is the row at fault, `null` for the patch.
+ *
+ * @template After - what `apply` returns for each row written
+ * @template Written - a row as the applier is given it
  */
-export type AuthorizedMany =
+export type AuthorizedMany<After = unknown, Written extends Row = Row> =
     | {
           readonly outcome: 'approved';
-          readonly approval: Approval;
+          readonly approval: Approval<readonly After[], Written>;
           readonly deniedCount: number;
       }
     | { readonly outcome: 'forbidden'; readonly verdicts: readonly WriteVerdict[] }
@@ -118,10 +138,12 @@ export type AuthorizedMany =
 /**
  * What `apply` did: `ok` with each row the caller asked to get back (`null` without views, and for a delete), or
  * `conflict` when the applier found a row changed or gone.
+ *
+ * @template After - what it returns for the rows written
  */
-export type Applied =
+export type Applied<After = unknown> =
     | { readonly outcome: 'conflict' }
-    | { readonly outcome: 'ok'; readonly after: Row | readonly (Row | null)[] | null };
+    | { readonly outcome: 'ok'; readonly after: After };
 
 /**
  * One evaluation, which may decide several batches of pairs: its code rules are audited once, at `finish`.
@@ -1129,7 +1151,7 @@ export const createWrites = (
                             parsed.op,
                             true,
                             permitted.map(row => row.entry)
-                        ),
+                        ) as Approval<readonly unknown[]>,
                         deniedCount: decided.length - permitted.length,
                     });
                 });

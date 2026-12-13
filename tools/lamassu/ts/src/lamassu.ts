@@ -1,11 +1,14 @@
 export type { CodeImplementation, CodeImplementations, RuleKind } from '#internal/lib/analyze.js';
 export {
+    type AfterInput,
     buildPolicy,
+    type CheckRules,
     type CheckSchema,
     type Cond,
     defineSchema,
     type FactTypeInput,
     type FactValueOf,
+    type GroupInput,
     type Kit,
     type Op,
     type PolicyTypes,
@@ -15,11 +18,13 @@ export {
     type RowFactInput,
     type RowOf,
     type Rule,
+    type RuleSetInput,
     type RulesInput,
     type SchemaInput,
     type TypesOf,
     type TypesOfPolicy,
     type ValueOf,
+    type WritesInput,
 } from '#internal/lib/builder.js';
 export type {
     PolicyDescription,
@@ -79,6 +84,10 @@ export {
     type Viewed,
     type ViewerFactLoader,
     type Views,
+    type WriteManyMode,
+    type WriteManyRequest,
+    type WriteRequest,
+    type WriteViews,
 } from '#internal/lib/policy.js';
 export type { AuditEntry, Principal } from '#internal/lib/principal.js';
 export type {
