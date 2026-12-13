@@ -18,7 +18,7 @@ Ideally every row would pass one gate on its way out, the rules would be data a 
 - Principals cover users, agents acting for a user within a scope, services acting about a user, and audited services with no user.
 - Verdicts name the deciding rule, the tier, and a reason code safe to show the user.
 
-It follows a language-neutral [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.1 (exported as `SPEC_VERSION`), with shared test vectors. Version 0.1 is the core over in-memory loaders: there is no SQL compiler yet, so rules don't narrow a database query.
+It follows a language-neutral [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.1 (exported as `SPEC_VERSION`), with shared test vectors.
 
 Don't use it for rules that need unbounded recursion or a graph search: hierarchies are facts your loaders compute.
 
