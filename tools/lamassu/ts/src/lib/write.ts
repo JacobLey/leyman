@@ -239,8 +239,15 @@ const isSame = (a: RuntimeValue | undefined, b: RuntimeValue | undefined): boole
         ? a.size === b.size && a.values().every(element => b.has(element))
         : a === b;
 
-const allColumns = (resource: CompiledResource): ReadonlySet<string> =>
-    new Set(resource.columns.keys());
+/**
+ * Every column of a resource, in code-unit order: a write checks a row whole, and reports the first column at fault in
+ * this order, whatever order the policy declared them in.
+ *
+ * @param resource - the resource written
+ * @returns its columns, sorted
+ */
+export const allColumns = (resource: CompiledResource): ReadonlySet<string> =>
+    new Set(resource.columns.keys().toArray().toSorted(byCodeUnit));
 
 /**
  * A rule set compiled as a view, so the gate decides it as it does a view: its id is the op's, which a scope lists.
@@ -1215,8 +1222,8 @@ export const createWrites = (
                     (column, message) =>
                         new LamassuApplyError(resource.name, `${where}: ${column} ${message}`)
                 );
-                const differs = resource.columns
-                    .keys()
+                const differs = allColumns(resource)
+                    .values()
                     .find(column => !isSame(got.values[column], expected.values[column]));
                 if (differs !== undefined) {
                     throw new LamassuApplyError(

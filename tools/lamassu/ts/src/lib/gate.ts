@@ -35,7 +35,7 @@ import { createScopeDeriver, scopeViewerFacts, staticViewWidening } from '#inter
 import { isBlank } from '#internal/lib/text.js';
 import { checkValue } from '#internal/lib/types.js';
 import { buildVerdict } from '#internal/lib/verdict.js';
-import { createWrites } from '#internal/lib/write.js';
+import { allColumns, createWrites } from '#internal/lib/write.js';
 
 /**
  * What loaders are told about the request.
@@ -1564,12 +1564,7 @@ export const createRuntimeGate = (
                 // A row written is decided on whole, and the approval holds every column
                 return row === null
                     ? null
-                    : prepare(
-                          resource,
-                          row,
-                          new Set(resource.columns.keys()),
-                          loaderFail(resource)
-                      );
+                    : prepare(resource, row, allColumns(resource), loaderFail(resource));
             });
         },
         checkKey: (resource, key) => checkKey(resource, key, 'key'),

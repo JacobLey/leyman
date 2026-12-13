@@ -191,6 +191,12 @@ suite('authorize a create', () => {
         const missing = without(newDocument, 'archivedAt');
         const cases: readonly (readonly [Row, string, string])[] = [
             [missing, 'archivedAt', 'is missing: a new row holds every column'],
+            // The first column at fault in code-unit order, though the policy declares title first
+            [
+                without(without(newDocument, 'title'), 'body'),
+                'body',
+                'is missing: a new row holds every column',
+            ],
             [{ ...newDocument, title: 5 }, 'title', 'must be string, got number 5'],
             [{ ...newDocument, color: 'red', amount: 1 }, 'amount', "isn't a column of document"],
         ];
