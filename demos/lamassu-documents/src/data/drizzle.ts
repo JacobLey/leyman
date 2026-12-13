@@ -71,12 +71,10 @@ const isKey = (id: number | null): id is number => id !== null;
  * @returns the value
  */
 const forSubject = async <V>(
-    subject: LoaderContext['subject'],
+    subject: LoaderContext<number>['subject'],
     absent: V,
     load: (subject: number) => Promise<V>
-): Promise<V> =>
-    // Lamassu types a loader's subject as any policy's (`number | string | null`), not as this one's integer
-    subject === null ? absent : load(subject as number);
+): Promise<V> => (subject === null ? absent : load(subject));
 
 /**
  * The scope as a condition on `documents`, for a builder query on that table.

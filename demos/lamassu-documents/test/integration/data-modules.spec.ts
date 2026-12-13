@@ -16,15 +16,6 @@ import { documentRows, folders, NOW, relationRows, users } from '#test/helpers/s
 
 const moduleNames = ['pg', 'drizzle'] as const;
 
-/**
- * Hands a typed loader to `checkRelation`, which takes a loader of any key: lamassu's types don't relate the two.
- *
- * @param load - a row fact's loader
- * @returns the same loader
- */
-const asRelationLoader = (load: unknown): Parameters<typeof checkRelation>[0]['load'] =>
-    load as Parameters<typeof checkRelation>[0]['load'];
-
 const gateFor = (data: DocumentsData, principal: (typeof principals)[number]['principal']) =>
     createGate(documentsPolicy, { principal, now: NOW, audit: () => {}, sources: data.sources });
 
@@ -91,9 +82,7 @@ for (const name of moduleNames) {
                     policy: documentsPolicy,
                     resource: 'folder',
                     fact: 'folderAncestors',
-                    load: asRelationLoader(
-                        modules[name].sources.resources.folder!.facts!.folderAncestors
-                    ),
+                    load: modules[name].sources.resources.folder!.facts!.folderAncestors!,
                     relation: relationRows.folderAncestors,
                     // And a folder that doesn't exist
                     keys: [...folders.keys(), 99].map(id => ({ id })),
@@ -107,7 +96,7 @@ for (const name of moduleNames) {
                 policy: documentsPolicy,
                 resource: 'document',
                 fact: 'orgAncestors',
-                load: asRelationLoader(facts.orgAncestors),
+                load: facts.orgAncestors!,
                 relation: relationRows.orgAncestors,
                 keys: [1, 3, 6, 99].map(orgId => ({ orgId })),
             });
@@ -115,7 +104,7 @@ for (const name of moduleNames) {
                 policy: documentsPolicy,
                 resource: 'document',
                 fact: 'recipientAncestors',
-                load: asRelationLoader(facts.recipientAncestors),
+                load: facts.recipientAncestors!,
                 relation: relationRows.recipientAncestors,
                 // A document sent nowhere has a null key, which matches no row
                 keys: [3, 5, null].map(recipientOrgId => ({ recipientOrgId })),
@@ -130,9 +119,7 @@ for (const name of moduleNames) {
                         policy: documentsPolicy,
                         resource: 'document',
                         fact: 'share',
-                        load: asRelationLoader(
-                            modules[name].sources.resources.document.facts.share
-                        ),
+                        load: modules[name].sources.resources.document.facts.share!,
                         relation: relationRows.share,
                         keys: documentRows.map(({ id }): Key => ({ id })),
                         subject,
@@ -146,7 +133,7 @@ for (const name of moduleNames) {
                 policy: documentsPolicy,
                 resource: 'document',
                 fact: 'legalHold',
-                load: asRelationLoader(modules[name].sources.resources.document.facts.legalHold),
+                load: modules[name].sources.resources.document.facts.legalHold,
                 relation: relationRows.legalHold,
                 keys: documentRows.map(({ id }) => ({ id })),
             });
