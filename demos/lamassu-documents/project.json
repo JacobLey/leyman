@@ -36,6 +36,17 @@
     "test:report": {},
     "test": {},
     "verify:_": {},
-    "verify": {}
+    "verify": {},
+    "bench": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        "tsc-test"
+      ],
+      "options": {
+        "command": "node dist-test/bench/run.js",
+        "cwd": "{projectRoot}"
+      }
+    }
   }
 }
