@@ -7,7 +7,7 @@ import { expectTypeOf } from 'expect-type';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import { LamassuLoaderError, LamassuUsageError } from '#internal/lib/errors.js';
+import { LamassuDeniedError, LamassuLoaderError, LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
 import { unchecked } from '#internal/lib/unchecked.js';
 import { domainDocument } from '#test/helpers/domain.js';
@@ -790,6 +790,59 @@ suite('fromKeys and unsafeUncheckedAggregate', () => {
         await expect(
             gate.fromKeys('folder', [{ id: 5 }] as never, { views: ['envelope'], mode: 'filter' })
         ).to.be.rejectedWith(LamassuUsageError, 'key id ');
+    });
+
+    test("In require mode, throws with the verdict of every key it can't hand back, in order", async () => {
+        const gate = domainGate();
+        // Ada sees d1 and d3, not d2; `gone` has no row. Each row is decided for both views, the optional one too
+        await expect(
+            gate.fromKeys('document', [{ id: 'd1' }, { id: 'd2' }, { id: 'gone' }, { id: 'd3' }], {
+                views: ['envelope'],
+                optional: ['body'],
+                mode: 'require',
+            })
+        ).to.be.rejectedWith(
+            LamassuDeniedError,
+            'Denied 2 of the required rows and views: document.envelope {"id":"d2"}, document.envelope {"id":"gone"}'
+        );
+    });
+
+    test("Reads a loaded row's own columns only", async () => {
+        // A name on the prototype, not the row's own: the row has no name
+        class InheritedName {
+            readonly [column: string]: unknown;
+
+            public get name(): string {
+                return this.constructor.name;
+            }
+        }
+        const { sources } = memorySources(domainPolicy, domainWorld);
+        const gate = createGate(domainPolicy, {
+            principal: ada,
+            now: 1000,
+            sources: {
+                ...sources,
+                resources: {
+                    ...sources.resources,
+                    folder: {
+                        ...sources.resources.folder,
+                        load: (keys: readonly Readonly<Record<string, unknown>>[]) =>
+                            keys.map(
+                                (key): Readonly<Record<string, unknown>> =>
+                                    Object.assign(new InheritedName(), {
+                                        id: key.id,
+                                        workspaceId: 'w1',
+                                        orgId: 'acme',
+                                    })
+                            ),
+                    },
+                },
+            },
+            audit: () => {},
+        });
+        await expect(
+            gate.fromKeys('folder', [{ id: 'f1' }], { views: ['envelope'], mode: 'filter' })
+        ).to.be.rejectedWith(LamassuLoaderError, 'name');
     });
 
     test('Audits an unchecked aggregate before running it, and runs it only once the sink accepts', async () => {
