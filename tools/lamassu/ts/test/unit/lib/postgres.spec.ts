@@ -1,5 +1,5 @@
 import type { ViewDocument } from '#internal/lib/document.js';
-import type { PostgresBindings } from '#internal/lib/postgres.js';
+import type { PostgresBindings, PostgresQuery } from '#internal/lib/postgres.js';
 import type { Scope, ScopeFilter } from '#internal/lib/scope.js';
 import { expect } from '@leyman/expect';
 import * as entry from 'lamassu/postgres';
@@ -30,6 +30,28 @@ const bindings: PostgresBindings = {
             byOwner: { table: 'owners', key: { ownerId: 'id' } },
         },
     },
+};
+
+/**
+ * Checks that a query's `strings` are its `text` around the placeholders, numbered in order, and drops them.
+ *
+ * @param query - a translator's query
+ * @param firstParameter - the first placeholder's number
+ * @returns its text and values
+ */
+const sqlOf = (
+    query: PostgresQuery,
+    firstParameter = 1
+): { readonly text: string; readonly values: readonly unknown[] } => {
+    expect(query.strings).to.have.length(query.values.length + 1);
+    expect(
+        query.strings
+            .map((part, index) =>
+                index < query.values.length ? `${part}$${firstParameter + index}` : part
+            )
+            .join('')
+    ).to.equal(query.text);
+    return { text: query.text, values: query.values };
 };
 
 const scopeOf = (scope: Partial<Scope>): Scope => ({
@@ -306,7 +328,7 @@ suite('createPostgresTranslator', () => {
                 ],
             },
         });
-        expect(translator.where(scope, { alias: 'x', firstParameter: 3 })).to.deep.equal({
+        expect(sqlOf(translator.where(scope, { alias: 'x', firstParameter: 3 }), 3)).to.deep.equal({
             text:
                 '((x."id" IN (SELECT x_1."item_id" FROM "labels" x_1 WHERE x_1."label" = $3)' +
                 ' OR EXISTS (SELECT 1 FROM "acl"."grants" x_2 WHERE (x_2."item_id" = x."id" AND x_2."user_id" = $4' +
@@ -317,13 +339,13 @@ suite('createPostgresTranslator', () => {
                 ' AND NOT (x."flag" IS NULL)))',
             values: ['x', 7, 1000, ['a', 'b'], ['z'], 3, 2, 0],
         });
-        expect(translator.where(scopeOf({ branches: [], filter: { const: false } }))).to.deep.equal(
-            {
-                text: '(FALSE AND FALSE)',
-                values: [],
-            }
-        );
-        expect(translator.where(scopeOf({}))).to.deep.equal({ text: 'TRUE', values: [] });
+        expect(
+            sqlOf(translator.where(scopeOf({ branches: [], filter: { const: false } })))
+        ).to.deep.equal({
+            text: '(FALSE AND FALSE)',
+            values: [],
+        });
+        expect(sqlOf(translator.where(scopeOf({})))).to.deep.equal({ text: 'TRUE', values: [] });
     });
 
     test('Tests an uncorrelated subquery with IN, or with ANY for counts', () => {
@@ -344,13 +366,13 @@ suite('createPostgresTranslator', () => {
             ],
             filter: { visible: { view: 'item.full', via: ['parentId'], where: { const: true } } },
         });
-        expect(translator.where(scope, { shape: 'any' })).to.deep.equal({
+        expect(sqlOf(translator.where(scope, { shape: 'any' }))).to.deep.equal({
             text:
                 '(t."id" = ANY(ARRAY(SELECT t_1."item_id" FROM "labels" t_1 WHERE (t_1."label" <> $1 AND t_1."label" <> $2)))' +
                 ' AND t."parentId" = ANY(ARRAY(SELECT t_2."id" FROM "items" t_2 WHERE TRUE)))',
             values: ['x', 'y'],
         });
-        expect(translator.count(scope)).to.deep.equal({
+        expect(sqlOf(translator.count(scope))).to.deep.equal({
             text:
                 'SELECT count(*) AS "count" FROM "items" t WHERE' +
                 ' (t."id" = ANY(ARRAY(SELECT t_1."item_id" FROM "labels" t_1 WHERE (t_1."label" <> $1 AND t_1."label" <> $2)))' +
@@ -368,16 +390,20 @@ suite('createPostgresTranslator', () => {
             { eq: [{ column: 'kind' }, { value: 'a' }] },
             { eq: [{ column: 'level' }, { value: 1 }] },
         ] as const;
-        expect(translator.page(scopeOf({ branches: [branches[0]] }), { limit: 10 })).to.deep.equal({
+        expect(
+            sqlOf(translator.page(scopeOf({ branches: [branches[0]] }), { limit: 10 }))
+        ).to.deep.equal({
             text: `SELECT ${columns} FROM "items" t WHERE t."kind" = $1 ORDER BY t."id" ASC LIMIT $2`,
             values: ['a', 10],
         });
         expect(
-            translator.page(scopeOf({ branches, filter: { isNull: { column: 'flag' } } }), {
-                limit: 10,
-                after: { id: 4 },
-                order: 'desc',
-            })
+            sqlOf(
+                translator.page(scopeOf({ branches, filter: { isNull: { column: 'flag' } } }), {
+                    limit: 10,
+                    after: { id: 4 },
+                    order: 'desc',
+                })
+            )
         ).to.deep.equal({
             text:
                 `SELECT * FROM ((SELECT ${columns} FROM "items" t WHERE ((t."kind" = $1 AND t."flag" IS NULL) AND t."id" < $2)` +
@@ -398,6 +424,30 @@ suite('createPostgresTranslator', () => {
             `SELECT ${columns} FROM "items" t WHERE t."id" IN (SELECT t_1."item_id" FROM "labels" t_1 WHERE TRUE)` +
                 ' ORDER BY t."id" ASC LIMIT $1'
         );
+    });
+
+    test('Splits its SQL around the placeholders, for a builder that numbers its own, whatever the names hold', () => {
+        // `$` is legal in a Postgres identifier, so `text` can't be re-split on `$n`
+        const translator = createPostgresTranslator(policy, {
+            item: { table: 'items$1', columns: { ownerId: 'owner$2', level: '$3' } },
+        });
+        const query = translator.where(
+            scopeOf({
+                branches: [{ eq: [{ column: 'ownerId' }, { value: 'ada' }] }],
+                filter: { lt: [{ column: 'level' }, { value: 5 }] },
+            }),
+            { firstParameter: 2 }
+        );
+        expect(query).to.deep.equal({
+            text: '(t."owner$2" = $2 AND t."$3" < $3)',
+            values: ['ada', 5],
+            strings: ['(t."owner$2" = ', ' AND t."$3" < ', ')'],
+        });
+        expect(Object.isFrozen(query) && Object.isFrozen(query.strings)).to.equal(true);
+        expect(
+            translator.count(scopeOf({ branches: [{ const: true }], filter: { const: true } }))
+                .strings
+        ).to.deep.equal(['SELECT count(*) AS "count" FROM "items$1" t WHERE TRUE']);
     });
 
     test('Correlates a relation only where its filter reads the row, matching it on the key', () => {
@@ -465,7 +515,7 @@ suite('createPostgresTranslator', () => {
             LamassuUsageError,
             'after must hold the key: ws, id'
         );
-        expect(translator.page(scope, { limit: 1, after: { ws: 1, id: 2 } })).to.deep.equal({
+        expect(sqlOf(translator.page(scope, { limit: 1, after: { ws: 1, id: 2 } }))).to.deep.equal({
             text:
                 'SELECT t."id" AS "id", t."ws" AS "ws" FROM "parts" t WHERE (t."ws", t."id") > ($1, $2)' +
                 ' ORDER BY t."ws" ASC, t."id" ASC LIMIT $3',

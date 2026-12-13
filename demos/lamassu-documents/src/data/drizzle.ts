@@ -21,24 +21,20 @@ import {
 import { documentsTranslator } from '#internal/data/translator.js';
 
 /**
- * Turns a query or fragment from the translator into Drizzle SQL, to use anywhere Drizzle takes `sql`: the text
- * between placeholders as raw SQL, and each `$n` as a parameter holding `values[n - 1]`. The numbers can't be kept,
- * since Drizzle numbers the parameters of the whole query itself. Every `$` followed by digits in the text is a
- * placeholder: the translator puts every value in a parameter, and its only other text is SQL and the names in the
- * bindings, none of which holds a `$`.
+ * Turns a query or fragment from the translator into Drizzle SQL, to use anywhere Drizzle takes `sql`: the SQL around
+ * the placeholders (`strings`) as raw SQL, with each value between as a parameter. The translator's `$n` numbers can't
+ * be kept, since Drizzle numbers the parameters of the whole query itself, and `text` can't be split on `$n` either: a
+ * bound name may hold a `$`.
  *
  * @param query - SQL from the translator
  * @returns the same SQL for Drizzle
  */
-export const fromPostgresQuery = ({ text, values }: PostgresQuery): SQL => {
-    // Splitting on a capturing pattern alternates the text with the placeholders' numbers: text, n, text, ..., text
-    const parts = text.split(/\$(?<placeholder>\d+)/v);
-    return sql.join(
-        parts.map((part, index) =>
-            index % 2 === 0 ? sql.raw(part) : sql.param(values[Number(part) - 1])
+export const fromPostgresQuery = ({ strings, values }: PostgresQuery): SQL =>
+    sql.join(
+        strings.flatMap((part, index) =>
+            index < values.length ? [sql.raw(part), sql.param(values[index])] : [sql.raw(part)]
         )
     );
-};
 
 /**
  * Groups a closure's rows by descendant, as the set each key's relation gives.

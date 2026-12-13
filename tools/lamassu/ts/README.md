@@ -188,7 +188,7 @@ A raw query, or an ORM's, needs one more step. A join can hand back one row's ke
 
 ### Postgres
 
-`lamassu/postgres` writes a scope as parameterized SQL, for any client or ORM that can run a raw query. It has no dependencies and never touches a connection: it returns `{ text, values }`. Bind each resource to its table, and each relational fact to the table it is read from:
+`lamassu/postgres` writes a scope as parameterized SQL, for any client or ORM that can run a raw query. It has no dependencies and never touches a connection: it returns `{ text, values, strings }`, the SQL with `$n` placeholders, their values, and the SQL around the placeholders for a query builder that numbers its own parameters (a name may hold a `$`, so `text` can't be split on `$n`). Bind each resource to its table, and each relational fact to the table it is read from:
 
 ```ts
 import { buildPolicy, createGate, type CursorSeal, defineSchema, unchecked } from 'lamassu';

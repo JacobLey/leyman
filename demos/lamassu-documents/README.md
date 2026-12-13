@@ -133,7 +133,7 @@ The `page` query writes one `SELECT` per allow rule, merged by `UNION`, so each 
 
 ### The translator's SQL in Drizzle
 
-The translator returns `{ text, values }` with `$1`, `$2`... placeholders, and Drizzle numbers the parameters of a whole query itself, so a fragment can't keep its own numbers. `fromPostgresQuery` splits the text at each placeholder and rebuilds it as `sql.raw` for the text between them and `sql.param(values[n - 1])` for each `$n`:
+The translator returns `{ text, values }` with `$1`, `$2`... placeholders, and Drizzle numbers the parameters of a whole query itself, so a fragment can't keep its own numbers. The translator also returns `strings`, the SQL around the placeholders as a tagged template splits it, and `fromPostgresQuery` rebuilds the fragment from those, as `sql.raw` for each string and `sql.param` for each value between them:
 
 <!-- twoslash
 import type { Scope } from 'lamassu';
@@ -147,7 +147,7 @@ import { documentsTranslator, fromPostgresQuery } from '@leyman/demo-lamassu-doc
 const inScope = fromPostgresQuery(documentsTranslator.where(scope, { alias: 'documents' }));
 ```
 
-It relies on every `$` followed by digits being a placeholder. That holds for the translator's output: every value goes in a parameter, and the only other text is SQL and the names from the bindings, none of which holds a `$`. An array value stays one parameter, as `= ANY($1)` expects.
+Splitting `text` on `$n` instead would break on a name: `$` is legal in a Postgres identifier, so a column bound as `workspace$2` reads as a placeholder. An array value stays one parameter, as `= ANY($1)` expects.
 
 ### What the loaders must answer
 

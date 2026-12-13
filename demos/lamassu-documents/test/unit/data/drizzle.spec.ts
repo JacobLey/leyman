@@ -8,10 +8,11 @@ suite('fromPostgresQuery', () => {
     const dialect = new PgDialect();
 
     test('Renumbers each placeholder in the query around it, as a parameter of its value', () => {
-        const values = Array.from({ length: 11 }, (_, index) => `v${index + 1}`);
+        // A column bound as `workspace$2` holds what looks like a placeholder, and stays a name
         const where = fromPostgresQuery({
-            text: 't.a = $1 AND t.b = ANY($11) AND t.c > $2',
-            values,
+            text: 't."workspace$2" = $1 AND t.b = ANY($2) AND t.c > $3',
+            values: ['v1', 'v2', 'v3'],
+            strings: ['t."workspace$2" = ', ' AND t.b = ANY(', ') AND t.c > ', ''],
         });
 
         const { sql: text, params } = dialect.sqlToQuery(
@@ -19,14 +20,14 @@ suite('fromPostgresQuery', () => {
         );
 
         expect({ text, params }).to.deep.equal({
-            text: 'SELECT 1 FROM t WHERE t.z = $1 AND t.a = $2 AND t.b = ANY($3) AND t.c > $4',
-            params: ['z', 'v1', 'v11', 'v2'],
+            text: 'SELECT 1 FROM t WHERE t.z = $1 AND t."workspace$2" = $2 AND t.b = ANY($3) AND t.c > $4',
+            params: ['z', 'v1', 'v2', 'v3'],
         });
     });
 
     test('Passes an array as one parameter', () => {
         const { sql: text, params } = dialect.sqlToQuery(
-            fromPostgresQuery({ text: 'x = ANY($1)', values: [[1, 2]] })
+            fromPostgresQuery({ text: 'x = ANY($1)', values: [[1, 2]], strings: ['x = ANY(', ')'] })
         );
 
         expect({ text, params }).to.deep.equal({ text: 'x = ANY($1)', params: [[1, 2]] });

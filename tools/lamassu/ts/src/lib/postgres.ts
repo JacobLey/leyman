@@ -65,13 +65,56 @@ export type PostgresBindings<T extends PolicyTypes = UntypedPolicy> = {
 };
 
 /**
- * A parameterized query or fragment: `$n` placeholders in `text`, their values in order. No value is cast: Postgres
- * infers each parameter's type from the column it is compared with.
+ * A parameterized query or fragment. No value is cast: Postgres infers each parameter's type from the column it is
+ * compared with.
  */
 export interface PostgresQuery {
+    /**
+     * The SQL, with `$n` placeholders numbered in the order they appear.
+     */
     readonly text: string;
+    /**
+     * The placeholders' values, in order.
+     */
     readonly values: readonly unknown[];
+    /**
+     * The SQL around the placeholders, one more than `values`, as a tagged template splits it: for a query builder that
+     * numbers its own parameters (Drizzle's `sql`, Kysely's), which can't re-split `text` on `$n` safely, since `$` is
+     * a legal character in a Postgres identifier.
+     */
+    readonly strings: readonly string[];
 }
+
+/**
+ * Fences a placeholder while a query is written: `\0<index of its value>\0`. A name can't hold a NUL (bindings refuse
+ * one, and policy names are identifiers), so a fence can't occur in the SQL around it.
+ */
+const fence = '\0';
+
+/**
+ * Finishes a query written with fenced placeholders: numbers them in the order they appear, from `firstParameter`, and
+ * orders their values to match.
+ *
+ * @param fenced - the SQL, each placeholder fenced around the index of its value
+ * @param values - the values, by index
+ * @param firstParameter - the first placeholder's number
+ * @returns the query, frozen
+ */
+const finish = (fenced: string, values: readonly unknown[], firstParameter = 1): PostgresQuery => {
+    // Split on the fences, the SQL and the indexes alternate: SQL, index, SQL, ..., SQL
+    const parts = fenced.split(fence);
+    const strings = parts.filter((_, index) => index % 2 === 0);
+    const ordered = parts.filter((_, index) => index % 2 === 1).map(index => values[Number(index)]);
+    return Object.freeze({
+        text: strings
+            .map((part, index) =>
+                index < ordered.length ? `${part}$${firstParameter + index}` : part
+            )
+            .join(''),
+        values: Object.freeze(ordered),
+        strings: Object.freeze(strings),
+    });
+};
 
 /**
  * How a test against the rows of a subquery that doesn't read the outer row is written: `in` as `x IN (SELECT ...)`,
@@ -348,17 +391,15 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
         ].join('.');
 
     /**
-     * Writes one query, numbering its placeholders from `firstParameter` and the aliases of its subqueries in order.
+     * Writes one query, marking its placeholders for `finish` and numbering the aliases of its subqueries in order.
      *
      * @param scope - the scope the query selects
-     * @param firstParameter - the first placeholder's number
      * @param isArrayShape - whether a test against an uncorrelated subquery is written as `= ANY(ARRAY(...))`, or
      * else as `IN (...)`
      * @returns a writer of the scope's filter, and the values of its placeholders
      */
     const writeQuery = (
         scope: Scope,
-        firstParameter: number,
         isArrayShape: boolean
     ): {
         readonly values: unknown[];
@@ -369,7 +410,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
         let aliases = 0;
         const parameter = (value: unknown): string => {
             values.push(value);
-            return `$${firstParameter + values.length - 1}`;
+            return [fence, values.length - 1, fence].join('');
         };
         const subqueryAlias = (alias: string): string => {
             aliases += 1;
@@ -567,8 +608,8 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             if (!Number.isSafeInteger(firstParameter) || firstParameter < 1) {
                 throw new LamassuUsageError('firstParameter must be a positive integer');
             }
-            const query = writeQuery(scope, firstParameter, shape === 'any');
-            return { text: query.where(alias), values: query.values };
+            const query = writeQuery(scope, shape === 'any');
+            return finish(query.where(alias), query.values, firstParameter);
         },
         page: (scope, options) => {
             const resource = resourceOf(scope);
@@ -579,7 +620,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             if (after !== null && resource.key.some(column => !Object.hasOwn(after, column))) {
                 throw new LamassuUsageError(`after must hold the key: ${resource.key.join(', ')}`);
             }
-            const query = writeQuery(scope, 1, false);
+            const query = writeQuery(scope, false);
             const table = [tableOf(bindingOf(scope.resource)), 't'].join(' ');
             const columns = Object.keys(resource.columns)
                 .toSorted(byCodeUnit)
@@ -615,7 +656,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
                 ].join(' ');
             };
             if (scope.branches.length < 2) {
-                return { text: select(scope.branches), values: query.values };
+                return finish(select(scope.branches), query.values);
             }
             // One query per branch, each able to use its own index, merged in key order
             const union = scope.branches
@@ -627,11 +668,11 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
                 'LIMIT',
                 query.parameter(limit),
             ].join(' ');
-            return { text, values: query.values };
+            return finish(text, query.values);
         },
         count: scope => {
             resourceOf(scope);
-            const query = writeQuery(scope, 1, true);
+            const query = writeQuery(scope, true);
             const where = query.where('t');
             const text = [
                 'SELECT count(*) AS "count" FROM',
@@ -639,7 +680,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
                 't WHERE',
                 where,
             ];
-            return { text: text.join(' '), values: query.values };
+            return finish(text.join(' '), query.values);
         },
     };
 };
