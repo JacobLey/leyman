@@ -178,7 +178,10 @@ const orm = createDrizzleDocuments(drizzle({ client: new pg.Pool({ connectionStr
 
 // doc_shares joined to documents, newest first: only each document's id leaves the query
 const keys = await orm.sharedWithMe(userId, { limit: 20 });
-const { visible, deniedCount } = await gate.fromKeys('document', keys, { views: ['envelope'] });
+const { visible, deniedCount } = await gate.fromKeys('document', keys, {
+    views: ['envelope'],
+    mode: 'filter',
+});
 ```
 
 `sharedWithMe` doesn't filter expired shares or shares of other views: the gate does. For cy in the tests it finds six documents and the gate keeps two, in the join's order.

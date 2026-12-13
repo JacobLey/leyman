@@ -172,6 +172,11 @@ type RowOrInput<T extends PolicyTypes, R extends ResourceName<T>, Row> = [Row] e
     : Row;
 
 /**
+ * How `fromKeys` treats a denied row: drops it (`'filter'`) or throws (`'require'`). There is no default.
+ */
+export type FromKeysMode = 'filter' | 'require';
+
+/**
  * A row as a gate returns it: the key and the columns of every required view, and each optional view as granted (with
  * its columns) or not.
  *
@@ -495,22 +500,29 @@ export interface Gate<T extends PolicyTypes> {
         views: { readonly views: readonly [Req, ...Req[]] }
     ) => Promise<Scope>;
     /**
-     * Loads rows by key and returns those the principal may see, as `filter` does. For rows a query returned without
-     * the gate's say over what it selected (raw SQL, an ORM): only their keys are read, since any other column may come
-     * from another row. A key with no row counts as denied.
+     * Loads rows by key and gates them, for rows a query returned without the gate's say over what it selected (raw
+     * SQL, an ORM): only their keys are read, since any other column may come from another row. `mode` is required:
+     * `'filter'` returns the rows the principal may see, as `filter` does, counting a key with no row as denied;
+     * `'require'` returns every row, as `require` does, or throws `LamassuDeniedError` with the verdict of each denied
+     * row and view, a key with no row decided by `not-found`.
      */
     fromKeys: <
         R extends ResourceName<T>,
         const Req extends ViewName<T, R>,
         const Opt extends ViewName<T, R> = never,
+        const M extends FromKeysMode = FromKeysMode,
     >(
         resource: R,
         keys: readonly (KeyInput<T, R> | Unchecked<KeyInput<T, R>>)[],
-        views: Views<Req, Opt>
-    ) => Promise<{
-        readonly visible: readonly Viewed<T, R, Req, Opt>[];
-        readonly deniedCount: number;
-    }>;
+        options: Views<Req, Opt> & { readonly mode: M }
+    ) => Promise<
+        M extends 'require'
+            ? readonly Viewed<T, R, Req, Opt>[]
+            : {
+                  readonly visible: readonly Viewed<T, R, Req, Opt>[];
+                  readonly deniedCount: number;
+              }
+    >;
     /**
      * Returns a page of at most `limit` visible rows, from candidates the fetcher returns `batchSize` at a time (by
      * default `limit`), fetching at most `maxFetches` times. A page can be short, even empty, and still have a

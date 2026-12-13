@@ -614,6 +614,18 @@ suite('buildPolicy', () => {
                     fetch: () => [stored],
                 })
             ).to.be.rejectedWith(LamassuUsageError);
+            // FromKeys returns as filter or as require, by its mode
+            const filtered = await gate.fromKeys('event', [{ id: 1 }], {
+                views: ['main'],
+                mode: 'filter',
+            });
+            expectTypeOf(filtered.deniedCount).toEqualTypeOf<number>();
+            const required = await gate.fromKeys('event', [{ id: 1 }], {
+                views: ['main'],
+                mode: 'require',
+            });
+            expectTypeOf(required[0]!.id).toEqualTypeOf<bigint | number>();
+            expect(required).to.deep.equal([{ ...stored, views: {} }]);
             // A loader's rows may hold any encoding the gate takes
             const found = await gate.read('event', { id: 1n }, { views: ['main'] });
             expectTypeOf(found).toExtend<

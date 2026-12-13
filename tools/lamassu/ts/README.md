@@ -182,7 +182,7 @@ export default [
 ];
 ```
 
-A raw query, or an ORM's, needs one more step. A join can hand back one row's key with another row's columns, and the gate would check the first row and return the second's data. `gate.fromKeys(resource, keys, { views })` reads only the key of each row such a query returned, loads the rows by key through your `load`, and gates those. A key with no row counts as denied.
+A raw query, or an ORM's, needs one more step. A join can hand back one row's key with another row's columns, and the gate would check the first row and return the second's data. `gate.fromKeys(resource, keys, { views, mode })` reads only the key of each row such a query returned, loads the rows by key through your `load`, and gates those. `mode` is required, since whether a denied row is dropped or fails the request is a choice no default should make: `'filter'` returns the visible rows and how many were denied, a key with no row counting as denied, as `filter` does; `'require'` returns every row, as `require` does, or throws `LamassuDeniedError`, where a key with no row has a verdict decided by `not-found`.
 
 `ResourceLoader`, `RowFactLoader`, `ViewerFactLoader` and `CandidateFetcher` type each function from the policy's types (`TypesOfPolicy<typeof policy>`), for a data module written apart from `createGate`.
 

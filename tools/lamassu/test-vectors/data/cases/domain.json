@@ -4177,6 +4177,7 @@
           "views": [
             "envelope"
           ],
+          "mode": "filter",
           "result": {
             "visible": [
               {
@@ -4208,7 +4209,174 @@
           "resource": "document",
           "keys": [
             {
-              "id": 5
+              "id": "d2",
+              "createdBy": "ada"
+            },
+            {
+              "id": "d1"
+            },
+            {
+              "id": "d9"
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "mode": "require",
+          "result": {
+            "error": "denied",
+            "verdicts": [
+              {
+                "resource": "document",
+                "key": {
+                  "id": "d2"
+                },
+                "view": "envelope",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-allow"
+                },
+                "definite": true,
+                "tier": 7,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "suspended",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "shared",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "inVisibleFolder",
+                    "outcome": "no"
+                  }
+                ],
+                "reasons": [
+                  "not-a-member"
+                ]
+              },
+              {
+                "resource": "document",
+                "key": {
+                  "id": "d9"
+                },
+                "view": "envelope",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "not-found"
+                },
+                "definite": true,
+                "tier": 0,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "suspended",
+                    "outcome": "not-evaluated"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "not-evaluated"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "not-evaluated"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "shared",
+                    "outcome": "not-evaluated"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "inVisibleFolder",
+                    "outcome": "not-evaluated"
+                  }
+                ],
+                "reasons": []
+              }
+            ]
+          }
+        },
+        {
+          "call": "fromKeys",
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1",
+              "title": "Forged"
+            },
+            {
+              "id": "d3"
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
+          "mode": "require",
+          "result": [
+            {
+              "id": "d1",
+              "title": "Roadmap",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "views": {
+                "body": {
+                  "granted": true,
+                  "value": {
+                    "id": "d1",
+                    "body": "Ship it"
+                  }
+                }
+              }
+            },
+            {
+              "id": "d3",
+              "title": "Pitch",
+              "folderId": null,
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "views": {
+                "body": {
+                  "granted": true,
+                  "value": {
+                    "id": "d3",
+                    "body": "Numbers"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "call": "fromKeys",
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
             }
           ],
           "views": [
@@ -4220,11 +4388,26 @@
           "call": "fromKeys",
           "resource": "document",
           "keys": [
+            {
+              "id": 5
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "mode": "filter",
+          "error": "usage"
+        },
+        {
+          "call": "fromKeys",
+          "resource": "document",
+          "keys": [
             {}
           ],
           "views": [
             "envelope"
           ],
+          "mode": "require",
           "error": "usage"
         },
         {
@@ -4232,6 +4415,7 @@
           "resource": "document",
           "keys": [],
           "views": [],
+          "mode": "filter",
           "error": "usage"
         }
       ],
@@ -4282,6 +4466,35 @@
           "keys": [
             {
               "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d3"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d3"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            },
+            {
+              "id": "d3"
             }
           ]
         }

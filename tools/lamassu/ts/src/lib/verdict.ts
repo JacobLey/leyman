@@ -14,10 +14,18 @@ export type Key = Readonly<Record<string, unknown>>;
  * - `outside-scope`: the view isn't in the delegated or service principal's scope.
  * - `unbounded-service`: an unbounded service, for which every view in scope is allowed unless a deny rule holds.
  * - `needs-fresh-row`: only from copies, when the copy can't decide and the row must be checked by key.
+ * - `not-found`: only from `fromKeys` in `require` mode, a key with no row.
  */
 export type DecidedBy =
     | { readonly kind: 'allow' | 'deny' | 'near'; readonly rule: string }
-    | { readonly kind: 'needs-fresh-row' | 'no-allow' | 'outside-scope' | 'unbounded-service' };
+    | {
+          readonly kind:
+              | 'needs-fresh-row'
+              | 'no-allow'
+              | 'not-found'
+              | 'outside-scope'
+              | 'unbounded-service';
+      };
 
 /**
  * One rule's outcome for a row and view.

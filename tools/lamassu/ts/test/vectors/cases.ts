@@ -45,7 +45,11 @@ export type VectorCall =
           readonly views: readonly string[];
           readonly optional?: readonly string[];
           /**
-           * The ids of the rows returned, or the error kind.
+           * The call's `mode`; left out to test that it is required.
+           */
+          readonly mode?: 'filter' | 'require';
+          /**
+           * The ids of the rows returned, or the error kind (`denied` in `require` mode).
            */
           readonly expect: readonly string[] | { readonly error: string };
       }
@@ -1190,13 +1194,40 @@ export const cases: readonly VectorCase[] = [
                     { id: 'd1' },
                 ],
                 views: ['envelope'],
+                mode: 'filter',
                 expect: ['d1', 'd1'],
+            },
+            // The same keys in require mode fail with a verdict for d2 (denied) and d9 (not found), in key order
+            {
+                call: 'fromKeys',
+                resource: 'document',
+                keys: [{ id: 'd2', createdBy: 'ada' }, { id: 'd1' }, { id: 'd9' }],
+                views: ['envelope'],
+                mode: 'require',
+                expect: { error: 'denied' },
+            },
+            {
+                call: 'fromKeys',
+                resource: 'document',
+                keys: [{ id: 'd1', title: 'Forged' }, { id: 'd3' }],
+                views: ['envelope'],
+                optional: ['body'],
+                mode: 'require',
+                expect: ['d1', 'd3'],
+            },
+            {
+                call: 'fromKeys',
+                resource: 'document',
+                keys: [{ id: 'd1' }],
+                views: ['envelope'],
+                expect: { error: 'usage' },
             },
             {
                 call: 'fromKeys',
                 resource: 'document',
                 keys: [{ id: 5 }],
                 views: ['envelope'],
+                mode: 'filter',
                 expect: { error: 'usage' },
             },
             {
@@ -1204,6 +1235,7 @@ export const cases: readonly VectorCase[] = [
                 resource: 'document',
                 keys: [{}],
                 views: ['envelope'],
+                mode: 'require',
                 expect: { error: 'usage' },
             },
             {
@@ -1211,6 +1243,7 @@ export const cases: readonly VectorCase[] = [
                 resource: 'document',
                 keys: [],
                 views: [],
+                mode: 'filter',
                 expect: { error: 'usage' },
             },
         ],

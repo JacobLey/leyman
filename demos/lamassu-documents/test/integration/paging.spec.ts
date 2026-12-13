@@ -80,6 +80,7 @@ suite('Paging', () => {
 
                 const { visible, deniedCount } = await gate.fromKeys('document', keys, {
                     views: ['envelope'],
+                    mode: 'filter',
                 });
 
                 // 18 is archived, 16 and 14 have expired, and 15 is shared for the body only

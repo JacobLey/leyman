@@ -417,11 +417,15 @@ then that the gate has a `load`), then each row in order.
 - `read(resource, key, {views, optional?})` loads the row by key (memoized) and gates it; a row that doesn't exist and a row that is
   denied are both `{found: false}`, so existence never leaks. The key must name exactly the key columns, and the gate
   must have the resource's `load` (else `usage`).
-- `fromKeys(resource, keys, {views, optional?})` reads only the key columns of each object handed in, loads each row by
-  key (memoized) and gates the rows as `filter` does; a key with no row counts as denied. It is for rows a query
-  returned without the gate's say over what it selected (raw SQL, an ORM): any other field of such an object may come
-  from another row, so none is read. Each must be an object with a valid key (else `usage`), and the gate must have the
-  resource's `load` (else `usage`). A key handed in twice gives its row twice.
+- `fromKeys(resource, keys, {views, optional?, mode})` reads only the key columns of each object handed in, loads each
+  row by key (memoized) and gates the rows. It is for rows a query returned without the gate's say over what it
+  selected (raw SQL, an ORM): any other field of such an object may come from another row, so none is read. `mode` is
+  required, `filter` or `require` (else `usage`, checked after the views): whether a denied row is dropped or fails the
+  call is always the caller's explicit choice. With `filter` it returns as `filter` does, a key with no row counting
+  as denied; with `require`, as `require` does, a key with no row denied for each required view with a verdict
+  decided by `not-found` (definite, tier 0, every rule `not-evaluated`, no reasons), in key order among the others.
+  Each key must be an object with a valid key (else `usage`), and the gate must have the resource's `load` (else
+  `usage`). A key handed in twice gives its row twice.
 - `explain(resource, rows, {views, optional?})` returns a verdict for every unit, in order (section 8).
 - `fromCopies(resource, copies, {views, optional?})` decides from copies (section 10).
 - `unsafeBypass(resource, rows, {reason})` audits a bypass and then returns the rows unchecked, as handed in. The
@@ -438,7 +442,7 @@ to `{granted: true, value: <the key and that view's columns>}` or `{granted: fal
 
 ```text
 filter     -> { "visible": [Row ...], "deniedCount": integer }
-fromKeys   -> { "visible": [Row ...], "deniedCount": integer }
+fromKeys   -> as filter (mode filter) or as require (mode require)
 require    -> [Row ...]                         (one per row handed in, in order)
 read       -> { "found": false } | { "found": true, "value": Row }
 explain    -> [Verdict ...]                     (one per unit, in order)
@@ -627,7 +631,8 @@ fetcher always gets the key. A seal is a function of the binding, so the test ve
 ```text
 Verdict   = { "resource", "key", "view", "decision": "allow" | "deny" | "recheck",
               "decidedBy": { "kind": "allow" | "deny" | "near", "rule": Name }
-                         | { "kind": "no-allow" | "outside-scope" | "unbounded-service" | "needs-fresh-row" },
+                         | { "kind": "no-allow" | "outside-scope" | "unbounded-service" | "needs-fresh-row"
+                                     | "not-found" },
               "definite": boolean,
               "tier": integer,
               "rules": [ RuleOutcome ...],
@@ -701,7 +706,7 @@ World    = { "facts"?: { Name: value }, "resources"?: { Name: { "rows"?: [row ..
              "facts"?: { Name: [ { "key": object, "value": any } ... ] } } } }
 Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies" | "fromKeys", "resource": Name,
              "rows"?: [row ...], "key"?: object, "keys"?: [any ...], "views": [Name ...], "optional"?: [Name ...],
-             "result"?: any, "error"?: ErrorKind }
+             "mode"?: "filter" | "require", "result"?: any, "error"?: ErrorKind }
          | { "call": "unsafeBypass", "resource": Name, "rows": [row ...], "reason": any,
              "result"?: any, "error"?: ErrorKind }
          | { "call": "scope", "resource": Name, "views": [Name ...], "result"?: Scope, "error"?: ErrorKind }
@@ -710,15 +715,16 @@ ErrorKind = section 9's kind | "thrown"
 ```
 
 A call's `views` and `optional` are its argument of section 7.3, held flat: the call gets `{views, optional}`, leaving
-`optional` out when the call has none. An `unsafeBypass` call gets `{reason}`.
+`optional` out when the call has none, and a `fromKeys` call its `mode` too, when the vector has one (one without
+tests that a missing mode is `usage`). An `unsafeBypass` call gets `{reason}`.
 
 A case runs every call, in order, on one gate created from the case, with sources built from the world: a viewer fact
 or row fact is given a loader only if the world has it; a row fact loader answers each key with the world's value
 (leaving a key out of the world leaves it unanswered); a resource gets a `load` only if the world gives it `rows`. `log` and `audit`
 cover the whole case. A case with `createError` expects creating the gate to fail with that kind, and has no calls.
 A world holding a fact or resource the policy doesn't declare gives the gate a source it refuses (section 7). Each call
-has a `result` (the call's output as JSON) or an `error` (section 9's kind). `require` results that fail are
-`{ "error": "denied", "verdicts": [...] }`. Descriptions are `describePolicy` output. A `scope` call's result is the
+has a `result` (the call's output as JSON) or an `error` (section 9's kind). `require` results that fail, and
+those of `fromKeys` in `require` mode, are `{ "error": "denied", "verdicts": [...] }`. Descriptions are `describePolicy` output. A `scope` call's result is the
 scope as section 12 writes it, so an implementation's derivation is checked term for term; the generated cases also
 check that every row the gate allows is in it, and only those when it is exact.
 

@@ -138,20 +138,33 @@ const viewOptions = (
         ? { views: call.views }
         : { views: call.views, optional: call.optional }) as never;
 
+/**
+ * Runs a call that may fail with `LamassuDeniedError`, which the vectors record as a result with its verdicts.
+ *
+ * @param run - the call
+ * @returns its result, or `{ error: 'denied', verdicts }`
+ * @rejects {Error} any other error the call fails with, as it is
+ */
+const deniedAsResult = async (run: () => Promise<unknown>): Promise<unknown> => {
+    try {
+        return await run();
+    } catch (error) {
+        if (error instanceof LamassuDeniedError) {
+            return { error: 'denied', verdicts: error.verdicts };
+        }
+        throw error;
+    }
+};
+
 const callGate = async (gate: ReturnType<typeof createGate>, call: CallInput): Promise<unknown> => {
     switch (call.call) {
         case 'filter': {
             return gate.filter(call.resource, call.rows, viewOptions(call));
         }
         case 'require': {
-            try {
-                return await gate.require(call.resource, call.rows, viewOptions(call));
-            } catch (error) {
-                if (error instanceof LamassuDeniedError) {
-                    return { error: 'denied', verdicts: error.verdicts };
-                }
-                throw error;
-            }
+            return deniedAsResult(async () =>
+                gate.require(call.resource, call.rows, viewOptions(call))
+            );
         }
         case 'read': {
             return gate.read(call.resource, call.key, viewOptions(call));
@@ -169,7 +182,11 @@ const callGate = async (gate: ReturnType<typeof createGate>, call: CallInput): P
             return gate.scope(call.resource, { views: call.views as [string, ...string[]] });
         }
         case 'fromKeys': {
-            return gate.fromKeys(call.resource, call.keys as never, viewOptions(call));
+            const views: object = viewOptions(call);
+            const options = call.mode === undefined ? views : { ...views, mode: call.mode };
+            return deniedAsResult(async () =>
+                gate.fromKeys(call.resource, call.keys as never, options as never)
+            );
         }
         default: {
             throw new TypeError(`Unknown call ${String((call as { call: unknown }).call)}`);
@@ -323,9 +340,16 @@ const summarize = (call: CallVector): unknown => {
     }
     const result = call.result as Record<string, unknown>;
     switch (call.call) {
-        case 'filter':
-        case 'fromKeys': {
+        case 'filter': {
             return (result.visible as { id: string }[]).map(row => row.id);
+        }
+        case 'fromKeys': {
+            if (call.mode === 'filter') {
+                return (result.visible as { id: string }[]).map(row => row.id);
+            }
+            return result.error === undefined
+                ? (call.result as { id: string }[]).map(row => row.id)
+                : { error: 'denied' };
         }
         case 'require': {
             return result.error === undefined

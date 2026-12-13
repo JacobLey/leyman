@@ -126,8 +126,10 @@ export interface RuntimeGate {
     fromKeys: (
         resource: string,
         keys: readonly unknown[],
-        views: ViewRequest
-    ) => Promise<{ readonly visible: readonly Row[]; readonly deniedCount: number }>;
+        options: ViewRequest & { readonly mode: 'filter' | 'require' }
+    ) => Promise<
+        readonly Row[] | { readonly visible: readonly Row[]; readonly deniedCount: number }
+    >;
     unsafeUncheckedAggregate: <A>(
         resource: string,
         options: { readonly reason: string },
@@ -520,6 +522,19 @@ const columnsFor = (
     return columns;
 };
 
+/**
+ * A rule no evaluation reached.
+ *
+ * @param rule - a deny rule or a rule in play
+ * @returns a result with no outcome, which a verdict writes as `not-evaluated`
+ */
+const unevaluated = (rule: CompiledRule): RuleResult => ({
+    rule,
+    outcome: null,
+    causes: [],
+    missing: [],
+});
+
 const verdictOf = (resource: CompiledResource, unit: Unit): Verdict =>
     buildVerdict(
         { resource: resource.name, key: unit.row.key, view: unit.view.name },
@@ -672,6 +687,21 @@ export const createRuntimeGate = (
         }
         return play === 'near' ? view.near : [];
     };
+    /**
+     * The verdict for a key with no row: denied, by nothing but its absence, with no rule evaluated.
+     *
+     * @param resource - the resource the key names a row of
+     * @param key - the key as handed in, checked
+     * @param view - a required view, denied
+     * @returns a definite denial at tier 0, decided by `not-found`
+     */
+    const notFoundVerdict = (resource: CompiledResource, key: Key, view: CompiledView): Verdict =>
+        buildVerdict(
+            { key, resource: resource.name, view: view.name },
+            { decision: 'deny', decidedBy: { kind: 'not-found' }, definite: true, tier: 0 },
+            view.deny.map(rule => unevaluated(rule)),
+            inPlay(view).map(rule => unevaluated(rule))
+        );
 
     /**
      * Reads the columns a set of rules needs from a row, checking each against its declared type.
@@ -1585,7 +1615,12 @@ export const createRuntimeGate = (
         fromKeys: async (resourceName, keys, request) => {
             await ready();
             const resource = resourceOf(policy, resourceName);
-            viewRequest(resource, request);
+            const { required } = viewRequest(resource, request);
+            // Whether a denied row throws is always the caller's explicit choice
+            const mode = own(request, 'mode');
+            if (mode !== 'filter' && mode !== 'require') {
+                throw new LamassuUsageError("fromKeys needs mode: 'filter' or 'require'");
+            }
             const keyColumns = new Set(resource.key);
             // Only the key is read: anything else a query returned may belong to another row
             const prepared = rowList(keys).map(key =>
@@ -1600,15 +1635,42 @@ export const createRuntimeGate = (
                 resource,
                 new Map(prepared.map(key => [key.keyId, key.key]))
             );
-            const rows = prepared
-                .map(key => loaded.get(key.keyId))
-                .filter((row): row is Row => row !== null);
-            const { results } = await gated(resourceName, rows, request, loaderFail(resource));
-            const visible = results.filter((row): row is Row => row !== null);
-            return freeze({
-                visible: freeze(visible),
-                deniedCount: prepared.length - visible.length,
-            });
+            const found = prepared.map(key => loaded.get(key.keyId) as Row | null);
+            const rows = found.filter((row): row is Row => row !== null);
+            const { results, units, views } = await gated(
+                resourceName,
+                rows,
+                request,
+                loaderFail(resource)
+            );
+            if (mode === 'filter') {
+                const visible = results.filter((row): row is Row => row !== null);
+                return freeze({
+                    visible: freeze(visible),
+                    deniedCount: prepared.length - visible.length,
+                });
+            }
+            const denied: Verdict[] = [];
+            let index = 0;
+            for (const [at, row] of found.entries()) {
+                if (row === null) {
+                    denied.push(
+                        ...required.map(view => notFoundVerdict(resource, prepared[at]!.key, view))
+                    );
+                } else {
+                    const ofRow = units.slice(index * views, index * views + required.length);
+                    denied.push(
+                        ...ofRow
+                            .filter(unit => unit.verdict!.decision !== 'allow')
+                            .map(unit => unit.verdict!)
+                    );
+                    index += 1;
+                }
+            }
+            if (denied.length > 0) {
+                throw new LamassuDeniedError(denied);
+            }
+            return freeze(results as Row[]);
         },
         unsafeUncheckedAggregate: async (resourceName, aggregate, runAggregate) => {
             await ready();

@@ -65,6 +65,7 @@ export {
     type KeyOf,
     memorySources,
     type Fetching,
+    type FromKeysMode,
     type Policy,
     type ResourceLoader,
     type RowFactLoader,

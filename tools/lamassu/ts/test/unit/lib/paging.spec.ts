@@ -668,17 +668,27 @@ suite('fromKeys and unsafeUncheckedAggregate', () => {
             audit: () => {},
         });
         await expect(
-            gate.fromKeys('folder', [{ id: 'f1' }], { views: ['envelope'] })
+            gate.fromKeys('folder', [{ id: 'f1' }], { views: ['envelope'], mode: 'filter' })
         ).to.be.rejectedWith(LamassuUsageError);
         await expect(
-            gate.fromKeys('folder', 'f1' as never, { views: ['envelope'] })
+            gate.fromKeys('folder', 'f1' as never, { views: ['envelope'], mode: 'require' })
         ).to.be.rejectedWith(LamassuUsageError, 'rows must be an array');
+        // Whether a denied row throws is never left to a default
+        for (const mode of [undefined, 'drop', 'unsafeBypass']) {
+            await expect(
+                gate.fromKeys('folder', 'f1' as never, { views: ['envelope'], mode: mode as never })
+            ).to.be.rejectedWith(LamassuUsageError, "fromKeys needs mode: 'filter' or 'require'");
+        }
+        await expect(
+            // @ts-expect-error -- the mode is required
+            gate.fromKeys('folder', [{ id: 'f1' }], { views: ['envelope'] })
+        ).to.be.rejectedWith(LamassuUsageError, "fromKeys needs mode: 'filter' or 'require'");
         // The views are checked before the keys, and a key's values as a key's
         await expect(
-            gate.fromKeys('folder', 'f1' as never, { views: [] as never })
+            gate.fromKeys('folder', 'f1' as never, { views: [] as never, mode: 'filter' })
         ).to.be.rejectedWith(LamassuUsageError, 'views must name at least one required view');
         await expect(
-            gate.fromKeys('folder', [{ id: 5 }] as never, { views: ['envelope'] })
+            gate.fromKeys('folder', [{ id: 5 }] as never, { views: ['envelope'], mode: 'filter' })
         ).to.be.rejectedWith(LamassuUsageError, 'key id ');
     });
 
