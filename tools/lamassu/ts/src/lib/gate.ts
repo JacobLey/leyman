@@ -30,13 +30,15 @@ type Row = Readonly<Record<string, unknown>>;
 
 /**
  * What loaders are told about the request.
+ *
+ * @template S - the policy's subject type
  */
-export interface LoaderContext {
+export interface LoaderContext<S extends number | string = number | string> {
     /**
      * The user whose rights or boundary apply: a user, the user a delegated principal acts for, or the subject a service
      * acts about. `null` for an unbounded service.
      */
-    readonly subject: number | string | null;
+    readonly subject: S | null;
     readonly now: number;
 }
 

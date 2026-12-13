@@ -175,10 +175,12 @@ export type Viewed<
     };
 };
 
-type Loader<Value> = (context: LoaderContext) => Promise<Value> | Value;
-type BatchLoader<K, Value> = (
+type Loader<S extends number | string, Value> = (
+    context: LoaderContext<S>
+) => Promise<Value> | Value;
+type BatchLoader<S extends number | string, K, Value> = (
     keys: readonly K[],
-    context: LoaderContext
+    context: LoaderContext<S>
 ) => Promise<readonly Value[]> | readonly Value[];
 
 /**
@@ -200,7 +202,7 @@ type RowInput<T extends PolicyTypes, R extends ResourceName<T>> =
 export type ViewerFactLoader<
     T extends PolicyTypes,
     F extends string & keyof T['viewerFacts'],
-> = Loader<T['viewerFacts'][F]>;
+> = Loader<T['subject'], T['viewerFacts'][F]>;
 
 /**
  * A row fact's loader: one value per key, in order.
@@ -214,6 +216,7 @@ export type RowFactLoader<
     R extends ResourceName<T>,
     F extends string & keyof Resources<T>[R]['facts'],
 > = BatchLoader<
+    T['subject'],
     Pick<RowOf<T, R>, Resources<T>[R]['facts'][F]['key']>,
     Resources<T>[R]['facts'][F]['value']
 >;
@@ -225,6 +228,7 @@ export type RowFactLoader<
  * @template R - the name of the resource
  */
 export type ResourceLoader<T extends PolicyTypes, R extends ResourceName<T>> = BatchLoader<
+    T['subject'],
     KeyOf<T, R>,
     RowInput<T, R> | null
 >;
@@ -259,11 +263,13 @@ type RowFactLoaders<T extends PolicyTypes, R extends ResourceName<T>> = {
         keyof Resources<T>[R]['facts'],
         Resources<T>[R]['requiredFacts']
     >]?: BatchLoader<
+        T['subject'],
         Pick<RowOf<T, R>, Resources<T>[R]['facts'][N]['key']>,
         Resources<T>[R]['facts'][N]['value']
     >;
 } & {
     readonly [N in Resources<T>[R]['requiredFacts'] & keyof Resources<T>[R]['facts']]: BatchLoader<
+        T['subject'],
         Pick<RowOf<T, R>, Resources<T>[R]['facts'][N]['key']>,
         Resources<T>[R]['facts'][N]['value']
     >;
@@ -293,10 +299,12 @@ type NeedsSources<T extends PolicyTypes, R extends ResourceName<T>> = [
 export interface Sources<T extends PolicyTypes> {
     readonly facts: {
         readonly [N in Exclude<keyof T['viewerFacts'], T['requiredViewerFacts']>]?: Loader<
+            T['subject'],
             T['viewerFacts'][N]
         >;
     } & {
         readonly [N in T['requiredViewerFacts'] & keyof T['viewerFacts']]: Loader<
+            T['subject'],
             T['viewerFacts'][N]
         >;
     };

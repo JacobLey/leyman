@@ -1,10 +1,12 @@
 import type { PolicyTypes } from '#internal/lib/builder.js';
 import type { RowFactDocument } from '#internal/lib/document.js';
+import type { LoaderContext } from '#internal/lib/gate.js';
 import type {
     CandidateFetcher,
     Gate,
     GateOptions,
     Policy,
+    RowFactLoader,
     UntypedPolicy,
 } from '#internal/lib/policy.js';
 import type { Principal } from '#internal/lib/principal.js';
@@ -238,17 +240,18 @@ const asComparable = (value: unknown): string =>
  * @rejects {LamassuCheckError} for a key whose answer differs, or a record fact with two rows for one key
  * @rejects {LamassuUsageError} for a fact that isn't relational
  */
-export const checkRelation = async <T extends PolicyTypes>(options: {
+export const checkRelation = async <
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    F extends string & keyof T['resources'][R]['facts'],
+>(options: {
     readonly policy: Policy<T>;
-    readonly resource: ResourceName<T>;
-    readonly fact: string;
-    readonly load: (
-        keys: readonly Key[],
-        context: { readonly subject: number | string | null; readonly now: number }
-    ) => Promise<readonly unknown[]> | readonly unknown[];
+    readonly resource: R;
+    readonly fact: F;
+    readonly load: RowFactLoader<T, R, F>;
     readonly relation: readonly RelationRow[];
     readonly keys?: readonly Key[];
-    readonly subject?: number | string | null;
+    readonly subject?: T['subject'] | null;
     readonly now?: number;
 }): Promise<void> => {
     const { resource, relation, subject = null, now = 0 } = options;
@@ -265,7 +268,12 @@ export const checkRelation = async <T extends PolicyTypes>(options: {
         byId.set(id(key), Object.fromEntries(fact.key.map(column => [column, key[column]])));
     }
     const keys = byId.values().toArray();
-    const answers = await options.load(keys, { subject, now });
+    // The keys hold the fact's key columns, read from the caller's keys
+    const load = options.load as (
+        keys: readonly Key[],
+        context: LoaderContext<T['subject']>
+    ) => Promise<readonly unknown[]> | readonly unknown[];
+    const answers = await load(keys, { subject, now });
     const failures: string[] = [];
     for (const [index, key] of keys.entries()) {
         const matching = relation.filter(

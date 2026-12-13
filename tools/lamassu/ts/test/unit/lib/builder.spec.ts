@@ -332,16 +332,16 @@ suite('buildPolicy', () => {
             expectTypeOf<S['facts']>().toEqualTypeOf<
                 {
                     readonly suspended: (context: {
-                        readonly subject: number | string | null;
+                        readonly subject: string | null;
                         readonly now: number;
                     }) => boolean | Promise<boolean>;
                 } & {
                     readonly memberWorkspaces?: (context: {
-                        readonly subject: number | string | null;
+                        readonly subject: string | null;
                         readonly now: number;
                     }) => Promise<readonly string[]> | readonly string[];
                     readonly tier?: (context: {
-                        readonly subject: number | string | null;
+                        readonly subject: string | null;
                         readonly now: number;
                     }) => number | Promise<number | null> | null;
                 }
