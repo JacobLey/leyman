@@ -3,6 +3,7 @@ import type { PolicyDocument } from '#internal/lib/document.js';
 import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { Policy } from '#internal/lib/policy.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
+import type { Scope, ScopeFilter, ScopeTerm } from '#internal/lib/scope.js';
 import type { Verdict } from '#internal/lib/verdict.js';
 import type { CodeBehavior, CodeMap, VectorCall, VectorCase } from '#test/vectors/cases.js';
 import type { AllVectors } from '#test/vectors/files.js';
@@ -16,7 +17,13 @@ import {
     LamassuUsageError,
 } from '#internal/lib/errors.js';
 import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
-import { isMissingRequired, randomPolicy, referenceVerdicts } from '#test/helpers/reference.js';
+import {
+    isMissingRequired,
+    randomPolicy,
+    referenceVerdicts,
+    subjectOf,
+} from '#test/helpers/reference.js';
+import { isInScope } from '#test/helpers/scope-memory.js';
 import { domainWorld, randomPrincipal, randomWorld } from '#test/helpers/world.js';
 import { cases, codeRules, invalidPolicies, policies } from '#test/vectors/cases.js';
 
@@ -158,6 +165,9 @@ const callGate = async (gate: ReturnType<typeof createGate>, call: CallInput): P
         case 'unsafeBypass': {
             return gate.unsafeBypass(call.resource, call.rows, { reason: call.reason as string });
         }
+        case 'scope': {
+            return gate.scope(call.resource, { views: call.views as [string, ...string[]] });
+        }
         default: {
             throw new TypeError(`Unknown call ${String((call as { call: unknown }).call)}`);
         }
@@ -223,6 +233,70 @@ export const runCase = async (
     return toJson({ ...base, calls, log, audit }) as CaseVector;
 };
 
+const symbols: Readonly<Record<string, string>> = {
+    eq: '=',
+    ne: '<>',
+    lt: '<',
+    le: '<=',
+    gt: '>',
+    ge: '>=',
+    in: 'in',
+    intersects: '&&',
+};
+
+const renderTerm = (term: ScopeTerm): string => {
+    if ('column' in term) {
+        return term.column;
+    }
+    if ('field' in term) {
+        return `@.${term.field}`;
+    }
+    return 'element' in term ? '@' : JSON.stringify(term.value);
+};
+
+/**
+ * Writes a scope filter out short, for a hand-written expectation: `@` is a related set's element, `@.f` a related
+ * record's field.
+ *
+ * @param filter - a scope's branch or filter, or part of one
+ * @returns its text
+ */
+const renderFilter = (filter: ScopeFilter): string => {
+    if ('const' in filter) {
+        return String(filter.const);
+    }
+    if ('and' in filter || 'or' in filter) {
+        const op = 'and' in filter ? ' and ' : ' or ';
+        const parts = ('and' in filter ? filter.and : filter.or).map(part => renderFilter(part));
+        return `(${parts.join(op)})`;
+    }
+    if ('not' in filter) {
+        return `not ${renderFilter(filter.not)}`;
+    }
+    if ('isNull' in filter) {
+        return `${renderTerm(filter.isNull)} is null`;
+    }
+    if ('related' in filter || 'unrelated' in filter) {
+        const { fact, where } = 'related' in filter ? filter.related : filter.unrelated;
+        return `${'related' in filter ? 'some' : 'no'} ${fact}[${renderFilter(where)}]`;
+    }
+    if ('visible' in filter) {
+        const { view, via, where } = filter.visible;
+        return `${via.join(',')} in ${view}[${renderFilter(where)}]`;
+    }
+    const [op, [left, right]] = Object.entries(filter)[0]!;
+    return `${renderTerm(left)} ${symbols[op]!} ${renderTerm(right)}`;
+};
+
+/**
+ * Writes a scope out short: whether it is exact, each branch, and the filter.
+ *
+ * @param scope - a scope the gate derived
+ * @returns its text
+ */
+export const renderScope = (scope: Scope): string =>
+    `${scope.exact ? 'exact' : 'widened'}: ${scope.branches.map(branch => renderFilter(branch)).join(' | ') || 'nothing'}; ${renderFilter(scope.filter)}`;
+
 const describeVerdict = (verdict: Verdict): string => {
     const id = Object.values(verdict.key).join(',');
     const by =
@@ -256,6 +330,9 @@ const summarize = (call: CallVector): unknown => {
         }
         case 'read': {
             return result.found;
+        }
+        case 'scope': {
+            return renderScope(call.result as Scope);
         }
         case 'unsafeBypass': {
             return (call.result as { id: string }[]).map(row => row.id);
@@ -463,18 +540,62 @@ const randomPolicyCases = (): {
                 ),
             },
             withoutLoad: random.withoutLoad,
-            calls: Object.entries(views).map(
-                ([resource, names]): VectorCall => ({
+            // Each request is explained, then scoped: every row allowed is in the scope, and only those when exact
+            calls: Object.entries(views).flatMap(([resource, names]): VectorCall[] => [
+                {
                     resource,
                     call: 'explain',
                     rows: random.rows[resource as keyof typeof random.rows],
                     views: names,
                     expect: [],
-                })
-            ),
+                },
+                { resource, call: 'scope', views: names, expect: '' },
+            ]),
         };
     });
     return { policies: generated, cases: randomCases };
+};
+
+/**
+ * Checks a random case's scope against the rows the gate allowed: each is in it, and when it is exact no other row is.
+ *
+ * @param vectorCase - the case, for its name, world and principal
+ * @param vectorCase.name - what the case is named in the vectors
+ * @param vectorCase.world - its world
+ * @param vectorCase.principal - its principal
+ * @param setting - the case's policy
+ * @param setting.policy - the policy document
+ * @param scope - the scope the gate derived
+ * @param allowed - the rows the gate allowed, by the call before
+ * @throws {Error} when the scope disagrees with the gate
+ */
+const checkScope = (
+    vectorCase: {
+        readonly name: string;
+        readonly world: MemoryWorld;
+        readonly principal: Principal;
+    },
+    setting: { readonly policy: PolicyDocument },
+    scope: Scope,
+    allowed: readonly Readonly<Record<string, unknown>>[]
+): void => {
+    const rows = vectorCase.world.resources?.[scope.resource]?.rows ?? [];
+    const world = {
+        policy: setting.policy,
+        world: vectorCase.world,
+        subject: subjectOf(vectorCase.principal),
+    };
+    const inScope = rows.filter(row => isInScope(world, scope, row));
+    const isAllowed = (row: Readonly<Record<string, unknown>>) =>
+        allowed.some(other => other.id === row.id);
+    if (
+        allowed.some(row => inScope.every(other => other.id !== row.id)) ||
+        (scope.exact && inScope.some(row => !isAllowed(row)))
+    ) {
+        throw new Error(
+            `${vectorCase.name}: the scope of ${scope.resource} disagrees with the gate`
+        );
+    }
 };
 
 /**
@@ -541,7 +662,12 @@ export const computeVectors = async (specVersion: string): Promise<AllVectors> =
         if ((result.createError !== undefined) !== isMissingRequired(setting)) {
             throw new Error(`${vectorCase.name}: gate creation disagrees with the reference model`);
         }
+        let allowed: readonly Readonly<Record<string, unknown>>[] = [];
         for (const call of result.calls) {
+            if (call.call === 'scope') {
+                checkScope(vectorCase, setting, call.result as Scope, allowed);
+                continue;
+            }
             const input = call as CallInput & {
                 readonly rows: readonly Readonly<Record<string, unknown>>[];
                 readonly views: readonly string[];
@@ -556,6 +682,12 @@ export const computeVectors = async (specVersion: string): Promise<AllVectors> =
             ) {
                 throw new Error(`${vectorCase.name}: the gate disagrees with the reference model`);
             }
+            // A row is allowed when every view requested is
+            allowed = input.rows.filter((_row, index) =>
+                (call.result as Verdict[])
+                    .slice(index * input.views.length, (index + 1) * input.views.length)
+                    .every(verdict => verdict.decision === 'allow')
+            );
         }
         computed.push(result);
     }
@@ -582,7 +714,6 @@ export const computeVectors = async (specVersion: string): Promise<AllVectors> =
             policy: id,
             description: toJson(describePolicy(policy)),
         })),
-        scopes: [],
         cases: computed,
     };
 };

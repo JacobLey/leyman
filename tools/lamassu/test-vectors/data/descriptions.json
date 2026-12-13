@@ -56,7 +56,11 @@
                       "documentId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -67,7 +71,11 @@
                       "malware"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -78,9 +86,27 @@
                       "documentId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -111,7 +137,8 @@
                 "name": "share",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "keyAndSubject"
               },
               {
                 "tier": 5,
@@ -120,7 +147,8 @@
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ]
+                ],
+                "relation": "key"
               },
               {
                 "tier": 6,
@@ -129,7 +157,8 @@
                 "name": "legalHold",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "key"
               },
               {
                 "tier": 7,
@@ -157,7 +186,11 @@
                       "createdBy"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "member",
@@ -166,7 +199,11 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "orgAdmin",
@@ -175,7 +212,11 @@
                       "orgId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "shared",
@@ -184,7 +225,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -195,14 +240,22 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "suspended",
                     "tier": 3,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -213,7 +266,11 @@
                       "createdBy"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "member",
@@ -222,9 +279,27 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               },
               "envelope": {
                 "columns": [
@@ -244,7 +319,11 @@
                       "createdBy"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "member",
@@ -253,7 +332,11 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "shared",
@@ -262,7 +345,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "inVisibleFolder",
@@ -271,7 +358,11 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -280,7 +371,11 @@
                     "tier": 3,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -291,7 +386,11 @@
                       "createdBy"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "member",
@@ -300,7 +399,11 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "orgMember",
@@ -309,9 +412,27 @@
                       "orgId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -342,7 +463,8 @@
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ]
+                ],
+                "relation": "key"
               }
             ],
             "views": {
@@ -361,7 +483,11 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "orgAdmin",
@@ -370,7 +496,11 @@
                       "orgId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -379,7 +509,11 @@
                     "tier": 3,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -390,9 +524,27 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -458,7 +610,11 @@
                       "documentId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -469,7 +625,11 @@
                       "malware"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -480,9 +640,27 @@
                       "documentId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -513,7 +691,8 @@
                 "name": "share",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "keyAndSubject"
               },
               {
                 "tier": 5,
@@ -522,7 +701,8 @@
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ]
+                ],
+                "relation": "key"
               },
               {
                 "tier": 6,
@@ -531,7 +711,8 @@
                 "name": "legalHold",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "key"
               },
               {
                 "tier": 7,
@@ -570,7 +751,11 @@
                       "id"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -581,14 +766,22 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "suspended",
                     "tier": 3,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -599,7 +792,11 @@
                       "createdBy"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "member",
@@ -608,9 +805,27 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               },
               "envelope": {
                 "columns": [
@@ -630,7 +845,11 @@
                       "createdBy"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "member",
@@ -639,7 +858,11 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "shared",
@@ -648,7 +871,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "inVisibleFolder",
@@ -657,7 +884,11 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -666,7 +897,11 @@
                     "tier": 3,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -677,7 +912,11 @@
                       "createdBy"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "member",
@@ -686,7 +925,11 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "orgMember",
@@ -695,9 +938,27 @@
                       "orgId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -728,7 +989,8 @@
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ]
+                ],
+                "relation": "key"
               }
             ],
             "views": {
@@ -747,7 +1009,11 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "orgAdmin",
@@ -756,7 +1022,11 @@
                       "orgId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -765,7 +1035,11 @@
                     "tier": 3,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -776,9 +1050,27 @@
                       "workspaceId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -818,7 +1110,11 @@
                       "label"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "notEqA",
@@ -827,7 +1123,11 @@
                       "label"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "small",
@@ -836,7 +1136,11 @@
                       "size"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "notSmall",
@@ -845,7 +1149,11 @@
                       "size"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "tagged",
@@ -854,7 +1162,11 @@
                       "tags"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "noSize",
@@ -863,7 +1175,11 @@
                       "size"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "mine",
@@ -872,7 +1188,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "underLimit",
@@ -881,11 +1201,29 @@
                       "size"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -939,11 +1277,29 @@
                       "orgId"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -979,7 +1335,11 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -990,10 +1350,48 @@
                       "matterId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/memo/views/body/deny/0/condition",
+                          "reason": "negated-visible"
+                        }
+                      ]
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/memo/views/body/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/memo/views/body/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/memo/views/body/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  }
+                }
               },
               "clean": {
                 "columns": [
@@ -1007,11 +1405,39 @@
                       "matterId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/memo/views/clean/allow/0/condition/not",
+                          "reason": "negated-visible"
+                        }
+                      ]
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/memo/views/clean/allow/0/condition/not",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               },
               "home": {
                 "columns": [
@@ -1023,7 +1449,11 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -1034,10 +1464,28 @@
                       "orgId"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -1094,11 +1542,38 @@
                       "day"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/slot/views/open/deny/0/condition/and/0/not",
+                        "reason": "opaque-fact"
+                      },
+                      {
+                        "path": "/resources/slot/views/open/deny/0/condition/and/1",
+                        "reason": "opaque-fact"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -1112,7 +1587,8 @@
                 "key": [
                   "roomId",
                   "day"
-                ]
+                ],
+                "relation": null
               }
             ],
             "views": {
@@ -1132,7 +1608,11 @@
                       "closesAt"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -1144,10 +1624,64 @@
                       "day"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/slot/views/open/deny/0/condition/and/0/not",
+                          "reason": "opaque-fact"
+                        },
+                        {
+                          "path": "/resources/slot/views/open/deny/0/condition/and/1",
+                          "reason": "opaque-fact"
+                        }
+                      ]
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/slot/views/open/deny/0/condition/and/0/not",
+                        "reason": "opaque-fact"
+                      },
+                      {
+                        "path": "/resources/slot/views/open/deny/0/condition/and/1",
+                        "reason": "opaque-fact"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/slot/views/open/deny/0/condition/and/0/not",
+                        "reason": "opaque-fact"
+                      },
+                      {
+                        "path": "/resources/slot/views/open/deny/0/condition/and/1",
+                        "reason": "opaque-fact"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/slot/views/open/deny/0/condition/and/0/not",
+                        "reason": "opaque-fact"
+                      },
+                      {
+                        "path": "/resources/slot/views/open/deny/0/condition/and/1",
+                        "reason": "opaque-fact"
+                      }
+                    ]
+                  }
+                }
               }
             }
           }
@@ -1201,7 +1735,11 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -1212,10 +1750,48 @@
                       "secretId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/note/views/body/deny/0/condition",
+                          "reason": "negated-visible"
+                        }
+                      ]
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/note/views/body/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/note/views/body/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/note/views/body/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  }
+                }
               }
             }
           },
@@ -1228,7 +1804,8 @@
                 "name": "hint",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": null
               },
               {
                 "tier": 2,
@@ -1237,7 +1814,8 @@
                 "name": "vetted",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": null
               },
               {
                 "tier": 3,
@@ -1246,7 +1824,8 @@
                 "name": "locked",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": null
               }
             ],
             "views": {
@@ -1263,7 +1842,16 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/secret/views/read/allow/0/condition",
+                          "reason": "opaque-fact"
+                        }
+                      ]
+                    }
                   },
                   {
                     "name": "vetted",
@@ -1272,7 +1860,16 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/secret/views/read/allow/1/condition",
+                          "reason": "opaque-fact"
+                        }
+                      ]
+                    }
                   }
                 ],
                 "deny": [
@@ -1283,7 +1880,11 @@
                       "level"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "locked",
@@ -1292,10 +1893,56 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/secret/views/read/deny/1/condition",
+                          "reason": "opaque-fact"
+                        }
+                      ]
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/secret/views/read/deny/1/condition",
+                        "reason": "opaque-fact"
+                      },
+                      {
+                        "path": "/resources/secret/views/read/allow/0/condition",
+                        "reason": "opaque-fact"
+                      },
+                      {
+                        "path": "/resources/secret/views/read/allow/1/condition",
+                        "reason": "opaque-fact"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/secret/views/read/deny/1/condition",
+                        "reason": "opaque-fact"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/secret/views/read/deny/1/condition",
+                        "reason": "opaque-fact"
+                      }
+                    ]
+                  }
+                }
               }
             }
           }
@@ -1345,11 +1992,38 @@
                       "ticketId"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/ticket/views/summary/deny/0/condition/not",
+                        "reason": "code"
+                      },
+                      {
+                        "path": "/resources/ticket/views/summary/allow/0/condition",
+                        "reason": "code"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -1373,7 +2047,16 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": false,
-                    "code": true
+                    "code": true,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/ticket/views/risky/allow/0/condition",
+                          "reason": "code"
+                        }
+                      ]
+                    }
                   }
                 ],
                 "deny": [
@@ -1384,10 +2067,52 @@
                       "size"
                     ],
                     "copySafe": false,
-                    "code": true
+                    "code": true,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/ticket/views/risky/deny/0/condition/not",
+                          "reason": "code"
+                        }
+                      ]
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/ticket/views/risky/deny/0/condition/not",
+                        "reason": "code"
+                      },
+                      {
+                        "path": "/resources/ticket/views/risky/allow/0/condition",
+                        "reason": "code"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/ticket/views/risky/deny/0/condition/not",
+                        "reason": "code"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/ticket/views/risky/deny/0/condition/not",
+                        "reason": "code"
+                      }
+                    ]
+                  }
+                }
               },
               "summary": {
                 "columns": [
@@ -1402,7 +2127,16 @@
                       "number"
                     ],
                     "copySafe": false,
-                    "code": true
+                    "code": true,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/ticket/views/summary/allow/0/condition",
+                          "reason": "code"
+                        }
+                      ]
+                    }
                   }
                 ],
                 "deny": [
@@ -1413,10 +2147,52 @@
                       "size"
                     ],
                     "copySafe": false,
-                    "code": true
+                    "code": true,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/ticket/views/summary/deny/0/condition/not",
+                          "reason": "code"
+                        }
+                      ]
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/ticket/views/summary/deny/0/condition/not",
+                        "reason": "code"
+                      },
+                      {
+                        "path": "/resources/ticket/views/summary/allow/0/condition",
+                        "reason": "code"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/ticket/views/summary/deny/0/condition/not",
+                        "reason": "code"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/ticket/views/summary/deny/0/condition/not",
+                        "reason": "code"
+                      }
+                    ]
+                  }
+                }
               },
               "vipOnly": {
                 "columns": [
@@ -1428,11 +2204,39 @@
                     "tier": 1,
                     "columns": [],
                     "copySafe": false,
-                    "code": true
+                    "code": true,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/ticket/views/vipOnly/allow/0/condition",
+                          "reason": "code"
+                        }
+                      ]
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/ticket/views/vipOnly/allow/0/condition",
+                        "reason": "code"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -1537,7 +2341,11 @@
                       "id"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -1548,10 +2356,48 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/hub/views/x/deny/0/condition",
+                          "reason": "negated-visible"
+                        }
+                      ]
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/hub/views/x/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/hub/views/x/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/hub/views/x/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  }
+                }
               },
               "y": {
                 "columns": [
@@ -1565,7 +2411,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
@@ -1577,9 +2427,27 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -1596,11 +2464,29 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               },
               "q": {
                 "columns": [
@@ -1612,11 +2498,29 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -1647,11 +2551,296 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "policy": "relations",
+      "description": {
+        "required": {
+          "viewerFacts": [],
+          "rowFacts": {
+            "doc": [
+              "held"
+            ]
+          },
+          "loaders": []
+        },
+        "delegations": [
+          {
+            "from": "doc.main",
+            "to": "org.main"
+          }
+        ],
+        "delegationDepth": 1,
+        "resources": {
+          "doc": {
+            "tiers": [
+              {
+                "tier": 1,
+                "readByDeny": false,
+                "kind": "viewer",
+                "name": "kinds"
+              },
+              {
+                "tier": 2,
+                "readByDeny": false,
+                "kind": "row",
+                "name": "orgAncestors",
+                "key": [
+                  "orgId"
+                ],
+                "relation": "key"
+              },
+              {
+                "tier": 3,
+                "readByDeny": false,
+                "kind": "row",
+                "name": "grant",
+                "key": [
+                  "id"
+                ],
+                "relation": "keyAndSubject"
+              },
+              {
+                "tier": 4,
+                "readByDeny": false,
+                "kind": "row",
+                "name": "score",
+                "key": [
+                  "id"
+                ],
+                "relation": null
+              },
+              {
+                "tier": 5,
+                "readByDeny": true,
+                "kind": "row",
+                "name": "held",
+                "key": [
+                  "orgId"
+                ],
+                "relation": "key"
+              },
+              {
+                "tier": 6,
+                "readByDeny": false,
+                "kind": "visible",
+                "name": "visible(org.main, via orgId)",
+                "view": "org.main",
+                "via": [
+                  "orgId"
+                ],
+                "self": false
+              }
+            ],
+            "views": {
+              "main": {
+                "columns": [
+                  "id",
+                  "kind"
+                ],
+                "allow": [
+                  {
+                    "name": "owner",
+                    "tier": 0,
+                    "columns": [
+                      "ownerId"
+                    ],
+                    "copySafe": false,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  },
+                  {
+                    "name": "kind",
+                    "tier": 1,
+                    "columns": [
+                      "kind"
+                    ],
+                    "copySafe": false,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  },
+                  {
+                    "name": "inOrg",
+                    "tier": 2,
+                    "columns": [
+                      "orgId"
+                    ],
+                    "copySafe": false,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  },
+                  {
+                    "name": "granted",
+                    "tier": 3,
+                    "columns": [
+                      "id"
+                    ],
+                    "copySafe": true,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  },
+                  {
+                    "name": "openOrg",
+                    "tier": 6,
+                    "columns": [
+                      "orgId"
+                    ],
+                    "copySafe": false,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "held",
+                    "tier": 5,
+                    "columns": [
+                      "orgId"
+                    ],
+                    "copySafe": false,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  }
+                ],
+                "near": [
+                  {
+                    "name": "owner",
+                    "tier": 0,
+                    "columns": [
+                      "ownerId"
+                    ],
+                    "copySafe": false,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  },
+                  {
+                    "name": "scored",
+                    "tier": 4,
+                    "columns": [
+                      "id"
+                    ],
+                    "copySafe": true,
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/doc/views/main/near/1/condition",
+                          "reason": "opaque-fact"
+                        }
+                      ]
+                    }
+                  }
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/doc/views/main/near/1/condition",
+                        "reason": "opaque-fact"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
+              }
+            }
+          },
+          "org": {
+            "tiers": [],
+            "views": {
+              "main": {
+                "columns": [
+                  "id"
+                ],
+                "allow": [
+                  {
+                    "name": "open",
+                    "tier": 0,
+                    "columns": [
+                      "open"
+                    ],
+                    "copySafe": false,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  }
+                ],
+                "deny": [],
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -1728,7 +2917,11 @@
                       "id"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
@@ -1737,14 +2930,22 @@
                       "malware"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow2",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -1756,10 +2957,43 @@
                       "filename"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/1/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/1/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/1/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  }
+                }
               }
             }
           },
@@ -1778,7 +3012,8 @@
                 "name": "share",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "keyAndSubject"
               },
               {
                 "tier": 3,
@@ -1787,7 +3022,8 @@
                 "name": "legalHold",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "key"
               },
               {
                 "tier": 4,
@@ -1826,7 +3062,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
@@ -1837,7 +3077,11 @@
                       "folderId"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow2",
@@ -1846,7 +3090,11 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -1855,7 +3103,11 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -1867,9 +3119,37 @@
                       "id"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/1/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/1/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               },
               "envelope": {
                 "columns": [
@@ -1890,7 +3170,11 @@
                       "createdAt"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "deny1",
@@ -1899,7 +3183,16 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/document/views/envelope/deny/1/condition",
+                          "reason": "negated-visible"
+                        }
+                      ]
+                    }
                   }
                 ],
                 "near": [
@@ -1912,9 +3205,42 @@
                       "id"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/1/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/1/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/1/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  }
+                }
               }
             }
           },
@@ -1941,7 +3267,11 @@
                     "tier": 1,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -1952,10 +3282,28 @@
                       "orgId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -1999,7 +3347,11 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
@@ -2009,9 +3361,27 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -2030,7 +3400,8 @@
                 "name": "legalHold",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "key"
               },
               {
                 "tier": 3,
@@ -2039,7 +3410,8 @@
                 "name": "share",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "keyAndSubject"
               },
               {
                 "tier": 4,
@@ -2067,7 +3439,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
@@ -2077,7 +3453,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow2",
@@ -2086,7 +3466,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -2098,10 +3482,28 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               },
               "envelope": {
                 "columns": [
@@ -2121,7 +3523,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -2133,10 +3539,28 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -2169,25 +3593,51 @@
                     "tier": 1,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
                     "tier": 2,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow2",
                     "tier": 2,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -2239,16 +3689,38 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "near1",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -2273,7 +3745,8 @@
                 "name": "share",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "keyAndSubject"
               },
               {
                 "tier": 4,
@@ -2301,7 +3774,11 @@
                       "createdAt"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -2312,7 +3789,11 @@
                       "archivedAt"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "deny1",
@@ -2322,10 +3803,28 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               },
               "envelope": {
                 "columns": [
@@ -2345,7 +3844,11 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
@@ -2354,7 +3857,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow2",
@@ -2363,11 +3870,29 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -2395,17 +3920,39 @@
                     "tier": 1,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "deny1",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -2472,7 +4019,11 @@
                       "documentId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -2481,7 +4032,11 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -2490,7 +4045,11 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "near1",
@@ -2500,9 +4059,37 @@
                       "documentId"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/attachment/views/content/near/1/condition/or/1/not/or/1",
+                          "reason": "negated-visible"
+                        }
+                      ]
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/attachment/views/content/near/1/condition/or/1/not/or/1",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -2521,7 +4108,8 @@
                 "name": "legalHold",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "key"
               },
               {
                 "tier": 3,
@@ -2530,7 +4118,8 @@
                 "name": "share",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "keyAndSubject"
               }
             ],
             "views": {
@@ -2549,9 +4138,27 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               },
               "envelope": {
                 "columns": [
@@ -2572,7 +4179,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
@@ -2582,7 +4193,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -2594,10 +4209,28 @@
                       "id"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -2616,7 +4249,8 @@
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ]
+                ],
+                "relation": "key"
               }
             ],
             "views": {
@@ -2633,7 +4267,11 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
@@ -2642,7 +4280,11 @@
                       "orgId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -2653,14 +4295,22 @@
                       "orgId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "deny1",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -2671,9 +4321,27 @@
                       "orgId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -2767,14 +4435,22 @@
                       "documentId"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow2",
@@ -2783,7 +4459,11 @@
                       "documentId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -2795,7 +4475,16 @@
                       "documentId"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/attachment/views/content/deny/0/condition/or/1",
+                          "reason": "negated-visible"
+                        }
+                      ]
+                    }
                   }
                 ],
                 "near": [
@@ -2806,16 +4495,53 @@
                       "documentId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "near1",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/attachment/views/content/deny/0/condition/or/1",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/attachment/views/content/deny/0/condition/or/1",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/attachment/views/content/deny/0/condition/or/1",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  }
+                }
               }
             }
           },
@@ -2834,7 +4560,8 @@
                 "name": "legalHold",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "key"
               },
               {
                 "tier": 3,
@@ -2873,7 +4600,16 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/document/views/body/allow/0/condition/not/and/0",
+                          "reason": "negated-visible"
+                        }
+                      ]
+                    }
                   }
                 ],
                 "deny": [],
@@ -2885,7 +4621,11 @@
                       "id"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "near1",
@@ -2894,9 +4634,32 @@
                       "id"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/body/allow/0/condition/not/and/0",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               },
               "envelope": {
                 "columns": [
@@ -2916,11 +4679,29 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           },
@@ -2953,14 +4734,22 @@
                     "tier": 2,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -2969,10 +4758,28 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }
@@ -3060,7 +4867,11 @@
                       "documentId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -3071,10 +4882,51 @@
                       "documentId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/0/condition",
+                        "reason": "negated-visible"
+                      },
+                      {
+                        "path": "/resources/document/views/envelope/allow/1/condition/or/0/not",
+                        "reason": "negated-visible"
+                      },
+                      {
+                        "path": "/resources/document/views/envelope/allow/2/condition/and/1/or/1",
+                        "reason": "two-row-facts"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  }
+                }
               }
             }
           },
@@ -3105,7 +4957,8 @@
                 "name": "share",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "keyAndSubject"
               },
               {
                 "tier": 5,
@@ -3114,7 +4967,8 @@
                 "name": "legalHold",
                 "key": [
                   "id"
-                ]
+                ],
+                "relation": "key"
               },
               {
                 "tier": 6,
@@ -3123,7 +4977,8 @@
                 "name": "orgAncestors",
                 "key": [
                   "orgId"
-                ]
+                ],
+                "relation": "key"
               },
               {
                 "tier": 7,
@@ -3163,7 +5018,11 @@
                       "orgId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -3174,7 +5033,11 @@
                       "id"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -3185,7 +5048,11 @@
                       "id"
                     ],
                     "copySafe": false,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "near1",
@@ -3194,9 +5061,50 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/0/condition",
+                        "reason": "negated-visible"
+                      },
+                      {
+                        "path": "/resources/document/views/envelope/allow/1/condition/or/0/not",
+                        "reason": "negated-visible"
+                      },
+                      {
+                        "path": "/resources/document/views/envelope/allow/2/condition/and/1/or/1",
+                        "reason": "two-row-facts"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  }
+                }
               },
               "envelope": {
                 "columns": [
@@ -3216,7 +5124,11 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
@@ -3226,7 +5138,16 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/document/views/envelope/allow/1/condition/or/0/not",
+                          "reason": "negated-visible"
+                        }
+                      ]
+                    }
                   },
                   {
                     "name": "allow2",
@@ -3237,7 +5158,16 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/document/views/envelope/allow/2/condition/and/1/or/1",
+                          "reason": "two-row-facts"
+                        }
+                      ]
+                    }
                   }
                 ],
                 "deny": [
@@ -3248,10 +5178,56 @@
                       "folderId"
                     ],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": false,
+                      "widened": [
+                        {
+                          "path": "/resources/document/views/envelope/deny/0/condition",
+                          "reason": "negated-visible"
+                        }
+                      ]
+                    }
                   }
                 ],
-                "near": []
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/0/condition",
+                        "reason": "negated-visible"
+                      },
+                      {
+                        "path": "/resources/document/views/envelope/allow/1/condition/or/0/not",
+                        "reason": "negated-visible"
+                      },
+                      {
+                        "path": "/resources/document/views/envelope/allow/2/condition/and/1/or/1",
+                        "reason": "two-row-facts"
+                      }
+                    ]
+                  },
+                  "service": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  },
+                  "unboundedService": {
+                    "exact": false,
+                    "widened": [
+                      {
+                        "path": "/resources/document/views/envelope/deny/0/condition",
+                        "reason": "negated-visible"
+                      }
+                    ]
+                  }
+                }
               }
             }
           },
@@ -3278,14 +5254,22 @@
                     "tier": 1,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   },
                   {
                     "name": "allow1",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "deny": [
@@ -3294,7 +5278,11 @@
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
                 ],
                 "near": [
@@ -3303,9 +5291,27 @@
                     "tier": 1,
                     "columns": [],
                     "copySafe": true,
-                    "code": false
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
                   }
-                ]
+                ],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
               }
             }
           }

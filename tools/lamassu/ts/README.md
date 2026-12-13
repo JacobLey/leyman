@@ -135,6 +135,14 @@ The gate loads facts in a fixed order of tiers: viewer facts, then row facts, th
 
 Every fact a deny rule reads must have a source, which the types enforce and `createGate` checks. It also refuses a source for a fact or resource the policy doesn't declare, which is most likely a misspelled name. An allow rule whose facts have no source is unknown, so it can't hold, and its verdict outcome says `missing-source`.
 
+### Scopes
+
+Checking rows one by one is fine for the rows a page shows, but listing a page means asking the database for rows the principal may see, and counting them means asking it for all of them. For that the policy has to become a query: the same decision, written as a `WHERE` clause, so the database returns only what the gate would allow.
+
+A rule can only become a query if everything it reads is in the database. Columns are, and so is a row fact once you say which table it comes from. Declare `relation: 'key'` on a row fact that is read from a table matched on its key columns, or `relation: 'keyAndSubject'` for one matched on the subject too (a share to the user). Such a fact is a set (the elements of the matching rows), a nullable record (the one matching row) or a boolean (whether one matches), and a key that can match no row, with a null column or no subject, has its empty value without a call to the loader. Your loader must answer the way the table would.
+
+`gate.scope(resource, { views })` derives that filter as plain data: branches (one per allow rule, so each can be queried on its own) and a filter they share, with three-valued meaning that matches SQL's. It is always a superset of what the gate allows. Where a rule can't be written as a filter (a code rule, a row fact with no relation, a delegation under a `not`) the scope is widened there to true and says where, and `exact` is false; hand what such a query returns to `filter`. `describePolicy` reports, for each rule and view, whether its scope is exact.
+
 ### Principals
 
 | `principal`                                          | Rules                                              |
@@ -168,15 +176,15 @@ A policy is plain data, with a JSON Schema at `lamassu/policy.schema.json`. `pol
 
 ## API
 
-| Export                             | What it does                                                                                 |
-| ---------------------------------- | -------------------------------------------------------------------------------------------- |
-| `defineSchema(schema)`             | declares a schema                                                                            |
-| `buildPolicy(schema, rules)`       | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer  |
-| `definePolicy(document, { code })` | checks and compiles a policy document read from a file, typed loosely                        |
-| `describePolicy(policy)`           | tiers, each rule's tier and copy-safety, required sources and delegations                    |
-| `createGate(policy, options)`      | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `unsafeBypass` |
-| `memorySources(policy, world)`     | loaders over values in memory, with a log of every call, for tests                           |
-| `SPEC_VERSION`                     | the version of the specification this package implements                                     |
+| Export                             | What it does                                                                                          |
+| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `defineSchema(schema)`             | declares a schema                                                                                     |
+| `buildPolicy(schema, rules)`       | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer           |
+| `definePolicy(document, { code })` | checks and compiles a policy document read from a file, typed loosely                                 |
+| `describePolicy(policy)`           | tiers, each rule's tier, copy-safety and scope exactness, required sources and delegations            |
+| `createGate(policy, options)`      | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `scope`, `unsafeBypass` |
+| `memorySources(policy, world)`     | loaders over values in memory, with a log of every call, for tests                                    |
+| `SPEC_VERSION`                     | the version of the specification this package implements                                              |
 
 `Policy` is a type only: a policy comes from `buildPolicy` or `definePolicy`.
 

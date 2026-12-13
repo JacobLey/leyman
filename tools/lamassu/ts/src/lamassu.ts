@@ -9,6 +9,7 @@ export {
     type Kit,
     type Op,
     type PolicyTypes,
+    type RelationalType,
     type ResourceInput,
     type ResourceRules,
     type RowFactInput,
@@ -23,11 +24,13 @@ export {
 export type {
     PolicyDescription,
     RuleDescription,
+    ScopeDescription,
     TierDescription,
 } from '#internal/lib/describe.js';
 export type {
     CodeDocument,
     Condition,
+    FactRelation,
     FactType,
     Operand,
     PolicyDocument,
@@ -65,5 +68,14 @@ export {
     type Views,
 } from '#internal/lib/policy.js';
 export type { AuditEntry, Principal } from '#internal/lib/principal.js';
+export type {
+    Scope,
+    ScopeComparison,
+    ScopeFilter,
+    ScopeTerm,
+    ScopeTest,
+    Widened,
+    WidenReason,
+} from '#internal/lib/scope.js';
 export { SPEC_VERSION } from '#internal/lib/spec-version.js';
 export type { DecidedBy, Key, RuleOutcome, Verdict } from '#internal/lib/verdict.js';

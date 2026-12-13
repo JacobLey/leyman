@@ -2,7 +2,8 @@ import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { analyze } from '#internal/lib/analyze.js';
 import { describeCompiled } from '#internal/lib/describe.js';
-import { domainDocument } from '#test/helpers/domain.js';
+import { copyDocument, domainDocument } from '#test/helpers/domain.js';
+import { setAt } from '#test/helpers/pointer.js';
 
 suite('describeCompiled', () => {
     test('Describes what the analyzer derived, as plain data', () => {
@@ -19,7 +20,14 @@ suite('describeCompiled', () => {
             { tier: 1, kind: 'viewer', name: 'memberWorkspaces', readByDeny: false },
             { tier: 2, kind: 'viewer', name: 'adminOrgs', readByDeny: false },
             { tier: 3, kind: 'viewer', name: 'suspended', readByDeny: true },
-            { tier: 4, kind: 'row', name: 'orgAncestors', key: ['orgId'], readByDeny: false },
+            {
+                tier: 4,
+                kind: 'row',
+                name: 'orgAncestors',
+                key: ['orgId'],
+                relation: 'key',
+                readByDeny: false,
+            },
         ]);
         expect(description.resources.document?.tiers.map(tier => tier.name)).to.deep.equal([
             'memberWorkspaces',
@@ -50,10 +58,18 @@ suite('describeCompiled', () => {
                     columns: ['documentId'],
                     copySafe: true,
                     code: false,
+                    scope: { exact: true, widened: [] },
                 },
             ],
             deny: [
-                { name: 'malware', tier: 0, columns: ['malware'], copySafe: false, code: false },
+                {
+                    name: 'malware',
+                    tier: 0,
+                    columns: ['malware'],
+                    copySafe: false,
+                    code: false,
+                    scope: { exact: true, widened: [] },
+                },
             ],
             near: [
                 {
@@ -62,8 +78,14 @@ suite('describeCompiled', () => {
                     columns: ['documentId'],
                     copySafe: true,
                     code: false,
+                    scope: { exact: true, widened: [] },
                 },
             ],
+            scope: {
+                user: { exact: true, widened: [] },
+                service: { exact: true, widened: [] },
+                unboundedService: { exact: true, widened: [] },
+            },
         });
         expect(
             description.resources.document?.views.envelope?.near.map(rule => rule.name)
@@ -71,5 +93,52 @@ suite('describeCompiled', () => {
         expect(
             description.resources.document?.views.body?.near.map(rule => rule.name)
         ).to.deep.equal(['author', 'member']);
+    });
+
+    test('Describes where a scope is widened, for the rule and for each view reaching it', () => {
+        let document = copyDocument();
+        const at = '/resources/folder';
+        for (const [pointer, value] of [
+            [`${at}/views/envelope/allow/2`, { name: 'coded', condition: { code: 'isPublic' } }],
+            [`${at}/code/0`, { name: 'isPublic', columns: ['name'], facts: [] }],
+            [`${at}/facts/1`, { name: 'tags', key: ['id'], type: 'set<string>' }],
+            [
+                `${at}/views/envelope/deny/1`,
+                {
+                    name: 'tagged',
+                    condition: { intersects: [{ fact: 'tags' }, { literal: ['secret'] }] },
+                },
+            ],
+        ] as const) {
+            document = setAt(document, pointer, value);
+        }
+        const description = describeCompiled(
+            analyze(document as never, { folder: { isPublic: () => true } })
+        );
+        const envelope = description.resources.folder?.views.envelope;
+        expect(envelope?.allow.map(rule => rule.scope)).to.deep.equal([
+            { exact: true, widened: [] },
+            { exact: true, widened: [] },
+            {
+                exact: false,
+                widened: [
+                    { path: '/resources/folder/views/envelope/allow/2/condition', reason: 'code' },
+                ],
+            },
+        ]);
+        expect(description.resources.document?.views.envelope?.scope.user).to.deep.equal({
+            exact: false,
+            widened: [
+                {
+                    path: '/resources/folder/views/envelope/deny/1/condition',
+                    reason: 'opaque-fact',
+                },
+                { path: '/resources/folder/views/envelope/allow/2/condition', reason: 'code' },
+            ],
+        });
+        expect(description.resources.document?.views.envelope?.scope.service).to.deep.equal({
+            exact: true,
+            widened: [],
+        });
     });
 });

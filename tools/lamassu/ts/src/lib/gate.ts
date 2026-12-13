@@ -8,7 +8,8 @@ import type {
 } from '#internal/lib/analyze.js';
 import type { Cause, Env, LoadedFact, Partial, Unknown } from '#internal/lib/evaluate.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
-import type { RuntimeValue } from '#internal/lib/types.js';
+import type { Scope } from '#internal/lib/scope.js';
+import type { RuntimeValue, TypeInfo } from '#internal/lib/types.js';
 import type { Decision, Key, RuleResult, Verdict } from '#internal/lib/verdict.js';
 import {
     LamassuDeniedError,
@@ -18,6 +19,7 @@ import {
 } from '#internal/lib/errors.js';
 import { evaluate, isUnknown, isWaiting, unknownOf } from '#internal/lib/evaluate.js';
 import { checkPrincipal } from '#internal/lib/principal.js';
+import { createScopeDeriver, scopeViewerFacts } from '#internal/lib/scope.js';
 import { isBlank } from '#internal/lib/text.js';
 import { toRuntimeValue } from '#internal/lib/types.js';
 import { buildVerdict } from '#internal/lib/verdict.js';
@@ -115,6 +117,7 @@ export interface RuntimeGate {
         rows: readonly Row[],
         options: { readonly reason: string }
     ) => Promise<readonly Row[]>;
+    scope: (resource: string, views: ViewRequest) => Promise<Scope>;
 }
 
 interface Prepared {
@@ -478,6 +481,21 @@ const verdictOf = (resource: CompiledResource, unit: Unit): Verdict =>
         unit.allows
     );
 
+const settledLoad: Promise<void> = Promise.resolve();
+
+/**
+ * The value of a relational fact for a key matching no row: an empty set, a null record, or false.
+ *
+ * @param type - the fact's type, one that may be relational
+ * @returns the value rules read, and the value a code rule is given
+ */
+const absentOf = (type: TypeInfo): { readonly value: RuntimeValue; readonly raw: unknown } => {
+    if (type.kind === 'set') {
+        return { value: new Set(), raw: freeze([]) };
+    }
+    return type.kind === 'record' ? { value: null, raw: null } : { value: false, raw: false };
+};
+
 /**
  * Creates a gate: one per request, for one principal at one `now` (SPEC.md, "The gate"). Facts, loaded rows and
  * verdicts are memoized for the gate's lifetime and never shared with another gate.
@@ -565,6 +583,17 @@ export const createRuntimeGate = (
         return byKey;
     };
     const visibleMemo = new Map<string, Standing>();
+    /**
+     * Whether a relational fact's key can match no row of its relation: a key column is null, or the relation matches
+     * the subject and there is none (an unbounded service).
+     *
+     * @param entry - the fact's tier
+     * @param values - the key's values
+     * @returns whether its value is the absent one
+     */
+    const isUnmatched = (entry: TierEntry & { kind: 'row' }, values: readonly unknown[]): boolean =>
+        entry.relation !== null &&
+        (values.includes(null) || (entry.relation === 'keyAndSubject' && subject === null));
 
     const isSourced = (resource: CompiledResource, entry: TierEntry): boolean =>
         isProvided(sources, resource, entry);
@@ -709,12 +738,27 @@ export const createRuntimeGate = (
     ): Promise<void> => {
         const id = `${resource.name}.${entry.name}`;
         const loads = loadsOf(factLoads, id);
+        let memo = factMemo.get(id);
+        if (memo === undefined) {
+            memo = new Map();
+            factMemo.set(id, memo);
+        }
+        const settled = memo;
         const needed = new Set<string>();
         const wanted = new Map<string, Key>();
         for (const row of rows) {
-            const keyId = idOf(entry.key.map(column => row.raw[column]));
+            const values = entry.key.map(column => row.raw[column]);
+            const keyId = idOf(values);
             needed.add(keyId);
-            if (!loads.has(keyId) && !wanted.has(keyId)) {
+            if (loads.has(keyId) || wanted.has(keyId)) {
+                continue;
+            }
+            if (isUnmatched(entry, values)) {
+                // A null key matches no row of the relation, as `NULL = x` never holds in SQL: the absent value,
+                // without asking the loader (SPEC.md, "Load order and memo")
+                settled.set(keyId, absentOf(entry.type));
+                loads.set(keyId, settledLoad);
+            } else {
                 wanted.set(keyId, freeze(pick(row.raw, entry.key)));
             }
         }
@@ -723,12 +767,6 @@ export const createRuntimeGate = (
                 keys: readonly Key[],
                 context: LoaderContext
             ) => unknown;
-            let memo = factMemo.get(id);
-            if (memo === undefined) {
-                memo = new Map();
-                factMemo.set(id, memo);
-            }
-            const settled = memo;
             const batch = (async () => {
                 const answers = await callLoader(id, loader, wanted.values().toArray());
                 for (const [index, keyId] of wanted.keys().toArray().entries()) {
@@ -1383,6 +1421,42 @@ export const createRuntimeGate = (
             return value === null
                 ? freeze({ found: false as const })
                 : freeze({ found: true as const, value });
+        },
+        scope: async (resourceName, request) => {
+            await ready();
+            const resource = resourceOf(policy, resourceName);
+            const { required, optional } = viewRequest(resource, request);
+            if (optional.length > 0) {
+                throw new LamassuUsageError(
+                    'scope takes only required views: an optional view has no filter'
+                );
+            }
+            const views = required.map(view => view.name);
+            // Viewer facts load through the gate's memo, so the scope and the gate read one value
+            for (const name of scopeViewerFacts(policy, resource.name, views, play, scope)) {
+                if (typeof factSource(sources, name) === 'function') {
+                    await loadViewerFact({
+                        name,
+                        kind: 'viewer',
+                        type: policy.viewerFacts.get(name)!,
+                        readByDeny: false,
+                    });
+                }
+            }
+            return freeze(
+                createScopeDeriver({
+                    policy,
+                    play,
+                    scope,
+                    subject,
+                    now,
+                    viewerFact: name => viewerMemo.get(name),
+                    hasViewerFact: name => typeof factSource(sources, name) === 'function',
+                    hasRowFact: (owner, fact) =>
+                        typeof rowFactSource(sources, owner, fact) === 'function',
+                    hasLoad: owner => typeof resourceSource(sources, owner, 'load') === 'function',
+                }).scope(resource.name, views)
+            );
         },
         explain: async (resourceName, rows, request) => {
             await ready();

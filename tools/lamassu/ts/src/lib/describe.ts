@@ -1,4 +1,15 @@
 import type { CompiledPolicy, CompiledRule, TierEntry } from '#internal/lib/analyze.js';
+import type { FactRelation } from '#internal/lib/document.js';
+import type { Widened } from '#internal/lib/scope.js';
+import { staticViewWidening, staticWidening } from '#internal/lib/scope.js';
+
+/**
+ * Whether a scope is exact, and where it is widened.
+ */
+export interface ScopeDescription {
+    readonly exact: boolean;
+    readonly widened: readonly Widened[];
+}
 
 /**
  * A rule as the analyzer sees it.
@@ -21,6 +32,11 @@ export interface RuleDescription {
      * Whether it runs a code rule.
      */
     readonly code: boolean;
+    /**
+     * Whether its own conditions derive an exact scope (a deny rule's read negated). A delegation counts as exact
+     * here: the target view's `scope` says whether it is.
+     */
+    readonly scope: ScopeDescription;
 }
 
 /**
@@ -38,6 +54,10 @@ export type TierDescription = {
           readonly kind: 'row';
           readonly name: string;
           readonly key: readonly string[];
+          /**
+           * The relation it is read from, or `null` when it declares none.
+           */
+          readonly relation: FactRelation | null;
       }
     | {
           readonly tier: number;
@@ -82,6 +102,17 @@ export interface PolicyDescription {
                             readonly allow: readonly RuleDescription[];
                             readonly deny: readonly RuleDescription[];
                             readonly near: readonly RuleDescription[];
+                            /**
+                             * Whether the view's scope is exact for each kind of principal (SPEC.md, "Scope"):
+                             * `user` for users and delegated principals, `service` for a service about a subject,
+                             * `unboundedService` for an unbounded one. Every widened condition is listed, including
+                             * those of the views it delegates to.
+                             */
+                            readonly scope: {
+                                readonly user: ScopeDescription;
+                                readonly service: ScopeDescription;
+                                readonly unboundedService: ScopeDescription;
+                            };
                         }
                     >
                 >;
@@ -90,13 +121,36 @@ export interface PolicyDescription {
     >;
 }
 
-const describeRule = (rule: CompiledRule): RuleDescription => ({
-    name: rule.name,
-    tier: rule.tier,
-    columns: [...rule.columns],
-    copySafe: rule.copySafe,
-    code: rule.code,
+const scopeOf = (widened: readonly Widened[]): ScopeDescription => ({
+    exact: widened.length === 0,
+    widened,
 });
+
+const describeRule = (
+    policy: CompiledPolicy,
+    resource: string,
+    view: string,
+    rule: CompiledRule,
+    index: number
+): RuleDescription => {
+    const viewDoc = policy.document.resources[resource]!.views[view]!;
+    return {
+        name: rule.name,
+        tier: rule.tier,
+        columns: [...rule.columns],
+        copySafe: rule.copySafe,
+        code: rule.code,
+        scope: scopeOf(
+            staticWidening(
+                policy,
+                resource,
+                viewDoc[rule.kind][index]!.condition,
+                rule.kind === 'deny',
+                `/resources/${resource}/views/${view}/${rule.kind}/${index}/condition`
+            ).widened
+        ),
+    };
+};
 
 const describeTier = (entry: TierEntry, index: number): TierDescription => {
     const tier = index + 1;
@@ -105,7 +159,14 @@ const describeTier = (entry: TierEntry, index: number): TierDescription => {
         return { tier, readByDeny, kind: 'viewer', name: entry.name };
     }
     if (entry.kind === 'row') {
-        return { tier, readByDeny, kind: 'row', name: entry.name, key: entry.key };
+        return {
+            tier,
+            readByDeny,
+            kind: 'row',
+            name: entry.name,
+            key: entry.key,
+            relation: entry.relation,
+        };
     }
     return {
         tier,
@@ -142,9 +203,22 @@ export const describeCompiled = (policy: CompiledPolicy): PolicyDescription => (
                         viewName,
                         {
                             columns: view.columns,
-                            allow: view.allow.map(rule => describeRule(rule)),
-                            deny: view.deny.map(rule => describeRule(rule)),
-                            near: view.near.map(rule => describeRule(rule)),
+                            allow: view.allow.map((rule, index) =>
+                                describeRule(policy, name, viewName, rule, index)
+                            ),
+                            deny: view.deny.map((rule, index) =>
+                                describeRule(policy, name, viewName, rule, index)
+                            ),
+                            near: view.near.map((rule, index) =>
+                                describeRule(policy, name, viewName, rule, index)
+                            ),
+                            scope: {
+                                user: scopeOf(staticViewWidening(policy, view.id, 'allow')),
+                                service: scopeOf(staticViewWidening(policy, view.id, 'near')),
+                                unboundedService: scopeOf(
+                                    staticViewWidening(policy, view.id, 'unbounded')
+                                ),
+                            },
                         },
                     ])
                 ),

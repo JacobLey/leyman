@@ -1,0 +1,273 @@
+import type { CodeImplementations } from '#internal/lib/analyze.js';
+import type { Condition, PolicyDocument, RuleDocument } from '#internal/lib/document.js';
+import type { MemoryWorld } from '#internal/lib/memory.js';
+import type { Principal } from '#internal/lib/principal.js';
+import * as fc from 'fast-check';
+
+/**
+ * Random policies and worlds for scope derivation, over a schema with what the example domain lacks: set columns,
+ * a nullable fact key, correlated record and boolean facts, a relational set compared with columns, an opaque fact,
+ * a code rule, and delegations to the same resource (by key, and by a parent column).
+ */
+
+const leaves: readonly Condition[] = [
+    { in: [{ column: 'kind' }, { fact: 'kinds' }] },
+    { in: [{ literal: 'a' }, { column: 'tags' }] },
+    { in: [{ column: 'kind' }, { column: 'tags' }] },
+    { intersects: [{ column: 'tags' }, { fact: 'kinds' }] },
+    { intersects: [{ fact: 'labels' }, { column: 'tags' }] },
+    { in: [{ column: 'kind' }, { fact: 'labels' }] },
+    { intersects: [{ fact: 'labels' }, { fact: 'kinds' }] },
+    { intersects: [{ fact: 'labels' }, { fact: 'labels' }] },
+    {
+        eq: [
+            { fact: 'grant', field: 'level' },
+            { fact: 'grant', field: 'level' },
+        ],
+    },
+    { in: [{ literal: 'x' }, { fact: 'labels' }] },
+    { intersects: [{ literal: [] }, { fact: 'labels' }] },
+    { isNull: { fact: 'grant' } },
+    { gt: [{ fact: 'grant', field: 'until' }, { context: 'now' }] },
+    { isNull: { fact: 'grant', field: 'until' } },
+    { eq: [{ fact: 'grant', field: 'level' }, { column: 'level' }] },
+    { le: [{ column: 'level' }, { fact: 'maxLevel' }] },
+    { eq: [{ fact: 'pinned' }, { literal: true }] },
+    { eq: [{ fact: 'pinned' }, { column: 'flag' }] },
+    { eq: [{ fact: 'byOwner' }, { literal: true }] },
+    { in: [{ literal: 'x' }, { fact: 'opaque' }] },
+    { intersects: [{ fact: 'labels' }, { fact: 'opaque' }] },
+    { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
+    { isNull: { column: 'level' } },
+    { eq: [{ fact: 'clearance' }, { literal: true }] },
+    { ne: [{ column: 'kind' }, { literal: 'b' }] },
+    { code: 'odd' },
+    { code: 'cleared' },
+    { ge: [{ column: 'level' }, { fact: 'profile', field: 'level' }] },
+    { in: [{ literal: 'a' }, { fact: 'notes' }] },
+    { intersects: [{ fact: 'notes' }, { fact: 'kinds' }] },
+];
+
+const delegations: readonly Condition[] = [
+    { visible: { view: 'item.base', via: ['id'] } },
+    { visible: { view: 'item.base', via: ['parentId'] } },
+];
+
+const condition = (pool: readonly Condition[]): fc.Arbitrary<Condition> =>
+    fc.letrec<{ node: Condition }>(tie => ({
+        node: fc.oneof(
+            { depthSize: 'small', withCrossShrink: true },
+            { weight: 4, arbitrary: fc.constantFrom(...pool) },
+            { weight: 1, arbitrary: fc.record({ not: tie('node') }) },
+            {
+                weight: 1,
+                arbitrary: fc.record({
+                    and: fc.array(tie('node'), { minLength: 1, maxLength: 3 }),
+                }),
+            },
+            {
+                weight: 1,
+                arbitrary: fc.record({ or: fc.array(tie('node'), { minLength: 1, maxLength: 3 }) }),
+            }
+        ),
+    })).node;
+
+const rules = (
+    prefix: string,
+    pool: readonly Condition[],
+    max: number
+): fc.Arbitrary<RuleDocument[]> =>
+    fc
+        .array(condition(pool), { maxLength: max })
+        .map(conditions =>
+            conditions.map((cond, index) => ({ name: `${prefix}${index}`, condition: cond }))
+        );
+
+const view = (columns: readonly string[], pool: readonly Condition[]) =>
+    fc.record({
+        columns: fc.constant(columns),
+        allow: rules('allow', pool, 3),
+        deny: rules('deny', pool, 2),
+        near: rules('near', pool, 2),
+    });
+
+/**
+ * Random policies over the scope lab's schema.
+ */
+export const scopeLabPolicy: fc.Arbitrary<PolicyDocument> = fc
+    .record({
+        base: view(['id', 'kind'], leaves),
+        full: view(['id', 'level'], [...leaves, ...delegations]),
+    })
+    .map(views => ({
+        lamassu: '0.1',
+        subject: 'integer',
+        facts: [
+            { name: 'kinds', type: 'set<string>' },
+            { name: 'maxLevel', type: 'integer?' },
+            { name: 'clearance', type: 'boolean' },
+            { name: 'profile', type: { fields: { level: 'integer?' }, nullable: true } },
+        ],
+        resources: {
+            item: {
+                key: ['id'],
+                columns: {
+                    id: 'integer',
+                    kind: 'string?',
+                    tags: 'set<string>?',
+                    level: 'integer?',
+                    flag: 'boolean?',
+                    ownerId: 'integer?',
+                    parentId: 'integer?',
+                },
+                immutable: [],
+                facts: [
+                    { name: 'labels', key: ['id'], type: 'set<string>', relation: 'key' },
+                    {
+                        name: 'grant',
+                        key: ['id'],
+                        type: {
+                            fields: { until: 'timestamp?', level: 'integer?' },
+                            nullable: true,
+                        },
+                        relation: 'keyAndSubject',
+                    },
+                    { name: 'pinned', key: ['id'], type: 'boolean', relation: 'key' },
+                    { name: 'byOwner', key: ['ownerId'], type: 'boolean', relation: 'key' },
+                    { name: 'opaque', key: ['id'], type: 'set<string>' },
+                    {
+                        name: 'notes',
+                        key: ['ownerId'],
+                        type: 'set<string>',
+                        relation: 'keyAndSubject',
+                    },
+                ],
+                code: [
+                    { name: 'odd', columns: ['id'], facts: [] },
+                    { name: 'cleared', columns: [], facts: ['clearance', 'pinned'] },
+                ],
+                views,
+            },
+        },
+    }));
+
+/**
+ * The lab's code rule: true for an odd id.
+ */
+export const scopeLabCode: CodeImplementations = {
+    item: {
+        odd: row => (row.id as number) % 2 === 1,
+        cleared: (_row, facts) => facts.clearance === true && facts.pinned === true,
+    },
+};
+
+const ids = [1, 2, 3, 4] as const;
+const maybe = <T>(arbitrary: fc.Arbitrary<T>): fc.Arbitrary<T | null> =>
+    fc.option(arbitrary, { nil: null });
+const strings = fc.subarray(['a', 'b', 'x']);
+
+/**
+ * A random world of the scope lab: rows, each fact's value per key (each fact with no source one time in eight), and
+ * whether the item rows have a loader.
+ */
+export const scopeLabWorld: fc.Arbitrary<{
+    readonly world: MemoryWorld;
+    readonly rows: readonly Record<string, unknown>[];
+}> = fc
+    .record({
+        rows: fc.tuple(
+            ...ids.map(id =>
+                fc.record({
+                    id: fc.constant(id),
+                    kind: maybe(fc.constantFrom('a', 'b', 'x')),
+                    tags: maybe(strings),
+                    level: maybe(fc.integer({ min: 0, max: 2 })),
+                    flag: maybe(fc.boolean()),
+                    ownerId: maybe(fc.integer({ min: 1, max: 2 })),
+                    parentId: maybe(fc.integer({ min: 1, max: 5 })),
+                })
+            )
+        ),
+        kinds: fc.option(strings, { nil: undefined, freq: 8 }),
+        maxLevel: fc.option(maybe(fc.integer({ min: 0, max: 2 })), { nil: undefined, freq: 8 }),
+        clearance: fc.option(fc.boolean(), { nil: undefined, freq: 8 }),
+        profile: fc.option(maybe(fc.record({ level: maybe(fc.integer({ min: 0, max: 2 })) })), {
+            nil: undefined,
+            freq: 8,
+        }),
+        labels: fc.option(fc.tuple(...ids.map(() => strings)), { nil: undefined, freq: 8 }),
+        grant: fc.option(
+            fc.tuple(
+                ...ids.map(() =>
+                    maybe(
+                        fc.record({
+                            until: maybe(fc.integer({ min: 0, max: 4 })),
+                            level: maybe(fc.integer({ min: 0, max: 2 })),
+                        })
+                    )
+                )
+            ),
+            { nil: undefined, freq: 8 }
+        ),
+        pinned: fc.option(fc.tuple(...ids.map(() => fc.boolean())), { nil: undefined, freq: 8 }),
+        byOwner: fc.option(fc.tuple(fc.boolean(), fc.boolean()), { nil: undefined, freq: 8 }),
+        notes: fc.option(fc.tuple(strings, strings), { nil: undefined, freq: 8 }),
+        opaque: fc.option(fc.tuple(...ids.map(() => strings)), { nil: undefined, freq: 8 }),
+        isLoaded: fc.boolean(),
+    })
+    .map(({ rows, isLoaded, ...facts }) => {
+        const viewer: Record<string, unknown> = {};
+        for (const name of ['kinds', 'maxLevel', 'clearance', 'profile'] as const) {
+            if (facts[name] !== undefined) {
+                viewer[name] = facts[name];
+            }
+        }
+        const rowFacts: Record<string, { key: Record<string, unknown>; value: unknown }[]> = {};
+        for (const name of ['labels', 'grant', 'pinned', 'opaque'] as const) {
+            const values = facts[name];
+            if (values !== undefined) {
+                rowFacts[name] = ids.map((id, index) => ({ key: { id }, value: values[index] }));
+            }
+        }
+        for (const name of ['byOwner', 'notes'] as const) {
+            const values = facts[name];
+            if (values !== undefined) {
+                rowFacts[name] = values.map((value, index) => ({
+                    key: { ownerId: index + 1 },
+                    value,
+                }));
+            }
+        }
+        return {
+            rows,
+            world: {
+                facts: viewer,
+                resources: { item: { ...(isLoaded && { rows }), facts: rowFacts } },
+            },
+        };
+    });
+
+/**
+ * A random principal of the scope lab, its scope any subset of the views.
+ */
+export const scopeLabPrincipal: fc.Arbitrary<Principal> = fc.oneof(
+    fc.record({ kind: fc.constant('user' as const), id: fc.integer({ min: 1, max: 2 }) }),
+    fc.record({
+        kind: fc.constant('delegated' as const),
+        user: fc.integer({ min: 1, max: 2 }),
+        agent: fc.constant('agent'),
+        scope: fc.subarray(['item.base', 'item.full']),
+    }),
+    fc.record({
+        kind: fc.constant('service' as const),
+        name: fc.constant('mailer'),
+        about: fc.integer({ min: 1, max: 2 }),
+        scope: fc.subarray(['item.base', 'item.full']),
+    }),
+    fc.record({
+        kind: fc.constant('unbounded-service' as const),
+        name: fc.constant('indexer'),
+        reason: fc.constant('reindex'),
+        scope: fc.subarray(['item.base', 'item.full']),
+    })
+);

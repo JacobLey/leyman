@@ -56,6 +56,15 @@ export type VectorCall =
           readonly expect: boolean | { readonly error: string };
       }
     | {
+          readonly call: 'scope';
+          readonly resource: string;
+          readonly views: readonly string[];
+          /**
+           * The scope written out: `exact` or `widened`, then each branch, then the filter (see `renderScope`).
+           */
+          readonly expect: string | { readonly error: string };
+      }
+    | {
           readonly call: 'unsafeBypass';
           readonly resource: string;
           readonly rows: readonly Readonly<Record<string, unknown>>[];
@@ -497,6 +506,108 @@ export const codeRules: Readonly<Record<string, CodeMap>> = {
 /**
  * Every policy the cases use, by id.
  */
+
+/**
+ * Row facts read from relations (SPEC.md, "Relational facts"), keyed by a nullable column and by the subject, beside
+ * one that declares no relation, so its rule widens the scope.
+ */
+const relationsPolicy = {
+    lamassu: '0.1',
+    subject: 'integer',
+    facts: [{ name: 'kinds', type: 'set<string>' }],
+    resources: {
+        org: {
+            key: ['id'],
+            columns: { id: 'integer', open: 'boolean' },
+            immutable: [],
+            facts: [],
+            code: [],
+            views: {
+                main: {
+                    columns: ['id'],
+                    allow: [
+                        {
+                            name: 'open',
+                            condition: { eq: [{ column: 'open' }, { literal: true }] },
+                        },
+                    ],
+                    deny: [],
+                    near: [],
+                },
+            },
+        },
+        doc: {
+            key: ['id'],
+            columns: { id: 'integer', orgId: 'integer?', ownerId: 'integer', kind: 'string?' },
+            immutable: [],
+            facts: [
+                { name: 'orgAncestors', key: ['orgId'], type: 'set<integer>', relation: 'key' },
+                {
+                    name: 'grant',
+                    key: ['id'],
+                    type: { fields: { until: 'timestamp?' }, nullable: true },
+                    relation: 'keyAndSubject',
+                },
+                { name: 'held', key: ['orgId'], type: 'boolean', relation: 'key' },
+                { name: 'score', key: ['id'], type: 'integer' },
+            ],
+            code: [],
+            views: {
+                main: {
+                    columns: ['id', 'kind'],
+                    allow: [
+                        {
+                            name: 'owner',
+                            condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
+                        },
+                        {
+                            name: 'kind',
+                            condition: { in: [{ column: 'kind' }, { fact: 'kinds' }] },
+                        },
+                        {
+                            name: 'inOrg',
+                            condition: { in: [{ literal: 1 }, { fact: 'orgAncestors' }] },
+                        },
+                        {
+                            name: 'granted',
+                            condition: {
+                                and: [
+                                    { not: { isNull: { fact: 'grant' } } },
+                                    {
+                                        or: [
+                                            { isNull: { fact: 'grant', field: 'until' } },
+                                            {
+                                                gt: [
+                                                    { fact: 'grant', field: 'until' },
+                                                    { context: 'now' },
+                                                ],
+                                            },
+                                        ],
+                                    },
+                                ],
+                            },
+                        },
+                        {
+                            name: 'openOrg',
+                            condition: { visible: { view: 'org.main', via: ['orgId'] } },
+                        },
+                    ],
+                    deny: [
+                        { name: 'held', condition: { eq: [{ fact: 'held' }, { literal: true }] } },
+                    ],
+                    near: [
+                        {
+                            name: 'owner',
+                            condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
+                        },
+                        { name: 'scored', condition: { gt: [{ fact: 'score' }, { literal: 5 }] } },
+                    ],
+                },
+            },
+        },
+    },
+};
+
 export const policies: Readonly<Record<string, unknown>> = {
     domain: domainDocument,
     // The body is visible to whoever may see the envelope: a delegation to another view of the same row
@@ -517,6 +628,7 @@ export const policies: Readonly<Record<string, unknown>> = {
     settle: settlePolicy,
     code: codePolicy,
     edges: edgesPolicy,
+    relations: relationsPolicy,
 };
 
 const documents = domainWorld.resources.document.rows;
@@ -609,6 +721,161 @@ const worldWithout = (world: MemoryWorld, pointer: string): MemoryWorld =>
 /**
  * The hand-written cases.
  */
+
+const relationDocs = [
+    { id: 1, orgId: 1, ownerId: 7, kind: 'a' },
+    { id: 2, orgId: null, ownerId: 8, kind: null },
+    { id: 3, orgId: 2, ownerId: 8, kind: 'b' },
+];
+
+const relationsWorld = {
+    facts: { kinds: ['b'] },
+    resources: {
+        org: {
+            rows: [
+                { id: 1, open: false },
+                { id: 2, open: true },
+            ],
+        },
+        doc: {
+            rows: relationDocs,
+            facts: {
+                orgAncestors: [
+                    { key: { orgId: 1 }, value: [1] },
+                    { key: { orgId: 2 }, value: [2] },
+                ],
+                grant: [
+                    { key: { id: 1 }, value: null },
+                    { key: { id: 2 }, value: { until: 2000 } },
+                    { key: { id: 3 }, value: null },
+                ],
+                held: [
+                    { key: { orgId: 1 }, value: false },
+                    { key: { orgId: 2 }, value: false },
+                ],
+                score: [
+                    { key: { id: 1 }, value: 1 },
+                    { key: { id: 2 }, value: 9 },
+                    { key: { id: 3 }, value: 1 },
+                ],
+            },
+        },
+    },
+} as const;
+
+const relationCases: readonly VectorCase[] = [
+    {
+        name: 'A relational fact keyed by a null column has its absent value, never asked of the loader',
+        policy: 'relations',
+        world: relationsWorld,
+        principal: { kind: 'user', id: 9 },
+        now: 1000,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'doc',
+                rows: relationDocs,
+                views: ['main'],
+                expect: [
+                    '1 main allow allow:inOrg 5',
+                    '2 main allow allow:granted 5',
+                    '3 main allow allow:kind 5',
+                ],
+            },
+        ],
+        // Doc 2's orgId is null: orgAncestors is empty and held is false for it, without a load
+        log: [
+            { fact: 'kinds' },
+            { resource: 'doc', fact: 'orgAncestors', keys: [{ orgId: 1 }, { orgId: 2 }] },
+            { resource: 'doc', fact: 'grant', keys: [{ id: 1 }, { id: 2 }, { id: 3 }] },
+            { resource: 'doc', fact: 'held', keys: [{ orgId: 1 }, { orgId: 2 }] },
+            { resource: 'org', keys: [{ id: 1 }, { id: 2 }] },
+        ],
+    },
+    {
+        name: 'An unbounded service never asks for a fact matched on the subject, which it has none of',
+        policy: 'relations',
+        world: relationsWorld,
+        principal: {
+            kind: 'unbounded-service',
+            name: 'indexer',
+            reason: 'reindex',
+            scope: ['doc.main', 'org.main'],
+        },
+        now: 1000,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'doc',
+                rows: relationDocs,
+                views: ['main'],
+                optional: [],
+                expect: [
+                    '1 main allow unbounded-service 5',
+                    '2 main allow unbounded-service 5',
+                    '3 main allow unbounded-service 5',
+                ],
+            },
+            {
+                call: 'scope',
+                resource: 'doc',
+                views: ['main'],
+                expect: 'exact: true; no held[true]',
+            },
+        ],
+        log: [{ resource: 'doc', fact: 'held', keys: [{ orgId: 1 }, { orgId: 2 }] }],
+    },
+    {
+        name: "A user's scope reads relations, the delegated view, and widens at the fact with no relation",
+        policy: 'relations',
+        world: relationsWorld,
+        principal: { kind: 'user', id: 9 },
+        now: 1000,
+        calls: [
+            {
+                call: 'scope',
+                resource: 'doc',
+                views: ['main'],
+                expect: 'exact: ownerId = 9 | kind in ["b"] | some orgAncestors[@ = 1] | some grant[(@.until is null or @.until > 1000)] | orgId in org.main[open = true]; no held[true]',
+            },
+        ],
+        log: [{ fact: 'kinds' }],
+    },
+    {
+        name: "A service's scope reads its near rules, and widens at a fact with no relation",
+        policy: 'relations',
+        world: relationsWorld,
+        principal: { kind: 'service', name: 'mailer', about: 8, scope: ['doc.main'] },
+        now: 1000,
+        calls: [
+            {
+                call: 'scope',
+                resource: 'doc',
+                views: ['main'],
+                expect: 'widened: true; no held[true]',
+            },
+        ],
+        log: [],
+    },
+    {
+        name: "A scope with a delegation outside the principal's scope, and a missing viewer fact",
+        policy: 'relations',
+        world: { ...relationsWorld, facts: {} },
+        principal: { kind: 'delegated', user: 9, agent: 'assistant', scope: ['doc.main'] },
+        now: 3000,
+        calls: [
+            {
+                call: 'scope',
+                resource: 'doc',
+                views: ['main'],
+                expect: 'exact: ownerId = 9 | some orgAncestors[@ = 1] | some grant[(@.until is null or @.until > 3000)]; no held[true]',
+            },
+            { call: 'scope', resource: 'org', views: ['main'], expect: 'exact: nothing; false' },
+        ],
+        log: [],
+    },
+];
+
 export const cases: readonly VectorCase[] = [
     {
         name: 'A member sees their workspace, a share and their own documents, loading facts tier by tier',
@@ -1713,6 +1980,7 @@ export const cases: readonly VectorCase[] = [
         ],
         log: [{ fact: 'vip' }],
     },
+    ...relationCases,
 ];
 
 // A small valid policy, to change into invalid ones
@@ -1924,5 +2192,44 @@ export const invalidPolicies: readonly {
         ]),
         kind: 'meaning',
         path: '/resources/folder/code/0',
+    },
+    {
+        name: 'A relation that is neither "key" nor "keyAndSubject"',
+        policy: withChange(domainDocument, [['/resources/folder/facts/0/relation', 'subject']]),
+        kind: 'shape',
+        path: '/resources/folder/facts/0/relation',
+    },
+    {
+        name: 'A relational set that is nullable',
+        policy: withChange(domainDocument, [['/resources/folder/facts/0/type', 'set<string>?']]),
+        kind: 'meaning',
+        path: '/resources/folder/facts/0/relation',
+    },
+    {
+        name: 'A relational record that is never null, checked after the key columns',
+        policy: withChange(domainDocument, [
+            ['/resources/document/facts/0/type/nullable', false],
+            ['/resources/document/facts/0/key/0', 'size'],
+        ]),
+        kind: 'meaning',
+        path: '/resources/document/facts/0/key/0',
+    },
+    {
+        name: 'A relational record that is never null',
+        policy: withChange(domainDocument, [['/resources/document/facts/0/type/nullable', false]]),
+        kind: 'meaning',
+        path: '/resources/document/facts/0/relation',
+    },
+    {
+        name: 'A relational scalar that is not a boolean',
+        policy: withChange(domainDocument, [['/resources/document/facts/1/type', 'integer']]),
+        kind: 'meaning',
+        path: '/resources/document/facts/1/relation',
+    },
+    {
+        name: 'A relational boolean that is nullable',
+        policy: withChange(domainDocument, [['/resources/document/facts/1/type', 'boolean?']]),
+        kind: 'meaning',
+        path: '/resources/document/facts/1/relation',
     },
 ];

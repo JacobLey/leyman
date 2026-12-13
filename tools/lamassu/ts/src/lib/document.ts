@@ -102,12 +102,20 @@ export interface ViewerFactDocument {
 }
 
 /**
+ * The relation a row fact is read from (SPEC.md, "Relational facts"): its rows matching the fact's key (`key`), or the
+ * key and the gate's subject (`keyAndSubject`). The gate still reads only the loader; the relation is the contract the
+ * loader keeps, which lets scope translators read the same relation in SQL.
+ */
+export type FactRelation = 'key' | 'keyAndSubject';
+
+/**
  * A fact of a row, loaded in batches by the values of its key columns.
  */
 export interface RowFactDocument {
     readonly name: string;
     readonly key: readonly string[];
     readonly type: FactType;
+    readonly relation?: FactRelation;
 }
 
 /**
@@ -450,10 +458,17 @@ const resource = (value: unknown, path: string): void => {
     names(doc.immutable, `${path}/immutable`, false);
     for (const [index, fact] of array(doc.facts, `${path}/facts`).entries()) {
         const at = `${path}/facts/${index}`;
-        const factDoc = object(fact, at, ['name', 'key', 'type']);
+        const factDoc = object(fact, at, ['name', 'key', 'type'], ['relation']);
         identifier(factDoc.name, `${at}/name`);
         names(factDoc.key, `${at}/key`, true);
         factType(factDoc.type, `${at}/type`);
+        if (
+            Object.hasOwn(factDoc, 'relation') &&
+            factDoc.relation !== 'key' &&
+            factDoc.relation !== 'keyAndSubject'
+        ) {
+            fail(`${at}/relation`, 'must be "key" or "keyAndSubject"');
+        }
     }
     for (const [index, code] of array(doc.code, `${path}/code`).entries()) {
         const at = `${path}/code/${index}`;

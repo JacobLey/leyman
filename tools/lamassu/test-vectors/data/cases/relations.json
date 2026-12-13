@@ -1,0 +1,1284 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "A relational fact keyed by a null column has its absent value, never asked of the loader",
+      "policy": "relations",
+      "world": {
+        "facts": {
+          "kinds": [
+            "b"
+          ]
+        },
+        "resources": {
+          "org": {
+            "rows": [
+              {
+                "id": 1,
+                "open": false
+              },
+              {
+                "id": 2,
+                "open": true
+              }
+            ]
+          },
+          "doc": {
+            "rows": [
+              {
+                "id": 1,
+                "orgId": 1,
+                "ownerId": 7,
+                "kind": "a"
+              },
+              {
+                "id": 2,
+                "orgId": null,
+                "ownerId": 8,
+                "kind": null
+              },
+              {
+                "id": 3,
+                "orgId": 2,
+                "ownerId": 8,
+                "kind": "b"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": [
+                    1
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": [
+                    2
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": null
+                }
+              ],
+              "held": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "score": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": 1
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": 9
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 9
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "doc",
+          "rows": [
+            {
+              "id": 1,
+              "orgId": 1,
+              "ownerId": 7,
+              "kind": "a"
+            },
+            {
+              "id": 2,
+              "orgId": null,
+              "ownerId": 8,
+              "kind": null
+            },
+            {
+              "id": 3,
+              "orgId": 2,
+              "ownerId": 8,
+              "kind": "b"
+            }
+          ],
+          "views": [
+            "main"
+          ],
+          "result": [
+            {
+              "resource": "doc",
+              "key": {
+                "id": 1
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "inOrg"
+              },
+              "definite": true,
+              "tier": 5,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "held",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "owner",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "kind",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "inOrg",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "granted",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "openOrg",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "doc",
+              "key": {
+                "id": 2
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "granted"
+              },
+              "definite": true,
+              "tier": 5,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "held",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "owner",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "kind",
+                  "outcome": "unknown",
+                  "causes": [
+                    "null"
+                  ]
+                },
+                {
+                  "kind": "allow",
+                  "rule": "inOrg",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "granted",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "openOrg",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "doc",
+              "key": {
+                "id": 3
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "kind"
+              },
+              "definite": true,
+              "tier": 5,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "held",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "owner",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "kind",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "inOrg",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "granted",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "openOrg",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        }
+      ],
+      "log": [
+        {
+          "fact": "kinds"
+        },
+        {
+          "resource": "doc",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": 1
+            },
+            {
+              "orgId": 2
+            }
+          ]
+        },
+        {
+          "resource": "doc",
+          "fact": "grant",
+          "keys": [
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            },
+            {
+              "id": 3
+            }
+          ]
+        },
+        {
+          "resource": "doc",
+          "fact": "held",
+          "keys": [
+            {
+              "orgId": 1
+            },
+            {
+              "orgId": 2
+            }
+          ]
+        },
+        {
+          "resource": "org",
+          "keys": [
+            {
+              "id": 1
+            },
+            {
+              "id": 2
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "An unbounded service never asks for a fact matched on the subject, which it has none of",
+      "policy": "relations",
+      "world": {
+        "facts": {
+          "kinds": [
+            "b"
+          ]
+        },
+        "resources": {
+          "org": {
+            "rows": [
+              {
+                "id": 1,
+                "open": false
+              },
+              {
+                "id": 2,
+                "open": true
+              }
+            ]
+          },
+          "doc": {
+            "rows": [
+              {
+                "id": 1,
+                "orgId": 1,
+                "ownerId": 7,
+                "kind": "a"
+              },
+              {
+                "id": 2,
+                "orgId": null,
+                "ownerId": 8,
+                "kind": null
+              },
+              {
+                "id": 3,
+                "orgId": 2,
+                "ownerId": 8,
+                "kind": "b"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": [
+                    1
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": [
+                    2
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": null
+                }
+              ],
+              "held": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "score": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": 1
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": 9
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "indexer",
+        "reason": "reindex",
+        "scope": [
+          "doc.main",
+          "org.main"
+        ]
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "doc",
+          "rows": [
+            {
+              "id": 1,
+              "orgId": 1,
+              "ownerId": 7,
+              "kind": "a"
+            },
+            {
+              "id": 2,
+              "orgId": null,
+              "ownerId": 8,
+              "kind": null
+            },
+            {
+              "id": 3,
+              "orgId": 2,
+              "ownerId": 8,
+              "kind": "b"
+            }
+          ],
+          "views": [
+            "main"
+          ],
+          "optional": [],
+          "result": [
+            {
+              "resource": "doc",
+              "key": {
+                "id": 1
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "unbounded-service"
+              },
+              "definite": true,
+              "tier": 5,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "held",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "doc",
+              "key": {
+                "id": 2
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "unbounded-service"
+              },
+              "definite": true,
+              "tier": 5,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "held",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "doc",
+              "key": {
+                "id": 3
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "unbounded-service"
+              },
+              "definite": true,
+              "tier": 5,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "held",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "call": "scope",
+          "resource": "doc",
+          "views": [
+            "main"
+          ],
+          "result": {
+            "resource": "doc",
+            "views": [
+              "main"
+            ],
+            "widened": [],
+            "exact": true,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "unrelated": {
+                "fact": "held",
+                "where": {
+                  "const": true
+                }
+              }
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "resource": "doc",
+          "fact": "held",
+          "keys": [
+            {
+              "orgId": 1
+            },
+            {
+              "orgId": 2
+            }
+          ]
+        }
+      ],
+      "audit": [
+        {
+          "kind": "unbounded-service",
+          "reason": "reindex",
+          "principal": {
+            "kind": "unbounded-service",
+            "name": "indexer",
+            "reason": "reindex",
+            "scope": [
+              "doc.main",
+              "org.main"
+            ]
+          },
+          "now": 1000
+        }
+      ]
+    },
+    {
+      "name": "A user's scope reads relations, the delegated view, and widens at the fact with no relation",
+      "policy": "relations",
+      "world": {
+        "facts": {
+          "kinds": [
+            "b"
+          ]
+        },
+        "resources": {
+          "org": {
+            "rows": [
+              {
+                "id": 1,
+                "open": false
+              },
+              {
+                "id": 2,
+                "open": true
+              }
+            ]
+          },
+          "doc": {
+            "rows": [
+              {
+                "id": 1,
+                "orgId": 1,
+                "ownerId": 7,
+                "kind": "a"
+              },
+              {
+                "id": 2,
+                "orgId": null,
+                "ownerId": 8,
+                "kind": null
+              },
+              {
+                "id": 3,
+                "orgId": 2,
+                "ownerId": 8,
+                "kind": "b"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": [
+                    1
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": [
+                    2
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": null
+                }
+              ],
+              "held": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "score": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": 1
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": 9
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 9
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "scope",
+          "resource": "doc",
+          "views": [
+            "main"
+          ],
+          "result": {
+            "resource": "doc",
+            "views": [
+              "main"
+            ],
+            "widened": [],
+            "exact": true,
+            "branches": [
+              {
+                "eq": [
+                  {
+                    "column": "ownerId"
+                  },
+                  {
+                    "value": 9
+                  }
+                ]
+              },
+              {
+                "in": [
+                  {
+                    "column": "kind"
+                  },
+                  {
+                    "value": [
+                      "b"
+                    ]
+                  }
+                ]
+              },
+              {
+                "related": {
+                  "fact": "orgAncestors",
+                  "where": {
+                    "eq": [
+                      {
+                        "element": true
+                      },
+                      {
+                        "value": 1
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "related": {
+                  "fact": "grant",
+                  "where": {
+                    "or": [
+                      {
+                        "isNull": {
+                          "field": "until"
+                        }
+                      },
+                      {
+                        "gt": [
+                          {
+                            "field": "until"
+                          },
+                          {
+                            "value": 1000
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "visible": {
+                  "view": "org.main",
+                  "via": [
+                    "orgId"
+                  ],
+                  "where": {
+                    "eq": [
+                      {
+                        "column": "open"
+                      },
+                      {
+                        "value": true
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "filter": {
+              "unrelated": {
+                "fact": "held",
+                "where": {
+                  "const": true
+                }
+              }
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "kinds"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A service's scope reads its near rules, and widens at a fact with no relation",
+      "policy": "relations",
+      "world": {
+        "facts": {
+          "kinds": [
+            "b"
+          ]
+        },
+        "resources": {
+          "org": {
+            "rows": [
+              {
+                "id": 1,
+                "open": false
+              },
+              {
+                "id": 2,
+                "open": true
+              }
+            ]
+          },
+          "doc": {
+            "rows": [
+              {
+                "id": 1,
+                "orgId": 1,
+                "ownerId": 7,
+                "kind": "a"
+              },
+              {
+                "id": 2,
+                "orgId": null,
+                "ownerId": 8,
+                "kind": null
+              },
+              {
+                "id": 3,
+                "orgId": 2,
+                "ownerId": 8,
+                "kind": "b"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": [
+                    1
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": [
+                    2
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": null
+                }
+              ],
+              "held": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "score": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": 1
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": 9
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "service",
+        "name": "mailer",
+        "about": 8,
+        "scope": [
+          "doc.main"
+        ]
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "scope",
+          "resource": "doc",
+          "views": [
+            "main"
+          ],
+          "result": {
+            "resource": "doc",
+            "views": [
+              "main"
+            ],
+            "widened": [
+              {
+                "path": "/resources/doc/views/main/near/1/condition",
+                "reason": "opaque-fact"
+              }
+            ],
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "unrelated": {
+                "fact": "held",
+                "where": {
+                  "const": true
+                }
+              }
+            }
+          }
+        }
+      ],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "A scope with a delegation outside the principal's scope, and a missing viewer fact",
+      "policy": "relations",
+      "world": {
+        "facts": {},
+        "resources": {
+          "org": {
+            "rows": [
+              {
+                "id": 1,
+                "open": false
+              },
+              {
+                "id": 2,
+                "open": true
+              }
+            ]
+          },
+          "doc": {
+            "rows": [
+              {
+                "id": 1,
+                "orgId": 1,
+                "ownerId": 7,
+                "kind": "a"
+              },
+              {
+                "id": 2,
+                "orgId": null,
+                "ownerId": 8,
+                "kind": null
+              },
+              {
+                "id": 3,
+                "orgId": 2,
+                "ownerId": 8,
+                "kind": "b"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": [
+                    1
+                  ]
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": [
+                    2
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": null
+                }
+              ],
+              "held": [
+                {
+                  "key": {
+                    "orgId": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "orgId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "score": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": 1
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": 9
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": 1
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "delegated",
+        "user": 9,
+        "agent": "assistant",
+        "scope": [
+          "doc.main"
+        ]
+      },
+      "now": 3000,
+      "calls": [
+        {
+          "call": "scope",
+          "resource": "doc",
+          "views": [
+            "main"
+          ],
+          "result": {
+            "resource": "doc",
+            "views": [
+              "main"
+            ],
+            "widened": [],
+            "exact": true,
+            "branches": [
+              {
+                "eq": [
+                  {
+                    "column": "ownerId"
+                  },
+                  {
+                    "value": 9
+                  }
+                ]
+              },
+              {
+                "related": {
+                  "fact": "orgAncestors",
+                  "where": {
+                    "eq": [
+                      {
+                        "element": true
+                      },
+                      {
+                        "value": 1
+                      }
+                    ]
+                  }
+                }
+              },
+              {
+                "related": {
+                  "fact": "grant",
+                  "where": {
+                    "or": [
+                      {
+                        "isNull": {
+                          "field": "until"
+                        }
+                      },
+                      {
+                        "gt": [
+                          {
+                            "field": "until"
+                          },
+                          {
+                            "value": 3000
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "filter": {
+              "unrelated": {
+                "fact": "held",
+                "where": {
+                  "const": true
+                }
+              }
+            }
+          }
+        },
+        {
+          "call": "scope",
+          "resource": "org",
+          "views": [
+            "main"
+          ],
+          "result": {
+            "resource": "org",
+            "views": [
+              "main"
+            ],
+            "widened": [],
+            "exact": true,
+            "branches": [],
+            "filter": {
+              "const": false
+            }
+          }
+        }
+      ],
+      "log": [],
+      "audit": []
+    }
+  ]
+}

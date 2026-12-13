@@ -1,6 +1,7 @@
 import type { CodeImplementation } from '#internal/lib/analyze.js';
-import type { Rule, TypesOfPolicy } from '#internal/lib/builder.js';
+import type { RelationalType, Rule, TypesOfPolicy } from '#internal/lib/builder.js';
 import type { Sources } from '#internal/lib/policy.js';
+import type { Scope } from '#internal/lib/scope.js';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
@@ -221,6 +222,82 @@ suite('buildPolicy', () => {
         });
     });
 
+    test('Writes the relation a row fact is read from', () => {
+        const related = buildPolicy(
+            defineSchema({
+                subject: 'integer',
+                resources: {
+                    note: {
+                        key: 'id',
+                        columns: { id: 'integer', orgId: 'integer' },
+                        facts: {
+                            ancestors: { key: 'orgId', type: 'set<integer>', relation: 'key' },
+                            grant: {
+                                key: 'id',
+                                type: { fields: { level: 'integer' }, nullable: true },
+                                relation: 'keyAndSubject',
+                            },
+                            held: { key: 'id', type: 'boolean', relation: 'key' },
+                            score: { key: 'id', type: 'integer' },
+                        },
+                        views: { all: ['id'] },
+                    },
+                },
+            }),
+            { note: () => ({ views: { all: {} } }) }
+        );
+        expect(related.document.resources.note?.facts.map(fact => fact.relation)).to.deep.equal([
+            'key',
+            'keyAndSubject',
+            'key',
+            undefined,
+        ]);
+    });
+
+    test('Refuses a relation on a fact type that has none, at compile time', () => {
+        const facts = (type: unknown) =>
+            defineSchema({
+                subject: 'integer',
+                resources: {
+                    note: {
+                        key: 'id',
+                        columns: { id: 'integer' },
+                        facts: { score: { key: 'id', type: type as 'integer', relation: 'key' } },
+                        views: { all: ['id'] },
+                    },
+                },
+            } as never);
+        expect(() => buildPolicy(facts('integer'), {} as never)).to.throw(
+            LamassuPolicyError,
+            '/resources/note/facts/0/relation'
+        );
+        defineSchema({
+            subject: 'integer',
+            resources: {
+                note: {
+                    key: 'id',
+                    columns: { id: 'integer' },
+                    facts: {
+                        // @ts-expect-error -- an integer is read from no relation
+                        score: { key: 'id', type: 'integer', relation: 'key' },
+                        // @ts-expect-error -- a nullable set has no absent value a relation could give
+                        tags: { key: 'id', type: 'set<string>?', relation: 'key' },
+                        held: { key: 'id', type: 'boolean', relation: 'keyAndSubject' },
+                    },
+                    views: { all: ['id'] },
+                },
+            },
+        });
+        // A record that is never null needs a row for every key; one that may be null does not
+        expectTypeOf<
+            RelationalType<{ readonly fields: object; readonly nullable: false }>
+        >().toEqualTypeOf<false>();
+        expectTypeOf<
+            RelationalType<{ readonly fields: object; readonly nullable: true }>
+        >().toEqualTypeOf<true>();
+        expectTypeOf<RelationalType<'set<integer>'>>().toEqualTypeOf<true>();
+    });
+
     test('Refuses two code rules of one name', () => {
         expect(() =>
             buildPolicy(schema, {
@@ -363,6 +440,31 @@ suite('buildPolicy', () => {
             expectTypeOf<Resources['document']['requiredFacts']>().toEqualTypeOf<'legalHold'>();
             expectTypeOf<Resources['folder']['requiredFacts']>().toEqualTypeOf<never>();
             expectTypeOf<Built['requiredViewerFacts']>().toEqualTypeOf<'suspended'>();
+        });
+
+        test('Scopes only the views a resource has, and no optional ones', async () => {
+            const gate = createGate(built, {
+                principal: { kind: 'user', id: 'ada' },
+                now: 0,
+                audit: () => {},
+                sources: {
+                    facts: { suspended: () => false },
+                    resources: {
+                        document: { facts: { legalHold: keys => keys.map(() => false) } },
+                    },
+                },
+            });
+            const scope = await gate.scope('document', { views: ['body', 'envelope'] });
+            expectTypeOf(scope).toEqualTypeOf<Scope>();
+            expect(scope.views).to.deep.equal(['body', 'envelope']);
+            await expect(
+                // @ts-expect-error -- folder has no view named body
+                gate.scope('folder', { views: ['body'] })
+            ).to.be.rejectedWith(LamassuUsageError);
+            await expect(
+                // @ts-expect-error -- a scope has no optional views
+                gate.scope('document', { views: ['body'], optional: ['envelope'] })
+            ).to.be.rejectedWith(LamassuUsageError, 'only required views');
         });
 
         test('Types gated rows by the views asked for', async () => {

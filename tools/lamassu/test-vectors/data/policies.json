@@ -39,7 +39,8 @@
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -142,6 +143,7 @@
               "key": [
                 "id"
               ],
+              "relation": "keyAndSubject",
               "type": {
                 "fields": {
                   "views": "set<string>",
@@ -155,14 +157,16 @@
               "key": [
                 "id"
               ],
-              "type": "boolean"
+              "type": "boolean",
+              "relation": "key"
             },
             {
               "name": "orgAncestors",
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -581,7 +585,8 @@
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -684,6 +689,7 @@
               "key": [
                 "id"
               ],
+              "relation": "keyAndSubject",
               "type": {
                 "fields": {
                   "views": "set<string>",
@@ -697,14 +703,16 @@
               "key": [
                 "id"
               ],
-              "type": "boolean"
+              "type": "boolean",
+              "relation": "key"
             },
             {
               "name": "orgAncestors",
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -1923,6 +1931,243 @@
         }
       }
     },
+    "relations": {
+      "lamassu": "0.1",
+      "subject": "integer",
+      "facts": [
+        {
+          "name": "kinds",
+          "type": "set<string>"
+        }
+      ],
+      "resources": {
+        "org": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "integer",
+            "open": "boolean"
+          },
+          "immutable": [],
+          "facts": [],
+          "code": [],
+          "views": {
+            "main": {
+              "columns": [
+                "id"
+              ],
+              "allow": [
+                {
+                  "name": "open",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "open"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [],
+              "near": []
+            }
+          }
+        },
+        "doc": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "integer",
+            "orgId": "integer?",
+            "ownerId": "integer",
+            "kind": "string?"
+          },
+          "immutable": [],
+          "facts": [
+            {
+              "name": "orgAncestors",
+              "key": [
+                "orgId"
+              ],
+              "type": "set<integer>",
+              "relation": "key"
+            },
+            {
+              "name": "grant",
+              "key": [
+                "id"
+              ],
+              "type": {
+                "fields": {
+                  "until": "timestamp?"
+                },
+                "nullable": true
+              },
+              "relation": "keyAndSubject"
+            },
+            {
+              "name": "held",
+              "key": [
+                "orgId"
+              ],
+              "type": "boolean",
+              "relation": "key"
+            },
+            {
+              "name": "score",
+              "key": [
+                "id"
+              ],
+              "type": "integer"
+            }
+          ],
+          "code": [],
+          "views": {
+            "main": {
+              "columns": [
+                "id",
+                "kind"
+              ],
+              "allow": [
+                {
+                  "name": "owner",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "ownerId"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "kind",
+                  "condition": {
+                    "in": [
+                      {
+                        "column": "kind"
+                      },
+                      {
+                        "fact": "kinds"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "inOrg",
+                  "condition": {
+                    "in": [
+                      {
+                        "literal": 1
+                      },
+                      {
+                        "fact": "orgAncestors"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "granted",
+                  "condition": {
+                    "and": [
+                      {
+                        "not": {
+                          "isNull": {
+                            "fact": "grant"
+                          }
+                        }
+                      },
+                      {
+                        "or": [
+                          {
+                            "isNull": {
+                              "fact": "grant",
+                              "field": "until"
+                            }
+                          },
+                          {
+                            "gt": [
+                              {
+                                "fact": "grant",
+                                "field": "until"
+                              },
+                              {
+                                "context": "now"
+                              }
+                            ]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "openOrg",
+                  "condition": {
+                    "visible": {
+                      "view": "org.main",
+                      "via": [
+                        "orgId"
+                      ]
+                    }
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "held",
+                  "condition": {
+                    "eq": [
+                      {
+                        "fact": "held"
+                      },
+                      {
+                        "literal": true
+                      }
+                    ]
+                  }
+                }
+              ],
+              "near": [
+                {
+                  "name": "owner",
+                  "condition": {
+                    "eq": [
+                      {
+                        "column": "ownerId"
+                      },
+                      {
+                        "context": "subject"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "scored",
+                  "condition": {
+                    "gt": [
+                      {
+                        "fact": "score"
+                      },
+                      {
+                        "literal": 5
+                      }
+                    ]
+                  }
+                }
+              ]
+            }
+          }
+        }
+      }
+    },
     "random1": {
       "lamassu": "0.1",
       "subject": "string",
@@ -1961,7 +2206,8 @@
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -2038,6 +2284,7 @@
               "key": [
                 "id"
               ],
+              "relation": "keyAndSubject",
               "type": {
                 "fields": {
                   "views": "set<string>",
@@ -2051,14 +2298,16 @@
               "key": [
                 "id"
               ],
-              "type": "boolean"
+              "type": "boolean",
+              "relation": "key"
             },
             {
               "name": "orgAncestors",
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -2586,7 +2835,8 @@
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -2726,6 +2976,7 @@
               "key": [
                 "id"
               ],
+              "relation": "keyAndSubject",
               "type": {
                 "fields": {
                   "views": "set<string>",
@@ -2739,14 +2990,16 @@
               "key": [
                 "id"
               ],
-              "type": "boolean"
+              "type": "boolean",
+              "relation": "key"
             },
             {
               "name": "orgAncestors",
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -3009,7 +3262,8 @@
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -3123,6 +3377,7 @@
               "key": [
                 "id"
               ],
+              "relation": "keyAndSubject",
               "type": {
                 "fields": {
                   "views": "set<string>",
@@ -3136,14 +3391,16 @@
               "key": [
                 "id"
               ],
-              "type": "boolean"
+              "type": "boolean",
+              "relation": "key"
             },
             {
               "name": "orgAncestors",
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -3426,7 +3683,8 @@
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -3588,6 +3846,7 @@
               "key": [
                 "id"
               ],
+              "relation": "keyAndSubject",
               "type": {
                 "fields": {
                   "views": "set<string>",
@@ -3601,14 +3860,16 @@
               "key": [
                 "id"
               ],
-              "type": "boolean"
+              "type": "boolean",
+              "relation": "key"
             },
             {
               "name": "orgAncestors",
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -3906,7 +4167,8 @@
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -4010,6 +4272,7 @@
               "key": [
                 "id"
               ],
+              "relation": "keyAndSubject",
               "type": {
                 "fields": {
                   "views": "set<string>",
@@ -4023,14 +4286,16 @@
               "key": [
                 "id"
               ],
-              "type": "boolean"
+              "type": "boolean",
+              "relation": "key"
             },
             {
               "name": "orgAncestors",
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -4398,7 +4663,8 @@
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],
@@ -4513,6 +4779,7 @@
               "key": [
                 "id"
               ],
+              "relation": "keyAndSubject",
               "type": {
                 "fields": {
                   "views": "set<string>",
@@ -4526,14 +4793,16 @@
               "key": [
                 "id"
               ],
-              "type": "boolean"
+              "type": "boolean",
+              "relation": "key"
             },
             {
               "name": "orgAncestors",
               "key": [
                 "orgId"
               ],
-              "type": "set<string>"
+              "type": "set<string>",
+              "relation": "key"
             }
           ],
           "code": [],

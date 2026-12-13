@@ -2,6 +2,7 @@ import type { CodeImplementation } from '#internal/lib/analyze.js';
 import type {
     CodeDocument,
     Condition,
+    FactRelation,
     Operand,
     RecordType,
     ResourceDocument,
@@ -20,12 +21,28 @@ declare const phantom: unique symbol;
 export type FactTypeInput = RecordType | ValueTypeName;
 
 /**
- * A row fact in a schema: the columns it is keyed by, and its type.
+ * A row fact in a schema: the columns it is keyed by, its type, and the relation it is read from, if any (SPEC.md,
+ * "Relational facts").
  */
 export interface RowFactInput {
     readonly key: string | readonly string[];
     readonly type: FactTypeInput;
+    /**
+     * Only for a set that isn't nullable, a nullable record, or `boolean`: anything else is a compile error.
+     */
+    readonly relation?: FactRelation;
 }
+
+/**
+ * The fact types that may declare a relation: a set that isn't nullable, a nullable record, or `boolean`.
+ *
+ * @template T - a fact type
+ */
+export type RelationalType<T> = T extends 'boolean' | 'set<integer>' | 'set<string>'
+    ? true
+    : T extends { readonly nullable: true }
+      ? true
+      : false;
 
 /**
  * A resource in a schema.
@@ -53,6 +70,7 @@ export interface SchemaInput {
     readonly resources: Readonly<Record<string, ResourceInput>>;
 }
 
+type FactsOf<R> = R extends { readonly facts: infer F } ? F : object;
 type ColumnOf<R> = R extends { readonly columns: infer C } ? string & keyof C : never;
 type OneOrMany<T> = T | readonly T[];
 
@@ -67,15 +85,19 @@ export type CheckSchema<S> = S extends { readonly resources: infer Resources }
               readonly [R in keyof Resources]: {
                   readonly key: OneOrMany<ColumnOf<Resources[R]>>;
                   readonly immutable?: readonly ColumnOf<Resources[R]>[];
-                  readonly facts?: Readonly<
-                      Record<
-                          string,
-                          {
-                              readonly key: OneOrMany<ColumnOf<Resources[R]>>;
-                              readonly type: FactTypeInput;
-                          }
-                      >
-                  >;
+                  readonly facts?: {
+                      readonly [F in keyof FactsOf<Resources[R]>]: {
+                          readonly key: OneOrMany<ColumnOf<Resources[R]>>;
+                          readonly type: FactTypeInput;
+                          readonly relation?: RelationalType<
+                              FactsOf<Resources[R]>[F] extends { readonly type: infer T }
+                                  ? T
+                                  : never
+                          > extends true
+                              ? FactRelation
+                              : never;
+                      };
+                  };
                   readonly views: Readonly<Record<string, readonly ColumnOf<Resources[R]>[]>>;
               };
           };
@@ -693,6 +715,7 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
                 name: fact,
                 key: toList(declaration.key),
                 type: declaration.type,
+                ...(declaration.relation !== undefined && { relation: declaration.relation }),
             })),
             code: codeRules
                 .values()

@@ -24,6 +24,12 @@ A **policy** says who may see which parts of which rows.
   workspaces the subject belongs to, whether the subject's org is suspended). A **row fact** is keyed by some of a
   row's columns (a share on the document, the ancestors of the document's org). Facts are loaded by the application's
   **loaders**, in batches. A self-referential hierarchy (org ancestors, folder parents) is a fact, never a delegation.
+- A row fact may declare the **relation** it is read from: a table (or view) of rows matched to the resource's rows on
+  the fact's key columns, and with `keyAndSubject` on the subject too. A **relational** fact is a set (the elements of
+  the matching rows), a nullable record (the one matching row, or null) or a boolean (whether a row matches). A key
+  with a null column matches no row, and neither does any key of a `keyAndSubject` fact when there is no subject: the
+  fact then has its **absent value** (an empty set, null, false), and the gate doesn't ask the loader (section 7.5).
+  A relation is what lets the gate's decision be written as a query (section 12).
 - A **rule** is a named condition. Each view has **allow** rules, **deny** rules and **near** rules; near rules
   replace the view's allow rules for a service acting about a subject, so a view without near rules allows such a
   service nothing.
@@ -50,7 +56,8 @@ Policy      = { "lamassu": "0.1", "subject": "string" | "integer",
                 "facts": [ { "name": Name, "type": FactType } ... ],
                 "resources": { Name: Resource ... } }
 Resource    = { "key": [Name ...1+], "columns": { Name: ValueType ... }, "immutable": [Name ...],
-                "facts": [ { "name": Name, "key": [Name ...1+], "type": FactType } ... ],
+                "facts": [ { "name": Name, "key": [Name ...1+], "type": FactType,
+                             "relation"?: "key" | "keyAndSubject" } ... ],
                 "code": [ { "name": Name, "columns": [Name ...], "facts": [Name ...] } ... ],
                 "views": { Name: { "columns": [Name ...1+], "allow": [Rule ...], "deny": [Rule ...],
                                    "near": [Rule ...] } ... } }
@@ -108,7 +115,8 @@ Checking has two stages, each reporting the first error it finds as `(kind, path
      2. each key column, in order, exists, then is a scalar that isn't nullable;
      3. each immutable column, in order, exists;
      4. row fact names are distinct; then each row fact, in order: its name isn't a viewer fact's, then each of its key
-        columns, in order, exists, then isn't a set;
+        columns, in order, exists, then isn't a set, then, when it declares a relation, its type is relational (a set
+        that isn't nullable, a nullable record, or a boolean that isn't nullable);
      5. code rule names are distinct; then each code rule, in order: each of its columns exists, then each of its
         facts is a viewer fact or one of the resource's row facts;
      6. each view, in name order: each of its columns exists, then it includes each key column (in key order), then
@@ -140,6 +148,7 @@ point at:
 | key, immutable, row fact key, code rule or view column doesn't exist | that entry of the list                            |
 | key column a set or nullable; row fact key column a set              | that entry of the list                            |
 | row fact named like a viewer fact                                    | the row fact's `/name`                            |
+| a relation declared on a type that isn't relational                  | the row fact's `/relation`                        |
 | code rule declares a missing fact                                    | that entry of its `facts`                         |
 | view lacks a key column                                              | the view's `/columns`                             |
 | implementation for an undeclared code rule                           | `/resources/<r>/code`, even with no resource `r`  |
@@ -246,6 +255,18 @@ check follows them: its targets in order of first appearance in its deny, then a
 delegations in tier order. It is a list of edges by source, not the order a walk meets them. **Delegation depth** is
 the longest chain of edges (0 with none).
 
+**Scope exactness** says, per rule and per view, whether a scope (section 12) is exact, judged from the policy alone,
+for a principal given every source. A rule's lists the leaves of its own condition (read negated for a deny rule) that
+section 12 widens: a code rule (`code`), a delegation under an odd number of `not`s (`negated-visible`), a comparison
+reading a row fact that declares no relation (`opaque-fact`), or reading two row facts, or one set fact twice
+(`two-row-facts`), each `{path, reason}` with the leaf's JSON pointer, in walk order (depth first, parts in order).
+Delegations count as exact here. A view's has one entry per kind of principal (`user`, for users and delegated
+principals, whose allow rules are in play; `service`, near rules; `unboundedService`, none): the widened leaves of its
+deny rules and rules in play, in declaration order (deny rules first), each followed by those of the views it
+delegates to (not under a `not`), each view walked once, and each leaf listed once. `exact` is true when the list is
+empty. A scope derived at run time is exact wherever its views' entries for its principal are, and may be where they
+aren't, since the request's facts can remove a widened rule.
+
 `describePolicy` returns all of it as plain data:
 
 ```text
@@ -255,11 +276,16 @@ Description = { "required": { "viewerFacts": [Name ...], "rowFacts": { Name: [Na
                 "resources": { Name: { "tiers": [Tier ...],
                                        "views": { Name: { "columns": [Name ...],
                                                           "allow": [RuleInfo ...], "deny": [RuleInfo ...],
-                                                          "near": [RuleInfo ...] } ... } } ... } }
+                                                          "near": [RuleInfo ...],
+                                                          "scope": { "user": Exactness, "service": Exactness,
+                                                                     "unboundedService": Exactness } } ... } } ... } }
 Tier        = { "tier": integer, "readByDeny": boolean } and one of
-              { "kind": "viewer", "name": Name } | { "kind": "row", "name": Name, "key": [Name ...1+] }
+              { "kind": "viewer", "name": Name }
+            | { "kind": "row", "name": Name, "key": [Name ...1+], "relation": "key" | "keyAndSubject" | null }
             | { "kind": "visible", "name": string, "view": ViewId, "via": [Name ...1+], "self": boolean }
-RuleInfo    = { "name": Name, "tier": integer, "columns": [Name ...], "copySafe": boolean, "code": boolean }
+RuleInfo    = { "name": Name, "tier": integer, "columns": [Name ...], "copySafe": boolean, "code": boolean,
+                "scope": Exactness }
+Exactness   = { "exact": boolean, "widened": [ { "path": string, "reason": WidenReason } ... ] }
 ViewId      = "resource.view"
 ```
 
@@ -352,6 +378,9 @@ All loaders receive a context `{subject, now}`.
   memoized, so every later call reading it fails the same way (the load itself didn't fail, section 7.5).
 - A loader that throws (or returns an error) fails the call with that error, unchanged: the gate didn't find the
   loader breaking its contract, it was told of a failure (section 9).
+- A relational fact's loader answers from its relation: for each key, the elements of the matching rows, the one
+  matching row's fields (null for none), or whether a row matches; for `keyAndSubject`, matching the context's subject
+  too. The gate can't check this; a scope (section 12) is exact only when it holds.
 
 ### 7.3 Calls
 
@@ -381,6 +410,8 @@ views (or, for `unsafeBypass`, the reason), then that `rows` is a list (for `rea
 - `unsafeBypass(resource, rows, {reason})` audits a bypass and then returns the rows unchecked, as handed in. The
   reason is required and non-blank. Each row must be an object with a valid key (else `row`), which the audit entry
   lists; nothing else of it is read.
+- `scope(resource, {views})` returns the scope of the views for the principal (section 12). It takes only required
+  views (`optional` is a `usage` error) and reads no row.
 
 A returned row has the key columns and every required view's columns as fields, and `views`, mapping each optional view
 to `{granted: true, value: <the key and that view's columns>}` or `{granted: false}`. The results:
@@ -392,6 +423,7 @@ read       -> { "found": false } | { "found": true, "value": Row }
 explain    -> [Verdict ...]                     (one per unit, in order)
 fromCopies -> { "allowed": [Row ...], "denied": [Key ...], "recheck": [Key ...] }   (each in the order handed in)
 unsafeBypass -> [row ...]                       (the rows as handed in)
+scope      -> Scope                             (section 12)
 Row        = { <key and required views' columns>..., "views": { Name: { "granted": false }
                                                                    | { "granted": true, "value": object } ... } }
 Key        = { <key columns> }
@@ -473,6 +505,10 @@ Loads happen exactly when section 7.4 says, so the sequence of loader calls (the
 conformance. Each load asks only for what isn't memoized: a viewer fact once per gate; a row fact for the distinct
 keys (of the fact's key columns) of the needing rows, in the order of those rows, skipping keys already loaded;
 rows by key likewise. A load with nothing left to ask makes no call.
+
+A relational fact's key that matches no row (section 1: a null key column, or any key of a `keyAndSubject` fact when
+there is no subject) is never asked: it has the fact's absent value, counts as loaded from its tier, and appears in no
+load-log entry. A fact that declares no relation is asked for every key, null columns and all.
 
 A gate memoizes, for its lifetime: viewer facts; row facts by (resource, fact, key); rows by (resource, key); and the
 standings of delegations that aren't self-delegations, by (view, key). A self-delegation's target is the row at hand,
@@ -584,7 +620,7 @@ key may grant it.
 ## 11. Test vectors
 
 The vectors are JSON files under `test-vectors/data/`, each an object whose first key is `"specVersion": "0.1"`, so
-none nears the size some tools stop formatting at. A case or scope names its policy by id, from `policies.json`:
+none nears the size some tools stop formatting at. A case names its policy by id, from `policies.json`:
 
 ```text
 policies.json          { "specVersion", "policies": { Id: Policy ... }, "code": { Id: CodeRules ... } }
@@ -601,6 +637,7 @@ Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies", "
              "result"?: any, "error"?: ErrorKind }
          | { "call": "unsafeBypass", "resource": Name, "rows": [row ...], "reason": any,
              "result"?: any, "error"?: ErrorKind }
+         | { "call": "scope", "resource": Name, "views": [Name ...], "result"?: Scope, "error"?: ErrorKind }
 CodeRules = { Name: { Name: "even" | "fact" | "throw" ... } ... }      (resource, then code rule)
 ErrorKind = section 9's kind | "thrown"
 ```
@@ -614,7 +651,9 @@ or row fact is given a loader only if the world has it; a row fact loader answer
 cover the whole case. A case with `createError` expects creating the gate to fail with that kind, and has no calls.
 A world holding a fact or resource the policy doesn't declare gives the gate a source it refuses (section 7). Each call
 has a `result` (the call's output as JSON) or an `error` (section 9's kind). `require` results that fail are
-`{ "error": "denied", "verdicts": [...] }`. Descriptions are `describePolicy` output.
+`{ "error": "denied", "verdicts": [...] }`. Descriptions are `describePolicy` output. A `scope` call's result is the
+scope as section 12 writes it, so an implementation's derivation is checked term for term; the generated cases also
+check that every row the gate allows is in it, and only those when it is exact.
 
 **Code rules.** Code rules are host-language functions, so the vectors give each a behavior with a fixed meaning,
 which every harness implements: `code` lists them for each policy that has code rules (by policy id, then resource,
@@ -628,10 +667,98 @@ then code rule), and an invalid policy's `code` for that policy alone. A policy 
 
 A call that fails with the error a `throw` code rule raised records `"error": "thrown"`.
 
+## 12. Scope
+
+A **scope** is the set of rows a request may see, written as a filter over the resource's rows that a translator turns
+into a query: the gate allows a row only if the scope holds for it, and when the scope is **exact**, allows every row
+it holds for (given the rows the query reads are the ones the gate would be handed, and each relational loader keeps
+its relation, section 7.2). Where a rule can't be written as a filter (it runs a code rule, reads a fact that declares
+no relation, compares two row facts, or delegates under a `not`), the scope is **widened** there to true, and says so.
+A widened scope is still a superset: the rows a query returns are then handed to the gate, which drops the rest.
+
+```text
+Scope     = { "resource": Name, "views": [Name ...1+], "widened": [Widened ...], "exact": boolean,
+              "branches": [Filter ...], "filter": Filter }
+Widened   = { "path": string, "reason": WidenReason }
+WidenReason = "code" | "negated-visible" | "opaque-fact" | "two-row-facts"
+Filter    = { "const": boolean } | { "and": [Filter ...2+] } | { "or": [Filter ...2+] }
+          | { Cmp: [Term, Term] }      Cmp = "eq" | "ne" | "lt" | "le" | "gt" | "ge" | "in" | "intersects"
+          | { "isNull": Term } | { "not": Test }
+          | { "related": { "fact": Name, "where": Filter } } | { "unrelated": { "fact": Name, "where": Filter } }
+          | { "visible": { "view": ViewId, "via": [Name ...1+], "where": Filter } }
+Test      = { "in": [Term, Term] } | { "intersects": [Term, Term] } | { "isNull": Term }
+Term      = { "column": Name } | { "field": Name } | { "element": true }
+          | { "value": string | integer | boolean | [string ...1+] | [integer ...1+] }
+```
+
+A row is in the scope when some branch holds and the filter holds, with section 4's three-valued meaning (a row whose
+filter is unknown isn't in it), which is SQL's: a translator writes each node as the SQL that means the same.
+`related` holds when some row of the fact's relation matches the row (on the fact's key columns, and the subject for
+`keyAndSubject`) and satisfies `where`, in which `field` is a column of that relation row and `element` the set
+element it holds (`EXISTS`); `unrelated` when none does (`NOT EXISTS`); a key with a null column matches no row.
+`visible` holds when the row of `view`'s resource whose key is the `via` columns' values satisfies `where` (`via IN`
+a subquery of the target, so a null via value is unknown). A value term is never null, and a set value never empty:
+the derivation folds both away, since SQL's `x = ANY('{}')` is false where the rule's `in` is unknown for a null `x`.
+Sets are distinct and sorted (integers by value, strings in code-unit order), so a scope is the same in every
+language.
+
+**Deriving.** `scope(resource, {views})` first loads, through the gate's memo (section 7.5), every viewer fact with a
+source that the deny rules and rules in play read, in the requested views and in the views they delegate to within the
+principal's scope, in the policy's `facts` order. It loads nothing else. A **view's parts** are, for a view outside
+the scope, no branches and no denials; otherwise its rules in play's filters as branches, in declaration order (for an
+unbounded service, one branch: true), and each deny rule's filter, read negated. A **view's filter** is `and(or(its
+branches), its denials)`. The scope's branches are the first requested view's, its filter the `and` of that view's
+denials and the other views' filters, in the order requested. A condition's filter is derived with its polarity
+(negated under an odd number of `not`s, which are pushed to the leaves: `not and` is `or not`, `not eq` is `ne`, `not
+lt` is `ge`, `not gt` is `le`, and the reverse), and with the readings of the facts already grouped (below):
+
+- `const` is its value, or the opposite when negated. `and` and `or` (swapped when negated) combine their parts'
+  filters.
+- An operand is a **known value** when it is a literal, `now`, the subject, a viewer fact with a source (its loaded
+  value, or its field), a grouped fact read as absent or a present boolean (below), or a relational fact that matches
+  no row for the request (a `keyAndSubject` fact when there is no subject), which is its absent value. A column is a
+  `column` term. A fact without
+  a source makes the leaf false, negated or not: an unknown is never true, and a deny rule that is unknown at run time
+  holds.
+- A leaf of known values is folded to true or false by section 4; unknown is false, negated or not. A comparison with a
+  known null is false. Otherwise a comparison becomes `{op: [left, right]}` (`op` flipped when negated), with each known
+  value as a `value` term. `in` and `intersects` against an empty set are false, or negated `and(not(isNull(t)) ...)`
+  for each term `t` that isn't a value (true when there is none); otherwise negated they become `not` of the test, and
+  a negated `in` of two terms also `and(not(isNull(left)), not(in))`. `isNull` of a term is `isNull`, negated
+  `not(isNull)`.
+- A leaf reading a relational **set** fact `S` once, with a known value or a term `x` on the other side: `in(x, S)` is
+  `related(S, eq(element, x))` and `intersects(x, S)` (either order) is `related(S, in(element, x))`. Negated, each is
+  `unrelated` of the same, and, when `x` is a term, `and(not(isNull(x)), unrelated(...))`. A null `x`, or an empty set
+  `x` in `intersects`, folds as above.
+- A condition reading one relational **record or boolean** fact `F` (once or more) with a source, not yet grouped,
+  that can match a row for the request, besides known values, and columns only when it is a single comparison (a
+  junction reading columns is derived part by part), and no delegation or code rule, is **grouped**: it is derived twice, once reading `F` as present (a boolean is true;
+  a record isn't null, and its fields are `field` terms) and once as absent (its absent value), and becomes
+  `or(related(F, present), and(unrelated(F, true), absent))`. At most one relation row matches, so this is exact.
+- `visible(V, via)`: when `V` is outside the scope, or its resource has no `load` and this isn't a self-delegation, it
+  is false, and negated `or(isNull(via column) ...)`. Negated otherwise, it is widened (`negated-visible`): a row that
+  isn't visible may be unknown rather than false. Otherwise it is `V`'s view filter: inline for a self-delegation,
+  else `visible(V, via, that filter)`, or false when that filter is false.
+- A code rule is false when a fact it declares has no source, and otherwise widened (`code`). A leaf reading a row fact
+  that declares no relation is widened (`opaque-fact`); one reading two row facts, or a set fact on both sides, is
+  widened (`two-row-facts`).
+
+**Folding.** A widened part is true, and keeps its `{path, reason}` (the leaf's JSON pointer in the policy document).
+`and` is false when a part is false (dropping every part's widenings), else the `and` of the parts that aren't true,
+or true when none is left (keeping every part's widenings); a single part stands alone. `or` is true, with no
+widenings, when a part is true and widened nowhere; else true when a part is true (keeping the widenings of the parts
+that aren't false); else the `or` of the parts that aren't false, or false when none is left. When the `or` of the
+scope's branches, or its filter, is false, it has no branches, the filter false and nothing widened. Otherwise its
+branches are, when that `or` is true, the one branch true with the `or`'s widenings, and else every branch that isn't
+false, with theirs; its `widened` lists the widenings of its branches, then of its filter, each path once (where it
+first appears), and it is exact when there are none.
+
 ## Changelog
 
 ### 0.1
 
 First version: the policy language, checking, derivations, three-valued (Kleene) values in which an unknown never
 grants and always denies, partial evaluation, the gate with tiered loading, settling and its load log, principals,
-verdicts and explain mode, copies, code rules, audit, and the test vectors.
+verdicts and explain mode, copies, code rules, audit, and the test vectors. Amended before release: row facts may
+declare the relation they are read from, the gate never asks for a relational key that can match no row, and a gate
+derives a request's scope (section 12).

@@ -138,7 +138,12 @@ const rule = objectSchema({
 const rules = arraySchema(rule);
 
 const rowFact = objectSchema({
-    properties: { name: identifier, key: someNames, type: factType },
+    properties: {
+        name: identifier,
+        key: someNames,
+        type: factType,
+        relation: enumSchema({ enum: ['key', 'keyAndSubject'] as const }),
+    },
     required: ['name', 'key', 'type'],
     additionalProperties: false,
 });

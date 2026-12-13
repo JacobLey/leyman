@@ -196,6 +196,31 @@
           ]
         },
         {
+          "resource": "document",
+          "call": "scope",
+          "views": [
+            "envelope",
+            "body"
+          ],
+          "result": {
+            "resource": "document",
+            "views": [
+              "envelope",
+              "body"
+            ],
+            "widened": [],
+            "exact": true,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
           "resource": "folder",
           "call": "explain",
           "rows": [
@@ -325,6 +350,25 @@
               ]
             }
           ]
+        },
+        {
+          "resource": "folder",
+          "call": "scope",
+          "views": [
+            "envelope"
+          ],
+          "result": {
+            "resource": "folder",
+            "views": [
+              "envelope"
+            ],
+            "widened": [],
+            "exact": true,
+            "branches": [],
+            "filter": {
+              "const": false
+            }
+          }
         },
         {
           "resource": "attachment",
@@ -467,11 +511,63 @@
               "reasons": []
             }
           ]
+        },
+        {
+          "resource": "attachment",
+          "call": "scope",
+          "views": [
+            "content"
+          ],
+          "result": {
+            "resource": "attachment",
+            "views": [
+              "content"
+            ],
+            "widened": [
+              {
+                "path": "/resources/attachment/views/content/deny/0/condition/or/1",
+                "reason": "negated-visible"
+              }
+            ],
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "or": [
+                {
+                  "ne": [
+                    {
+                      "column": "malware"
+                    },
+                    {
+                      "value": true
+                    }
+                  ]
+                },
+                {
+                  "eq": [
+                    {
+                      "value": true
+                    },
+                    {
+                      "column": "malware"
+                    }
+                  ]
+                }
+              ]
+            }
+          }
         }
       ],
       "log": [
         {
           "fact": "adminOrgs"
+        },
+        {
+          "fact": "suspended"
         },
         {
           "fact": "memberWorkspaces"

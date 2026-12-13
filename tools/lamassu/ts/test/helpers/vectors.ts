@@ -29,14 +29,13 @@ const listOf = (prefix: string, field: string): unknown[] =>
         .flatMap(([, file]) => (file as Readonly<Record<string, unknown[]>>)[field]!);
 
 /**
- * The committed test vectors, gathered from their files: cases and scopes in file order (by policy id).
+ * The committed test vectors, gathered from their files: cases in file order (by policy id).
  */
 export const vectors = {
     ...fileOf('policies.json'),
     ...fileOf('invalid-policies.json'),
     ...fileOf('descriptions.json'),
     cases: listOf('cases/', 'cases'),
-    scopes: listOf('scopes/', 'scopes'),
 } as Readonly<Record<string, unknown>> & { readonly specVersion: string };
 
 export const readSpec = async (): Promise<string> =>

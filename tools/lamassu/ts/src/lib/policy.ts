@@ -5,6 +5,7 @@ import type { PolicyDocument } from '#internal/lib/document.js';
 import type { LoaderContext, RuntimeGate } from '#internal/lib/gate.js';
 import type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
+import type { Scope } from '#internal/lib/scope.js';
 import type { Verdict } from '#internal/lib/verdict.js';
 import { analyze } from '#internal/lib/analyze.js';
 import { describeCompiled } from '#internal/lib/describe.js';
@@ -345,6 +346,15 @@ export interface Gate<T extends PolicyTypes> {
         readonly denied: readonly KeyOf<T, R>[];
         readonly recheck: readonly KeyOf<T, R>[];
     }>;
+    /**
+     * Derives the scope of a request for some views (SPEC.md, "Scope"): a filter, as plain data, that holds for every
+     * row the gate would allow, and for exactly those when `exact`. A translator turns it into a query for candidate
+     * rows; the gate still decides each one. Loads the viewer facts it reads through the gate's memo.
+     */
+    scope: <R extends ResourceName<T>, const Req extends ViewName<T, R>>(
+        resource: R,
+        views: { readonly views: readonly [Req, ...Req[]] }
+    ) => Promise<Scope>;
     /**
      * Returns the rows unchecked, and reports the bypass to the audit sink. For migrations and support tools.
      */

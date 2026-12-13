@@ -1,6 +1,7 @@
 import type {
     CodeDocument,
     Condition,
+    FactRelation,
     Operand,
     PolicyDocument,
     ResourceDocument,
@@ -86,6 +87,7 @@ export type TierEntry = { readonly readByDeny: boolean } & (
           readonly name: string;
           readonly key: readonly string[];
           readonly type: TypeInfo;
+          readonly relation: FactRelation | null;
       }
     | { readonly kind: 'viewer'; readonly name: string; readonly type: TypeInfo }
     | {
@@ -145,6 +147,28 @@ export interface CompiledView {
 }
 
 /**
+ * A row fact as compiled: its key columns, type, and the relation it is read from, if any.
+ */
+export interface RowFactInfo {
+    readonly key: readonly string[];
+    readonly type: TypeInfo;
+    readonly relation: FactRelation | null;
+}
+
+/**
+ * Whether a fact of this type can be read from a relation (SPEC.md, "Relational facts"): a set (the elements of the
+ * matching rows), a nullable record (the one matching row, or null) or a boolean (whether a row matches). Each has an
+ * absent value, for a key that matches no row.
+ *
+ * @param type - the fact's type
+ * @returns whether it may declare a relation
+ */
+export const isRelational = (type: TypeInfo): boolean =>
+    type.kind === 'record'
+        ? type.nullable
+        : !type.nullable && (type.kind === 'set' || type.scalar === 'boolean');
+
+/**
  * A compiled resource.
  */
 export interface CompiledResource {
@@ -155,10 +179,7 @@ export interface CompiledResource {
      * Includes the key columns.
      */
     readonly immutable: ReadonlySet<string>;
-    readonly rowFacts: ReadonlyMap<
-        string,
-        { readonly key: readonly string[]; readonly type: TypeInfo }
-    >;
+    readonly rowFacts: ReadonlyMap<string, RowFactInfo>;
     readonly code: ReadonlyMap<string, CompiledCode>;
     /**
      * Tier `i` loads `tiers[i - 1]`.
@@ -283,10 +304,7 @@ interface CompiledResourceDraft {
     readonly key: readonly string[];
     readonly columns: ReadonlyMap<string, TypeInfo>;
     readonly immutable: ReadonlySet<string>;
-    readonly rowFacts: ReadonlyMap<
-        string,
-        { readonly key: readonly string[]; readonly type: TypeInfo }
-    >;
+    readonly rowFacts: ReadonlyMap<string, RowFactInfo>;
     readonly codeDocs: ReadonlyMap<string, CodeDocument>;
 }
 
@@ -661,10 +679,7 @@ const draftResource = (
         column(immutable, `${path}/immutable/${index}`);
     }
     checkNames(doc.facts, `${path}/facts`, 'Fact');
-    const rowFacts = new Map<
-        string,
-        { readonly key: readonly string[]; readonly type: TypeInfo }
-    >();
+    const rowFacts = new Map<string, RowFactInfo>();
     for (const [index, fact] of doc.facts.entries()) {
         const at = `${path}/facts/${index}`;
         if (viewerFacts.has(fact.name)) {
@@ -678,7 +693,14 @@ const draftResource = (
                 );
             }
         }
-        rowFacts.set(fact.name, { key: fact.key, type: parseFactType(fact.type) });
+        const type = parseFactType(fact.type);
+        if (fact.relation !== undefined && !isRelational(type)) {
+            fail(
+                `${at}/relation`,
+                `a relational fact is a set that isn't nullable, a nullable record, or a boolean that isn't nullable, not ${typeName(type)}`
+            );
+        }
+        rowFacts.set(fact.name, { type, key: fact.key, relation: fact.relation ?? null });
     }
     checkNames(doc.code, `${path}/code`, 'Code rule');
     for (const [index, code] of doc.code.entries()) {
@@ -876,6 +898,7 @@ export const analyze = (
                         name: fact.name,
                         key: fact.key,
                         type: draft.rowFacts.get(fact.name)!.type,
+                        relation: draft.rowFacts.get(fact.name)!.relation,
                     }))
             ),
             // Delegations last, in name order: names are ASCII, so every language sorts them alike

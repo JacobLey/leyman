@@ -1,4 +1,10 @@
-import type { Condition, Operand, PolicyDocument, RuleDocument } from '#internal/lib/document.js';
+import type {
+    Condition,
+    FactType,
+    Operand,
+    PolicyDocument,
+    RuleDocument,
+} from '#internal/lib/document.js';
 import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { Principal } from '#internal/lib/principal.js';
 import * as fc from 'fast-check';
@@ -238,7 +244,13 @@ export interface ReferenceSetting {
 type Value = { readonly known: false } | { readonly known: true; readonly value: unknown };
 type Truth = 'unknown' | boolean;
 
-const subjectOf = (principal: Principal): unknown => {
+/**
+ * The subject a principal acts as or about: none for an unbounded service.
+ *
+ * @param principal - any principal
+ * @returns its subject, or `null`
+ */
+export const subjectOf = (principal: Principal): unknown => {
     if (principal.kind === 'user') {
         return principal.id;
     }
@@ -254,6 +266,13 @@ const isInScope = (principal: Principal, viewId: string): boolean =>
 const isSameKey = (key: Row, row: Row): boolean =>
     Object.entries(key).every(([column, value]) => row[column] === value);
 
+const absentOf = (type: FactType): unknown => {
+    if (typeof type !== 'string') {
+        return null;
+    }
+    return type.startsWith('set<') ? [] : false;
+};
+
 const rowFactValue = (
     setting: ReferenceSetting,
     resource: string,
@@ -263,6 +282,15 @@ const rowFactValue = (
     const entries = setting.world.resources?.[resource]?.facts?.[fact];
     if (entries === undefined) {
         return { known: false };
+    }
+    const declared = setting.policy.resources[resource]!.facts.find(item => item.name === fact)!;
+    if (
+        declared.relation !== undefined &&
+        (declared.key.some(column => row[column] === null) ||
+            (declared.relation === 'keyAndSubject' && subjectOf(setting.principal) === null))
+    ) {
+        // A key that matches no row of the relation has the absent value, whatever the world says
+        return { known: true, value: absentOf(declared.type) };
     }
     const entry = entries.find(candidate => isSameKey(candidate.key, row));
     if (entry === undefined) {

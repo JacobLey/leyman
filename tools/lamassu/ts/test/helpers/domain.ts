@@ -20,7 +20,7 @@ export const domainDocument = {
             key: ['id'],
             columns: { id: 'string', workspaceId: 'string', orgId: 'string', name: 'string' },
             immutable: ['workspaceId', 'orgId'],
-            facts: [{ name: 'orgAncestors', key: ['orgId'], type: 'set<string>' }],
+            facts: [{ name: 'orgAncestors', key: ['orgId'], type: 'set<string>', relation: 'key' }],
             code: [],
             views: {
                 envelope: {
@@ -76,13 +76,14 @@ export const domainDocument = {
                 {
                     name: 'share',
                     key: ['id'],
+                    relation: 'keyAndSubject',
                     type: {
                         fields: { views: 'set<string>', expiresAt: 'timestamp?' },
                         nullable: true,
                     },
                 },
-                { name: 'legalHold', key: ['id'], type: 'boolean' },
-                { name: 'orgAncestors', key: ['orgId'], type: 'set<string>' },
+                { name: 'legalHold', key: ['id'], type: 'boolean', relation: 'key' },
+                { name: 'orgAncestors', key: ['orgId'], type: 'set<string>', relation: 'key' },
             ],
             code: [],
             views: {
