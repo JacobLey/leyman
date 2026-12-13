@@ -2215,6 +2215,17 @@ export const invalidPolicies: readonly {
         path: '/resources/item/code/0/columns/0',
     },
     {
+        name: 'A code rule named like an Object.prototype method, without an implementation',
+        policy: withChange(codePolicy, [
+            ['/resources/ticket/code/1/name', 'hasOwnProperty'],
+            ['/resources/ticket/views/summary/deny/0/condition/not/code', 'hasOwnProperty'],
+            ['/resources/ticket/views/risky/deny/0/condition/not/code', 'hasOwnProperty'],
+        ]),
+        code: { ticket: { numberEven: 'even', boom: 'throw', isVip: 'fact' } },
+        kind: 'meaning',
+        path: '/resources/ticket/code/1',
+    },
+    {
         name: 'An implementation for an undeclared code rule',
         policy: tinyPolicy,
         code: { item: { nameEven: 'even' } },

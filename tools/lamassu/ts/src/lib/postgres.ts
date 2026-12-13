@@ -4,6 +4,7 @@ import type { Policy, UntypedPolicy } from '#internal/lib/policy.js';
 import type { Scope, ScopeFilter, ScopeTerm } from '#internal/lib/scope.js';
 import { byCodeUnit } from '#internal/lib/document.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
+import { own } from '#internal/lib/own.js';
 
 /**
  * A table (or view) of the database: its name, and its schema when it isn't on the search path.
@@ -241,7 +242,9 @@ const checkBindings = (document: PolicyDocument, bindings: unknown): void => {
         throw new LamassuUsageError('bindings must map resources to their tables');
     }
     for (const [name, binding] of Object.entries(bindings)) {
-        const resource = document.resources[name];
+        const resource = own(document.resources, name) as
+            | PolicyDocument['resources'][string]
+            | undefined;
         const at = `bindings.${name}`;
         if (resource === undefined) {
             throw new LamassuUsageError(`${at} binds a resource the policy doesn't have`);
@@ -314,17 +317,35 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
 ): PostgresTranslator => {
     const { document } = policy;
     checkBindings(document, bindings);
-    const resources = bindings as Readonly<Record<string, PostgresResource>>;
 
+    /**
+     * The policy's document of a resource a scope names.
+     *
+     * @param resource - the resource's name
+     * @returns its document
+     * @throws {LamassuUsageError} when the policy has no such resource
+     */
+    const documentOf = (resource: string): PolicyDocument['resources'][string] => {
+        const found = own(document.resources, resource) as
+            | PolicyDocument['resources'][string]
+            | undefined;
+        if (found === undefined) {
+            throw new LamassuUsageError(`The policy has no resource ${JSON.stringify(resource)}`);
+        }
+        return found;
+    };
     const bindingOf = (resource: string): PostgresResource => {
-        const binding = resources[resource];
+        const binding = own(bindings, resource) as PostgresResource | undefined;
         if (binding === undefined) {
             throw new LamassuUsageError(`bindings has no table for ${JSON.stringify(resource)}`);
         }
         return binding;
     };
     const columnOf = (resource: string, alias: string, column: string): string =>
-        [alias, quote(bindingOf(resource).columns?.[column] ?? column)].join('.');
+        [
+            alias,
+            quote((own(bindingOf(resource).columns, column) as string | undefined) ?? column),
+        ].join('.');
 
     /**
      * Writes one query, numbering its placeholders from `firstParameter` and the aliases of its subqueries in order.
@@ -379,7 +400,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             const { relation, alias } = related!;
             const column =
                 'field' in value
-                    ? (relation.fields?.[value.field] ?? value.field)
+                    ? ((own(relation.fields, value.field) as string | undefined) ?? value.field)
                     : relation.element!;
             return [alias, quote(column)].join('.');
         };
@@ -401,15 +422,15 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             { fact, where }: { readonly fact: string; readonly where: ScopeFilter },
             isRelated: boolean
         ): string => {
-            const relation = bindingOf(row.resource).facts?.[fact];
+            const relation = own(bindingOf(row.resource).facts, fact) as
+                | PostgresRelation
+                | undefined;
             if (relation === undefined) {
                 throw new LamassuUsageError(
                     `bindings.${row.resource}.facts has no relation for ${JSON.stringify(fact)}`
                 );
             }
-            const { key } = document.resources[row.resource]!.facts.find(
-                item => item.name === fact
-            )!;
+            const { key } = documentOf(row.resource).facts.find(item => item.name === fact)!;
             const alias = subqueryAlias(row.alias);
             const from = [tableOf(relation), alias].join(' ');
             const conditions: string[] = [];
@@ -465,7 +486,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
         ): string => {
             const [resource] = visible.view.split('.') as [string];
             const target = { resource, alias: subqueryAlias(row.alias) };
-            const key = document.resources[resource]!.key.map(column =>
+            const key = documentOf(resource).key.map(column =>
                 columnOf(resource, target.alias, column)
             );
             const select = [
@@ -531,12 +552,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
     };
 
     const resourceOf = (scope: Scope): PolicyDocument['resources'][string] => {
-        const resource = document.resources[scope.resource];
-        if (resource === undefined) {
-            throw new LamassuUsageError(
-                `The policy has no resource ${JSON.stringify(scope.resource)}`
-            );
-        }
+        const resource = documentOf(scope.resource);
         bindingOf(scope.resource);
         return resource;
     };

@@ -2128,6 +2128,175 @@
       }
     },
     {
+      "name": "A code rule named like an Object.prototype method, without an implementation",
+      "policy": {
+        "lamassu": "0.1",
+        "subject": "string",
+        "facts": [
+          {
+            "name": "vip",
+            "type": "boolean"
+          }
+        ],
+        "resources": {
+          "ticket": {
+            "key": [
+              "id"
+            ],
+            "columns": {
+              "id": "string",
+              "number": "integer",
+              "size": "integer?"
+            },
+            "immutable": [
+              "id",
+              "number"
+            ],
+            "facts": [],
+            "code": [
+              {
+                "name": "numberEven",
+                "columns": [
+                  "number"
+                ],
+                "facts": []
+              },
+              {
+                "name": "hasOwnProperty",
+                "columns": [
+                  "size"
+                ],
+                "facts": []
+              },
+              {
+                "name": "boom",
+                "columns": [],
+                "facts": []
+              },
+              {
+                "name": "isVip",
+                "columns": [],
+                "facts": [
+                  "vip"
+                ]
+              }
+            ],
+            "views": {
+              "summary": {
+                "columns": [
+                  "id",
+                  "size"
+                ],
+                "allow": [
+                  {
+                    "name": "evenTicket",
+                    "condition": {
+                      "code": "numberEven"
+                    }
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "oddSize",
+                    "condition": {
+                      "not": {
+                        "code": "hasOwnProperty"
+                      }
+                    }
+                  }
+                ],
+                "near": []
+              },
+              "risky": {
+                "columns": [
+                  "id"
+                ],
+                "allow": [
+                  {
+                    "name": "explodes",
+                    "condition": {
+                      "code": "boom"
+                    }
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "oddSize",
+                    "condition": {
+                      "not": {
+                        "code": "hasOwnProperty"
+                      }
+                    }
+                  }
+                ],
+                "near": []
+              },
+              "vipOnly": {
+                "columns": [
+                  "id"
+                ],
+                "allow": [
+                  {
+                    "name": "forVip",
+                    "condition": {
+                      "code": "isVip"
+                    }
+                  }
+                ],
+                "deny": [],
+                "near": []
+              }
+            }
+          },
+          "comment": {
+            "key": [
+              "id"
+            ],
+            "columns": {
+              "id": "string",
+              "ticketId": "string"
+            },
+            "immutable": [],
+            "facts": [],
+            "code": [],
+            "views": {
+              "text": {
+                "columns": [
+                  "id"
+                ],
+                "allow": [
+                  {
+                    "name": "onTicket",
+                    "condition": {
+                      "visible": {
+                        "view": "ticket.summary",
+                        "via": [
+                          "ticketId"
+                        ]
+                      }
+                    }
+                  }
+                ],
+                "deny": [],
+                "near": []
+              }
+            }
+          }
+        }
+      },
+      "code": {
+        "ticket": {
+          "numberEven": "even",
+          "boom": "throw",
+          "isVip": "fact"
+        }
+      },
+      "error": {
+        "kind": "meaning",
+        "path": "/resources/ticket/code/1"
+      }
+    },
+    {
       "name": "An implementation for an undeclared code rule",
       "policy": {
         "lamassu": "0.1",

@@ -11,6 +11,7 @@ import type {
 } from '#internal/lib/document.js';
 import type { Policy } from '#internal/lib/policy.js';
 import { LamassuPolicyError } from '#internal/lib/errors.js';
+import { own } from '#internal/lib/own.js';
 import { compilePolicy } from '#internal/lib/policy.js';
 
 declare const phantom: unique symbol;
@@ -659,11 +660,9 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
     const code: Record<string, Record<string, CodeImplementation>> = {};
     const resources: Record<string, ResourceDocument> = {};
     for (const [name, resource] of Object.entries(schema.resources)) {
-        const build = (
-            rules as unknown as Readonly<
-                Record<string, (($: Kit<SchemaInput, string>) => ResourceRules<string>) | undefined>
-            >
-        )[name];
+        const build = own(rules, name) as
+            | (($: Kit<SchemaInput, string>) => ResourceRules<string>)
+            | undefined;
         const written: ResourceRules<string> = build === undefined ? { views: {} } : build(kit);
         const codeRules = new Map<string, CodeRule>();
         const collectCode = (list: readonly Rule[] | undefined): RuleDocument[] =>
@@ -683,19 +682,13 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
             });
         const views = Object.fromEntries(
             Object.entries(resource.views).map(([view, columns]) => {
-                const viewRules = (
-                    written.views as Readonly<
-                        Record<
-                            string,
-                            | {
-                                  allow?: readonly Rule[];
-                                  deny?: readonly Rule[];
-                                  near?: readonly Rule[];
-                              }
-                            | undefined
-                        >
-                    >
-                )[view];
+                const viewRules = own(written.views, view) as
+                    | {
+                          allow?: readonly Rule[];
+                          deny?: readonly Rule[];
+                          near?: readonly Rule[];
+                      }
+                    | undefined;
                 return [
                     view,
                     {

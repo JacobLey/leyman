@@ -2,6 +2,7 @@ import type { CompiledPolicy } from '#internal/lib/analyze.js';
 import type { RuntimeSources } from '#internal/lib/gate.js';
 import type { Key } from '#internal/lib/verdict.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
+import { own } from '#internal/lib/own.js';
 
 /**
  * One loader call, as the load log records it (SPEC.md, "Load log"): a viewer fact, a batch of a row fact's keys, or
@@ -32,7 +33,7 @@ export interface MemoryWorld {
 }
 
 const idOf = (columns: readonly string[], record: Key): string =>
-    JSON.stringify(columns.map(column => record[column]));
+    JSON.stringify(columns.map(column => own(record, column)));
 
 /**
  * Builds loaders over an in-memory world, recording every call: for tests, examples and the test vectors.

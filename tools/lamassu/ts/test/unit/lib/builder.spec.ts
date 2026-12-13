@@ -222,6 +222,30 @@ suite('buildPolicy', () => {
         });
     });
 
+    test('Leaves a resource or view named like an Object.prototype member without rules when none are given', () => {
+        const prototypeSchema = defineSchema({
+            subject: 'string',
+            resources: {
+                toString: { key: 'id', columns: { id: 'string' }, views: { constructor: ['id'] } },
+                valueOf: {
+                    key: 'id',
+                    columns: { id: 'string' },
+                    views: { hasOwnProperty: ['id'] },
+                },
+            },
+        });
+        const prototypePolicy = buildPolicy(prototypeSchema, {
+            valueOf: () => ({ views: {} }),
+        } as never);
+        // Through Maps: the policy's own types name these members of Object.prototype too
+        const resources = new Map(Object.entries(prototypePolicy.document.resources));
+        const viewsOf = (resource: string): ReadonlyMap<string, unknown> =>
+            new Map(Object.entries(resources.get(resource)!.views));
+        const empty = { columns: ['id'], allow: [], deny: [], near: [] };
+        expect(viewsOf('toString')).to.deep.equal(new Map([['constructor', empty]]));
+        expect(viewsOf('valueOf')).to.deep.equal(new Map([['hasOwnProperty', empty]]));
+    });
+
     test('Writes the relation a row fact is read from', () => {
         const related = buildPolicy(
             defineSchema({

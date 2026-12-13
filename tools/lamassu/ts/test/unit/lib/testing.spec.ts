@@ -152,9 +152,11 @@ suite('Test kit', () => {
             'returned more batches of 2 than 4 rows fill',
         ]);
         expect(calls).to.equal(3);
-        await expect(
-            checkCandidates({ ...base, resource: 'nope' as never, fetch: fetchOf(rows) })
-        ).to.be.rejectedWith(LamassuUsageError, 'The policy has no resource "nope"');
+        for (const resource of ['nope', 'toString']) {
+            await expect(
+                checkCandidates({ ...base, resource: resource as never, fetch: fetchOf(rows) })
+            ).to.be.rejectedWith(LamassuUsageError, `The policy has no resource "${resource}"`);
+        }
     });
 
     test('Checks an exact count against the gate', async () => {

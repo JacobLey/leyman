@@ -506,6 +506,27 @@ suite('analyze', () => {
             );
         });
 
+        test('No implementation for a code rule named like an Object.prototype method', () => {
+            for (const name of ['hasOwnProperty', 'isPrototypeOf', 'constructor', 'toString']) {
+                for (const implementations of [{}, { document: {} }]) {
+                    expect(
+                        meaningError([[`${doc}/code/0`, { ...code, name }]], implementations)
+                            .message
+                    ).to.equal(`${doc}/code/0: no implementation is given for code rule "${name}"`);
+                }
+            }
+        });
+
+        test('An implementation that is not a function', () => {
+            expect(
+                meaningError([[`${doc}/code/0`, code]], {
+                    document: { business: 'yes' },
+                } as unknown as CodeImplementations).message
+            ).to.equal(
+                `${doc}/code/0: the implementation of code rule "business" must be a function`
+            );
+        });
+
         test('An implementation for a resource the policy does not have', () => {
             expect(meaningError([], { comment: always }).message).to.equal(
                 '/resources/comment/code: an implementation is given for undeclared code rule "business"'

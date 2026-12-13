@@ -15,6 +15,7 @@ import type { Key } from '#internal/lib/verdict.js';
 import * as fc from 'fast-check';
 import { byCodeUnit } from '#internal/lib/document.js';
 import { LamassuError, LamassuUsageError } from '#internal/lib/errors.js';
+import { own } from '#internal/lib/own.js';
 import { createGate } from '#internal/lib/policy.js';
 
 type Row = Readonly<Record<string, unknown>>;
@@ -61,7 +62,9 @@ const resourceOf = (
     policy: Policy<PolicyTypes>,
     resource: string
 ): Policy['document']['resources'][string] => {
-    const found = policy.document.resources[resource];
+    const found = own(policy.document.resources, resource) as
+        | Policy['document']['resources'][string]
+        | undefined;
     if (found === undefined) {
         throw new LamassuUsageError(`The policy has no resource ${JSON.stringify(resource)}`);
     }
@@ -71,7 +74,7 @@ const resourceOf = (
 const defaultBatchSize = 50;
 
 const idOf = (columns: readonly string[], row: Row): string =>
-    columns.map(column => JSON.stringify(row[column])).join(',');
+    columns.map(column => JSON.stringify(own(row, column))).join(',');
 
 /**
  * Checks a candidate fetcher against the gate (SPEC.md section 7.7). Fetched to its end, it must return every row of
@@ -118,7 +121,7 @@ export const checkCandidates = async <T extends PolicyTypes, R extends ResourceN
         const candidates = (await fetch({ limit: batchSize, after, scope })) as readonly Row[];
         for (const candidate of candidates) {
             fetched.add(idOf(key, candidate));
-            after = Object.fromEntries(key.map(column => [column, candidate[column]]));
+            after = Object.fromEntries(key.map(column => [column, own(candidate, column)]));
         }
         if (candidates.length < batchSize) {
             const { visible } = await gate.filter(resource, rows, { views });
@@ -265,7 +268,7 @@ export const checkRelation = async <
     const byId = new Map<string, Key>();
     const requestedKeys = options.keys ?? relation.map(row => row.key);
     for (const key of requestedKeys) {
-        byId.set(id(key), Object.fromEntries(fact.key.map(column => [column, key[column]])));
+        byId.set(id(key), Object.fromEntries(fact.key.map(column => [column, own(key, column)])));
     }
     const keys = byId.values().toArray();
     // The keys hold the fact's key columns, read from the caller's keys
@@ -279,7 +282,7 @@ export const checkRelation = async <
         const matching = relation.filter(
             row =>
                 id(row.key) === id(key) &&
-                fact.key.every(column => key[column] !== null) &&
+                fact.key.every(column => own(key, column) !== null) &&
                 (fact.relation === 'key' || row.subject === subject)
         );
         const expected = relationValue(fact, matching);

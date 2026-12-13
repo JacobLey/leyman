@@ -179,6 +179,103 @@ suite('createPostgresTranslator', () => {
         }
     });
 
+    test('Reads only names the bindings and the policy hold, never Object.prototype members', () => {
+        const prototypePolicy = definePolicy({
+            lamassu: '0.1',
+            subject: 'string',
+            facts: [],
+            resources: {
+                toString: {
+                    key: ['id'],
+                    columns: { id: 'string', constructor: 'string' },
+                    immutable: [],
+                    facts: [
+                        { name: 'valueOf', key: ['id'], type: 'boolean', relation: 'key' },
+                        {
+                            name: 'grant',
+                            key: ['id'],
+                            type: { fields: { toString: 'string?' }, nullable: true },
+                            relation: 'key',
+                        },
+                    ],
+                    code: [],
+                    views: { main: { columns: ['id'], allow: [], deny: [], near: [] } },
+                },
+            },
+        });
+        const prototypeScope = scopeOf({
+            resource: 'toString',
+            views: ['main'],
+            branches: [
+                { eq: [{ column: 'constructor' }, { value: 'x' }] },
+                {
+                    related: {
+                        fact: 'grant',
+                        where: { eq: [{ field: 'toString' }, { value: 'y' }] },
+                    },
+                },
+            ],
+            filter: { related: { fact: 'valueOf', where: { const: true } } },
+        });
+        const relations = {
+            valueOf: { table: 'v', key: { id: 'item_id' } },
+            grant: { table: 'g', key: { id: 'item_id' } },
+        };
+        const translator = createPostgresTranslator(prototypePolicy, {
+            toString: { table: 't', columns: { id: 'id' }, facts: relations },
+        });
+        const { text } = translator.where(prototypeScope);
+        // A column or field the maps leave out keeps its own name
+        expect(text).to.include('t."constructor" = $1');
+        expect(text).to.include('t_1."toString" = $2');
+        const cases: readonly (readonly [() => unknown, string])[] = [
+            [
+                () =>
+                    createPostgresTranslator(prototypePolicy, {
+                        toString: { table: 't' },
+                    }).where(prototypeScope),
+                'bindings.toString.facts has no relation for "grant"',
+            ],
+            [
+                () =>
+                    createPostgresTranslator(prototypePolicy, {
+                        toString: { table: 't', facts: relations },
+                        hasOwnProperty: { table: 'x' },
+                    }),
+                "bindings.hasOwnProperty binds a resource the policy doesn't have",
+            ],
+            [
+                () => createPostgresTranslator(prototypePolicy, {}).where(prototypeScope),
+                'bindings has no table for "toString"',
+            ],
+            [
+                () => translator.count(scopeOf({ resource: 'constructor' })),
+                'The policy has no resource "constructor"',
+            ],
+            [
+                () =>
+                    translator.where(
+                        scopeOf({
+                            resource: 'toString',
+                            branches: [
+                                {
+                                    visible: {
+                                        view: 'valueOf.main',
+                                        via: ['id'],
+                                        where: { const: true },
+                                    },
+                                },
+                            ],
+                        })
+                    ),
+                'The policy has no resource "valueOf"',
+            ],
+        ];
+        for (const [call, message] of cases) {
+            expect(call).to.throw(LamassuUsageError, message);
+        }
+    });
+
     test('Writes each filter as SQL, with placeholders from the first parameter, under the alias given', () => {
         const translator = createPostgresTranslator(policy, bindings);
         const scope = scopeOf({

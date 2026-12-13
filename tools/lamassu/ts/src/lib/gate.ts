@@ -19,6 +19,7 @@ import {
     LamassuUsageError,
 } from '#internal/lib/errors.js';
 import { evaluate, isUnknown, isWaiting, unknownOf } from '#internal/lib/evaluate.js';
+import { own } from '#internal/lib/own.js';
 import { createPaging } from '#internal/lib/paging.js';
 import { checkPrincipal } from '#internal/lib/principal.js';
 import { createScopeDeriver, scopeViewerFacts } from '#internal/lib/scope.js';
@@ -202,16 +203,6 @@ const isObject = (value: unknown): boolean =>
 const isList = (value: unknown): value is readonly unknown[] => Array.isArray(value);
 
 const isRecord = (value: unknown): value is Row => isObject(value);
-
-/**
- * Reads an own property, so a name on `Object.prototype` (`constructor`, `toString`) never counts as given.
- *
- * @param record - an object, or anything else (which has no properties)
- * @param name - property name
- * @returns its value, or `undefined` when it isn't an own property
- */
-const own = (record: unknown, name: string): unknown =>
-    isRecord(record) && Object.hasOwn(record, name) ? record[name] : undefined;
 
 const factSource = (sources: RuntimeSources, name: string): unknown =>
     own(own(sources, 'facts'), name);
@@ -878,7 +869,8 @@ export const createRuntimeGate = (
                     const row = isRecord(answer) ? copyColumns(resource, answer) : answer;
                     if (
                         row !== null &&
-                        (!isRecord(row) || idOf(resource.key.map(column => row[column])) !== keyId)
+                        (!isRecord(row) ||
+                            idOf(resource.key.map(column => own(row, column))) !== keyId)
                     ) {
                         throw new LamassuLoaderError(
                             resource.name,

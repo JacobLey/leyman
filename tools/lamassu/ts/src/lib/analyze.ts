@@ -10,6 +10,7 @@ import type {
 import type { RuntimeValue, TypeInfo } from '#internal/lib/types.js';
 import { byCodeUnit, sortedEntries } from '#internal/lib/document.js';
 import { LamassuPolicyError } from '#internal/lib/errors.js';
+import { own } from '#internal/lib/own.js';
 import { parseFactType, parseValueType, typeName } from '#internal/lib/types.js';
 
 /**
@@ -931,11 +932,18 @@ export const analyze = (
         const tierOf = new Map(tiers.map((entry, index) => [entry.name, index + 1]));
         const code = new Map<string, CompiledCode>();
         for (const [index, codeDoc] of draft.doc.code.entries()) {
-            const implementation = implementations[name]?.[codeDoc.name];
+            // Own properties only: an `Object.prototype` method named like a code rule is no implementation of it
+            const implementation = own(own(implementations, name), codeDoc.name);
             if (implementation === undefined) {
                 fail(
                     `/resources/${name}/code/${index}`,
                     `no implementation is given for code rule "${codeDoc.name}"`
+                );
+            }
+            if (typeof implementation !== 'function') {
+                fail(
+                    `/resources/${name}/code/${index}`,
+                    `the implementation of code rule "${codeDoc.name}" must be a function`
                 );
             }
             code.set(codeDoc.name, {
@@ -943,7 +951,7 @@ export const analyze = (
                 name: codeDoc.name,
                 columns: codeDoc.columns,
                 facts: codeDoc.facts.map(fact => ({ name: fact, tier: tierOf.get(fact) ?? 0 })),
-                implementation: implementation!,
+                implementation: implementation as CodeImplementation,
             });
         }
         const isCopySafeTier = (tier: number): boolean => {
