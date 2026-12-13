@@ -150,7 +150,9 @@ A rule can only become a query if everything it reads is in the database. Column
 
 ### Pages and counts
 
-`gate.page(resource, { views, fetch, limit, maxFetches })` lists rows a page at a time. Your `fetch` gets `{ after, limit, scope }` and returns at most `limit` candidate rows after the key `after`, in key order; it can run a translator's query for the scope, a query of your own, or ignore the scope. The gate decides each candidate, so a fetcher that returns too much is slow, never leaky. A page fetches `batchSize` candidates at a time (`limit` by default) until it has `limit` visible rows, the candidates run out, or it has fetched `maxFetches` times. There is no time budget: how much a page may cost is your call, and a page can come back short, or empty, with a `nextCursor` to go on from. `nextCursor` is the key of the last candidate looked at, which may be a row the principal can't see, so sign or encrypt it if your keys are secret.
+`gate.page(resource, { views, fetch, limit, maxFetches })` lists rows a page at a time. Your `fetch` gets `{ after, limit, scope }` and returns at most `limit` candidate rows after the key `after`, in key order; it can run a translator's query for the scope, a query of your own, or ignore the scope. The gate decides each candidate, so a fetcher that returns too much is slow, never leaky. A page fetches `batchSize` candidates at a time (`limit` by default) until it has `limit` visible rows, the candidates run out, or it has fetched `maxFetches` times. There is no time budget: how much a page may cost is your call, and a page can come back short, or empty, with a `nextCursor` to go on from. A fetcher that returns a key it returned before in the walk, or the key it was asked to come after, fails the call with `LamassuLoaderError` rather than counting a row twice.
+
+`nextCursor` names the last candidate looked at, which may be a row the principal can't see, and comes back from a client as the next `after`. So every walk says how its cursors cross, with a required `cursor` option: `{ seal, open }`, two functions of yours that seal a key into a string with your own secret (an authenticated cipher such as AES-GCM) and open it again, or `'unsafePlain'` for plain keys, only where the caller is your own code. With a seal, `nextCursor` and `after` are strings. A cursor `open` throws on, or that opens to something other than a key of the resource with values of its types, fails the call with `LamassuUsageError` before anything is fetched; the gate holds no secret of its own.
 
 `gate.countVisible(resource, { views, fetch, batchSize, maxFetches })` counts the same way. `gate.countExact(resource, { views, count })` hands an exact scope to your `count` (a translator's `count` query) and returns its answer without gating any row; it throws `LamassuUsageError` for a scope that isn't exact. `gate.unsafeUncheckedAggregate(resource, { reason }, run)` is for a fixed query the gate can't check row by row, such as a total across everyone: it reports the reason to the audit sink, then runs it.
 
@@ -189,7 +191,7 @@ A raw query, or an ORM's, needs one more step. A join can hand back one row's ke
 `lamassu/postgres` writes a scope as parameterized SQL, for any client or ORM that can run a raw query. It has no dependencies and never touches a connection: it returns `{ text, values }`. Bind each resource to its table, and each relational fact to the table it is read from:
 
 ```ts
-import { buildPolicy, createGate, defineSchema, unchecked } from 'lamassu';
+import { buildPolicy, createGate, type CursorSeal, defineSchema, unchecked } from 'lamassu';
 import { createPostgresTranslator } from 'lamassu/postgres';
 
 interface Document {
@@ -199,6 +201,8 @@ interface Document {
 }
 declare const query: (text: string, values: readonly unknown[]) => Promise<Document[]>;
 declare const sharedWith: (subject: string | number | null, ids: readonly string[]) => Promise<boolean[]>;
+// Seals cursors with your own secret (see Pages and counts)
+declare const cursor: CursorSeal<{ readonly id: string }>;
 
 const schema = defineSchema({
     subject: 'string',
@@ -239,6 +243,7 @@ const gate = createGate(policy, {
 
 const { visible, nextCursor } = await gate.page('document', {
     views: ['envelope'],
+    cursor,
     limit: 50,
     maxFetches: 2,
     fetch: async ({ after, limit, scope }) => {

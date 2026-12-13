@@ -1,5 +1,5 @@
 import type { DocumentsData } from '@leyman/demo-lamassu-documents';
-import { documentsPolicy } from '@leyman/demo-lamassu-documents';
+import { createCursorSeal, documentsPolicy } from '@leyman/demo-lamassu-documents';
 import { expect } from '@leyman/expect';
 import { createGate } from 'lamassu';
 import { suite } from 'mocha-chain';
@@ -8,6 +8,9 @@ import { principals } from '#test/helpers/principals.js';
 import { NOW, users } from '#test/helpers/seed.js';
 
 type Principal = (typeof principals)[number]['principal'];
+
+// The app's own secret: in the app, from its secret store, never from the code
+const cursor = createCursorSeal(Uint8Array.from({ length: 32 }, () => 1));
 
 /**
  * Lists every document a principal may see through `gate.page`, two at a time, one fetch per page.
@@ -24,7 +27,7 @@ const walk = async (data: DocumentsData, principal: Principal): Promise<number[]
         sources: data.sources,
     });
     const pages: number[][] = [];
-    let after: { readonly id: number } | null = null;
+    let after: string | null = null;
     do {
         // Typed here, since `after` is read in the call: TypeScript can't infer a type that depends on itself
         const {
@@ -32,9 +35,10 @@ const walk = async (data: DocumentsData, principal: Principal): Promise<number[]
             nextCursor,
         }: {
             readonly visible: readonly { readonly id: number }[];
-            readonly nextCursor: { readonly id: number } | null;
+            readonly nextCursor: string | null;
         } = await gate.page('document', {
             after,
+            cursor,
             views: ['envelope'],
             fetch: data.fetchDocuments,
             limit: 2,

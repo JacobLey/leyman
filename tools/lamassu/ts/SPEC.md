@@ -592,14 +592,14 @@ returns the same batch again would loop until `maxFetches`, counting its rows ea
 the cursor isn't checked, since the order is the fetcher's.) Each takes `{views}` as `scope` does (a page also
 `optional`), and the views must be valid before anything is fetched.
 
-- `page(resource, {views, optional?, fetch, limit, after?, batchSize?, maxFetches})` derives the scope once, then
+- `page(resource, {views, optional?, fetch, cursor, limit, after?, batchSize?, maxFetches})` derives the scope once, then
   fetches up to `maxFetches` batches of `batchSize` candidates (default `limit`), each after the key of the last
   candidate before it (starting after `after`, default `null`), and gates each batch as `filter` does. It stops at
   the `limit`-th visible row, at a batch shorter than `batchSize` (the end), or after `maxFetches` batches. It returns
   `{visible, nextCursor}`: the visible rows in order, and the key of the last candidate it looked at, or `null` when
   it reached the end. A page may hold fewer than `limit` rows, or none, and still have a `nextCursor`: the fetches
   ran out first. `nextCursor` may be the key of a row the principal can't see.
-- `countVisible(resource, {views, fetch, batchSize, maxFetches, after?})` does the same without a limit and returns
+- `countVisible(resource, {views, fetch, cursor, batchSize, maxFetches, after?})` does the same without a limit and returns
   `{count, nextCursor}`, so a count over more than `maxFetches` batches continues from `nextCursor`.
 - `countExact(resource, {views, count})` derives the scope, and is a `usage` error unless it is exact; then it calls
   `count` with the scope and returns its answer, which must be a non-negative integer (else `loader`).
@@ -609,6 +609,14 @@ never ends would run forever), and `after` is `null` or a key of the resource: e
 its column's type, so never null (else `usage`, checked as `read` checks its key). A cursor usually comes back from a
 client, and a value of another type would otherwise reach the fetcher's query. Nothing here depends on time: the number
 of fetches is the caller's.
+
+**Cursors.** A cursor names a row the principal may not see, and comes back from a client that may have changed it.
+So `cursor` is required, and says how cursors cross to the caller: a **seal**, two functions of the app's, `seal(key)`
+returning a string and `open(string)` returning a key, which seal with a secret of the app's own (the gate holds
+none); or the explicit `unsafePlain`, for plain keys. With a seal, `nextCursor` is `seal` of the key (a `seal` that
+returns no string is `usage`), and `after`, when not `null`, must be a string that `open` turns back into a key: `after`
+that isn't a string, or that `open` throws on, is `usage`, and what `open` returns is checked as `after` is above. The
+fetcher always gets the key. A seal is a function of the binding, so the test vectors page with `unsafePlain`.
 
 ## 8. Verdicts and explain mode
 
@@ -819,5 +827,6 @@ declare the relation they are read from, the gate never asks for a relational ke
 derives a request's scope (section 12), loads rows by key from what a query returned (`fromKeys`), and pages and
 counts over a fetcher (section 7.7), with `unsafeUncheckedAggregate` audited. Amended again before release: a gate
 decides on and returns a snapshot of each row (section 7.3), a principal has exactly its kind's fields (section 7.1),
-`after` is checked as a key and a fetcher that hands back a key twice in a walk is a `loader` error (section 7.7), and a
-binding may take its language's own encodings of values (section 4).
+`after` is checked as a key, a fetcher that hands back a key twice in a walk is a `loader` error, and a walk's cursors
+are sealed by the app or explicitly `unsafePlain` (section 7.7), and a binding may take its language's own encodings of
+values (section 4).

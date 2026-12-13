@@ -115,6 +115,7 @@ suite('Paging', () => {
                             maxFetches,
                             after,
                             ...(batchSize !== undefined && { batchSize }),
+                            cursor: 'unsafePlain',
                         });
                         expect(page.visible.length).to.be.at.most(limit);
                         if (maxFetches === 100 && page.nextCursor !== null) {
@@ -141,6 +142,7 @@ suite('Paging', () => {
                         fetch,
                         batchSize: batchSize ?? limit,
                         maxFetches: 100,
+                        cursor: 'unsafePlain',
                     });
                     expect(counted).to.deep.equal({ count: visible.length, nextCursor: null });
                     if (!scope.exact) {
@@ -171,13 +173,25 @@ suite('Paging', () => {
                 .slice(0, request.limit);
         // D1 is visible and d2 isn't, so a batch of two leaves the page one short and the cursor at d2
         expect(
-            await gate.page('document', { views, fetch, limit: 2, maxFetches: 1 })
+            await gate.page('document', {
+                views,
+                fetch,
+                limit: 2,
+                maxFetches: 1,
+                cursor: 'unsafePlain',
+            })
         ).to.deep.equal({
             visible: [visible[0]],
             nextCursor: { id: 'd2' },
         });
         expect(
-            await gate.page('document', { views, fetch, limit: 2, maxFetches: 2 })
+            await gate.page('document', {
+                views,
+                fetch,
+                limit: 2,
+                maxFetches: 2,
+                cursor: 'unsafePlain',
+            })
         ).to.deep.equal({
             visible: [visible[0], visible[1]],
             nextCursor: { id: 'd3' },
@@ -191,14 +205,145 @@ suite('Paging', () => {
                 after: { id: 'd3' },
                 batchSize: 5,
                 maxFetches: 1,
+                cursor: 'unsafePlain',
             })
         ).to.deep.equal({ visible: [visible[2]], nextCursor: null });
         expect(
-            await gate.countVisible('document', { views, fetch, batchSize: 2, maxFetches: 1 })
+            await gate.countVisible('document', {
+                views,
+                fetch,
+                batchSize: 2,
+                maxFetches: 1,
+                cursor: 'unsafePlain',
+            })
         ).to.deep.equal({
             count: 1,
             nextCursor: { id: 'd2' },
         });
+    });
+
+    test('Hands out cursors only as the app seals them, and opens each it is handed back', async () => {
+        const gate = domainGate();
+        const views = ['envelope'] as const;
+        const { fetch, requests } = fetcherOf(
+            domainWorld.resources.document.rows.toSorted((a, b) => a.id.localeCompare(b.id))
+        );
+        // An app's seal is a cipher with its own secret; a table of issued cursors stands in for one here
+        const issued = new Map<string, unknown>();
+        const cursor = {
+            seal: async (key: Row) => {
+                const sealed = `c${issued.size}`;
+                issued.set(sealed, key);
+                return sealed;
+            },
+            open: async (sealed: string) => {
+                if (!issued.has(sealed)) {
+                    throw new Error('not sealed here');
+                }
+                return issued.get(sealed);
+            },
+        };
+        const first = await gate.page('document', {
+            views,
+            fetch,
+            cursor,
+            limit: 1,
+            maxFetches: 1,
+        });
+        expectTypeOf(first.nextCursor).toEqualTypeOf<string | null>();
+        expect(first.nextCursor).to.equal('c0');
+        const second = await gate.page('document', {
+            views,
+            fetch,
+            cursor,
+            after: first.nextCursor,
+            limit: 3,
+            maxFetches: 3,
+        });
+        expect(idsOf(second.visible)).to.deep.equal(['d3', 'd4']);
+        expect(second.nextCursor).to.equal(null);
+        // The fetcher gets the key, never the sealed cursor
+        expect(requests.map(request => request.after)).to.deep.equal([
+            null,
+            { id: 'd1' },
+            { id: 'd4' },
+        ]);
+        expect(
+            await gate.countVisible('document', {
+                views,
+                fetch,
+                cursor,
+                after: 'c0',
+                batchSize: 2,
+                maxFetches: 1,
+            })
+        ).to.deep.equal({ count: 1, nextCursor: 'c1' });
+        expect(issued.get('c1')).to.deep.equal({ id: 'd3' });
+
+        const opening = async (after: unknown, open: (sealed: string) => unknown) =>
+            gate.page('document', {
+                views,
+                fetch,
+                cursor: { seal: () => 'sealed', open },
+                after: after as string,
+                limit: 1,
+                maxFetches: 1,
+            });
+        await expect(opening('forged', cursor.open))
+            .to.be.rejectedWith(
+                LamassuUsageError,
+                "after can't be opened: it isn't a cursor this app sealed"
+            )
+            .and.eventually.have.property('cause')
+            .that.deep.equals(new Error('not sealed here'));
+        for (const [after, open, message] of [
+            [
+                { id: 'd1' },
+                () => ({ id: 'd1' }),
+                'after must be a cursor a call returned, a string',
+            ],
+            ['x', () => 'd1', 'after must be a key of document: { id }'],
+            ['x', () => ['d1'], 'after must be a key of document: { id }'],
+            [
+                'x',
+                () => ({ id: 'd1', title: 'Roadmap' }),
+                'after must be a key of document: { id }',
+            ],
+            ['x', () => ({ id: 1 }), 'after.id must be string'],
+        ] as const) {
+            await expect(opening(after, open)).to.be.rejectedWith(LamassuUsageError, message);
+        }
+        await expect(
+            gate.page('document', {
+                views,
+                fetch,
+                cursor: { seal: () => 5 as unknown as string, open: cursor.open },
+                limit: 1,
+                maxFetches: 1,
+            })
+        ).to.be.rejectedWith(LamassuUsageError, 'cursor.seal must return a string');
+        const plain = await gate.page('document', {
+            views,
+            fetch,
+            limit: 1,
+            maxFetches: 1,
+            cursor: 'unsafePlain',
+        });
+        expectTypeOf(plain.nextCursor).toEqualTypeOf<Readonly<Record<string, unknown>> | null>();
+        for (const mode of [undefined, 'plain', { seal: () => '' }, { open: () => null }]) {
+            await expect(
+                gate.page('document', {
+                    views,
+                    fetch,
+                    cursor: mode as never,
+                    limit: 1,
+                    maxFetches: 1,
+                })
+            ).to.be.rejectedWith(
+                LamassuUsageError,
+                "cursor must be { seal, open }, functions that seal and open the cursor, or 'unsafePlain'"
+            );
+        }
     });
 
     test('Rejects options it cannot page with, before fetching', async () => {
@@ -209,7 +354,14 @@ suite('Paging', () => {
         const views = ['envelope'] as const;
         const cases: readonly (readonly [() => Promise<unknown>, string])[] = [
             [
-                async () => gate.page('document', { views, fetch, limit: 0, maxFetches: 1 }),
+                async () =>
+                    gate.page('document', {
+                        views,
+                        fetch,
+                        limit: 0,
+                        maxFetches: 1,
+                        cursor: 'unsafePlain',
+                    }),
                 'limit must be a positive integer',
             ],
             [
@@ -220,11 +372,19 @@ suite('Paging', () => {
                         limit: 1,
                         batchSize: 1.5,
                         maxFetches: 1,
+                        cursor: 'unsafePlain',
                     }),
                 'batchSize must be a positive integer',
             ],
             [
-                async () => gate.page('document', { views, fetch, limit: 1, maxFetches: 0 }),
+                async () =>
+                    gate.page('document', {
+                        views,
+                        fetch,
+                        limit: 1,
+                        maxFetches: 0,
+                        cursor: 'unsafePlain',
+                    }),
                 'maxFetches must be a positive integer',
             ],
             [
@@ -234,6 +394,7 @@ suite('Paging', () => {
                         fetch,
                         limit: 1,
                         maxFetches: Number.POSITIVE_INFINITY,
+                        cursor: 'unsafePlain',
                     }),
                 'maxFetches must be a positive integer',
             ],
@@ -248,6 +409,7 @@ suite('Paging', () => {
                                 limit: 1,
                                 maxFetches: 1,
                                 after: { id },
+                                cursor: 'unsafePlain',
                             }),
                         'after.id ',
                     ] as const
@@ -260,6 +422,7 @@ suite('Paging', () => {
                         limit: 1,
                         maxFetches: 1,
                         after: { title: 'x' },
+                        cursor: 'unsafePlain',
                     }),
                 'after must be a key of document: { id }',
             ],
@@ -271,6 +434,7 @@ suite('Paging', () => {
                         limit: 1,
                         maxFetches: 1,
                         after: { id: 'd1', title: 'x' },
+                        cursor: 'unsafePlain',
                     }),
                 'after must be a key of document: { id }',
             ],
@@ -282,6 +446,7 @@ suite('Paging', () => {
                         limit: 1,
                         maxFetches: 1,
                         after: 'd1' as never,
+                        cursor: 'unsafePlain',
                     }),
                 'after must be a key of document: { id }',
             ],
@@ -292,6 +457,7 @@ suite('Paging', () => {
                         views: [] as never,
                         batchSize: 1,
                         maxFetches: 1,
+                        cursor: 'unsafePlain',
                     }),
                 'views',
             ],
@@ -307,6 +473,7 @@ suite('Paging', () => {
                 views: [] as never,
                 batchSize: 0,
                 maxFetches: 1,
+                cursor: 'unsafePlain',
             })
         ).to.be.rejectedWith(LamassuUsageError, 'views must name at least one required view');
         const composite = definePolicy({
@@ -337,6 +504,7 @@ suite('Paging', () => {
                 limit: 1,
                 maxFetches: 1,
                 after: { ws: 1 },
+                cursor: 'unsafePlain',
             })
         ).to.be.rejectedWith(LamassuUsageError, 'after must be a key of part: { ws, id }');
     });
@@ -349,10 +517,23 @@ suite('Paging', () => {
         const again = 'Loader document fetch: returned the key {"id":"d1"} again';
         // Without the check, countVisible counted the same two rows ten times, and page returned d1 three times
         await expect(
-            gate.countVisible('document', { views, fetch: stuck, batchSize: 2, maxFetches: 10 })
+            gate.countVisible('document', {
+                views,
+                fetch: stuck,
+                batchSize: 2,
+                maxFetches: 10,
+                cursor: 'unsafePlain',
+            })
         ).to.be.rejectedWith(LamassuLoaderError, again);
         await expect(
-            gate.page('document', { views, fetch: stuck, limit: 3, batchSize: 2, maxFetches: 5 })
+            gate.page('document', {
+                views,
+                fetch: stuck,
+                limit: 3,
+                batchSize: 2,
+                maxFetches: 5,
+                cursor: 'unsafePlain',
+            })
         ).to.be.rejectedWith(LamassuLoaderError, again);
         await expect(
             gate.page('document', {
@@ -361,6 +542,7 @@ suite('Paging', () => {
                 limit: 3,
                 batchSize: 2,
                 maxFetches: 5,
+                cursor: 'unsafePlain',
             })
         ).to.be.rejectedWith(LamassuLoaderError, again);
         await expect(
@@ -370,6 +552,7 @@ suite('Paging', () => {
                 limit: 3,
                 after: { id: 'd1' },
                 maxFetches: 5,
+                cursor: 'unsafePlain',
             })
         ).to.be.rejectedWith(LamassuLoaderError, again);
     });
@@ -379,13 +562,25 @@ suite('Paging', () => {
         const rows = domainWorld.resources.document.rows;
         const views = ['envelope'] as const;
         await expect(
-            gate.page('document', { views, fetch: () => rows.slice(0, 3), limit: 2, maxFetches: 1 })
+            gate.page('document', {
+                views,
+                fetch: () => rows.slice(0, 3),
+                limit: 2,
+                maxFetches: 1,
+                cursor: 'unsafePlain',
+            })
         ).to.be.rejectedWith(
             LamassuLoaderError,
             'Loader document fetch: must return a list of at most the 2 rows'
         );
         await expect(
-            gate.page('document', { views, fetch: () => ({}) as never, limit: 2, maxFetches: 1 })
+            gate.page('document', {
+                views,
+                fetch: () => ({}) as never,
+                limit: 2,
+                maxFetches: 1,
+                cursor: 'unsafePlain',
+            })
         ).to.be.rejectedWith(LamassuLoaderError, 'Loader document fetch');
         await expect(
             gate.countExact('folder', { views: ['envelope'], count: () => -1 })

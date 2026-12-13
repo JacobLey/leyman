@@ -19,7 +19,7 @@ request ─► createGate(documentsPolicy, { principal, now, sources })
               └─ folders and documents by key ───────────────────────► folders, documents
 ```
 
-It's a worked example rather than a package, and isn't published. The code is in [`src`](./src): the policy in [`src/lib/policy.ts`](./src/lib/policy.ts), and the two data modules in [`src/data`](./src/data).
+It's a worked example rather than a package, and isn't published. The code is in [`src`](./src): the policy in [`src/lib/policy.ts`](./src/lib/policy.ts), the cursor seal in [`src/lib/cursor.ts`](./src/lib/cursor.ts), and the two data modules in [`src/data`](./src/data).
 
 ## Example
 
@@ -27,15 +27,19 @@ A data module is made once, from the app's pool, and serves every request. Each 
 
 <!-- twoslash
 declare const databaseUrl: string;
+declare const cursorSecret: Uint8Array;
 declare const userId: number;
+declare const request: { readonly cursor?: string };
 -->
 ```ts
-import { createPgDocuments, documentsPolicy } from '@leyman/demo-lamassu-documents';
+import { createCursorSeal, createPgDocuments, documentsPolicy } from '@leyman/demo-lamassu-documents';
 import { createGate } from 'lamassu';
 import pg from 'pg';
 
 const pool = new pg.Pool({ connectionString: databaseUrl });
 const data = createPgDocuments(pool);
+// 32 bytes from the app's secret store
+const cursor = createCursorSeal(cursorSecret);
 
 // Per request
 const gate = createGate(documentsPolicy, {
@@ -48,6 +52,9 @@ const gate = createGate(documentsPolicy, {
 const { visible, nextCursor } = await gate.page('document', {
     views: ['envelope'],
     fetch: data.fetchDocuments,
+    // Seals nextCursor, and opens the `after` the client sends back
+    cursor,
+    after: request.cursor ?? null,
     limit: 50,
     maxFetches: 2,
 });
@@ -56,6 +63,8 @@ const total: number = await gate.countExact('document', {
     count: data.countDocuments,
 });
 ```
+
+A page's `nextCursor` names the last document it looked at, which the user may not be allowed to see, and the client hands it back as the next `after`. `createCursorSeal` seals it with AES-256-GCM under the app's secret, so the client can neither read it nor send one of its own making; a cursor that doesn't open fails the call with `LamassuUsageError`.
 
 `createDrizzleDocuments(drizzle({ client: pool }))` returns the same `sources`, `fetchDocuments` and `countDocuments`, written with Drizzle, plus `sharedWithMe` (see [A join through `fromKeys`](#a-join-through-fromkeys)). Neither module ever ends the pool or database it was given.
 

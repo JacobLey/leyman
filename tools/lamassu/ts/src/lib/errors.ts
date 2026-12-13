@@ -28,11 +28,12 @@ export class LamassuPolicyError extends LamassuError {
 
 /**
  * A gate that can't be created or used as asked: a missing source for a fact a deny rule reads, a principal or `now`
- * that isn't valid, a scope naming an unknown view, or a call naming an unknown resource or view.
+ * that isn't valid, a scope naming an unknown view, a call naming an unknown resource or view, or a cursor that can't be
+ * opened (its `cause` is what `open` threw).
  */
 export class LamassuUsageError extends LamassuError {
-    public constructor(message: string) {
-        super(message);
+    public constructor(message: string, options?: ErrorOptions) {
+        super(message, options);
         this.name = 'LamassuUsageError';
     }
 }

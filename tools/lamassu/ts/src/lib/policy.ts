@@ -4,7 +4,7 @@ import type { PolicyDescription } from '#internal/lib/describe.js';
 import type { PolicyDocument } from '#internal/lib/document.js';
 import type { LoaderContext, RuntimeGate } from '#internal/lib/gate.js';
 import type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
-import type { CandidateRequest } from '#internal/lib/paging.js';
+import type { CandidateRequest, CursorMode } from '#internal/lib/paging.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope } from '#internal/lib/scope.js';
 import type { Unchecked } from '#internal/lib/unchecked.js';
@@ -277,23 +277,39 @@ export type CandidateFetcher<
 ) => Promise<readonly (In | Unchecked<In>)[]> | readonly (In | Unchecked<In>)[];
 
 /**
- * How `page` and `countVisible` fetch: the fetcher, the key to start after (`null` from the start), how many candidates
- * to ask for at a time, and how many times at most.
+ * How `page` and `countVisible` fetch: the fetcher, how cursors cross to the caller, the cursor to start after (`null`
+ * from the start), how many candidates to ask for at a time, and how many times at most.
  *
  * @template T - the policy's types
  * @template R - the name of the resource
  * @template In - the rows' own type, as the fetcher returns them
+ * @template C - how cursors cross: the app's seal, or `'unsafePlain'` for plain keys
  */
 export interface Fetching<
     T extends PolicyTypes,
     R extends ResourceName<T>,
     In extends InputOf<T, R> = InputOf<T, R>,
+    C extends CursorMode<KeyOf<T, R>> = CursorMode<KeyOf<T, R>>,
 > {
     readonly fetch: CandidateFetcher<T, R, In>;
-    readonly after?: KeyOf<T, R> | null;
+    readonly cursor: C;
+    readonly after?: CursorOf<T, R, C> | null;
     readonly batchSize?: number;
     readonly maxFetches: number;
 }
+
+/**
+ * A cursor as a walk returns it and takes it back: a string the app's seal made, or a plain key.
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ * @template C - how cursors cross
+ */
+export type CursorOf<
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    C extends CursorMode<KeyOf<T, R>>,
+> = C extends 'unsafePlain' ? KeyOf<T, R> : string;
 
 type RowFactLoaders<T extends PolicyTypes, R extends ResourceName<T>> = {
     readonly [N in Exclude<
@@ -498,30 +514,36 @@ export interface Gate<T extends PolicyTypes> {
     /**
      * Returns a page of at most `limit` visible rows, from candidates the fetcher returns `batchSize` at a time (by
      * default `limit`), fetching at most `maxFetches` times. A page can be short, even empty, and still have a
-     * `nextCursor`: pass it as `after` for the next page. `nextCursor` is `null` at the end.
+     * `nextCursor`: pass it as `after` for the next page. `nextCursor` is `null` at the end. Cursors are sealed with the
+     * app's `cursor: { seal, open }`, or plain keys with `cursor: 'unsafePlain'`.
      */
     page: <
         R extends ResourceName<T>,
         const Req extends ViewName<T, R>,
         const Opt extends ViewName<T, R> = never,
         In extends InputOf<T, R> = InputOf<T, R>,
+        const C extends CursorMode<KeyOf<T, R>> = CursorMode<KeyOf<T, R>>,
     >(
         resource: R,
-        options: Fetching<T, R, In> & Views<Req, Opt> & { readonly limit: number }
+        options: Fetching<T, R, In, C> & Views<Req, Opt> & { readonly limit: number }
     ) => Promise<{
         readonly visible: readonly Viewed<T, R, Req, Opt, In>[];
-        readonly nextCursor: KeyOf<T, R> | null;
+        readonly nextCursor: CursorOf<T, R, C> | null;
     }>;
     /**
      * Counts the visible rows among the candidates of at most `maxFetches` fetches of `batchSize` rows. A
      * `nextCursor` that isn't `null` means the count stopped there: pass it as `after` to go on.
      */
-    countVisible: <R extends ResourceName<T>, const Req extends ViewName<T, R>>(
+    countVisible: <
+        R extends ResourceName<T>,
+        const Req extends ViewName<T, R>,
+        const C extends CursorMode<KeyOf<T, R>> = CursorMode<KeyOf<T, R>>,
+    >(
         resource: R,
-        options: Fetching<T, R> & {
+        options: Fetching<T, R, InputOf<T, R>, C> & {
             readonly batchSize: number;
         } & { readonly views: readonly [Req, ...Req[]] }
-    ) => Promise<{ readonly count: number; readonly nextCursor: KeyOf<T, R> | null }>;
+    ) => Promise<{ readonly count: number; readonly nextCursor: CursorOf<T, R, C> | null }>;
     /**
      * Counts the rows of an exact scope with the app's `count` (a translator's `count` query, say), without gating
      * them. Throws `LamassuUsageError` when the scope isn't exact.

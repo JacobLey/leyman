@@ -5,6 +5,7 @@ import { performance } from 'node:perf_hooks';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { types } from 'pg';
 import {
+    createCursorSeal,
     createDrizzleDocuments,
     createPgDocuments,
     documentsPolicy,
@@ -137,7 +138,9 @@ const walk = async ({
     readonly maxPages: number;
 }): Promise<{ readonly ms: number; readonly queries: number; readonly ids: number[] }[]> => {
     const pages: { readonly ms: number; readonly queries: number; readonly ids: number[] }[] = [];
-    let after: { readonly id: number } | null = null;
+    // Sealed as the app would, so a page's time includes it
+    const cursor = createCursorSeal(Uint8Array.from({ length: 32 }, () => 1));
+    let after: string | null = null;
     while (pages.length < maxPages) {
         const sent = queries();
         const start = performance.now();
@@ -153,10 +156,11 @@ const walk = async ({
             nextCursor,
         }: {
             readonly visible: readonly { readonly id: number }[];
-            readonly nextCursor: { readonly id: number } | null;
+            readonly nextCursor: string | null;
         } = await gate.page('document', {
             views: ['envelope'],
             fetch: lister.fetch,
+            cursor,
             after,
             limit,
             maxFetches,

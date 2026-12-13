@@ -571,6 +571,7 @@ suite('buildPolicy', () => {
             expectTypeOf(plain[0]!.id).toEqualTypeOf<number>();
             const paged = await gate.page('event', {
                 views: ['main'],
+                cursor: 'unsafePlain',
                 limit: 1,
                 maxFetches: 1,
                 fetch: (): readonly (typeof stored)[] => [stored],
@@ -579,6 +580,40 @@ suite('buildPolicy', () => {
             // A cursor holds the values rules read, so it is JSON whatever the rows hold
             expectTypeOf(paged.nextCursor).toEqualTypeOf<{ readonly id: number } | null>();
             expect(paged.nextCursor).to.deep.equal({ id: 1 });
+            const cursor = {
+                seal: (key: { readonly id: number }) => String(key.id),
+                open: (sealed: string) => ({ id: Number(sealed) }),
+            };
+            const sealed = await gate.page('event', {
+                cursor,
+                views: ['main'],
+                after: '0',
+                limit: 1,
+                maxFetches: 1,
+                fetch: (): readonly (typeof stored)[] => [stored],
+            });
+            expectTypeOf(sealed.nextCursor).toEqualTypeOf<string | null>();
+            expect(sealed.nextCursor).to.equal('1');
+            await expect(
+                gate.page('event', {
+                    cursor,
+                    views: ['main'],
+                    // @ts-expect-error -- a sealed walk takes back the string it handed out
+                    after: { id: 0 },
+                    limit: 1,
+                    maxFetches: 1,
+                    fetch: () => [stored],
+                })
+            ).to.be.rejectedWith(LamassuUsageError);
+            await expect(
+                // @ts-expect-error -- a walk says how its cursors cross to the caller
+                gate.countVisible('event', {
+                    views: ['main'],
+                    batchSize: 1,
+                    maxFetches: 1,
+                    fetch: () => [stored],
+                })
+            ).to.be.rejectedWith(LamassuUsageError);
             // A loader's rows may hold any encoding the gate takes
             const found = await gate.read('event', { id: 1n }, { views: ['main'] });
             expectTypeOf(found).toExtend<

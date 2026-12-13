@@ -17,6 +17,33 @@ export interface CandidateRequest<K = Key> {
 }
 
 /**
+ * Seals the cursors `page` and `countVisible` hand out, and opens those handed back (SPEC.md section 7.7). A cursor names
+ * a row the principal may not see, and comes back from a client that may have changed it, so the app seals it with a
+ * secret of its own (an authenticated cipher such as AES-GCM); the gate holds none.
+ *
+ * @template K - the resource's key
+ */
+export interface CursorSeal<K = Key> {
+    /**
+     * Seals the key of the last candidate looked at into the cursor the call returns.
+     */
+    readonly seal: (key: K) => string | Promise<string>;
+    /**
+     * Opens a cursor `seal` made, back into its key. It throws when the cursor isn't one it sealed: the call then fails
+     * with `LamassuUsageError`, and a key it returns is checked as `read` checks its key.
+     */
+    readonly open: (cursor: string) => unknown;
+}
+
+/**
+ * How a walk's cursors cross to the caller: sealed by the app, or as plain keys. `'unsafePlain'` hands out the key of a
+ * row the principal may not see, and takes any key back: only for a caller that is the app itself, such as a job.
+ *
+ * @template K - the resource's key
+ */
+export type CursorMode<K = Key> = 'unsafePlain' | CursorSeal<K>;
+
+/**
  * Fetches candidate rows for `page` and `countVisible` (SPEC.md section 7.7).
  */
 export type RuntimeFetcher = (
@@ -59,10 +86,13 @@ interface PageViews {
 
 interface Walk extends PageViews {
     readonly fetch: RuntimeFetcher;
-    readonly after?: Key | null;
+    readonly cursor: CursorMode;
+    readonly after?: unknown;
     readonly batchSize?: number;
     readonly maxFetches: number;
 }
+
+type Cursor = string | Key;
 
 /**
  * The paging calls of a gate, untyped (SPEC.md section 7.7).
@@ -71,11 +101,11 @@ export interface Paging {
     readonly page: (
         resource: string,
         options: Walk & { readonly limit: number }
-    ) => Promise<{ readonly visible: readonly Row[]; readonly nextCursor: Key | null }>;
+    ) => Promise<{ readonly visible: readonly Row[]; readonly nextCursor: Cursor | null }>;
     readonly countVisible: (
         resource: string,
         options: Walk & { readonly batchSize: number }
-    ) => Promise<{ readonly count: number; readonly nextCursor: Key | null }>;
+    ) => Promise<{ readonly count: number; readonly nextCursor: Cursor | null }>;
     readonly countExact: (
         resource: string,
         options: {
@@ -88,6 +118,53 @@ export interface Paging {
 const isPositiveInteger = (value: unknown): value is number =>
     Number.isSafeInteger(value) && (value as number) > 0;
 
+/**
+ * Checks how a walk's cursors cross to the caller.
+ *
+ * @param mode - the `cursor` option
+ * @returns the seal, or `null` for plain keys
+ * @throws {LamassuUsageError} when it is neither a seal nor `'unsafePlain'`
+ */
+const sealOf = (mode: unknown): CursorSeal | null => {
+    if (mode === 'unsafePlain') {
+        return null;
+    }
+    if (
+        typeof mode === 'object' &&
+        mode !== null &&
+        typeof (mode as Partial<CursorSeal>).seal === 'function' &&
+        typeof (mode as Partial<CursorSeal>).open === 'function'
+    ) {
+        return mode as CursorSeal;
+    }
+    throw new LamassuUsageError(
+        "cursor must be { seal, open }, functions that seal and open the cursor, or 'unsafePlain'"
+    );
+};
+
+/**
+ * Opens the cursor a call was handed.
+ *
+ * @param seal - the app's seal, `null` for plain keys
+ * @param after - the `after` option
+ * @returns the key it names, unchecked, or `null` to start from the beginning
+ * @rejects {LamassuUsageError} when a sealed cursor isn't a string, or `open` throws
+ */
+const openCursor = async (seal: CursorSeal | null, after: unknown): Promise<unknown> => {
+    if (seal === null || after === null) {
+        return after;
+    }
+    if (typeof after !== 'string') {
+        throw new LamassuUsageError('after must be a cursor a call returned, a string');
+    }
+    try {
+        return await seal.open(after);
+    } catch (error) {
+        throw new LamassuUsageError("after can't be opened: it isn't a cursor this app sealed", {
+            cause: error,
+        });
+    }
+};
 /**
  * Builds `page`, `countVisible` and `countExact` over a gate.
  *
@@ -112,9 +189,9 @@ export const createPaging = (gate: PagingGate): Paging => {
         options: Walk,
         limit: number | null,
         onVisible: (row: Row) => void
-    ): Promise<{ readonly count: number; readonly nextCursor: Key | null }> => {
+    ): Promise<{ readonly count: number; readonly nextCursor: Cursor | null }> => {
         const keyColumns = await gate.keyColumns(resource, options);
-        const { fetch, after = null, batchSize = limit, maxFetches } = options;
+        const { fetch, after: given = null, batchSize = limit, maxFetches } = options;
         if (!isPositiveInteger(batchSize)) {
             throw new LamassuUsageError('batchSize must be a positive integer');
         }
@@ -122,9 +199,13 @@ export const createPaging = (gate: PagingGate): Paging => {
         if (!isPositiveInteger(maxFetches)) {
             throw new LamassuUsageError('maxFetches must be a positive integer');
         }
+        const seal = sealOf(options.cursor);
+        const after = await openCursor(seal, given);
         if (
             after !== null &&
-            (Object.keys(after).length !== keyColumns.length ||
+            (typeof after !== 'object' ||
+                Array.isArray(after) ||
+                Object.keys(after).length !== keyColumns.length ||
                 keyColumns.some(column => !Object.hasOwn(after, column)))
         ) {
             throw new LamassuUsageError(
@@ -132,7 +213,7 @@ export const createPaging = (gate: PagingGate): Paging => {
             );
         }
         // A cursor comes from the client: a value of another type would reach the fetcher's query
-        const start = after === null ? null : gate.checkKey(resource, after, 'after');
+        const start = after === null ? null : gate.checkKey(resource, after as Key, 'after');
         const idOf = (key: Key): string => JSON.stringify(keyColumns.map(column => key[column]));
         // Every key the walk has passed, `after` included: a fetcher returning one again doesn't advance, and would
         // loop forever or count a row twice
@@ -140,6 +221,18 @@ export const createPaging = (gate: PagingGate): Paging => {
         const scope = await gate.scope(resource, { views: options.views });
         let count = 0;
         let cursor = start;
+        const end = async (
+            next: Key | null
+        ): Promise<{ readonly count: number; readonly nextCursor: Cursor | null }> => {
+            if (seal === null || next === null) {
+                return { count, nextCursor: next };
+            }
+            const sealed: unknown = await seal.seal(next);
+            if (typeof sealed !== 'string') {
+                throw new LamassuUsageError('cursor.seal must return a string');
+            }
+            return { count, nextCursor: sealed };
+        };
         for (let fetches = 0; fetches < maxFetches; fetches++) {
             const candidates: unknown = await fetch(
                 Object.freeze({ after: cursor, limit: batchSize, scope })
@@ -170,21 +263,21 @@ export const createPaging = (gate: PagingGate): Paging => {
                 }
                 if (count === limit) {
                     const isEnd = isLast && index === candidates.length - 1;
-                    return { count, nextCursor: isEnd ? null : cursor };
+                    return end(isEnd ? null : cursor);
                 }
             }
             if (isLast) {
-                return { count, nextCursor: null };
+                return end(null);
             }
         }
-        return { count, nextCursor: cursor };
+        return end(cursor);
     };
 
     return {
         page: async (
             resource: string,
             options: Walk & { readonly limit: number }
-        ): Promise<{ readonly visible: readonly Row[]; readonly nextCursor: Key | null }> => {
+        ): Promise<{ readonly visible: readonly Row[]; readonly nextCursor: Cursor | null }> => {
             if (!isPositiveInteger(options.limit)) {
                 throw new LamassuUsageError('limit must be a positive integer');
             }
@@ -197,7 +290,7 @@ export const createPaging = (gate: PagingGate): Paging => {
         countVisible: async (
             resource: string,
             options: Walk & { readonly batchSize: number }
-        ): Promise<{ readonly count: number; readonly nextCursor: Key | null }> => {
+        ): Promise<{ readonly count: number; readonly nextCursor: Cursor | null }> => {
             // Counted, not kept
             const { count, nextCursor } = await walk(resource, options, null, () => {});
             return Object.freeze({ count, nextCursor });
