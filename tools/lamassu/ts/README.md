@@ -34,6 +34,7 @@ It is private for now, so depend on it from the workspace (`"lamassu": "workspac
   - [Pages and counts](#pages-and-counts)
   - [Unchecked rows and raw queries](#unchecked-rows-and-raw-queries)
   - [Postgres](#postgres)
+  - [Test kit](#test-kit)
   - [Principals](#principals)
   - [Verdicts](#verdicts)
   - [Copies](#copies)
@@ -229,6 +230,21 @@ const { visible, nextCursor } = await gate.page('document', {
 
 Timestamps are compared as epoch milliseconds, so a `timestamptz` column needs a `bigint` column or a view beside it. `pg` reads a `bigint` as a string by default; read it as a number for the gate.
 
+### Test kit
+
+`lamassu/testing` checks the parts of a data layer the gate can't check for you. Each check is a plain async function that throws `LamassuCheckError`, listing every failure, so it runs under any test runner, and inside a fast-check property (`fast-check` is an optional peer, for `arbitraryPrincipal` alone).
+
+| Check                  | Fails when                                                                                                                           |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| `checkCandidates`      | a candidate fetcher, fetched to its end, misses a row the gate allows, or returns one an exact scope rules out                       |
+| `checkExactCount`      | `countExact`'s count differs from the rows the gate allows                                                                           |
+| `checkRelation`        | a relational fact's loader answers other than what its relation's rows hold (a set's elements, the one record, whether a row exists) |
+| `compareWithReference` | the gate and a reference model you write apart from the policy decide a row and view differently                                     |
+| `checkImplies`         | a row allowed one view (`body`) isn't allowed another (`envelope`)                                                                   |
+| `checkNearCoversAllow` | a service acting about a subject sees less than the subject does                                                                     |
+
+`accessReport` writes who can see what as a Markdown table, a row per row and a column per principal: commit it, and every change of access shows in review. `arbitraryPrincipal(policy, subjects)` draws principals of every kind over the policy's views.
+
 ### Principals
 
 | `principal`                                          | Rules                                              |
@@ -262,17 +278,18 @@ A policy is plain data, with a JSON Schema at `lamassu/policy.schema.json`. `pol
 
 ## API
 
-| Export                                       | What it does                                                                                                                                                                        |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defineSchema(schema)`                       | declares a schema                                                                                                                                                                   |
-| `buildPolicy(schema, rules)`                 | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer                                                                                         |
-| `definePolicy(document, { code })`           | checks and compiles a policy document read from a file, typed loosely                                                                                                               |
-| `describePolicy(policy)`                     | tiers, each rule's tier, copy-safety and scope exactness, required sources and delegations                                                                                          |
-| `createGate(policy, options)`                | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `fromKeys`, `scope`, `page`, `countVisible`, `countExact`, `unsafeBypass`, `unsafeUncheckedAggregate` |
-| `memorySources(policy, world)`               | loaders over values in memory, with a log of every call, for tests                                                                                                                  |
-| `createPostgresTranslator(policy, bindings)` | from `lamassu/postgres`: a scope as Postgres SQL, as `where`, `page` and `count`                                                                                                    |
-| `unchecked(rows)`                            | marks rows from the datastore as `Unchecked`, which only the gate reads                                                                                                             |
-| `SPEC_VERSION`                               | the version of the specification this package implements                                                                                                                            |
+| Export                                                                                                                                                      | What it does                                                                                                                                                                        |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineSchema(schema)`                                                                                                                                      | declares a schema                                                                                                                                                                   |
+| `buildPolicy(schema, rules)`                                                                                                                                | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer                                                                                         |
+| `definePolicy(document, { code })`                                                                                                                          | checks and compiles a policy document read from a file, typed loosely                                                                                                               |
+| `describePolicy(policy)`                                                                                                                                    | tiers, each rule's tier, copy-safety and scope exactness, required sources and delegations                                                                                          |
+| `createGate(policy, options)`                                                                                                                               | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `fromKeys`, `scope`, `page`, `countVisible`, `countExact`, `unsafeBypass`, `unsafeUncheckedAggregate` |
+| `memorySources(policy, world)`                                                                                                                              | loaders over values in memory, with a log of every call, for tests                                                                                                                  |
+| `createPostgresTranslator(policy, bindings)`                                                                                                                | from `lamassu/postgres`: a scope as Postgres SQL, as `where`, `page` and `count`                                                                                                    |
+| `checkCandidates`, `checkExactCount`, `checkRelation`, `compareWithReference`, `checkImplies`, `checkNearCoversAllow`, `accessReport`, `arbitraryPrincipal` | from `lamassu/testing`: the test kit                                                                                                                                                |
+| `unchecked(rows)`                                                                                                                                           | marks rows from the datastore as `Unchecked`, which only the gate reads                                                                                                             |
+| `SPEC_VERSION`                                                                                                                                              | the version of the specification this package implements                                                                                                                            |
 
 `Policy` is a type only: a policy comes from `buildPolicy` or `definePolicy`.
 

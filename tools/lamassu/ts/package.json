@@ -45,11 +45,20 @@
   "exports": {
     ".": "./dist/lamassu.js",
     "./postgres": "./dist/postgres.js",
+    "./testing": "./dist/testing.js",
     "./policy.schema.json": "./out/policy.schema.json"
   },
   "imports": {
     "#internal/*": "./dist/*",
     "#test/*": "./dist-test/*"
+  },
+  "peerDependencies": {
+    "fast-check": "^4.0.0"
+  },
+  "peerDependenciesMeta": {
+    "fast-check": {
+      "optional": true
+    }
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",
