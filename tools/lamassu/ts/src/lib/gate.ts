@@ -9,7 +9,7 @@ import type {
 import type { Cause, Env, LoadedFact, Partial, Unknown } from '#internal/lib/evaluate.js';
 import type { Paging } from '#internal/lib/paging.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
-import type { Scope } from '#internal/lib/scope.js';
+import type { Scope, Widened } from '#internal/lib/scope.js';
 import type { RuntimeValue, TypeInfo } from '#internal/lib/types.js';
 import type { Decision, Key, RuleResult, Verdict } from '#internal/lib/verdict.js';
 import {
@@ -22,7 +22,7 @@ import { evaluate, isUnknown, isWaiting, unknownOf } from '#internal/lib/evaluat
 import { own } from '#internal/lib/own.js';
 import { createPaging } from '#internal/lib/paging.js';
 import { checkPrincipal } from '#internal/lib/principal.js';
-import { createScopeDeriver, scopeViewerFacts } from '#internal/lib/scope.js';
+import { createScopeDeriver, scopeViewerFacts, staticViewWidening } from '#internal/lib/scope.js';
 import { isBlank } from '#internal/lib/text.js';
 import { checkValue } from '#internal/lib/types.js';
 import { buildVerdict } from '#internal/lib/verdict.js';
@@ -1642,6 +1642,19 @@ export const createRuntimeGate = (
                     new Set(resourceOf(policy, resourceName).key),
                     (column, message) => new LamassuUsageError(`${label}.${column} ${message}`)
                 ).key,
+            staticWidening: (resourceName, views) => {
+                const widened = new Map<string, Widened>();
+                for (const view of views) {
+                    for (const leaf of staticViewWidening(
+                        policy,
+                        `${resourceName}.${view}`,
+                        play
+                    )) {
+                        widened.set(leaf.path, leaf);
+                    }
+                }
+                return widened.values().toArray();
+            },
             decide: async (resourceName, rows, request) => {
                 const { keys, results } = await gated(
                     resourceName,

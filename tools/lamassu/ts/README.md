@@ -154,7 +154,7 @@ A rule can only become a query if everything it reads is in the database. Column
 
 `nextCursor` names the last candidate looked at, which may be a row the principal can't see, and comes back from a client as the next `after`. So every walk says how its cursors cross, with a required `cursor` option: `{ seal, open }`, two functions of yours that seal a key into a string with your own secret (an authenticated cipher such as AES-GCM) and open it again, or `'unsafePlain'` for plain keys, only where the caller is your own code. With a seal, `nextCursor` and `after` are strings. A cursor `open` throws on, or that opens to something other than a key of the resource with values of its types, fails the call with `LamassuUsageError` before anything is fetched; the gate holds no secret of its own.
 
-`gate.countVisible(resource, { views, fetch, batchSize, maxFetches })` counts the same way. `gate.countExact(resource, { views, count })` hands an exact scope to your `count` (a translator's `count` query) and returns its answer without gating any row; it throws `LamassuUsageError` for a scope that isn't exact. `gate.unsafeUncheckedAggregate(resource, { reason }, run)` is for a fixed query the gate can't check row by row, such as a total across everyone: it reports the reason to the audit sink, then runs it.
+`gate.countVisible(resource, { views, fetch, batchSize, maxFetches })` counts the same way. `gate.countExact(resource, { views, count })` hands an exact scope to your `count` (a translator's `count` query) and returns its answer without gating any row; it throws `LamassuUsageError` unless `describePolicy` reports each view's scope exact for the principal's kind, so whether an endpoint can count never depends on who is asking. `gate.unsafeUncheckedAggregate(resource, { reason }, run)` is for a fixed query the gate can't check row by row, such as a total across everyone: it reports the reason to the audit sink, then runs it.
 
 ### Unchecked rows and raw queries
 
@@ -254,6 +254,8 @@ const { visible, nextCursor } = await gate.page('document', {
 ```
 
 `where(scope)` is the filter alone, for a query of your own; `page` reads candidate rows in key order, after the key of the last row of the page before, with one `SELECT` per allow rule merged by `UNION`, so each can use its own index; `count` counts them. A column not listed has its own name. Placeholders carry no casts: Postgres infers each from the column it is compared with. The SQL means what the scope means, `NULL`s included, so an exact scope selects exactly what the gate allows; still hand what it returns to the gate (as `page` does), which also checks the widened rules and picks the views.
+
+That holds on two assumptions the gate can't check. Strings compare by code unit, as the gate compares them: a column of `char(n)` (which ignores trailing spaces), `citext`, or a nondeterministic collation matches rows the gate doesn't, so keep compared columns `text` or `varchar` with a deterministic collation. And a table behind a record or boolean fact holds at most one row per key (and subject): give it a unique constraint. `checkRelation` flags such duplicates in the rows a test seeds.
 
 Timestamps are compared as epoch milliseconds, so a `timestamptz` column needs a `bigint` column or a view beside it.
 

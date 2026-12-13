@@ -277,6 +277,18 @@ suite('Test kit', () => {
             load: () => [null],
             relation: [{ key: { id: 1 }, subject: 7, fields: { until: null, level: 1 } }],
         });
+        // So does a boolean: the scope reads its relation as one row, as it reads a record's
+        await expectFailures(
+            checkRelation({
+                policy,
+                resource: 'item',
+                fact: 'pinned',
+                load: () => [true],
+                relation: [{ key: { id: 1 } }, { key: { id: 1 } }],
+            }),
+            'The loader of item.pinned disagrees with its relation',
+            ['1: 2 rows, where a boolean fact reads at most one']
+        );
         await expect(
             checkRelation({
                 policy,

@@ -8,7 +8,7 @@ import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { LamassuLoaderError, LamassuUsageError } from '#internal/lib/errors.js';
-import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
+import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
 import { unchecked } from '#internal/lib/unchecked.js';
 import { domainDocument } from '#test/helpers/domain.js';
 import { subjectOf } from '#test/helpers/reference.js';
@@ -23,6 +23,20 @@ import { isInScope } from '#test/helpers/scope-memory.js';
 import { domainWorld } from '#test/helpers/world.js';
 
 type Row = Readonly<Record<string, unknown>>;
+
+/**
+ * Which of `describePolicy`'s scope descriptions applies to a principal.
+ *
+ * @param principal - a principal the scope lab drew
+ * @param principal.kind - its kind
+ * @returns the description's key: a delegated principal plays its user's rules
+ */
+const kindOf = (principal: { readonly kind: string }): 'service' | 'unboundedService' | 'user' => {
+    if (principal.kind === 'service') {
+        return 'service';
+    }
+    return principal.kind === 'unbounded-service' ? 'unboundedService' : 'user';
+};
 
 /**
  * A fetcher over rows in memory, in id order, keeping each request it was asked.
@@ -145,15 +159,23 @@ suite('Paging', () => {
                         cursor: 'unsafePlain',
                     });
                     expect(counted).to.deep.equal({ count: visible.length, nextCursor: null });
-                    if (!scope.exact) {
-                        return;
-                    }
                     const setting = { world, policy: document, subject: subjectOf(principal) };
-                    const exact = await gate.countExact('item', {
+                    const counting = gate.countExact('item', {
                         views,
                         count: given => rows.filter(row => isInScope(setting, given, row)).length,
                     });
-                    expect(exact).to.equal(visible.length);
+                    // Whether it counts is the policy's say for the principal's kind, never the request's
+                    const kind = kindOf(principal);
+                    const described = describePolicy(policy).resources.item!.views;
+                    if (views.every(view => described[view]!.scope[kind].exact)) {
+                        expect(scope.exact).to.equal(true);
+                        expect(await counting).to.equal(visible.length);
+                    } else {
+                        await expect(counting).to.be.rejectedWith(
+                            LamassuUsageError,
+                            'countExact needs an exact scope'
+                        );
+                    }
                 }
             ),
             { numRuns: 500 }

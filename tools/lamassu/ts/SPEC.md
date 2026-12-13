@@ -601,8 +601,12 @@ the cursor isn't checked, since the order is the fetcher's.) Each takes `{views}
   ran out first. `nextCursor` may be the key of a row the principal can't see.
 - `countVisible(resource, {views, fetch, cursor, batchSize, maxFetches, after?})` does the same without a limit and returns
   `{count, nextCursor}`, so a count over more than `maxFetches` batches continues from `nextCursor`.
-- `countExact(resource, {views, count})` derives the scope, and is a `usage` error unless it is exact; then it calls
-  `count` with the scope and returns its answer, which must be a non-negative integer (else `loader`).
+- `countExact(resource, {views, count})` is a `usage` error unless the policy makes the scope of every view asked for
+  exact for the principal's kind, as `describePolicy` reports it (`user` for users and delegated principals, `service`,
+  `unboundedService`), before loading anything; then it derives the scope, calls `count` with it, and returns its
+  answer, which must be a non-negative integer (else `loader`). Exactness is judged from the policy alone, never from
+  the request's viewer facts (which may make a scope exact at run time that the policy doesn't), so an endpoint that
+  counts works for every principal of a kind or for none.
 
 `limit`, `batchSize` and `maxFetches` are positive integers (an infinite `maxFetches` is a `usage` error: a fetcher that
 never ends would run forever), and `after` is `null` or a key of the resource: exactly its key columns, each value of
@@ -815,6 +819,14 @@ scope's branches, or its filter, is false, it has no branches, the filter false 
 branches are, when that `or` is true, the one branch true with the `or`'s widenings, and else every branch that isn't
 false, with theirs; its `widened` lists the widenings of its branches, then of its filter, each path once (where it
 first appears), and it is exact when there are none.
+
+**What exactness assumes.** An exact scope selects exactly what the gate allows only when the datastore agrees with the
+gate on two things, which the gate can't see. Equality is code-unit equality, as the gate compares strings: in
+Postgres, the `=` of `text` or `varchar` under a deterministic collation, not `char(n)` (which ignores trailing
+spaces), `citext`, or a nondeterministic collation, any of which can match a row the gate doesn't. And a relation that
+backs a record or boolean fact holds at most one row for each key (and subject) it is matched on, as a unique
+constraint ensures; with two, the loader and the query can each pick a different one. A test kit checks a loader
+against its relation's rows, and flags such duplicates.
 
 ## Changelog
 

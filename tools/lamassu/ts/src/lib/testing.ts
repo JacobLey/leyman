@@ -194,19 +194,21 @@ export interface RelationRow {
  *
  * @param fact - the relational fact's document, as its resource declares it
  * @param matching - the relation's rows matching the key (and subject)
- * @returns the value as JSON, or a failure when a record matches more than one row
+ * @returns the value as JSON, or a failure when a record or boolean matches more than one row: an exact scope reads
+ * such a relation as one row (SPEC.md section 12)
  */
 const relationValue = (
     fact: RowFactDocument,
     matching: readonly RelationRow[]
 ): { readonly failure: string } | { readonly value: unknown } => {
-    if (typeof fact.type === 'object') {
-        return matching.length > 1
-            ? { failure: `${matching.length} rows, where a record fact reads at most one` }
+    if (typeof fact.type === 'object' || fact.type === 'boolean') {
+        if (matching.length > 1) {
+            const kind = fact.type === 'boolean' ? 'a boolean' : 'a record';
+            return { failure: `${matching.length} rows, where ${kind} fact reads at most one` };
+        }
+        return fact.type === 'boolean'
+            ? { value: matching.length > 0 }
             : { value: matching[0]?.fields ?? null };
-    }
-    if (fact.type === 'boolean') {
-        return { value: matching.length > 0 };
     }
     return { value: matching.map(row => row.element) };
 };
@@ -240,7 +242,7 @@ const asComparable = (value: unknown): string =>
  * @param options.keys - the keys to ask for; those of the relation's rows by default
  * @param options.subject - the subject a `keyAndSubject` fact is matched on
  * @param options.now - the loader's `now`, 0 by default
- * @rejects {LamassuCheckError} for a key whose answer differs, or a record fact with two rows for one key
+ * @rejects {LamassuCheckError} for a key whose answer differs, or a record or boolean fact with two rows for one key
  * @rejects {LamassuUsageError} for a fact that isn't relational
  */
 export const checkRelation = async <

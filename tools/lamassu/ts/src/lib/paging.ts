@@ -1,4 +1,4 @@
-import type { Scope } from '#internal/lib/scope.js';
+import type { Scope, Widened } from '#internal/lib/scope.js';
 import type { Key } from '#internal/lib/verdict.js';
 import { LamassuLoaderError, LamassuUsageError } from '#internal/lib/errors.js';
 
@@ -68,6 +68,11 @@ export interface PagingGate {
      * @throws {LamassuUsageError} naming the column whose value isn't of its type
      */
     readonly checkKey: (resource: string, key: Key, label: string) => Key;
+    /**
+     * Where the policy alone widens the scope of some views for this principal's kind (`describePolicy`'s scope
+     * exactness), whatever its viewer facts: each leaf once.
+     */
+    readonly staticWidening: (resource: string, views: readonly string[]) => readonly Widened[];
     /**
      * Gates rows as `filter` does, returning each row's key and result in order: the row as returned, or `null` when
      * denied. The key is read from the gate's snapshot of the row.
@@ -303,12 +308,15 @@ export const createPaging = (gate: PagingGate): Paging => {
             }
         ): Promise<number> => {
             await gate.keyColumns(resource, options);
-            const scope = await gate.scope(resource, options);
-            if (!scope.exact) {
+            // Judged from the policy, never from this request's facts: an endpoint that counts either works for every
+            // principal of a kind or for none. A scope exact by the policy is exact at run time.
+            const widened = gate.staticWidening(resource, options.views);
+            if (widened.length > 0) {
                 throw new LamassuUsageError(
-                    `countExact needs an exact scope, and ${resource} is widened at ${scope.widened.map(leaf => leaf.path).join(', ')}`
+                    `countExact needs an exact scope, and ${resource} is widened at ${widened.map(leaf => leaf.path).join(', ')}`
                 );
             }
+            const scope = await gate.scope(resource, options);
             const counted: unknown = await options.count(scope);
             if (!Number.isSafeInteger(counted) || (counted as number) < 0) {
                 throw new LamassuLoaderError(

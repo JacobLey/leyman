@@ -546,7 +546,8 @@ export interface Gate<T extends PolicyTypes> {
     ) => Promise<{ readonly count: number; readonly nextCursor: CursorOf<T, R, C> | null }>;
     /**
      * Counts the rows of an exact scope with the app's `count` (a translator's `count` query, say), without gating
-     * them. Throws `LamassuUsageError` when the scope isn't exact.
+     * them. Throws `LamassuUsageError` unless the policy makes each view's scope exact for the principal's kind
+     * (`describePolicy`), whatever the request's facts.
      */
     countExact: <R extends ResourceName<T>, const Req extends ViewName<T, R>>(
         resource: R,
