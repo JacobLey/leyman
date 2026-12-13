@@ -30,6 +30,8 @@ It is private for now, so depend on it from the workspace (`"lamassu": "workspac
 - [Usage](#usage)
   - [Writing rules](#writing-rules)
   - [Sources](#sources)
+  - [Scopes](#scopes)
+  - [Postgres](#postgres)
   - [Principals](#principals)
   - [Verdicts](#verdicts)
   - [Copies](#copies)
@@ -143,6 +145,68 @@ A rule can only become a query if everything it reads is in the database. Column
 
 `gate.scope(resource, { views })` derives that filter as plain data: branches (one per allow rule, so each can be queried on its own) and a filter they share, with three-valued meaning that matches SQL's. It is always a superset of what the gate allows. Where a rule can't be written as a filter (a code rule, a row fact with no relation, a delegation under a `not`) the scope is widened there to true and says where, and `exact` is false; hand what such a query returns to `filter`. `describePolicy` reports, for each rule and view, whether its scope is exact.
 
+### Postgres
+
+`lamassu/postgres` writes a scope as parameterized SQL, for any client or ORM that can run a raw query. It has no dependencies and never touches a connection: it returns `{ text, values }`. Bind each resource to its table, and each relational fact to the table it is read from:
+
+```ts
+import { buildPolicy, createGate, defineSchema } from 'lamassu';
+import { createPostgresTranslator } from 'lamassu/postgres';
+
+interface Document {
+    id: string;
+    folderId: string;
+    title: string;
+}
+declare const query: (text: string, values: readonly unknown[]) => Promise<Document[]>;
+declare const sharedWith: (subject: string | number | null, ids: readonly string[]) => Promise<boolean[]>;
+
+const schema = defineSchema({
+    subject: 'string',
+    facts: {},
+    resources: {
+        document: {
+            key: 'id',
+            columns: { id: 'string', folderId: 'string', title: 'string' },
+            immutable: [],
+            facts: { shared: { key: 'id', type: 'boolean', relation: 'keyAndSubject' } },
+            views: { envelope: ['id', 'title'] },
+        },
+    },
+});
+const policy = buildPolicy(schema, {
+    document: $ => ({ views: { envelope: { allow: [$.rule('shared', $.is($.fact('shared')))] } } }),
+});
+
+const translator = createPostgresTranslator(policy, {
+    document: {
+        table: 'documents',
+        columns: { folderId: 'folder_id' },
+        facts: { shared: { table: 'shares', key: { id: 'document_id' }, subject: 'user_id' } },
+    },
+});
+
+const gate = createGate(policy, {
+    principal: { kind: 'user', id: 'ada' },
+    now: Date.now(),
+    audit: () => {},
+    sources: {
+        facts: {},
+        resources: {
+            document: { facts: { shared: async (keys, { subject }) => sharedWith(subject, keys.map(key => key.id)) } },
+        },
+    },
+});
+
+const scope = await gate.scope('document', { views: ['envelope'] });
+const page = translator.page(scope, { limit: 50 });
+const { visible } = await gate.filter('document', await query(page.text, page.values), { views: ['envelope'] });
+```
+
+`where(scope)` is the filter alone, for a query of your own; `page` reads candidate rows in key order, after the key of the last row of the page before, with one `SELECT` per allow rule merged by `UNION`, so each can use its own index; `count` counts them. A column not listed has its own name. Placeholders carry no casts: Postgres infers each from the column it is compared with. The SQL means what the scope means, `NULL`s included, so an exact scope selects exactly what the gate allows; still hand what it returns to `filter`, which also checks the widened rules and picks the views.
+
+Timestamps are compared as epoch milliseconds, so a `timestamptz` column needs a `bigint` column or a view beside it. `pg` reads a `bigint` as a string by default; read it as a number for the gate.
+
 ### Principals
 
 | `principal`                                          | Rules                                              |
@@ -176,15 +240,16 @@ A policy is plain data, with a JSON Schema at `lamassu/policy.schema.json`. `pol
 
 ## API
 
-| Export                             | What it does                                                                                          |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `defineSchema(schema)`             | declares a schema                                                                                     |
-| `buildPolicy(schema, rules)`       | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer           |
-| `definePolicy(document, { code })` | checks and compiles a policy document read from a file, typed loosely                                 |
-| `describePolicy(policy)`           | tiers, each rule's tier, copy-safety and scope exactness, required sources and delegations            |
-| `createGate(policy, options)`      | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `scope`, `unsafeBypass` |
-| `memorySources(policy, world)`     | loaders over values in memory, with a log of every call, for tests                                    |
-| `SPEC_VERSION`                     | the version of the specification this package implements                                              |
+| Export                                       | What it does                                                                                          |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `defineSchema(schema)`                       | declares a schema                                                                                     |
+| `buildPolicy(schema, rules)`                 | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer           |
+| `definePolicy(document, { code })`           | checks and compiles a policy document read from a file, typed loosely                                 |
+| `describePolicy(policy)`                     | tiers, each rule's tier, copy-safety and scope exactness, required sources and delegations            |
+| `createGate(policy, options)`                | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `scope`, `unsafeBypass` |
+| `memorySources(policy, world)`               | loaders over values in memory, with a log of every call, for tests                                    |
+| `createPostgresTranslator(policy, bindings)` | from `lamassu/postgres`: a scope as Postgres SQL, as `where`, `page` and `count`                      |
+| `SPEC_VERSION`                               | the version of the specification this package implements                                              |
 
 `Policy` is a type only: a policy comes from `buildPolicy` or `definePolicy`.
 

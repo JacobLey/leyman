@@ -10,6 +10,9 @@
   ],
   "references": [
     {
+      "path": "../../pg-dolly"
+    },
+    {
       "path": "../../test-chain/mocha-chain"
     },
     {

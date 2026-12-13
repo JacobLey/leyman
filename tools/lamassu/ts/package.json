@@ -44,6 +44,7 @@
   ],
   "exports": {
     ".": "./dist/lamassu.js",
+    "./postgres": "./dist/postgres.js",
     "./policy.schema.json": "./out/policy.schema.json"
   },
   "imports": {
@@ -60,6 +61,7 @@
     "@swc/core": "catalog:",
     "@types/mocha": "catalog:",
     "@types/node": "catalog:node-22",
+    "@types/pg": "catalog:",
     "@typescript/native": "catalog:",
     "ajv": "catalog:",
     "c8": "catalog:",
@@ -70,6 +72,8 @@
     "load-populate-files": "workspace:^",
     "mocha": "catalog:",
     "mocha-chain": "workspace:^",
+    "pg": "catalog:",
+    "pg-dolly": "workspace:^",
     "typescript": "catalog:"
   }
 }
