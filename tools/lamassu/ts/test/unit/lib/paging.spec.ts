@@ -352,7 +352,7 @@ suite('Paging', () => {
             cursor: 'unsafePlain',
         });
         expectTypeOf(plain.nextCursor).toEqualTypeOf<Readonly<Record<string, unknown>> | null>();
-        for (const mode of [undefined, 'plain', { seal: () => '' }, { open: () => null }]) {
+        for (const mode of [undefined, null, 'plain', { seal: () => '' }, { open: () => null }]) {
             await expect(
                 gate.page('document', {
                     views,
@@ -407,6 +407,8 @@ suite('Paging', () => {
             [{ keys: [{ id: 'd1' }], rows: [] }, LamassuLoaderError, 'or { keys } of as many'],
             [{ keys: [{ id: 'd1' }, { id: 'd2' }] }, LamassuLoaderError, 'or { keys } of as many'],
             [{ keys: [{}] }, LamassuLoaderError, 'Loader document fetch: key id must be string'],
+            [null, LamassuLoaderError, 'or { keys } of as many'],
+            [undefined, LamassuLoaderError, 'or { keys } of as many'],
         ] as const) {
             await expect(
                 gate.page('document', {
@@ -439,6 +441,16 @@ suite('Paging', () => {
                 cursor: 'unsafePlain',
             })
         ).to.be.rejectedWith(LamassuUsageError, 'No loader for document');
+        // A list is candidate rows, even one carrying a `keys` field of its own: this one is empty
+        expect(
+            await gate.page('document', {
+                views,
+                fetch: () => Object.assign([], { keys: [{ id: 'd1' }] }),
+                limit: 1,
+                maxFetches: 1,
+                cursor: 'unsafePlain',
+            })
+        ).to.deep.equal({ visible: [], nextCursor: null });
     });
 
     test('Rejects options it cannot page with, before fetching', async () => {
@@ -547,6 +559,19 @@ suite('Paging', () => {
             ],
             [
                 async () =>
+                    gate.page('document', {
+                        views,
+                        fetch,
+                        limit: 1,
+                        maxFetches: 1,
+                        // A list is no key, even with the key's columns as fields of its own
+                        after: Object.assign([], { id: 'd1' }) as never,
+                        cursor: 'unsafePlain',
+                    }),
+                'after must be a key of document: { id }',
+            ],
+            [
+                async () =>
                     gate.countVisible('document', {
                         fetch,
                         views: [] as never,
@@ -592,16 +617,18 @@ suite('Paging', () => {
             sources: memorySources(composite, {}).sources,
             audit: () => {},
         });
-        await expect(
-            compositeGate.page('part', {
-                fetch,
-                views: ['read'],
-                limit: 1,
-                maxFetches: 1,
-                after: { ws: 1 },
-                cursor: 'unsafePlain',
-            })
-        ).to.be.rejectedWith(LamassuUsageError, 'after must be a key of part: { ws, id }');
+        for (const after of [{ ws: 1 }, { ws: 1, part: 2 }]) {
+            await expect(
+                compositeGate.page('part', {
+                    fetch,
+                    after,
+                    views: ['read'],
+                    limit: 1,
+                    maxFetches: 1,
+                    cursor: 'unsafePlain',
+                })
+            ).to.be.rejectedWith(LamassuUsageError, 'after must be a key of part: { ws, id }');
+        }
     });
 
     test('Fails a fetcher that returns a key it returned before, or the key it was asked to come after', async () => {
