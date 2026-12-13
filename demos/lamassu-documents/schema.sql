@@ -1,0 +1,68 @@
+-- Documents in an org hierarchy: orgs under parent orgs, one workspace per org, folders in a tree per workspace,
+-- documents (some sent to another org), per-document shares, folder shares and legal holds. Each hierarchy is kept
+-- with its closure (every ancestor of a row, itself included), which is what the policy's relational facts read.
+-- Timestamps are bigint milliseconds since the epoch, as lamassu compares them.
+CREATE TABLE orgs (id int PRIMARY KEY, parent_id int REFERENCES orgs (id));
+-- Ancestor/descendant pairs including self (depth 0).
+CREATE TABLE org_closure (
+    ancestor_id int NOT NULL,
+    descendant_id int NOT NULL,
+    depth int NOT NULL,
+    PRIMARY KEY (ancestor_id, descendant_id)
+);
+CREATE INDEX org_closure_descendant ON org_closure (descendant_id, ancestor_id);
+CREATE TABLE workspaces (id int PRIMARY KEY, org_id int NOT NULL REFERENCES orgs (id));
+CREATE TABLE users (id int PRIMARY KEY, suspended boolean NOT NULL DEFAULT false);
+CREATE TABLE memberships (
+    user_id int NOT NULL REFERENCES users (id),
+    workspace_id int NOT NULL REFERENCES workspaces (id),
+    PRIMARY KEY (user_id, workspace_id)
+);
+CREATE TABLE org_admins (
+    user_id int NOT NULL REFERENCES users (id),
+    org_id int NOT NULL REFERENCES orgs (id),
+    PRIMARY KEY (user_id, org_id)
+);
+CREATE TABLE folders (
+    id int PRIMARY KEY,
+    workspace_id int NOT NULL REFERENCES workspaces (id),
+    parent_id int REFERENCES folders (id)
+);
+CREATE INDEX folders_workspace ON folders (workspace_id, id);
+CREATE TABLE folder_closure (
+    ancestor_id int NOT NULL,
+    descendant_id int NOT NULL,
+    PRIMARY KEY (ancestor_id, descendant_id)
+);
+CREATE INDEX folder_closure_descendant ON folder_closure (descendant_id, ancestor_id);
+CREATE TABLE folder_shares (
+    folder_id int NOT NULL REFERENCES folders (id),
+    user_id int NOT NULL REFERENCES users (id),
+    expires_at bigint,
+    PRIMARY KEY (user_id, folder_id)
+);
+CREATE TABLE documents (
+    id int PRIMARY KEY,
+    workspace_id int NOT NULL REFERENCES workspaces (id),
+    org_id int NOT NULL REFERENCES orgs (id),
+    recipient_org_id int REFERENCES orgs (id),
+    folder_id int REFERENCES folders (id),
+    created_by int NOT NULL REFERENCES users (id),
+    created_at bigint NOT NULL,
+    archived_at bigint,
+    title text NOT NULL
+);
+CREATE INDEX documents_workspace ON documents (workspace_id, id);
+CREATE INDEX documents_org ON documents (org_id, id);
+CREATE INDEX documents_recipient ON documents (recipient_org_id, id) WHERE recipient_org_id IS NOT NULL;
+CREATE INDEX documents_folder ON documents (folder_id, id) WHERE folder_id IS NOT NULL;
+CREATE INDEX documents_creator ON documents (created_by, id);
+CREATE TABLE doc_shares (
+    document_id int NOT NULL REFERENCES documents (id),
+    user_id int NOT NULL REFERENCES users (id),
+    views text[] NOT NULL,
+    expires_at bigint,
+    PRIMARY KEY (user_id, document_id)
+);
+CREATE INDEX doc_shares_document ON doc_shares (document_id, user_id);
+CREATE TABLE legal_holds (document_id int PRIMARY KEY REFERENCES documents (id));

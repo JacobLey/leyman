@@ -1,0 +1,198 @@
+# demo-lamassu-documents
+
+Documents in an org hierarchy, gated by lamassu on Postgres, with one data layer on the pg driver and one on Drizzle, both held to the policy by lamassu's test kit.
+
+An app that lists documents has to decide, for every row, whether the user may see it. In this domain that depends on more than the row: orgs sit under parent orgs (a parent can have thousands of sub-orgs), and an admin of any org above a document's org may see it. A document can be sent to another org, shared with a user until a date, or sit in a folder shared with a user (which shares every folder below it too). An archived document, one under a legal hold, or anything at all for a suspended user, stays hidden.
+
+[lamassu](../../tools/lamassu/ts) checks each row the app reads against a policy written as data. Checking rows after the fact is not enough for a list, though: a page of 50 for a user who can see 60 documents out of 250,000 should not read 250,000 rows to find them. The policy's row facts here are relational, meaning each one is read from a table, so lamassu's Postgres translator can turn the user's rights into a `WHERE` clause and the database returns only what the gate will allow. The gate still checks every row it gets back.
+
+This demo is the data layer for that: the policy, and the loaders and candidate queries the gate reads through, written twice, once with plain `pg` queries and once with Drizzle, so the two can be compared side by side. Both are held to the policy by lamassu's test kit against a real Postgres.
+
+```
+request ─► createGate(documentsPolicy, { principal, now, sources })
+              │
+              ├─ gate.page ─► fetchDocuments(scope) ─► translator SQL ─► documents
+              ├─ viewer facts, once per request ─────────────────────► memberships, org_admins,
+              │                                                         folder_shares, users
+              ├─ row facts, one query per batch of rows ─────────────► org_closure, folder_closure,
+              │                                                         doc_shares, legal_holds
+              └─ folders and documents by key ───────────────────────► folders, documents
+```
+
+It's a worked example rather than a package, and isn't published. The code is in [`src`](./src): the policy in [`src/lib/policy.ts`](./src/lib/policy.ts), and the two data modules in [`src/data`](./src/data).
+
+## Example
+
+A data module is made once, from the app's pool, and serves every request. Each request makes its own gate:
+
+<!-- twoslash
+declare const databaseUrl: string;
+declare const userId: number;
+-->
+```ts
+import { createPgDocuments, documentsPolicy } from '@leyman/demo-lamassu-documents';
+import { createGate } from 'lamassu';
+import pg from 'pg';
+
+const pool = new pg.Pool({ connectionString: databaseUrl });
+const data = createPgDocuments(pool);
+
+// Per request
+const gate = createGate(documentsPolicy, {
+    principal: { kind: 'user', id: userId },
+    now: Date.now(),
+    audit: () => {},
+    sources: data.sources,
+});
+
+const { visible, nextCursor } = await gate.page('document', {
+    views: ['envelope'],
+    fetch: data.fetchDocuments,
+    limit: 50,
+    maxFetches: 2,
+});
+const total: number = await gate.countExact('document', {
+    views: ['envelope'],
+    count: data.countDocuments,
+});
+```
+
+`createDrizzleDocuments(drizzle({ client: pool }))` returns the same `sources`, `fetchDocuments` and `countDocuments`, written with Drizzle, plus `sharedWithMe` (see [A join through `fromKeys`](#a-join-through-fromkeys)). Neither module ever ends the pool or database it was given.
+
+## The policy
+
+[`src/lib/policy.ts`](./src/lib/policy.ts) declares it with lamassu's typed builder, `defineSchema` and `buildPolicy`. A folder's envelope is allowed to members of its workspace, and to anyone it, or a folder above it, is shared with. A document's envelope is allowed to its author, members of its workspace, admins of its org or of the org it was sent to (or of any org above either), anyone it is shared with for the envelope until the share expires, and anyone allowed to see its folder (`$.visible('folder.envelope', ['folderId'])`). Deny rules hide archived documents, documents under a legal hold, and everything from a suspended user.
+
+The viewer facts are what the request knows about the user: their workspaces, the orgs they administer, the folders shared with them (with expired shares already dropped), and whether they are suspended. Each is loaded once per request.
+
+Every row fact is relational, so the translator can write each rule as SQL. The binding in [`src/data/translator.ts`](./src/data/translator.ts) says which table each one is read from:
+
+| Fact                          | Relation                                            | Value                                                 |
+| ----------------------------- | --------------------------------------------------- | ----------------------------------------------------- |
+| `folder.folderAncestors`      | `folder_closure` on `descendant_id`                 | the folder and every folder above it                  |
+| `document.orgAncestors`       | `org_closure` on `descendant_id` = `orgId`          | the document's org and every org above it             |
+| `document.recipientAncestors` | `org_closure` on `descendant_id` = `recipientOrgId` | the same for the org it was sent to, or none          |
+| `document.share`              | `doc_shares` on `document_id` and `user_id`         | the subject's share (its views and expiry), or `null` |
+| `document.legalHold`          | `legal_holds` on `document_id`                      | whether the document is held                          |
+
+Hierarchies are kept as closure tables ([`schema.sql`](./schema.sql)): a row for each org with every org above it, itself included. That makes "an admin of any org above" a set fact the loader reads in one query, and the translator writes as `org_id IN (SELECT descendant_id FROM org_closure WHERE ancestor_id = ANY($1))`. A loader that walked the tree with a recursive query would be an opaque fact, with no table for the translator to read, so the scope would be widened to every document there and the gate would do all the filtering.
+
+For this policy the translator's scope is exact for every principal: the SQL selects exactly the rows the gate allows, which the tests check. So a page is one query that returns only visible rows, and `countExact` counts in SQL without loading anything.
+
+## Who can see what
+
+The tests seed a small world: orgs 1 above 2 above 3, 4 above 5, and 6 alone, a workspace per org, a few folders, and 18 documents. ada is a member of workspace 2 with a share of document 3. bob administers org 1. cy holds shares of documents in workspace 6 that are active, expired, expiring at exactly `now`, granted for the body only, or of an archived document. dee holds a share of folder 42 (so 43 below it too) and an expired one of folder 61. eve is suspended, though she is a member, an admin and holds a share. fay administers org 5, which documents 10 and 17 were sent to. gus wrote most documents and has no other rights, and hal holds a folder share that expires at exactly `now`. dee's agent acts for dee with only `document.envelope` in its scope, so it can't follow a document to its folder. support is an unbounded service, which only the deny rules hold back. Document 4 and 18 are archived, and 5 and 17 are under a legal hold.
+
+`accessReport` from `lamassu/testing` writes who can see what, and [a test](./test/integration/access-report.spec.ts) fails unless this table is what it writes:
+
+| id  | ada      | bob      | cy       | dee      | eve | fay      | gus      | hal | dee's agent | support  |
+| --- | -------- | -------- | -------- | -------- | --- | -------- | -------- | --- | ----------- | -------- |
+| 1   | -        | envelope | -        | -        | -   | -        | envelope | -   | -           | envelope |
+| 2   | envelope | envelope | -        | -        | -   | -        | -        | -   | -           | envelope |
+| 3   | envelope | envelope | -        | -        | -   | -        | envelope | -   | -           | envelope |
+| 4   | -        | -        | -        | -        | -   | -        | -        | -   | -           | -        |
+| 5   | -        | -        | -        | -        | -   | -        | -        | -   | -           | -        |
+| 6   | -        | -        | -        | -        | -   | -        | envelope | -   | -           | envelope |
+| 7   | -        | -        | -        | envelope | -   | -        | envelope | -   | -           | envelope |
+| 8   | -        | -        | -        | envelope | -   | -        | envelope | -   | -           | envelope |
+| 9   | -        | -        | -        | -        | -   | envelope | envelope | -   | -           | envelope |
+| 10  | -        | -        | -        | -        | -   | envelope | envelope | -   | -           | envelope |
+| 11  | -        | envelope | -        | -        | -   | -        | envelope | -   | -           | envelope |
+| 12  | -        | -        | envelope | -        | -   | -        | envelope | -   | -           | envelope |
+| 13  | -        | -        | envelope | -        | -   | -        | envelope | -   | -           | envelope |
+| 14  | -        | -        | -        | -        | -   | -        | envelope | -   | -           | envelope |
+| 15  | -        | -        | -        | -        | -   | -        | envelope | -   | -           | envelope |
+| 16  | -        | -        | -        | -        | -   | -        | envelope | -   | -           | envelope |
+| 17  | -        | -        | -        | -        | -   | -        | -        | -   | -           | -        |
+| 18  | -        | -        | -        | -        | -   | -        | -        | -   | -           | -        |
+
+Committed, a table like this shows every change of access in review: a policy change that lets one more principal see one more row changes one cell.
+
+## Two data modules
+
+Both modules return a `DocumentsData`: the gate's `sources` (viewer facts, row facts, and folders and documents by key), a candidate fetcher, and a count. Nothing in them holds a principal: each loader gets the subject and `now` from the gate calling it. They are kept small and parallel, so they read best side by side:
+
+|                      | [`pg`](./src/data/pg.ts)                               | [Drizzle](./src/data/drizzle.ts)                                               |
+| -------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
+| Loaders              | parameterized SQL strings, one query per batch of keys | the query builder over [table definitions](./src/data/tables.ts)               |
+| Candidates           | the translator's `page` query, run as it is            | the translator's `where`, inside a builder query with its own cursor and order |
+| Count                | the translator's `count` query                         | `count()` in a builder query, with `where` in its `any` shape                  |
+| `bigint` columns     | read as numbers by a type parser set on each query     | read as numbers by the table definitions (`mode: 'number'`)                    |
+| An unbounded service | its null subject matches no row in SQL                 | skipped before querying (`eq` takes no `null`)                                 |
+
+The `page` query writes one `SELECT` per allow rule, merged by `UNION`, so each can use its own index. The Drizzle module uses `where` instead, which shows how the translator's SQL goes into a query of your own, but it is one `WHERE` with an `OR` of every rule, and Postgres plans it differently. Drizzle could run the `page` query just as well, through `db.execute`, if the rows were then mapped by hand.
+
+### The translator's SQL in Drizzle
+
+The translator returns `{ text, values }` with `$1`, `$2`... placeholders, and Drizzle numbers the parameters of a whole query itself, so a fragment can't keep its own numbers. `fromPostgresQuery` splits the text at each placeholder and rebuilds it as `sql.raw` for the text between them and `sql.param(values[n - 1])` for each `$n`:
+
+<!-- twoslash
+import type { Scope } from 'lamassu';
+declare const scope: Scope;
+-->
+```ts
+import { documentsTranslator, fromPostgresQuery } from '@leyman/demo-lamassu-documents';
+
+// The translator's fragment refers to the table by the alias it is given: here the table's own name, as Drizzle
+// writes it in the FROM clause
+const inScope = fromPostgresQuery(documentsTranslator.where(scope, { alias: 'documents' }));
+```
+
+It relies on every `$` followed by digits being a placeholder. That holds for the translator's output: every value goes in a parameter, and the only other text is SQL and the names from the bindings, none of which holds a `$`. An array value stays one parameter, as `= ANY($1)` expects.
+
+### What the loaders must answer
+
+A relational fact's loader must answer exactly what its table holds, or the gate and the translator's SQL disagree. Two things are easy to get wrong:
+
+- No time filter in a row fact. The share loader returns the subject's shares whether they have expired or not, because the expiry is the rule's to judge (`expiresAt > now`), and the translator writes that comparison into the SQL. A loader that dropped expired shares would agree with the gate but not with its relation. A viewer fact may filter by time, since the scope reads the value the gate loaded: `sharedFolders` drops expired folder shares in its query.
+- A closure includes the row itself. `org_closure` has a row with depth 0 for every org, so "an admin of this org or one above it" is one set, and a loader that read only parents would miss admins of the org itself.
+
+A null key (a document sent to no org) matches no row. The gate gives it the empty value without calling the loader, and both loaders answer it with the empty set anyway.
+
+### A join through `fromKeys`
+
+A query the gate has no say over, like a join, can return one row's key next to another row's columns, and the gate would check the first row and hand back the second's data. So such a query returns only keys, and `gate.fromKeys` loads each row by key through the module's `load` and checks that:
+
+<!-- twoslash
+import type { Gate } from 'lamassu';
+import type { DocumentsPolicy } from '@leyman/demo-lamassu-documents';
+declare const databaseUrl: string;
+declare const userId: number;
+declare const gate: Gate<DocumentsPolicy>;
+-->
+```ts
+import { createDrizzleDocuments } from '@leyman/demo-lamassu-documents';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import pg from 'pg';
+
+const orm = createDrizzleDocuments(drizzle({ client: new pg.Pool({ connectionString: databaseUrl }) }));
+
+// doc_shares joined to documents, newest first: only each document's id leaves the query
+const keys = await orm.sharedWithMe(userId, { limit: 20 });
+const { visible, deniedCount } = await gate.fromKeys('document', keys, { views: ['envelope'] });
+```
+
+`sharedWithMe` doesn't filter expired shares or shares of other views: the gate does. For cy in the tests it finds six documents and the gate keeps two, in the join's order.
+
+### Keeping the client in `src/data`
+
+Every row the modules return is marked with `unchecked(...)`, which only changes its type: an unchecked row has no fields to read until the gate returns it. That only holds if nothing else queries the database, so [`eslint.config.js`](./eslint.config.js) forbids importing `pg` or `drizzle-orm` anywhere in `src` but `src/data`.
+
+## Testing
+
+The tests run against a Postgres database of their own per test, from [pg-dolly](../../tools/pg-dolly), cloned from a template of `schema.sql` and the seed above ([`test/helpers/seed.ts`](./test/helpers/seed.ts)). For each data module and each of the ten principals, they use [lamassu's test kit](../../tools/lamassu/ts):
+
+- `checkCandidates` fetches every candidate through the module's fetcher, two at a time, and fails on a row the gate allows that the fetcher missed, or a row it returned that the exact scope rules out. Every principal's scope reports itself exact, which the tests assert.
+- `checkExactCount` compares the module's count with the rows the gate allows.
+- `compareWithReference` compares the gate with a reference model in [`test/helpers/principals.ts`](./test/helpers/principals.ts), written from the policy's description rather than its rules.
+- `checkRelation` compares each relational loader with the seeded rows of its relation, including keys with no rows, a null key, and each user's shares.
+
+A walk through `gate.page`, two documents a page, returns the same pages from both modules, and the documents the reference model allows. Another test reads `sharedWithMe` through `fromKeys`.
+
+## Not covered
+
+- Writes. Keeping `org_closure` and `folder_closure` up to date when an org or folder moves is the app's job, in the same transaction as the move.
+- Shares to groups. A `keyAndSubject` relation matches the subject alone; a share to a group the user belongs to would need a view joining shares to group membership, as the relation the binding names.
+- Migrations. `schema.sql` is the source of the schema, and the Drizzle tables describe only the columns the module reads, with nothing to check them against it but the tests.
+- Signed cursors. `nextCursor` is the key of the last candidate looked at, which may be a document the user can't see. Ids here are not secret; sign or encrypt the cursor where they are.
+- Listing folders, and other views such as a document's body: one view keeps the example small.

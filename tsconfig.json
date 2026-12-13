@@ -207,6 +207,9 @@
     },
     {
       "path": "./tools/lamassu/ts"
+    },
+    {
+      "path": "./demos/lamassu-documents"
     }
   ]
 }
