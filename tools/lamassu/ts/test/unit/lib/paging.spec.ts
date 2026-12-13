@@ -368,6 +368,79 @@ suite('Paging', () => {
         }
     });
 
+    test('Loads candidates a fetcher names by key alone, reading nothing else of them', async () => {
+        const gate = domainGate();
+        const views = ['envelope'] as const;
+        const { visible } = await gate.filter('document', domainWorld.resources.document.rows, {
+            views,
+        });
+        const asked: CandidateRequest[] = [];
+        // A join's rows: d1's key beside forged columns, a key with no row, and a hidden row
+        const fetch = (request: CandidateRequest) => {
+            asked.push(request);
+            return request.after === null
+                ? { keys: [{ id: 'd1', title: 'Forged' }, { id: 'd0' }, { id: 'd2' }] }
+                : { keys: [{ id: 'd3' }] };
+        };
+        expect(
+            await gate.page('document', {
+                views,
+                fetch,
+                limit: 3,
+                batchSize: 3,
+                maxFetches: 2,
+                cursor: 'unsafePlain',
+            })
+        ).to.deep.equal({ visible: [visible[0], visible[1]], nextCursor: null });
+        expect(asked.map(request => request.after)).to.deep.equal([null, { id: 'd2' }]);
+        expect(
+            await gate.countVisible('document', {
+                views,
+                fetch,
+                batchSize: 3,
+                maxFetches: 1,
+                cursor: 'unsafePlain',
+            })
+        ).to.deep.equal({ count: 1, nextCursor: { id: 'd2' } });
+        for (const [answer, error, message] of [
+            [{ keys: 'd1' }, LamassuLoaderError, 'or { keys } of as many'],
+            [{ keys: [{ id: 'd1' }], rows: [] }, LamassuLoaderError, 'or { keys } of as many'],
+            [{ keys: [{ id: 'd1' }, { id: 'd2' }] }, LamassuLoaderError, 'or { keys } of as many'],
+            [{ keys: [{}] }, LamassuLoaderError, 'Loader document fetch: key id must be string'],
+        ] as const) {
+            await expect(
+                gate.page('document', {
+                    views,
+                    fetch: () => answer as never,
+                    limit: 1,
+                    maxFetches: 1,
+                    cursor: 'unsafePlain',
+                })
+            ).to.be.rejectedWith(error, message);
+        }
+        const unloaded = createGate(domainPolicy, {
+            principal: ada,
+            now: 1000,
+            sources: memorySources(domainPolicy, {
+                ...domainWorld,
+                resources: {
+                    ...domainWorld.resources,
+                    document: { facts: domainWorld.resources.document.facts },
+                },
+            }).sources,
+            audit: () => {},
+        });
+        await expect(
+            unloaded.page('document', {
+                views,
+                fetch: () => ({ keys: [{ id: 'd1' }] }),
+                limit: 1,
+                maxFetches: 1,
+                cursor: 'unsafePlain',
+            })
+        ).to.be.rejectedWith(LamassuUsageError, 'No loader for document');
+    });
+
     test('Rejects options it cannot page with, before fetching', async () => {
         const gate = domainGate();
         const fetch = (): never => {

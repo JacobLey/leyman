@@ -44,11 +44,23 @@ export interface CursorSeal<K = Key> {
 export type CursorMode<K = Key> = 'unsafePlain' | CursorSeal<K>;
 
 /**
- * Fetches candidate rows for `page` and `countVisible` (SPEC.md section 7.7).
+ * Fetches candidates for `page` and `countVisible` (SPEC.md section 7.7): rows, or `{ keys }` for the gate to load.
  */
 export type RuntimeFetcher = (
     request: CandidateRequest
-) => Promise<readonly unknown[]> | readonly unknown[];
+) => CandidateAnswer | Promise<CandidateAnswer>;
+
+/**
+ * What a fetcher returns: the candidate rows, or only their keys, `{ keys }`, which the gate loads through the
+ * resource's `load`, as `fromKeys` does. Keys suit a query the gate has no say over (a join), whose other columns may
+ * come from another row.
+ *
+ * @template Candidate - a row
+ * @template K - a key
+ */
+export type CandidateAnswer<Candidate = unknown, K = unknown> =
+    | readonly Candidate[]
+    | { readonly keys: readonly K[] };
 
 /**
  * What the paging calls need of the gate.
@@ -80,6 +92,18 @@ export interface PagingGate {
     readonly decide: (
         resource: string,
         rows: readonly unknown[],
+        request: PageViews
+    ) => Promise<readonly { readonly key: Key; readonly result: Row | null }[]>;
+    /**
+     * Loads rows by key through the resource's `load`, reading nothing else of each object, and gates them as
+     * `decide` does; a key with no row is denied.
+     *
+     * @throws {LamassuLoaderError} for a key that isn't valid
+     * @throws {LamassuUsageError} when the gate has no `load` for the resource
+     */
+    readonly decideKeys: (
+        resource: string,
+        keys: readonly unknown[],
         request: PageViews
     ) => Promise<readonly { readonly key: Key; readonly result: Row | null }[]>;
 }
@@ -122,6 +146,25 @@ export interface Paging {
 
 const isPositiveInteger = (value: unknown): value is number =>
     Number.isSafeInteger(value) && (value as number) > 0;
+
+/**
+ * Reads a fetcher's answer of keys alone.
+ *
+ * @param answer - what the fetcher returned
+ * @returns the `keys` of `{ keys }` (only that one field), else `null`
+ */
+const keysOf = (answer: unknown): unknown => {
+    if (
+        typeof answer === 'object' &&
+        answer !== null &&
+        !Array.isArray(answer) &&
+        Object.hasOwn(answer, 'keys') &&
+        Object.keys(answer).length === 1
+    ) {
+        return (answer as { readonly keys: unknown }).keys;
+    }
+    return null;
+};
 
 /**
  * Checks how a walk's cursors cross to the caller.
@@ -239,16 +282,21 @@ export const createPaging = (gate: PagingGate): Paging => {
             return { count, nextCursor: sealed };
         };
         for (let fetches = 0; fetches < maxFetches; fetches++) {
-            const candidates: unknown = await fetch(
+            const answer: unknown = await fetch(
                 Object.freeze({ after: cursor, limit: batchSize, scope })
             );
+            const keys = keysOf(answer);
+            const candidates = keys ?? answer;
             if (!Array.isArray(candidates) || candidates.length > batchSize) {
                 throw new LamassuLoaderError(
                     `${resource} fetch`,
-                    `must return a list of at most the ${batchSize} rows asked for`
+                    `must return a list of at most the ${batchSize} rows asked for, or { keys } of as many`
                 );
             }
-            const results = await gate.decide(resource, candidates, options);
+            const results =
+                keys === null
+                    ? await gate.decide(resource, candidates, options)
+                    : await gate.decideKeys(resource, candidates, options);
             for (const { key } of results) {
                 const id = idOf(key);
                 if (passed.has(id)) {

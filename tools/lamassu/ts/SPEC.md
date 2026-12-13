@@ -587,9 +587,13 @@ The sink receives:
 
 Listing and counting build on `scope` and the gate's decisions, over candidate rows from a **fetcher**: a function of
 the app's that, given `{after, limit, scope}`, returns a list of at most `limit` rows of the resource that come after
-the key `after` (from the start for `null`) in an order of its own. It may use the scope to select fewer rows or
-ignore it: the gate decides every row either way, and doesn't check the order. A fetcher that returns something other
-than a list, or more rows than asked for, is a `loader` error. So is one that doesn't advance: a walk (one `page` or
+the key `after` (from the start for `null`) in an order of its own, or `{keys}`, an object with that one field: a
+list of at most `limit` keys of such rows, for a query the gate has no say over (a join, whose other columns may come
+from another row). The gate loads keys as `fromKeys` does: it reads only each object's key columns (an invalid key is
+a `loader` error), loads the rows through `load` (memoized; without a `load`, `usage`), and gates them, a key with no
+row being a candidate that isn't visible. The fetcher may use the scope to select fewer rows or ignore it: the gate
+decides every row either way, and doesn't check the order. A fetcher that returns something other than a list or
+`{keys}`, or more rows or keys than asked for, is a `loader` error. So is one that doesn't advance: a walk (one `page` or
 `countVisible` call) remembers `after` and the key of every candidate it was handed, and a candidate with one of those
 keys fails the call (`loader`), before anything of its batch is counted or returned. Without this, a fetcher that
 returns the same batch again would loop until `maxFetches`, counting its rows each time. (Whether a key comes before

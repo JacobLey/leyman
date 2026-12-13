@@ -4,7 +4,7 @@ import type { PolicyDescription } from '#internal/lib/describe.js';
 import type { PolicyDocument } from '#internal/lib/document.js';
 import type { LoaderContext, RuntimeGate } from '#internal/lib/gate.js';
 import type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
-import type { CandidateRequest, CursorMode } from '#internal/lib/paging.js';
+import type { CandidateAnswer, CandidateRequest, CursorMode } from '#internal/lib/paging.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope } from '#internal/lib/scope.js';
 import type { Unchecked } from '#internal/lib/unchecked.js';
@@ -267,7 +267,8 @@ export type ResourceLoader<T extends PolicyTypes, R extends ResourceName<T>> = B
 
 /**
  * Fetches candidate rows for `page` and `countVisible` (SPEC.md section 7.7): at most `limit` rows after the key
- * `after`, in key order. It may use the scope to select fewer; the gate decides each row either way.
+ * `after`, in key order, or `{ keys }` of as many for the gate to load through the resource's `load`. It may use the
+ * scope to select fewer; the gate decides each row either way.
  *
  * @template T - the policy's types
  * @template R - the name of the resource
@@ -279,7 +280,9 @@ export type CandidateFetcher<
     In extends InputOf<T, R> = InputOf<T, R>,
 > = (
     request: CandidateRequest<KeyOf<T, R>>
-) => Promise<readonly (In | Unchecked<In>)[]> | readonly (In | Unchecked<In>)[];
+) =>
+    | CandidateAnswer<In | Unchecked<In>, KeyInput<T, R> | Unchecked<KeyInput<T, R>>>
+    | Promise<CandidateAnswer<In | Unchecked<In>, KeyInput<T, R> | Unchecked<KeyInput<T, R>>>>;
 
 /**
  * How `page` and `countVisible` fetch: the fetcher, how cursors cross to the caller, the cursor to start after (`null`

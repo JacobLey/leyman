@@ -6,7 +6,12 @@ import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { buildPolicy, defineSchema } from '#internal/lib/builder.js';
-import { LamassuPolicyError, LamassuRowError, LamassuUsageError } from '#internal/lib/errors.js';
+import {
+    LamassuLoaderError,
+    LamassuPolicyError,
+    LamassuRowError,
+    LamassuUsageError,
+} from '#internal/lib/errors.js';
 import { createGate, definePolicy, describePolicy } from '#internal/lib/policy.js';
 
 const schema = defineSchema({
@@ -614,7 +619,27 @@ suite('buildPolicy', () => {
                     fetch: () => [stored],
                 })
             ).to.be.rejectedWith(LamassuUsageError);
-            // FromKeys returns as filter or as require, by its mode
+            // A fetcher may name its candidates by key, for the gate to load
+            const byKey = await gate.page('event', {
+                views: ['main'],
+                limit: 1,
+                maxFetches: 1,
+                fetch: () => ({ keys: [{ id: 1n }] }),
+                cursor: 'unsafePlain',
+            });
+            expectTypeOf(byKey.visible[0]!.id).toEqualTypeOf<bigint | number>();
+            expect(byKey.visible).to.deep.equal([{ ...stored, views: {} }]);
+            await expect(
+                gate.page('event', {
+                    views: ['main'],
+                    limit: 1,
+                    maxFetches: 1,
+                    // @ts-expect-error -- a key holds the key columns' values
+                    fetch: () => ({ keys: [{ id: 'e1' }] }),
+                    cursor: 'unsafePlain',
+                })
+            ).to.be.rejectedWith(LamassuLoaderError);
+            // Its mode says whether fromKeys returns as filter or as require
             const filtered = await gate.fromKeys('event', [{ id: 1 }], {
                 views: ['main'],
                 mode: 'filter',

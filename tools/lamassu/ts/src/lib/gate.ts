@@ -1475,6 +1475,41 @@ export const createRuntimeGate = (
         };
     };
 
+    /**
+     * Loads rows by key, reading only the key columns of what was handed in, and gates the rows found.
+     *
+     * @param resource - the rows' resource
+     * @param keys - objects holding a key, any other field ignored
+     * @param request - the views asked for
+     * @param fail - the error for a key that isn't valid
+     * @returns each key, checked, with its row (or `null` when it has none), and the gated rows of those found
+     */
+    const gatedByKeys = async (
+        resource: CompiledResource,
+        keys: readonly unknown[],
+        request: ViewRequest,
+        fail: (column: string, message: string) => Error
+    ): Promise<{
+        readonly keys: readonly Key[];
+        readonly found: readonly (Row | null)[];
+        readonly gated: Awaited<ReturnType<typeof gated>>;
+    }> => {
+        // Only the key is read: anything else a query returned may belong to another row
+        const prepared = keys.map(key => prepare(resource, key, new Set(resource.key), fail));
+        const loaded = await loadRows(resource, new Map(prepared.map(key => [key.keyId, key.key])));
+        const found = prepared.map(key => loaded.get(key.keyId) as Row | null);
+        return {
+            found,
+            keys: prepared.map(key => key.key),
+            gated: await gated(
+                resource.name,
+                found.filter((row): row is Row => row !== null),
+                request,
+                loaderFail(resource)
+            ),
+        };
+    };
+
     const gate: Omit<RuntimeGate, keyof Paging> = {
         filter: async (resourceName, rows, request) => {
             await ready();
@@ -1621,33 +1656,21 @@ export const createRuntimeGate = (
             if (mode !== 'filter' && mode !== 'require') {
                 throw new LamassuUsageError("fromKeys needs mode: 'filter' or 'require'");
             }
-            const keyColumns = new Set(resource.key);
-            // Only the key is read: anything else a query returned may belong to another row
-            const prepared = rowList(keys).map(key =>
-                prepare(
-                    resource,
-                    key,
-                    keyColumns,
-                    (column, message) => new LamassuUsageError(`key ${column} ${message}`)
-                )
-            );
-            const loaded = await loadRows(
+            const {
+                keys: checked,
+                found,
+                gated: { results, units, views },
+            } = await gatedByKeys(
                 resource,
-                new Map(prepared.map(key => [key.keyId, key.key]))
-            );
-            const found = prepared.map(key => loaded.get(key.keyId) as Row | null);
-            const rows = found.filter((row): row is Row => row !== null);
-            const { results, units, views } = await gated(
-                resourceName,
-                rows,
+                rowList(keys),
                 request,
-                loaderFail(resource)
+                (column, message) => new LamassuUsageError(`key ${column} ${message}`)
             );
             if (mode === 'filter') {
                 const visible = results.filter((row): row is Row => row !== null);
                 return freeze({
                     visible: freeze(visible),
-                    deniedCount: prepared.length - visible.length,
+                    deniedCount: checked.length - visible.length,
                 });
             }
             const denied: Verdict[] = [];
@@ -1655,7 +1678,7 @@ export const createRuntimeGate = (
             for (const [at, row] of found.entries()) {
                 if (row === null) {
                     denied.push(
-                        ...required.map(view => notFoundVerdict(resource, prepared[at]!.key, view))
+                        ...required.map(view => notFoundVerdict(resource, checked[at]!, view))
                     );
                 } else {
                     const ofRow = units.slice(index * views, index * views + required.length);
@@ -1724,6 +1747,28 @@ export const createRuntimeGate = (
                     request
                 );
                 return keys.map((key, index) => ({ key, result: results[index]! }));
+            },
+            decideKeys: async (resourceName, keys, request) => {
+                const resource = resourceOf(policy, resourceName);
+                const {
+                    keys: checked,
+                    found,
+                    gated: decided,
+                } = await gatedByKeys(
+                    resource,
+                    keys,
+                    request,
+                    (column, message) =>
+                        new LamassuLoaderError(`${resource.name} fetch`, `key ${column} ${message}`)
+                );
+                let index = 0;
+                return checked.map((key, at) => {
+                    if (found[at] === null) {
+                        return { key, result: null };
+                    }
+                    index += 1;
+                    return { key, result: decided.results[index - 1]! };
+                });
             },
         }),
     };

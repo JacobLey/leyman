@@ -53,7 +53,12 @@ export {
 } from '#internal/lib/errors.js';
 export type { LoaderContext } from '#internal/lib/gate.js';
 export type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
-export type { CandidateRequest, CursorMode, CursorSeal } from '#internal/lib/paging.js';
+export type {
+    CandidateAnswer,
+    CandidateRequest,
+    CursorMode,
+    CursorSeal,
+} from '#internal/lib/paging.js';
 export {
     type CandidateFetcher,
     type CursorOf,
