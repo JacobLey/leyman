@@ -79,7 +79,7 @@ suite('Paging', () => {
                 scopeLabPrincipal,
                 fc.integer({ min: 1, max: 3 }),
                 fc.option(fc.integer({ min: 1, max: 4 }), { nil: undefined }),
-                fc.constantFrom(1, 2, Number.POSITIVE_INFINITY),
+                fc.constantFrom(1, 2, 100),
                 async (document, { world, rows }, principal, limit, batchSize, maxFetches) => {
                     const policy = definePolicy(document, { code: scopeLabCode });
                     const { sources } = memorySources(policy, world);
@@ -117,7 +117,7 @@ suite('Paging', () => {
                             ...(batchSize !== undefined && { batchSize }),
                         });
                         expect(page.visible.length).to.be.at.most(limit);
-                        if (maxFetches === Number.POSITIVE_INFINITY && page.nextCursor !== null) {
+                        if (maxFetches === 100 && page.nextCursor !== null) {
                             // Only running out of fetches makes a page short
                             expect(page.visible).to.have.length(limit);
                         }
@@ -140,7 +140,7 @@ suite('Paging', () => {
                         views,
                         fetch,
                         batchSize: batchSize ?? limit,
-                        maxFetches: Number.POSITIVE_INFINITY,
+                        maxFetches: 100,
                     });
                     expect(counted).to.deep.equal({ count: visible.length, nextCursor: null });
                     if (!scope.exact) {
@@ -225,8 +225,33 @@ suite('Paging', () => {
             ],
             [
                 async () => gate.page('document', { views, fetch, limit: 1, maxFetches: 0 }),
-                'maxFetches must be a positive integer, or Infinity',
+                'maxFetches must be a positive integer',
             ],
+            [
+                async () =>
+                    gate.page('document', {
+                        views,
+                        fetch,
+                        limit: 1,
+                        maxFetches: Number.POSITIVE_INFINITY,
+                    }),
+                'maxFetches must be a positive integer',
+            ],
+            // A cursor comes from the client: each value must be one of the key column's type
+            ...[123, null, ['d1'], { $gt: '' }].map(
+                id =>
+                    [
+                        async () =>
+                            gate.page('document', {
+                                views,
+                                fetch,
+                                limit: 1,
+                                maxFetches: 1,
+                                after: { id },
+                            }),
+                        'after.id ',
+                    ] as const
+            ),
             [
                 async () =>
                     gate.page('document', {
@@ -314,6 +339,39 @@ suite('Paging', () => {
                 after: { ws: 1 },
             })
         ).to.be.rejectedWith(LamassuUsageError, 'after must be a key of part: { ws, id }');
+    });
+
+    test('Fails a fetcher that returns a key it returned before, or the key it was asked to come after', async () => {
+        const gate = domainGate();
+        const rows = domainWorld.resources.document.rows;
+        const views = ['envelope'] as const;
+        const stuck = (): readonly Row[] => rows.slice(0, 2);
+        const again = 'Loader document fetch: returned the key {"id":"d1"} again';
+        // Without the check, countVisible counted the same two rows ten times, and page returned d1 three times
+        await expect(
+            gate.countVisible('document', { views, fetch: stuck, batchSize: 2, maxFetches: 10 })
+        ).to.be.rejectedWith(LamassuLoaderError, again);
+        await expect(
+            gate.page('document', { views, fetch: stuck, limit: 3, batchSize: 2, maxFetches: 5 })
+        ).to.be.rejectedWith(LamassuLoaderError, again);
+        await expect(
+            gate.page('document', {
+                views,
+                fetch: () => [rows[0], rows[0]],
+                limit: 3,
+                batchSize: 2,
+                maxFetches: 5,
+            })
+        ).to.be.rejectedWith(LamassuLoaderError, again);
+        await expect(
+            gate.page('document', {
+                views,
+                fetch: stuck,
+                limit: 3,
+                after: { id: 'd1' },
+                maxFetches: 5,
+            })
+        ).to.be.rejectedWith(LamassuLoaderError, again);
     });
 
     test('Fails closed on a fetcher or count that breaks its contract', async () => {

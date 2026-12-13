@@ -1608,6 +1608,13 @@ export const createRuntimeGate = (
                 viewRequest(resource, request);
                 return resource.key;
             },
+            checkKey: (resourceName, key, label) =>
+                prepare(
+                    resourceOf(policy, resourceName),
+                    key,
+                    new Set(resourceOf(policy, resourceName).key),
+                    (column, message) => new LamassuUsageError(`${label}.${column} ${message}`)
+                ).key,
             decide: async (resourceName, rows, request) => {
                 const { keys, results } = await gated(
                     resourceName,

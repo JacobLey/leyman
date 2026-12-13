@@ -582,7 +582,11 @@ Listing and counting build on `scope` and the gate's decisions, over candidate r
 the app's that, given `{after, limit, scope}`, returns a list of at most `limit` rows of the resource that come after
 the key `after` (from the start for `null`) in an order of its own. It may use the scope to select fewer rows or
 ignore it: the gate decides every row either way, and doesn't check the order. A fetcher that returns something other
-than a list, or more rows than asked for, is a `loader` error. Each takes `{views}` as `scope` does (a page also
+than a list, or more rows than asked for, is a `loader` error. So is one that doesn't advance: a walk (one `page` or
+`countVisible` call) remembers `after` and the key of every candidate it was handed, and a candidate with one of those
+keys fails the call (`loader`), before anything of its batch is counted or returned. Without this, a fetcher that
+returns the same batch again would loop until `maxFetches`, counting its rows each time. (Whether a key comes before
+the cursor isn't checked, since the order is the fetcher's.) Each takes `{views}` as `scope` does (a page also
 `optional`), and the views must be valid before anything is fetched.
 
 - `page(resource, {views, optional?, fetch, limit, after?, batchSize?, maxFetches})` derives the scope once, then
@@ -597,8 +601,11 @@ than a list, or more rows than asked for, is a `loader` error. Each takes `{view
 - `countExact(resource, {views, count})` derives the scope, and is a `usage` error unless it is exact; then it calls
   `count` with the scope and returns its answer, which must be a non-negative integer (else `loader`).
 
-`limit`, `batchSize` and `maxFetches` are positive integers (`maxFetches` may be infinite), and `after` a key of the
-resource or `null` (else `usage`). Nothing here depends on time: the number of fetches is the caller's.
+`limit`, `batchSize` and `maxFetches` are positive integers (an infinite `maxFetches` is a `usage` error: a fetcher that
+never ends would run forever), and `after` is `null` or a key of the resource: exactly its key columns, each value of
+its column's type, so never null (else `usage`, checked as `read` checks its key). A cursor usually comes back from a
+client, and a value of another type would otherwise reach the fetcher's query. Nothing here depends on time: the number
+of fetches is the caller's.
 
 ## 8. Verdicts and explain mode
 

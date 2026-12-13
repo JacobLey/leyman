@@ -36,6 +36,12 @@ export interface PagingGate {
      */
     readonly keyColumns: (resource: string, request: PageViews) => Promise<readonly string[]>;
     /**
+     * Checks the values of a key that names exactly the key columns, as `read` checks its key.
+     *
+     * @throws {LamassuUsageError} naming the column whose value isn't of its type
+     */
+    readonly checkKey: (resource: string, key: Key, label: string) => Key;
+    /**
      * Gates rows as `filter` does, returning each row's key and result in order: the row as returned, or `null` when
      * denied. The key is read from the gate's snapshot of the row.
      */
@@ -98,7 +104,8 @@ export const createPaging = (gate: PagingGate): Paging => {
      * @param onVisible - called with each visible row, in order
      * @returns how many rows were visible, and the cursor to continue from
      * @rejects {LamassuUsageError} when an option isn't valid
-     * @rejects {LamassuLoaderError} when the fetcher returns something other than a list of at most `batchSize` rows
+     * @rejects {LamassuLoaderError} when the fetcher returns something other than a list of at most `batchSize` rows,
+     * or a row whose key it returned before in this walk or was asked to come after
      */
     const walk = async (
         resource: string,
@@ -111,8 +118,9 @@ export const createPaging = (gate: PagingGate): Paging => {
         if (!isPositiveInteger(batchSize)) {
             throw new LamassuUsageError('batchSize must be a positive integer');
         }
-        if (!isPositiveInteger(maxFetches) && maxFetches !== Number.POSITIVE_INFINITY) {
-            throw new LamassuUsageError('maxFetches must be a positive integer, or Infinity');
+        // A bound the caller can't see the end of would let a fetcher that never ends run forever
+        if (!isPositiveInteger(maxFetches)) {
+            throw new LamassuUsageError('maxFetches must be a positive integer');
         }
         if (
             after !== null &&
@@ -123,9 +131,15 @@ export const createPaging = (gate: PagingGate): Paging => {
                 `after must be a key of ${resource}: { ${keyColumns.join(', ')} }`
             );
         }
+        // A cursor comes from the client: a value of another type would reach the fetcher's query
+        const start = after === null ? null : gate.checkKey(resource, after, 'after');
+        const idOf = (key: Key): string => JSON.stringify(keyColumns.map(column => key[column]));
+        // Every key the walk has passed, `after` included: a fetcher returning one again doesn't advance, and would
+        // loop forever or count a row twice
+        const passed = new Set(start === null ? [] : [idOf(start)]);
         const scope = await gate.scope(resource, { views: options.views });
         let count = 0;
-        let cursor = after;
+        let cursor = start;
         for (let fetches = 0; fetches < maxFetches; fetches++) {
             const candidates: unknown = await fetch(
                 Object.freeze({ after: cursor, limit: batchSize, scope })
@@ -137,6 +151,16 @@ export const createPaging = (gate: PagingGate): Paging => {
                 );
             }
             const results = await gate.decide(resource, candidates, options);
+            for (const { key } of results) {
+                const id = idOf(key);
+                if (passed.has(id)) {
+                    throw new LamassuLoaderError(
+                        `${resource} fetch`,
+                        `returned the key ${JSON.stringify(key)} again: each batch must come after every key before it`
+                    );
+                }
+                passed.add(id);
+            }
             const isLast = candidates.length < batchSize;
             for (const [index, { key, result }] of results.entries()) {
                 cursor = key;
