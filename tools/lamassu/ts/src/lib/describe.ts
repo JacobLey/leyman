@@ -94,6 +94,23 @@ export interface PolicyDescription {
             string,
             {
                 readonly tiers: readonly TierDescription[];
+                /**
+                 * Only for a resource whose rows are written: the tiers a write loads after the resource's own (what
+                 * only write rules read, numbered on from them), and each op's columns and the views its decision may
+                 * read (its target, its after view, then the views its rules delegate to).
+                 */
+                readonly writes?: {
+                    readonly tiers: readonly TierDescription[];
+                    readonly ops: Readonly<
+                        Record<
+                            string,
+                            {
+                                readonly columns: readonly string[];
+                                readonly views: readonly string[];
+                            }
+                        >
+                    >;
+                };
                 readonly views: Readonly<
                     Record<
                         string,
@@ -198,6 +215,19 @@ export const describeCompiled = (policy: CompiledPolicy): PolicyDescription => (
             name,
             {
                 tiers: resource.tiers.map((entry, index) => describeTier(entry, index)),
+                ...(resource.writes !== null && {
+                    writes: {
+                        tiers: resource.writes.tiers
+                            .map((entry, index) => describeTier(entry, index))
+                            .slice(resource.tiers.length),
+                        ops: Object.fromEntries(
+                            [...resource.writes.ops].map(([opName, op]) => [
+                                opName,
+                                { columns: [...op.columns], views: op.views },
+                            ])
+                        ),
+                    },
+                }),
                 views: Object.fromEntries(
                     [...resource.views].map(([viewName, view]) => [
                         viewName,

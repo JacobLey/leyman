@@ -73,6 +73,11 @@ const operand = mergeSchema()
             additionalProperties: false,
         }),
         objectSchema({
+            properties: { after: identifier },
+            required: ['after'],
+            additionalProperties: false,
+        }),
+        objectSchema({
             properties: { fact: identifier, field: identifier },
             required: ['fact'],
             additionalProperties: false,
@@ -160,6 +165,88 @@ const view = objectSchema({
     additionalProperties: false,
 });
 
+const ruleSet = objectSchema({
+    properties: { allow: rules, deny: rules },
+    required: ['allow', 'deny'],
+    additionalProperties: false,
+}).define('RuleSet');
+
+const after = mergeSchema()
+    .anyOf([
+        objectSchema({
+            properties: { mustRead: identifier },
+            required: ['mustRead'],
+            additionalProperties: false,
+        }),
+        objectSchema({
+            properties: { mayLoseVisibility: stringSchema({ pattern: nonBlankPattern }) },
+            required: ['mayLoseVisibility'],
+            additionalProperties: false,
+        }),
+    ])
+    .define('After');
+
+const scalarLiteral = mergeSchema().anyOf([stringSchema(), safeInteger, booleanSchema()]);
+
+const transition = objectSchema({
+    properties: { from: scalarLiteral, to: scalarLiteral, rules: ruleSet },
+    required: ['from', 'to', 'rules'],
+    additionalProperties: false,
+});
+
+const group = mergeSchema().anyOf([
+    objectSchema({
+        properties: { columns: someNames, rules: ruleSet },
+        required: ['columns', 'rules'],
+        additionalProperties: false,
+    }),
+    objectSchema({
+        properties: {
+            columns: someNames,
+            transitions: arraySchema(transition).minItems(1),
+        },
+        required: ['columns', 'transitions'],
+        additionalProperties: false,
+    }),
+    objectSchema({
+        properties: { columns: someNames, leave: ruleSet, enter: ruleSet },
+        required: ['columns', 'leave', 'enter'],
+        additionalProperties: false,
+    }),
+]);
+
+const named = (value: NestableSchema<unknown>): NestableSchema<unknown> =>
+    objectSchema().patternProperties(identifierPattern, value).additionalProperties(false);
+
+const writes = objectSchema({
+    properties: {
+        target: identifier,
+        references: named(ruleSet),
+        groups: named(group),
+        create: objectSchema({
+            properties: { rules: ruleSet, after },
+            required: ['rules', 'after'],
+            additionalProperties: false,
+        }),
+        update: ruleSet,
+        delete: ruleSet,
+        ops: named(
+            objectSchema({
+                properties: { groups: someNames, after },
+                required: ['groups', 'after'],
+                additionalProperties: false,
+            })
+        ),
+        upsert: objectSchema({
+            properties: { scopedBy: identifier },
+            required: ['scopedBy'],
+            additionalProperties: false,
+        }),
+    },
+    required: ['target', 'references', 'groups', 'create', 'update', 'delete', 'ops'],
+    additionalProperties: false,
+});
+
 const resource = objectSchema({
     properties: {
         key: someNames,
@@ -170,6 +257,7 @@ const resource = objectSchema({
         views: objectSchema()
             .patternProperties(identifierPattern, view)
             .additionalProperties(false),
+        writes,
     },
     required: ['key', 'columns', 'immutable', 'facts', 'code', 'views'],
     additionalProperties: false,

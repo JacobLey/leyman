@@ -1,4 +1,5 @@
 import type {
+    AfterDocument,
     CodeDocument,
     Condition,
     FactRelation,
@@ -6,6 +7,8 @@ import type {
     PolicyDocument,
     ResourceDocument,
     RuleDocument,
+    RuleSetDocument,
+    WritesDocument,
 } from '#internal/lib/document.js';
 import type { RuntimeValue, TypeInfo } from '#internal/lib/types.js';
 import { byCodeUnit, sortedEntries } from '#internal/lib/document.js';
@@ -39,6 +42,7 @@ export type CodeImplementations = Readonly<
  * Where a rule reads a value from, with names resolved to the resource's tiers.
  */
 export type Arg =
+    | { readonly from: 'after'; readonly column: string }
     | { readonly from: 'column'; readonly column: string }
     | { readonly from: 'fact'; readonly tier: number; readonly field: string | null }
     | { readonly from: 'literal'; readonly value: RuntimeValue }
@@ -187,6 +191,103 @@ export interface CompiledResource {
      */
     readonly tiers: readonly TierEntry[];
     readonly views: ReadonlyMap<string, CompiledView>;
+    /**
+     * How its rows are written, or `null` when they aren't.
+     */
+    readonly writes: CompiledWrites | null;
+}
+
+/**
+ * The allow and deny rules of one write check.
+ */
+export interface CompiledRuleSet {
+    readonly allow: readonly CompiledRule[];
+    readonly deny: readonly CompiledRule[];
+}
+
+/**
+ * A field group as compiled.
+ */
+export type CompiledGroup =
+    | {
+          readonly kind: 'move';
+          readonly name: string;
+          readonly columns: readonly string[];
+          readonly leave: CompiledRuleSet;
+          readonly enter: CompiledRuleSet;
+      }
+    | {
+          readonly kind: 'rules';
+          readonly name: string;
+          readonly columns: readonly string[];
+          readonly rules: CompiledRuleSet;
+      }
+    | {
+          readonly kind: 'transitions';
+          readonly name: string;
+          readonly columns: readonly [string];
+          /**
+           * Each allowed change, by `JSON.stringify([from, to])`.
+           */
+          readonly pairs: ReadonlyMap<string, CompiledRuleSet>;
+      };
+
+/**
+ * What must hold after a write: a view the writer can still read, or the reason it may lose sight of the row.
+ */
+export type CompiledAfter =
+    | { readonly mayLoseVisibility: string }
+    | { readonly mustRead: CompiledView };
+
+/**
+ * A write operation: `create`, `delete`, or a named update.
+ */
+export interface CompiledOp {
+    readonly name: string;
+    /**
+     * `resource.op`, as scopes list it.
+     */
+    readonly id: string;
+    /**
+     * An update's groups, in name order (none for create and delete).
+     */
+    readonly groups: readonly CompiledGroup[];
+    /**
+     * The columns an update may patch: its groups' columns.
+     */
+    readonly columns: ReadonlySet<string>;
+    /**
+     * `null` for a delete, which leaves no row.
+     */
+    readonly after: CompiledAfter | null;
+    /**
+     * The views deciding it may read: its target, its after view, and those its rules delegate to, in that order.
+     */
+    readonly views: readonly string[];
+}
+
+/**
+ * How a resource's rows are written, compiled.
+ */
+export interface CompiledWrites {
+    /**
+     * The tiers a write loads: the resource's tiers, then the facts and delegations only write rules read.
+     */
+    readonly tiers: readonly TierEntry[];
+    readonly target: CompiledView;
+    readonly references: ReadonlyMap<string, CompiledRuleSet>;
+    readonly groups: ReadonlyMap<string, CompiledGroup>;
+    readonly create: CompiledRuleSet;
+    readonly update: CompiledRuleSet;
+    readonly delete: CompiledRuleSet;
+    /**
+     * `create`, `delete` and every named update.
+     */
+    readonly ops: ReadonlyMap<string, CompiledOp>;
+    /**
+     * The key column whose reference rule an upsert checks first, or `null` when the resource has no upserts.
+     */
+    readonly upsert: string | null;
 }
 
 /**
@@ -319,17 +420,29 @@ const visibleName = (view: string, via: readonly string[]): string =>
  * @param condition - the condition to walk
  * @param path - its JSON pointer
  * @param out - facts and delegations found, by name
+ * @param isChange - whether the condition sees an update's change, and so may read `after`
  */
 const collect = (
     scope: Scope,
     condition: Condition,
     path: string,
-    out: Map<string, string | Condition>
+    out: Map<string, string | Condition>,
+    isChange = false
 ): void => {
     const operand = (value: Operand, at: string): void => {
         if ('column' in value) {
             if (!scope.resource.columns.has(value.column)) {
                 fail(`${at}/column`, `${scope.resourceName} has no column "${value.column}"`);
+            }
+        } else if ('after' in value) {
+            if (!isChange) {
+                fail(
+                    at,
+                    'only the rules of an update that see the change (update, a group\'s rules or transitions) read "after"'
+                );
+            }
+            if (!scope.resource.columns.has(value.after)) {
+                fail(`${at}/after`, `${scope.resourceName} has no column "${value.after}"`);
             }
         } else if ('fact' in value) {
             if (!scope.viewerFacts.has(value.fact) && !scope.resource.rowFacts.has(value.fact)) {
@@ -342,10 +455,10 @@ const collect = (
         const parts = 'and' in condition ? condition.and : condition.or;
         const op = 'and' in condition ? 'and' : 'or';
         for (const [index, part] of parts.entries()) {
-            collect(scope, part, `${path}/${op}/${index}`, out);
+            collect(scope, part, `${path}/${op}/${index}`, out, isChange);
         }
     } else if ('not' in condition) {
-        collect(scope, condition.not, `${path}/not`, out);
+        collect(scope, condition.not, `${path}/not`, out, isChange);
     } else if ('isNull' in condition) {
         operand(condition.isNull, `${path}/isNull`);
     } else if ('visible' in condition) {
@@ -421,6 +534,12 @@ const compileOperand = (
         return {
             arg: { from: 'column', column: value.column },
             type: plain(scope.resource.columns.get(value.column)!),
+        };
+    }
+    if ('after' in value) {
+        return {
+            arg: { from: 'after', column: value.after },
+            type: plain(scope.resource.columns.get(value.after)!),
         };
     }
     if ('fact' in value) {
@@ -574,7 +693,7 @@ const compileCondition = (
  */
 const directColumns = (node: Node, out: Set<string>): void => {
     const arg = (value: Arg): void => {
-        if (value.from === 'column') {
+        if (value.from === 'column' || value.from === 'after') {
             out.add(value.column);
         }
     };
@@ -745,6 +864,10 @@ interface RuleSite {
     readonly kind: RuleKind;
     readonly rule: RuleDocument;
     readonly path: string;
+    /**
+     * Whether it sees an update's change, and so may read `after`.
+     */
+    readonly isChange?: boolean;
 }
 
 const ruleSites = (name: string, doc: ResourceDocument): RuleSite[] =>
@@ -816,6 +939,590 @@ const checkDelegations = (
     };
 };
 
+type Refs = Map<string, string | Condition>;
+
+/**
+ * Collects what each rule reads, checking every name it uses exists.
+ *
+ * @param scope - the resource being compiled
+ * @param sites - its rules, in walk order
+ * @returns what any rule reads, what a deny rule reads, and each rule's own references
+ */
+const collectSites = (
+    scope: Scope,
+    sites: readonly RuleSite[]
+): {
+    readonly referenced: Refs;
+    readonly denyReferenced: Refs;
+    readonly siteRefs: ReadonlyMap<RuleSite, Refs>;
+} => {
+    const referenced: Refs = new Map();
+    const denyReferenced: Refs = new Map();
+    const siteRefs = new Map<RuleSite, Refs>();
+    for (const site of sites) {
+        const refs: Refs = new Map();
+        collect(scope, site.rule.condition, `${site.path}/condition`, refs, site.isChange);
+        siteRefs.set(site, refs);
+        for (const [ref, value] of refs) {
+            (site.kind === 'deny' ? denyReferenced : referenced).set(ref, value);
+        }
+    }
+    for (const [ref, value] of denyReferenced) {
+        referenced.set(ref, value);
+    }
+    return { referenced, denyReferenced, siteRefs };
+};
+
+/**
+ * Builds a tier list from what rules read (SPEC.md, "Tiers"): viewer facts in policy order, row facts in declaration
+ * order, then delegations by name; within each kind, what no deny rule reads first.
+ *
+ * @param doc - the policy
+ * @param draft - the resource
+ * @param viewerFacts - the policy's viewer facts
+ * @param referenced - what the rules read
+ * @param denyReferenced - what deny rules read
+ * @returns the tier entries
+ */
+const buildTiers = (
+    doc: PolicyDocument,
+    draft: CompiledResourceDraft,
+    viewerFacts: ReadonlyMap<string, TypeInfo>,
+    referenced: ReadonlyMap<string, string | Condition>,
+    denyReferenced: ReadonlyMap<string, string | Condition>
+): TierEntry[] => {
+    // Within each kind, what only allow and near rules read loads first: deny rules rarely hold, so a row no rule in
+    // play can allow is settled `no-allow` before any deny lookup (SPEC.md, "Tiers").
+    const allowFirst = <T extends { readonly name: string }>(
+        entries: readonly T[]
+    ): (T & { readonly readByDeny: boolean })[] => [
+        ...entries
+            .filter(entry => !denyReferenced.has(entry.name))
+            .map(entry => ({ ...entry, readByDeny: false })),
+        ...entries
+            .filter(entry => denyReferenced.has(entry.name))
+            .map(entry => ({ ...entry, readByDeny: true })),
+    ];
+    return [
+        ...allowFirst(
+            doc.facts
+                .filter(fact => referenced.has(fact.name))
+                .map(fact => ({
+                    kind: 'viewer' as const,
+                    name: fact.name,
+                    type: viewerFacts.get(fact.name)!,
+                }))
+        ),
+        ...allowFirst(
+            draft.doc.facts
+                .filter(fact => referenced.has(fact.name))
+                .map(fact => ({
+                    kind: 'row' as const,
+                    name: fact.name,
+                    key: fact.key,
+                    type: draft.rowFacts.get(fact.name)!.type,
+                    relation: draft.rowFacts.get(fact.name)!.relation,
+                }))
+        ),
+        // Delegations last, in name order: names are ASCII, so every language sorts them alike
+        ...allowFirst(
+            [...referenced]
+                .filter(
+                    (entry): entry is [string, Condition & { visible: unknown }] =>
+                        typeof entry[1] !== 'string'
+                )
+                .map(([visible, condition]) => {
+                    const { view, via } = (
+                        condition as { visible: { view: string; via: readonly string[] } }
+                    ).visible;
+                    const [resource] = view.split('.') as [string, string];
+                    return {
+                        resource,
+                        via,
+                        kind: 'visible' as const,
+                        name: visible,
+                        view: view.slice(resource.length + 1),
+                        // A via has as many columns as the target's key (checked by collect)
+                        self:
+                            resource === draft.name &&
+                            via.every((column, index) => column === draft.key[index]),
+                    };
+                })
+                .toSorted((a, b) => byCodeUnit(a.name, b.name))
+        ),
+    ];
+};
+
+/**
+ * Compiles a resource's code rules against a tier list, checking each has an implementation.
+ *
+ * @param name - the resource's name
+ * @param draft - the resource
+ * @param tierOf - each fact's tier
+ * @param implementations - code rule implementations
+ * @returns the compiled code rules, by name
+ */
+const compileCode = (
+    name: string,
+    draft: CompiledResourceDraft,
+    tierOf: ReadonlyMap<string, number>,
+    implementations: CodeImplementations
+): Map<string, CompiledCode> => {
+    const code = new Map<string, CompiledCode>();
+    for (const [index, codeDoc] of draft.doc.code.entries()) {
+        // Own properties only: an `Object.prototype` method named like a code rule is no implementation of it
+        const implementation = own(own(implementations, name), codeDoc.name);
+        if (implementation === undefined) {
+            fail(
+                `/resources/${name}/code/${index}`,
+                `no implementation is given for code rule "${codeDoc.name}"`
+            );
+        }
+        if (typeof implementation !== 'function') {
+            fail(
+                `/resources/${name}/code/${index}`,
+                `the implementation of code rule "${codeDoc.name}" must be a function`
+            );
+        }
+        code.set(codeDoc.name, {
+            resource: name,
+            name: codeDoc.name,
+            columns: codeDoc.columns,
+            facts: codeDoc.facts.map(fact => ({ name: fact, tier: tierOf.get(fact) ?? 0 })),
+            implementation: implementation as CodeImplementation,
+        });
+    }
+    return code;
+};
+
+/**
+ * Makes the function that compiles one rule against a tier list.
+ *
+ * @param scope - the resource being compiled
+ * @param tiers - its tier list
+ * @param tierOf - each tier's number, by name
+ * @param code - its code rules, compiled against the same list
+ * @returns a function compiling a rule from where it sits and what it reads
+ */
+const ruleCompiler = (
+    scope: Scope,
+    tiers: readonly TierEntry[],
+    tierOf: ReadonlyMap<string, number>,
+    code: ReadonlyMap<string, CompiledCode>
+): ((site: RuleSite, refs: Refs) => CompiledRule) => {
+    const { immutable } = scope.resource;
+    const isCopySafeTier = (tier: number): boolean => {
+        const entry = tiers[tier - 1]!;
+        if (entry.kind === 'viewer') {
+            return true;
+        }
+        if (entry.kind === 'row') {
+            return entry.key.every(column => immutable.has(column));
+        }
+        return !entry.self && entry.via.every(column => immutable.has(column));
+    };
+    return (site, refs) => {
+        const condition = compileCondition(
+            scope,
+            tierOf,
+            code,
+            site.rule.condition,
+            `${site.path}/condition`
+        );
+        const ruleTiers = refs
+            .keys()
+            .map(ref => tierOf.get(ref)!)
+            .toArray()
+            .toSorted((a, b) => a - b);
+        const columns = new Set<string>();
+        directColumns(condition, columns);
+        const direct = [...columns];
+        for (const tier of ruleTiers) {
+            const entry = tiers[tier - 1]!;
+            for (const column of tierColumns(entry)) {
+                columns.add(column);
+            }
+        }
+        const isWithCode = hasCode(condition);
+        return {
+            kind: site.kind,
+            name: site.rule.name,
+            reason: site.rule.reason ?? null,
+            tiers: ruleTiers,
+            tier: ruleTiers.at(-1) ?? 0,
+            copySafe:
+                !isWithCode &&
+                direct.every(column => immutable.has(column)) &&
+                ruleTiers.every(tier => isCopySafeTier(tier)),
+            code: isWithCode,
+            condition,
+            columns,
+        };
+    };
+};
+
+/**
+ * The rule sets of a group: its rules, each transition's, or leave then enter.
+ *
+ * @param group - a compiled group
+ * @returns its rule sets
+ */
+const setsOf = (group: CompiledGroup): CompiledRuleSet[] => {
+    if (group.kind === 'transitions') {
+        return group.pairs.values().toArray();
+    }
+    return group.kind === 'move' ? [group.leave, group.enter] : [group.rules];
+};
+
+const reservedOps: ReadonlySet<string> = new Set(['create', 'delete', 'upsert']);
+
+/**
+ * One rule set of a resource's writes, where it sits, and whether its rules see an update's change.
+ */
+interface SetSite {
+    readonly path: string;
+    readonly set: RuleSetDocument;
+    readonly isChange: boolean;
+}
+
+/**
+ * The rule sets of a resource's writes, in the order every walk over them goes (SPEC.md, "Writes"): references by
+ * column, groups by name (a group's rules, its transitions in order, or leave then enter), then create, update and
+ * delete.
+ *
+ * @param path - the writes' JSON pointer
+ * @param writes - the resource's writes
+ * @returns each rule set with where it sits
+ */
+const setSites = (path: string, writes: WritesDocument): SetSite[] => [
+    ...sortedEntries(writes.references).map(([column, set]) => ({
+        set,
+        path: `${path}/references/${column}`,
+        isChange: false,
+    })),
+    ...sortedEntries(writes.groups).flatMap(([name, group]): SetSite[] => {
+        const at = `${path}/groups/${name}`;
+        if ('transitions' in group) {
+            return group.transitions.map((transition, index) => ({
+                set: transition.rules,
+                path: `${at}/transitions/${index}/rules`,
+                isChange: true,
+            }));
+        }
+        if ('leave' in group) {
+            return [
+                { set: group.leave, path: `${at}/leave`, isChange: false },
+                { set: group.enter, path: `${at}/enter`, isChange: false },
+            ];
+        }
+        return [{ set: group.rules, path: `${at}/rules`, isChange: true }];
+    }),
+    { set: writes.create.rules, path: `${path}/create/rules`, isChange: false },
+    { set: writes.update, path: `${path}/update`, isChange: true },
+    { set: writes.delete, path: `${path}/delete`, isChange: false },
+];
+
+const typeOfLiteral = (value: boolean | number | string): string => {
+    if (typeof value === 'string') {
+        return 'string';
+    }
+    return typeof value === 'boolean' ? 'boolean' : 'integer';
+};
+
+/**
+ * Checks a resource's writes mean something and compiles them (SPEC.md, "Writes"): groups cover every column that
+ * isn't immutable exactly once, every name resolves, and every rule type-checks against the write tiers (the
+ * resource's tiers, then what only write rules read).
+ *
+ * @param input - the resource being compiled and its writes
+ * @returns the compiled writes
+ * @throws {LamassuPolicyError} with `kind: 'meaning'`
+ */
+const compileWrites = (input: {
+    readonly scope: Scope;
+    readonly draft: CompiledResourceDraft;
+    readonly views: ReadonlyMap<string, CompiledView>;
+    readonly readTiers: readonly TierEntry[];
+    readonly referenced: ReadonlyMap<string, string | Condition>;
+    readonly writes: WritesDocument;
+    readonly implementations: CodeImplementations;
+    readonly requireSources: (rule: CompiledRule, tiers: readonly TierEntry[]) => void;
+}): CompiledWrites => {
+    const { scope, draft, views, writes } = input;
+    const { name } = draft;
+    const path = `/resources/${name}/writes`;
+    const viewAt = (view: string, at: string): CompiledView =>
+        views.get(view) ?? fail(at, `${name} has no view "${view}"`);
+    const target = viewAt(writes.target, `${path}/target`);
+    for (const [column] of sortedEntries(writes.references)) {
+        const type = draft.columns.get(column);
+        if (type === undefined) {
+            fail(`${path}/references/${column}`, `${name} has no column "${column}"`);
+        } else if (type.kind !== 'scalar') {
+            fail(
+                `${path}/references/${column}`,
+                `a foreign key is a scalar, and ${column} is a set`
+            );
+        }
+    }
+    const groupOf = new Map<string, string>();
+    for (const [groupName, group] of sortedEntries(writes.groups)) {
+        const at = `${path}/groups/${groupName}`;
+        for (const [index, column] of group.columns.entries()) {
+            const columnAt = `${at}/columns/${index}`;
+            if (!draft.columns.has(column)) {
+                fail(columnAt, `${name} has no column "${column}"`);
+            }
+            if (draft.immutable.has(column)) {
+                fail(columnAt, `${column} is immutable, so no update changes it`);
+            }
+            const earlier = groupOf.get(column);
+            if (earlier !== undefined) {
+                fail(columnAt, `${column} is already in group ${earlier}`);
+            }
+            groupOf.set(column, groupName);
+        }
+        if (!('transitions' in group)) {
+            continue;
+        }
+        if (group.columns.length !== 1) {
+            fail(`${at}/columns`, 'a transition table is over exactly one column');
+        }
+        const type = draft.columns.get(group.columns[0]!)!;
+        if (type.kind !== 'scalar' || type.nullable || type.scalar === 'timestamp') {
+            fail(
+                `${at}/columns/0`,
+                `a transition table's column is a string, integer or boolean that isn't nullable, not ${typeName(type)}`
+            );
+        }
+        const scalar = (type as { readonly scalar: string }).scalar;
+        const seen = new Set<string>();
+        for (const [index, transition] of group.transitions.entries()) {
+            const pairAt = `${at}/transitions/${index}`;
+            for (const end of ['from', 'to'] as const) {
+                if (typeOfLiteral(transition[end]) !== scalar) {
+                    fail(`${pairAt}/${end}`, `must be a ${scalar}, as ${group.columns[0]!} is`);
+                }
+            }
+            if (transition.from === transition.to) {
+                fail(pairAt, 'a transition changes the value');
+            }
+            const pairId = JSON.stringify([transition.from, transition.to]);
+            if (seen.has(pairId)) {
+                fail(pairAt, `the transition ${pairId} is listed twice`);
+            }
+            seen.add(pairId);
+        }
+    }
+    for (const column of draft.columns.keys().toArray().toSorted(byCodeUnit)) {
+        if (!draft.immutable.has(column) && !groupOf.has(column)) {
+            fail(`${path}/groups`, `${column} isn't immutable, so it must be in a group`);
+        }
+    }
+    const afterView = (after: AfterDocument, at: string): CompiledAfter =>
+        'mustRead' in after
+            ? { mustRead: viewAt(after.mustRead, `${at}/mustRead`) }
+            : { mayLoseVisibility: after.mayLoseVisibility };
+    const opAfters = new Map<string, CompiledAfter>();
+    for (const [opName, op] of sortedEntries(writes.ops)) {
+        const at = `${path}/ops/${opName}`;
+        if (reservedOps.has(opName)) {
+            fail(at, `"${opName}" is reserved: create, delete and upsert aren't named updates`);
+        }
+        if (views.has(opName)) {
+            fail(at, `${name} has a view named "${opName}", and ops share the scope's names`);
+        }
+        for (const [index, group] of op.groups.entries()) {
+            if (!Object.hasOwn(writes.groups, group)) {
+                fail(`${at}/groups/${index}`, `${name} has no group "${group}"`);
+            }
+        }
+        opAfters.set(opName, afterView(op.after, `${at}/after`));
+    }
+    const afterCreating = afterView(writes.create.after, `${path}/create/after`);
+    for (const reserved of ['create', 'delete']) {
+        if (views.has(reserved)) {
+            fail(path, `${name} has a view named "${reserved}", and ops share the scope's names`);
+        }
+    }
+    const scopedBy = writes.upsert?.scopedBy ?? null;
+    if (scopedBy !== null) {
+        if (!draft.key.includes(scopedBy)) {
+            fail(`${path}/upsert/scopedBy`, `${scopedBy} isn't a key column of ${name}`);
+        }
+        if (!Object.hasOwn(writes.references, scopedBy)) {
+            fail(`${path}/upsert/scopedBy`, `${scopedBy} has no reference rule`);
+        }
+    }
+    const sets = setSites(path, writes);
+    for (const { set, path: at } of sets) {
+        checkNames(set.deny, `${at}/deny`, 'Deny rule');
+        checkNames(set.allow, `${at}/allow`, 'Allow rule');
+    }
+    const sites = sets.flatMap(({ set, path: at, isChange }): RuleSite[] => [
+        ...set.deny.map((rule, index) => ({
+            rule,
+            isChange,
+            kind: 'deny' as const,
+            path: `${at}/deny/${index}`,
+        })),
+        ...set.allow.map((rule, index) => ({
+            rule,
+            isChange,
+            kind: 'allow' as const,
+            path: `${at}/allow/${index}`,
+        })),
+    ]);
+    const { referenced, denyReferenced, siteRefs } = collectSites(scope, sites);
+    // A write loads the resource's own tiers first, then what only write rules read, so the views' rules keep the
+    // tiers they were compiled with
+    const extra = new Map([...referenced].filter(([ref]) => !input.referenced.has(ref)));
+    const tiers = [
+        ...input.readTiers,
+        ...buildTiers(scope.doc, draft, scope.viewerFacts, extra, denyReferenced),
+    ];
+    const tierOf = new Map(tiers.map((entry, index) => [entry.name, index + 1]));
+    const code = compileCode(name, draft, tierOf, input.implementations);
+    const compileRule = ruleCompiler(scope, tiers, tierOf, code);
+    const compiled = new Map(
+        sites.map(site => [site.path, compileRule(site, siteRefs.get(site)!)])
+    );
+    for (const rule of compiled.values()) {
+        if (rule.kind === 'deny') {
+            input.requireSources(rule, tiers);
+        }
+    }
+    const setAt = (at: string, set: RuleSetDocument): CompiledRuleSet => ({
+        deny: set.deny.map((_, index) => compiled.get(`${at}/deny/${index}`)!),
+        allow: set.allow.map((_, index) => compiled.get(`${at}/allow/${index}`)!),
+    });
+    const references = new Map(
+        sortedEntries(writes.references).map(([column, set]) => [
+            column,
+            setAt(`${path}/references/${column}`, set),
+        ])
+    );
+    const groups = new Map(
+        sortedEntries(writes.groups).map(([groupName, group]): [string, CompiledGroup] => {
+            const at = `${path}/groups/${groupName}`;
+            if ('transitions' in group) {
+                return [
+                    groupName,
+                    {
+                        kind: 'transitions',
+                        name: groupName,
+                        columns: [group.columns[0]!],
+                        pairs: new Map(
+                            group.transitions.map((transition, index) => [
+                                JSON.stringify([transition.from, transition.to]),
+                                setAt(`${at}/transitions/${index}/rules`, transition.rules),
+                            ])
+                        ),
+                    },
+                ];
+            }
+            if ('leave' in group) {
+                return [
+                    groupName,
+                    {
+                        kind: 'move',
+                        name: groupName,
+                        columns: group.columns,
+                        leave: setAt(`${at}/leave`, group.leave),
+                        enter: setAt(`${at}/enter`, group.enter),
+                    },
+                ];
+            }
+            return [
+                groupName,
+                {
+                    kind: 'rules',
+                    name: groupName,
+                    columns: group.columns,
+                    rules: setAt(`${at}/rules`, group.rules),
+                },
+            ];
+        })
+    );
+    const create = setAt(`${path}/create/rules`, writes.create.rules);
+    const update = setAt(`${path}/update`, writes.update);
+    const remove = setAt(`${path}/delete`, writes.delete);
+    // The views an op's decision may read, for closing a scope over it
+    const reached = (
+        first: readonly (CompiledView | null)[],
+        ruleSets: readonly CompiledRuleSet[]
+    ): string[] => {
+        const ids = first.filter(view => view !== null).map(view => view.id);
+        for (const set of ruleSets) {
+            for (const rule of [...set.deny, ...set.allow]) {
+                ids.push(...targetsOf(rule, tiers));
+            }
+        }
+        return [...new Set(ids)];
+    };
+    const mustRead = (after: CompiledAfter): CompiledView | null =>
+        'mustRead' in after ? after.mustRead : null;
+    const ops = new Map<string, CompiledOp>([
+        [
+            'create',
+            {
+                name: 'create',
+                id: `${name}.create`,
+                groups: [],
+                columns: new Set(),
+                after: afterCreating,
+                views: reached([mustRead(afterCreating)], [create, ...references.values()]),
+            },
+        ],
+        [
+            'delete',
+            {
+                name: 'delete',
+                id: `${name}.delete`,
+                groups: [],
+                columns: new Set(),
+                after: null,
+                views: reached([target], [remove]),
+            },
+        ],
+    ]);
+    for (const [opName, op] of sortedEntries(writes.ops)) {
+        const opGroups = [...new Set(op.groups)]
+            .toSorted(byCodeUnit)
+            .map(group => groups.get(group)!);
+        const columns = new Set(opGroups.flatMap(group => group.columns));
+        const after = opAfters.get(opName)!;
+        ops.set(opName, {
+            columns,
+            after,
+            name: opName,
+            id: `${name}.${opName}`,
+            groups: opGroups,
+            views: reached(
+                [target, mustRead(after)],
+                [
+                    update,
+                    ...opGroups.flatMap(group => setsOf(group)),
+                    ...[...references]
+                        .filter(([column]) => columns.has(column))
+                        .map(([, set]) => set),
+                ]
+            ),
+        });
+    }
+    return {
+        tiers,
+        target,
+        references,
+        groups,
+        create,
+        update,
+        ops,
+        delete: remove,
+        upsert: scopedBy,
+    };
+};
+
 /**
  * Checks a structurally valid document means something, and compiles it: names resolve, comparisons type-check, the
  * delegation graph is acyclic, and every derivation (tiers, required facts, copy-safety) is computed once.
@@ -855,156 +1562,30 @@ export const analyze = (
     for (const [name, draft] of drafts) {
         const scope: Scope = { doc, viewerFacts, resourceName: name, resource: draft };
         const sites = ruleSites(name, draft.doc);
-        const referenced = new Map<string, string | Condition>();
-        const denyReferenced = new Map<string, string | Condition>();
-        const siteRefs = new Map<RuleSite, ReadonlyMap<string, string | Condition>>();
-        for (const site of sites) {
-            const refs = new Map<string, string | Condition>();
-            collect(scope, site.rule.condition, `${site.path}/condition`, refs);
-            siteRefs.set(site, refs);
-            for (const [ref, value] of refs) {
-                (site.kind === 'deny' ? denyReferenced : referenced).set(ref, value);
-            }
-        }
-        for (const [ref, value] of denyReferenced) {
-            referenced.set(ref, value);
-        }
-        // Within each kind, what only allow and near rules read loads first: deny rules rarely hold, so a row no
-        // rule in play can allow is settled `no-allow` before any deny lookup (SPEC.md, "Tiers").
-        const allowFirst = <T extends { readonly name: string }>(
-            entries: readonly T[]
-        ): (T & { readonly readByDeny: boolean })[] => [
-            ...entries
-                .filter(entry => !denyReferenced.has(entry.name))
-                .map(entry => ({ ...entry, readByDeny: false })),
-            ...entries
-                .filter(entry => denyReferenced.has(entry.name))
-                .map(entry => ({ ...entry, readByDeny: true })),
-        ];
-        const tiers: TierEntry[] = [
-            ...allowFirst(
-                doc.facts
-                    .filter(fact => referenced.has(fact.name))
-                    .map(fact => ({
-                        kind: 'viewer' as const,
-                        name: fact.name,
-                        type: viewerFacts.get(fact.name)!,
-                    }))
-            ),
-            ...allowFirst(
-                draft.doc.facts
-                    .filter(fact => referenced.has(fact.name))
-                    .map(fact => ({
-                        kind: 'row' as const,
-                        name: fact.name,
-                        key: fact.key,
-                        type: draft.rowFacts.get(fact.name)!.type,
-                        relation: draft.rowFacts.get(fact.name)!.relation,
-                    }))
-            ),
-            // Delegations last, in name order: names are ASCII, so every language sorts them alike
-            ...allowFirst(
-                [...referenced]
-                    .filter(
-                        (entry): entry is [string, Condition & { visible: unknown }] =>
-                            typeof entry[1] !== 'string'
-                    )
-                    .map(([visible, condition]) => {
-                        const { view, via } = (
-                            condition as { visible: { view: string; via: readonly string[] } }
-                        ).visible;
-                        const [resource] = view.split('.') as [string, string];
-                        return {
-                            resource,
-                            via,
-                            kind: 'visible' as const,
-                            name: visible,
-                            view: view.slice(resource.length + 1),
-                            // A via has as many columns as the target's key (checked by collect)
-                            self:
-                                resource === name &&
-                                via.every((column, index) => column === draft.key[index]),
-                        };
-                    })
-                    .toSorted((a, b) => byCodeUnit(a.name, b.name))
-            ),
-        ];
+        const { referenced, denyReferenced, siteRefs } = collectSites(scope, sites);
+        const tiers = buildTiers(doc, draft, viewerFacts, referenced, denyReferenced);
         const tierOf = new Map(tiers.map((entry, index) => [entry.name, index + 1]));
-        const code = new Map<string, CompiledCode>();
-        for (const [index, codeDoc] of draft.doc.code.entries()) {
-            // Own properties only: an `Object.prototype` method named like a code rule is no implementation of it
-            const implementation = own(own(implementations, name), codeDoc.name);
-            if (implementation === undefined) {
-                fail(
-                    `/resources/${name}/code/${index}`,
-                    `no implementation is given for code rule "${codeDoc.name}"`
-                );
-            }
-            if (typeof implementation !== 'function') {
-                fail(
-                    `/resources/${name}/code/${index}`,
-                    `the implementation of code rule "${codeDoc.name}" must be a function`
-                );
-            }
-            code.set(codeDoc.name, {
-                resource: name,
-                name: codeDoc.name,
-                columns: codeDoc.columns,
-                facts: codeDoc.facts.map(fact => ({ name: fact, tier: tierOf.get(fact) ?? 0 })),
-                implementation: implementation as CodeImplementation,
-            });
-        }
-        const isCopySafeTier = (tier: number): boolean => {
-            const entry = tiers[tier - 1]!;
-            if (entry.kind === 'viewer') {
-                return true;
-            }
-            if (entry.kind === 'row') {
-                return entry.key.every(column => draft.immutable.has(column));
-            }
-            return !entry.self && entry.via.every(column => draft.immutable.has(column));
-        };
-        const compileRule = (site: RuleSite): CompiledRule => {
-            const condition = compileCondition(
-                scope,
-                tierOf,
-                code,
-                site.rule.condition,
-                `${site.path}/condition`
-            );
-            const ruleTiers = siteRefs
-                .get(site)!
-                .keys()
-                .map(ref => tierOf.get(ref)!)
-                .toArray()
-                .toSorted((a, b) => a - b);
-            const columns = new Set<string>();
-            directColumns(condition, columns);
-            const direct = [...columns];
-            for (const tier of ruleTiers) {
-                const entry = tiers[tier - 1]!;
-                for (const column of tierColumns(entry)) {
-                    columns.add(column);
+        const code = compileCode(name, draft, tierOf, implementations);
+        const compileRule = ruleCompiler(scope, tiers, tierOf, code);
+        const requireSources = (rule: CompiledRule, ruleTiers: readonly TierEntry[]): void => {
+            for (const tier of rule.tiers) {
+                const entry = ruleTiers[tier - 1]!;
+                if (entry.kind === 'viewer') {
+                    requiredViewer.add(entry.name);
+                } else if (entry.kind === 'row') {
+                    const facts = requiredRow.get(name) ?? new Set<string>();
+                    facts.add(entry.name);
+                    requiredRow.set(name, facts);
+                } else if (!entry.self) {
+                    requiredLoaders.add(entry.resource);
                 }
             }
-            const isWithCode = hasCode(condition);
-            return {
-                kind: site.kind,
-                name: site.rule.name,
-                reason: site.rule.reason ?? null,
-                tiers: ruleTiers,
-                tier: ruleTiers.at(-1) ?? 0,
-                copySafe:
-                    !isWithCode &&
-                    direct.every(column => draft.immutable.has(column)) &&
-                    ruleTiers.every(tier => isCopySafeTier(tier)),
-                code: isWithCode,
-                condition,
-                columns,
-            };
         };
         const views = new Map<string, CompiledView>();
-        const compiledSites = sites.map(site => ({ site, rule: compileRule(site) }));
+        const compiledSites = sites.map(site => ({
+            site,
+            rule: compileRule(site, siteRefs.get(site)!),
+        }));
         for (const [viewName, viewDoc] of sortedEntries(draft.doc.views)) {
             const id = `${name}.${viewName}`;
             const ofView = compiledSites.filter(({ site }) =>
@@ -1029,20 +1610,22 @@ export const analyze = (
                 new Set([...deny, ...allow, ...near].flatMap(rule => targetsOf(rule, tiers)))
             );
             for (const rule of deny) {
-                for (const tier of rule.tiers) {
-                    const entry = tiers[tier - 1]!;
-                    if (entry.kind === 'viewer') {
-                        requiredViewer.add(entry.name);
-                    } else if (entry.kind === 'row') {
-                        const facts = requiredRow.get(name) ?? new Set<string>();
-                        facts.add(entry.name);
-                        requiredRow.set(name, facts);
-                    } else if (!entry.self) {
-                        requiredLoaders.add(entry.resource);
-                    }
-                }
+                requireSources(rule, tiers);
             }
         }
+        const writes =
+            draft.doc.writes === undefined
+                ? null
+                : compileWrites({
+                      scope,
+                      draft,
+                      views,
+                      referenced,
+                      implementations,
+                      requireSources,
+                      readTiers: tiers,
+                      writes: draft.doc.writes,
+                  });
         resources.set(name, {
             key: draft.key,
             columns: draft.columns,
@@ -1052,6 +1635,7 @@ export const analyze = (
             code,
             tiers,
             views,
+            writes,
         });
     }
     const { depth, list } = checkDelegations(edges);

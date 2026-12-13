@@ -133,7 +133,7 @@ suite('principal', () => {
                 startWith({ kind: 'service', name: 'mailer', about: 'ada', scope: [id] });
             }).to.throw(
                 LamassuUsageError,
-                `principal.scope names ${JSON.stringify(id)}, which isn't a view of the policy`
+                `principal.scope names ${JSON.stringify(id)}, which isn't a view or write op of the policy`
             );
         }
     });

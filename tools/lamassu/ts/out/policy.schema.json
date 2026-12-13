@@ -102,6 +102,36 @@
     "resources"
   ],
   "$defs": {
+    "After": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mustRead": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+            }
+          },
+          "required": [
+            "mustRead"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "mayLoseVisibility": {
+              "type": "string",
+              "pattern": "[^\t\n\u000b\f\r                  　]"
+            }
+          },
+          "required": [
+            "mayLoseVisibility"
+          ]
+        }
+      ]
+    },
     "Condition": {
       "anyOf": [
         {
@@ -422,6 +452,19 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
+            "after": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+            }
+          },
+          "required": [
+            "after"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
             "fact": {
               "type": "string",
               "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
@@ -699,6 +742,222 @@
               ]
             }
           }
+        },
+        "writes": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "target": {
+              "type": "string",
+              "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+            },
+            "references": {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^[A-Za-z][A-Za-z0-9_]*$": {
+                  "$ref": "#/$defs/RuleSet"
+                }
+              }
+            },
+            "groups": {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^[A-Za-z][A-Za-z0-9_]*$": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "columns": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                          }
+                        },
+                        "rules": {
+                          "$ref": "#/$defs/RuleSet"
+                        }
+                      },
+                      "required": [
+                        "columns",
+                        "rules"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "columns": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                          }
+                        },
+                        "transitions": {
+                          "type": "array",
+                          "minItems": 1,
+                          "items": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "from": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  }
+                                ]
+                              },
+                              "to": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  }
+                                ]
+                              },
+                              "rules": {
+                                "$ref": "#/$defs/RuleSet"
+                              }
+                            },
+                            "required": [
+                              "from",
+                              "to",
+                              "rules"
+                            ]
+                          }
+                        }
+                      },
+                      "required": [
+                        "columns",
+                        "transitions"
+                      ]
+                    },
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "columns": {
+                          "type": "array",
+                          "minItems": 1,
+                          "uniqueItems": true,
+                          "items": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                          }
+                        },
+                        "leave": {
+                          "$ref": "#/$defs/RuleSet"
+                        },
+                        "enter": {
+                          "$ref": "#/$defs/RuleSet"
+                        }
+                      },
+                      "required": [
+                        "columns",
+                        "leave",
+                        "enter"
+                      ]
+                    }
+                  ]
+                }
+              }
+            },
+            "create": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "rules": {
+                  "$ref": "#/$defs/RuleSet"
+                },
+                "after": {
+                  "$ref": "#/$defs/After"
+                }
+              },
+              "required": [
+                "rules",
+                "after"
+              ]
+            },
+            "update": {
+              "$ref": "#/$defs/RuleSet"
+            },
+            "delete": {
+              "$ref": "#/$defs/RuleSet"
+            },
+            "ops": {
+              "type": "object",
+              "additionalProperties": false,
+              "patternProperties": {
+                "^[A-Za-z][A-Za-z0-9_]*$": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "groups": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                      }
+                    },
+                    "after": {
+                      "$ref": "#/$defs/After"
+                    }
+                  },
+                  "required": [
+                    "groups",
+                    "after"
+                  ]
+                }
+              }
+            },
+            "upsert": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "scopedBy": {
+                  "type": "string",
+                  "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+                }
+              },
+              "required": [
+                "scopedBy"
+              ]
+            }
+          },
+          "required": [
+            "target",
+            "references",
+            "groups",
+            "create",
+            "update",
+            "delete",
+            "ops"
+          ]
         }
       },
       "required": [
@@ -729,6 +988,28 @@
       "required": [
         "name",
         "condition"
+      ]
+    },
+    "RuleSet": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "allow": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rule"
+          }
+        },
+        "deny": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Rule"
+          }
+        }
+      },
+      "required": [
+        "allow",
+        "deny"
       ]
     }
   }

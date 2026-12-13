@@ -42,9 +42,11 @@ export type FactType = RecordType | ValueTypeName;
 
 /**
  * A value a rule reads: a column of the row, a fact (or one field of a record fact), the gate's `now` or subject, or
- * a literal.
+ * a literal. In the rules of an update that see the change (`update`, a group's `rules` and its transitions), `after`
+ * reads a column's value after the update; everything else reads the row as it is.
  */
 export type Operand =
+    | { readonly after: string }
     | { readonly column: string }
     | { readonly context: 'now' | 'subject' }
     | { readonly fact: string; readonly field?: string }
@@ -128,7 +130,81 @@ export interface CodeDocument {
 }
 
 /**
- * A resource type: its key, columns, facts, code rules and views.
+ * The allow and deny rules of one write check: it allows when no deny rule holds and an allow rule does.
+ */
+export interface RuleSetDocument {
+    readonly allow: readonly RuleDocument[];
+    readonly deny: readonly RuleDocument[];
+}
+
+/**
+ * What must hold for the writer once a write is made, decided on the row it makes, before anything is written: it can
+ * still read a view (`mustRead`), or it may lose sight of the row, for the reason given (a hand-off).
+ */
+export type AfterDocument = { readonly mayLoseVisibility: string } | { readonly mustRead: string };
+
+/**
+ * One allowed change of a transition table: from one value of the group's column to another.
+ */
+export interface TransitionDocument {
+    readonly from: boolean | number | string;
+    readonly to: boolean | number | string;
+    readonly rules: RuleSetDocument;
+}
+
+/**
+ * A field group: columns an update changes together, with the rules a change to any of them needs. Plain `rules` see
+ * the change; `transitions` list, for its one column, each change of value allowed and its rules; `leave` and `enter`
+ * (a move) are decided on the row as it is and as it will be.
+ */
+export type GroupDocument =
+    | {
+          readonly columns: readonly string[];
+          readonly leave: RuleSetDocument;
+          readonly enter: RuleSetDocument;
+      }
+    | { readonly columns: readonly string[]; readonly rules: RuleSetDocument }
+    | { readonly columns: readonly string[]; readonly transitions: readonly TransitionDocument[] };
+
+/**
+ * A named update: the field groups it may change, and what must hold afterwards.
+ */
+export interface OpDocument {
+    readonly groups: readonly string[];
+    readonly after: AfterDocument;
+}
+
+/**
+ * How a resource's rows are written (SPEC.md, "Writes").
+ */
+export interface WritesDocument {
+    /**
+     * The view a writer must hold on a row to update or delete it; without it the row is not found.
+     */
+    readonly target: string;
+    /**
+     * One rule set per foreign key column, decided on the row as it will be when it is created or the column changes.
+     */
+    readonly references: Readonly<Record<string, RuleSetDocument>>;
+    /**
+     * Every column that isn't immutable, in exactly one group.
+     */
+    readonly groups: Readonly<Record<string, GroupDocument>>;
+    readonly create: { readonly rules: RuleSetDocument; readonly after: AfterDocument };
+    /**
+     * Rules every update runs, seeing the change.
+     */
+    readonly update: RuleSetDocument;
+    readonly delete: RuleSetDocument;
+    readonly ops: Readonly<Record<string, OpDocument>>;
+    /**
+     * Allows upserts by the key, checking the reference rule of `scopedBy` (a key column) before looking for the row.
+     */
+    readonly upsert?: { readonly scopedBy: string };
+}
+
+/**
+ * A resource type: its key, columns, facts, code rules and views, and how its rows are written.
  */
 export interface ResourceDocument {
     readonly key: readonly string[];
@@ -137,6 +213,7 @@ export interface ResourceDocument {
     readonly facts: readonly RowFactDocument[];
     readonly code: readonly CodeDocument[];
     readonly views: Readonly<Record<string, ViewDocument>>;
+    readonly writes?: WritesDocument;
 }
 
 /**
@@ -347,6 +424,8 @@ const operand = (value: unknown, path: string): void => {
     }
     if (Object.hasOwn(value, 'column')) {
         identifier(object(value, path, ['column']).column, `${path}/column`);
+    } else if (Object.hasOwn(value, 'after')) {
+        identifier(object(value, path, ['after']).after, `${path}/after`);
     } else if (Object.hasOwn(value, 'fact')) {
         const ref = object(value, path, ['fact'], ['field']);
         identifier(ref.fact, `${path}/fact`);
@@ -361,7 +440,7 @@ const operand = (value: unknown, path: string): void => {
     } else if (Object.hasOwn(value, 'literal')) {
         literal(object(value, path, ['literal']).literal, `${path}/literal`);
     } else {
-        fail(path, 'must have one of "column", "fact", "context" or "literal"');
+        fail(path, 'must have one of "column", "after", "fact", "context" or "literal"');
     }
 };
 
@@ -448,8 +527,107 @@ const rules = (value: unknown, path: string): void => {
     }
 };
 
+const ruleSet = (value: unknown, path: string): void => {
+    const doc = object(value, path, ['allow', 'deny']);
+    rules(doc.allow, `${path}/allow`);
+    rules(doc.deny, `${path}/deny`);
+};
+
+const after = (value: unknown, path: string): void => {
+    if (isObject(value) && Object.hasOwn(value, 'mayLoseVisibility')) {
+        const { mayLoseVisibility } = object(value, path, ['mayLoseVisibility']);
+        if (typeof mayLoseVisibility !== 'string' || isBlank(mayLoseVisibility)) {
+            fail(
+                `${path}/mayLoseVisibility`,
+                'must be a non-blank string: why the writer may lose sight of the row'
+            );
+        }
+        return;
+    }
+    identifier(object(value, path, ['mustRead']).mustRead, `${path}/mustRead`);
+};
+
+const scalarLiteral = (value: unknown, path: string): void => {
+    if (typeof value !== 'string' && typeof value !== 'boolean' && !isSafeInteger(value)) {
+        fail(path, 'must be a string, a safe integer or a boolean');
+    }
+};
+
+const group = (value: unknown, path: string): void => {
+    let doc: Readonly<Record<string, unknown>>;
+    if (isObject(value) && Object.hasOwn(value, 'transitions')) {
+        doc = object(value, path, ['columns', 'transitions']);
+    } else if (
+        isObject(value) &&
+        (Object.hasOwn(value, 'leave') || Object.hasOwn(value, 'enter'))
+    ) {
+        doc = object(value, path, ['columns', 'leave', 'enter']);
+    } else {
+        doc = object(value, path, ['columns', 'rules']);
+    }
+    names(doc.columns, `${path}/columns`, true);
+    if (Object.hasOwn(doc, 'transitions')) {
+        const pairs = array(doc.transitions, `${path}/transitions`);
+        if (pairs.length === 0) {
+            fail(`${path}/transitions`, 'must hold at least 1 transition');
+        }
+        for (const [index, pair] of pairs.entries()) {
+            const at = `${path}/transitions/${index}`;
+            const transition = object(pair, at, ['from', 'to', 'rules']);
+            scalarLiteral(transition.from, `${at}/from`);
+            scalarLiteral(transition.to, `${at}/to`);
+            ruleSet(transition.rules, `${at}/rules`);
+        }
+    } else if (Object.hasOwn(doc, 'leave')) {
+        ruleSet(doc.leave, `${path}/leave`);
+        ruleSet(doc.enter, `${path}/enter`);
+    } else {
+        ruleSet(doc.rules, `${path}/rules`);
+    }
+};
+
+const writes = (value: unknown, path: string): void => {
+    const doc = object(
+        value,
+        path,
+        ['target', 'references', 'groups', 'create', 'update', 'delete', 'ops'],
+        ['upsert']
+    );
+    identifier(doc.target, `${path}/target`);
+    const references = nameMap(doc.references, `${path}/references`);
+    for (const [name, set] of sortedEntries(references)) {
+        ruleSet(set, `${path}/references/${name}`);
+    }
+    const groups = nameMap(doc.groups, `${path}/groups`);
+    for (const [name, groupDoc] of sortedEntries(groups)) {
+        group(groupDoc, `${path}/groups/${name}`);
+    }
+    const create = object(doc.create, `${path}/create`, ['rules', 'after']);
+    ruleSet(create.rules, `${path}/create/rules`);
+    after(create.after, `${path}/create/after`);
+    ruleSet(doc.update, `${path}/update`);
+    ruleSet(doc.delete, `${path}/delete`);
+    const ops = nameMap(doc.ops, `${path}/ops`);
+    for (const [name, op] of sortedEntries(ops)) {
+        const at = `${path}/ops/${name}`;
+        const opDoc = object(op, at, ['groups', 'after']);
+        names(opDoc.groups, `${at}/groups`, true);
+        after(opDoc.after, `${at}/after`);
+    }
+    if (!Object.hasOwn(doc, 'upsert')) {
+        return;
+    }
+    const upsert = object(doc.upsert, `${path}/upsert`, ['scopedBy']);
+    identifier(upsert.scopedBy, `${path}/upsert/scopedBy`);
+};
+
 const resource = (value: unknown, path: string): void => {
-    const doc = object(value, path, ['key', 'columns', 'immutable', 'facts', 'code', 'views']);
+    const doc = object(
+        value,
+        path,
+        ['key', 'columns', 'immutable', 'facts', 'code', 'views'],
+        ['writes']
+    );
     names(doc.key, `${path}/key`, true);
     const columns = nameMap(doc.columns, `${path}/columns`);
     for (const [name, type] of sortedEntries(columns)) {
@@ -485,6 +663,9 @@ const resource = (value: unknown, path: string): void => {
         rules(viewDoc.allow, `${at}/allow`);
         rules(viewDoc.deny, `${at}/deny`);
         rules(viewDoc.near, `${at}/near`);
+    }
+    if (Object.hasOwn(doc, 'writes')) {
+        writes(doc.writes, `${path}/writes`);
     }
 };
 

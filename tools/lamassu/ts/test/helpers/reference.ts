@@ -308,6 +308,9 @@ const operandValue = (
     if ('column' in operand) {
         return { known: true, value: row[operand.column] };
     }
+    if ('after' in operand) {
+        throw new Error('The reference model decides views, whose rules never read after');
+    }
     if ('context' in operand) {
         return {
             known: true,

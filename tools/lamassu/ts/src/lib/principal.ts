@@ -4,8 +4,8 @@ import { LamassuUsageError } from '#internal/lib/errors.js';
 import { isBlank } from '#internal/lib/text.js';
 
 /**
- * Who is asking (SPEC.md, "Principals"). `scope` lists the views (`resource.view`) a delegated or service principal
- * may use, and applies at every `visible` hop.
+ * Who is asking (SPEC.md, "Principals"). `scope` lists the views (`resource.view`) and write ops (`resource.op`) a
+ * delegated or service principal may use, and applies at every `visible` hop.
  *
  * - `user`: a signed-in user, with their own rights.
  * - `delegated`: an agent or API key acting for `user`: the user's rights, intersected with `scope`.
@@ -75,6 +75,23 @@ export type AuditEntry<Subject = number | string> =
           readonly now: number;
       };
 
+/**
+ * Every id a scope may list: each view, and each write op (`create`, `delete` and the named updates) of a resource
+ * whose rows are written, as `resource.name`.
+ *
+ * @param policy - compiled policy
+ * @returns every view id and write op id, which a scope may list
+ */
+export const scopeIds = (policy: CompiledPolicy): ReadonlySet<string> =>
+    new Set(
+        policy.resources
+            .values()
+            .flatMap(resource => [
+                ...resource.views.values().map(view => view.id),
+                ...(resource.writes?.ops.values().map(op => op.id) ?? []),
+            ])
+    );
+
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -121,15 +138,11 @@ export const checkPrincipal = (
         if (!Array.isArray(value)) {
             throw new LamassuUsageError('principal.scope must be an array of view ids');
         }
-        const ids = new Set(
-            policy.resources
-                .values()
-                .flatMap(resource => resource.views.values().map(view => view.id))
-        );
+        const ids = scopeIds(policy);
         for (const id of value as readonly unknown[]) {
             if (typeof id !== 'string' || !ids.has(id)) {
                 throw new LamassuUsageError(
-                    `principal.scope names ${JSON.stringify(id)}, which isn't a view of the policy`
+                    `principal.scope names ${JSON.stringify(id)}, which isn't a view or write op of the policy`
                 );
             }
         }

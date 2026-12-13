@@ -44,6 +44,10 @@ export interface LoadedFact {
  */
 export interface Env {
     readonly row: Readonly<Record<string, RuntimeValue>>;
+    /**
+     * For the rules of an update that see the change: the row's columns after the update.
+     */
+    readonly after?: Readonly<Record<string, RuntimeValue>>;
     readonly now: number;
     readonly subject: number | string | null;
     /**
@@ -127,6 +131,10 @@ const readFact = (arg: Arg & { readonly from: 'fact' }, env: Env): Read => {
 const read = (arg: Arg, env: Env): Read => {
     if (arg.from === 'column') {
         return { value: env.row[arg.column] as RuntimeValue };
+    }
+    if (arg.from === 'after') {
+        // Only the rules of an update read `after`, and the gate gives their rows the update's values
+        return { value: env.after![arg.column] as RuntimeValue };
     }
     if (arg.from === 'literal') {
         return { value: arg.value };

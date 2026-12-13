@@ -15,6 +15,7 @@ import { checkShape } from '#internal/lib/document.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
 import { createRuntimeGate } from '#internal/lib/gate.js';
 import { createMemorySources } from '#internal/lib/memory.js';
+import { scopeIds } from '#internal/lib/principal.js';
 
 declare const phantom: unique symbol;
 
@@ -118,29 +119,38 @@ export const definePolicy = (
 ): Policy => compilePolicy(policy, options.code ?? {});
 
 /**
- * Closes a scope over delegation: the views listed, then every view their rules (deny, allow and near) reach through
- * `visible`, directly or through others, each once, in the order first reached. A delegated or service principal sees a
+ * Closes a scope over delegation: the views and write ops listed, then every view their rules (deny, allow and near)
+ * reach through `visible`, directly or through others, each once, in the order first reached. A write op reaches its
+ * target, its after view and the views its rules delegate to. A delegated or service principal sees a
  * view only if every view it delegates to is in its scope too, since a delegation outside the scope is unknown (which
  * can only hide rows): pass the closed list as its `scope` to let the listed views work in full. The scope is never
  * closed implicitly, so it always says exactly which views a principal reaches.
  *
  * @template T - the policy's types
  * @param policy - the policy whose delegations are followed
- * @param views - view ids, `resource.view`
- * @returns the views listed and those they reach, frozen
- * @throws {LamassuUsageError} for an id that isn't a view of the policy
+ * @param views - view and write op ids, `resource.view` or `resource.op`
+ * @returns the ids listed and the views they reach, frozen
+ * @throws {LamassuUsageError} for an id that isn't a view or write op of the policy
  */
 export const closeScope = <T extends PolicyTypes>(
     policy: Policy<T>,
     views: readonly ViewIdOf<T>[]
 ): readonly ViewIdOf<T>[] => {
     const compiled = compiledOf(policy);
-    const targets = Map.groupBy(compiled.delegations, edge => edge.from);
-    const known = new Set(
-        compiled.resources
-            .values()
-            .flatMap(resource => resource.views.values().map(view => view.id))
+    const targets = new Map<string, readonly string[]>(
+        Map.groupBy(compiled.delegations, edge => edge.from)
+            .entries()
+            .map(([from, edges]) => [from, edges.map(edge => edge.to)])
     );
+    for (const resource of compiled.resources.values()) {
+        if (resource.writes === null) {
+            continue;
+        }
+        for (const op of resource.writes.ops.values()) {
+            targets.set(op.id, op.views);
+        }
+    }
+    const known = scopeIds(compiled);
     const closed: string[] = [];
     const reach = (id: string): void => {
         if (!closed.includes(id)) {
@@ -149,17 +159,20 @@ export const closeScope = <T extends PolicyTypes>(
     };
     for (const id of views as readonly unknown[]) {
         if (typeof id !== 'string' || !known.has(id)) {
-            throw new LamassuUsageError(`${JSON.stringify(id)} isn't a view of the policy`);
+            throw new LamassuUsageError(
+                `${JSON.stringify(id)} isn't a view or write op of the policy`
+            );
         }
         reach(id);
     }
     // `closed` grows as it is walked, so each view reached is walked in turn
     for (const id of closed) {
-        const edges = targets.get(id);
-        if (edges !== undefined) {
-            for (const { to } of edges) {
-                reach(to);
-            }
+        const reached = targets.get(id);
+        if (reached === undefined) {
+            continue;
+        }
+        for (const to of reached) {
+            reach(to);
         }
     }
     return Object.freeze(closed) as readonly ViewIdOf<T>[];

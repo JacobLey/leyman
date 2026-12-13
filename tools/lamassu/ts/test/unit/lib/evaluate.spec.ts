@@ -155,6 +155,9 @@ const valueIn = (world: World, operand: Operand, unsourced: ReadonlySet<string>)
         const fact = world[operand.fact as 'groups' | 'meta' | 'rank'];
         return fact === null || operand.field === undefined ? fact : (fact as { x: unknown }).x;
     }
+    if ('after' in operand) {
+        return world.row[operand.after as keyof World['row']];
+    }
     return 'context' in operand ? world[operand.context] : operand.literal;
 };
 

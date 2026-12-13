@@ -180,7 +180,7 @@ suite('policy', () => {
         for (const id of ['document', 'document.nope', 7]) {
             expect(() => closeScope(policy, [id as never])).to.throw(
                 LamassuUsageError,
-                `${JSON.stringify(id)} isn't a view of the policy`
+                `${JSON.stringify(id)} isn't a view or write op of the policy`
             );
         }
         // An agent scoped to attachments alone sees none: each one's delegation to its document is outside the scope

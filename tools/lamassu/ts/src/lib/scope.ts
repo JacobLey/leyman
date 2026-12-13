@@ -424,9 +424,11 @@ export const createScopeDeriver = (context: ScopeContext): ScopeDeriver => {
 
     const classify = (
         resource: string,
-        operand: Operand,
+        read: Operand,
         readings: ReadonlyMap<string, Reading>
     ): Classified => {
+        // A view's rules never read `after`, which only an update's rules may (the analyzer refuses it elsewhere)
+        const operand = read as Exclude<Operand, { readonly after: string }>;
         if ('column' in operand) {
             return { kind: 'term', term: { column: operand.column } };
         }
