@@ -1,0 +1,1972 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "Scope lab 16, setting 1",
+      "policy": "scopeLab16",
+      "world": {
+        "facts": {
+          "maxLevel": 0,
+          "clearance": true,
+          "profile": {
+            "level": 1
+          }
+        },
+        "resources": {
+          "item": {
+            "facts": {
+              "labels": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    "a"
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 3,
+                    "level": 0
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": {
+                    "until": 1,
+                    "level": 2
+                  }
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": {
+                    "until": 2,
+                    "level": null
+                  }
+                }
+              ],
+              "pinned": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": false
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "x",
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "members": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    2
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              ],
+              "notes": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": [
+                    "b",
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": [
+                    "x",
+                    "b",
+                    "a"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 1
+      },
+      "now": 2,
+      "calls": [
+        {
+          "views": [
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "base"
+            ],
+            "widened": [],
+            "subject": 1,
+            "exact": true,
+            "branches": [],
+            "filter": {
+              "const": false
+            }
+          }
+        },
+        {
+          "views": [
+            "full"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full"
+            ],
+            "widened": [],
+            "subject": 1,
+            "exact": true,
+            "branches": [
+              {
+                "eq": [
+                  {
+                    "column": "ownerId"
+                  },
+                  {
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "related": {
+                  "fact": "grant",
+                  "where": {
+                    "eq": [
+                      {
+                        "field": "level"
+                      },
+                      {
+                        "column": "level"
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full",
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full",
+              "base"
+            ],
+            "widened": [],
+            "subject": 1,
+            "exact": true,
+            "branches": [],
+            "filter": {
+              "const": false
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "maxLevel"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "Scope lab 16, setting 2",
+      "policy": "scopeLab16",
+      "world": {
+        "facts": {
+          "kinds": [
+            "b",
+            "a",
+            "x"
+          ],
+          "maxLevel": null,
+          "clearance": false,
+          "profile": null
+        },
+        "resources": {
+          "item": {
+            "facts": {
+              "labels": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "b",
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    "x"
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": {
+                    "until": null,
+                    "level": 2
+                  }
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 0,
+                    "level": 1
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": {
+                    "until": null,
+                    "level": 0
+                  }
+                }
+              ],
+              "pinned": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": false
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "a",
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "members": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    1
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "byOwner": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": true
+                }
+              ],
+              "notes": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": [
+                    "x",
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": []
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 2
+      },
+      "now": 3,
+      "calls": [
+        {
+          "views": [
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/0",
+                "reason": "two-row-facts"
+              },
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/1/not",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 2,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full"
+            ],
+            "widened": [],
+            "subject": 2,
+            "exact": true,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full",
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full",
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/0",
+                "reason": "two-row-facts"
+              },
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/1/not",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 2,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "maxLevel"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "Scope lab 16, setting 3",
+      "policy": "scopeLab16",
+      "world": {
+        "facts": {
+          "kinds": [
+            "a",
+            "x"
+          ],
+          "maxLevel": null,
+          "clearance": true,
+          "profile": {
+            "level": 0
+          }
+        },
+        "resources": {
+          "item": {
+            "rows": [
+              {
+                "id": 1,
+                "kind": "b",
+                "tags": [],
+                "level": null,
+                "flag": false,
+                "ownerId": 1,
+                "parentId": 2
+              },
+              {
+                "id": 2,
+                "kind": "a",
+                "tags": [],
+                "level": 1,
+                "flag": true,
+                "ownerId": 1,
+                "parentId": 2
+              },
+              {
+                "id": 3,
+                "kind": "a",
+                "tags": [
+                  "x"
+                ],
+                "level": 1,
+                "flag": true,
+                "ownerId": 2,
+                "parentId": 1
+              },
+              {
+                "id": 4,
+                "kind": "a",
+                "tags": [
+                  "a"
+                ],
+                "level": 0,
+                "flag": false,
+                "ownerId": 2,
+                "parentId": 3
+              }
+            ],
+            "facts": {
+              "labels": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "x",
+                    "b",
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    "a",
+                    "b",
+                    "x"
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 1,
+                    "level": 1
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": {
+                    "until": 1,
+                    "level": 2
+                  }
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": {
+                    "until": 2,
+                    "level": 0
+                  }
+                }
+              ],
+              "pinned": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": true
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "byOwner": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": true
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 1
+      },
+      "now": 2,
+      "calls": [
+        {
+          "views": [
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/0",
+                "reason": "two-row-facts"
+              },
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/1/not",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 1,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full"
+            ],
+            "widened": [],
+            "subject": 1,
+            "exact": true,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full",
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full",
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/0",
+                "reason": "two-row-facts"
+              },
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/1/not",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 1,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "maxLevel"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "Scope lab 16, setting 4",
+      "policy": "scopeLab16",
+      "world": {
+        "facts": {
+          "kinds": [
+            "x",
+            "b"
+          ],
+          "maxLevel": 1,
+          "clearance": false,
+          "profile": {
+            "level": 1
+          }
+        },
+        "resources": {
+          "item": {
+            "facts": {
+              "labels": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    "b"
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": {
+                    "until": null,
+                    "level": 2
+                  }
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": 1,
+                    "level": 1
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": {
+                    "until": 2,
+                    "level": null
+                  }
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": null
+                }
+              ],
+              "pinned": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": false
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "x",
+                    "b",
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "a",
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    "x",
+                    "a",
+                    "b"
+                  ]
+                }
+              ],
+              "members": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    2
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    1
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "byOwner": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": true
+                }
+              ],
+              "notes": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": [
+                    "b",
+                    "x",
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": []
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 1
+      },
+      "now": 4,
+      "calls": [
+        {
+          "views": [
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/0",
+                "reason": "two-row-facts"
+              },
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/1/not",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 1,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full"
+            ],
+            "widened": [],
+            "subject": 1,
+            "exact": true,
+            "branches": [
+              {
+                "eq": [
+                  {
+                    "column": "ownerId"
+                  },
+                  {
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "related": {
+                  "fact": "grant",
+                  "where": {
+                    "eq": [
+                      {
+                        "field": "level"
+                      },
+                      {
+                        "column": "level"
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full",
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full",
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/0",
+                "reason": "two-row-facts"
+              },
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/1/not",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 1,
+            "exact": false,
+            "branches": [
+              {
+                "eq": [
+                  {
+                    "column": "ownerId"
+                  },
+                  {
+                    "value": 1
+                  }
+                ]
+              },
+              {
+                "related": {
+                  "fact": "grant",
+                  "where": {
+                    "eq": [
+                      {
+                        "field": "level"
+                      },
+                      {
+                        "column": "level"
+                      }
+                    ]
+                  }
+                }
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "maxLevel"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "Scope lab 16, setting 5",
+      "policy": "scopeLab16",
+      "world": {
+        "facts": {
+          "kinds": [
+            "a",
+            "x"
+          ],
+          "maxLevel": null,
+          "clearance": false,
+          "profile": {
+            "level": 1
+          }
+        },
+        "resources": {
+          "item": {
+            "facts": {
+              "labels": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "x",
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": {
+                    "until": 0,
+                    "level": 0
+                  }
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": {
+                    "until": 4,
+                    "level": 1
+                  }
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": {
+                    "until": 2,
+                    "level": null
+                  }
+                }
+              ],
+              "pinned": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": false
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    "a"
+                  ]
+                }
+              ],
+              "members": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    1,
+                    3
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    2
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    3
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              ],
+              "byOwner": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "notes": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": [
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": [
+                    "x",
+                    "a"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 1
+      },
+      "now": 2,
+      "calls": [
+        {
+          "views": [
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/0",
+                "reason": "two-row-facts"
+              },
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/1/not",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 1,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full"
+            ],
+            "widened": [],
+            "subject": 1,
+            "exact": true,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full",
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full",
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/0",
+                "reason": "two-row-facts"
+              },
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/1/not",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 1,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "maxLevel"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "Scope lab 16, setting 6",
+      "policy": "scopeLab16",
+      "world": {
+        "facts": {
+          "kinds": [
+            "b",
+            "a",
+            "x"
+          ],
+          "maxLevel": null,
+          "clearance": false,
+          "profile": {
+            "level": 2
+          }
+        },
+        "resources": {
+          "item": {
+            "rows": [
+              {
+                "id": 1,
+                "kind": "b",
+                "tags": [
+                  "x",
+                  "a",
+                  "b"
+                ],
+                "level": 1,
+                "flag": true,
+                "ownerId": 1,
+                "parentId": 5
+              },
+              {
+                "id": 2,
+                "kind": null,
+                "tags": null,
+                "level": 2,
+                "flag": true,
+                "ownerId": 1,
+                "parentId": 2
+              },
+              {
+                "id": 3,
+                "kind": "a",
+                "tags": null,
+                "level": 2,
+                "flag": true,
+                "ownerId": 1,
+                "parentId": 1
+              },
+              {
+                "id": 4,
+                "kind": "x",
+                "tags": null,
+                "level": 2,
+                "flag": false,
+                "ownerId": 1,
+                "parentId": 5
+              }
+            ],
+            "facts": {
+              "labels": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    "b",
+                    "x",
+                    "a"
+                  ]
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": {
+                    "until": null,
+                    "level": 2
+                  }
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": null,
+                    "level": 1
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": {
+                    "until": 3,
+                    "level": 0
+                  }
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": {
+                    "until": 0,
+                    "level": 2
+                  }
+                }
+              ],
+              "pinned": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": true
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "a",
+                    "x",
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "members": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    1
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    1,
+                    2
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    2
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "byOwner": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "notes": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": [
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": []
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 1
+      },
+      "now": 2,
+      "calls": [
+        {
+          "views": [
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/0",
+                "reason": "two-row-facts"
+              },
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/1/not",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 1,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full"
+            ],
+            "widened": [],
+            "subject": 1,
+            "exact": true,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full",
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full",
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/0",
+                "reason": "two-row-facts"
+              },
+              {
+                "path": "/resources/item/views/base/allow/0/condition/or/1/not",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": 1,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "maxLevel"
+        }
+      ],
+      "audit": []
+    }
+  ]
+}

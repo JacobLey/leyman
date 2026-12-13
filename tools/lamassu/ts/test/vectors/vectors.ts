@@ -23,6 +23,7 @@ import {
     referenceVerdicts,
     subjectOf,
 } from '#test/helpers/reference.js';
+import { scopeLabPolicy, scopeLabPrincipal, scopeLabWorld } from '#test/helpers/scope-lab.js';
 import { isInScope } from '#test/helpers/scope-memory.js';
 import { domainWorld, randomPrincipal, randomWorld } from '#test/helpers/world.js';
 import { cases, codeRules, invalidPolicies, policies } from '#test/vectors/cases.js';
@@ -584,6 +585,58 @@ const randomPolicyCases = (): {
     return { policies: generated, cases: randomCases };
 };
 
+// The scope lab's code rules, as the vectors' behaviors
+const scopeLabCodeMap: CodeMap = { item: { even: 'even', cleared: 'fact' } };
+
+/**
+ * Random scope lab policies (`test/helpers/scope-lab.ts`), each with several worlds and principals, for scope
+ * derivation over what the example domain lacks: set columns, correlated facts, a nullable fact key, an opaque fact and
+ * code. Each case derives the scope for each choice of views; the rows each allows are checked apart, by a gate of
+ * their own, so the vectors hold only the scopes.
+ *
+ * @returns the policies by id, and the cases
+ */
+// Users half the time, whose allow rules are in play, as most of a policy is
+const labPrincipal = fc.oneof(
+    scopeLabPrincipal.filter(principal => principal.kind === 'user'),
+    scopeLabPrincipal
+);
+
+const scopeLabCases = (): {
+    readonly policies: Readonly<Record<string, PolicyDocument>>;
+    readonly cases: readonly (VectorCase & {
+        readonly rows: readonly Readonly<Record<string, unknown>>[];
+    })[];
+} => {
+    const samples = fc.sample(
+        fc.tuple(
+            scopeLabPolicy,
+            fc.array(fc.tuple(scopeLabWorld, labPrincipal, fc.integer({ min: 0, max: 4 })), {
+                minLength: 6,
+                maxLength: 6,
+            })
+        ),
+        { seed: 20_261_213, numRuns: 40 }
+    );
+    const generated: Record<string, PolicyDocument> = {};
+    const labCases = samples.flatMap(([policy, settings], index) => {
+        const id = `scopeLab${index + 1}`;
+        generated[id] = policy;
+        return settings.map(([{ world, rows }, principal, now], at) => ({
+            world,
+            principal,
+            now,
+            rows,
+            name: `Scope lab ${index + 1}, setting ${at + 1}`,
+            policy: id,
+            calls: [['base'], ['full'], ['full', 'base']].map(
+                (views): VectorCall => ({ views, resource: 'item', call: 'scope', expect: '' })
+            ),
+        }));
+    });
+    return { policies: generated, cases: labCases };
+};
+
 /**
  * Checks a random case's scope against the rows the gate allowed: each is in it, and when it is exact no other row is.
  *
@@ -594,6 +647,7 @@ const randomPolicyCases = (): {
  * @param setting - the case's policy
  * @param setting.policy - the policy document
  * @param scope - the scope the gate derived
+ * @param rows - every row of its resource, whether or not the world has a loader of them
  * @param allowed - the rows the gate allowed, by the call before
  * @throws {Error} when the scope disagrees with the gate
  */
@@ -605,9 +659,9 @@ const checkScope = (
     },
     setting: { readonly policy: PolicyDocument },
     scope: Scope,
+    rows: readonly Readonly<Record<string, unknown>>[],
     allowed: readonly Readonly<Record<string, unknown>>[]
 ): void => {
-    const rows = vectorCase.world.resources?.[scope.resource]?.rows ?? [];
     const world = {
         policy: setting.policy,
         world: vectorCase.world,
@@ -690,10 +744,11 @@ export const computeVectors = async (specVersion: string): Promise<AllVectors> =
         if ((result.createError !== undefined) !== isMissingRequired(setting)) {
             throw new Error(`${vectorCase.name}: gate creation disagrees with the reference model`);
         }
+        let rows: readonly Readonly<Record<string, unknown>>[] = [];
         let allowed: readonly Readonly<Record<string, unknown>>[] = [];
         for (const call of result.calls) {
             if (call.call === 'scope') {
-                checkScope(vectorCase, setting, call.result as Scope, allowed);
+                checkScope(vectorCase, setting, call.result as Scope, rows, allowed);
                 continue;
             }
             const input = call as CallInput & {
@@ -711,6 +766,7 @@ export const computeVectors = async (specVersion: string): Promise<AllVectors> =
                 throw new Error(`${vectorCase.name}: the gate disagrees with the reference model`);
             }
             // A row is allowed when every view requested is
+            ({ rows } = input);
             allowed = input.rows.filter((_row, index) =>
                 (call.result as Verdict[])
                     .slice(index * input.views.length, (index + 1) * input.views.length)
@@ -719,10 +775,41 @@ export const computeVectors = async (specVersion: string): Promise<AllVectors> =
         }
         computed.push(result);
     }
+    const lab = scopeLabCases();
+    for (const [id, document] of Object.entries(lab.policies)) {
+        compiled[id] = definePolicy(document, { code: implementationsOf(scopeLabCodeMap) });
+    }
+    for (const { rows, ...vectorCase } of lab.cases) {
+        const policy = compiled[vectorCase.policy]!;
+        const result = await runCase(policy, vectorCase);
+        for (const call of result.calls) {
+            if (call.error !== undefined) {
+                continue;
+            }
+            const scope = call.result as Scope;
+            const { visible } = await createGate(policy, {
+                now: vectorCase.now,
+                principal: vectorCase.principal as never,
+                sources: memorySources(policy, vectorCase.world).sources,
+                audit: () => {},
+            }).filter('item', rows, { views: scope.views as [string, ...string[]] });
+            checkScope(
+                vectorCase,
+                { policy: lab.policies[vectorCase.policy]! },
+                scope,
+                rows,
+                visible
+            );
+        }
+        computed.push(result);
+    }
     return {
         specVersion,
-        policies: { ...policies, ...random.policies },
-        code: codeRules,
+        policies: { ...policies, ...random.policies, ...lab.policies },
+        code: {
+            ...codeRules,
+            ...Object.fromEntries(Object.keys(lab.policies).map(id => [id, scopeLabCodeMap])),
+        },
         invalidPolicies: invalidPolicies.map(({ name, policy, code, kind, path }) => {
             try {
                 definePolicy(policy, { code: implementationsOf(code) });

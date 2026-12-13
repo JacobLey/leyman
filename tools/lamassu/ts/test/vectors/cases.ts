@@ -2086,6 +2086,13 @@ export const cases: readonly VectorCase[] = [
                 views: ['risky'],
                 expect: { error: 'thrown' },
             },
+            // The delegated view's rules are code, so its filter is true, widened: the delegation still needs the ticket
+            {
+                call: 'scope',
+                resource: 'comment',
+                views: ['text'],
+                expect: 'widened: ticketId in ticket.summary[true]; true',
+            },
         ],
         log: [{ resource: 'ticket', keys: [{ id: 't2' }, { id: 't1' }] }],
     },

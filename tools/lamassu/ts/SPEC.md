@@ -260,9 +260,9 @@ the longest chain of edges (0 with none).
 
 **Scope exactness** says, per rule and per view, whether a scope (section 12) is exact, judged from the policy alone,
 for a principal given every source. A rule's lists the leaves of its own condition (read negated for a deny rule) that
-section 12 widens: a code rule (`code`), a delegation under an odd number of `not`s (`negated-visible`), a comparison
-reading a row fact that declares no relation (`opaque-fact`), or reading two row facts, or one set fact twice
-(`two-row-facts`), each `{path, reason}` with the leaf's JSON pointer, in walk order (depth first, parts in order).
+section 12 widens: a code rule (`code`), a delegation under an odd number of `not`s (`negated-visible`), or a
+comparison reading row facts, judged in this order: two different row facts (`two-row-facts`), a row fact that
+declares no relation (`opaque-fact`), one set fact twice (`two-row-facts`); each `{path, reason}` with the leaf's JSON pointer, in walk order (depth first, parts in order).
 Delegations count as exact here. A view's has one entry per kind of principal (`user`, for users and delegated
 principals, whose allow rules are in play; `service`, near rules; `unboundedService`, none): the widened leaves of its
 deny rules and rules in play, in declaration order (deny rules first), each followed by those of the views it
@@ -821,9 +821,9 @@ lt` is `ge`, `not gt` is `le`, and the reverse), and with the readings of the fa
   is false, and negated `or(isNull(via column) ...)`. Negated otherwise, it is widened (`negated-visible`): a row that
   isn't visible may be unknown rather than false. Otherwise it is `V`'s view filter: inline for a self-delegation,
   else `visible(V, via, that filter)`, or false when that filter is false.
-- A code rule is false when a fact it declares has no source, and otherwise widened (`code`). A leaf reading a row fact
-  that declares no relation is widened (`opaque-fact`); one reading two row facts, or a set fact on both sides, is
-  widened (`two-row-facts`).
+- A code rule is false when a fact it declares has no source, and otherwise widened (`code`). A leaf reading row facts
+  is widened by the first of: two different row facts (`two-row-facts`), a row fact that declares no relation
+  (`opaque-fact`), one set fact on both sides (`two-row-facts`).
 
 **Folding.** A widened part is true, and keeps its `{path, reason}` (the leaf's JSON pointer in the policy document).
 `and` is false when a part is false (dropping every part's widenings), else the `and` of the parts that aren't true,
@@ -856,4 +856,7 @@ counts over a fetcher (section 7.7), with `unsafeUncheckedAggregate` audited. Am
 decides on and returns a snapshot of each row (section 7.3), a principal has exactly its kind's fields (section 7.1),
 `after` is checked as a key, a fetcher that hands back a key twice in a walk is a `loader` error, and a walk's cursors
 are sealed by the app or explicitly `unsafePlain` (section 7.7), and a binding may take its language's own encodings of
-values (section 4).
+values (section 4). Amended a third time before release: `countExact` is allowed only where the policy makes the scope
+exact, and section 12 states what exactness assumes; `fromKeys` takes a mode, and a key with no row is a `not-found`
+verdict; a fetcher may name its candidates by key alone (section 7.7); an implementation offers closing a scope over
+its delegations (section 7.1); and the order in which a leaf's widen reason is judged is stated (sections 5 and 12).

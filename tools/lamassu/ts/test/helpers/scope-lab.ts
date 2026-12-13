@@ -46,7 +46,7 @@ const leaves: readonly Condition[] = [
     { isNull: { column: 'level' } },
     { eq: [{ fact: 'clearance' }, { literal: true }] },
     { ne: [{ column: 'kind' }, { literal: 'b' }] },
-    { code: 'odd' },
+    { code: 'even' },
     { code: 'cleared' },
     { ge: [{ column: 'level' }, { fact: 'profile', field: 'level' }] },
     { in: [{ literal: 'a' }, { fact: 'notes' }] },
@@ -54,6 +54,7 @@ const leaves: readonly Condition[] = [
     { in: [{ column: 'level' }, { literal: [10, 2, 1] }] },
     { in: [{ context: 'subject' }, { fact: 'members' }] },
     { eq: [{ fact: 'pinned' }, { fact: 'byOwner' }] },
+    { isNull: { fact: 'maxLevel' } },
 ];
 
 const delegations: readonly Condition[] = [
@@ -155,7 +156,7 @@ export const scopeLabDocument = (views: {
                 },
             ],
             code: [
-                { name: 'odd', columns: ['id'], facts: [] },
+                { name: 'even', columns: ['id'], facts: [] },
                 { name: 'cleared', columns: [], facts: ['clearance', 'pinned'] },
             ],
             views,
@@ -169,24 +170,27 @@ export const scopeLabDocument = (views: {
 export const scopeLabPolicy: fc.Arbitrary<PolicyDocument> = fc
     .record({
         base: view(['id', 'kind'], leaves),
-        full: view(['id', 'level'], [...leaves, ...delegations]),
+        // Delegations three times over, so a fair share of policies delegate
+        full: view(['id', 'level'], [...leaves, ...delegations, ...delegations, ...delegations]),
     })
     .map(views => scopeLabDocument(views));
 
 /**
- * The lab's code rules: `odd` for an odd id, `cleared` when both its facts are true.
+ * The lab's code rules, as the test vectors' `even` and `fact` behaviors (SPEC.md section 11), so the vectors can hold
+ * lab policies: `even` for an even id, `cleared` when its first fact, `clearance`, is true (it reads `pinned` too).
  */
 export const scopeLabCode: CodeImplementations = {
     item: {
-        odd: row => (row.id as number) % 2 === 1,
-        cleared: (_row, facts) => facts.clearance === true && facts.pinned === true,
+        even: row => Number.isSafeInteger(row.id) && (row.id as number) % 2 === 0,
+        cleared: (_row, facts) => facts.clearance === true,
     },
 };
 
 const ids = [1, 2, 3, 4] as const;
 const maybe = <T>(arbitrary: fc.Arbitrary<T>): fc.Arbitrary<T | null> =>
     fc.option(arbitrary, { nil: null });
-const strings = fc.subarray(['a', 'b', 'x']);
+// In any order: a set's order is not its value, and a scope writes it sorted
+const strings = fc.shuffledSubarray(['a', 'b', 'x']);
 
 /**
  * A random world of the scope lab: rows, each fact's value per key (each fact with no source one time in eight), and

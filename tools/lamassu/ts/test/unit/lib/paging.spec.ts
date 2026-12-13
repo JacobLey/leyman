@@ -689,8 +689,8 @@ suite('Paging', () => {
                 base: {
                     columns: ['id', 'kind'],
                     allow: [
-                        { name: 'odd', condition: { code: 'odd' } },
-                        { name: 'alsoOdd', condition: { code: 'odd' } },
+                        { name: 'even', condition: { code: 'even' } },
+                        { name: 'alsoEven', condition: { code: 'even' } },
                     ],
                     deny: [],
                     near: [],

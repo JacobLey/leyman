@@ -425,7 +425,7 @@ suite('Scope', () => {
                     { and: [grant, { eq: [{ column: 'level' }, { literal: 1 }] }] },
                     { eq: [{ fact: 'grant', field: 'level' }, { column: 'level' }] },
                     { and: [{ visible: { view: 'item.full', via: ['parentId'] } }, grant] },
-                    { and: [{ code: 'odd' }, grant] },
+                    { and: [{ code: 'even' }, grant] },
                     {
                         or: [
                             { isNull: { fact: 'grant', field: 'level' } },
@@ -464,14 +464,14 @@ suite('Scope', () => {
             const { widened } = await labScope({
                 allow: [
                     { code: 'cleared' },
-                    { not: { code: 'odd' } },
+                    { not: { code: 'even' } },
                     { eq: [{ fact: 'pinned' }, { fact: 'byOwner' }] },
                     { in: [{ literal: 'x' }, { fact: 'opaque' }] },
                     { intersects: [{ fact: 'labels' }, { fact: 'labels' }] },
                     { visible: { view: 'item.full', via: ['parentId'] } },
                     { visible: { view: 'item.full', via: ['id'] } },
                 ],
-                full: [{ code: 'odd' }],
+                full: [{ code: 'even' }],
             });
             // `cleared` reads `clearance`, which has no source: false, so nothing to widen
             expect(

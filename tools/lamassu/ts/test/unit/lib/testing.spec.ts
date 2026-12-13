@@ -39,11 +39,11 @@ const viewOf = (
 const kindA: Condition = { eq: [{ column: 'kind' }, { literal: 'a' }] };
 const owned: Condition = { eq: [{ column: 'ownerId' }, { context: 'subject' }] };
 
-// Base: rows of kind a, and near the subject also when owned. Full: odd rows (a code rule, so its scope isn't exact)
+// Base: rows of kind a, and near the subject also when owned. Full: even rows (a code rule, so its scope isn't exact)
 const policy = definePolicy(
     scopeLabDocument({
         base: viewOf(['id', 'kind'], [kindA], [kindA, owned]),
-        full: viewOf(['id', 'level'], [{ code: 'odd' }]),
+        full: viewOf(['id', 'level'], [{ code: 'even' }]),
     }),
     { code: scopeLabCode }
 );
@@ -355,14 +355,14 @@ suite('Test kit', () => {
         await compareWithReference({
             ...base,
             reference: (row, view) =>
-                view === 'base' ? row.kind === 'a' : (row.id as number) % 2 === 1,
+                view === 'base' ? row.kind === 'a' : (row.id as number) % 2 === 0,
         });
         await expectFailures(
             compareWithReference({ ...base, reference: row => row.kind === 'a' }),
             'The gate disagrees with the reference model of item',
             [
-                "2 full: the gate denies it, the reference doesn't",
-                "3 full: the gate allows it, the reference doesn't",
+                "1 full: the gate denies it, the reference doesn't",
+                "4 full: the gate allows it, the reference doesn't",
             ]
         );
     });
@@ -389,10 +389,10 @@ suite('Test kit', () => {
             [
                 '| id | user | service about 1 |',
                 '| --- | --- | --- |',
-                '| 1 | base, full | base |',
-                '| 2 | base | base |',
-                '| 3 | full | - |',
-                '| 4 | - | base |',
+                '| 1 | base | base |',
+                '| 2 | base, full | base |',
+                '| 3 | - | - |',
+                '| 4 | full | base |',
             ].join('\n')
         );
     });
@@ -470,14 +470,14 @@ suite('Test kit', () => {
         await expectFailures(
             checkImplies({ ...base, from: 'base', to: 'full' }),
             "item.base doesn't imply item.full",
-            ['2 is allowed base but not full']
+            ['1 is allowed base but not full']
         );
         const near = { policy, gateOptions, rows, resource: 'item' } as const;
         await checkNearCoversAllow({ ...near, subject: 1, view: 'base' });
         await expectFailures(
             checkNearCoversAllow({ ...near, subject: 1, view: 'full' }),
             "The near rules of item.full don't cover its allow rules for 1",
-            ['1 is allowed, and not near', '3 is allowed, and not near']
+            ['2 is allowed, and not near', '4 is allowed, and not near']
         );
     });
 

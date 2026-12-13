@@ -197,6 +197,47 @@
             "risky"
           ],
           "error": "thrown"
+        },
+        {
+          "call": "scope",
+          "resource": "comment",
+          "views": [
+            "text"
+          ],
+          "result": {
+            "resource": "comment",
+            "views": [
+              "text"
+            ],
+            "widened": [
+              {
+                "path": "/resources/ticket/views/summary/allow/0/condition",
+                "reason": "code"
+              },
+              {
+                "path": "/resources/ticket/views/summary/deny/0/condition/not",
+                "reason": "code"
+              }
+            ],
+            "subject": "ada",
+            "exact": false,
+            "branches": [
+              {
+                "visible": {
+                  "view": "ticket.summary",
+                  "via": [
+                    "ticketId"
+                  ],
+                  "where": {
+                    "const": true
+                  }
+                }
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
         }
       ],
       "log": [
