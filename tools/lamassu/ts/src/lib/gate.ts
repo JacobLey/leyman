@@ -192,6 +192,33 @@ const idOf = (values: readonly unknown[]): string => JSON.stringify(values);
 const freeze = <T extends object>(value: T): T => Object.freeze(value);
 
 /**
+ * The key id of a loaded row, from its key columns as rules read them (a `bigint` key as its number), so a row loaded
+ * for a key matches it whatever encoding the loader returns.
+ *
+ * @param resource - the row's resource
+ * @param row - the row, as copied from the loader
+ * @returns its key id, or `undefined` when a key column doesn't hold a value of its type
+ */
+const keyIdOf = (
+    resource: CompiledResource,
+    row: Readonly<Record<string, unknown>>
+): string | undefined => {
+    try {
+        return idOf(
+            resource.key.map(
+                column =>
+                    checkValue(resource.columns.get(column)!, own(row, column), message => {
+                        throw new TypeError(message);
+                    }).value
+            )
+        );
+    } catch {
+        // The row is a copy of plain values, so a failed check is the one thing that throws here
+        return undefined;
+    }
+};
+
+/**
  * Which rules decide a view besides its deny rules: its allow rules, the resource's near rules (a service), or none (an
  * unbounded service).
  */
@@ -529,7 +556,11 @@ const copyColumns = (resource: CompiledResource, row: Row): Row => {
             continue;
         }
         const value = row[column];
-        copy[column] = Array.isArray(value) ? freeze([...(value as unknown[])]) : value;
+        if (Array.isArray(value)) {
+            copy[column] = freeze([...(value as unknown[])]);
+        } else {
+            copy[column] = value instanceof Date ? new Date(value) : value;
+        }
     }
     return freeze(copy);
 };
@@ -867,11 +898,7 @@ export const createRuntimeGate = (
                 for (const [index, [keyId, key]] of wanted.entries()) {
                     const answer = answers[index];
                     const row = isRecord(answer) ? copyColumns(resource, answer) : answer;
-                    if (
-                        row !== null &&
-                        (!isRecord(row) ||
-                            idOf(resource.key.map(column => own(row, column))) !== keyId)
-                    ) {
+                    if (row !== null && (!isRecord(row) || keyIdOf(resource, row) !== keyId)) {
                         throw new LamassuLoaderError(
                             resource.name,
                             `answered key ${JSON.stringify(key)} with a row of another key`

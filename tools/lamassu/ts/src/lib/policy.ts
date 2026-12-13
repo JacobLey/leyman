@@ -89,6 +89,7 @@ export interface UntypedPolicy extends PolicyTypes {
             string,
             {
                 readonly row: Readonly<Record<string, unknown>>;
+                readonly input: Readonly<Record<string, unknown>>;
                 readonly key: string;
                 readonly facts: Readonly<
                     Record<string, { readonly key: string; readonly value: unknown }>
@@ -131,6 +132,18 @@ type ResourceName<T extends PolicyTypes> = string & keyof Resources<T>;
 type ViewName<T extends PolicyTypes, R extends ResourceName<T>> = string &
     keyof Resources<T>[R]['views'];
 type RowOf<T extends PolicyTypes, R extends ResourceName<T>> = Resources<T>[R]['row'];
+type InputOf<T extends PolicyTypes, R extends ResourceName<T>> = Resources<T>[R]['input'];
+
+/**
+ * A key as a call takes it: its columns as a row hands them in (a `bigint` or a `Date` too).
+ *
+ * @template T - the policy's types
+ * @template R - the name of a resource in the policy
+ */
+type KeyInput<T extends PolicyTypes, R extends ResourceName<T>> = Pick<
+    InputOf<T, R>,
+    Resources<T>[R]['key']
+>;
 
 /**
  * A row's key, by its resource's key columns.
@@ -148,6 +161,17 @@ type ViewIdOf<T extends PolicyTypes> = {
 }[ResourceName<T>];
 
 /**
+ * The rows' own type, or every encoding the gate takes when a call was handed no rows to infer it from.
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ * @template Row - the row type inferred from the call
+ */
+type RowOrInput<T extends PolicyTypes, R extends ResourceName<T>, Row> = [Row] extends [never]
+    ? InputOf<T, R>
+    : Row;
+
+/**
  * A row as a gate returns it: the key and the columns of every required view, and each optional view as granted (with
  * its columns) or not.
  *
@@ -155,20 +179,23 @@ type ViewIdOf<T extends PolicyTypes> = {
  * @template R - the name of the resource
  * @template Req - the required views
  * @template Opt - the optional views
+ * @template Row - the rows' own type: the row type the call was handed, or for rows a loader or fetcher returned, any
+ * encoding of the columns the gate takes
  */
 export type Viewed<
     T extends PolicyTypes,
     R extends ResourceName<T>,
     Req extends ViewName<T, R>,
     Opt extends ViewName<T, R>,
-> = Pick<RowOf<T, R>, Resources<T>[R]['key'] | Resources<T>[R]['views'][Req]> & {
+    Row extends InputOf<T, R> = InputOf<T, R>,
+> = Pick<RowOrInput<T, R, Row>, Resources<T>[R]['key'] | Resources<T>[R]['views'][Req]> & {
     readonly views: {
         readonly [O in Opt]:
             | { readonly granted: false }
             | {
                   readonly granted: true;
                   readonly value: Pick<
-                      RowOf<T, R>,
+                      RowOrInput<T, R, Row>,
                       Resources<T>[R]['key'] | Resources<T>[R]['views'][O]
                   >;
               };
@@ -190,8 +217,8 @@ type BatchLoader<S extends number | string, K, Value> = (
  * @template R - the name of the resource
  */
 type RowInput<T extends PolicyTypes, R extends ResourceName<T>> =
-    | RowOf<T, R>
-    | Unchecked<RowOf<T, R>>;
+    | InputOf<T, R>
+    | Unchecked<InputOf<T, R>>;
 
 /**
  * A viewer fact's loader.
@@ -239,10 +266,15 @@ export type ResourceLoader<T extends PolicyTypes, R extends ResourceName<T>> = B
  *
  * @template T - the policy's types
  * @template R - the name of the resource
+ * @template In - the rows' own type, which `page` returns them as
  */
-export type CandidateFetcher<T extends PolicyTypes, R extends ResourceName<T>> = (
+export type CandidateFetcher<
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    In extends InputOf<T, R> = InputOf<T, R>,
+> = (
     request: CandidateRequest<KeyOf<T, R>>
-) => Promise<readonly RowInput<T, R>[]> | readonly RowInput<T, R>[];
+) => Promise<readonly (In | Unchecked<In>)[]> | readonly (In | Unchecked<In>)[];
 
 /**
  * How `page` and `countVisible` fetch: the fetcher, the key to start after (`null` from the start), how many candidates
@@ -250,9 +282,14 @@ export type CandidateFetcher<T extends PolicyTypes, R extends ResourceName<T>> =
  *
  * @template T - the policy's types
  * @template R - the name of the resource
+ * @template In - the rows' own type, as the fetcher returns them
  */
-export interface Fetching<T extends PolicyTypes, R extends ResourceName<T>> {
-    readonly fetch: CandidateFetcher<T, R>;
+export interface Fetching<
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    In extends InputOf<T, R> = InputOf<T, R>,
+> {
+    readonly fetch: CandidateFetcher<T, R, In>;
     readonly after?: KeyOf<T, R> | null;
     readonly batchSize?: number;
     readonly maxFetches: number;
@@ -364,12 +401,13 @@ export interface Gate<T extends PolicyTypes> {
         R extends ResourceName<T>,
         const Req extends ViewName<T, R>,
         const Opt extends ViewName<T, R> = never,
+        In extends InputOf<T, R> = InputOf<T, R>,
     >(
         resource: R,
-        rows: readonly RowInput<T, R>[],
+        rows: readonly (In | Unchecked<In>)[],
         views: Views<Req, Opt>
     ) => Promise<{
-        readonly visible: readonly Viewed<T, R, Req, Opt>[];
+        readonly visible: readonly Viewed<T, R, Req, Opt, In>[];
         readonly deniedCount: number;
     }>;
     /**
@@ -379,11 +417,12 @@ export interface Gate<T extends PolicyTypes> {
         R extends ResourceName<T>,
         const Req extends ViewName<T, R>,
         const Opt extends ViewName<T, R> = never,
+        In extends InputOf<T, R> = InputOf<T, R>,
     >(
         resource: R,
-        rows: readonly RowInput<T, R>[],
+        rows: readonly (In | Unchecked<In>)[],
         views: Views<Req, Opt>
-    ) => Promise<readonly Viewed<T, R, Req, Opt>[]>;
+    ) => Promise<readonly Viewed<T, R, Req, Opt, In>[]>;
     /**
      * Loads one row by key and checks it. A row the principal may not see is reported as not found.
      */
@@ -393,7 +432,7 @@ export interface Gate<T extends PolicyTypes> {
         const Opt extends ViewName<T, R> = never,
     >(
         resource: R,
-        key: KeyOf<T, R>,
+        key: KeyInput<T, R>,
         views: Views<Req, Opt>
     ) => Promise<
         { readonly found: false } | { readonly found: true; readonly value: Viewed<T, R, Req, Opt> }
@@ -420,12 +459,13 @@ export interface Gate<T extends PolicyTypes> {
         R extends ResourceName<T>,
         const Req extends ViewName<T, R>,
         const Opt extends ViewName<T, R> = never,
+        In extends InputOf<T, R> = InputOf<T, R>,
     >(
         resource: R,
-        copies: readonly RowInput<T, R>[],
+        copies: readonly (In | Unchecked<In>)[],
         views: Views<Req, Opt>
     ) => Promise<{
-        readonly allowed: readonly Viewed<T, R, Req, Opt>[];
+        readonly allowed: readonly Viewed<T, R, Req, Opt, In>[];
         readonly denied: readonly KeyOf<T, R>[];
         readonly recheck: readonly KeyOf<T, R>[];
     }>;
@@ -449,7 +489,7 @@ export interface Gate<T extends PolicyTypes> {
         const Opt extends ViewName<T, R> = never,
     >(
         resource: R,
-        keys: readonly (KeyOf<T, R> | Unchecked<KeyOf<T, R>>)[],
+        keys: readonly (KeyInput<T, R> | Unchecked<KeyInput<T, R>>)[],
         views: Views<Req, Opt>
     ) => Promise<{
         readonly visible: readonly Viewed<T, R, Req, Opt>[];
@@ -464,11 +504,12 @@ export interface Gate<T extends PolicyTypes> {
         R extends ResourceName<T>,
         const Req extends ViewName<T, R>,
         const Opt extends ViewName<T, R> = never,
+        In extends InputOf<T, R> = InputOf<T, R>,
     >(
         resource: R,
-        options: Fetching<T, R> & Views<Req, Opt> & { readonly limit: number }
+        options: Fetching<T, R, In> & Views<Req, Opt> & { readonly limit: number }
     ) => Promise<{
-        readonly visible: readonly Viewed<T, R, Req, Opt>[];
+        readonly visible: readonly Viewed<T, R, Req, Opt, In>[];
         readonly nextCursor: KeyOf<T, R> | null;
     }>;
     /**
@@ -504,11 +545,11 @@ export interface Gate<T extends PolicyTypes> {
     /**
      * Returns the rows unchecked, and reports the bypass to the audit sink. For migrations and support tools.
      */
-    unsafeBypass: <R extends ResourceName<T>>(
+    unsafeBypass: <R extends ResourceName<T>, In extends InputOf<T, R> = InputOf<T, R>>(
         resource: R,
-        rows: readonly RowInput<T, R>[],
+        rows: readonly (In | Unchecked<In>)[],
         options: { readonly reason: string }
-    ) => Promise<readonly RowOf<T, R>[]>;
+    ) => Promise<readonly RowOrInput<T, R, In>[]>;
 }
 
 /**

@@ -1572,11 +1572,13 @@ suite('gate', () => {
                 [{ views: ['body'], optional: [7] }, 'document has no view 7'],
             ] as const) {
                 // Every call takes the same view request
-                for (const call of [gate.filter, gate.require, gate.explain, gate.fromCopies]) {
-                    await expect(call('document', [d1], views as never)).to.be.rejectedWith(
-                        LamassuUsageError,
-                        message
-                    );
+                for (const call of [
+                    async () => gate.filter('document', [d1], views as never),
+                    async () => gate.require('document', [d1], views as never),
+                    async () => gate.explain('document', [d1], views as never),
+                    async () => gate.fromCopies('document', [d1], views as never),
+                ]) {
+                    await expect(call()).to.be.rejectedWith(LamassuUsageError, message);
                 }
                 await expect(
                     gate.read('document', { id: 'd1' }, views as never)
@@ -1614,10 +1616,10 @@ suite('gate', () => {
                     'document.createdBy: must be string, got missing',
                 ],
                 [
-                    { ...d1, createdAt: new Date(1000) },
+                    { ...d1, createdAt: new Date(Number.NaN) },
                     'envelope',
                     'createdAt',
-                    'document.createdAt: must be timestamp, got object',
+                    'document.createdAt: must be timestamp, got an invalid Date',
                 ],
                 [
                     { ...d1, workspaceId: null },
@@ -2079,10 +2081,10 @@ suite('gate', () => {
                 [
                     replacing(['document', 'share'], () => [
                         null,
-                        { views: ['body'], expiresAt: new Date(5000) },
+                        { views: ['body'], expiresAt: new Date(Number.NaN) },
                     ]),
                     'document.share',
-                    'key ["d3"]: field expiresAt must be timestamp?, got object',
+                    'key ["d3"]: field expiresAt must be timestamp?, got an invalid Date',
                 ],
                 [
                     replacing(['document', 'share'], () => [
@@ -2109,6 +2111,10 @@ suite('gate', () => {
                     'Loader folder: answered key {"id":"f2"} with a row of another key',
                 ],
                 ['f2', 'Loader folder: answered key {"id":"f2"} with a row of another key'],
+                [
+                    { ...folder, id: ['f2'] },
+                    'Loader folder: answered key {"id":"f2"} with a row of another key',
+                ],
                 [
                     { ...folder, workspaceId: 7 },
                     'Loader folder: workspaceId must be string, got number 7',
@@ -2329,6 +2335,93 @@ suite('gate', () => {
                 new Set(['["public"]'])
             );
             expect(Object.isFrozen(visible[0]!.tags)).to.equal(true);
+        });
+
+        test('Decides on a Date or bigint as its number, and returns the row as handed in', async () => {
+            const encoded = definePolicy({
+                lamassu: '0.1',
+                subject: 'integer',
+                facts: [{ name: 'since', type: 'timestamp' }],
+                resources: {
+                    event: {
+                        key: ['id'],
+                        columns: { id: 'integer', at: 'timestamp', owner: 'integer' },
+                        immutable: [],
+                        facts: [{ name: 'flagged', key: ['owner'], type: 'boolean' }],
+                        code: [],
+                        views: {
+                            main: {
+                                columns: ['id', 'at'],
+                                allow: [
+                                    {
+                                        name: 'recent',
+                                        condition: { ge: [{ column: 'at' }, { fact: 'since' }] },
+                                    },
+                                ],
+                                deny: [
+                                    {
+                                        name: 'flagged',
+                                        condition: { eq: [{ fact: 'flagged' }, { literal: true }] },
+                                    },
+                                ],
+                                near: [],
+                            },
+                        },
+                    },
+                },
+            });
+            const asked: unknown[] = [];
+            const loaded = { id: 2n, at: new Date(2000), owner: 7n };
+            const gateWith = (since: unknown) =>
+                createGate(encoded, {
+                    principal: { kind: 'user', id: 1 },
+                    now: 0,
+                    audit: () => {},
+                    sources: {
+                        facts: { since: () => since },
+                        resources: {
+                            event: {
+                                load: keys => {
+                                    asked.push(keys);
+                                    return keys.map(() => loaded);
+                                },
+                                facts: {
+                                    flagged: keys => {
+                                        asked.push(keys);
+                                        return keys.map(() => false);
+                                    },
+                                },
+                            },
+                        },
+                    },
+                });
+            const gate = gateWith(new Date(1000));
+            const rows = [
+                { id: 1n, at: new Date(1500), owner: 7n },
+                { id: 3, at: 500, owner: 7 },
+            ];
+            const { visible } = await gate.filter('event', rows, { views: ['main'] });
+            expect(visible).to.deep.equal([{ id: 1n, at: new Date(1500), views: {} }]);
+            // Keys reach loaders as numbers, and a bigint key reads the row a number key names
+            expect(await gate.read('event', { id: 2 }, { views: ['main'] })).to.deep.equal({
+                found: true,
+                value: { id: 2n, at: new Date(2000), views: {} },
+            });
+            expect(asked).to.deep.equal([[{ owner: 7 }], [{ id: 2 }]]);
+            await expect(
+                gate.filter('event', [{ id: 1, at: new Date(Number.NaN), owner: 7 }], {
+                    views: ['main'],
+                })
+            ).to.be.rejectedWith(
+                LamassuRowError,
+                'event.at: must be timestamp, got an invalid Date'
+            );
+            await expect(
+                gate.filter('event', [{ id: 2n ** 60n, at: 0, owner: 7 }], { views: ['main'] })
+            ).to.be.rejectedWith(LamassuRowError, 'not a safe integer');
+            await expect(
+                gateWith(2n ** 60n).filter('event', rows, { views: ['main'] })
+            ).to.be.rejectedWith(LamassuLoaderError, 'Loader since: must be timestamp, got bigint');
         });
 
         test('Keeps a loaded row as it was loaded, whatever the loader does to its object later', async () => {

@@ -135,6 +135,32 @@ export type FactValueOf<T> = T extends RecordType
           | (T['nullable'] extends true ? null : never)
     : ValueOf<T>;
 
+type BaseInput<B> = B extends 'set<integer>'
+    ? readonly (bigint | number)[]
+    : B extends 'integer'
+      ? bigint | number
+      : B extends 'timestamp'
+        ? number | Date
+        : BaseValue<B>;
+
+/**
+ * The TypeScript type of a column as a row hands it to the gate: besides its value type, a `bigint` for an integer
+ * (and in a set of them) and a `Date` for a timestamp, as ORMs and drivers return them. The gate decides on the value,
+ * and returns the row as it was handed in.
+ *
+ * @template T - a column type name, optionally ending in `?` for nullable
+ */
+export type InputValueOf<T> = T extends `${infer B}?` ? BaseInput<B> | null : BaseInput<T>;
+
+/**
+ * A row of a resource as it is handed to the gate, and as the gate returns it (see `InputValueOf`).
+ *
+ * @template R - a resource input, whose `columns` give the row type
+ */
+export type InputRowOf<R> = R extends { readonly columns: infer C }
+    ? { readonly [K in keyof C]: InputValueOf<C[K]> }
+    : never;
+
 /**
  * A row of a resource, by its schema.
  *
@@ -560,6 +586,7 @@ export interface PolicyTypes {
             string,
             {
                 readonly row: Readonly<Record<string, unknown>>;
+                readonly input: Readonly<Record<string, unknown>>;
                 readonly key: string;
                 readonly facts: Readonly<
                     Record<string, { readonly key: string; readonly value: unknown }>
@@ -595,6 +622,7 @@ export interface TypesOf<S extends SchemaInput, Rs> {
     readonly resources: {
         readonly [R in keyof S['resources']]: {
             readonly row: RowOf<S['resources'][R]>;
+            readonly input: InputRowOf<S['resources'][R]>;
             readonly key: KeyColumnOf<S['resources'][R]>;
             readonly facts: {
                 readonly [N in keyof RowFactsOf<S['resources'][R]>]: {

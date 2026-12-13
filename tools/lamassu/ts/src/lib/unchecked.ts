@@ -14,11 +14,14 @@ export interface Unchecked<T> {
 }
 
 /**
- * The unchecked form of each value, `null` staying `null`.
+ * The unchecked form of values, `null` staying `null`. Rows of several shapes become one `Unchecked` of their union, so
+ * a call that takes them infers one row type.
  *
  * @template T - the values
  */
-export type UncheckedOf<T> = T extends null ? null : Unchecked<T>;
+export type UncheckedOf<T> = [Exclude<T, null>] extends [never]
+    ? null
+    : Unchecked<Exclude<T, null>> | (null extends T ? null : never);
 
 /**
  * Marks values from the datastore as unchecked. It changes only their type.

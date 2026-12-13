@@ -250,7 +250,25 @@ const { visible, nextCursor } = await gate.page('document', {
 
 `where(scope)` is the filter alone, for a query of your own; `page` reads candidate rows in key order, after the key of the last row of the page before, with one `SELECT` per allow rule merged by `UNION`, so each can use its own index; `count` counts them. A column not listed has its own name. Placeholders carry no casts: Postgres infers each from the column it is compared with. The SQL means what the scope means, `NULL`s included, so an exact scope selects exactly what the gate allows; still hand what it returns to the gate (as `page` does), which also checks the widened rules and picks the views.
 
-Timestamps are compared as epoch milliseconds, so a `timestamptz` column needs a `bigint` column or a view beside it. `pg` reads a `bigint` as a string by default; read it as a number for the gate.
+Timestamps are compared as epoch milliseconds, so a `timestamptz` column needs a `bigint` column or a view beside it.
+
+### Values from a database
+
+The specification's values are JSON: an `integer` is a safe integer and a `timestamp` is epoch milliseconds. This package also takes the two encodings drivers and ORMs return for them, so rows can go to the gate as they come back:
+
+- a `bigint` for an `integer` (and in a `set<integer>`), when it is a safe integer: one beyond `Number.MAX_SAFE_INTEGER` fails the call, as a `LamassuRowError` in a row or a `LamassuLoaderError` from a loader, rather than losing precision;
+- a valid `Date` for a `timestamp`: an invalid one fails the same way.
+
+Rules decide on the number. Rows come back as they were handed in, from the gate's copy, so a row of `bigint` ids returns `bigint` ids, and `filter`, `require`, `fromCopies`, `unsafeBypass` and `page` type them that way (`page` by its fetcher's row type: `CandidateFetcher<Types, 'document', DocumentRow>`). Rows a resource's `load` returns are typed as any encoding the gate takes. Keys are the exception: the keys a loader gets, a fetcher's `after` and `nextCursor` hold the numbers, so a cursor is plain JSON.
+
+What still needs mapping before the gate sees it:
+
+| Source  | Returns                                                                 | For the gate                                                            |
+| ------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| `pg`    | `int8` (`bigint`) and `numeric` as strings, `int8[]` as strings         | parse them: `types.setTypeParser(20, BigInt)` (and 1016 for `int8[]`)   |
+| `pg`    | `date` as a `Date` at local midnight                                    | a `date` is no timestamp: read it as text, or declare a `bigint` column |
+| Prisma  | `Decimal` for `Decimal` columns                                         | map to a number, or keep it out of the policy's columns                 |
+| Drizzle | `bigint({ mode: 'number' \| 'bigint' })`, `timestamp({ mode: 'date' })` | as they are; `mode: 'string'` needs parsing                             |
 
 ### Test kit
 

@@ -23,7 +23,7 @@ type AnyGate = Gate<UntypedPolicy>;
 type ResourceName<T extends PolicyTypes> = string & keyof T['resources'];
 type ViewName<T extends PolicyTypes, R extends ResourceName<T>> = string &
     keyof T['resources'][R]['views'];
-type RowOf<T extends PolicyTypes, R extends ResourceName<T>> = T['resources'][R]['row'];
+type RowOf<T extends PolicyTypes, R extends ResourceName<T>> = T['resources'][R]['input'];
 
 /**
  * A check of the test kit that found the code under test wrong. `failures` says where, one line each.
@@ -303,6 +303,7 @@ export const checkRelation = async <
  *
  * @template T - the policy's types
  * @template R - the resource
+ * @template In - the rows' own type, which the reference model is given
  * @param options - what to compare
  * @param options.policy - the policy, for the resource's key
  * @param options.gate - a gate for the principal the reference model judges for
@@ -315,13 +316,14 @@ export const checkRelation = async <
 export const compareWithReference = async <
     T extends PolicyTypes,
     R extends ResourceName<T>,
+    In extends RowOf<T, R> = RowOf<T, R>,
 >(options: {
     readonly policy: Policy<T>;
     readonly gate: Gate<T>;
     readonly resource: R;
     readonly views: readonly ViewName<T, R>[];
-    readonly rows: readonly RowOf<T, R>[];
-    readonly reference: (row: RowOf<T, R>, view: ViewName<T, R>) => boolean;
+    readonly rows: readonly In[];
+    readonly reference: (row: In, view: ViewName<T, R>) => boolean;
 }): Promise<void> => {
     const { resource } = options;
     const gate = options.gate as unknown as AnyGate;
@@ -333,7 +335,7 @@ export const compareWithReference = async <
         const allowed = new Set(visible.map(row => idOf(key, row as Row)));
         for (const row of rows) {
             const isAllowed = allowed.has(idOf(key, row));
-            if (isAllowed !== options.reference(row, view)) {
+            if (isAllowed !== options.reference(row as In, view)) {
                 failures.push(
                     `${idOf(key, row)} ${view}: the gate ${isAllowed ? 'allows' : 'denies'} it, the reference doesn't`
                 );

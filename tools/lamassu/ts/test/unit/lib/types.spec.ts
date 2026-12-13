@@ -23,6 +23,26 @@ suite('types', () => {
             expect(convert('timestamp', 1_700_000_000_000)).to.equal(1_700_000_000_000);
         });
 
+        test('Reads a Date as its epoch milliseconds, and a safe bigint as a number, keeping each as handed in', () => {
+            const date = new Date(1_700_000_000_000);
+            const checked = checkValue(parseValueType('timestamp'), date, message => {
+                throw new TypeError(message);
+            });
+            expect(checked.value).to.equal(1_700_000_000_000);
+            // The gate's own copy: setting the caller's Date later changes nothing
+            expect(checked.raw).to.deep.equal(date);
+            expect(checked.raw).not.to.equal(date);
+            date.setTime(0);
+            expect(checked.raw).to.deep.equal(new Date(1_700_000_000_000));
+            expect(convert('integer?', -(2n ** 53n) + 1n)).to.equal(-(2 ** 53) + 1);
+            expect(convert('set<integer>', [1n, 2, 1])).to.deep.equal(new Set([1, 2]));
+            expect(
+                checkValue(parseValueType('set<integer>'), [1n, 2], message => {
+                    throw new TypeError(message);
+                }).raw
+            ).to.deep.equal([1n, 2]);
+        });
+
         test('Makes sets of arrays', () => {
             expect(convert('set<string>', ['a', 'b', 'a'])).to.deep.equal(new Set(['a', 'b']));
             expect(convert('set<integer>?', null)).to.equal(null);
@@ -62,11 +82,26 @@ suite('types', () => {
                 1.5,
                 'must be integer, got 1.5, not a safe integer',
             ],
+            ['an invalid Date', 'timestamp', new Date(Number.NaN), 'got an invalid Date'],
             [
-                'a Date for a timestamp',
-                'timestamp',
+                'a Date for an integer',
+                'integer',
                 new Date(0),
-                'must be timestamp, got object "1970-01-01T00:00:00.000Z"',
+                'must be integer, got Date 1970-01-01T00:00:00.000Z',
+            ],
+            [
+                'a bigint beyond the safe integers',
+                'integer',
+                2n ** 53n,
+                'must be integer, got bigint 9007199254740992, not a safe integer',
+            ],
+            ['a bigint for a timestamp', 'timestamp', 5n, 'must be timestamp, got bigint 5'],
+            ['a bigint for a string', 'string', 5n, 'must be string, got bigint 5'],
+            [
+                'a set with a bigint beyond the safe integers',
+                'set<integer>',
+                [1n, -(2n ** 60n)],
+                'must be an array of integers, got an array',
             ],
             ['a missing value', 'integer?', undefined, 'must be integer?, got missing'],
             [

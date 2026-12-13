@@ -161,7 +161,7 @@ export interface DocumentsData {
     /**
      * Candidate documents for `gate.page` and `gate.countVisible`, selected by the scope, in key order.
      */
-    readonly fetchDocuments: CandidateFetcher<DocumentsPolicy, 'document'>;
+    readonly fetchDocuments: CandidateFetcher<DocumentsPolicy, 'document', DocumentRow>;
     /**
      * The number of documents in a scope, for `gate.countExact`.
      */

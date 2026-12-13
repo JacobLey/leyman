@@ -193,7 +193,10 @@ Both operands may be literals (`eq(1, 2)`); the same rules apply, and the compar
 | record         | object with every declared field                | extra fields are ignored   |
 
 A nullable type also takes null. Every value the gate reads (a column of a row handed in or loaded, a loaded fact) is
-checked against its declared type; a value that doesn't match is an error (section 9), never coerced.
+checked against its declared type; a value that doesn't match is an error (section 9), never coerced. A binding may
+also take its language's own encoding of a value, such as a date object for a timestamp or a big integer in the safe
+range: it decides on the value of this table, and an encoding that has none (an invalid date, an integer out of range)
+is the same error. Such encodings are the binding's own, and outside the test vectors.
 
 **Three-valued logic.** Conditions have three values: true, false and **unknown**. This is SQL's three-valued logic,
 so a rule compiles to a `WHERE` clause unchanged: a `WHERE` drops rows whose condition is unknown, and `NOT unknown` is
@@ -814,4 +817,7 @@ grants and always denies, partial evaluation, the gate with tiered loading, sett
 verdicts and explain mode, copies, code rules, audit, and the test vectors. Amended before release: row facts may
 declare the relation they are read from, the gate never asks for a relational key that can match no row, and a gate
 derives a request's scope (section 12), loads rows by key from what a query returned (`fromKeys`), and pages and
-counts over a fetcher (section 7.7), with `unsafeUncheckedAggregate` audited.
+counts over a fetcher (section 7.7), with `unsafeUncheckedAggregate` audited. Amended again before release: a gate
+decides on and returns a snapshot of each row (section 7.3), a principal has exactly its kind's fields (section 7.1),
+`after` is checked as a key and a fetcher that hands back a key twice in a walk is a `loader` error (section 7.7), and a
+binding may take its language's own encodings of values (section 4).

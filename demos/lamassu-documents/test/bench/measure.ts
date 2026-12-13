@@ -17,7 +17,7 @@ import { createGate, unchecked } from 'lamassu';
 export interface Lister {
     readonly name: string;
     readonly sources: Sources<DocumentsPolicy>;
-    readonly fetch: CandidateFetcher<DocumentsPolicy, 'document'>;
+    readonly fetch: CandidateFetcher<DocumentsPolicy, 'document', DocumentRow>;
 }
 
 /**

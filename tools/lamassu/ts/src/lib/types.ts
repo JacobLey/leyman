@@ -76,6 +76,11 @@ export const typeName = (type: TypeInfo): string => {
     return `record${suffix}`;
 };
 
+const isDate = (value: unknown): value is Date => value instanceof Date;
+
+const isSafeBigInt = (value: bigint): boolean =>
+    value >= BigInt(Number.MIN_SAFE_INTEGER) && value <= BigInt(Number.MAX_SAFE_INTEGER);
+
 const describe = (value: unknown): string => {
     if (value === undefined) {
         return 'missing';
@@ -83,18 +88,60 @@ const describe = (value: unknown): string => {
     if (typeof value === 'number' && !Number.isSafeInteger(value)) {
         return `${value}, not a safe integer`;
     }
-    return `${Array.isArray(value) ? 'an array' : typeof value} ${(JSON.stringify(value) as string | undefined) ?? ''}`.trim();
+    if (typeof value === 'bigint') {
+        return `bigint ${value}${isSafeBigInt(value) ? '' : ', not a safe integer'}`;
+    }
+    if (isDate(value)) {
+        return Number.isNaN(value.getTime()) ? 'an invalid Date' : `Date ${value.toISOString()}`;
+    }
+    const kind = Array.isArray(value) ? 'an array' : typeof value;
+    try {
+        return `${kind} ${(JSON.stringify(value) as string | undefined) ?? ''}`.trim();
+    } catch {
+        // A value JSON can't write (a bigint inside, a cycle) is named by its kind alone
+        return kind;
+    }
 };
 
-const isScalarMatch = (scalar: ScalarTypeName, value: unknown): boolean => {
+/**
+ * Reads a scalar handed in as the value rules compare. Besides the values of SPEC.md section 4, this binding takes a
+ * `bigint` in the safe-integer range for an integer and a valid `Date` for a timestamp (its epoch milliseconds): what
+ * Prisma, Drizzle and `pg` return for `bigint` and `timestamptz` columns.
+ *
+ * @param scalar - the declared scalar type
+ * @param value - value handed in
+ * @returns the value rules read, or `undefined` when it isn't of the type
+ */
+const scalarOf = (
+    scalar: ScalarTypeName,
+    value: unknown
+): boolean | number | string | undefined => {
     if (scalar === 'string') {
-        return typeof value === 'string';
+        return typeof value === 'string' ? value : undefined;
     }
     if (scalar === 'boolean') {
-        return typeof value === 'boolean';
+        return typeof value === 'boolean' ? value : undefined;
     }
-    return Number.isSafeInteger(value);
+    if (Number.isSafeInteger(value)) {
+        return value as number;
+    }
+    if (scalar === 'integer' && typeof value === 'bigint') {
+        return isSafeBigInt(value) ? Number(value) : undefined;
+    }
+    if (scalar === 'timestamp' && isDate(value)) {
+        const time = value.getTime();
+        return Number.isNaN(time) ? undefined : time;
+    }
+    return undefined;
 };
+
+/**
+ * Copies a scalar handed in, so the gate's copy can't be changed through the caller's: a `Date` is the one mutable one.
+ *
+ * @param value - a scalar that matched its type
+ * @returns the same value, or a new `Date` at the same time
+ */
+const copyScalar = (value: unknown): unknown => (isDate(value) ? new Date(value) : value);
 
 /**
  * A value as the gate holds it once checked: what rules read, and a copy of the value as handed in, which code rules
@@ -108,8 +155,8 @@ export interface CheckedValue {
 
 /**
  * Checks a value handed in (a column, a loaded fact) against its declared type, reading it once, and converts it to
- * what rules read. Timestamps are integer milliseconds since the epoch; a float is refused, so every language compares
- * the same numbers.
+ * what rules read. Timestamps are integer milliseconds since the epoch (or a `Date`, read as those); a float is refused,
+ * so every language compares the same numbers.
  *
  * @param type - declared type
  * @param value - value handed in
@@ -127,21 +174,23 @@ export const checkValue = (
             : fail(`is null, but ${typeName(type)} isn't nullable`);
     }
     if (type.kind === 'scalar') {
-        return isScalarMatch(type.scalar, value)
-            ? { value: value as boolean | number | string, raw: value }
-            : fail(`must be ${typeName(type)}, got ${describe(value)}`);
+        const scalar = scalarOf(type.scalar, value);
+        return scalar === undefined
+            ? fail(`must be ${typeName(type)}, got ${describe(value)}`)
+            : { value: scalar, raw: copyScalar(value) };
     }
     if (type.kind === 'set') {
         if (!Array.isArray(value)) {
             return fail(`must be an array of ${type.element}s, got ${describe(value)}`);
         }
         const items = [...(value as readonly unknown[])];
-        return items.every(item => isScalarMatch(type.element, item))
-            ? {
-                  value: new Set(items as readonly (number | string)[]),
+        const elements = items.map(item => scalarOf(type.element, item));
+        return elements.includes(undefined)
+            ? fail(`must be an array of ${type.element}s, got ${describe(items)}`)
+            : {
+                  value: new Set(elements as readonly (number | string)[]),
                   raw: Object.freeze(items),
-              }
-            : fail(`must be an array of ${type.element}s, got ${describe(items)}`);
+              };
     }
     if (typeof value !== 'object' || Array.isArray(value)) {
         return fail(`must be an object, got ${describe(value)}`);

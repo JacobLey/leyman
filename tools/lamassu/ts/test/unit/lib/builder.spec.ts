@@ -6,7 +6,7 @@ import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { buildPolicy, defineSchema } from '#internal/lib/builder.js';
-import { LamassuPolicyError, LamassuUsageError } from '#internal/lib/errors.js';
+import { LamassuPolicyError, LamassuRowError, LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, describePolicy } from '#internal/lib/policy.js';
 
 const schema = defineSchema({
@@ -535,6 +535,60 @@ suite('buildPolicy', () => {
                 gate.read('document', { id: 'd1', title: 'x' }, { views: ['body'] })
             ).to.be.rejectedWith(LamassuUsageError);
             expect(visible).to.deep.equal([]);
+        });
+
+        test('Types returned rows as the app handed them in, a bigint or a Date included', async () => {
+            const events = buildPolicy(
+                defineSchema({
+                    subject: 'string',
+                    facts: {},
+                    resources: {
+                        event: {
+                            key: 'id',
+                            columns: { id: 'integer', at: 'timestamp' },
+                            immutable: [],
+                            views: { main: ['id', 'at'] },
+                        },
+                    },
+                }),
+                { event: $ => ({ views: { main: { allow: [$.rule('all', $.constant(true))] } } }) }
+            );
+            const stored = { id: 1n, at: new Date(5) };
+            const gate = createGate(events, {
+                principal: { kind: 'user', id: 'ada' },
+                now: 0,
+                audit: () => {},
+                sources: {
+                    facts: {},
+                    resources: { event: { load: keys => keys.map(() => stored) } },
+                },
+            });
+            const encoded = await gate.filter('event', [stored], { views: ['main'] });
+            expectTypeOf(encoded.visible[0]!.id).toEqualTypeOf<bigint>();
+            expectTypeOf(encoded.visible[0]!.at).toEqualTypeOf<Date>();
+            expect(encoded.visible).to.deep.equal([{ ...stored, views: {} }]);
+            const plain = await gate.require('event', [{ id: 1, at: 5 }], { views: ['main'] });
+            expectTypeOf(plain[0]!.id).toEqualTypeOf<number>();
+            const paged = await gate.page('event', {
+                views: ['main'],
+                limit: 1,
+                maxFetches: 1,
+                fetch: (): readonly (typeof stored)[] => [stored],
+            });
+            expectTypeOf(paged.visible[0]!.at).toEqualTypeOf<Date>();
+            // A cursor holds the values rules read, so it is JSON whatever the rows hold
+            expectTypeOf(paged.nextCursor).toEqualTypeOf<{ readonly id: number } | null>();
+            expect(paged.nextCursor).to.deep.equal({ id: 1 });
+            // A loader's rows may hold any encoding the gate takes
+            const found = await gate.read('event', { id: 1n }, { views: ['main'] });
+            expectTypeOf(found).toExtend<
+                | { readonly found: false }
+                | { readonly found: true; readonly value: { readonly id: bigint | number } }
+            >();
+            await expect(
+                // @ts-expect-error -- an integer is never a string
+                gate.filter('event', [{ id: '1', at: 5 }], { views: ['main'] })
+            ).to.be.rejectedWith(LamassuRowError);
         });
 
         test('Checks names and types where rules are written', () => {
