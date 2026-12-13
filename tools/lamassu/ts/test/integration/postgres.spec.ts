@@ -12,6 +12,7 @@ import { withDatabase } from '#test/helpers/database.js';
 import { subjectOf } from '#test/helpers/reference.js';
 import {
     scopeLabCode,
+    scopeLabDocument,
     scopeLabPolicy,
     scopeLabPrincipal,
     scopeLabWorld,
@@ -140,7 +141,8 @@ suite('createPostgresTranslator', () => {
                     scopeLabPrincipal,
                     fc.constantFrom<[string, ...string[]]>(['base'], ['full'], ['full', 'base']),
                     fc.integer({ min: 0, max: 4 }),
-                    async (document, { world, rows }, principal, views, now) => {
+                    fc.integer({ min: 1, max: 3 }),
+                    async (document, { world, rows }, principal, views, now, limit) => {
                         const policy = definePolicy(document, { code: scopeLabCode });
                         const { sources } = memorySources(policy, world);
                         let gate: ReturnType<typeof createGate> | null = null;
@@ -180,14 +182,14 @@ suite('createPostgresTranslator', () => {
                                 ...count.values,
                             ]);
                             expect(counted.rows[0]!.count, count.text).to.equal(inScope.length);
-                            // Pages of two, in each order, read every row in scope once, each one the gate can check
+                            // Pages in each order read every row in scope once, each one the gate can check
                             for (const order of ['asc', 'desc'] as const) {
                                 const paged: unknown[] = [];
                                 let after: Row | null = null;
                                 let isLast = false;
                                 while (!isLast) {
                                     const query = translator.page(scope, {
-                                        limit: 2,
+                                        limit,
                                         after,
                                         order,
                                     });
@@ -200,7 +202,7 @@ suite('createPostgresTranslator', () => {
                                     );
                                     paged.push(...idsOf(pageRows));
                                     after = pageRows.at(-1) ?? null;
-                                    isLast = pageRows.length < 2;
+                                    isLast = pageRows.length < limit;
                                 }
                                 expect(paged).to.deep.equal(
                                     order === 'asc' ? inScope : inScope.toReversed()
@@ -216,6 +218,72 @@ suite('createPostgresTranslator', () => {
                 { numRuns: 300 }
             );
             expect(counts.exact).to.be.greaterThan(counts.runs / 4);
+        }
+    );
+
+    withClient.test(
+        "Pages a union where one rule's matches fill a page before another rule's first",
+        async ({ client }) => {
+            // Items 1 to 5 are flagged and 5 to 7 owned, so asc the flagged rule fills two pages before the owned
+            // one's first match, and desc the owned rule fills one; item 8 is neither
+            const document = scopeLabDocument({
+                base: {
+                    columns: ['id'],
+                    allow: [
+                        {
+                            name: 'flagged',
+                            condition: { eq: [{ column: 'flag' }, { literal: true }] },
+                        },
+                        {
+                            name: 'owned',
+                            condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
+                        },
+                    ],
+                    deny: [],
+                    near: [],
+                },
+                full: { columns: ['id'], allow: [], deny: [], near: [] },
+            });
+            const policy = definePolicy(document, { code: scopeLabCode });
+            const gate = createGate(policy, {
+                now: 0,
+                sources: memorySources(policy, {}).sources,
+                principal: { kind: 'user', id: 1 },
+                audit: () => {},
+            });
+            const scope = await gate.scope('item', { views: ['base'] });
+            expect(scope.branches).to.have.length(2);
+            // [id, flag, owner]
+            const items = [
+                [1, true, 2],
+                [2, true, 2],
+                [3, true, 2],
+                [4, true, 2],
+                [5, true, 1],
+                [6, false, 1],
+                [7, false, 1],
+                [8, false, 2],
+            ];
+            for (const item of items) {
+                await client.query(
+                    'INSERT INTO lab."Item" (item_id, flag, owner_id) VALUES ($1, $2, $3)',
+                    item
+                );
+            }
+            const translator = createPostgresTranslator(policy, bindings);
+            const pages = async (order: 'asc' | 'desc'): Promise<unknown[][]> => {
+                const found: unknown[][] = [];
+                let after: Row | null = null;
+                for (let page = 0; page < 5; page++) {
+                    const query = translator.page(scope, { limit: 2, after, order });
+                    const { rows } = await client.query<Row>(query.text, [...query.values]);
+                    found.push(idsOf(rows));
+                    after = rows.at(-1) ?? null;
+                }
+                return found;
+            };
+            expect(await pages('asc')).to.deep.equal([[1, 2], [3, 4], [5, 6], [7], []]);
+            expect(await pages('desc')).to.deep.equal([[7, 6], [5, 4], [3, 2], [1], []]);
         }
     );
 });
@@ -319,65 +387,73 @@ suite('createPostgresTranslator, with composite keys', () => {
             const policy = definePolicy(compositeDocument);
             const translator = createPostgresTranslator(policy, compositeBindings);
             await fc.assert(
-                fc.asyncProperty(compositeWorld, async ({ folders, docs, tags }) => {
-                    const tagEntries = keys.map((key, index) => ({ key, value: tags[index]! }));
-                    const { sources } = memorySources(policy, {
-                        resources: {
-                            folder: { rows: folders },
-                            doc: { facts: { tags: tagEntries } },
-                        },
-                    });
-                    const gate = createGate(policy, {
-                        sources,
-                        now: 0,
-                        principal: { kind: 'user', id: 1 },
-                        audit: () => {},
-                    });
-                    const scope = await gate.scope('doc', { views: ['read'] });
-                    expect(scope.exact).to.equal(true);
-                    const { visible } = await gate.filter('doc', docs, { views: ['read'] });
-                    const allowed = visible.map(row => [row.ws, row.id]);
-                    await client.query('BEGIN');
-                    try {
-                        for (const folder of folders) {
-                            await client.query('INSERT INTO lab.folder VALUES ($1, $2, $3)', [
-                                folder.ws,
-                                folder.id,
-                                folder.open,
-                            ]);
-                        }
-                        for (const doc of docs) {
-                            await client.query('INSERT INTO lab.doc VALUES ($1, $2, $3, $4)', [
-                                doc.ws,
-                                doc.id,
-                                doc.folderWs,
-                                doc.folderId,
-                            ]);
-                        }
-                        for (const { key, value } of tagEntries) {
-                            for (const tag of value) {
-                                await client.query('INSERT INTO lab.doc_tag VALUES ($1, $2, $3)', [
-                                    key.ws,
-                                    key.id,
-                                    tag,
+                fc.asyncProperty(
+                    compositeWorld,
+                    fc.integer({ min: 1, max: 3 }),
+                    fc.constantFrom('asc' as const, 'desc' as const),
+                    async ({ folders, docs, tags }, limit, order) => {
+                        const tagEntries = keys.map((key, index) => ({ key, value: tags[index]! }));
+                        const { sources } = memorySources(policy, {
+                            resources: {
+                                folder: { rows: folders },
+                                doc: { facts: { tags: tagEntries } },
+                            },
+                        });
+                        const gate = createGate(policy, {
+                            sources,
+                            now: 0,
+                            principal: { kind: 'user', id: 1 },
+                            audit: () => {},
+                        });
+                        const scope = await gate.scope('doc', { views: ['read'] });
+                        expect(scope.exact).to.equal(true);
+                        const { visible } = await gate.filter('doc', docs, { views: ['read'] });
+                        const allowed = visible.map(row => [row.ws, row.id]);
+                        await client.query('BEGIN');
+                        try {
+                            for (const folder of folders) {
+                                await client.query('INSERT INTO lab.folder VALUES ($1, $2, $3)', [
+                                    folder.ws,
+                                    folder.id,
+                                    folder.open,
                                 ]);
                             }
+                            for (const doc of docs) {
+                                await client.query('INSERT INTO lab.doc VALUES ($1, $2, $3, $4)', [
+                                    doc.ws,
+                                    doc.id,
+                                    doc.folderWs,
+                                    doc.folderId,
+                                ]);
+                            }
+                            for (const { key, value } of tagEntries) {
+                                for (const tag of value) {
+                                    await client.query(
+                                        'INSERT INTO lab.doc_tag VALUES ($1, $2, $3)',
+                                        [key.ws, key.id, tag]
+                                    );
+                                }
+                            }
+                            const paged: unknown[][] = [];
+                            let after: Row | null = null;
+                            let isLast = false;
+                            while (!isLast) {
+                                const query = translator.page(scope, { limit, after, order });
+                                const { rows } = await client.query<Row>(query.text, [
+                                    ...query.values,
+                                ]);
+                                paged.push(...rows.map(row => [row.ws, row.id]));
+                                after = rows.at(-1) ?? null;
+                                isLast = rows.length < limit;
+                            }
+                            expect(paged).to.deep.equal(
+                                order === 'asc' ? allowed : allowed.toReversed()
+                            );
+                        } finally {
+                            await client.query('ROLLBACK');
                         }
-                        const paged: unknown[][] = [];
-                        let after: Row | null = null;
-                        let isLast = false;
-                        while (!isLast) {
-                            const query = translator.page(scope, { limit: 2, after });
-                            const { rows } = await client.query<Row>(query.text, [...query.values]);
-                            paged.push(...rows.map(row => [row.ws, row.id]));
-                            after = rows.at(-1) ?? null;
-                            isLast = rows.length < 2;
-                        }
-                        expect(paged).to.deep.equal(allowed);
-                    } finally {
-                        await client.query('ROLLBACK');
                     }
-                }),
+                ),
                 { numRuns: 100 }
             );
         }
