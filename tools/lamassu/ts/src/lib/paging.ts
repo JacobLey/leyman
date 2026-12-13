@@ -94,8 +94,8 @@ export const createPaging = (gate: PagingGate): Paging => {
      * @param resource - the resource's name
      * @param options - the views, the fetcher, where to start and how much to fetch
      * @param limit - how many visible rows end the walk, `null` for no limit
-     * @param shouldKeep - whether to keep the visible rows, or only count them
-     * @returns the visible rows (if kept), their count, and the cursor to continue from
+     * @param onVisible - called with each visible row, in order
+     * @returns how many rows were visible, and the cursor to continue from
      * @rejects {LamassuUsageError} when an option isn't valid
      * @rejects {LamassuLoaderError} when the fetcher returns something other than a list of at most `batchSize` rows
      */
@@ -103,12 +103,8 @@ export const createPaging = (gate: PagingGate): Paging => {
         resource: string,
         options: Walk,
         limit: number | null,
-        shouldKeep: boolean
-    ): Promise<{
-        readonly visible: readonly Row[];
-        readonly count: number;
-        readonly nextCursor: Key | null;
-    }> => {
+        onVisible: (row: Row) => void
+    ): Promise<{ readonly count: number; readonly nextCursor: Key | null }> => {
         const keyColumns = await gate.keyColumns(resource, options);
         const { fetch, after = null, batchSize = limit, maxFetches } = options;
         if (!isPositiveInteger(batchSize)) {
@@ -119,8 +115,7 @@ export const createPaging = (gate: PagingGate): Paging => {
         }
         if (
             after !== null &&
-            (typeof after !== 'object' ||
-                Object.keys(after).length !== keyColumns.length ||
+            (Object.keys(after).length !== keyColumns.length ||
                 keyColumns.some(column => !Object.hasOwn(after, column)))
         ) {
             throw new LamassuUsageError(
@@ -128,7 +123,6 @@ export const createPaging = (gate: PagingGate): Paging => {
             );
         }
         const scope = await gate.scope(resource, { views: options.views });
-        const visible: Row[] = [];
         let count = 0;
         let cursor = after;
         for (let fetches = 0; fetches < maxFetches; fetches++) {
@@ -151,20 +145,18 @@ export const createPaging = (gate: PagingGate): Paging => {
                 );
                 if (result !== null) {
                     count += 1;
-                    if (shouldKeep) {
-                        visible.push(result);
-                    }
+                    onVisible(result);
                 }
                 if (count === limit) {
                     const isEnd = isLast && index === candidates.length - 1;
-                    return { visible, count, nextCursor: isEnd ? null : cursor };
+                    return { count, nextCursor: isEnd ? null : cursor };
                 }
             }
             if (isLast) {
-                return { visible, count, nextCursor: null };
+                return { count, nextCursor: null };
             }
         }
-        return { visible, count, nextCursor: cursor };
+        return { count, nextCursor: cursor };
     };
 
     return {
@@ -175,14 +167,18 @@ export const createPaging = (gate: PagingGate): Paging => {
             if (!isPositiveInteger(options.limit)) {
                 throw new LamassuUsageError('limit must be a positive integer');
             }
-            const { visible, nextCursor } = await walk(resource, options, options.limit, true);
+            const visible: Row[] = [];
+            const { nextCursor } = await walk(resource, options, options.limit, row => {
+                visible.push(row);
+            });
             return Object.freeze({ visible: Object.freeze(visible), nextCursor });
         },
         countVisible: async (
             resource: string,
             options: Walk & { readonly batchSize: number }
         ): Promise<{ readonly count: number; readonly nextCursor: Key | null }> => {
-            const { count, nextCursor } = await walk(resource, options, null, false);
+            // Counted, not kept
+            const { count, nextCursor } = await walk(resource, options, null, () => {});
             return Object.freeze({ count, nextCursor });
         },
         countExact: async (

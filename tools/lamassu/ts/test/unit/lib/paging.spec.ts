@@ -275,6 +275,45 @@ suite('Paging', () => {
         for (const [call, message] of cases) {
             await expect(call()).to.be.rejectedWith(LamassuUsageError, message);
         }
+        // The views are checked first
+        await expect(
+            gate.countVisible('document', {
+                fetch,
+                views: [] as never,
+                batchSize: 0,
+                maxFetches: 1,
+            })
+        ).to.be.rejectedWith(LamassuUsageError, 'views must name at least one required view');
+        const composite = definePolicy({
+            lamassu: '0.1',
+            subject: 'integer',
+            facts: [],
+            resources: {
+                part: {
+                    key: ['ws', 'id'],
+                    columns: { ws: 'integer', id: 'integer' },
+                    immutable: [],
+                    facts: [],
+                    code: [],
+                    views: { read: { columns: ['ws', 'id'], allow: [], deny: [], near: [] } },
+                },
+            },
+        });
+        const compositeGate = createGate(composite, {
+            principal: { kind: 'user', id: 1 },
+            now: 0,
+            sources: memorySources(composite, {}).sources,
+            audit: () => {},
+        });
+        await expect(
+            compositeGate.page('part', {
+                fetch,
+                views: ['read'],
+                limit: 1,
+                maxFetches: 1,
+                after: { ws: 1 },
+            })
+        ).to.be.rejectedWith(LamassuUsageError, 'after must be a key of part: { ws, id }');
     });
 
     test('Fails closed on a fetcher or count that breaks its contract', async () => {
@@ -301,7 +340,10 @@ suite('Paging', () => {
             scopeLabDocument({
                 base: {
                     columns: ['id', 'kind'],
-                    allow: [{ name: 'odd', condition: { code: 'odd' } }],
+                    allow: [
+                        { name: 'odd', condition: { code: 'odd' } },
+                        { name: 'alsoOdd', condition: { code: 'odd' } },
+                    ],
                     deny: [],
                     near: [],
                 },
@@ -319,7 +361,8 @@ suite('Paging', () => {
             codedGate.countExact('item', { views: ['base'], count: () => 0 })
         ).to.be.rejectedWith(
             LamassuUsageError,
-            'countExact needs an exact scope, and item is widened at /resources/item/views/base/allow/0/condition'
+            'countExact needs an exact scope, and item is widened at /resources/item/views/base/allow/0/condition, ' +
+                '/resources/item/views/base/allow/1/condition'
         );
         let given: Scope | null = null;
         expect(
@@ -355,6 +398,13 @@ suite('fromKeys and unsafeUncheckedAggregate', () => {
         await expect(
             gate.fromKeys('folder', 'f1' as never, { views: ['envelope'] })
         ).to.be.rejectedWith(LamassuUsageError, 'rows must be an array');
+        // The views are checked before the keys, and a key's values as a key's
+        await expect(
+            gate.fromKeys('folder', 'f1' as never, { views: [] as never })
+        ).to.be.rejectedWith(LamassuUsageError, 'views must name at least one required view');
+        await expect(
+            gate.fromKeys('folder', [{ id: 5 }] as never, { views: ['envelope'] })
+        ).to.be.rejectedWith(LamassuUsageError, 'key id ');
     });
 
     test('Audits an unchecked aggregate before running it, and runs it only once the sink accepts', async () => {
