@@ -40,6 +40,7 @@ suite('principal', () => {
         for (const [principal, message] of [
             [null, 'principal must be an object'],
             [['user'], 'principal must be an object'],
+            ['ada', 'principal must be an object'],
             [
                 { kind: 'admin' },
                 'principal.kind must be user, delegated, service or unbounded-service, not "admin"',
