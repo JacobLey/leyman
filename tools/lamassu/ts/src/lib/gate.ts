@@ -23,7 +23,7 @@ import { createPaging } from '#internal/lib/paging.js';
 import { checkPrincipal } from '#internal/lib/principal.js';
 import { createScopeDeriver, scopeViewerFacts } from '#internal/lib/scope.js';
 import { isBlank } from '#internal/lib/text.js';
-import { toRuntimeValue } from '#internal/lib/types.js';
+import { checkValue } from '#internal/lib/types.js';
 import { buildVerdict } from '#internal/lib/verdict.js';
 
 type Row = Readonly<Record<string, unknown>>;
@@ -137,8 +137,19 @@ export interface RuntimeGate {
     countExact: Paging['countExact'];
 }
 
+/**
+ * A row as the gate decides on it: the snapshot it took of the columns it read, once each, when it checked them. Rules,
+ * fact keys, delegation keys and the returned row all come from the snapshot, never from the object handed in, so an
+ * object changed while the gate awaits a loader changes nothing the gate decides or returns.
+ */
 interface Prepared {
-    readonly raw: Row;
+    /**
+     * The checked columns as handed in, copied (arrays copied and frozen): for code rules and returned rows.
+     */
+    readonly snapshot: Row;
+    /**
+     * The checked columns as rules read them.
+     */
     readonly values: Readonly<Record<string, RuntimeValue>>;
     readonly key: Key;
     readonly keyId: string;
@@ -513,8 +524,28 @@ const absentOf = (type: TypeInfo): { readonly value: RuntimeValue; readonly raw:
 };
 
 /**
+ * Copies the declared columns a loaded row has as own properties, reading each once, so the gate's memo holds a row
+ * no later change to the loader's object reaches.
+ *
+ * @param resource - the row's resource
+ * @param row - the row as the loader returned it
+ * @returns the copy, arrays copied and frozen
+ */
+const copyColumns = (resource: CompiledResource, row: Row): Row => {
+    const copy: Record<string, unknown> = {};
+    for (const column of resource.columns.keys()) {
+        if (!Object.hasOwn(row, column)) {
+            continue;
+        }
+        const value = row[column];
+        copy[column] = Array.isArray(value) ? freeze([...(value as unknown[])]) : value;
+    }
+    return freeze(copy);
+};
+
+/**
  * Creates a gate: one per request, for one principal at one `now` (SPEC.md, "The gate"). Facts, loaded rows and
- * verdicts are memoized for the gate's lifetime and never shared with another gate.
+ * delegation standings are memoized for the gate's lifetime and never shared with another gate; verdicts never are.
  *
  * @param policy - compiled policy
  * @param options - principal, now, sources and audit sink
@@ -641,23 +672,27 @@ export const createRuntimeGate = (
             throw new LamassuRowError(resource.name, '*', 'a row must be an object');
         }
         const values: Record<string, RuntimeValue> = {};
+        const snapshot: Record<string, unknown> = {};
+        // Each column is read once: everything after this reads the snapshot
         for (const column of columns) {
-            values[column] = toRuntimeValue(
+            const checked = checkValue(
                 resource.columns.get(column)!,
                 Object.hasOwn(row, column) ? row[column] : undefined,
                 message => {
                     throw fail(column, message);
                 }
             );
+            values[column] = checked.value;
+            snapshot[column] = checked.raw;
         }
         const key: Record<string, unknown> = {};
         for (const column of resource.key) {
-            key[column] = row[column];
+            key[column] = values[column];
         }
         return {
             key: freeze(key),
-            keyId: idOf(resource.key.map(column => row[column])),
-            raw: row,
+            keyId: idOf(resource.key.map(column => values[column])),
+            snapshot: freeze(snapshot),
             values,
         };
     };
@@ -692,11 +727,10 @@ export const createRuntimeGate = (
         if (pending === undefined) {
             const loader = factSource(sources, entry.name) as (context: LoaderContext) => unknown;
             pending = (async () => {
-                const raw = await loader(context);
-                const value = toRuntimeValue(entry.type, raw, message => {
+                const checked = checkValue(entry.type, await loader(context), message => {
                     throw new LamassuLoaderError(entry.name, message);
                 });
-                viewerMemo.set(entry.name, { value, raw });
+                viewerMemo.set(entry.name, checked);
             })();
             viewerLoads.set(entry.name, pending);
         }
@@ -766,7 +800,7 @@ export const createRuntimeGate = (
         const needed = new Set<string>();
         const wanted = new Map<string, Key>();
         for (const row of rows) {
-            const values = entry.key.map(column => row.raw[column]);
+            const values = entry.key.map(column => row.values[column]);
             const keyId = idOf(values);
             if (isUnmatched(entry, values)) {
                 // A null key matches no row of the relation, as `NULL = x` never holds in SQL: the absent value,
@@ -776,7 +810,7 @@ export const createRuntimeGate = (
             }
             needed.add(keyId);
             if (!loads.has(keyId) && !wanted.has(keyId)) {
-                wanted.set(keyId, freeze(pick(row.raw, entry.key)));
+                wanted.set(keyId, freeze(pick(row.values, entry.key)));
             }
         }
         if (wanted.size > 0) {
@@ -787,13 +821,12 @@ export const createRuntimeGate = (
             const batch = (async () => {
                 const answers = await callLoader(id, loader, wanted.values().toArray());
                 for (const [index, keyId] of wanted.keys().toArray().entries()) {
-                    const raw = answers[index];
-                    settled.set(keyId, {
-                        value: toRuntimeValue(entry.type, raw, message => {
+                    settled.set(
+                        keyId,
+                        checkValue(entry.type, answers[index], message => {
                             throw new LamassuLoaderError(id, `key ${keyId}: ${message}`);
-                        }),
-                        raw,
-                    });
+                        })
+                    );
                 }
             })();
             for (const keyId of wanted.keys()) {
@@ -841,7 +874,8 @@ export const createRuntimeGate = (
                     wanted.map(([, key]) => key)
                 );
                 for (const [index, [keyId, key]] of wanted.entries()) {
-                    const row = answers[index];
+                    const answer = answers[index];
+                    const row = isRecord(answer) ? copyColumns(resource, answer) : answer;
                     if (
                         row !== null &&
                         (!isRecord(row) || idOf(resource.key.map(column => row[column])) !== keyId)
@@ -868,7 +902,7 @@ export const createRuntimeGate = (
         entry: TierEntry & { kind: 'visible' },
         row: Prepared
     ): { readonly id: string; readonly key: Key } | null => {
-        const values = entry.via.map(column => row.raw[column]);
+        const values = entry.via.map(column => row.values[column]);
         if (values.includes(null)) {
             return null;
         }
@@ -968,7 +1002,7 @@ export const createRuntimeGate = (
             if (entry.kind === 'row') {
                 return factMemo
                     .get(`${resource.name}.${entry.name}`)
-                    ?.get(idOf(entry.key.map(column => row.raw[column])));
+                    ?.get(idOf(entry.key.map(column => row.values[column])));
             }
             const standing = entry.self
                 ? selfVisible.get(factTier)?.get(row)
@@ -979,7 +1013,7 @@ export const createRuntimeGate = (
         };
         const env = (row: Prepared): Env => ({
             row: row.values,
-            rawRow: row.raw,
+            rawRow: row.snapshot,
             fact: (factTier: number) => factOf(row, factTier),
             onCode: (code: CompiledCode) => {
                 const id = `${code.resource}.${code.name}`;
@@ -1230,7 +1264,7 @@ export const createRuntimeGate = (
         if (entry.self) {
             const units = await run(
                 target,
-                rows.map(row => prepare(target, row.raw, columns)),
+                rows.map(row => prepare(target, row.snapshot, columns)),
                 [view],
                 'normal',
                 call,
@@ -1344,14 +1378,17 @@ export const createRuntimeGate = (
             return null;
         }
         const value = pick(
-            row.raw,
+            row.snapshot,
             mine.slice(0, required).flatMap(unit => unit.view.columns)
         );
         const views: Record<string, unknown> = {};
         for (const unit of mine.slice(required)) {
             views[unit.view.name] =
                 unit.verdict!.decision === 'allow'
-                    ? freeze({ granted: true, value: freeze(pick(row.raw, unit.view.columns)) })
+                    ? freeze({
+                          granted: true,
+                          value: freeze(pick(row.snapshot, unit.view.columns)),
+                      })
                     : freeze({ granted: false });
         }
         value.views = freeze(views);
@@ -1364,6 +1401,7 @@ export const createRuntimeGate = (
         request: ViewRequest,
         fail?: (column: string, message: string) => Error
     ): Promise<{
+        readonly keys: readonly Key[];
         readonly results: readonly (Row | null)[];
         readonly units: readonly Unit[];
         readonly required: number;
@@ -1374,6 +1412,7 @@ export const createRuntimeGate = (
         const views = [...required, ...optional];
         const { prepared, units } = await decide(resource, rows, views, 'normal', fail);
         return {
+            keys: prepared.map(row => row.key),
             results: prepared.map((row, index) =>
                 output(
                     row,
@@ -1578,8 +1617,12 @@ export const createRuntimeGate = (
                 return resource.key;
             },
             decide: async (resourceName, rows, request) => {
-                const { results } = await gated(resourceName, rows as readonly Row[], request);
-                return results;
+                const { keys, results } = await gated(
+                    resourceName,
+                    rows as readonly Row[],
+                    request
+                );
+                return keys.map((key, index) => ({ key, result: results[index]! }));
             },
         }),
     };

@@ -36,13 +36,14 @@ export interface PagingGate {
      */
     readonly keyColumns: (resource: string, request: PageViews) => Promise<readonly string[]>;
     /**
-     * Gates rows as `filter` does, returning each row's result in order: the row as returned, or `null` when denied.
+     * Gates rows as `filter` does, returning each row's key and result in order: the row as returned, or `null` when
+     * denied. The key is read from the gate's snapshot of the row.
      */
     readonly decide: (
         resource: string,
         rows: readonly unknown[],
         request: PageViews
-    ) => Promise<readonly (Row | null)[]>;
+    ) => Promise<readonly { readonly key: Key; readonly result: Row | null }[]>;
 }
 
 interface PageViews {
@@ -137,12 +138,8 @@ export const createPaging = (gate: PagingGate): Paging => {
             }
             const results = await gate.decide(resource, candidates, options);
             const isLast = candidates.length < batchSize;
-            for (const [index, result] of results.entries()) {
-                // Gating checked each row's key
-                const candidate = candidates[index] as Row;
-                cursor = Object.freeze(
-                    Object.fromEntries(keyColumns.map(column => [column, candidate[column]]))
-                );
+            for (const [index, { key, result }] of results.entries()) {
+                cursor = key;
                 if (result !== null) {
                     count += 1;
                     onVisible(result);

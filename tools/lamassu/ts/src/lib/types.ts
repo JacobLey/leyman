@@ -97,44 +97,66 @@ const isScalarMatch = (scalar: ScalarTypeName, value: unknown): boolean => {
 };
 
 /**
- * Checks a value handed in (a column, a loaded fact) against its declared type, and converts it to what rules read.
- * Timestamps are integer milliseconds since the epoch; a `Date` or a float is refused, so every language compares the
- * same numbers.
+ * A value as the gate holds it once checked: what rules read, and a copy of the value as handed in, which code rules
+ * and returned rows get. The copy is the gate's own (arrays and records copied, frozen), so changing the object the
+ * value came from afterwards changes neither.
+ */
+export interface CheckedValue {
+    readonly value: RuntimeValue;
+    readonly raw: unknown;
+}
+
+/**
+ * Checks a value handed in (a column, a loaded fact) against its declared type, reading it once, and converts it to
+ * what rules read. Timestamps are integer milliseconds since the epoch; a float is refused, so every language compares
+ * the same numbers.
  *
  * @param type - declared type
  * @param value - value handed in
  * @param fail - throws the caller's error, with a message saying what's wrong
- * @returns the value rules read
+ * @returns the value rules read, and the gate's copy of the value as handed in
  */
-export const toRuntimeValue = (
+export const checkValue = (
     type: TypeInfo,
     value: unknown,
     fail: (message: string) => never
-): RuntimeValue => {
+): CheckedValue => {
     if (value === null) {
-        return type.nullable ? null : fail(`is null, but ${typeName(type)} isn't nullable`);
+        return type.nullable
+            ? { value: null, raw: null }
+            : fail(`is null, but ${typeName(type)} isn't nullable`);
     }
     if (type.kind === 'scalar') {
         return isScalarMatch(type.scalar, value)
-            ? (value as boolean | number | string)
+            ? { value: value as boolean | number | string, raw: value }
             : fail(`must be ${typeName(type)}, got ${describe(value)}`);
     }
     if (type.kind === 'set') {
-        return Array.isArray(value) && value.every(item => isScalarMatch(type.element, item))
-            ? new Set(value as readonly (number | string)[])
-            : fail(`must be an array of ${type.element}s, got ${describe(value)}`);
+        if (!Array.isArray(value)) {
+            return fail(`must be an array of ${type.element}s, got ${describe(value)}`);
+        }
+        const items = [...(value as readonly unknown[])];
+        return items.every(item => isScalarMatch(type.element, item))
+            ? {
+                  value: new Set(items as readonly (number | string)[]),
+                  raw: Object.freeze(items),
+              }
+            : fail(`must be an array of ${type.element}s, got ${describe(items)}`);
     }
     if (typeof value !== 'object' || Array.isArray(value)) {
         return fail(`must be an object, got ${describe(value)}`);
     }
     const record = value as Readonly<Record<string, unknown>>;
     const out: Record<string, RuntimeValue> = {};
+    const raw: Record<string, unknown> = {};
     for (const [field, fieldType] of type.fields) {
-        out[field] = toRuntimeValue(
+        const checked = checkValue(
             fieldType,
             Object.hasOwn(record, field) ? record[field] : undefined,
             message => fail(`field ${field} ${message}`)
         );
+        out[field] = checked.value;
+        raw[field] = checked.raw;
     }
-    return out;
+    return { value: out, raw: Object.freeze(raw) };
 };

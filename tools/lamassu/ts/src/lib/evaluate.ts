@@ -52,7 +52,7 @@ export interface Env {
      */
     readonly fact: (tier: number) => LoadedFact | Unknown | undefined;
     /**
-     * The row's columns as handed in, for code rules.
+     * The columns of the row as handed in (the gate's snapshot of them), for code rules.
      */
     readonly rawRow: Readonly<Record<string, unknown>>;
     /**

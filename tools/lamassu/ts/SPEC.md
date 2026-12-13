@@ -395,6 +395,12 @@ otherwise it's a `row` error. The columns needed depend only on the views, never
 view outside the scope needs its columns too. `fromCopies` needs only the key, the views' columns, and the columns of
 their copy-safe rules (section 10).
 
+**Snapshots.** A call reads each column it needs from a row once, when it checks the row, and from then on works only
+with what it read: rules, the keys of the facts and delegations it loads, and the row it returns all come from that
+snapshot, never from the row again. A loaded row is kept, in the memo, as the loader returned it at the time. So a row
+whose object changes while the gate awaits a loader (an ORM refreshing an entity in place, say) changes nothing the
+gate decides or returns: a returned row holds exactly the values it was decided on.
+
 A call checks its arguments before reading any row, so a `usage` error wins over a `row` error: the resource, then the
 views (or, for `unsafeBypass` and `unsafeUncheckedAggregate`, the reason), then that `rows` is a list (for `read`, the
 key, then that the gate has a `load` for the resource; for `fromKeys`, that the keys are a list, then each key in order,

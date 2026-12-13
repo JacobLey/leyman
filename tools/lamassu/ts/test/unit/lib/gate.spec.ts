@@ -2189,6 +2189,183 @@ suite('gate', () => {
         });
     });
 
+    suite('Snapshot', () => {
+        const snapshotDocument = {
+            lamassu: '0.1',
+            subject: 'string',
+            facts: [{ name: 'member', type: 'set<string>' }],
+            resources: {
+                folder: {
+                    key: ['id'],
+                    // A loaded folder may leave out a column no rule of the delegation reads
+                    columns: { id: 'string', name: 'string' },
+                    immutable: [],
+                    facts: [],
+                    code: [],
+                    views: { envelope: { columns: ['id'], allow: [], deny: [], near: [] } },
+                },
+                doc: {
+                    key: ['id'],
+                    columns: {
+                        id: 'string',
+                        ws: 'string',
+                        body: 'string',
+                        tags: 'set<string>',
+                        folderId: 'string',
+                    },
+                    immutable: [],
+                    facts: [{ name: 'frozen', key: ['ws'], type: 'boolean', relation: 'key' }],
+                    code: [{ name: 'tagged', columns: ['tags'], facts: ['member'] }],
+                    views: {
+                        body: {
+                            columns: ['id', 'ws', 'body', 'tags'],
+                            allow: [
+                                {
+                                    name: 'member',
+                                    condition: {
+                                        and: [
+                                            { in: [{ column: 'ws' }, { fact: 'member' }] },
+                                            { code: 'tagged' },
+                                            {
+                                                visible: {
+                                                    view: 'folder.envelope',
+                                                    via: ['folderId'],
+                                                },
+                                            },
+                                        ],
+                                    },
+                                },
+                            ],
+                            deny: [
+                                {
+                                    name: 'frozen',
+                                    condition: { eq: [{ fact: 'frozen' }, { literal: true }] },
+                                },
+                            ],
+                            near: [],
+                        },
+                    },
+                },
+            },
+        };
+
+        test('Decides on, loads by and returns the columns it checked, whatever the object becomes while a load is awaited', async () => {
+            const seen: unknown[] = [];
+            const snapshotPolicy = definePolicy(
+                {
+                    ...snapshotDocument,
+                    resources: {
+                        ...snapshotDocument.resources,
+                        folder: {
+                            ...snapshotDocument.resources.folder,
+                            views: {
+                                envelope: {
+                                    columns: ['id'],
+                                    allow: [{ name: 'open', condition: { const: true } }],
+                                    deny: [],
+                                    near: [],
+                                },
+                            },
+                        },
+                    },
+                },
+                {
+                    code: {
+                        doc: {
+                            tagged: row => {
+                                seen.push(row.tags);
+                                return (row.tags as readonly string[]).includes('public');
+                            },
+                        },
+                    },
+                }
+            );
+            // An identity map's one object for d1, refreshed in place by another query while the gate awaits a load
+            const entity = {
+                id: 'd1',
+                ws: 'w1',
+                body: 'public draft',
+                tags: ['public'],
+                folderId: 'f1',
+            };
+            const loads: unknown[] = [];
+            const gate = createGate(snapshotPolicy, {
+                principal: ada,
+                now: 0,
+                audit: () => {},
+                sources: {
+                    facts: {
+                        member: async () => {
+                            Object.assign(entity, { ws: 'w2', body: 'w2 secret', folderId: 'f2' });
+                            entity.tags[0] = 'private';
+                            return ['w1'];
+                        },
+                    },
+                    resources: {
+                        doc: {
+                            facts: {
+                                frozen: keys => {
+                                    loads.push(keys);
+                                    return keys.map(() => false);
+                                },
+                            },
+                        },
+                        folder: {
+                            load: keys => {
+                                loads.push(keys);
+                                return keys.map(key => ({ id: key.id }));
+                            },
+                        },
+                    },
+                },
+            });
+            const { visible } = await gate.filter('doc', [entity], { views: ['body'] });
+            expect(visible).to.deep.equal([
+                { id: 'd1', ws: 'w1', body: 'public draft', tags: ['public'], views: {} },
+            ]);
+            expect(loads).to.deep.equal([[{ ws: 'w1' }], [{ id: 'f1' }]]);
+            // A code rule may run more than once for a row; every run saw the checked tags
+            expect(new Set(seen.map(tags => JSON.stringify(tags)))).to.deep.equal(
+                new Set(['["public"]'])
+            );
+            expect(Object.isFrozen(visible[0]!.tags)).to.equal(true);
+        });
+
+        test('Keeps a loaded row as it was loaded, whatever the loader does to its object later', async () => {
+            const row = { id: 'd1', ws: 'w1', body: 'draft', tags: ['public'], folderId: 'f1' };
+            const snapshotPolicy = definePolicy(snapshotDocument, {
+                code: { doc: { tagged: () => true } },
+            });
+            const gate = createGate(snapshotPolicy, {
+                principal: {
+                    kind: 'unbounded-service',
+                    name: 's',
+                    reason: 'r',
+                    scope: ['doc.body'],
+                },
+                now: 0,
+                audit: () => {},
+                sources: {
+                    facts: {},
+                    resources: {
+                        doc: {
+                            load: keys => keys.map(() => row),
+                            facts: { frozen: keys => keys.map(() => false) },
+                        },
+                    },
+                },
+            });
+            const first = await gate.read('doc', { id: 'd1' }, { views: ['body'] });
+            Object.assign(row, { body: 'changed' });
+            row.tags.push('x');
+            expect(await gate.read('doc', { id: 'd1' }, { views: ['body'] })).to.deep.equal(first);
+            expect(first).to.deep.equal({
+                found: true,
+                value: { id: 'd1', ws: 'w1', body: 'draft', tags: ['public'], views: {} },
+            });
+        });
+    });
+
     suite('Properties', () => {
         const gateFor = (
             random: RandomWorld,

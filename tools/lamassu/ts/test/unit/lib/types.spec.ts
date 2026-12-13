@@ -1,11 +1,11 @@
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
-import { parseFactType, parseValueType, toRuntimeValue, typeName } from '#internal/lib/types.js';
+import { checkValue, parseFactType, parseValueType, typeName } from '#internal/lib/types.js';
 
 const convert = (type: Parameters<typeof parseFactType>[0], value: unknown): unknown =>
-    toRuntimeValue(parseFactType(type), value, message => {
+    checkValue(parseFactType(type), value, message => {
         throw new TypeError(message);
-    });
+    }).value;
 
 suite('types', () => {
     test('Names every type the way documents write it', () => {
@@ -15,7 +15,7 @@ suite('types', () => {
         expect(typeName(parseFactType({ fields: {}, nullable: false }))).to.equal('record');
     });
 
-    suite('toRuntimeValue', () => {
+    suite('checkValue', () => {
         test('Keeps scalars', () => {
             expect(convert('string', 'a')).to.equal('a');
             expect(convert('boolean', false)).to.equal(false);
