@@ -1,5 +1,10 @@
 import type { CodeImplementations } from '#internal/lib/analyze.js';
-import type { Condition, PolicyDocument, RuleDocument } from '#internal/lib/document.js';
+import type {
+    Condition,
+    PolicyDocument,
+    RuleDocument,
+    ViewDocument,
+} from '#internal/lib/document.js';
 import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { Principal } from '#internal/lib/principal.js';
 import * as fc from 'fast-check';
@@ -46,6 +51,9 @@ const leaves: readonly Condition[] = [
     { ge: [{ column: 'level' }, { fact: 'profile', field: 'level' }] },
     { in: [{ literal: 'a' }, { fact: 'notes' }] },
     { intersects: [{ fact: 'notes' }, { fact: 'kinds' }] },
+    { in: [{ column: 'level' }, { literal: [10, 2, 1] }] },
+    { in: [{ context: 'subject' }, { fact: 'members' }] },
+    { eq: [{ fact: 'pinned' }, { fact: 'byOwner' }] },
 ];
 
 const delegations: readonly Condition[] = [
@@ -92,6 +100,70 @@ const view = (columns: readonly string[], pool: readonly Condition[]) =>
     });
 
 /**
+ * The scope lab's policy, with the given views.
+ *
+ * @param views - its two views, `base` and `full`
+ * @param views.base - a view of `id` and `kind`
+ * @param views.full - a view of `id` and `level`
+ * @returns the policy document
+ */
+export const scopeLabDocument = (views: {
+    readonly base: ViewDocument;
+    readonly full: ViewDocument;
+}): PolicyDocument => ({
+    lamassu: '0.1',
+    subject: 'integer',
+    facts: [
+        { name: 'kinds', type: 'set<string>' },
+        { name: 'maxLevel', type: 'integer?' },
+        { name: 'clearance', type: 'boolean' },
+        { name: 'profile', type: { fields: { level: 'integer?' }, nullable: true } },
+    ],
+    resources: {
+        item: {
+            key: ['id'],
+            columns: {
+                id: 'integer',
+                kind: 'string?',
+                tags: 'set<string>?',
+                level: 'integer?',
+                flag: 'boolean?',
+                ownerId: 'integer?',
+                parentId: 'integer?',
+            },
+            immutable: [],
+            facts: [
+                { name: 'labels', key: ['id'], type: 'set<string>', relation: 'key' },
+                {
+                    name: 'grant',
+                    key: ['id'],
+                    type: {
+                        fields: { until: 'timestamp?', level: 'integer?' },
+                        nullable: true,
+                    },
+                    relation: 'keyAndSubject',
+                },
+                { name: 'pinned', key: ['id'], type: 'boolean', relation: 'key' },
+                { name: 'byOwner', key: ['ownerId'], type: 'boolean', relation: 'key' },
+                { name: 'opaque', key: ['id'], type: 'set<string>' },
+                { name: 'members', key: ['id'], type: 'set<integer>', relation: 'key' },
+                {
+                    name: 'notes',
+                    key: ['ownerId'],
+                    type: 'set<string>',
+                    relation: 'keyAndSubject',
+                },
+            ],
+            code: [
+                { name: 'odd', columns: ['id'], facts: [] },
+                { name: 'cleared', columns: [], facts: ['clearance', 'pinned'] },
+            ],
+            views,
+        },
+    },
+});
+
+/**
  * Random policies over the scope lab's schema.
  */
 export const scopeLabPolicy: fc.Arbitrary<PolicyDocument> = fc
@@ -99,60 +171,10 @@ export const scopeLabPolicy: fc.Arbitrary<PolicyDocument> = fc
         base: view(['id', 'kind'], leaves),
         full: view(['id', 'level'], [...leaves, ...delegations]),
     })
-    .map(views => ({
-        lamassu: '0.1',
-        subject: 'integer',
-        facts: [
-            { name: 'kinds', type: 'set<string>' },
-            { name: 'maxLevel', type: 'integer?' },
-            { name: 'clearance', type: 'boolean' },
-            { name: 'profile', type: { fields: { level: 'integer?' }, nullable: true } },
-        ],
-        resources: {
-            item: {
-                key: ['id'],
-                columns: {
-                    id: 'integer',
-                    kind: 'string?',
-                    tags: 'set<string>?',
-                    level: 'integer?',
-                    flag: 'boolean?',
-                    ownerId: 'integer?',
-                    parentId: 'integer?',
-                },
-                immutable: [],
-                facts: [
-                    { name: 'labels', key: ['id'], type: 'set<string>', relation: 'key' },
-                    {
-                        name: 'grant',
-                        key: ['id'],
-                        type: {
-                            fields: { until: 'timestamp?', level: 'integer?' },
-                            nullable: true,
-                        },
-                        relation: 'keyAndSubject',
-                    },
-                    { name: 'pinned', key: ['id'], type: 'boolean', relation: 'key' },
-                    { name: 'byOwner', key: ['ownerId'], type: 'boolean', relation: 'key' },
-                    { name: 'opaque', key: ['id'], type: 'set<string>' },
-                    {
-                        name: 'notes',
-                        key: ['ownerId'],
-                        type: 'set<string>',
-                        relation: 'keyAndSubject',
-                    },
-                ],
-                code: [
-                    { name: 'odd', columns: ['id'], facts: [] },
-                    { name: 'cleared', columns: [], facts: ['clearance', 'pinned'] },
-                ],
-                views,
-            },
-        },
-    }));
+    .map(views => scopeLabDocument(views));
 
 /**
- * The lab's code rule: true for an odd id.
+ * The lab's code rules: `odd` for an odd id, `cleared` when both its facts are true.
  */
 export const scopeLabCode: CodeImplementations = {
     item: {
@@ -212,6 +234,10 @@ export const scopeLabWorld: fc.Arbitrary<{
         pinned: fc.option(fc.tuple(...ids.map(() => fc.boolean())), { nil: undefined, freq: 8 }),
         byOwner: fc.option(fc.tuple(fc.boolean(), fc.boolean()), { nil: undefined, freq: 8 }),
         notes: fc.option(fc.tuple(strings, strings), { nil: undefined, freq: 8 }),
+        members: fc.option(fc.tuple(...ids.map(() => fc.subarray([1, 2, 3]))), {
+            nil: undefined,
+            freq: 8,
+        }),
         opaque: fc.option(fc.tuple(...ids.map(() => strings)), { nil: undefined, freq: 8 }),
         isLoaded: fc.boolean(),
     })
@@ -223,7 +249,7 @@ export const scopeLabWorld: fc.Arbitrary<{
             }
         }
         const rowFacts: Record<string, { key: Record<string, unknown>; value: unknown }[]> = {};
-        for (const name of ['labels', 'grant', 'pinned', 'opaque'] as const) {
+        for (const name of ['labels', 'grant', 'pinned', 'opaque', 'members'] as const) {
             const values = facts[name];
             if (values !== undefined) {
                 rowFacts[name] = ids.map((id, index) => ({ key: { id }, value: values[index] }));

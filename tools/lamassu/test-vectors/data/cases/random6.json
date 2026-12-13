@@ -278,6 +278,7 @@
               "body"
             ],
             "widened": [],
+            "subject": "ada",
             "exact": true,
             "branches": [],
             "filter": {
@@ -345,6 +346,7 @@
               "envelope"
             ],
             "widened": [],
+            "subject": "ada",
             "exact": true,
             "branches": [],
             "filter": {
@@ -407,6 +409,7 @@
               "content"
             ],
             "widened": [],
+            "subject": "ada",
             "exact": true,
             "branches": [],
             "filter": {

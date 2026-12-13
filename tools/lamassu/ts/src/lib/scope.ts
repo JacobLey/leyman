@@ -1,7 +1,6 @@
 import type { CompiledPolicy, RowFactInfo } from '#internal/lib/analyze.js';
 import type { Condition, Operand } from '#internal/lib/document.js';
 import type { RuntimeValue } from '#internal/lib/types.js';
-import { byCodeUnit } from '#internal/lib/document.js';
 
 /**
  * A value a scope filter reads (SPEC.md, "Scope"): a column of the row, a field of a related record or the element of
@@ -85,6 +84,10 @@ export interface Widened {
 export interface Scope {
     readonly resource: string;
     readonly views: readonly string[];
+    /**
+     * The principal's subject, which a `keyAndSubject` relation is matched on, or `null` for none.
+     */
+    readonly subject: number | string | null;
     /**
      * Whether the filter is exactly the rows the gate allows, given each relational loader keeps its relation: true
      * when nothing was widened.
@@ -234,12 +237,11 @@ const absentValue = (info: RowFactInfo): RuntimeValue => {
  */
 const valueTerm = (value: RuntimeValue): ScopeTerm => {
     if (value instanceof Set) {
-        const items = [...(value as ReadonlySet<number | string>)];
-        return {
-            value: items.every(item => typeof item === 'number')
-                ? items.toSorted((a, b) => a - b)
-                : (items as string[]).toSorted(byCodeUnit),
-        };
+        // `<` orders numbers by value and strings by code unit
+        const items = [...(value as ReadonlySet<number | string>)].toSorted(
+            (a, b) => Number(a > b) - Number(a < b)
+        );
+        return { value: items as readonly number[] | readonly string[] };
     }
     return { value: value as boolean | number | string };
 };
@@ -281,6 +283,18 @@ const operandsOf = (condition: Condition): readonly Operand[] =>
         ? [condition.isNull]
         : (Object.values(condition)[0] as readonly Operand[]);
 
+/**
+ * What a condition reads per row: whether it reads columns, whether it runs a delegation or code rule, and the row
+ * facts it reads.
+ */
+interface Reads {
+    hasColumns: boolean;
+    isOpaque: boolean;
+    readonly rowFacts: Set<string>;
+}
+
+const emptyReads = (): Reads => ({ hasColumns: false, isOpaque: false, rowFacts: new Set() });
+
 const viewIdParts = (id: string): readonly [string, string] => id.split('.') as [string, string];
 
 /**
@@ -317,10 +331,8 @@ const comparison = (
     const terms = operands.map(operand =>
         operand.kind === 'term' ? operand.term : valueTerm(operand.value)
     ) as [ScopeTerm, ScopeTerm];
-    if (
-        (op === 'in' || op === 'intersects') &&
-        operands.some(operand => operand.kind === 'fixed' && isEmptySet(operand.value))
-    ) {
+    // Only `in` and `intersects` read sets
+    if (operands.some(operand => operand.kind === 'fixed' && isEmptySet(operand.value))) {
         // Nothing is in an empty set: false, or (negated) true wherever the other side isn't null. Folded here,
         // since SQL's `x = ANY('{}')` is false even for a null x, where the rule is unknown
         const nonNull = terms
@@ -357,10 +369,7 @@ const setLeaf = (
     other: Classified & { kind: 'fixed' | 'term' },
     isNegated: boolean
 ): ScopeFilter => {
-    if (
-        other.kind === 'fixed' &&
-        (other.value === null || (op === 'intersects' && isEmptySet(other.value)))
-    ) {
+    if (other.kind === 'fixed' && (other.value === null || isEmptySet(other.value))) {
         // Unknown, or nothing intersects an empty set (the set fact itself is never null)
         return { const: other.value !== null && isNegated };
     }
@@ -450,7 +459,7 @@ export const createScopeDeriver = (context: ScopeContext): ScopeDeriver => {
             return { kind: 'unknown' };
         }
         const reading = readings.get(operand.fact);
-        if (reading === 'absent' || (info.relation !== null && isUnmatchable(info))) {
+        if (reading === 'absent' || isUnmatchable(info)) {
             return pick(absentValue(info));
         }
         if (reading === 'present') {
@@ -466,14 +475,14 @@ export const createScopeDeriver = (context: ScopeContext): ScopeDeriver => {
     };
 
     /**
-     * What a condition reads per row: columns, row facts, delegations and code rules. Viewer facts, literals, `now`
+     * What a condition reads per row: columns, row facts, and delegations or code rules. Viewer facts, literals, `now`
      * and the subject are known for the request.
      *
      * @param condition - a rule's condition, or part of one
-     * @param out - what it reads, as `column`, `visible`, `code`, or `fact:<name>`
+     * @param out - what it reads so far, added to
      * @returns `out`
      */
-    const reads = (condition: Condition, out: Set<string> = new Set()): Set<string> => {
+    const reads = (condition: Condition, out: Reads = emptyReads()): Reads => {
         if ('and' in condition || 'or' in condition) {
             const parts = 'and' in condition ? condition.and : condition.or;
             for (const part of parts) {
@@ -482,14 +491,14 @@ export const createScopeDeriver = (context: ScopeContext): ScopeDeriver => {
         } else if ('not' in condition) {
             reads(condition.not, out);
         } else if ('visible' in condition || 'code' in condition) {
-            out.add('visible' in condition ? 'visible' : 'code');
+            out.isOpaque = true;
         } else if (!('const' in condition)) {
             const operands = operandsOf(condition);
             for (const operand of operands) {
                 if ('column' in operand) {
-                    out.add('column');
+                    out.hasColumns = true;
                 } else if ('fact' in operand && !policy.viewerFacts.has(operand.fact)) {
-                    out.add(`fact:${operand.fact}`);
+                    out.rowFacts.add(operand.fact);
                 }
             }
         }
@@ -513,16 +522,10 @@ export const createScopeDeriver = (context: ScopeContext): ScopeDeriver => {
         isColumnAllowed: boolean
     ): string | null => {
         const found = reads(condition);
-        const facts = [...found].filter(item => item.startsWith('fact:'));
-        if (
-            facts.length !== 1 ||
-            found.has('visible') ||
-            found.has('code') ||
-            (!isColumnAllowed && found.has('column'))
-        ) {
+        if (found.rowFacts.size !== 1 || found.isOpaque || (!isColumnAllowed && found.hasColumns)) {
             return null;
         }
-        const name = facts[0]!.slice('fact:'.length);
+        const [name] = found.rowFacts as unknown as [string];
         const info = policy.resources.get(resource)!.rowFacts.get(name)!;
         return info.relation !== null &&
             info.type.kind !== 'set' &&
@@ -584,10 +587,8 @@ export const createScopeDeriver = (context: ScopeContext): ScopeDeriver => {
             // eslint-disable-next-line @typescript-eslint/no-use-before-define -- derive and delegation recurse into each other
             return delegation(resource, condition.visible, isNegated, path);
         }
-        const [op, operands] =
-            'isNull' in condition
-                ? ['isNull', [condition.isNull]]
-                : (Object.entries(condition)[0] as [string, readonly Operand[]]);
+        const [op] = Object.keys(condition) as [string];
+        const operands = operandsOf(condition);
         const classified = operands.map(operand => classify(resource, operand, readings));
         if (classified.some(operand => operand.kind === 'unknown')) {
             return exactly(FALSE);
@@ -774,6 +775,7 @@ export const createScopeDeriver = (context: ScopeContext): ScopeDeriver => {
                 resource,
                 views,
                 widened,
+                subject: context.subject,
                 exact: widened.length === 0,
                 branches: isNothing ? [] : kept.map(part => part.filter),
                 filter: isNothing ? FALSE : filter.filter,
@@ -816,7 +818,8 @@ export const scopeViewerFacts = (
         } else if (!('const' in condition) && !('code' in condition)) {
             const operands = operandsOf(condition);
             for (const operand of operands) {
-                if ('fact' in operand && policy.viewerFacts.has(operand.fact)) {
+                // Row facts are left out below
+                if ('fact' in operand) {
                     found.add(operand.fact);
                 }
             }
@@ -906,7 +909,7 @@ export const staticWidening = (
  * @param policy - the compiled policy
  * @param viewId - `resource.view`
  * @param play - whose rules are in play
- * @returns every widened leaf, in walk order, each once
+ * @returns every widened leaf, in walk order
  */
 export const staticViewWidening = (
     policy: CompiledPolicy,
@@ -943,11 +946,8 @@ export const staticViewWidening = (
                 isNegated,
                 path
             );
-            for (const item of widened) {
-                if (out.every(known => known.path !== item.path)) {
-                    out.push(item);
-                }
-            }
+            // Each view is walked once, so each leaf comes once
+            out.push(...widened);
             for (const target of delegates) {
                 visit(target);
             }

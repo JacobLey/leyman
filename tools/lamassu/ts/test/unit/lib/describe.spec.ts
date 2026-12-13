@@ -141,4 +141,79 @@ suite('describeCompiled', () => {
             widened: [],
         });
     });
+
+    test('Widens a comparison of two row facts, or of one set fact with itself, but not of one record', () => {
+        let document = copyDocument();
+        const at = '/resources/document/views/envelope';
+        for (const [pointer, value] of [
+            [
+                `${at}/allow/4`,
+                {
+                    name: 'twoFacts',
+                    condition: {
+                        intersects: [{ fact: 'share', field: 'views' }, { fact: 'orgAncestors' }],
+                    },
+                },
+            ],
+            [
+                `${at}/allow/5`,
+                {
+                    name: 'setTwice',
+                    condition: { intersects: [{ fact: 'orgAncestors' }, { fact: 'orgAncestors' }] },
+                },
+            ],
+            [
+                `${at}/allow/6`,
+                {
+                    name: 'recordTwice',
+                    condition: {
+                        eq: [
+                            { fact: 'share', field: 'expiresAt' },
+                            { fact: 'share', field: 'expiresAt' },
+                        ],
+                    },
+                },
+            ],
+            // A second delegation to the same view lists its widened leaves once
+            [
+                `${at}/allow/7`,
+                {
+                    name: 'inFolderAgain',
+                    condition: { visible: { view: 'folder.envelope', via: ['folderId'] } },
+                },
+            ],
+            [
+                '/resources/folder/views/envelope/allow/2',
+                {
+                    name: 'tagged',
+                    condition: { intersects: [{ fact: 'orgAncestors' }, { fact: 'orgAncestors' }] },
+                },
+            ],
+        ] as const) {
+            document = setAt(document, pointer, value);
+        }
+        const description = describeCompiled(analyze(document as never, {}));
+        const envelope = description.resources.document?.views.envelope;
+        expect(envelope?.allow.slice(4).map(rule => rule.scope)).to.deep.equal([
+            {
+                exact: false,
+                widened: [{ path: `${at}/allow/4/condition`, reason: 'two-row-facts' }],
+            },
+            {
+                exact: false,
+                widened: [{ path: `${at}/allow/5/condition`, reason: 'two-row-facts' }],
+            },
+            { exact: true, widened: [] },
+            { exact: true, widened: [] },
+        ]);
+        // The folder's leaf comes in with the first delegation to it, before the document's later rules
+        expect(envelope?.scope.user.widened).to.deep.equal([
+            {
+                path: '/resources/folder/views/envelope/allow/2/condition',
+                reason: 'two-row-facts',
+            },
+            { path: `${at}/allow/4/condition`, reason: 'two-row-facts' },
+            { path: `${at}/allow/5/condition`, reason: 'two-row-facts' },
+        ]);
+    });
 });

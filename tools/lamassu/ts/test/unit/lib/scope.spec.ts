@@ -1,5 +1,11 @@
-import type { PolicyDocument } from '#internal/lib/document.js';
+import type {
+    Condition,
+    PolicyDocument,
+    RuleDocument,
+    ViewDocument,
+} from '#internal/lib/document.js';
 import type { RuntimeSources } from '#internal/lib/gate.js';
+import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { Principal } from '#internal/lib/principal.js';
 import type { Scope } from '#internal/lib/scope.js';
 import type { ScopeWorld } from '#test/helpers/scope-memory.js';
@@ -13,12 +19,14 @@ import { domainDocument } from '#test/helpers/domain.js';
 import { isMissingRequired, randomPolicy, subjectOf } from '#test/helpers/reference.js';
 import {
     scopeLabCode,
+    scopeLabDocument,
     scopeLabPolicy,
     scopeLabPrincipal,
     scopeLabWorld,
 } from '#test/helpers/scope-lab.js';
 import { isInScope } from '#test/helpers/scope-memory.js';
 import { randomPrincipal, randomRequest, randomWorld } from '#test/helpers/world.js';
+import { renderScope } from '#test/vectors/vectors.js';
 
 type Row = Readonly<Record<string, unknown>>;
 
@@ -209,5 +217,389 @@ suite('Scope', () => {
             { numRuns: 2000 }
         );
         expect(counts.exact).to.be.greaterThan(counts.runs / 4);
+    });
+
+    suite('Writes each construct as SPEC.md section 12 says', () => {
+        const ruleList = (prefix: string, conditions: readonly Condition[] = []): RuleDocument[] =>
+            conditions.map((condition, index) => ({ name: `${prefix}${index}`, condition }));
+        const viewOf = (
+            columns: readonly string[],
+            rules: { readonly allow?: readonly Condition[]; readonly deny?: readonly Condition[] }
+        ): ViewDocument => ({
+            columns,
+            allow: ruleList('allow', rules.allow),
+            deny: ruleList('deny', rules.deny),
+            near: [],
+        });
+        const labScope = async (
+            rules: {
+                readonly allow?: readonly Condition[];
+                readonly deny?: readonly Condition[];
+                readonly full?: readonly Condition[];
+            },
+            options: {
+                readonly principal?: Principal;
+                readonly facts?: Readonly<Record<string, unknown>>;
+            } = {}
+        ): Promise<Scope> => {
+            const policy = definePolicy(
+                scopeLabDocument({
+                    base: viewOf(['id', 'kind'], rules),
+                    full: viewOf(['id', 'level'], { allow: rules.full ?? [] }),
+                }),
+                { code: scopeLabCode }
+            );
+            const empty: readonly unknown[] = [];
+            const { sources } = memorySources(policy, {
+                facts: options.facts ?? { kinds: ['b'], maxLevel: 1, clearance: true },
+                resources: {
+                    item: {
+                        rows: [],
+                        facts: Object.fromEntries(
+                            [
+                                'labels',
+                                'grant',
+                                'pinned',
+                                'byOwner',
+                                'opaque',
+                                'notes',
+                                'members',
+                            ].map(name => [name, empty])
+                        ),
+                    },
+                },
+            } as MemoryWorld);
+            const gate = createGate(policy, {
+                sources,
+                principal: (options.principal ?? { kind: 'user', id: 1 }) as never,
+                now: 1000,
+                audit: () => {},
+            });
+            return gate.scope('item', { views: ['base'] });
+        };
+        const anyRow: Condition = { const: true };
+        const unbounded: Principal = {
+            kind: 'unbounded-service',
+            name: 'indexer',
+            reason: 'reindex',
+            scope: ['item.base', 'item.full'],
+        };
+        const at = '/resources/item/views/base';
+
+        test('Sorts set values, strings by code unit and integers by value', async () => {
+            const text = renderScope(
+                await labScope({
+                    allow: [
+                        { intersects: [{ column: 'tags' }, { literal: ['b', 'a'] }] },
+                        { in: [{ column: 'level' }, { literal: [10, 2, 1] }] },
+                    ],
+                })
+            );
+            expect(text).to.equal('exact: tags && ["a","b"] | level in [1,2,10]; true');
+        });
+
+        test('Folds an empty set, keeping a negated test unknown where the other side is null', async () => {
+            expect(
+                renderScope(
+                    await labScope({ allow: [{ in: [{ column: 'kind' }, { literal: [] }] }] })
+                )
+            ).to.equal('exact: nothing; false');
+            const text = renderScope(
+                await labScope({
+                    allow: [anyRow],
+                    deny: [
+                        { in: [{ column: 'kind' }, { literal: [] }] },
+                        { intersects: [{ literal: [] }, { column: 'tags' }] },
+                    ],
+                })
+            );
+            expect(text).to.equal('exact: true; (not kind is null and not tags is null)');
+        });
+
+        test('Pushes negation to the leaves, ruling out a null element of a set column', async () => {
+            const text = renderScope(
+                await labScope({
+                    allow: [anyRow],
+                    deny: [
+                        { in: [{ column: 'kind' }, { column: 'tags' }] },
+                        { in: [{ literal: 'a' }, { column: 'tags' }] },
+                        { in: [{ column: 'kind' }, { literal: ['a'] }] },
+                        { intersects: [{ column: 'tags' }, { column: 'tags' }] },
+                        {
+                            or: [
+                                { eq: [{ column: 'level' }, { literal: 1 }] },
+                                { ne: [{ column: 'level' }, { literal: 2 }] },
+                                { lt: [{ column: 'level' }, { literal: 3 }] },
+                                { le: [{ column: 'level' }, { literal: 4 }] },
+                                { gt: [{ column: 'level' }, { literal: 5 }] },
+                                { ge: [{ column: 'level' }, { literal: 6 }] },
+                            ],
+                        },
+                    ],
+                })
+            );
+            expect(text).to.equal(
+                'exact: true; ((not kind is null and not kind in tags) and not "a" in tags and not kind in ["a"] and ' +
+                    'not tags && tags and ' +
+                    '(level <> 1 and level = 2 and level >= 3 and level > 4 and level <= 5 and level < 6))'
+            );
+        });
+
+        test('Reads a set fact through its relation', async () => {
+            expect(
+                renderScope(
+                    await labScope({
+                        allow: [
+                            { in: [{ literal: 'x' }, { fact: 'labels' }] },
+                            { intersects: [{ fact: 'labels' }, { column: 'tags' }] },
+                        ],
+                        deny: [
+                            { in: [{ column: 'kind' }, { fact: 'labels' }] },
+                            { intersects: [{ literal: ['b', 'a'] }, { fact: 'labels' }] },
+                        ],
+                    })
+                )
+            ).to.equal(
+                'exact: some labels[@ = "x"] | some labels[@ in tags]; ' +
+                    '((not kind is null and no labels[@ = kind]) and no labels[@ in ["a","b"]])'
+            );
+            const scope = await labScope({
+                allow: [{ intersects: [{ fact: 'labels' }, { column: 'tags' }] }],
+            });
+            expect(scope.branches).to.deep.equal([
+                {
+                    related: {
+                        fact: 'labels',
+                        where: { in: [{ element: true }, { column: 'tags' }] },
+                    },
+                },
+            ]);
+            // Nothing intersects an empty set, so the denial never holds
+            expect(
+                renderScope(
+                    await labScope(
+                        {
+                            allow: [anyRow],
+                            deny: [{ intersects: [{ fact: 'kinds' }, { fact: 'labels' }] }],
+                        },
+                        { facts: { kinds: [], clearance: true } }
+                    )
+                )
+            ).to.equal('exact: true; true');
+            // No subject is unknown in a set, so the denial holds
+            expect(
+                renderScope(
+                    await labScope(
+                        {
+                            allow: [anyRow],
+                            deny: [{ in: [{ context: 'subject' }, { fact: 'members' }] }],
+                        },
+                        { principal: unbounded }
+                    )
+                )
+            ).to.equal('exact: nothing; false');
+        });
+
+        test('Gives a fact matched on the subject its absent value when there is none', async () => {
+            const notes: Condition = { in: [{ literal: 'a' }, { fact: 'notes' }] };
+            expect(
+                renderScope(await labScope({ deny: [notes] }, { principal: unbounded }))
+            ).to.equal('exact: true; true');
+            expect(
+                renderScope(
+                    await labScope(
+                        { deny: [notes, { isNull: { fact: 'grant' } }] },
+                        { principal: unbounded }
+                    )
+                )
+            ).to.equal('exact: nothing; false');
+        });
+
+        test('Groups a record or boolean fact only where nothing else is read per row but a compared column', async () => {
+            const grant: Condition = { isNull: { fact: 'grant' } };
+            const pinned: Condition = { eq: [{ fact: 'pinned' }, { literal: true }] };
+            const scope = await labScope({
+                allow: [
+                    { or: [{ not: grant }, pinned] },
+                    { or: [grant, pinned] },
+                    { and: [grant, { eq: [{ column: 'level' }, { literal: 1 }] }] },
+                    { eq: [{ fact: 'grant', field: 'level' }, { column: 'level' }] },
+                    { and: [{ visible: { view: 'item.full', via: ['parentId'] } }, grant] },
+                    { and: [{ code: 'odd' }, grant] },
+                    {
+                        or: [
+                            { isNull: { fact: 'grant', field: 'level' } },
+                            { eq: [{ column: 'level' }, { literal: 1 }] },
+                        ],
+                    },
+                    {
+                        or: [
+                            { isNull: { fact: 'grant', field: 'until' } },
+                            { gt: [{ fact: 'grant', field: 'until' }, { context: 'now' }] },
+                        ],
+                    },
+                ],
+                full: [anyRow],
+            });
+            expect(renderScope(scope)).to.equal(
+                'widened: (some grant[true] or some pinned[true]) | (no grant[true] or some pinned[true]) | ' +
+                    '(no grant[true] and level = 1) | some grant[@.level = level] | ' +
+                    '(parentId in item.full[true] and no grant[true]) | no grant[true] | ' +
+                    '((some grant[@.level is null] or no grant[true]) or level = 1) | ' +
+                    '(some grant[(@.until is null or @.until > 1000)] or no grant[true]); true'
+            );
+            expect(scope.widened).to.deep.equal([
+                { path: `${at}/allow/5/condition/and/0`, reason: 'code' },
+            ]);
+        });
+
+        test('Widens what has no filter, and only that, each place once', async () => {
+            const { widened } = await labScope({
+                allow: [
+                    { code: 'cleared' },
+                    { not: { code: 'odd' } },
+                    { eq: [{ fact: 'pinned' }, { fact: 'byOwner' }] },
+                    { in: [{ literal: 'x' }, { fact: 'opaque' }] },
+                    { intersects: [{ fact: 'labels' }, { fact: 'labels' }] },
+                    { visible: { view: 'item.full', via: ['parentId'] } },
+                    { visible: { view: 'item.full', via: ['id'] } },
+                ],
+                full: [{ code: 'odd' }],
+            });
+            // `cleared` reads `clearance`, which has no source: false, so nothing to widen
+            expect(
+                renderScope(
+                    await labScope({ allow: [{ code: 'cleared' }] }, { facts: { kinds: [] } })
+                )
+            ).to.equal('exact: nothing; false');
+            expect(widened).to.deep.equal([
+                { path: `${at}/allow/0/condition`, reason: 'code' },
+                { path: `${at}/allow/1/condition/not`, reason: 'code' },
+                { path: `${at}/allow/2/condition`, reason: 'two-row-facts' },
+                { path: `${at}/allow/3/condition`, reason: 'opaque-fact' },
+                { path: `${at}/allow/4/condition`, reason: 'two-row-facts' },
+                { path: '/resources/item/views/full/allow/0/condition', reason: 'code' },
+            ]);
+        });
+
+        test('Folds what the request knows', async () => {
+            expect(
+                renderScope(
+                    await labScope({ allow: [{ gt: [{ fact: 'maxLevel' }, { literal: 0 }] }] })
+                )
+            ).to.equal('exact: true; true');
+            // Outside the scope, a delegation is unknown: never true, and negated only where there is no such row
+            const delegated: Principal = {
+                kind: 'delegated',
+                user: 1,
+                agent: 'assistant',
+                scope: ['item.base'],
+            };
+            const delegation: Condition = { visible: { view: 'item.full', via: ['parentId'] } };
+            expect(
+                renderScope(
+                    await labScope(
+                        { allow: [anyRow, delegation], deny: [delegation], full: [anyRow] },
+                        { principal: delegated }
+                    )
+                )
+            ).to.equal('exact: true; parentId is null');
+        });
+
+        test('Inlines only a delegation to the same row, by all its key columns', async () => {
+            const policy = definePolicy({
+                lamassu: '0.1',
+                subject: 'integer',
+                facts: [],
+                resources: {
+                    a: {
+                        key: ['id'],
+                        columns: { id: 'integer' },
+                        immutable: [],
+                        facts: [],
+                        code: [],
+                        views: {
+                            main: {
+                                columns: ['id'],
+                                allow: [
+                                    {
+                                        name: 'c',
+                                        condition: { visible: { view: 'c.main', via: ['id'] } },
+                                    },
+                                ],
+                                deny: [],
+                                near: [],
+                            },
+                        },
+                    },
+                    c: {
+                        key: ['id'],
+                        columns: { id: 'integer', open: 'boolean' },
+                        immutable: [],
+                        facts: [],
+                        code: [],
+                        views: {
+                            main: {
+                                columns: ['id'],
+                                allow: [
+                                    {
+                                        name: 'open',
+                                        condition: { eq: [{ column: 'open' }, { literal: true }] },
+                                    },
+                                ],
+                                deny: [],
+                                near: [],
+                            },
+                        },
+                    },
+                    b: {
+                        key: ['id', 'part'],
+                        columns: { id: 'integer', part: 'integer', other: 'integer' },
+                        immutable: [],
+                        facts: [],
+                        code: [],
+                        views: {
+                            main: {
+                                columns: ['id', 'part'],
+                                allow: [
+                                    {
+                                        name: 'one',
+                                        condition: { eq: [{ column: 'other' }, { literal: 1 }] },
+                                    },
+                                ],
+                                deny: [],
+                                near: [],
+                            },
+                            other: {
+                                columns: ['id', 'part'],
+                                allow: [
+                                    {
+                                        name: 'main',
+                                        condition: {
+                                            visible: { view: 'b.main', via: ['id', 'other'] },
+                                        },
+                                    },
+                                ],
+                                deny: [],
+                                near: [],
+                            },
+                        },
+                    },
+                },
+            });
+            const noRows = (): null[] => [];
+            const gate = createGate(policy, {
+                principal: { kind: 'user', id: 1 },
+                now: 0,
+                audit: () => {},
+                sources: { facts: {}, resources: { b: { load: noRows }, c: { load: noRows } } },
+            });
+            expect(renderScope(await gate.scope('a', { views: ['main'] }))).to.equal(
+                'exact: id in c.main[open = true]; true'
+            );
+            expect(renderScope(await gate.scope('b', { views: ['other'] }))).to.equal(
+                'exact: id,other in b.main[other = 1]; true'
+            );
+        });
     });
 });

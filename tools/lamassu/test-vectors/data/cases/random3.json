@@ -186,6 +186,7 @@
               "body"
             ],
             "widened": [],
+            "subject": null,
             "exact": true,
             "branches": [],
             "filter": {
@@ -315,6 +316,7 @@
               "envelope"
             ],
             "widened": [],
+            "subject": null,
             "exact": true,
             "branches": [],
             "filter": {
@@ -387,6 +389,7 @@
               "content"
             ],
             "widened": [],
+            "subject": null,
             "exact": true,
             "branches": [],
             "filter": {

@@ -598,6 +598,7 @@
               "main"
             ],
             "widened": [],
+            "subject": null,
             "exact": true,
             "branches": [
               {
@@ -786,6 +787,7 @@
               "main"
             ],
             "widened": [],
+            "subject": 9,
             "exact": true,
             "branches": [
               {
@@ -1035,6 +1037,7 @@
                 "reason": "opaque-fact"
               }
             ],
+            "subject": 8,
             "exact": false,
             "branches": [
               {
@@ -1195,6 +1198,7 @@
               "main"
             ],
             "widened": [],
+            "subject": 9,
             "exact": true,
             "branches": [
               {
@@ -1269,6 +1273,7 @@
               "main"
             ],
             "widened": [],
+            "subject": 9,
             "exact": true,
             "branches": [],
             "filter": {

@@ -677,8 +677,8 @@ no relation, compares two row facts, or delegates under a `not`), the scope is *
 A widened scope is still a superset: the rows a query returns are then handed to the gate, which drops the rest.
 
 ```text
-Scope     = { "resource": Name, "views": [Name ...1+], "widened": [Widened ...], "exact": boolean,
-              "branches": [Filter ...], "filter": Filter }
+Scope     = { "resource": Name, "views": [Name ...1+], "subject": string | integer | null,
+              "widened": [Widened ...], "exact": boolean, "branches": [Filter ...], "filter": Filter }
 Widened   = { "path": string, "reason": WidenReason }
 WidenReason = "code" | "negated-visible" | "opaque-fact" | "two-row-facts"
 Filter    = { "const": boolean } | { "and": [Filter ...2+] } | { "or": [Filter ...2+] }
@@ -693,8 +693,8 @@ Term      = { "column": Name } | { "field": Name } | { "element": true }
 
 A row is in the scope when some branch holds and the filter holds, with section 4's three-valued meaning (a row whose
 filter is unknown isn't in it), which is SQL's: a translator writes each node as the SQL that means the same.
-`related` holds when some row of the fact's relation matches the row (on the fact's key columns, and the subject for
-`keyAndSubject`) and satisfies `where`, in which `field` is a column of that relation row and `element` the set
+`related` holds when some row of the fact's relation matches the row (on the fact's key columns, and for
+`keyAndSubject` on the scope's `subject`, the principal's) and satisfies `where`, in which `field` is a column of that relation row and `element` the set
 element it holds (`EXISTS`); `unrelated` when none does (`NOT EXISTS`); a key with a null column matches no row.
 `visible` holds when the row of `view`'s resource whose key is the `via` columns' values satisfies `where` (`via IN`
 a subquery of the target, so a null via value is unknown). A value term is never null, and a set value never empty:
