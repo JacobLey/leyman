@@ -1,6 +1,7 @@
+export type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
+export { memorySources } from '#internal/lib/policy.js';
 export {
     accessReport,
-    arbitraryPrincipal,
     checkCandidates,
     checkExactCount,
     checkImplies,

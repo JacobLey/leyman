@@ -52,7 +52,6 @@ export {
     LamassuUsageError,
 } from '#internal/lib/errors.js';
 export type { LoaderContext } from '#internal/lib/gate.js';
-export type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
 export type {
     CandidateAnswer,
     CandidateRequest,
@@ -69,7 +68,6 @@ export {
     type Gate,
     type GateOptions,
     type KeyOf,
-    memorySources,
     type Fetching,
     type FromKeysMode,
     type Policy,

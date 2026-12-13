@@ -12,7 +12,6 @@ import type {
 import type { Principal } from '#internal/lib/principal.js';
 import type { Scope } from '#internal/lib/scope.js';
 import type { Key } from '#internal/lib/verdict.js';
-import * as fc from 'fast-check';
 import { byCodeUnit } from '#internal/lib/document.js';
 import { LamassuError, LamassuUsageError } from '#internal/lib/errors.js';
 import { own } from '#internal/lib/own.js';
@@ -448,7 +447,7 @@ export const checkImplies = async <T extends PolicyTypes, R extends ResourceName
  * @param policy - the policy whose views to name
  * @returns `resource.view` for each view
  */
-const viewIdsOf = (policy: Policy<PolicyTypes>): `${string}.${string}`[] =>
+export const viewIdsOf = (policy: Policy<PolicyTypes>): `${string}.${string}`[] =>
     Object.entries(policy.document.resources).flatMap(([resource, document]) =>
         Object.keys(document.views).map(view => `${resource}.${view}` as const)
     );
@@ -501,42 +500,5 @@ export const checkNearCoversAllow = async <
     report(
         `The near rules of ${resource}.${view} don't cover its allow rules for ${JSON.stringify(subject)}`,
         [...ownRights].filter(id => !near.has(id)).map(id => `${id} is allowed, and not near`)
-    );
-};
-
-/**
- * Random principals of every kind over a policy's views: users, delegated principals and services with any scope,
- * and unbounded services. For property tests of invariants.
- *
- * @template T - the policy's types
- * @param policy - the policy, for its views
- * @param subjects - the subjects to draw from
- * @returns an arbitrary of principals for the gate
- */
-export const arbitraryPrincipal = <T extends PolicyTypes>(
-    policy: Policy<T>,
-    subjects: fc.Arbitrary<T['subject']>
-): fc.Arbitrary<GateOptions<T>['principal']> => {
-    const scope = fc.subarray(viewIdsOf(policy));
-    return fc.oneof(
-        fc.record({ kind: fc.constant('user'), id: subjects }),
-        fc.record({
-            kind: fc.constant('delegated'),
-            user: subjects,
-            agent: fc.constant('agent'),
-            scope,
-        }),
-        fc.record({
-            kind: fc.constant('service'),
-            name: fc.constant('service'),
-            about: subjects,
-            scope,
-        }),
-        fc.record({
-            kind: fc.constant('unbounded-service'),
-            name: fc.constant('service'),
-            reason: fc.constant('test'),
-            scope,
-        })
     );
 };

@@ -46,6 +46,7 @@
     ".": "./dist/lamassu.js",
     "./postgres": "./dist/postgres.js",
     "./testing": "./dist/testing.js",
+    "./testing/arbitrary": "./dist/testing-arbitrary.js",
     "./policy.schema.json": "./out/policy.schema.json"
   },
   "imports": {

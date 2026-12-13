@@ -1,15 +1,19 @@
 import type { Condition, ViewDocument } from '#internal/lib/document.js';
 import type { CandidateRequest } from '#internal/lib/paging.js';
 import type { Gate, GateOptions, UntypedPolicy } from '#internal/lib/policy.js';
+import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
 import * as entry from 'lamassu/testing';
+import * as arbitraryEntry from 'lamassu/testing/arbitrary';
 import { suite, test } from 'mocha-chain';
+import { arbitraryPrincipal } from '#internal/lib/arbitrary.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
 import {
     accessReport,
-    arbitraryPrincipal,
     checkCandidates,
     checkExactCount,
     checkImplies,
@@ -101,9 +105,46 @@ const expectFailures = async (
 };
 
 suite('Test kit', () => {
-    test('Is exported from lamassu/testing', () => {
+    test('Is exported from lamassu/testing, with arbitraryPrincipal apart in lamassu/testing/arbitrary', () => {
         expect(entry.checkCandidates).to.equal(checkCandidates);
-        expect(Object.keys(entry)).to.have.length(9);
+        expect(entry.memorySources).to.equal(memorySources);
+        expect(Object.keys(entry).toSorted((a, b) => a.localeCompare(b, 'en'))).to.deep.equal([
+            'accessReport',
+            'checkCandidates',
+            'checkExactCount',
+            'checkImplies',
+            'checkNearCoversAllow',
+            'checkRelation',
+            'compareWithReference',
+            'LamassuCheckError',
+            'memorySources',
+        ]);
+        expect(Object.keys(arbitraryEntry)).to.deep.equal(['arbitraryPrincipal']);
+        expect(arbitraryEntry.arbitraryPrincipal).to.equal(arbitraryPrincipal);
+    });
+
+    test('Loads lamassu/testing where fast-check, an optional peer, is not installed', async () => {
+        // A child process, so neither this process's module cache nor its fast-check can stand in
+        const script = [
+            "import { registerHooks } from 'node:module';",
+            'registerHooks({',
+            '    resolve: (specifier, context, next) => {',
+            "        if (specifier === 'fast-check' || specifier.startsWith('fast-check/')) {",
+            "            throw Object.assign(new Error('Not installed'), { code: 'ERR_MODULE_NOT_FOUND' });",
+            '        }',
+            '        return next(specifier, context);',
+            '    },',
+            '});',
+            "const kit = await import('lamassu/testing');",
+            'console.log(JSON.stringify(Object.keys(kit).length));',
+            "await import('lamassu/testing/arbitrary').catch(error => console.log(error.code));",
+        ].join('\n');
+        const { stdout } = await promisify(execFile)(
+            process.execPath,
+            ['--input-type=module', '--eval', script],
+            { cwd: fileURLToPath(new URL('../../..', import.meta.url)) }
+        );
+        expect(stdout.split('\n')).to.deep.equal(['9', 'ERR_MODULE_NOT_FOUND', '']);
     });
 
     test('Checks a candidate fetcher returns every row the gate allows, and no other for an exact scope', async () => {
