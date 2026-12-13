@@ -78,10 +78,12 @@ const fetchOf =
  * Expects a check to fail with exactly these lines.
  *
  * @param check - the check's promise
+ * @param heading - what its message says was checked
  * @param failures - the lines it must report
  */
 const expectFailures = async (
     check: Promise<unknown>,
+    heading: string,
     failures: readonly string[]
 ): Promise<void> => {
     let error: unknown = null;
@@ -91,6 +93,10 @@ const expectFailures = async (
         error = err;
     }
     expect(error).to.be.instanceOf(LamassuCheckError);
+    expect(error).to.include({
+        name: 'LamassuCheckError',
+        message: [`${heading}:`, ...failures.map(failure => `  ${failure}`)].join('\n'),
+    });
     expect((error as LamassuCheckError).failures).to.deep.equal(failures);
 };
 
@@ -111,15 +117,18 @@ suite('Test kit', () => {
             batchSize: 1,
         } as const;
         const kindRows = rows.filter(row => row.kind === 'a');
+        const fetched = 'The candidate fetcher of item disagrees with the gate';
         expect(await checkCandidates({ ...base, fetch: fetchOf(kindRows) })).to.deep.equal({
             candidates: 2,
             allowed: 2,
             exact: true,
         });
-        await expectFailures(checkCandidates({ ...base, fetch: fetchOf(kindRows.slice(1)) }), [
-            'missed 1, which the gate allows',
-        ]);
-        await expectFailures(checkCandidates({ ...base, fetch: fetchOf(rows) }), [
+        await expectFailures(
+            checkCandidates({ ...base, fetch: fetchOf(kindRows.slice(1)) }),
+            fetched,
+            ['missed 1, which the gate allows']
+        );
+        await expectFailures(checkCandidates({ ...base, fetch: fetchOf(rows) }), fetched, [
             'returned 3, which the exact scope rules out',
             'returned 4, which the exact scope rules out',
         ]);
@@ -133,9 +142,16 @@ suite('Test kit', () => {
                 batchSize: undefined as never,
             })
         ).to.deep.equal({ candidates: 4, allowed: 2, exact: false });
-        await expectFailures(checkCandidates({ ...base, fetch: () => rows.slice(0, 1) }), [
-            'returned more batches of 1 than 4 rows fill',
+        // No more batches than the rows fill: three of two for four rows
+        let calls = 0;
+        const endless = (): readonly Row[] => {
+            calls += 1;
+            return rows.slice(0, 2);
+        };
+        await expectFailures(checkCandidates({ ...base, fetch: endless, batchSize: 2 }), fetched, [
+            'returned more batches of 2 than 4 rows fill',
         ]);
+        expect(calls).to.equal(3);
         await expect(
             checkCandidates({ ...base, resource: 'nope' as never, fetch: fetchOf(rows) })
         ).to.be.rejectedWith(LamassuUsageError, 'The policy has no resource "nope"');
@@ -144,9 +160,11 @@ suite('Test kit', () => {
     test('Checks an exact count against the gate', async () => {
         const base = { gate: gateFor(), resource: 'item', views: ['base'], rows } as const;
         expect(await checkExactCount({ ...base, count: () => 2 })).to.equal(2);
-        await expectFailures(checkExactCount({ ...base, count: () => 3 }), [
-            'counted 3, and the gate allows 2',
-        ]);
+        await expectFailures(
+            checkExactCount({ ...base, count: () => 3 }),
+            'The exact count of item disagrees with the gate',
+            ['counted 3, and the gate allows 2']
+        );
         await expect(
             checkExactCount({ ...base, views: ['full'], count: () => 2 })
         ).to.be.rejectedWith(LamassuUsageError);
@@ -202,7 +220,11 @@ suite('Test kit', () => {
             policy,
             resource: 'item',
             fact: 'grant',
-            load: loaders.grant!,
+            load: (keys, context) => {
+                expect(context).to.deep.equal({ subject: 7, now: 5 });
+                return loaders.grant!(keys, context);
+            },
+            now: 5,
             relation: [
                 { key: { id: 1 }, subject: 7, fields: { until: null, level: 1 } },
                 { key: { id: 2 }, subject: 8, fields: { until: null, level: 2 } },
@@ -225,6 +247,7 @@ suite('Test kit', () => {
                 load: loaders.labels!,
                 relation: [{ key: { id: 1 }, element: 'a' }],
             }),
+            'The loader of item.labels disagrees with its relation',
             ['1: the loader answered ["b","a"], and the relation holds ["a"]']
         );
         // A record reads at most one row, and a key with a null column, or no subject, matches none
@@ -237,10 +260,12 @@ suite('Test kit', () => {
                 relation: [
                     { key: { id: 1 }, subject: 7, fields: { until: null, level: 1 } },
                     { key: { id: 1 }, subject: 7, fields: { until: null, level: 2 } },
+                    { key: { id: null }, subject: 7, fields: { until: null, level: 1 } },
                 ],
                 keys: [{ id: 1 }, { id: null }],
                 subject: 7,
             }),
+            'The loader of item.grant disagrees with its relation',
             ['1: 2 rows, where a record fact reads at most one']
         );
         await checkRelation({
@@ -259,6 +284,9 @@ suite('Test kit', () => {
                 relation: [],
             })
         ).to.be.rejectedWith(LamassuUsageError, "item.opaque isn't a relational fact");
+        await expect(
+            checkRelation({ policy, resource: 'item', fact: 'nope', load: () => [], relation: [] })
+        ).to.be.rejectedWith(LamassuUsageError, "item.nope isn't a relational fact");
     });
 
     test('Compares the gate with a reference model, row by row and view by view', async () => {
@@ -276,6 +304,7 @@ suite('Test kit', () => {
         });
         await expectFailures(
             compareWithReference({ ...base, reference: row => row.kind === 'a' }),
+            'The gate disagrees with the reference model of item',
             [
                 "2 full: the gate denies it, the reference doesn't",
                 "3 full: the gate allows it, the reference doesn't",
@@ -313,18 +342,88 @@ suite('Test kit', () => {
         );
     });
 
+    test('Joins the columns of a composite key, and skips a key with a null column', async () => {
+        const composite = definePolicy({
+            lamassu: '0.1',
+            subject: 'integer',
+            facts: [],
+            resources: {
+                part: {
+                    key: ['ws', 'id'],
+                    columns: { ws: 'integer', id: 'integer', ownerId: 'integer?' },
+                    immutable: [],
+                    facts: [
+                        {
+                            name: 'tagged',
+                            key: ['ws', 'ownerId'],
+                            type: 'boolean',
+                            relation: 'key',
+                        },
+                    ],
+                    code: [],
+                    views: {
+                        read: {
+                            columns: ['ws', 'id'],
+                            allow: [
+                                {
+                                    name: 'first',
+                                    condition: { eq: [{ column: 'ws' }, { literal: 1 }] },
+                                },
+                            ],
+                            deny: [],
+                            near: [],
+                        },
+                    },
+                },
+            },
+        });
+        await expectFailures(
+            checkRelation({
+                policy: composite,
+                resource: 'part',
+                fact: 'tagged',
+                load: () => [false, false],
+                relation: [{ key: { ws: 1, ownerId: 2 } }, { key: { ws: 1, ownerId: null } }],
+            }),
+            'The loader of part.tagged disagrees with its relation',
+            ['1,2: the loader answered false, and the relation holds true']
+        );
+        expect(
+            await accessReport({
+                policy: composite,
+                gateOptions: {
+                    now: 0,
+                    sources: memorySources(composite, {}).sources,
+                    audit: () => {},
+                },
+                principals: { user: { kind: 'user', id: 1 } },
+                resource: 'part',
+                views: ['read'],
+                rows: [
+                    { ws: 1, id: 2 },
+                    { ws: 2, id: 2 },
+                ],
+            })
+        ).to.equal(
+            ['| ws, id | user |', '| --- | --- |', '| 1,2 | read |', '| 2,2 | - |'].join('\n')
+        );
+    });
+
     test('Checks that one view implies another, and that near rules cover allow rules', async () => {
         const base = { policy, rows, gate: gateFor(), resource: 'item' } as const;
         await checkImplies({ ...base, from: 'base', to: 'base' });
-        await expectFailures(checkImplies({ ...base, from: 'base', to: 'full' }), [
-            '2 is allowed base but not full',
-        ]);
+        await expectFailures(
+            checkImplies({ ...base, from: 'base', to: 'full' }),
+            "item.base doesn't imply item.full",
+            ['2 is allowed base but not full']
+        );
         const near = { policy, gateOptions, rows, resource: 'item' } as const;
         await checkNearCoversAllow({ ...near, subject: 1, view: 'base' });
-        await expectFailures(checkNearCoversAllow({ ...near, subject: 1, view: 'full' }), [
-            '1 is allowed, and not near',
-            '3 is allowed, and not near',
-        ]);
+        await expectFailures(
+            checkNearCoversAllow({ ...near, subject: 1, view: 'full' }),
+            "The near rules of item.full don't cover its allow rules for 1",
+            ['1 is allowed, and not near', '3 is allowed, and not near']
+        );
     });
 
     test('Draws principals of every kind that a gate accepts', () => {

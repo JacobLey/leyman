@@ -203,26 +203,22 @@ const relationValue = (
     if (fact.type === 'boolean') {
         return { value: matching.length > 0 };
     }
-    const elements = [...new Set(matching.map(row => row.element!))];
-    return {
-        value:
-            fact.type === 'set<integer>'
-                ? (elements as number[]).toSorted((a, b) => a - b)
-                : (elements as string[]).toSorted(byCodeUnit),
-    };
+    return { value: matching.map(row => row.element) };
 };
 
-const sortedArray = (value: unknown): unknown => {
-    if (!Array.isArray(value)) {
-        return value;
-    }
-    if (value.every(item => typeof item === 'number')) {
-        return value.toSorted((a: number, b: number) => a - b);
-    }
-    return (value as string[]).toSorted(byCodeUnit);
-};
-
-const asComparable = (value: unknown): string => JSON.stringify(sortedArray(value));
+/**
+ * Writes a fact's value so that two equal values read the same: a set's elements, in any order and repeated or not,
+ * as one sorted list.
+ *
+ * @param value - a fact's value, as JSON
+ * @returns its text, to compare
+ */
+const asComparable = (value: unknown): string =>
+    JSON.stringify(
+        Array.isArray(value)
+            ? [...new Set(value.map(item => JSON.stringify(item)))].toSorted(byCodeUnit)
+            : value
+    );
 
 /**
  * Checks a relational fact's loader against the rows of its relation: for each key, the loader answers what SPEC.md
@@ -276,7 +272,7 @@ export const checkRelation = async <T extends PolicyTypes>(options: {
             row =>
                 id(row.key) === id(key) &&
                 fact.key.every(column => key[column] !== null) &&
-                (fact.relation === 'key' || (subject !== null && row.subject === subject))
+                (fact.relation === 'key' || row.subject === subject)
         );
         const expected = relationValue(fact, matching);
         if ('failure' in expected) {
