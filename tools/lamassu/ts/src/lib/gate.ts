@@ -7,6 +7,7 @@ import type {
     TierEntry,
 } from '#internal/lib/analyze.js';
 import type { Cause, Env, LoadedFact, Partial, Unknown } from '#internal/lib/evaluate.js';
+import type { Paging } from '#internal/lib/paging.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope } from '#internal/lib/scope.js';
 import type { RuntimeValue, TypeInfo } from '#internal/lib/types.js';
@@ -18,6 +19,7 @@ import {
     LamassuUsageError,
 } from '#internal/lib/errors.js';
 import { evaluate, isUnknown, isWaiting, unknownOf } from '#internal/lib/evaluate.js';
+import { createPaging } from '#internal/lib/paging.js';
 import { checkPrincipal } from '#internal/lib/principal.js';
 import { createScopeDeriver, scopeViewerFacts } from '#internal/lib/scope.js';
 import { isBlank } from '#internal/lib/text.js';
@@ -118,6 +120,19 @@ export interface RuntimeGate {
         options: { readonly reason: string }
     ) => Promise<readonly Row[]>;
     scope: (resource: string, views: ViewRequest) => Promise<Scope>;
+    fromKeys: (
+        resource: string,
+        keys: readonly unknown[],
+        views: ViewRequest
+    ) => Promise<{ readonly visible: readonly Row[]; readonly deniedCount: number }>;
+    unsafeUncheckedAggregate: <A>(
+        resource: string,
+        options: { readonly reason: string },
+        run: () => A | Promise<A>
+    ) => Promise<A>;
+    page: Paging['page'];
+    countVisible: Paging['countVisible'];
+    countExact: Paging['countExact'];
 }
 
 interface Prepared {
@@ -414,17 +429,18 @@ const rowList = (rows: unknown): readonly unknown[] => {
 };
 
 /**
- * Reads the reason of an `unsafeBypass`, which the audit entry carries.
+ * Reads the reason of an unsafe call, which the audit entry carries.
  *
- * @param bypass - the call's options
+ * @param call - the call's name, for the error
+ * @param options - the call's options
  * @returns the non-blank reason string
  * @throws {LamassuUsageError} when there is no reason, or it is blank
  */
-const bypassReason = (bypass: unknown): string => {
-    if (!isRecord(bypass) || typeof bypass.reason !== 'string' || isBlank(bypass.reason)) {
-        throw new LamassuUsageError('unsafeBypass needs a reason, which goes to the audit sink');
+const unsafeReason = (call: string, options: unknown): string => {
+    if (!isRecord(options) || typeof options.reason !== 'string' || isBlank(options.reason)) {
+        throw new LamassuUsageError(`${call} needs a reason, which goes to the audit sink`);
     }
-    return bypass.reason;
+    return options.reason;
 };
 
 /**
@@ -1369,7 +1385,7 @@ export const createRuntimeGate = (
         };
     };
 
-    return {
+    const gate: Omit<RuntimeGate, keyof Paging> = {
         filter: async (resourceName, rows, request) => {
             await ready();
             const { results } = await gated(resourceName, rows, request);
@@ -1491,7 +1507,7 @@ export const createRuntimeGate = (
         unsafeBypass: async (resourceName, rows, bypass) => {
             await ready();
             const resource = resourceOf(policy, resourceName);
-            const reason = bypassReason(bypass);
+            const reason = unsafeReason('unsafeBypass', bypass);
             const keys = rowList(rows).map(
                 row => prepare(resource, row, new Set(resource.key)).key
             );
@@ -1506,5 +1522,63 @@ export const createRuntimeGate = (
             });
             return freeze([...rows]);
         },
+        fromKeys: async (resourceName, keys, request) => {
+            await ready();
+            const resource = resourceOf(policy, resourceName);
+            viewRequest(resource, request);
+            const keyColumns = new Set(resource.key);
+            // Only the key is read: anything else a query returned may belong to another row
+            const prepared = rowList(keys).map(key =>
+                prepare(
+                    resource,
+                    key,
+                    keyColumns,
+                    (column, message) => new LamassuUsageError(`key ${column} ${message}`)
+                )
+            );
+            const loaded = await loadRows(
+                resource,
+                new Map(prepared.map(key => [key.keyId, key.key]))
+            );
+            const rows = prepared
+                .map(key => loaded.get(key.keyId))
+                .filter((row): row is Row => row !== null);
+            const { results } = await gated(resourceName, rows, request, loaderFail(resource));
+            const visible = results.filter((row): row is Row => row !== null);
+            return freeze({
+                visible: freeze(visible),
+                deniedCount: prepared.length - visible.length,
+            });
+        },
+        unsafeUncheckedAggregate: async (resourceName, aggregate, runAggregate) => {
+            await ready();
+            const resource = resourceOf(policy, resourceName);
+            const reason = unsafeReason('unsafeUncheckedAggregate', aggregate);
+            // `run` is called only once the sink has accepted the entry
+            await audit({
+                kind: 'unchecked-aggregate',
+                resource: resource.name,
+                reason,
+                principal,
+                now,
+            });
+            return runAggregate();
+        },
+    };
+    return {
+        ...gate,
+        ...createPaging({
+            scope: gate.scope,
+            keyColumns: async (resourceName, request) => {
+                await ready();
+                const resource = resourceOf(policy, resourceName);
+                viewRequest(resource, request);
+                return resource.key;
+            },
+            decide: async (resourceName, rows, request) => {
+                const { results } = await gated(resourceName, rows as readonly Row[], request);
+                return results;
+            },
+        }),
     };
 };

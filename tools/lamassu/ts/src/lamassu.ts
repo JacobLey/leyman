@@ -53,7 +53,9 @@ export {
 } from '#internal/lib/errors.js';
 export type { LoaderContext } from '#internal/lib/gate.js';
 export type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
+export type { CandidateRequest } from '#internal/lib/paging.js';
 export {
+    type CandidateFetcher,
     createGate,
     definePolicy,
     describePolicy,
@@ -61,10 +63,14 @@ export {
     type GateOptions,
     type KeyOf,
     memorySources,
+    type Fetching,
     type Policy,
+    type ResourceLoader,
+    type RowFactLoader,
     type Sources,
     type UntypedPolicy,
     type Viewed,
+    type ViewerFactLoader,
     type Views,
 } from '#internal/lib/policy.js';
 export type { AuditEntry, Principal } from '#internal/lib/principal.js';
@@ -78,4 +84,5 @@ export type {
     WidenReason,
 } from '#internal/lib/scope.js';
 export { SPEC_VERSION } from '#internal/lib/spec-version.js';
+export { type Unchecked, unchecked, type UncheckedOf } from '#internal/lib/unchecked.js';
 export type { DecidedBy, Key, RuleOutcome, Verdict } from '#internal/lib/verdict.js';

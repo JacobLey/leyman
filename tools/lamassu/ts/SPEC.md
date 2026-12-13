@@ -384,7 +384,7 @@ All loaders receive a context `{subject, now}`.
 
 ### 7.3 Calls
 
-Every call but `unsafeBypass` takes the views asked for as `{views, optional?}`: `views` lists one or more
+Every call but `unsafeBypass` and `unsafeUncheckedAggregate` takes the views asked for as `{views, optional?}`: `views` lists one or more
 **required** views (a row is returned only when all are allowed), and `optional` lists views each reported as granted
 or not. A call's units are its rows in order, and for each row its required views, then its optional views, each in
 the order given. Naming no required view, an unknown view, or a view twice is a `usage` error.
@@ -396,8 +396,9 @@ view outside the scope needs its columns too. `fromCopies` needs only the key, t
 their copy-safe rules (section 10).
 
 A call checks its arguments before reading any row, so a `usage` error wins over a `row` error: the resource, then the
-views (or, for `unsafeBypass`, the reason), then that `rows` is a list (for `read`, the key, then that the gate has a
-`load` for the resource), then each row in order.
+views (or, for `unsafeBypass` and `unsafeUncheckedAggregate`, the reason), then that `rows` is a list (for `read`, the
+key, then that the gate has a `load` for the resource; for `fromKeys`, that the keys are a list, then each key in order,
+then that the gate has a `load`), then each row in order.
 
 - `filter(resource, rows, {views, optional?})` returns the visible rows, in order, and how many were dropped.
 - `require(resource, rows, {views, optional?})` returns every row, or fails (`denied`) carrying the verdict of every denied required
@@ -405,6 +406,11 @@ views (or, for `unsafeBypass`, the reason), then that `rows` is a list (for `rea
 - `read(resource, key, {views, optional?})` loads the row by key (memoized) and gates it; a row that doesn't exist and a row that is
   denied are both `{found: false}`, so existence never leaks. The key must name exactly the key columns, and the gate
   must have the resource's `load` (else `usage`).
+- `fromKeys(resource, keys, {views, optional?})` reads only the key columns of each object handed in, loads each row by
+  key (memoized) and gates the rows as `filter` does; a key with no row counts as denied. It is for rows a query
+  returned without the gate's say over what it selected (raw SQL, an ORM): any other field of such an object may come
+  from another row, so none is read. Each must be an object with a valid key (else `usage`), and the gate must have the
+  resource's `load` (else `usage`). A key handed in twice gives its row twice.
 - `explain(resource, rows, {views, optional?})` returns a verdict for every unit, in order (section 8).
 - `fromCopies(resource, copies, {views, optional?})` decides from copies (section 10).
 - `unsafeBypass(resource, rows, {reason})` audits a bypass and then returns the rows unchecked, as handed in. The
@@ -412,12 +418,16 @@ views (or, for `unsafeBypass`, the reason), then that `rows` is a list (for `rea
   lists; nothing else of it is read.
 - `scope(resource, {views})` returns the scope of the views for the principal (section 12). It takes only required
   views (`optional` is a `usage` error) and reads no row.
+- `unsafeUncheckedAggregate(resource, {reason}, run)` audits an unchecked aggregate and then calls `run` (a function
+  of the host language, with no arguments) and returns what it returns. It is for a fixed aggregate the gate can't
+  check row by row, such as a total across every principal. The reason is required and non-blank.
 
 A returned row has the key columns and every required view's columns as fields, and `views`, mapping each optional view
 to `{granted: true, value: <the key and that view's columns>}` or `{granted: false}`. The results:
 
 ```text
 filter     -> { "visible": [Row ...], "deniedCount": integer }
+fromKeys   -> { "visible": [Row ...], "deniedCount": integer }
 require    -> [Row ...]                         (one per row handed in, in order)
 read       -> { "found": false } | { "found": true, "value": Row }
 explain    -> [Verdict ...]                     (one per unit, in order)
@@ -539,6 +549,8 @@ The sink may be asynchronous: every write to it is awaited, one at a time, in th
   writes it, and there is nothing for calls to await.)
 - A bypass entry is written before `unsafeBypass` returns; if the sink rejects, the call rejects and the rows aren't
   returned.
+- An unchecked-aggregate entry is written before `unsafeUncheckedAggregate` calls `run`; if the sink rejects, the call
+  rejects and `run` isn't called.
 - Code-rule entries are written after the call's evaluation, also when it failed; if the sink rejects, the call
   rejects with that rejection.
 
@@ -549,11 +561,36 @@ The sink receives:
 
 - `{kind: "unbounded-service", principal, reason, now}` when a gate is created for one;
 - `{kind: "bypass", principal, resource, keys, reason, now}` on each `unsafeBypass`;
+- `{kind: "unchecked-aggregate", principal, resource, reason, now}` on each `unsafeUncheckedAggregate`;
 - `{kind: "code-rule", principal, resource, rule, keys, now}` once per public call and code rule it ran, in the order
   each code rule first ran in the call. `rule` is the code rule's name (not the name of the rule that uses it), and
   `resource` and `keys` are those of the rows it ran for, each key once, in first-run order: in a delegation's nested
   evaluation, the target resource's. A run is recorded as it starts, so a run that throws is audited too, and the
   entries are written also when the call then fails.
+
+### 7.7 Pages and counts
+
+Listing and counting build on `scope` and the gate's decisions, over candidate rows from a **fetcher**: a function of
+the app's that, given `{after, limit, scope}`, returns a list of at most `limit` rows of the resource that come after
+the key `after` (from the start for `null`) in an order of its own. It may use the scope to select fewer rows or
+ignore it: the gate decides every row either way, and doesn't check the order. A fetcher that returns something other
+than a list, or more rows than asked for, is a `loader` error. Each takes `{views}` as `scope` does (a page also
+`optional`), and the views must be valid before anything is fetched.
+
+- `page(resource, {views, optional?, fetch, limit, after?, batchSize?, maxFetches})` derives the scope once, then
+  fetches up to `maxFetches` batches of `batchSize` candidates (default `limit`), each after the key of the last
+  candidate before it (starting after `after`, default `null`), and gates each batch as `filter` does. It stops at
+  the `limit`-th visible row, at a batch shorter than `batchSize` (the end), or after `maxFetches` batches. It returns
+  `{visible, nextCursor}`: the visible rows in order, and the key of the last candidate it looked at, or `null` when
+  it reached the end. A page may hold fewer than `limit` rows, or none, and still have a `nextCursor`: the fetches
+  ran out first. `nextCursor` may be the key of a row the principal can't see.
+- `countVisible(resource, {views, fetch, batchSize, maxFetches, after?})` does the same without a limit and returns
+  `{count, nextCursor}`, so a count over more than `maxFetches` batches continues from `nextCursor`.
+- `countExact(resource, {views, count})` derives the scope, and is a `usage` error unless it is exact; then it calls
+  `count` with the scope and returns its answer, which must be a non-negative integer (else `loader`).
+
+`limit`, `batchSize` and `maxFetches` are positive integers (`maxFetches` may be infinite), and `after` a key of the
+resource or `null` (else `usage`). Nothing here depends on time: the number of fetches is the caller's.
 
 ## 8. Verdicts and explain mode
 
@@ -632,8 +669,8 @@ cases/<Id>.json        { "specVersion", "cases": [ { "name", "policy": Id, "worl
                            "calls": [ Call ... ], "log": [LoadLogEntry ...], "audit": [AuditEntry ...] } ... ] }
 World    = { "facts"?: { Name: value }, "resources"?: { Name: { "rows"?: [row ...],
              "facts"?: { Name: [ { "key": object, "value": any } ... ] } } } }
-Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies", "resource": Name,
-             "rows"?: [row ...], "key"?: object, "views": [Name ...], "optional"?: [Name ...],
+Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies" | "fromKeys", "resource": Name,
+             "rows"?: [row ...], "key"?: object, "keys"?: [any ...], "views": [Name ...], "optional"?: [Name ...],
              "result"?: any, "error"?: ErrorKind }
          | { "call": "unsafeBypass", "resource": Name, "rows": [row ...], "reason": any,
              "result"?: any, "error"?: ErrorKind }
@@ -761,4 +798,5 @@ First version: the policy language, checking, derivations, three-valued (Kleene)
 grants and always denies, partial evaluation, the gate with tiered loading, settling and its load log, principals,
 verdicts and explain mode, copies, code rules, audit, and the test vectors. Amended before release: row facts may
 declare the relation they are read from, the gate never asks for a relational key that can match no row, and a gate
-derives a request's scope (section 12).
+derives a request's scope (section 12), loads rows by key from what a query returned (`fromKeys`), and pages and
+counts over a fetcher (section 7.7), with `unsafeUncheckedAggregate` audited.

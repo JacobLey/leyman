@@ -4,8 +4,10 @@ import type { PolicyDescription } from '#internal/lib/describe.js';
 import type { PolicyDocument } from '#internal/lib/document.js';
 import type { LoaderContext, RuntimeGate } from '#internal/lib/gate.js';
 import type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
+import type { CandidateRequest } from '#internal/lib/paging.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope } from '#internal/lib/scope.js';
+import type { Unchecked } from '#internal/lib/unchecked.js';
 import type { Verdict } from '#internal/lib/verdict.js';
 import { analyze } from '#internal/lib/analyze.js';
 import { describeCompiled } from '#internal/lib/describe.js';
@@ -179,6 +181,79 @@ type BatchLoader<K, Value> = (
     context: LoaderContext
 ) => Promise<readonly Value[]> | readonly Value[];
 
+/**
+ * A row as a call takes it: as the app has it, or unchecked, as a loader or fetcher returned it.
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ */
+type RowInput<T extends PolicyTypes, R extends ResourceName<T>> =
+    | RowOf<T, R>
+    | Unchecked<RowOf<T, R>>;
+
+/**
+ * A viewer fact's loader.
+ *
+ * @template T - the policy's types
+ * @template F - the name of the fact
+ */
+export type ViewerFactLoader<
+    T extends PolicyTypes,
+    F extends string & keyof T['viewerFacts'],
+> = Loader<T['viewerFacts'][F]>;
+
+/**
+ * A row fact's loader: one value per key, in order.
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ * @template F - the name of the fact
+ */
+export type RowFactLoader<
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    F extends string & keyof Resources<T>[R]['facts'],
+> = BatchLoader<
+    Pick<RowOf<T, R>, Resources<T>[R]['facts'][F]['key']>,
+    Resources<T>[R]['facts'][F]['value']
+>;
+
+/**
+ * A resource's loader: one row (or `null`, for none) per key, in order.
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ */
+export type ResourceLoader<T extends PolicyTypes, R extends ResourceName<T>> = BatchLoader<
+    KeyOf<T, R>,
+    RowInput<T, R> | null
+>;
+
+/**
+ * Fetches candidate rows for `page` and `countVisible` (SPEC.md section 7.7): at most `limit` rows after the key
+ * `after`, in key order. It may use the scope to select fewer; the gate decides each row either way.
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ */
+export type CandidateFetcher<T extends PolicyTypes, R extends ResourceName<T>> = (
+    request: CandidateRequest<KeyOf<T, R>>
+) => Promise<readonly RowInput<T, R>[]> | readonly RowInput<T, R>[];
+
+/**
+ * How `page` and `countVisible` fetch: the fetcher, the key to start after (`null` from the start), how many candidates
+ * to ask for at a time, and how many times at most.
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ */
+export interface Fetching<T extends PolicyTypes, R extends ResourceName<T>> {
+    readonly fetch: CandidateFetcher<T, R>;
+    readonly after?: KeyOf<T, R> | null;
+    readonly batchSize?: number;
+    readonly maxFetches: number;
+}
+
 type RowFactLoaders<T extends PolicyTypes, R extends ResourceName<T>> = {
     readonly [N in Exclude<
         keyof Resources<T>[R]['facts'],
@@ -200,8 +275,8 @@ type ResourceSources<T extends PolicyTypes, R extends ResourceName<T>> = ([
     ? { readonly facts?: RowFactLoaders<T, R> }
     : { readonly facts: RowFactLoaders<T, R> }) &
     ([Resources<T>[R]['requiredLoaders']] extends [never]
-        ? { readonly load?: BatchLoader<KeyOf<T, R>, RowOf<T, R> | null> }
-        : { readonly load: BatchLoader<KeyOf<T, R>, RowOf<T, R> | null> });
+        ? { readonly load?: ResourceLoader<T, R> }
+        : { readonly load: ResourceLoader<T, R> });
 
 type NeedsSources<T extends PolicyTypes, R extends ResourceName<T>> = [
     Resources<T>[R]['requiredFacts'] | Resources<T>[R]['requiredLoaders'],
@@ -283,7 +358,7 @@ export interface Gate<T extends PolicyTypes> {
         const Opt extends ViewName<T, R> = never,
     >(
         resource: R,
-        rows: readonly RowOf<T, R>[],
+        rows: readonly RowInput<T, R>[],
         views: Views<Req, Opt>
     ) => Promise<{
         readonly visible: readonly Viewed<T, R, Req, Opt>[];
@@ -298,7 +373,7 @@ export interface Gate<T extends PolicyTypes> {
         const Opt extends ViewName<T, R> = never,
     >(
         resource: R,
-        rows: readonly RowOf<T, R>[],
+        rows: readonly RowInput<T, R>[],
         views: Views<Req, Opt>
     ) => Promise<readonly Viewed<T, R, Req, Opt>[]>;
     /**
@@ -325,7 +400,7 @@ export interface Gate<T extends PolicyTypes> {
         const Opt extends ViewName<T, R> = never,
     >(
         resource: R,
-        rows: readonly RowOf<T, R>[],
+        rows: readonly RowInput<T, R>[],
         views: Views<Req, Opt>
     ) => Promise<readonly Verdict[]>;
     /**
@@ -339,7 +414,7 @@ export interface Gate<T extends PolicyTypes> {
         const Opt extends ViewName<T, R> = never,
     >(
         resource: R,
-        copies: readonly RowOf<T, R>[],
+        copies: readonly RowInput<T, R>[],
         views: Views<Req, Opt>
     ) => Promise<{
         readonly allowed: readonly Viewed<T, R, Req, Opt>[];
@@ -356,11 +431,74 @@ export interface Gate<T extends PolicyTypes> {
         views: { readonly views: readonly [Req, ...Req[]] }
     ) => Promise<Scope>;
     /**
+     * Loads rows by key and returns those the principal may see, as `filter` does. For rows a query returned without
+     * the gate's say over what it selected (raw SQL, an ORM): only their keys are read, since any other column may come
+     * from another row. A key with no row counts as denied.
+     */
+    fromKeys: <
+        R extends ResourceName<T>,
+        const Req extends ViewName<T, R>,
+        const Opt extends ViewName<T, R> = never,
+    >(
+        resource: R,
+        keys: readonly (KeyOf<T, R> | Unchecked<KeyOf<T, R>>)[],
+        views: Views<Req, Opt>
+    ) => Promise<{
+        readonly visible: readonly Viewed<T, R, Req, Opt>[];
+        readonly deniedCount: number;
+    }>;
+    /**
+     * Returns a page of at most `limit` visible rows, from candidates the fetcher returns `batchSize` at a time (by
+     * default `limit`), fetching at most `maxFetches` times. A page can be short, even empty, and still have a
+     * `nextCursor`: pass it as `after` for the next page. `nextCursor` is `null` at the end.
+     */
+    page: <
+        R extends ResourceName<T>,
+        const Req extends ViewName<T, R>,
+        const Opt extends ViewName<T, R> = never,
+    >(
+        resource: R,
+        options: Fetching<T, R> & Views<Req, Opt> & { readonly limit: number }
+    ) => Promise<{
+        readonly visible: readonly Viewed<T, R, Req, Opt>[];
+        readonly nextCursor: KeyOf<T, R> | null;
+    }>;
+    /**
+     * Counts the visible rows among the candidates of at most `maxFetches` fetches of `batchSize` rows. A
+     * `nextCursor` that isn't `null` means the count stopped there: pass it as `after` to go on.
+     */
+    countVisible: <R extends ResourceName<T>, const Req extends ViewName<T, R>>(
+        resource: R,
+        options: Fetching<T, R> & {
+            readonly batchSize: number;
+        } & { readonly views: readonly [Req, ...Req[]] }
+    ) => Promise<{ readonly count: number; readonly nextCursor: KeyOf<T, R> | null }>;
+    /**
+     * Counts the rows of an exact scope with the app's `count` (a translator's `count` query, say), without gating
+     * them. Throws `LamassuUsageError` when the scope isn't exact.
+     */
+    countExact: <R extends ResourceName<T>, const Req extends ViewName<T, R>>(
+        resource: R,
+        options: {
+            readonly views: readonly [Req, ...Req[]];
+            readonly count: (scope: Scope) => number | Promise<number>;
+        }
+    ) => Promise<number>;
+    /**
+     * Reports an unchecked aggregate to the audit sink, then runs it and returns its result. For a fixed query the gate
+     * can't check row by row, such as a total across every principal.
+     */
+    unsafeUncheckedAggregate: <A>(
+        resource: ResourceName<T>,
+        options: { readonly reason: string },
+        run: () => A | Promise<A>
+    ) => Promise<A>;
+    /**
      * Returns the rows unchecked, and reports the bypass to the audit sink. For migrations and support tools.
      */
     unsafeBypass: <R extends ResourceName<T>>(
         resource: R,
-        rows: readonly RowOf<T, R>[],
+        rows: readonly RowInput<T, R>[],
         options: { readonly reason: string }
     ) => Promise<readonly RowOf<T, R>[]>;
 }

@@ -168,6 +168,9 @@ const callGate = async (gate: ReturnType<typeof createGate>, call: CallInput): P
         case 'scope': {
             return gate.scope(call.resource, { views: call.views as [string, ...string[]] });
         }
+        case 'fromKeys': {
+            return gate.fromKeys(call.resource, call.keys as never, viewOptions(call));
+        }
         default: {
             throw new TypeError(`Unknown call ${String((call as { call: unknown }).call)}`);
         }
@@ -320,7 +323,8 @@ const summarize = (call: CallVector): unknown => {
     }
     const result = call.result as Record<string, unknown>;
     switch (call.call) {
-        case 'filter': {
+        case 'filter':
+        case 'fromKeys': {
             return (result.visible as { id: string }[]).map(row => row.id);
         }
         case 'require': {

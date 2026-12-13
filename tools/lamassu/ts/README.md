@@ -31,6 +31,8 @@ It is private for now, so depend on it from the workspace (`"lamassu": "workspac
   - [Writing rules](#writing-rules)
   - [Sources](#sources)
   - [Scopes](#scopes)
+  - [Pages and counts](#pages-and-counts)
+  - [Unchecked rows and raw queries](#unchecked-rows-and-raw-queries)
   - [Postgres](#postgres)
   - [Principals](#principals)
   - [Verdicts](#verdicts)
@@ -145,12 +147,26 @@ A rule can only become a query if everything it reads is in the database. Column
 
 `gate.scope(resource, { views })` derives that filter as plain data: branches (one per allow rule, so each can be queried on its own) and a filter they share, with three-valued meaning that matches SQL's. It is always a superset of what the gate allows. Where a rule can't be written as a filter (a code rule, a row fact with no relation, a delegation under a `not`) the scope is widened there to true and says where, and `exact` is false; hand what such a query returns to `filter`. `describePolicy` reports, for each rule and view, whether its scope is exact.
 
+### Pages and counts
+
+`gate.page(resource, { views, fetch, limit, maxFetches })` lists rows a page at a time. Your `fetch` gets `{ after, limit, scope }` and returns at most `limit` candidate rows after the key `after`, in key order; it can run a translator's query for the scope, a query of your own, or ignore the scope. The gate decides each candidate, so a fetcher that returns too much is slow, never leaky. A page fetches `batchSize` candidates at a time (`limit` by default) until it has `limit` visible rows, the candidates run out, or it has fetched `maxFetches` times. There is no time budget: how much a page may cost is your call, and a page can come back short, or empty, with a `nextCursor` to go on from. `nextCursor` is the key of the last candidate looked at, which may be a row the principal can't see, so sign or encrypt it if your keys are secret.
+
+`gate.countVisible(resource, { views, fetch, batchSize, maxFetches })` counts the same way. `gate.countExact(resource, { views, count })` hands an exact scope to your `count` (a translator's `count` query) and returns its answer without gating any row; it throws `LamassuUsageError` for a scope that isn't exact. `gate.unsafeUncheckedAggregate(resource, { reason }, run)` is for a fixed query the gate can't check row by row, such as a total across everyone: it reports the reason to the audit sink, then runs it.
+
+### Unchecked rows and raw queries
+
+A row from the datastore isn't safe to use until the gate has checked it. Mark what your data module returns with `unchecked(rows)`, which changes only the type: an `Unchecked<Row>` has no fields to read, and the gate's calls take it as they take a plain row. A data module that returns only unchecked rows, and keeps its database client to itself, leaves the gate the one way to read them; a lint rule can hold that line (`no-restricted-imports` on the client outside the module).
+
+A raw query, or an ORM's, needs one more step. A join can hand back one row's key with another row's columns, and the gate would check the first row and return the second's data. `gate.fromKeys(resource, keys, { views })` reads only the key of each row such a query returned, loads the rows by key through your `load`, and gates those. A key with no row counts as denied.
+
+`ResourceLoader`, `RowFactLoader`, `ViewerFactLoader` and `CandidateFetcher` type each function from the policy's types (`TypesOfPolicy<typeof policy>`), for a data module written apart from `createGate`.
+
 ### Postgres
 
 `lamassu/postgres` writes a scope as parameterized SQL, for any client or ORM that can run a raw query. It has no dependencies and never touches a connection: it returns `{ text, values }`. Bind each resource to its table, and each relational fact to the table it is read from:
 
 ```ts
-import { buildPolicy, createGate, defineSchema } from 'lamassu';
+import { buildPolicy, createGate, defineSchema, unchecked } from 'lamassu';
 import { createPostgresTranslator } from 'lamassu/postgres';
 
 interface Document {
@@ -198,12 +214,18 @@ const gate = createGate(policy, {
     },
 });
 
-const scope = await gate.scope('document', { views: ['envelope'] });
-const page = translator.page(scope, { limit: 50 });
-const { visible } = await gate.filter('document', await query(page.text, page.values), { views: ['envelope'] });
+const { visible, nextCursor } = await gate.page('document', {
+    views: ['envelope'],
+    limit: 50,
+    maxFetches: 2,
+    fetch: async ({ after, limit, scope }) => {
+        const page = translator.page(scope, { after, limit });
+        return unchecked(await query(page.text, page.values));
+    },
+});
 ```
 
-`where(scope)` is the filter alone, for a query of your own; `page` reads candidate rows in key order, after the key of the last row of the page before, with one `SELECT` per allow rule merged by `UNION`, so each can use its own index; `count` counts them. A column not listed has its own name. Placeholders carry no casts: Postgres infers each from the column it is compared with. The SQL means what the scope means, `NULL`s included, so an exact scope selects exactly what the gate allows; still hand what it returns to `filter`, which also checks the widened rules and picks the views.
+`where(scope)` is the filter alone, for a query of your own; `page` reads candidate rows in key order, after the key of the last row of the page before, with one `SELECT` per allow rule merged by `UNION`, so each can use its own index; `count` counts them. A column not listed has its own name. Placeholders carry no casts: Postgres infers each from the column it is compared with. The SQL means what the scope means, `NULL`s included, so an exact scope selects exactly what the gate allows; still hand what it returns to the gate (as `page` does), which also checks the widened rules and picks the views.
 
 Timestamps are compared as epoch milliseconds, so a `timestamptz` column needs a `bigint` column or a view beside it. `pg` reads a `bigint` as a string by default; read it as a number for the gate.
 
@@ -240,16 +262,17 @@ A policy is plain data, with a JSON Schema at `lamassu/policy.schema.json`. `pol
 
 ## API
 
-| Export                                       | What it does                                                                                          |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| `defineSchema(schema)`                       | declares a schema                                                                                     |
-| `buildPolicy(schema, rules)`                 | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer           |
-| `definePolicy(document, { code })`           | checks and compiles a policy document read from a file, typed loosely                                 |
-| `describePolicy(policy)`                     | tiers, each rule's tier, copy-safety and scope exactness, required sources and delegations            |
-| `createGate(policy, options)`                | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `scope`, `unsafeBypass` |
-| `memorySources(policy, world)`               | loaders over values in memory, with a log of every call, for tests                                    |
-| `createPostgresTranslator(policy, bindings)` | from `lamassu/postgres`: a scope as Postgres SQL, as `where`, `page` and `count`                      |
-| `SPEC_VERSION`                               | the version of the specification this package implements                                              |
+| Export                                       | What it does                                                                                                                                                                        |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineSchema(schema)`                       | declares a schema                                                                                                                                                                   |
+| `buildPolicy(schema, rules)`                 | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer                                                                                         |
+| `definePolicy(document, { code })`           | checks and compiles a policy document read from a file, typed loosely                                                                                                               |
+| `describePolicy(policy)`                     | tiers, each rule's tier, copy-safety and scope exactness, required sources and delegations                                                                                          |
+| `createGate(policy, options)`                | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `fromKeys`, `scope`, `page`, `countVisible`, `countExact`, `unsafeBypass`, `unsafeUncheckedAggregate` |
+| `memorySources(policy, world)`               | loaders over values in memory, with a log of every call, for tests                                                                                                                  |
+| `createPostgresTranslator(policy, bindings)` | from `lamassu/postgres`: a scope as Postgres SQL, as `where`, `page` and `count`                                                                                                    |
+| `unchecked(rows)`                            | marks rows from the datastore as `Unchecked`, which only the gate reads                                                                                                             |
+| `SPEC_VERSION`                               | the version of the specification this package implements                                                                                                                            |
 
 `Policy` is a type only: a policy comes from `buildPolicy` or `definePolicy`.
 

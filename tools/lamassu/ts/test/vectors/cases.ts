@@ -39,6 +39,17 @@ export type VectorCall =
           readonly expect: readonly string[] | { readonly error: string };
       }
     | {
+          readonly call: 'fromKeys';
+          readonly resource: string;
+          readonly keys: readonly unknown[];
+          readonly views: readonly string[];
+          readonly optional?: readonly string[];
+          /**
+           * The ids of the rows returned, or the error kind.
+           */
+          readonly expect: readonly string[] | { readonly error: string };
+      }
+    | {
           readonly call: 'read';
           readonly resource: string;
           readonly key: Readonly<Record<string, unknown>>;
@@ -1159,6 +1170,49 @@ export const cases: readonly VectorCase[] = [
                 expect: false,
             },
             { call: 'read', resource: 'document', key: { id: 'd1' }, ...both, expect: true },
+        ],
+    },
+    {
+        name: 'fromKeys reloads each row by its key, reading nothing else of what a query returned',
+        policy: 'domain',
+        world: domainWorld,
+        principal: ada,
+        now: 1000,
+        calls: [
+            {
+                call: 'fromKeys',
+                resource: 'document',
+                // Of these, d2 claims ada wrote it and d9 doesn't exist: neither is returned
+                keys: [
+                    { id: 'd2', createdBy: 'ada' },
+                    { id: 'd1', title: 'Forged' },
+                    { id: 'd9' },
+                    { id: 'd1' },
+                ],
+                views: ['envelope'],
+                expect: ['d1', 'd1'],
+            },
+            {
+                call: 'fromKeys',
+                resource: 'document',
+                keys: [{ id: 5 }],
+                views: ['envelope'],
+                expect: { error: 'usage' },
+            },
+            {
+                call: 'fromKeys',
+                resource: 'document',
+                keys: [{}],
+                views: ['envelope'],
+                expect: { error: 'usage' },
+            },
+            {
+                call: 'fromKeys',
+                resource: 'document',
+                keys: [],
+                views: [],
+                expect: { error: 'usage' },
+            },
         ],
     },
     {
