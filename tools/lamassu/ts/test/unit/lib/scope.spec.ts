@@ -433,6 +433,12 @@ suite('Scope', () => {
                         ],
                     },
                     {
+                        and: [
+                            { isNull: { fact: 'grant', field: 'level' } },
+                            { eq: [{ column: 'level' }, { literal: 1 }] },
+                        ],
+                    },
+                    {
                         or: [
                             { isNull: { fact: 'grant', field: 'until' } },
                             { gt: [{ fact: 'grant', field: 'until' }, { context: 'now' }] },
@@ -446,6 +452,7 @@ suite('Scope', () => {
                     '(no grant[true] and level = 1) | some grant[@.level = level] | ' +
                     '(parentId in item.full[true] and no grant[true]) | no grant[true] | ' +
                     '((some grant[@.level is null] or no grant[true]) or level = 1) | ' +
+                    '((some grant[@.level is null] or no grant[true]) and level = 1) | ' +
                     '(some grant[(@.until is null or @.until > 1000)] or no grant[true]); true'
             );
             expect(scope.widened).to.deep.equal([

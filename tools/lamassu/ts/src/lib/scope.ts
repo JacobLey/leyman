@@ -1,6 +1,7 @@
 import type { CompiledPolicy, RowFactInfo } from '#internal/lib/analyze.js';
 import type { Condition, Operand } from '#internal/lib/document.js';
 import type { RuntimeValue } from '#internal/lib/types.js';
+import { byCodeUnit } from '#internal/lib/document.js';
 
 /**
  * A value a scope filter reads (SPEC.md, "Scope"): a column of the row, a field of a related record or the element of
@@ -237,11 +238,13 @@ const absentValue = (info: RowFactInfo): RuntimeValue => {
  */
 const valueTerm = (value: RuntimeValue): ScopeTerm => {
     if (value instanceof Set) {
-        // `<` orders numbers by value and strings by code unit
-        const items = [...(value as ReadonlySet<number | string>)].toSorted(
-            (a, b) => Number(a > b) - Number(a < b)
-        );
-        return { value: items as readonly number[] | readonly string[] };
+        const items = [...(value as ReadonlySet<number | string>)];
+        return {
+            value:
+                typeof items[0] === 'number'
+                    ? (items as number[]).toSorted((a, b) => a - b)
+                    : (items as string[]).toSorted(byCodeUnit),
+        };
     }
     return { value: value as boolean | number | string };
 };
