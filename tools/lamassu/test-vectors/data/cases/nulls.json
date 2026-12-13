@@ -236,6 +236,59 @@
       "audit": []
     },
     {
+      "name": "A user carrying a scope is refused, not given the user's full rights",
+      "policy": "nulls",
+      "world": {},
+      "principal": {
+        "kind": "user",
+        "id": 1,
+        "scope": [
+          "item.main"
+        ]
+      },
+      "now": 0,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "A delegated principal with a field it does not have is refused",
+      "policy": "nulls",
+      "world": {},
+      "principal": {
+        "kind": "delegated",
+        "user": 1,
+        "agent": "assistant",
+        "scope": [],
+        "scopes": [
+          "item.main"
+        ]
+      },
+      "now": 0,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "An unbounded service with a subject is refused",
+      "policy": "nulls",
+      "world": {},
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "indexer",
+        "reason": "search index",
+        "scope": [],
+        "about": 1
+      },
+      "now": 0,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    },
+    {
       "name": "An unbounded service is stepped at tier 0 even on a view without rules",
       "policy": "nulls",
       "world": {},

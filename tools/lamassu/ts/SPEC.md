@@ -354,7 +354,9 @@ Deny rules always apply. `scope` is a list of view ids (`resource.view`); a view
 runs, and at a delegation hop is unknown (section 6), so a delegated principal never exceeds the intersection of its
 scope and the user's rights, in a deny rule or under a `not` too. Every id in a scope names a view of the policy
 (else `usage`); an id listed twice counts once. The subject has the policy's subject type, and `name`, `agent` and
-`reason` are non-blank strings (section 2).
+`reason` are non-blank strings (section 2). A principal has exactly the fields of its kind: any other field is a
+`usage` error, as for sources, since a `user` carrying a `scope` would otherwise keep the user's full rights. A field
+holding the language's absent value is not given.
 
 ### 7.2 Loaders
 

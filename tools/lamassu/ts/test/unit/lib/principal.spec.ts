@@ -80,6 +80,35 @@ suite('principal', () => {
         }
     });
 
+    test("Refuses a field the principal's kind doesn't have, so nothing is silently ignored", () => {
+        for (const [principal, message] of [
+            [
+                { kind: 'user', id: 'ada', scope: ['document.envelope'] },
+                "principal.scope isn't a field of a user principal",
+            ],
+            [
+                { kind: 'delegated', user: 'ada', agent: 'a', scope: [], scopes: [] },
+                "principal.scopes isn't a field of a delegated principal",
+            ],
+            [
+                { kind: 'service', name: 'mailer', about: 'ada', scope: [], reason: 'r' },
+                "principal.reason isn't a field of a service principal",
+            ],
+            [
+                { kind: 'unbounded-service', name: 'i', reason: 'r', scope: [], about: 'ada' },
+                "principal.about isn't a field of a unbounded-service principal",
+            ],
+        ] as const) {
+            expect(() => {
+                startWith(principal);
+            }).to.throw(LamassuUsageError, message);
+        }
+        // A field holding undefined is not given
+        expect(() => {
+            startWith({ kind: 'user', id: 'ada', scope: undefined });
+        }).to.not.throw();
+    });
+
     test("Counts only Unicode's white space as blank, not what a trim function removes", () => {
         expect(() => {
             startWith({ kind: 'service', name: '\u{FEFF}', about: 'ada', scope: [] });

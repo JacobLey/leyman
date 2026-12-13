@@ -78,6 +78,17 @@ export type AuditEntry<Subject = number | string> =
 const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/**
+ * The fields each kind of principal has. Any other field is refused: a `user` carrying a `scope` (an API key built from
+ * a variable, where TypeScript reports no excess property) would otherwise have the user's full rights.
+ */
+const fieldsOf: ReadonlyMap<string, readonly string[]> = new Map([
+    ['user', ['kind', 'id']],
+    ['delegated', ['kind', 'user', 'agent', 'scope']],
+    ['service', ['kind', 'name', 'about', 'scope']],
+    ['unbounded-service', ['kind', 'name', 'reason', 'scope']],
+]);
+
 const checkNamed = (value: unknown, field: string): void => {
     if (typeof value !== 'string' || isBlank(value)) {
         throw new LamassuUsageError(`principal.${field} must be a non-blank string`);
@@ -126,6 +137,17 @@ export const checkPrincipal = (
     };
     if (!isRecord(principal)) {
         throw new LamassuUsageError('principal must be an object');
+    }
+    const given: Readonly<Record<string, unknown>> = principal;
+    const fields = fieldsOf.get(String(given.kind));
+    // A field holding undefined counts as not given, as a source does
+    const extra = Object.entries(given).find(
+        ([field, value]) => fields?.includes(field) === false && value !== undefined
+    );
+    if (extra !== undefined) {
+        throw new LamassuUsageError(
+            `principal.${extra[0]} isn't a field of a ${String(given.kind)} principal`
+        );
     }
     switch (principal.kind) {
         case 'user': {
