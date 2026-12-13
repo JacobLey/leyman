@@ -5,7 +5,13 @@ import type { Policy } from '#internal/lib/policy.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope, ScopeFilter, ScopeTerm } from '#internal/lib/scope.js';
 import type { Verdict } from '#internal/lib/verdict.js';
-import type { CodeBehavior, CodeMap, VectorCall, VectorCase } from '#test/vectors/cases.js';
+import type {
+    CodeBehavior,
+    CodeMap,
+    FetchBehavior,
+    VectorCall,
+    VectorCase,
+} from '#test/vectors/cases.js';
 import type { AllVectors } from '#test/vectors/files.js';
 import * as fc from 'fast-check';
 import {
@@ -131,7 +137,7 @@ export interface CaseVector {
  * @returns its `views` and, when given, `optional`
  */
 const viewOptions = (
-    call: Exclude<CallInput, { readonly call: 'unsafeBypass' }> & {
+    call: Exclude<CallInput, { readonly call: 'unsafeBypass' | 'unsafeUncheckedAggregate' }> & {
         readonly optional?: readonly string[];
     }
 ): never =>
@@ -157,7 +163,59 @@ const deniedAsResult = async (run: () => Promise<unknown>): Promise<unknown> => 
     }
 };
 
-const callGate = async (gate: ReturnType<typeof createGate>, call: CallInput): Promise<unknown> => {
+type Row = Readonly<Record<string, unknown>>;
+
+// What each fetcher behavior returns, given the rows in order, where its batch starts and how many it was asked for
+const batches: Readonly<
+    Record<FetchBehavior, (rows: readonly Row[], start: number, limit: number) => unknown>
+> = {
+    // A row serves as its key: only its key columns are read
+    keys: (rows, start, limit) => ({ keys: rows.slice(start, start + limit) }),
+    overfull: (rows, start, limit) => rows.slice(start, start + limit + 1),
+    repeat: (rows, _start, limit) => rows.slice(0, limit),
+    rows: (rows, start, limit) => rows.slice(start, start + limit),
+};
+
+/**
+ * A paging call's fetcher, as SPEC.md section 11 gives it: the world's rows of the resource are its order, and a batch
+ * starts after the row whose key is `after` (none when no row has it).
+ *
+ * @param world - the case's world, whose rows of the resource the fetcher hands out
+ * @param resource - the resource paged
+ * @param behavior - what the fetcher does
+ * @returns a function of `{after, limit}` returning the batch
+ */
+const fetcherOf =
+    (world: MemoryWorld, resource: string, behavior: FetchBehavior) =>
+    ({ after, limit }: { readonly after: Row | null; readonly limit: number }): unknown => {
+        const rows = world.resources?.[resource]?.rows ?? [];
+        let start = 0;
+        if (after !== null) {
+            const at = rows.findIndex(row =>
+                Object.entries(after).every(([column, value]) => row[column] === value)
+            );
+            start = at === -1 ? rows.length : at + 1;
+        }
+        return batches[behavior](rows, start, limit);
+    };
+
+/**
+ * The options a vector's call gives a gate call as they are, leaving out the ones it doesn't have.
+ *
+ * @param call - the call as the vectors hold it
+ * @param names - the options to copy
+ * @returns the options the call has
+ */
+const given = (call: object, names: readonly string[]): Record<string, unknown> =>
+    Object.fromEntries(
+        names.filter(name => Object.hasOwn(call, name)).map(name => [name, (call as Row)[name]])
+    );
+
+const callGate = async (
+    gate: ReturnType<typeof createGate>,
+    call: CallInput,
+    world: MemoryWorld
+): Promise<unknown> => {
     switch (call.call) {
         case 'filter': {
             return gate.filter(call.resource, call.rows, viewOptions(call));
@@ -187,6 +245,35 @@ const callGate = async (gate: ReturnType<typeof createGate>, call: CallInput): P
             const options = call.mode === undefined ? views : { ...views, mode: call.mode };
             return deniedAsResult(async () =>
                 gate.fromKeys(call.resource, call.keys as never, options as never)
+            );
+        }
+        case 'page': {
+            return gate.page(call.resource, {
+                ...(viewOptions(call) as object),
+                ...given(call, ['limit', 'after', 'batchSize', 'maxFetches']),
+                fetch: fetcherOf(world, call.resource, call.fetch),
+                cursor: 'unsafePlain',
+            } as never);
+        }
+        case 'countVisible': {
+            return gate.countVisible(call.resource, {
+                ...(viewOptions(call) as object),
+                ...given(call, ['after', 'batchSize', 'maxFetches']),
+                fetch: fetcherOf(world, call.resource, call.fetch),
+                cursor: 'unsafePlain',
+            } as never);
+        }
+        case 'countExact': {
+            return gate.countExact(call.resource, {
+                views: call.views as [string, ...string[]],
+                count: () => call.count as number,
+            });
+        }
+        case 'unsafeUncheckedAggregate': {
+            return gate.unsafeUncheckedAggregate(
+                call.resource,
+                { reason: call.reason as string },
+                () => call.value
             );
         }
         default: {
@@ -246,7 +333,7 @@ export const runCase = async (
             Object.entries(call).filter(([key]) => !['error', 'expect', 'result'].includes(key))
         ) as CallInput;
         try {
-            calls.push({ ...input, result: await callGate(gate, input) });
+            calls.push({ ...input, result: await callGate(gate, input, vectorCase.world) });
         } catch (error) {
             calls.push({ ...input, error: errorKind(error) });
         }
@@ -362,6 +449,15 @@ const summarize = (call: CallVector): unknown => {
         }
         case 'scope': {
             return renderScope(call.result as Scope);
+        }
+        case 'page': {
+            const { visible, nextCursor } = result as { visible: Row[]; nextCursor: unknown };
+            return { visible: visible.map(row => row.id), nextCursor };
+        }
+        case 'countVisible':
+        case 'countExact':
+        case 'unsafeUncheckedAggregate': {
+            return call.result;
         }
         case 'unsafeBypass': {
             return (call.result as { id: string }[]).map(row => row.id);

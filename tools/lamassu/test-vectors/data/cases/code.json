@@ -487,6 +487,153 @@
           "now": 0
         }
       ]
+    },
+    {
+      "name": "countExact refuses a view whose scope the policy widens",
+      "policy": "code",
+      "world": {
+        "resources": {
+          "ticket": {
+            "rows": [
+              {
+                "id": "t1",
+                "number": 1,
+                "size": 2
+              },
+              {
+                "id": "t2",
+                "number": 2,
+                "size": 4
+              },
+              {
+                "id": "t3",
+                "number": 4,
+                "size": 3
+              }
+            ]
+          },
+          "comment": {
+            "rows": [
+              {
+                "id": "c1",
+                "ticketId": "t2"
+              },
+              {
+                "id": "c2",
+                "ticketId": "t2"
+              },
+              {
+                "id": "c3",
+                "ticketId": "t1"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "countExact",
+          "resource": "comment",
+          "views": [
+            "text"
+          ],
+          "count": 1,
+          "error": "usage"
+        },
+        {
+          "call": "page",
+          "resource": "comment",
+          "views": [
+            "text"
+          ],
+          "fetch": "keys",
+          "limit": 5,
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "c1",
+                "views": {}
+              },
+              {
+                "id": "c2",
+                "views": {}
+              }
+            ],
+            "nextCursor": null
+          }
+        }
+      ],
+      "log": [
+        {
+          "resource": "comment",
+          "keys": [
+            {
+              "id": "c1"
+            },
+            {
+              "id": "c2"
+            },
+            {
+              "id": "c3"
+            }
+          ]
+        },
+        {
+          "resource": "ticket",
+          "keys": [
+            {
+              "id": "t2"
+            },
+            {
+              "id": "t1"
+            }
+          ]
+        }
+      ],
+      "audit": [
+        {
+          "kind": "code-rule",
+          "resource": "ticket",
+          "rule": "sizeEven",
+          "keys": [
+            {
+              "id": "t2"
+            },
+            {
+              "id": "t1"
+            }
+          ],
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 0
+        },
+        {
+          "kind": "code-rule",
+          "resource": "ticket",
+          "rule": "numberEven",
+          "keys": [
+            {
+              "id": "t2"
+            },
+            {
+              "id": "t1"
+            }
+          ],
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 0
+        }
+      ]
     }
   ]
 }

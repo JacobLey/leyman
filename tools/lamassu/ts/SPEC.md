@@ -262,8 +262,8 @@ the longest chain of edges (0 with none).
 for a principal given every source. A rule's lists the leaves of its own condition (read negated for a deny rule) that
 section 12 widens: a code rule (`code`), a delegation under an odd number of `not`s (`negated-visible`), or a
 comparison reading row facts, judged in this order: two different row facts (`two-row-facts`), a row fact that
-declares no relation (`opaque-fact`), one set fact twice (`two-row-facts`); each `{path, reason}` with the leaf's JSON pointer, in walk order (depth first, parts in order).
-Delegations count as exact here. A view's has one entry per kind of principal (`user`, for users and delegated
+declares no relation (`opaque-fact`), one set fact twice (`two-row-facts`); each `{path, reason}` with the leaf's JSON
+pointer, in walk order (depth first, parts in order). Delegations count as exact here. A view's has one entry per kind of principal (`user`, for users and delegated
 principals, whose allow rules are in play; `service`, near rules; `unboundedService`, none): the widened leaves of its
 deny rules and rules in play, in declaration order (deny rules first), each followed by those of the views it
 delegates to (not under a `not`), each view walked once, and each leaf listed once. `exact` is true when the list is
@@ -719,6 +719,14 @@ Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies" | 
          | { "call": "unsafeBypass", "resource": Name, "rows": [row ...], "reason": any,
              "result"?: any, "error"?: ErrorKind }
          | { "call": "scope", "resource": Name, "views": [Name ...], "result"?: Scope, "error"?: ErrorKind }
+         | { "call": "page" | "countVisible", "resource": Name, "views": [Name ...], "optional"?: [Name ...],
+             "fetch": Fetch, "limit"?: any, "after"?: any, "batchSize"?: any, "maxFetches": any,
+             "result"?: any, "error"?: ErrorKind }
+         | { "call": "countExact", "resource": Name, "views": [Name ...], "count": any,
+             "result"?: any, "error"?: ErrorKind }
+         | { "call": "unsafeUncheckedAggregate", "resource": Name, "reason": any, "value": any,
+             "result"?: any, "error"?: ErrorKind }
+Fetch    = "rows" | "keys" | "repeat" | "overfull"
 CodeRules = { Name: { Name: "even" | "fact" | "throw" ... } ... }      (resource, then code rule)
 ErrorKind = section 9's kind | "thrown"
 ```
@@ -726,6 +734,15 @@ ErrorKind = section 9's kind | "thrown"
 A call's `views` and `optional` are its argument of section 7.3, held flat: the call gets `{views, optional}`, leaving
 `optional` out when the call has none, and a `fromKeys` call its `mode` too, when the vector has one (one without
 tests that a missing mode is `usage`). An `unsafeBypass` call gets `{reason}`.
+
+A `page` or `countVisible` call (section 7.7) gets its `views`, `optional`, `limit`, `after`, `batchSize` and
+`maxFetches` as given (each only when the vector has it), `cursor` `unsafePlain`, and a fetcher whose order is the
+world's rows of the resource, in the world's order. Given `{after, limit}`, its batch starts after the row whose key
+columns equal `after` (from the first row for `null`, and empty when no row has that key), and it returns, by `fetch`:
+`rows`, the next `limit` rows; `keys`, `{keys}` of those rows (a whole row serves as a key, since only its key columns
+are read); `repeat`, the first `limit` rows whatever `after` is, so it never advances; `overfull`, the next `limit` + 1
+rows. A `countExact` call's `count` function returns the vector's `count`, and an `unsafeUncheckedAggregate` call gets
+`{reason}` and a `run` that returns its `value`.
 
 A case runs every call, in order, on one gate created from the case, with sources built from the world: a viewer fact
 or row fact is given a loader only if the world has it; a row fact loader answers each key with the world's value
@@ -843,6 +860,59 @@ backs a record or boolean fact holds at most one row for each key (and subject) 
 constraint ensures; with two, the loader and the query can each pick a different one. A test kit checks a loader
 against its relation's rows, and flags such duplicates.
 
+## 13. Translating a scope to SQL
+
+A **translator** turns a scope into SQL that selects exactly the rows the scope holds for (section 12), so a query over
+an exact scope returns what the gate allows, and one over a widened scope a superset the gate then narrows. It is
+optional, and its API is the implementation's: what is specified is the meaning of the SQL it writes. This section
+writes Postgres; another database's translator writes what means the same there.
+
+**Bindings.** The app tells the translator where each resource the scopes read is: its table (and schema), the column
+holding each of the resource's columns, and, for each relational fact read, its relation's table, the relation's
+column for each of the fact's key columns, for a `keyAndSubject` fact the column holding the subject, for a set fact
+the column holding an element, and for a record fact the column of each field. A column or field not listed is the column
+of the same name. Bindings that name what the policy doesn't have are a `usage` error when the translator is made, and a
+scope that reads a resource or relation they don't bind is one when it is translated. Every name is quoted, so it is
+read as written.
+
+**Values.** A value term is always a parameter, never written into the SQL, and carries no cast, so the database types
+it from what it is compared with. A `string` is text, an `integer` an integer, a `timestamp` its epoch milliseconds as
+a `bigint` (a table storing a timestamp type exposes them through a generated column or a view), a `boolean` a boolean,
+and a set an array. The scope's `subject` is a parameter too. Strings must compare as section 4 does, by code unit, so
+compared columns need a deterministic collation and no type that compares otherwise (Postgres's `char(n)` ignores
+trailing spaces, `citext` case); this is the app's to keep, and outside what a translator can check.
+
+**Each node.** A row is selected when `or(branches)` and `filter` are true for it; no branches is `FALSE`. The SQL of
+each node has the node's three-valued meaning, which is SQL's (section 4), so `NULL`s need no special case:
+
+| Node               | SQL                                                                     |
+| ------------------ | ----------------------------------------------------------------------- |
+| `const`            | `TRUE`, `FALSE`                                                         |
+| `and`, `or`, `not` | `AND`, `OR`, `NOT`                                                      |
+| `eq` ... `ge`      | `=`, `<>`, `<`, `<=`, `>`, `>=`                                         |
+| `in(x, set)`       | `x = ANY(set)`                                                          |
+| `intersects(a, b)` | `a && b` (array overlap)                                                |
+| `isNull(t)`        | `t IS NULL`                                                             |
+| `column`           | the bound column of the row being tested                                |
+| `field`, `element` | the bound field or element column of the relation row, inside `related` |
+
+- `related(F, where)` is `EXISTS` a row of `F`'s relation whose key columns equal the row's fact key columns, whose
+  subject column equals the scope's `subject` for a `keyAndSubject` fact, and for which `where` is true;
+  `unrelated(F, where)` is `NOT EXISTS` of the same.
+- `visible(V, via, where)` is the row's `via` columns (as a row value when there are several) `IN` the key columns of
+  the rows of `V`'s resource for which `where` is true, `where` reading those rows' columns.
+
+Equivalent SQL is as good: a `related` whose fact has one key column and whose `where` reads no column of the row may
+be `key IN (SELECT ...)` or `key = ANY(ARRAY(SELECT ...))` instead of `EXISTS`, since a null key matches no relation
+row either way. A query that pages or counts selects the same rows: a page orders them by the key, starts after the
+key `after` (compared as a row, so `(a, b) > (x, y)`), and may write each branch as its own `SELECT` merged by `UNION`;
+a count is `count(*)` over the selected rows.
+
+**Testing.** The test vectors stop at the scope (section 11): SQL is checked against a database. Each implementation
+property-tests its own translator against Postgres: for random policies, worlds and principals, the rows its SQL
+selects (as a filter, page by page, and counted) hold every row the gate allows, and only those when the scope is
+exact.
+
 ## Changelog
 
 ### 0.1
@@ -859,4 +929,5 @@ are sealed by the app or explicitly `unsafePlain` (section 7.7), and a binding m
 values (section 4). Amended a third time before release: `countExact` is allowed only where the policy makes the scope
 exact, and section 12 states what exactness assumes; `fromKeys` takes a mode, and a key with no row is a `not-found`
 verdict; a fetcher may name its candidates by key alone (section 7.7); an implementation offers closing a scope over
-its delegations (section 7.1); and the order in which a leaf's widen reason is judged is stated (sections 5 and 12).
+its delegations (section 7.1); the order in which a leaf's widen reason is judged is stated (sections 5 and 12); the
+test vectors page, count and aggregate (section 11); and section 13 specifies what SQL a translator writes.

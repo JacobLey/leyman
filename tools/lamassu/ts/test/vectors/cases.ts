@@ -5,10 +5,44 @@ import { setAt } from '#test/helpers/pointer.js';
 import { domainWorld } from '#test/helpers/world.js';
 
 /**
+ * What a paging call's fetcher does, with the fixed meanings of SPEC.md section 11: the world's rows of the resource,
+ * in the world's order, are the fetcher's order.
+ */
+export type FetchBehavior = 'keys' | 'overfull' | 'repeat' | 'rows';
+
+/**
  * One call of a vector case, with what a person checked by hand about its result. The generator computes the full
  * result and fails when it disagrees with `expect`.
  */
 export type VectorCall =
+    | {
+          readonly call: 'countExact';
+          readonly resource: string;
+          readonly views: readonly string[];
+          /**
+           * What the call's `count` function returns.
+           */
+          readonly count: unknown;
+          /**
+           * The count returned, or the error kind.
+           */
+          readonly expect: number | { readonly error: string };
+      }
+    | {
+          readonly call: 'countVisible';
+          readonly resource: string;
+          readonly views: readonly string[];
+          readonly fetch: FetchBehavior;
+          readonly after?: unknown;
+          readonly batchSize: unknown;
+          readonly maxFetches: unknown;
+          /**
+           * The count and the next cursor, or the error kind.
+           */
+          readonly expect:
+              | { readonly count: number; readonly nextCursor: unknown }
+              | { readonly error: string };
+      }
     | {
           readonly call: 'explain' | 'fromCopies';
           readonly resource: string;
@@ -54,6 +88,23 @@ export type VectorCall =
           readonly expect: readonly string[] | { readonly error: string };
       }
     | {
+          readonly call: 'page';
+          readonly resource: string;
+          readonly views: readonly string[];
+          readonly optional?: readonly string[];
+          readonly fetch: FetchBehavior;
+          readonly limit: unknown;
+          readonly after?: unknown;
+          readonly batchSize?: unknown;
+          readonly maxFetches: unknown;
+          /**
+           * The ids of the visible rows and the next cursor, or the error kind.
+           */
+          readonly expect:
+              | { readonly error: string }
+              | { readonly visible: readonly string[]; readonly nextCursor: unknown };
+      }
+    | {
           readonly call: 'read';
           readonly resource: string;
           readonly key: Readonly<Record<string, unknown>>;
@@ -88,6 +139,19 @@ export type VectorCall =
            * The ids of the rows returned, or the error kind.
            */
           readonly expect: readonly string[] | { readonly error: string };
+      }
+    | {
+          readonly call: 'unsafeUncheckedAggregate';
+          readonly resource: string;
+          readonly reason: unknown;
+          /**
+           * What the call's `run` function returns.
+           */
+          readonly value: unknown;
+          /**
+           * The value returned, or the error kind.
+           */
+          readonly expect: unknown;
       };
 
 /**
@@ -888,6 +952,156 @@ const relationCases: readonly VectorCase[] = [
             { call: 'scope', resource: 'org', views: ['main'], expect: 'exact: nothing; false' },
         ],
         log: [],
+    },
+];
+
+const envelope = { resource: 'document', views: ['envelope'] } as const;
+
+// Pages and counts (SPEC.md section 7.7) over a fetcher of the world's rows: ada sees d1, d3 and d4
+const pagingCases: readonly VectorCase[] = [
+    {
+        name: 'Pages and counts over a fetcher, with plain cursors',
+        policy: 'domain',
+        world: domainWorld,
+        principal: ada,
+        now: 1000,
+        calls: [
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                limit: 2,
+                maxFetches: 5,
+                expect: { visible: ['d1', 'd3'], nextCursor: { id: 'd3' } },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                limit: 2,
+                after: { id: 'd3' },
+                maxFetches: 5,
+                expect: { visible: ['d4'], nextCursor: null },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'keys',
+                limit: 2,
+                maxFetches: 5,
+                expect: { visible: ['d1', 'd3'], nextCursor: { id: 'd3' } },
+            },
+            // The fetches run out before the page is full: a short page with a cursor
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                limit: 3,
+                batchSize: 1,
+                maxFetches: 2,
+                expect: { visible: ['d1'], nextCursor: { id: 'd2' } },
+            },
+            {
+                ...envelope,
+                call: 'countVisible',
+                fetch: 'rows',
+                batchSize: 3,
+                maxFetches: 5,
+                expect: { count: 3, nextCursor: null },
+            },
+            {
+                ...envelope,
+                call: 'countVisible',
+                fetch: 'keys',
+                batchSize: 1,
+                maxFetches: 2,
+                expect: { count: 1, nextCursor: { id: 'd2' } },
+            },
+            // A fetcher that hands back a key again, or more than asked for, is a loader error
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'repeat',
+                limit: 2,
+                maxFetches: 5,
+                expect: { error: 'loader' },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'overfull',
+                limit: 1,
+                maxFetches: 5,
+                expect: { error: 'loader' },
+            },
+            // A cursor of the wrong type, and fetch counts that aren't positive integers
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                limit: 2,
+                after: { id: 5 },
+                maxFetches: 5,
+                expect: { error: 'usage' },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                limit: 2,
+                maxFetches: 0,
+                expect: { error: 'usage' },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                limit: 0,
+                maxFetches: 5,
+                expect: { error: 'usage' },
+            },
+            { ...envelope, call: 'countExact', count: 3, expect: 3 },
+            { ...envelope, call: 'countExact', count: -1, expect: { error: 'loader' } },
+            {
+                call: 'unsafeUncheckedAggregate',
+                resource: 'document',
+                reason: 'monthly totals',
+                value: 42,
+                expect: 42,
+            },
+            {
+                call: 'unsafeUncheckedAggregate',
+                resource: 'document',
+                reason: ' ',
+                value: 42,
+                expect: { error: 'usage' },
+            },
+        ],
+    },
+    {
+        name: 'countExact refuses a view whose scope the policy widens',
+        policy: 'code',
+        world: { resources: { ticket: { rows: tickets }, comment: { rows: comments } } },
+        principal: ada,
+        now: 0,
+        calls: [
+            {
+                call: 'countExact',
+                resource: 'comment',
+                views: ['text'],
+                count: 1,
+                expect: { error: 'usage' },
+            },
+            {
+                call: 'page',
+                resource: 'comment',
+                views: ['text'],
+                fetch: 'keys',
+                limit: 5,
+                maxFetches: 5,
+                expect: { visible: ['c1', 'c2'], nextCursor: null },
+            },
+        ],
     },
 ];
 
@@ -2114,6 +2328,7 @@ export const cases: readonly VectorCase[] = [
         log: [{ fact: 'vip' }],
     },
     ...relationCases,
+    ...pagingCases,
 ];
 
 // A small valid policy, to change into invalid ones
