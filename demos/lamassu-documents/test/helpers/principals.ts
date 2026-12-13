@@ -1,5 +1,7 @@
 import type { DocumentRow, DocumentsPolicy } from '@leyman/demo-lamassu-documents';
 import type { GateOptions } from 'lamassu';
+import { documentsPolicy } from '@leyman/demo-lamassu-documents';
+import { closeScope } from 'lamassu';
 import {
     docShares,
     documentRows,
@@ -24,13 +26,10 @@ const isActive = (expiresAt: number | null): boolean => expiresAt === null || ex
  * model `compareWithReference` holds the gate to.
  *
  * @param subject - the user who reads
- * @param options - what the principal may follow
- * @param options.throughFolders - whether it may see a document through its folder, which an agent scoped to
- * documents may not
  * @returns the model, for each document
  */
 const userSees =
-    (subject: number, { throughFolders }: { readonly throughFolders: boolean }) =>
+    (subject: number) =>
     (row: DocumentRow): boolean => {
         if (suspended.has(subject) || row.archivedAt !== null || legalHolds.has(row.id)) {
             return false;
@@ -68,13 +67,13 @@ const userSees =
             (share !== undefined &&
                 share.views.includes('envelope') &&
                 isActive(share.expiresAt)) ||
-            (throughFolders && isFolderVisible)
+            isFolderVisible
         );
     };
 
 /**
- * The principals every test checks, by label: each user, an agent acting for dee with only documents in its scope,
- * and a support tool that may see everything the deny rules leave. Each with its reference model, and the documents
+ * The principals every test checks, by label: each user, an agent acting for dee on document envelopes, and a support
+ * tool that may see everything the deny rules leave. Each with its reference model, and the documents
  * it may see.
  */
 export const principals: readonly {
@@ -87,7 +86,7 @@ export const principals: readonly {
         ...Object.entries(users).map(([label, id]) => ({
             label,
             principal: { kind: 'user', id } as const,
-            reference: userSees(id, { throughFolders: true }),
+            reference: userSees(id),
         })),
         {
             label: "dee's agent",
@@ -95,9 +94,10 @@ export const principals: readonly {
                 kind: 'delegated',
                 user: users.dee,
                 agent: 'summarizer',
-                scope: ['document.envelope'],
+                // A document's envelope delegates to its folder's: closed over that, the agent sees what dee sees
+                scope: closeScope(documentsPolicy, ['document.envelope']),
             },
-            reference: userSees(users.dee, { throughFolders: false }),
+            reference: userSees(users.dee),
         },
         {
             label: 'support',

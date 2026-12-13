@@ -118,6 +118,54 @@ export const definePolicy = (
 ): Policy => compilePolicy(policy, options.code ?? {});
 
 /**
+ * Closes a scope over delegation: the views listed, then every view their rules (deny, allow and near) reach through
+ * `visible`, directly or through others, each once, in the order first reached. A delegated or service principal sees a
+ * view only if every view it delegates to is in its scope too, since a delegation outside the scope is unknown (which
+ * can only hide rows): pass the closed list as its `scope` to let the listed views work in full. The scope is never
+ * closed implicitly, so it always says exactly which views a principal reaches.
+ *
+ * @template T - the policy's types
+ * @param policy - the policy whose delegations are followed
+ * @param views - view ids, `resource.view`
+ * @returns the views listed and those they reach, frozen
+ * @throws {LamassuUsageError} for an id that isn't a view of the policy
+ */
+export const closeScope = <T extends PolicyTypes>(
+    policy: Policy<T>,
+    views: readonly ViewIdOf<T>[]
+): readonly ViewIdOf<T>[] => {
+    const compiled = compiledOf(policy);
+    const targets = Map.groupBy(compiled.delegations, edge => edge.from);
+    const known = new Set(
+        compiled.resources
+            .values()
+            .flatMap(resource => resource.views.values().map(view => view.id))
+    );
+    const closed: string[] = [];
+    const reach = (id: string): void => {
+        if (!closed.includes(id)) {
+            closed.push(id);
+        }
+    };
+    for (const id of views as readonly unknown[]) {
+        if (typeof id !== 'string' || !known.has(id)) {
+            throw new LamassuUsageError(`${JSON.stringify(id)} isn't a view of the policy`);
+        }
+        reach(id);
+    }
+    // `closed` grows as it is walked, so each view reached is walked in turn
+    for (const id of closed) {
+        const edges = targets.get(id);
+        if (edges !== undefined) {
+            for (const { to } of edges) {
+                reach(to);
+            }
+        }
+    }
+    return Object.freeze(closed) as readonly ViewIdOf<T>[];
+};
+
+/**
  * Describes what the analyzer derived from a policy: tiers, each rule's tier and copy-safety, required sources, and
  * delegations.
  *

@@ -61,6 +61,7 @@ export type {
 } from '#internal/lib/paging.js';
 export {
     type CandidateFetcher,
+    closeScope,
     type CursorOf,
     createGate,
     definePolicy,

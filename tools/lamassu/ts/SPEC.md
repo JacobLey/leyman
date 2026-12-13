@@ -361,6 +361,11 @@ scope and the user's rights, in a deny rule or under a `not` too. Every id in a 
 `usage` error, as for sources, since a `user` carrying a `scope` would otherwise keep the user's full rights. A field
 holding the language's absent value is not given.
 
+A scope is used as given, never widened: a view in it whose rules delegate to a view outside it sees less than the
+view alone would suggest. An implementation offers **closing** a scope, an explicit call that returns the views listed
+followed by every view their deny, allow and near rules reach through `visible`, directly or through others, each once
+in the order first reached, so the app can grant a view in full and still see in its own code exactly what it granted.
+
 ### 7.2 Loaders
 
 All loaders receive a context `{subject, now}`.

@@ -1,7 +1,13 @@
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { LamassuPolicyError, LamassuUsageError } from '#internal/lib/errors.js';
-import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
+import {
+    closeScope,
+    createGate,
+    definePolicy,
+    describePolicy,
+    memorySources,
+} from '#internal/lib/policy.js';
 import { copyDocument, domainDocument } from '#test/helpers/domain.js';
 import { domainWorld } from '#test/helpers/world.js';
 
@@ -106,6 +112,103 @@ suite('policy', () => {
             "/resources/folder/facts/0/relation: a relational fact is a set that isn't nullable, a nullable record, or a " +
                 "boolean that isn't nullable, not set<string>?"
         );
+    });
+
+    test('Closes a scope over every view its views delegate to, deny rules included', async () => {
+        const view = (rules: object) => ({
+            columns: ['id'],
+            allow: [],
+            deny: [],
+            near: [],
+            ...rules,
+        });
+        const resource = (columns: object, views: object) => ({
+            key: ['id'],
+            columns: { id: 'string', ...columns },
+            immutable: [],
+            facts: [],
+            code: [],
+            views,
+        });
+        const chain = definePolicy({
+            lamassu: '0.1',
+            subject: 'string',
+            facts: [],
+            resources: {
+                a: resource(
+                    { bId: 'string' },
+                    {
+                        v: view({
+                            allow: [
+                                {
+                                    name: 'viaB',
+                                    condition: { visible: { view: 'b.v', via: ['bId'] } },
+                                },
+                            ],
+                        }),
+                    }
+                ),
+                b: resource(
+                    { cId: 'string' },
+                    {
+                        v: view({
+                            allow: [{ name: 'all', condition: { const: true } }],
+                            deny: [
+                                {
+                                    name: 'viaC',
+                                    condition: { visible: { view: 'c.v', via: ['cId'] } },
+                                },
+                            ],
+                        }),
+                    }
+                ),
+                c: resource(
+                    {},
+                    { v: view({ allow: [{ name: 'all', condition: { const: true } }] }) }
+                ),
+            },
+        });
+        expect(closeScope(chain, ['a.v'])).to.deep.equal(['a.v', 'b.v', 'c.v']);
+        expect(closeScope(chain, ['c.v', 'b.v', 'c.v'])).to.deep.equal(['c.v', 'b.v']);
+        expect(closeScope(chain, [])).to.deep.equal([]);
+        expect(Object.isFrozen(closeScope(chain, ['a.v']))).to.equal(true);
+        const policy = definePolicy(domainDocument);
+        expect(closeScope(policy, ['attachment.content'])).to.deep.equal([
+            'attachment.content',
+            'document.body',
+        ]);
+        for (const id of ['document', 'document.nope', 7]) {
+            expect(() => closeScope(policy, [id as never])).to.throw(
+                LamassuUsageError,
+                `${JSON.stringify(id)} isn't a view of the policy`
+            );
+        }
+        // An agent scoped to attachments alone sees none: each one's delegation to its document is outside the scope
+        const agentGate = (scope: readonly `${string}.${string}`[]) =>
+            createGate(policy, {
+                principal: { kind: 'delegated', user: 'ada', agent: 'bot', scope },
+                now: 1000,
+                sources: memorySources(policy, domainWorld).sources,
+                audit: () => {},
+            });
+        const attachments = domainWorld.resources.attachment.rows;
+        const asUser = await createGate(policy, {
+            principal: { kind: 'user', id: 'ada' },
+            now: 1000,
+            sources: memorySources(policy, domainWorld).sources,
+            audit: () => {},
+        }).filter('attachment', attachments, { views: ['content'] });
+        expect(asUser.visible).not.to.deep.equal([]);
+        const narrow = await agentGate(['attachment.content']).filter('attachment', attachments, {
+            views: ['content'],
+        });
+        expect(narrow.visible).to.deep.equal([]);
+        const closed = await agentGate(closeScope(policy, ['attachment.content'])).filter(
+            'attachment',
+            attachments,
+            { views: ['content'] }
+        );
+        expect(closed).to.deep.equal(asUser);
     });
 
     test('Refuses anything but a policy from definePolicy', () => {

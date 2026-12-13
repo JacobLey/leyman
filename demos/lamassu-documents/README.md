@@ -90,7 +90,7 @@ For this policy the translator's scope is exact for every principal: the SQL sel
 
 ## Who can see what
 
-The tests seed a small world: orgs 1 above 2 above 3, 4 above 5, and 6 alone, a workspace per org, a few folders, and 18 documents. ada is a member of workspace 2 with a share of document 3. bob administers org 1. cy holds shares of documents in workspace 6 that are active, expired, expiring at exactly `now`, granted for the body only, or of an archived document. dee holds a share of folder 42 (so 43 below it too) and an expired one of folder 61. eve is suspended, though she is a member, an admin and holds a share. fay administers org 5, which documents 10 and 17 were sent to. gus wrote most documents and has no other rights, and hal holds a folder share that expires at exactly `now`. dee's agent acts for dee with only `document.envelope` in its scope, so it can't follow a document to its folder. support is an unbounded service, which only the deny rules hold back. Document 4 and 18 are archived, and 5 and 17 are under a legal hold.
+The tests seed a small world: orgs 1 above 2 above 3, 4 above 5, and 6 alone, a workspace per org, a few folders, and 18 documents. ada is a member of workspace 2 with a share of document 3. bob administers org 1. cy holds shares of documents in workspace 6 that are active, expired, expiring at exactly `now`, granted for the body only, or of an archived document. dee holds a share of folder 42 (so 43 below it too) and an expired one of folder 61. eve is suspended, though she is a member, an admin and holds a share. fay administers org 5, which documents 10 and 17 were sent to. gus wrote most documents and has no other rights, and hal holds a folder share that expires at exactly `now`. dee's agent acts for dee on document envelopes, its scope `closeScope(documentsPolicy, ['document.envelope'])`: a document's envelope delegates to its folder's, and a delegation outside the scope can only hide rows, so `closeScope` adds `folder.envelope`, and the agent sees what dee sees. Listed alone, `document.envelope` would hide every document dee sees only through a folder. support is an unbounded service, which only the deny rules hold back. Document 4 and 18 are archived, and 5 and 17 are under a legal hold.
 
 `accessReport` from `lamassu/testing` writes who can see what, and [a test](./test/integration/access-report.spec.ts) fails unless this table is what it writes:
 
@@ -102,8 +102,8 @@ The tests seed a small world: orgs 1 above 2 above 3, 4 above 5, and 6 alone, a 
 | 4   | -        | -        | -        | -        | -   | -        | -        | -   | -           | -        |
 | 5   | -        | -        | -        | -        | -   | -        | -        | -   | -           | -        |
 | 6   | -        | -        | -        | -        | -   | -        | envelope | -   | -           | envelope |
-| 7   | -        | -        | -        | envelope | -   | -        | envelope | -   | -           | envelope |
-| 8   | -        | -        | -        | envelope | -   | -        | envelope | -   | -           | envelope |
+| 7   | -        | -        | -        | envelope | -   | -        | envelope | -   | envelope    | envelope |
+| 8   | -        | -        | -        | envelope | -   | -        | envelope | -   | envelope    | envelope |
 | 9   | -        | -        | -        | -        | -   | envelope | envelope | -   | -           | envelope |
 | 10  | -        | -        | -        | -        | -   | envelope | envelope | -   | -           | envelope |
 | 11  | -        | envelope | -        | -        | -   | -        | envelope | -   | -           | envelope |
