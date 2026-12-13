@@ -2,6 +2,7 @@ import type { Verdict } from '#internal/lib/verdict.js';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import {
+    LamassuApplyError,
     LamassuCodeRuleError,
     LamassuDeniedError,
     LamassuLoaderError,
@@ -44,6 +45,11 @@ suite('Errors', () => {
         expect(new LamassuLoaderError('share', 'answered twice')).to.include({
             name: 'LamassuLoaderError',
             message: 'Loader share: answered twice',
+        });
+        expect(new LamassuApplyError('document', 'returned 2 rows')).to.include({
+            name: 'LamassuApplyError',
+            message: 'Applier for document: returned 2 rows',
+            resource: 'document',
         });
         expect(new LamassuCodeRuleError('ticket', 'even', 'returned 1')).to.include({
             name: 'LamassuCodeRuleError',

@@ -8,10 +8,18 @@ import type {
 } from '#internal/lib/analyze.js';
 import type { Cause, Env, LoadedFact, Partial, Unknown } from '#internal/lib/evaluate.js';
 import type { Paging } from '#internal/lib/paging.js';
+import type { Pair, Prepared, Row } from '#internal/lib/prepared.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope, Widened } from '#internal/lib/scope.js';
 import type { RuntimeValue, TypeInfo } from '#internal/lib/types.js';
 import type { Decision, Key, RuleResult, Verdict } from '#internal/lib/verdict.js';
+import type {
+    Applied,
+    Applier,
+    Approval,
+    Authorized,
+    AuthorizedMany,
+} from '#internal/lib/write.js';
 import {
     LamassuDeniedError,
     LamassuLoaderError,
@@ -21,13 +29,13 @@ import {
 import { evaluate, isUnknown, isWaiting, unknownOf } from '#internal/lib/evaluate.js';
 import { own } from '#internal/lib/own.js';
 import { createPaging } from '#internal/lib/paging.js';
+import { pick, shapeRow } from '#internal/lib/prepared.js';
 import { checkPrincipal } from '#internal/lib/principal.js';
 import { createScopeDeriver, scopeViewerFacts, staticViewWidening } from '#internal/lib/scope.js';
 import { isBlank } from '#internal/lib/text.js';
 import { checkValue } from '#internal/lib/types.js';
 import { buildVerdict } from '#internal/lib/verdict.js';
-
-type Row = Readonly<Record<string, unknown>>;
+import { createWrites } from '#internal/lib/write.js';
 
 /**
  * What loaders are told about the request.
@@ -135,27 +143,17 @@ export interface RuntimeGate {
         options: { readonly reason: string },
         run: () => A | Promise<A>
     ) => Promise<A>;
+    authorize: (resource: string, request: unknown) => Promise<Authorized>;
+    authorizeMany: (resource: string, request: unknown) => Promise<AuthorizedMany>;
+    apply: (approval: Approval, applier: Applier) => Promise<Applied>;
+    unsafeRawWrite: <A>(
+        resource: string,
+        options: { readonly reason: string },
+        run: () => A | Promise<A>
+    ) => Promise<A>;
     page: Paging['page'];
     countVisible: Paging['countVisible'];
     countExact: Paging['countExact'];
-}
-
-/**
- * A row as the gate decides on it: the snapshot it took of the columns it read, once each, when it checked them. Rules,
- * fact keys, delegation keys and the returned row all come from the snapshot, never from the object handed in, so an
- * object changed while the gate awaits a loader changes nothing the gate decides or returns.
- */
-interface Prepared {
-    /**
-     * The checked columns as handed in, copied (arrays copied and frozen): for code rules and returned rows.
-     */
-    readonly snapshot: Row;
-    /**
-     * The checked columns as rules read them.
-     */
-    readonly values: Readonly<Record<string, RuntimeValue>>;
-    readonly key: Key;
-    readonly keyId: string;
 }
 
 interface RuleState extends RuleResult {
@@ -183,6 +181,10 @@ interface Unit {
 const causeOrder: readonly Cause[] = ['missing-source', 'null', 'outside-scope'];
 
 interface Call {
+    /**
+     * Which rules decide besides deny rules: a write plays a service's subject's allow rules (SPEC.md, "Writes").
+     */
+    readonly play: Play;
     readonly code: Map<
         string,
         { readonly resource: string; readonly rule: string; readonly keys: Map<string, Key> }
@@ -284,14 +286,6 @@ const isProvided = (
         return typeof rowFactSource(sources, resource.name, entry.name) === 'function';
     }
     return entry.self || typeof resourceSource(sources, entry.resource, 'load') === 'function';
-};
-
-const pick = (row: Row, columns: Iterable<string>): Record<string, unknown> => {
-    const out: Record<string, unknown> = {};
-    for (const column of columns) {
-        out[column] = row[column];
-    }
-    return out;
 };
 
 const duplicateOf = (names: readonly string[]): string | undefined =>
@@ -622,6 +616,8 @@ export const createRuntimeGate = (
         );
     }
     const play = playOf(principal);
+    // A service writing about its subject writes no more than the subject may: it plays the subject's allow rules
+    const writePlay: Play = play === 'near' ? 'allow' : play;
     const context: LoaderContext = { subject, now };
     // A sink that throws fails creation; one that rejects fails every call, each of which awaits it first. The
     // rejection is caught here and rethrown by each call, so a gate never called leaves none unhandled
@@ -637,7 +633,25 @@ export const createRuntimeGate = (
             return { error };
         }
     })();
+    // Set once the gate applies a write: every call after that is refused (SPEC.md, "The gate")
+    let isSpent = false;
+    const live = (): void => {
+        if (isSpent) {
+            throw new LamassuUsageError(
+                'This gate is spent: it applied a write, so anything after it needs a new gate'
+            );
+        }
+    };
     const ready = async (): Promise<void> => {
+        live();
+        const failure = await created;
+        if (failure !== null) {
+            throw failure.error;
+        }
+    };
+    const spend = async (): Promise<void> => {
+        live();
+        isSpent = true;
         const failure = await created;
         if (failure !== null) {
             throw failure.error;
@@ -681,11 +695,11 @@ export const createRuntimeGate = (
 
     const isSourced = (resource: CompiledResource, entry: TierEntry): boolean =>
         isProvided(sources, resource, entry);
-    const inPlay = (view: CompiledView): readonly CompiledRule[] => {
-        if (play === 'allow') {
+    const inPlay = (view: CompiledView, rules: Play): readonly CompiledRule[] => {
+        if (rules === 'allow') {
             return view.allow;
         }
-        return play === 'near' ? view.near : [];
+        return rules === 'near' ? view.near : [];
     };
     /**
      * The verdict for a key with no row: denied, by nothing but its absence, with no rule evaluated.
@@ -700,7 +714,7 @@ export const createRuntimeGate = (
             { key, resource: resource.name, view: view.name },
             { decision: 'deny', decidedBy: { kind: 'not-found' }, definite: true, tier: 0 },
             view.deny.map(rule => unevaluated(rule)),
-            inPlay(view).map(rule => unevaluated(rule))
+            inPlay(view, play).map(rule => unevaluated(rule))
         );
 
     /**
@@ -747,6 +761,33 @@ export const createRuntimeGate = (
             snapshot: freeze(snapshot),
             values,
         };
+    };
+    /**
+     * Checks a key handed in: an object of exactly the key columns, each of its type.
+     *
+     * @param resource - the resource it is a key of
+     * @param key - the key as handed in
+     * @param call - the call's name, for the error
+     * @returns the key, prepared
+     * @throws {LamassuUsageError} for a key that isn't valid
+     */
+    const checkKey = (resource: CompiledResource, key: unknown, call: string): Prepared => {
+        if (!isRecord(key)) {
+            throw new LamassuUsageError(
+                `${call} needs a key object: { ${resource.key.join(', ')} }`
+            );
+        }
+        for (const column of Object.keys(key)) {
+            if (!resource.key.includes(column)) {
+                throw new LamassuUsageError(`${column} isn't a key column of ${resource.name}`);
+            }
+        }
+        return prepare(
+            resource,
+            key,
+            new Set(resource.key),
+            (column, message) => new LamassuUsageError(`key ${column} ${message}`)
+        );
     };
     /**
      * Awaits the loads of some keys, each started by this call or another.
@@ -968,18 +1009,16 @@ export const createRuntimeGate = (
      * Evaluates rows of one resource for some views, in tiers (SPEC.md, "Deciding a row and view").
      *
      * @param resource - resource the rows are of
-     * @param rows - prepared rows
-     * @param views - views to decide for every row
+     * @param pairs - each prepared row and the view to decide for it
      * @param evaluation - normal (stops at the first decision), explain (evaluates every rule) or copy
      * @param call - the public call this evaluation is part of
      * @param isSettling - for a delegation: whether units denied on unknowns keep being evaluated (SPEC.md, "Settling")
-     * @returns the units, row by row, view by view
+     * @returns the units, in the order of the pairs
      * @rejects {LamassuLoaderError} when a loader breaks its contract
      */
     const run = async (
         resource: CompiledResource,
-        rows: readonly Prepared[],
-        views: readonly CompiledView[],
+        pairs: readonly Pair[],
         evaluation: Mode,
         call: Call,
         isSettling = false
@@ -989,42 +1028,40 @@ export const createRuntimeGate = (
         const selfVisible = new Map<number, Map<Prepared, Standing>>();
         const units: Unit[] = [];
         const active: Unit[] = [];
-        for (const row of rows) {
-            for (const view of views) {
-                const allowRules = inPlay(view);
-                const state = (rule: CompiledRule): RuleState => ({
-                    outcome: isCopy && !rule.copySafe ? 'needs-fresh-row' : null,
-                    value: null,
-                    causes: [],
-                    missing: [],
-                    rule,
-                });
-                const unit: Unit = {
-                    denies: view.deny.map(rule => state(rule)),
-                    allows: allowRules.map(rule => state(rule)),
-                    unsafeDeny: isCopy && view.deny.some(rule => !rule.copySafe),
-                    unsafeAllow: isCopy && allowRules.some(rule => !rule.copySafe),
-                    allowHeld: null,
-                    decided: null,
-                    verdict: null,
-                    row,
-                    view,
+        for (const { row, view } of pairs) {
+            const allowRules = inPlay(view, call.play);
+            const state = (rule: CompiledRule): RuleState => ({
+                outcome: isCopy && !rule.copySafe ? 'needs-fresh-row' : null,
+                value: null,
+                causes: [],
+                missing: [],
+                rule,
+            });
+            const unit: Unit = {
+                denies: view.deny.map(rule => state(rule)),
+                allows: allowRules.map(rule => state(rule)),
+                unsafeDeny: isCopy && view.deny.some(rule => !rule.copySafe),
+                unsafeAllow: isCopy && allowRules.some(rule => !rule.copySafe),
+                allowHeld: null,
+                decided: null,
+                verdict: null,
+                row,
+                view,
+            };
+            units.push(unit);
+            if (scope !== null && !scope.has(view.id)) {
+                unit.decided = {
+                    decision: 'deny',
+                    decidedBy: { kind: 'outside-scope' },
+                    definite: false,
+                    tier: 0,
                 };
-                units.push(unit);
-                if (scope !== null && !scope.has(view.id)) {
-                    unit.decided = {
-                        decision: 'deny',
-                        decidedBy: { kind: 'outside-scope' },
-                        definite: false,
-                        tier: 0,
-                    };
-                    for (const rule of [...unit.denies, ...unit.allows]) {
-                        rule.outcome = 'outside-scope';
-                    }
-                    continue;
+                for (const rule of [...unit.denies, ...unit.allows]) {
+                    rule.outcome = 'outside-scope';
                 }
-                active.push(unit);
+                continue;
             }
+            active.push(unit);
         }
 
         let tier = 0;
@@ -1055,12 +1092,15 @@ export const createRuntimeGate = (
             }
             const standing = entry.self
                 ? selfVisible.get(factTier)?.get(row)
-                : visibleMemo.get(`${entry.resource}.${entry.view}:${targetKey(entry, row)!.id}`);
+                : visibleMemo.get(
+                      `${call.play}:${entry.resource}.${entry.view}:${targetKey(entry, row)!.id}`
+                  );
             return standing === undefined || isUnknown(standing)
                 ? standing
                 : { value: standing, raw: standing };
         };
         const env = (row: Prepared): Env => ({
+            ...(row.after !== undefined && { after: row.after }),
             row: row.values,
             rawRow: row.snapshot,
             fact: (factTier: number) => factOf(row, factTier),
@@ -1092,7 +1132,7 @@ export const createRuntimeGate = (
          * @returns whether it could
          */
         const isRefutable = (unit: Unit): boolean =>
-            play !== 'unbounded' &&
+            call.play !== 'unbounded' &&
             unit.allows.every(rule => rule.outcome === null || rule.outcome === 'no');
         const relevant = (unit: Unit): RuleState[] => {
             const pending = (rules: readonly RuleState[]): RuleState[] =>
@@ -1197,14 +1237,15 @@ export const createRuntimeGate = (
                 if (
                     isUnsettled(unit) &&
                     (unit.denies.some(rule => rule.outcome === 'deny') ||
-                        (play !== 'unbounded' && unit.allows.every(rule => rule.outcome === 'no')))
+                        (call.play !== 'unbounded' &&
+                            unit.allows.every(rule => rule.outcome === 'no')))
                 ) {
                     unit.decided = { ...unit.decided, definite: true };
                 }
                 return;
             }
             const isPendingDeny = unit.denies.some(rule => rule.outcome === null);
-            if (play === 'unbounded' || unit.allowHeld !== null) {
+            if (call.play === 'unbounded' || unit.allowHeld !== null) {
                 if (!isPendingDeny) {
                     unit.decided = allowed(unit);
                 }
@@ -1313,8 +1354,7 @@ export const createRuntimeGate = (
         if (entry.self) {
             const units = await run(
                 target,
-                rows.map(row => prepare(target, row.snapshot, columns)),
-                [view],
+                rows.map(row => ({ row: prepare(target, row.snapshot, columns), view })),
                 'normal',
                 call,
                 true
@@ -1330,7 +1370,7 @@ export const createRuntimeGate = (
         const keys = new Map<string, Key>();
         for (const row of rows) {
             const key = targetKey(entry, row)!;
-            if (!visibleMemo.has(`${view.id}:${key.id}`)) {
+            if (!visibleMemo.has(`${call.play}:${view.id}:${key.id}`)) {
                 keys.set(key.id, key.key);
             }
         }
@@ -1344,17 +1384,19 @@ export const createRuntimeGate = (
             .toArray();
         const units = await run(
             target,
-            found.map(([, row]) => prepare(target, row, columns, loaderFail(target))),
-            [view],
+            found.map(([, row]) => ({
+                row: prepare(target, row, columns, loaderFail(target)),
+                view,
+            })),
             'normal',
             call,
             true
         );
         for (const keyId of keys.keys()) {
-            visibleMemo.set(`${view.id}:${keyId}`, false);
+            visibleMemo.set(`${call.play}:${view.id}:${keyId}`, false);
         }
         for (const [index, [keyId]] of found.entries()) {
-            visibleMemo.set(`${view.id}:${keyId}`, standingOf(units[index]!));
+            visibleMemo.set(`${call.play}:${view.id}:${keyId}`, standingOf(units[index]!));
         }
     };
 
@@ -1404,9 +1446,17 @@ export const createRuntimeGate = (
             }
         }
         const prepared = rows.map(row => prepare(resource, row, columns, fail));
-        const call: Call = { code: new Map() };
+        const call: Call = { play, code: new Map() };
         try {
-            return { prepared, units: await run(resource, prepared, views, evaluation, call) };
+            return {
+                prepared,
+                units: await run(
+                    resource,
+                    prepared.flatMap(row => views.map(view => ({ row, view }))),
+                    evaluation,
+                    call
+                ),
+            };
         } finally {
             // Also when the evaluation failed: a code rule that ran is audited. A sink that rejects fails the call
             await flush(call);
@@ -1426,22 +1476,14 @@ export const createRuntimeGate = (
         if (mine.slice(0, required).some(unit => unit.verdict!.decision !== 'allow')) {
             return null;
         }
-        const value = pick(
-            row.snapshot,
-            mine.slice(0, required).flatMap(unit => unit.view.columns)
+        return shapeRow(
+            row,
+            mine.slice(0, required).map(unit => unit.view),
+            mine.slice(required).map(unit => ({
+                view: unit.view,
+                granted: unit.verdict!.decision === 'allow',
+            }))
         );
-        const views: Record<string, unknown> = {};
-        for (const unit of mine.slice(required)) {
-            views[unit.view.name] =
-                unit.verdict!.decision === 'allow'
-                    ? freeze({
-                          granted: true,
-                          value: freeze(pick(row.snapshot, unit.view.columns)),
-                      })
-                    : freeze({ granted: false });
-        }
-        value.views = freeze(views);
-        return freeze(value);
     };
 
     const gated = async (
@@ -1510,6 +1552,39 @@ export const createRuntimeGate = (
         };
     };
 
+    const writes = createWrites({
+        policy,
+        ready,
+        spend,
+        prepare,
+        loadRows: async (resource, keys) => {
+            const loaded = await loadRows(resource, new Map(keys.map(key => [key.keyId, key.key])));
+            return keys.map(key => {
+                const row = loaded.get(key.keyId) as Row | null;
+                // A row written is decided on whole, and the approval holds every column
+                return row === null
+                    ? null
+                    : prepare(
+                          resource,
+                          row,
+                          new Set(resource.columns.keys()),
+                          loaderFail(resource)
+                      );
+            });
+        },
+        checkKey: (resource, key) => checkKey(resource, key, 'key'),
+        evaluation: () => {
+            const call: Call = { play: writePlay, code: new Map() };
+            return {
+                decide: async (resource, pairs) => {
+                    const units = await run(resource, pairs, 'normal', call);
+                    return units.map(unit => unit.verdict!);
+                },
+                finish: async () => flush(call),
+            };
+        },
+    });
+
     const gate: Omit<RuntimeGate, keyof Paging> = {
         filter: async (resourceName, rows, request) => {
             await ready();
@@ -1535,22 +1610,7 @@ export const createRuntimeGate = (
             await ready();
             const resource = resourceOf(policy, resourceName);
             viewRequest(resource, request);
-            if (!isRecord(key)) {
-                throw new LamassuUsageError(
-                    `read needs a key object: { ${resource.key.join(', ')} }`
-                );
-            }
-            for (const column of Object.keys(key)) {
-                if (!resource.key.includes(column)) {
-                    throw new LamassuUsageError(`${column} isn't a key column of ${resource.name}`);
-                }
-            }
-            const prepared = prepare(
-                resource,
-                key,
-                new Set(resource.key),
-                (column, message) => new LamassuUsageError(`key ${column} ${message}`)
-            );
+            const prepared = checkKey(resource, key, 'read');
             const loaded = await loadRows(resource, new Map([[prepared.keyId, prepared.key]]));
             const row = loaded.get(prepared.keyId) as Row | null;
             if (row === null) {
@@ -1694,6 +1754,21 @@ export const createRuntimeGate = (
                 throw new LamassuDeniedError(denied);
             }
             return freeze(results as Row[]);
+        },
+        ...writes,
+        unsafeRawWrite: async (resourceName, rawWrite, write) => {
+            const resource = resourceOf(policy, resourceName);
+            const reason = unsafeReason('unsafeRawWrite', rawWrite);
+            await spend();
+            // `write` is called only once the sink has accepted the entry
+            await audit({
+                kind: 'raw-write',
+                resource: resource.name,
+                reason,
+                principal,
+                now,
+            });
+            return write();
         },
         unsafeUncheckedAggregate: async (resourceName, aggregate, runAggregate) => {
             await ready();

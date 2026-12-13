@@ -43,6 +43,7 @@ export type {
     ViewerFactDocument,
 } from '#internal/lib/document.js';
 export {
+    LamassuApplyError,
     LamassuCodeRuleError,
     LamassuDeniedError,
     LamassuError,
@@ -92,3 +93,13 @@ export type {
 export { SPEC_VERSION } from '#internal/lib/spec-version.js';
 export { type Unchecked, unchecked, type UncheckedOf } from '#internal/lib/unchecked.js';
 export type { DecidedBy, Key, RuleOutcome, Verdict } from '#internal/lib/verdict.js';
+export type {
+    Applied,
+    Applier,
+    ApplierInput,
+    Approval,
+    Authorized,
+    AuthorizedMany,
+    Invalid,
+    WriteVerdict,
+} from '#internal/lib/write.js';

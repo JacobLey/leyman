@@ -39,8 +39,8 @@ export type Principal<Subject = number | string, ViewId extends string = string>
     | { readonly kind: 'user'; readonly id: Subject };
 
 /**
- * What the gate reports to its audit sink: every `unsafeBypass` and `unsafeUncheckedAggregate`, every unbounded
- * service, and every gate call that ran a code rule (with the keys it ran for).
+ * What the gate reports to its audit sink: every `unsafeBypass`, `unsafeUncheckedAggregate` and `unsafeRawWrite`, every
+ * unbounded service, and every gate call that ran a code rule (with the keys it ran for).
  *
  * @template Subject - the policy's subject type
  */
@@ -59,6 +59,13 @@ export type AuditEntry<Subject = number | string> =
           readonly resource: string;
           readonly rule: string;
           readonly keys: readonly Key[];
+          readonly now: number;
+      }
+    | {
+          readonly kind: 'raw-write';
+          readonly principal: Principal<Subject>;
+          readonly resource: string;
+          readonly reason: string;
           readonly now: number;
       }
     | {

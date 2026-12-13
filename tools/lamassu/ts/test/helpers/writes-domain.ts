@@ -1,5 +1,7 @@
 import type { PolicyDocument, RuleDocument } from '#internal/lib/document.js';
+import type { MemoryWorld } from '#internal/lib/memory.js';
 import { domainDocument } from '#test/helpers/domain.js';
+import { domainWorld } from '#test/helpers/world.js';
 
 const member = (): RuleDocument => ({
     name: 'member',
@@ -249,3 +251,69 @@ export const writesDocument = {
         },
     },
 } as const satisfies PolicyDocument;
+
+// The ids tests create documents with
+const newIds = ['d8', 'd9'];
+
+const statusOf: Readonly<Record<string, string>> = {
+    d1: 'draft',
+    d2: 'published',
+    d3: 'published',
+    d4: 'archived',
+};
+
+/**
+ * Values for the writes domain: the read domain's, each document with a status (`d1` a draft of ada's in `w1`, `d4`
+ * archived and on legal hold; `d8` and `d9` free for new documents), and shares: `d1` with bob and `d4` with bob, both granted by ada, and `d3` with cy,
+ * granted by bob.
+ */
+export const writesWorld = {
+    facts: domainWorld.facts,
+    resources: {
+        folder: domainWorld.resources.folder,
+        attachment: domainWorld.resources.attachment,
+        document: {
+            rows: domainWorld.resources.document.rows.map(row => ({
+                ...row,
+                status: statusOf[row.id]!,
+            })),
+            // New documents have no share and no hold
+            facts: {
+                ...domainWorld.resources.document.facts,
+                share: [
+                    ...domainWorld.resources.document.facts.share,
+                    ...newIds.map(id => ({ key: { id }, value: null })),
+                ],
+                legalHold: [
+                    ...domainWorld.resources.document.facts.legalHold,
+                    ...newIds.map(id => ({ key: { id }, value: false })),
+                ],
+            },
+        },
+        share: {
+            rows: [
+                {
+                    documentId: 'd1',
+                    grantee: 'bob',
+                    grants: ['envelope'],
+                    expiresAt: null,
+                    grantedBy: 'ada',
+                },
+                {
+                    documentId: 'd3',
+                    grantee: 'cy',
+                    grants: ['envelope'],
+                    expiresAt: null,
+                    grantedBy: 'bob',
+                },
+                {
+                    documentId: 'd4',
+                    grantee: 'bob',
+                    grants: ['envelope'],
+                    expiresAt: 5000,
+                    grantedBy: 'ada',
+                },
+            ],
+        },
+    },
+} satisfies MemoryWorld;

@@ -71,6 +71,20 @@ export class LamassuLoaderError extends LamassuError {
 }
 
 /**
+ * An applier that broke its contract: it didn't return one row (or `null`) per row it was given, or returned a row that
+ * isn't, column for column, the one the approval holds. The write may have happened: the app rolls its transaction
+ * back.
+ */
+export class LamassuApplyError extends LamassuError {
+    public readonly resource: string;
+    public constructor(resource: string, message: string) {
+        super(`Applier for ${resource}: ${message}`);
+        this.name = 'LamassuApplyError';
+        this.resource = resource;
+    }
+}
+
+/**
  * A code rule that didn't return a boolean.
  */
 export class LamassuCodeRuleError extends LamassuError {

@@ -9,6 +9,13 @@ import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope } from '#internal/lib/scope.js';
 import type { Unchecked } from '#internal/lib/unchecked.js';
 import type { Verdict } from '#internal/lib/verdict.js';
+import type {
+    Applied,
+    Applier,
+    Approval,
+    Authorized,
+    AuthorizedMany,
+} from '#internal/lib/write.js';
 import { analyze } from '#internal/lib/analyze.js';
 import { describeCompiled } from '#internal/lib/describe.js';
 import { checkShape } from '#internal/lib/document.js';
@@ -452,9 +459,9 @@ export interface GateOptions<T extends PolicyTypes> {
     readonly now: number;
     readonly sources: Sources<T>;
     /**
-     * Receives every `unsafeBypass`, every unbounded service, and every call that ran a code rule. It may be async:
-     * each call awaits it, so a sink that rejects (or throws) fails the call, and a bypass returns its rows only once
-     * the entry is accepted. For an unbounded service, a sink that throws fails `createGate`, and one that rejects fails
+     * Receives every `unsafeBypass`, `unsafeUncheckedAggregate` and `unsafeRawWrite`, every unbounded service, and every
+     * call that ran a code rule. It may be async: each call awaits it, so a sink that rejects (or throws) fails the call,
+     * and a bypass returns its rows (an unsafe write or aggregate runs) only once the entry is accepted. For an unbounded service, a sink that throws fails `createGate`, and one that rejects fails
      * every call.
      */
     readonly audit: (entry: AuditEntry<T['subject']>) => Promise<void> | void;
@@ -637,6 +644,40 @@ export interface Gate<T extends PolicyTypes> {
      * can't check row by row, such as a total across every principal.
      */
     unsafeUncheckedAggregate: <A>(
+        resource: ResourceName<T>,
+        options: { readonly reason: string },
+        run: () => A | Promise<A>
+    ) => Promise<A>;
+    /**
+     * Decides one write (SPEC.md, "Writes"): a create, an update op, a delete or an upsert. Approves it, or reports the
+     * row as not found (no row, or one the principal can't target), the write as forbidden (with the verdict of each
+     * check that denied it), or the request's row or patch as invalid. The approval holds the rows decided on; nothing
+     * is written until `apply`.
+     */
+    authorize: (
+        resource: ResourceName<T>,
+        request: Readonly<Record<string, unknown>>
+    ) => Promise<Authorized>;
+    /**
+     * Decides a write of many rows with one op. `mode` is required: `'all-or-nothing'` approves every row or none (not
+     * found when any key has no row the principal can target, else forbidden), `'permitted-only'` approves the rows
+     * allowed and counts the rest.
+     */
+    authorizeMany: (
+        resource: ResourceName<T>,
+        request: Readonly<Record<string, unknown>>
+    ) => Promise<AuthorizedMany>;
+    /**
+     * Applies an approval of this gate through the app's applier, then spends the gate: any later call is refused. The
+     * applier writes the rows and returns each as written; a row that isn't exactly the one approved throws
+     * `LamassuApplyError`, and a `null` (a row found changed or gone) gives `conflict`.
+     */
+    apply: (approval: Approval, applier: Applier) => Promise<Applied>;
+    /**
+     * Reports a write the gate doesn't decide to the audit sink, spends the gate, then runs the write. For migrations and
+     * support tools.
+     */
+    unsafeRawWrite: <A>(
         resource: ResourceName<T>,
         options: { readonly reason: string },
         run: () => A | Promise<A>
