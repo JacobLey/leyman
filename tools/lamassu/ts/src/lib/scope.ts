@@ -932,12 +932,12 @@ export const staticViewWidening = (
         const rules: (readonly [Condition, boolean, string])[] = doc.deny.map(
             (rule, index) => [rule.condition, true, `${at}/deny/${index}/condition`] as const
         );
+        // An unbounded service has no rules in play: only the deny rules
         if (play !== 'unbounded') {
-            const kind = play === 'allow' ? 'allow' : 'near';
             rules.push(
-                ...doc[kind].map(
+                ...doc[play].map(
                     (rule, index) =>
-                        [rule.condition, false, `${at}/${kind}/${index}/condition`] as const
+                        [rule.condition, false, `${at}/${play}/${index}/condition`] as const
                 )
             );
         }

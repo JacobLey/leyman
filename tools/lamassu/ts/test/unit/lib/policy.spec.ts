@@ -85,6 +85,29 @@ suite('policy', () => {
         ).to.throw(LamassuPolicyError, 'undeclared code rule "business"');
     });
 
+    test('Says which relations a fact may declare', () => {
+        const withFact = (relation: unknown, type: unknown): unknown => {
+            const document = structuredClone(copyDocument()) as {
+                resources: { folder: { facts: Record<string, unknown>[] } };
+            };
+            document.resources.folder.facts[0] = {
+                ...document.resources.folder.facts[0],
+                relation,
+                type,
+            };
+            return document;
+        };
+        expect(() => definePolicy(withFact('subject', 'set<string>'))).to.throw(
+            LamassuPolicyError,
+            '/resources/folder/facts/0/relation: must be "key" or "keyAndSubject"'
+        );
+        expect(() => definePolicy(withFact('key', 'set<string>?'))).to.throw(
+            LamassuPolicyError,
+            "/resources/folder/facts/0/relation: a relational fact is a set that isn't nullable, a nullable record, or a " +
+                "boolean that isn't nullable, not set<string>?"
+        );
+    });
+
     test('Refuses anything but a policy from definePolicy', () => {
         // An object that only looks like a policy isn't one
         const fake = { document: domainDocument };

@@ -481,8 +481,6 @@ const verdictOf = (resource: CompiledResource, unit: Unit): Verdict =>
         unit.allows
     );
 
-const settledLoad: Promise<void> = Promise.resolve();
-
 /**
  * The value of a relational fact for a key matching no row: an empty set, a null record, or false.
  *
@@ -668,7 +666,10 @@ export const createRuntimeGate = (
      * @param entry - the fact's tier
      * @rejects {LamassuLoaderError} for a value of the wrong type
      */
-    const loadViewerFact = async (entry: TierEntry & { kind: 'viewer' }): Promise<void> => {
+    const loadViewerFact = async (entry: {
+        readonly name: string;
+        readonly type: TypeInfo;
+    }): Promise<void> => {
         let pending = viewerLoads.get(entry.name);
         if (pending === undefined) {
             const loader = factSource(sources, entry.name) as (context: LoaderContext) => unknown;
@@ -749,16 +750,14 @@ export const createRuntimeGate = (
         for (const row of rows) {
             const values = entry.key.map(column => row.raw[column]);
             const keyId = idOf(values);
-            needed.add(keyId);
-            if (loads.has(keyId) || wanted.has(keyId)) {
-                continue;
-            }
             if (isUnmatched(entry, values)) {
                 // A null key matches no row of the relation, as `NULL = x` never holds in SQL: the absent value,
                 // without asking the loader (SPEC.md, "Load order and memo")
                 settled.set(keyId, absentOf(entry.type));
-                loads.set(keyId, settledLoad);
-            } else {
+                continue;
+            }
+            needed.add(keyId);
+            if (!loads.has(keyId) && !wanted.has(keyId)) {
                 wanted.set(keyId, freeze(pick(row.raw, entry.key)));
             }
         }
@@ -1435,12 +1434,7 @@ export const createRuntimeGate = (
             // Viewer facts load through the gate's memo, so the scope and the gate read one value
             for (const name of scopeViewerFacts(policy, resource.name, views, play, scope)) {
                 if (typeof factSource(sources, name) === 'function') {
-                    await loadViewerFact({
-                        name,
-                        kind: 'viewer',
-                        type: policy.viewerFacts.get(name)!,
-                        readByDeny: false,
-                    });
+                    await loadViewerFact({ name, type: policy.viewerFacts.get(name)! });
                 }
             }
             return freeze(

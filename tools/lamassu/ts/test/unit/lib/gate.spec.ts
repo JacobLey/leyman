@@ -603,6 +603,101 @@ suite('gate', () => {
         });
     });
 
+    test('Gives a relational fact its absent value for a key that matches no row, and asks for an opaque one', async () => {
+        const seen: unknown[] = [];
+        const absentPolicy = definePolicy(
+            {
+                lamassu: '0.1',
+                subject: 'integer',
+                facts: [],
+                resources: {
+                    item: {
+                        key: ['id'],
+                        columns: { id: 'integer', ownerId: 'integer?' },
+                        immutable: [],
+                        facts: [
+                            {
+                                name: 'tags',
+                                key: ['ownerId'],
+                                type: 'set<string>',
+                                relation: 'key',
+                            },
+                            { name: 'owned', key: ['ownerId'], type: 'boolean', relation: 'key' },
+                            {
+                                name: 'profile',
+                                key: ['ownerId'],
+                                type: { fields: { level: 'integer?' }, nullable: true },
+                                relation: 'key',
+                            },
+                            { name: 'opaque', key: ['ownerId'], type: 'boolean' },
+                        ],
+                        code: [
+                            { name: 'inspect', columns: [], facts: ['tags', 'owned', 'profile'] },
+                        ],
+                        views: {
+                            read: {
+                                columns: ['id'],
+                                allow: [
+                                    {
+                                        name: 'unowned',
+                                        condition: {
+                                            not: { eq: [{ fact: 'owned' }, { literal: true }] },
+                                        },
+                                    },
+                                ],
+                                deny: [
+                                    { name: 'inspected', condition: { code: 'inspect' } },
+                                    {
+                                        name: 'opaque',
+                                        condition: { eq: [{ fact: 'opaque' }, { literal: true }] },
+                                    },
+                                ],
+                                near: [],
+                            },
+                        },
+                    },
+                },
+            },
+            {
+                code: {
+                    item: {
+                        inspect: (_row, facts) => {
+                            seen.push(facts);
+                            return false;
+                        },
+                    },
+                },
+            }
+        );
+        const { sources, log } = memorySources(absentPolicy, {
+            resources: {
+                item: {
+                    // Loaders for every fact, which the absent values never call
+                    facts: {
+                        tags: [],
+                        owned: [],
+                        profile: [],
+                        opaque: [{ key: { ownerId: null }, value: false }],
+                    },
+                },
+            },
+        });
+        const gate = createGate(absentPolicy, {
+            sources,
+            principal: { kind: 'user', id: 1 },
+            now: 0,
+            audit: () => {},
+        });
+        const { visible } = await gate.filter('item', [{ id: 1, ownerId: null }], {
+            views: ['read'],
+        });
+        expect(visible).to.deep.equal([{ id: 1, views: {} }]);
+        expect(seen).to.deep.equal([{ tags: [], owned: false, profile: null }]);
+        expect(log).to.deep.equal([
+            { resource: 'item', fact: 'opaque', keys: [{ ownerId: null }] },
+        ]);
+    });
+
     test('Leaves the rules a decision did not need not-evaluated', async () => {
         const ruleOutcomes = async (principal: Principal, row: Row): Promise<readonly string[]> => {
             const verdict = await normalVerdict(

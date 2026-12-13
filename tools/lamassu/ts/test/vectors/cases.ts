@@ -2194,6 +2194,18 @@ export const invalidPolicies: readonly {
         path: '/resources/folder/code/0',
     },
     {
+        name: 'A row fact with a blank name',
+        policy: withChange(domainDocument, [['/resources/folder/facts/0/name', '']]),
+        kind: 'shape',
+        path: '/resources/folder/facts/0/name',
+    },
+    {
+        name: 'A row fact keyed by a column name rather than a list of them',
+        policy: withChange(domainDocument, [['/resources/folder/facts/0/key', 'id']]),
+        kind: 'shape',
+        path: '/resources/folder/facts/0/key',
+    },
+    {
         name: 'A relation that is neither "key" nor "keyAndSubject"',
         policy: withChange(domainDocument, [['/resources/folder/facts/0/relation', 'subject']]),
         kind: 'shape',
