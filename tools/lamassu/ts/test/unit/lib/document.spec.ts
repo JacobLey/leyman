@@ -314,7 +314,7 @@ suite('checkShape', () => {
                     expect(shapeError(document) === null).to.equal(validate(document));
                 }
             ),
-            { numRuns: 2000 }
+            { numRuns: 2000, seed: 20_261_302 }
         );
     });
 });

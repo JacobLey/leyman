@@ -178,7 +178,7 @@ suite('Paging', () => {
                     }
                 }
             ),
-            { numRuns: 500 }
+            { numRuns: 500, seed: 20_261_307 }
         );
     });
 

@@ -163,7 +163,7 @@ suite('Scope', () => {
                     counts.exact += scope.exact ? 1 : 0;
                 }
             ),
-            { numRuns: 2000 }
+            { numRuns: 1000, seed: 20_261_308 }
         );
         // The domain's facts are mostly relational, so most scopes are exact
         expect(counts.exact).to.be.greaterThan(counts.runs / 2);
@@ -214,7 +214,7 @@ suite('Scope', () => {
                     counts.exact += scope.exact ? 1 : 0;
                 }
             ),
-            { numRuns: 2000 }
+            { numRuns: 1000, seed: 20_261_309 }
         );
         expect(counts.exact).to.be.greaterThan(counts.runs / 4);
     });

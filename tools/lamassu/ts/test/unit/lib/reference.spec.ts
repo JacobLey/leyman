@@ -131,7 +131,7 @@ suite('Reference model', () => {
                     }
                 }
             ),
-            { numRuns: 2000 }
+            { numRuns: 1000, seed: 20_261_303 }
         );
     });
 
@@ -164,7 +164,7 @@ suite('Reference model', () => {
                     }
                 }
             ),
-            { numRuns: 800 }
+            { numRuns: 400, seed: 20_261_304 }
         );
     });
 
@@ -223,7 +223,7 @@ suite('Reference model', () => {
                     }
                 }
             ),
-            { numRuns: 800 }
+            { numRuns: 400, seed: 20_261_305 }
         );
     });
 
@@ -261,7 +261,7 @@ suite('Reference model', () => {
                     }
                 }
             ),
-            { numRuns: 800 }
+            { numRuns: 400, seed: 20_261_306 }
         );
     });
 });

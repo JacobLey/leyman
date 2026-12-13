@@ -215,7 +215,7 @@ suite('createPostgresTranslator', () => {
                         counts.exact += scope.exact ? 1 : 0;
                     }
                 ),
-                { numRuns: 300 }
+                { numRuns: 300, seed: 20_261_312 }
             );
             expect(counts.exact).to.be.greaterThan(counts.runs / 4);
         }
@@ -454,7 +454,7 @@ suite('createPostgresTranslator, with composite keys', () => {
                         }
                     }
                 ),
-                { numRuns: 100 }
+                { numRuns: 100, seed: 20_261_313 }
             );
         }
     );

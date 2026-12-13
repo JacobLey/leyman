@@ -357,7 +357,7 @@ suite('evaluate', () => {
                     asRef(evaluate(node, envOf(resource, world, new Set(everyFact))), resource)
                 ).to.deep.equal(reference(condition, world));
             }),
-            { numRuns: 1000 }
+            { numRuns: 1000, seed: 20_261_314 }
         );
     });
 
@@ -388,7 +388,7 @@ suite('evaluate', () => {
                     }
                 }
             ),
-            { numRuns: 1000 }
+            { numRuns: 1000, seed: 20_261_315 }
         );
     });
 
