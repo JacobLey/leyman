@@ -156,7 +156,29 @@ A rule can only become a query if everything it reads is in the database. Column
 
 ### Unchecked rows and raw queries
 
-A row from the datastore isn't safe to use until the gate has checked it. Mark what your data module returns with `unchecked(rows)`, which changes only the type: an `Unchecked<Row>` has no fields to read, and the gate's calls take it as they take a plain row. A data module that returns only unchecked rows, and keeps its database client to itself, leaves the gate the one way to read them; a lint rule can hold that line (`no-restricted-imports` on the client outside the module).
+A row from the datastore isn't safe to use until the gate has checked it. Mark what your data module returns with `unchecked(rows)`, which changes only the type: an `Unchecked<Row>` has no fields to read, and the gate's calls take it as they take a plain row. A data module that returns only unchecked rows, and keeps its database client to itself, leaves the gate the one way to read them. A lint rule holds that line: in your ESLint config, forbid importing the client anywhere but the data module (here `src/data/`, with `pg` as the client).
+
+```js
+export default [
+    {
+        files: ['src/**/*.ts'],
+        ignores: ['src/data/**'],
+        rules: {
+            'no-restricted-imports': [
+                'error',
+                {
+                    paths: [
+                        {
+                            name: 'pg',
+                            message: 'Query through src/data, which returns rows only the gate reads.',
+                        },
+                    ],
+                },
+            ],
+        },
+    },
+];
+```
 
 A raw query, or an ORM's, needs one more step. A join can hand back one row's key with another row's columns, and the gate would check the first row and return the second's data. `gate.fromKeys(resource, keys, { views })` reads only the key of each row such a query returned, loads the rows by key through your `load`, and gates those. A key with no row counts as denied.
 
