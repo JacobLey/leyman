@@ -12,7 +12,7 @@ without changing an existing decision. Policy documents name the version they ar
 
 ## 1. Model
 
-A **policy** says who may see which parts of which rows.
+A **policy** says who may see which parts of which rows, and who may write them (section 14).
 
 - A **resource** is a kind of row (a document, a folder). Each has typed **columns**, a **key** (one or more columns
   that identify a row), and **immutable** columns (that never change once the row exists; the datastore enforces it).
@@ -60,7 +60,8 @@ Resource    = { "key": [Name ...1+], "columns": { Name: ValueType ... }, "immuta
                              "relation"?: "key" | "keyAndSubject" } ... ],
                 "code": [ { "name": Name, "columns": [Name ...], "facts": [Name ...] } ... ],
                 "views": { Name: { "columns": [Name ...1+], "allow": [Rule ...], "deny": [Rule ...],
-                                   "near": [Rule ...] } ... } }
+                                   "near": [Rule ...] } ... },
+                "writes"?: Writes }                                                      (section 14)
 Rule        = { "name": Name, "condition": Condition, "reason"?: non-blank string }
 ValueType   = "string" | "integer" | "boolean" | "timestamp" | "set<string>" | "set<integer>", each optionally
               suffixed "?" (nullable)
@@ -71,7 +72,7 @@ Condition   = { "and": [Condition ...1+] } | { "or": [Condition ...1+] } | { "no
             | { "isNull": Operand }
             | { "visible": { "view": ViewId, "via": [Name ...1+] } }
             | { "code": Name }
-Operand     = { "column": Name } | { "fact": Name } | { "fact": Name, "field": Name }
+Operand     = { "column": Name } | { "after": Name } | { "fact": Name } | { "fact": Name, "field": Name }
             | { "context": "now" | "subject" }
             | { "literal": string | integer | boolean | [string ...] | [integer ...] }
 Name        = ^[A-Za-z][A-Za-z0-9_]*$
@@ -129,7 +130,8 @@ Checking has two stages, each reporting the first error it finds as `(kind, path
        each delegation names an existing resource, then an existing view of it, via existing columns (each in
        order), as many as the target's key, each a scalar of the type of the matching key column (each in order);
      - each declared code rule has an implementation;
-     - every rule, in the same order, type-checks (below).
+     - every rule, in the same order, type-checks (below);
+     - its writes, when it has them, mean something (section 14).
    - The delegation graph is acyclic: view A delegates to view B when a deny, allow or near rule of A contains
      `visible(B, ...)`. The graph is walked depth first from each view in turn (resources in name order, views in name
      order), following each view's delegation targets in order of first appearance (its deny, then allow, then near
@@ -164,10 +166,11 @@ point at:
 | `isNull` of a value that is never null                               | the condition's `/isNull`                         |
 | a delegation cycle                                                   | `/resources/<r>/views/<v>` of the view reported   |
 
-**Typing.** A column has its declared type; a fact its declared type; a record's field has the field's type, nullable
-if the field or the record is; `now` is `timestamp`; `subject` is the policy's subject type, nullable (an unbounded
-service has none); a string literal is `string`, a boolean literal `boolean`, an integer literal a _number literal_, an
-array literal of strings `set<string>`, of integers `set<integer>`, and an empty one a set of any type.
+**Typing.** A column has its declared type, and so does an `after` operand (section 14); a fact its declared type; a
+record's field has the field's type, nullable if the field or the record is; `now` is `timestamp`; `subject` is the
+policy's subject type, nullable (an unbounded service has none); a string literal is `string`, a boolean literal
+`boolean`, an integer literal a _number literal_, an array literal of strings `set<string>`, of integers `set<integer>`,
+and an empty one a set of any type.
 
 - `eq`, `ne`: both scalars of the same type, ignoring nullability; a number literal matches `integer` and `timestamp`.
 - `lt`, `le`, `gt`, `ge`: both `integer` or both `timestamp` (number literals match either). Strings and booleans
@@ -248,9 +251,10 @@ keyed only by immutable columns, or a delegation that isn't a self-delegation, v
 delegated rows are loaded fresh by the gate, so only the copy's own columns can be stale.)
 
 **Required sources.** Every viewer fact, row fact and (for non-self delegations) target resource loader read by some
-deny rule must be given to a gate. Listed as viewer facts in policy order, row facts per resource (resources in name
-order) in declaration order, and loaders in name order. What a delegated view's own allow rules read isn't required: a
-missing source there makes the delegation unknown, which holds in a deny rule.
+deny rule, of a view or of a write's rule set (section 14), must be given to a gate. Listed as viewer facts in policy
+order, row facts per resource (resources in name order) in declaration order, and loaders in name order. What a
+delegated view's own allow rules read isn't required: a missing source there makes the delegation unknown, which holds
+in a deny rule.
 
 **Delegations** lists every edge of the delegation graph (section 3) as `{from, to}` view ids, grouped by the view
 they leave (resources in name order, each resource's views in name order), each view's edges in the order the cycle
@@ -260,15 +264,15 @@ the longest chain of edges (0 with none).
 
 **Scope exactness** says, per rule and per view, whether a scope (section 12) is exact, judged from the policy alone,
 for a principal given every source. A rule's lists the leaves of its own condition (read negated for a deny rule) that
-section 12 widens: a code rule (`code`), a delegation under an odd number of `not`s (`negated-visible`), or a
-comparison reading row facts, judged in this order: two different row facts (`two-row-facts`), a row fact that
-declares no relation (`opaque-fact`), one set fact twice (`two-row-facts`); each `{path, reason}` with the leaf's JSON
-pointer, in walk order (depth first, parts in order). Delegations count as exact here. A view's has one entry per kind of principal (`user`, for users and delegated
-principals, whose allow rules are in play; `service`, near rules; `unboundedService`, none): the widened leaves of its
-deny rules and rules in play, in declaration order (deny rules first), each followed by those of the views it
-delegates to (not under a `not`), each view walked once, and each leaf listed once. `exact` is true when the list is
-empty. A scope derived at run time is exact wherever its views' entries for its principal are, and may be where they
-aren't, since the request's facts can remove a widened rule.
+section 12 widens: a code rule (`code`), a delegation under an odd number of `not`s (`negated-visible`), or a comparison
+reading row facts, judged in this order: two different row facts (`two-row-facts`), a row fact that declares no relation
+(`opaque-fact`), one set fact twice (`two-row-facts`); each `{path, reason}` with the leaf's JSON pointer, in walk order
+(depth first, parts in order). Delegations count as exact here. A view's has one entry per kind of principal (`user`,
+for users and delegated principals, whose allow rules are in play; `service`, near rules; `unboundedService`, none): the
+widened leaves of its deny rules and rules in play, in declaration order (deny rules first), each followed by those of
+the views it delegates to (not under a `not`), each view walked once, and each leaf listed once. `exact` is true when
+the list is empty. A scope derived at run time is exact wherever its views' entries for its principal are, and may be
+where they aren't, since the request's facts can remove a widened rule.
 
 `describePolicy` returns all of it as plain data:
 
@@ -276,7 +280,7 @@ aren't, since the request's facts can remove a widened rule.
 Description = { "required": { "viewerFacts": [Name ...], "rowFacts": { Name: [Name ...1+] ... },
                               "loaders": [Name ...] },
                 "delegations": [ { "from": ViewId, "to": ViewId } ... ], "delegationDepth": integer,
-                "resources": { Name: { "tiers": [Tier ...],
+                "resources": { Name: { "tiers": [Tier ...], "writes"?: WritesInfo,      (section 14)
                                        "views": { Name: { "columns": [Name ...],
                                                           "allow": [RuleInfo ...], "deny": [RuleInfo ...],
                                                           "near": [RuleInfo ...],
@@ -338,11 +342,12 @@ A gate is created per request with:
 - `audit`: a sink receiving audit entries (section 7.6), required.
 
 Creation fails (`usage`) when an input isn't valid or a required source (section 5) is missing; a gate that couldn't
-deny never starts. An input isn't valid when the principal isn't (section 7.1), `now` isn't a safe integer, there is no
-audit sink, or `sources` names a viewer fact, resource or row fact the policy doesn't declare, gives a resource anything
-but `load` and `facts`, or gives a source that isn't a loader. A source left out is simply not given, and so is one
-whose value is the language's absent value (`undefined` in JavaScript, a nil function in Go). The order of these checks
-isn't specified, since each fails with `usage`. The gate then audits an unbounded-service principal.
+deny never starts. A gate that has applied a write is **spent** (section 7.5). An input isn't valid when the principal
+isn't (section 7.1), `now` isn't a safe integer, there is no audit sink, or `sources` names a viewer fact, resource or
+row fact the policy doesn't declare, gives a resource anything but `load` and `facts`, or gives a source that isn't a
+loader. A source left out is simply not given, and so is one whose value is the language's absent value (`undefined` in
+JavaScript, a nil function in Go). The order of these checks isn't specified, since each fails with `usage`. The gate
+then audits an unbounded-service principal.
 
 ### 7.1 Principals
 
@@ -353,18 +358,21 @@ isn't specified, since each fails with `usage`. The gate then audits an unbounde
 | `service`           | `name`, `about`, `scope`  | `about` | the view's near rules       |
 | `unbounded-service` | `name`, `reason`, `scope` | null    | none: allowed unless denied |
 
-Deny rules always apply. `scope` is a list of view ids (`resource.view`); a view outside it is denied before any rule
-runs, and at a delegation hop is unknown (section 6), so a delegated principal never exceeds the intersection of its
-scope and the user's rights, in a deny rule or under a `not` too. Every id in a scope names a view of the policy
-(else `usage`); an id listed twice counts once. The subject has the policy's subject type, and `name`, `agent` and
-`reason` are non-blank strings (section 2). A principal has exactly the fields of its kind: any other field is a
-`usage` error, as for sources, since a `user` carrying a `scope` would otherwise keep the user's full rights. A field
-holding the language's absent value is not given.
+Deny rules always apply. `scope` is a list of view ids (`resource.view`) and write op ids (`resource.create`,
+`resource.delete`, `resource.<op>`, section 14); a view outside it is denied before any rule runs, and at a delegation
+hop is unknown (section 6), so a delegated principal never exceeds the intersection of its scope and the user's rights,
+in a deny rule or under a `not` too. A write op outside it denies every check of that op's rule sets. Every id in a
+scope names a view or write op of the policy (else `usage`); an id listed twice counts once. In a write's decision, a
+service plays its subject's allow rules, not its near rules (section 14). The subject has the policy's subject type, and
+`name`, `agent` and `reason` are non-blank strings (section 2). A principal has exactly the fields of its kind: any
+other field is a `usage` error, as for sources, since a `user` carrying a `scope` would otherwise keep the user's full
+rights. A field holding the language's absent value is not given.
 
-A scope is used as given, never widened: a view in it whose rules delegate to a view outside it sees less than the
-view alone would suggest. An implementation offers **closing** a scope, an explicit call that returns the views listed
-followed by every view their deny, allow and near rules reach through `visible`, directly or through others, each once
-in the order first reached, so the app can grant a view in full and still see in its own code exactly what it granted.
+A scope is used as given, never widened: a view in it whose rules delegate to a view outside it sees less than the view
+alone would suggest. An implementation offers **closing** a scope, an explicit call that returns the ids listed followed
+by every view their deny, allow and near rules reach through `visible`, directly or through others, each once in the
+order first reached (a write op reaches the views `describePolicy` lists for it, section 14, and on from them), so the
+app can grant a view in full and still see in its own code exactly what it granted.
 
 ### 7.2 Loaders
 
@@ -394,10 +402,11 @@ All loaders receive a context `{subject, now}`.
 
 ### 7.3 Calls
 
-Every call but `unsafeBypass` and `unsafeUncheckedAggregate` takes the views asked for as `{views, optional?}`: `views` lists one or more
-**required** views (a row is returned only when all are allowed), and `optional` lists views each reported as granted
-or not. A call's units are its rows in order, and for each row its required views, then its optional views, each in
-the order given. Naming no required view, an unknown view, or a view twice is a `usage` error.
+Every call of this section but `unsafeBypass` and `unsafeUncheckedAggregate` takes the views asked for as
+`{views, optional?}`: `views` lists one or more **required** views (a row is returned only when all are allowed), and
+`optional` lists views each reported as granted or not. A call's units are its rows in order, and for each row its
+required views, then its optional views, each in the order given. Naming no required view, an unknown view, or a view
+twice is a `usage` error.
 
 Rows handed in must have, valid for their types, the key, the columns of the requested views, and the columns of every
 deny, allow and near rule of those views (section 5), and likewise of every view they reach by self-delegation;
@@ -417,11 +426,11 @@ key, then that the gate has a `load` for the resource; for `fromKeys`, that the 
 then that the gate has a `load`), then each row in order.
 
 - `filter(resource, rows, {views, optional?})` returns the visible rows, in order, and how many were dropped.
-- `require(resource, rows, {views, optional?})` returns every row, or fails (`denied`) carrying the verdict of every denied required
-  (row, view), in row order then view order.
-- `read(resource, key, {views, optional?})` loads the row by key (memoized) and gates it; a row that doesn't exist and a row that is
-  denied are both `{found: false}`, so existence never leaks. The key must name exactly the key columns, and the gate
-  must have the resource's `load` (else `usage`).
+- `require(resource, rows, {views, optional?})` returns every row, or fails (`denied`) carrying the verdict of every
+  denied required (row, view), in row order then view order.
+- `read(resource, key, {views, optional?})` loads the row by key (memoized) and gates it; a row that doesn't exist and a
+  row that is denied are both `{found: false}`, so existence never leaks. The key must name exactly the key columns, and
+  the gate must have the resource's `load` (else `usage`).
 - `fromKeys(resource, keys, {views, optional?, mode})` reads only the key columns of each object handed in, loads each
   row by key (memoized) and gates the rows. It is for rows a query returned without the gate's say over what it
   selected (raw SQL, an ORM): any other field of such an object may come from another row, so none is read. `mode` is
@@ -541,10 +550,11 @@ there is no subject) is never asked: it has the fact's absent value, counts as l
 load-log entry. A fact that declares no relation is asked for every key, null columns and all.
 
 A gate memoizes, for its lifetime: viewer facts; row facts by (resource, fact, key); rows by (resource, key); and the
-standings of delegations that aren't self-delegations, by (view, key). A self-delegation's target is the row at hand,
-whose contents can differ between calls, so its standing is never memoized; nor are verdicts. A memoized value counts
-as loaded for every row with that key, from its tier on (section 6), so memoized values never change a decision:
-results don't depend on what was asked before.
+standings of delegations that aren't self-delegations, by (rules in play, view, key): a service's standings in a read
+(near rules) and in a write (its subject's allow rules, section 14) are kept apart. A self-delegation's target is the
+row at hand, whose contents can differ between calls, so its standing is never memoized; nor are verdicts. A memoized
+value counts as loaded for every row with that key, from its tier on (section 6), so memoized values never change a
+decision: results don't depend on what was asked before.
 
 A load that fails (a `loader` error, or an error the loader threw) fails every key it asked for, for the gate's
 lifetime: a later call that needs one of those keys fails the same way, without asking again. A gate serves one
@@ -556,6 +566,12 @@ key twice, and a key whose load failed fails every call that needs it. The load 
 one after another; with concurrent calls its entries interleave by timing, but no key appears twice. `read` doesn't
 batch across calls: concurrent `read`s of different keys are separate loads, so read many rows with `filter` or
 `require` instead.
+
+**A spent gate.** A gate that has applied a write, through `apply` or `unsafeRawWrite` (section 14), is spent: every
+call on it after that, of any kind, fails with `usage` before doing anything, and the app creates a new gate for
+whatever comes next. Calls already in flight finish. A write can change any fact or row the gate has memoized, and the
+gate can't know which, so keeping the memo would decide later calls on what the write changed; forgetting only some of
+it would be a stale read no test could see.
 
 The load log, as the test vectors record it: `{"fact": name}` for a viewer fact, `{"resource": r, "fact": f, "keys":
 [...]}` for a row fact batch, `{"resource": r, "keys": [...]}` for a batch of rows.
@@ -571,8 +587,10 @@ The sink may be asynchronous: every write to it is awaited, one at a time, in th
   returned.
 - An unchecked-aggregate entry is written before `unsafeUncheckedAggregate` calls `run`; if the sink rejects, the call
   rejects and `run` isn't called.
+- A raw-write entry is written before `unsafeRawWrite` runs its write, after the gate is spent; if the sink rejects,
+  the call rejects and the write isn't run.
 - Code-rule entries are written after the call's evaluation, also when it failed; if the sink rejects, the call
-  rejects with that rejection.
+  rejects with that rejection. A write's evaluation is all of `authorize` or `authorizeMany` (section 14).
 
 A delegation's standing is memoized (section 7.5), so a code rule run in a delegation's nested evaluation is audited by
 the call that ran it, not by later calls that reuse the standing.
@@ -582,6 +600,7 @@ The sink receives:
 - `{kind: "unbounded-service", principal, reason, now}` when a gate is created for one;
 - `{kind: "bypass", principal, resource, keys, reason, now}` on each `unsafeBypass`;
 - `{kind: "unchecked-aggregate", principal, resource, reason, now}` on each `unsafeUncheckedAggregate`;
+- `{kind: "raw-write", principal, resource, reason, now}` on each `unsafeRawWrite`;
 - `{kind: "code-rule", principal, resource, rule, keys, now}` once per public call and code rule it ran, in the order
   each code rule first ran in the call. `rule` is the code rule's name (not the name of the rule that uses it), and
   `resource` and `keys` are those of the rows it ran for, each key once, in first-run order: in a delegation's nested
@@ -592,28 +611,28 @@ The sink receives:
 
 Listing and counting build on `scope` and the gate's decisions, over candidate rows from a **fetcher**: a function of
 the app's that, given `{after, limit, scope}`, returns a list of at most `limit` rows of the resource that come after
-the key `after` (from the start for `null`) in an order of its own, or `{keys}`, an object with that one field: a
-list of at most `limit` keys of such rows, for a query the gate has no say over (a join, whose other columns may come
-from another row). The gate loads keys as `fromKeys` does: it reads only each object's key columns (an invalid key is
-a `loader` error), loads the rows through `load` (memoized; without a `load`, `usage`), and gates them, a key with no
-row being a candidate that isn't visible. The fetcher may use the scope to select fewer rows or ignore it: the gate
-decides every row either way, and doesn't check the order. A fetcher that returns something other than a list or
-`{keys}`, or more rows or keys than asked for, is a `loader` error. So is one that doesn't advance: a walk (one `page` or
+the key `after` (from the start for `null`) in an order of its own, or `{keys}`, an object with that one field: a list
+of at most `limit` keys of such rows, for a query the gate has no say over (a join, whose other columns may come from
+another row). The gate loads keys as `fromKeys` does: it reads only each object's key columns (an invalid key is a
+`loader` error), loads the rows through `load` (memoized; without a `load`, `usage`), and gates them, a key with no row
+being a candidate that isn't visible. The fetcher may use the scope to select fewer rows or ignore it: the gate decides
+every row either way, and doesn't check the order. A fetcher that returns something other than a list or `{keys}`, or
+more rows or keys than asked for, is a `loader` error. So is one that doesn't advance: a walk (one `page` or
 `countVisible` call) remembers `after` and the key of every candidate it was handed, and a candidate with one of those
 keys fails the call (`loader`), before anything of its batch is counted or returned. Without this, a fetcher that
-returns the same batch again would loop until `maxFetches`, counting its rows each time. (Whether a key comes before
-the cursor isn't checked, since the order is the fetcher's.) Each takes `{views}` as `scope` does (a page also
-`optional`), and the views must be valid before anything is fetched.
+returns the same batch again would loop until `maxFetches`, counting its rows each time. (Whether a key comes before the
+cursor isn't checked, since the order is the fetcher's.) Each takes `{views}` as `scope` does (a page also `optional`),
+and the views must be valid before anything is fetched.
 
-- `page(resource, {views, optional?, fetch, cursor, limit, after?, batchSize?, maxFetches})` derives the scope once, then
-  fetches up to `maxFetches` batches of `batchSize` candidates (default `limit`), each after the key of the last
-  candidate before it (starting after `after`, default `null`), and gates each batch as `filter` does. It stops at
-  the `limit`-th visible row, at a batch shorter than `batchSize` (the end), or after `maxFetches` batches. It returns
-  `{visible, nextCursor}`: the visible rows in order, and the key of the last candidate it looked at, or `null` when
-  it reached the end. A page may hold fewer than `limit` rows, or none, and still have a `nextCursor`: the fetches
-  ran out first. `nextCursor` may be the key of a row the principal can't see.
-- `countVisible(resource, {views, fetch, cursor, batchSize, maxFetches, after?})` does the same without a limit and returns
-  `{count, nextCursor}`, so a count over more than `maxFetches` batches continues from `nextCursor`.
+- `page(resource, {views, optional?, fetch, cursor, limit, after?, batchSize?, maxFetches})` derives the scope once,
+  then fetches up to `maxFetches` batches of `batchSize` candidates (default `limit`), each after the key of the last
+  candidate before it (starting after `after`, default `null`), and gates each batch as `filter` does. It stops at the
+  `limit`-th visible row, at a batch shorter than `batchSize` (the end), or after `maxFetches` batches. It returns
+  `{visible, nextCursor}`: the visible rows in order, and the key of the last candidate it looked at, or `null` when it
+  reached the end. A page may hold fewer than `limit` rows, or none, and still have a `nextCursor`: the fetches ran out
+  first. `nextCursor` may be the key of a row the principal can't see.
+- `countVisible(resource, {views, fetch, cursor, batchSize, maxFetches, after?})` does the same without a limit and
+  returns `{count, nextCursor}`, so a count over more than `maxFetches` batches continues from `nextCursor`.
 - `countExact(resource, {views, count})` is a `usage` error unless the policy makes the scope of every view asked for
   exact for the principal's kind, as `describePolicy` reports it (`user` for users and delegated principals, `service`,
   `unboundedService`), before loading anything; then it derives the scope, calls `count` with it, and returns its
@@ -677,9 +696,11 @@ decision, decidedBy, definite and tier as normal mode. Delegations inside it are
 | `loader`    | a loader broke its contract (section 7.2)                                                                         |
 | `code-rule` | a code rule returned something other than a boolean (an implementation whose types rule that out never has it)    |
 | `denied`    | `require` found a denied row, carrying the verdicts                                                               |
+| `apply`     | an applier broke its contract: what it returned isn't one row (or null) per row approved, exactly as approved     |
 
 `shape` and `meaning` are the two kinds of one policy error. An error thrown by the application's own code (a loader,
-a code rule, the audit sink) isn't one of these kinds: the call fails with that error, unchanged.
+a code rule, the audit sink, an applier) isn't one of these kinds: the call fails with that error, unchanged. A row or
+patch of a write that can't be written isn't an error either: it is the `invalid` outcome (section 14).
 
 ## 10. Copies
 
@@ -726,6 +747,11 @@ Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies" | 
              "result"?: any, "error"?: ErrorKind }
          | { "call": "unsafeUncheckedAggregate", "resource": Name, "reason": any, "value": any,
              "result"?: any, "error"?: ErrorKind }
+         | { "call": "authorize" | "authorizeMany", "resource": Name, "request": any,
+             "result"?: any, "error"?: ErrorKind }
+         | { "call": "apply", "returns": any, "given"?: any, "result"?: any, "error"?: ErrorKind }
+         | { "call": "unsafeRawWrite", "resource": Name, "reason": any, "value": any,
+             "result"?: any, "error"?: ErrorKind }
 Fetch    = "rows" | "keys" | "repeat" | "overfull"
 CodeRules = { Name: { Name: "even" | "fact" | "throw" ... } ... }      (resource, then code rule)
 ErrorKind = section 9's kind | "thrown"
@@ -744,15 +770,20 @@ are read); `repeat`, the first `limit` rows whatever `after` is, so it never adv
 rows. A `countExact` call's `count` function returns the vector's `count`, and an `unsafeUncheckedAggregate` call gets
 `{reason}` and a `run` that returns its `value`.
 
-A case runs every call, in order, on one gate created from the case, with sources built from the world: a viewer fact
-or row fact is given a loader only if the world has it; a row fact loader answers each key with the world's value
-(leaving a key out of the world leaves it unanswered); a resource gets a `load` only if the world gives it `rows`. `log` and `audit`
-cover the whole case. A case with `createError` expects creating the gate to fail with that kind, and has no calls.
-A world holding a fact or resource the policy doesn't declare gives the gate a source it refuses (section 7). Each call
-has a `result` (the call's output as JSON) or an `error` (section 9's kind). `require` results that fail, and
-those of `fromKeys` in `require` mode, are `{ "error": "denied", "verdicts": [...] }`. Descriptions are `describePolicy` output. A `scope` call's result is the
-scope as section 12 writes it, so an implementation's derivation is checked term for term; the generated cases also
-check that every row the gate allows is in it, and only those when it is exact.
+A write call (section 14) gets its `request` as given. An `apply` call applies the approval of the case's last call
+whose result was approved, with an applier that returns `returns`; `given` is what the applier was called with, and is
+absent when `apply` fails before calling it. An `unsafeRawWrite` call gets `{reason}` and a `write` that returns its
+`value`. An `invalid` result is recorded without its `message`, which isn't specified.
+
+A case runs every call, in order, on one gate created from the case, with sources built from the world: a viewer fact or
+row fact is given a loader only if the world has it; a row fact loader answers each key with the world's value (leaving
+a key out of the world leaves it unanswered); a resource gets a `load` only if the world gives it `rows`. `log` and
+`audit` cover the whole case. A case with `createError` expects creating the gate to fail with that kind, and has no
+calls. A world holding a fact or resource the policy doesn't declare gives the gate a source it refuses (section 7).
+Each call has a `result` (the call's output as JSON) or an `error` (section 9's kind). `require` results that fail, and
+those of `fromKeys` in `require` mode, are `{ "error": "denied", "verdicts": [...] }`. Descriptions are `describePolicy`
+output. A `scope` call's result is the scope as section 12 writes it, so an implementation's derivation is checked term
+for term; the generated cases also check that every row the gate allows is in it, and only those when it is exact.
 
 **Code rules.** Code rules are host-language functions, so the vectors give each a behavior with a fixed meaning,
 which every harness implements: `code` lists them for each policy that has code rules (by policy id, then resource,
@@ -791,14 +822,14 @@ Term      = { "column": Name } | { "field": Name } | { "element": true }
 ```
 
 A row is in the scope when some branch holds and the filter holds, with section 4's three-valued meaning (a row whose
-filter is unknown isn't in it), which is SQL's: a translator writes each node as the SQL that means the same.
-`related` holds when some row of the fact's relation matches the row (on the fact's key columns, and for
-`keyAndSubject` on the scope's `subject`, the principal's) and satisfies `where`, in which `field` is a column of that relation row and `element` the set
-element it holds (`EXISTS`); `unrelated` when none does (`NOT EXISTS`); a key with a null column matches no row.
-`visible` holds when the row of `view`'s resource whose key is the `via` columns' values satisfies `where` (`via IN`
-a subquery of the target, so a null via value is unknown). A value term is never null, and a set value never empty:
-the derivation folds both away, since SQL's `x = ANY('{}')` is false where the rule's `in` is unknown for a null `x`.
-Sets are distinct and sorted (integers by value, strings in code-unit order), so a scope is the same in every
+filter is unknown isn't in it), which is SQL's: a translator writes each node as the SQL that means the same. `related`
+holds when some row of the fact's relation matches the row (on the fact's key columns, and for `keyAndSubject` on the
+scope's `subject`, the principal's) and satisfies `where`, in which `field` is a column of that relation row and
+`element` the set element it holds (`EXISTS`); `unrelated` when none does (`NOT EXISTS`); a key with a null column
+matches no row. `visible` holds when the row of `view`'s resource whose key is the `via` columns' values satisfies
+`where` (`via IN` a subquery of the target, so a null via value is unknown). A value term is never null, and a set value
+never empty: the derivation folds both away, since SQL's `x = ANY('{}')` is false where the rule's `in` is unknown for a
+null `x`. Sets are distinct and sorted (integers by value, strings in code-unit order), so a scope is the same in every
 language.
 
 **Deriving.** `scope(resource, {views})` first loads, through the gate's memo (section 7.5), every viewer fact with a
@@ -829,11 +860,12 @@ lt` is `ge`, `not gt` is `le`, and the reverse), and with the readings of the fa
   `related(S, eq(element, x))` and `intersects(x, S)` (either order) is `related(S, in(element, x))`. Negated, each is
   `unrelated` of the same, and, when `x` is a term, `and(not(isNull(x)), unrelated(...))`. A null `x`, or an empty set
   `x` in `intersects`, folds as above.
-- A condition reading one relational **record or boolean** fact `F` (once or more) with a source, not yet grouped,
-  that can match a row for the request, besides known values, and columns only when it is a single comparison (a
-  junction reading columns is derived part by part), and no delegation or code rule, is **grouped**: it is derived twice, once reading `F` as present (a boolean is true;
-  a record isn't null, and its fields are `field` terms) and once as absent (its absent value), and becomes
-  `or(related(F, present), and(unrelated(F, true), absent))`. At most one relation row matches, so this is exact.
+- A condition reading one relational **record or boolean** fact `F` (once or more) with a source, not yet grouped, that
+  can match a row for the request, besides known values, and columns only when it is a single comparison (a junction
+  reading columns is derived part by part), and no delegation or code rule, is **grouped**: it is derived twice, once
+  reading `F` as present (a boolean is true; a record isn't null, and its fields are `field` terms) and once as absent
+  (its absent value), and becomes `or(related(F, present), and(unrelated(F, true), absent))`. At most one relation row
+  matches, so this is exact.
 - `visible(V, via)`: when `V` is outside the scope, or its resource has no `load` and this isn't a self-delegation, it
   is false, and negated `or(isNull(via column) ...)`. Negated otherwise, it is widened (`negated-visible`): a row that
   isn't visible may be unknown rather than false. Otherwise it is `V`'s view filter: inline for a self-delegation,
@@ -868,12 +900,12 @@ optional, and its API is the implementation's: what is specified is the meaning 
 writes Postgres; another database's translator writes what means the same there.
 
 **Bindings.** The app tells the translator where each resource the scopes read is: its table (and schema), the column
-holding each of the resource's columns, and, for each relational fact read, its relation's table, the relation's
-column for each of the fact's key columns, for a `keyAndSubject` fact the column holding the subject, for a set fact
-the column holding an element, and for a record fact the column of each field. A column or field not listed is the column
-of the same name. Bindings that name what the policy doesn't have are a `usage` error when the translator is made, and a
-scope that reads a resource or relation they don't bind is one when it is translated. Every name is quoted, so it is
-read as written.
+holding each of the resource's columns, and, for each relational fact read, its relation's table, the relation's column
+for each of the fact's key columns, for a `keyAndSubject` fact the column holding the subject, for a set fact the column
+holding an element, and for a record fact the column of each field. A column or field not listed is the column of the
+same name. Bindings that name what the policy doesn't have are a `usage` error when the translator is made, and a scope
+that reads a resource or relation they don't bind is one when it is translated. Every name is quoted, so it is read as
+written.
 
 **Values.** A value term is always a parameter, never written into the SQL, and carries no cast, so the database types
 it from what it is compared with. A `string` is text, an `integer` an integer, a `timestamp` its epoch milliseconds as
@@ -913,6 +945,219 @@ property-tests its own translator against Postgres: for random policies, worlds 
 selects (as a filter, page by page, and counted) hold every row the gate allows, and only those when the scope is
 exact.
 
+## 14. Writes
+
+A resource with `writes` can have rows created, updated and deleted through the gate. The gate decides a write and
+returns an **approval**; the app's **applier** then writes exactly what was approved, and the gate checks that it did.
+The gate never writes: what the database does is the app's, and what the app reports back is checked, never trusted.
+
+```text
+Writes      = { "target": Name, "references": { Name: RuleSet ... }, "groups": { Name: Group ... },
+                "create": { "rules": RuleSet, "after": After }, "update": RuleSet, "delete": RuleSet,
+                "ops": { Name: { "groups": [Name ...1+], "after": After } ... },
+                "upsert"?: { "scopedBy": Name } }
+RuleSet     = { "allow": [Rule ...], "deny": [Rule ...] }
+Group       = { "columns": [Name ...1+], "rules": RuleSet }
+            | { "columns": [Name ...1+], "transitions": [ { "from": Scalar, "to": Scalar, "rules": RuleSet } ...1+ ] }
+            | { "columns": [Name ...1+], "leave": RuleSet, "enter": RuleSet }
+After       = { "mustRead": Name } | { "mayLoseVisibility": non-blank string }
+Scalar      = string | safe integer | boolean
+```
+
+A group with `transitions` is a **transition table**, one with `leave` (or `enter`) a **move**, and any other has
+plain `rules`; each is then held to that form's keys.
+
+- `target` is the view a writer must be allowed on a row to update or delete it: a row it denies is **not found**, so a
+  write never tells a writer about a row it can't see.
+- `references` holds a rule set per column that holds another row's key (a foreign key), decided on the row as the
+  write leaves it, whenever a create sets the column or an update changes it, unless the new value is null (a null
+  points at no row).
+- `groups` partition the columns that aren't immutable: each is in exactly one group, so no column can change without
+  its group's rules. A group's rules run when an update changes any of its columns.
+- `create`, `update` and `delete` are the rule sets every write of that kind runs. `ops` are the named updates: each
+  lists the groups it may change, and an update request names one. Op ids, `resource.create`, `resource.delete` and
+  `resource.<op>`, are what a scope lists (section 7.1).
+- `after` says what holds for the writer once the write is made, decided on the row it leaves before anything is
+  written: it can still read the view `mustRead`, or it **may lose visibility** of the row, for the reason given (a
+  hand-off: moving a document to a folder the writer can't see).
+- `upsert` allows upserts, scoped by `scopedBy`: a key column with reference rules, checked before the gate looks for
+  the row (below).
+
+**Before and after.** The rules of an update that see the change (`update`, a plain group's `rules` and a
+transition's) read the row as it is, and the operand `{"after": column}` reads the column's value as the update leaves
+it. No other rule reads `after`. `leave` rules read the row as it is and `enter` rules the row as the update leaves it,
+so a move is decided on both sides; references and `after` checks read the row as it is left, and `create` the new
+row.
+
+### 14.1 Checking
+
+After a resource's views (section 3), its writes are checked, each error at the path given:
+
+1. `target` is one of the resource's views (`/writes/target`).
+2. Each reference, by column name: the column exists, then isn't a set (`/writes/references/<c>`).
+3. Each group, by name: each column, in order, exists, then isn't immutable (key columns are), then isn't in a group
+   before it (`.../columns/<i>`). Then, for a transition table: it has exactly one column (`.../columns`), a string,
+   integer or boolean that isn't nullable (`.../columns/0`); and each transition, in order, has a `from` then a `to`
+   of that type (`.../transitions/<i>/from`, `/to`), changes the value, and isn't listed before
+   (`.../transitions/<i>`).
+4. Every column that isn't immutable is in a group, in code-unit order (`/writes/groups`).
+5. Each op, by name: its name isn't `create`, `delete` or `upsert`, then isn't a view's (`/writes/ops/<o>`); each of
+   its groups, in order, exists (`.../groups/<i>`); its `mustRead`, if any, is a view (`.../after/mustRead`).
+6. `create`'s `mustRead`, if any, is a view (`/writes/create/after/mustRead`); then no view is named `create` or
+   `delete` (`/writes`).
+7. `scopedBy` is a key column, then has reference rules (`/writes/upsert/scopedBy`).
+8. The rule sets, walked in this order: references by column; groups by name (a group's `rules`, its transitions'
+   rules in order, or `leave` then `enter`); then `create`'s rules, `update` and `delete`. Rule names are distinct
+   within each set's deny rules, then within its allow rules; then each rule, deny rules before allow rules in each
+   set, names what exists as section 3 says (an `after` operand outside the rules that see a change is an error at the
+   operand, and its column must exist, at `/after`); then each rule type-checks.
+
+**Write tiers.** A write loads the resource's tiers (section 5) and then, numbered on from them, the facts and
+delegations that only write rules read, ordered as section 5 orders a resource's tiers. The view rules keep their tier
+numbers, so a write decides a view exactly as a read does.
+
+**Description.** `describePolicy` gives a resource with writes:
+
+```text
+WritesInfo = { "tiers": [Tier ...], "ops": { Name: { "columns": [Name ...], "views": [ViewId ...] } ... } }
+```
+
+`tiers` are only the tiers writes add. `ops` lists `create`, `delete`, then the named ops by name. An op's `columns` are
+those of its groups (by group name, each group's in order; none for `create` and `delete`), and its `views` the views
+its decision may read: for `create`, its `mustRead`, then the views its rules and every reference's delegate to; for
+`delete`, the target, then those of its rules; for a named op, the target and its `mustRead`, then those of `update`, of
+its groups' rule sets and of the references of its columns. Delegations are listed per rule, deny rules first, in tier
+order, each view once where it first appears.
+
+### 14.2 Deciding a write
+
+A write is decided as a read is (section 7.4), in normal mode, with each **check** a unit: a row, and a view or a rule
+set. A rule set is decided as a view would be with its allow rules as allow rules and no near rules, and is in the
+principal's scope when the write's op is. So an unknown rule resolves against the write as it does against a read: an
+unknown allow rule doesn't hold and an unknown deny rule does. In a write, a `service` principal plays its subject's
+allow rules wherever a read would play its near rules: in the rule sets, the target and `after` views, the views asked
+for, and every delegation decided inside them. A service writing about a user so writes no more than that user may,
+within its scope. An `unbounded-service` is allowed unless a deny rule holds, as in a read.
+
+The checks of one row, in order:
+
+1. `target`, the target view on the row as it is (update and delete). A row it denies, like a key with no row, is
+   not found: nothing else is decided for it.
+2. `create`, `update` or `delete`, the op's rule set (`update` on the change).
+3. For an update, each group of the op that the update changes, by group name: `group:<g>` (its rules, on the
+   change), `transition:<g>` (the transition from the value as it is to the new one, on the change; a pair the table
+   doesn't list is denied without deciding anything, decidedBy `no-transition`, definite, tier 0, no rules), or
+   `leave:<g>` (on the row as it is) then `enter:<g>` (on the row as it is left). A column **changes** when its new
+   value differs from its value as it is (sets by their elements); setting a column to its value changes nothing.
+4. `reference:<c>`, for each reference column, by name, that a create sets or an update changes, on the row as it is
+   left, unless the new value is null.
+5. `after:<v>`, the op's `mustRead` view, on the row as it is left (create and update).
+6. `view:<v>`, each view asked for (below), in order, on the row as it is left.
+
+Every check of a row is decided, so a forbidden write lists every check that denied it. The checks of a request are
+decided as two evaluations of the resource with its write tiers: first the target of every row that exists, in the
+order given; then, for every row that is new or a target, its checks and then its optional views, row by row. A write
+loads no fact for a row it doesn't find. The load log (section 7.5) is part of conformance here too.
+
+```text
+WriteVerdict = { "resource", "key", "op": Name, "check": string, "decision": "deny",
+                 "decidedBy": <as a Verdict's> | { "kind": "no-transition" },
+                 "definite": boolean, "tier": integer, "rules": [RuleOutcome ...], "reasons": [string ...] }
+```
+
+A write verdict is the denied unit's verdict (section 8) with `op` (`create`, `delete` or the update's name) and
+`check` in place of `view`.
+
+### 14.3 Calls
+
+`authorize(resource, request)` decides one write. The request is one of:
+
+```text
+{ "op": "create", "row": object, "views": [Name ...], "optional"?: [Name ...] }
+{ "op": <update>, "key": Key, "patch": object, "views": [Name ...], "optional"?: [Name ...] }
+{ "op": "delete", "key": Key }
+{ "op": "upsert", "row": object, "onConflict": { "op": <update>, "patch": object },
+  "views": [Name ...], "optional"?: [Name ...] }
+```
+
+`views` lists the views of the written row to return, each of which must allow it (a check, above), and may be empty;
+`optional` views are reported as granted or not, as in section 7.3, and need a required view. It returns one of:
+
+```text
+{ "outcome": "approved", "approval": { "resource", "op": Name, "kind": "create" | "update" | "delete",
+                                       "keys": [Key ...] } }
+{ "outcome": "not-found" }
+{ "outcome": "forbidden", "verdicts": [WriteVerdict ...] }
+{ "outcome": "invalid", "column": Name, "message": string }
+```
+
+**Checking a request.** In this order: the resource exists and has writes, the request is an object, and `op` names
+one of its ops (or `upsert` when it has upserts); the request has no field its op doesn't take (the first other, in
+code-unit order); the views are valid (lists of the resource's view names, none twice, `optional` only with a
+required view); then the row or key; then, for an update, the patch. Each of these is a `usage` error, except that a
+value that can't be written gives `invalid`, naming its column (its message isn't specified): a new row is checked
+whole, column by column in code-unit order (missing, or not of its type), then for a column it may not have (the first,
+in code-unit order); a patch is checked column by column in code-unit order (not a column, not one the op's groups
+hold, or not of its type). A key is checked as `read` checks one (section 7.3). An update or delete then needs the
+resource's `load` (else `usage`), and loads the row by key (memoized), checking every column of it (else `loader`).
+The row an update leaves is the row as it is with the patch's columns set.
+
+**Upsert.** `onConflict.op` must be an update. After the request is checked, the gate decides `reference:<scopedBy>`
+on the new row, under `create`: if it denies, the upsert is forbidden with that verdict, and whether the row exists is
+never told. Then it loads the row by the new row's key. With no row, it decides the create; otherwise the update
+`onConflict` names, with its patch, except that a row its target denies is forbidden with the target's verdict, not
+not-found (the writer may ask about rows under that key, so there is nothing to hide). The approval names the op it
+took.
+
+`authorizeMany(resource, request)` decides one op over many rows: `{op, rows, views, optional?, mode}` for creates,
+`{op, keys, patch, views, optional?, mode}` for an update, `{op, keys, mode}` for deletes; there is no upsert of many.
+`mode` is required, checked after the request is an object: `all-or-nothing` gives not-found when any key has no row
+it can target, else forbidden with every denied check (rows in order), else an approval of every row;
+`permitted-only` approves the rows allowed, possibly none, with `deniedCount`, the rows not found or forbidden. A key
+or new row's key given twice is `usage`. Its `invalid` adds `index`, the row at fault in `rows`, or `null` for the
+patch.
+
+```text
+{ "outcome": "approved", "approval": Approval, "deniedCount": integer } | { "outcome": "not-found" }
+| { "outcome": "forbidden", "verdicts": [WriteVerdict ...] } | { "outcome": "invalid", "column", "message", "index" }
+```
+
+**An approval** is tied to the gate that made it, which holds the rows it decided on: the new row, or the row as it is
+and the row the update leaves. Nothing is written until `apply`. How a binding ties an approval to its gate is its own;
+a copy isn't one.
+
+`apply(approval, applier)` checks the approval is one this gate made (else `usage`) and the applier is a function of
+the host language (else `usage`), then spends the gate (section 7.5; a spent gate's `apply` is `usage`, so an approval
+is applied at most once), then calls the applier once with:
+
+```text
+{ "kind": "create", "resource", "op", "rows": [ { "key": Key, "row": object } ... ] }
+{ "kind": "update", "resource", "op", "rows": [ { "key": Key, "set": object, "before": object } ... ] }
+{ "kind": "delete", "resource", "op", "rows": [ { "key": Key, "before": object } ... ] }
+```
+
+one entry per row approved, in order. `row` and `before` hold every column, as handed in or loaded; `set` holds only
+the columns the update changes. `before` is there for a write conditioned on it (`UPDATE ... WHERE` the row is still as
+decided). The applier writes the rows and returns a list with, per entry, the row as written (for a delete, as it
+was), or null when it found the row changed or gone and wrote nothing. Anything else is an `apply` error: not a list,
+a list of another length, an entry that isn't an object or null, or a row whose columns (all of them, in code-unit
+order; other fields are ignored) aren't of their types or differ from the approved row's (the new row, the row the
+update leaves, or for a delete the row as it was). A null gives `{"outcome": "conflict"}`. Otherwise `apply` returns
+`{"outcome": "ok", "after": ...}`: for an approval of `authorize`, the written row as section 7.3 returns rows, with
+the views asked for, or null when none was asked for (and for a delete); for one of `authorizeMany`, a list of them.
+The rows returned come from what the gate decided on, never from the applier. An applier that throws fails `apply`
+with its error, unchanged; the gate is spent either way.
+
+`unsafeRawWrite(resource, {reason}, write)` is for a write the gate doesn't decide, such as a migration. The resource
+must be one of the policy's and the reason non-blank (else `usage`); then the gate is spent, a raw-write entry audited
+(section 7.6), and `write`, a function of the host language with no arguments, called, its result returned.
+
+**Locking is the app's.** Between `authorize` and the applier, another request can change what was decided on: revoke
+a membership, move the row. A gate can't prevent this; the app closes the gap by loading, in one transaction, the row
+with a lock (`SELECT ... FOR UPDATE`) and the facts that could deny with a shared lock (`FOR SHARE`), then writing
+before it commits. A gate memoizes rows (section 7.5), so a write decides on a row as the gate first loaded it: a
+gate that will lock does its write's loads first, inside the transaction.
+
 ## Changelog
 
 ### 0.1
@@ -930,4 +1175,8 @@ values (section 4). Amended a third time before release: `countExact` is allowed
 exact, and section 12 states what exactness assumes; `fromKeys` takes a mode, and a key with no row is a `not-found`
 verdict; a fetcher may name its candidates by key alone (section 7.7); an implementation offers closing a scope over
 its delegations (section 7.1); the order in which a leaf's widen reason is judged is stated (sections 5 and 12); the
-test vectors page, count and aggregate (section 11); and section 13 specifies what SQL a translator writes.
+test vectors page, count and aggregate (section 11); and section 13 specifies what SQL a translator writes. Amended a
+fourth time before release: a resource may declare writes, decided through the gate as approvals an app's applier
+carries out and the gate checks (section 14), with the `after` operand, `apply` errors (section 9) and a `raw-write`
+audit entry (section 7.6); scopes list write ops (section 7.1); a gate that applies a write is spent, and a service's
+standings are memoized apart for reads and writes (section 7.5); and the test vectors write (section 11).
