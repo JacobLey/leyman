@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-12T03:41:32.506Z",
-  "commit": "d760edefeb341d4bb8668b0e9dcb84f60127097c",
+  "generatedAt": "2026-12-13T02:14:47.211Z",
+  "commit": "45ebc4f21141ca58086091103b96b7c6488202d1",
   "samples": [
     {
       "schema": "user",
@@ -319,7 +319,7 @@
       },
       "name": "Juniper",
       "packageName": "juniper",
-      "version": "2.10.1",
+      "version": "2.10.2",
       "with": [],
       "probes": {
         "wrongTypeKeyword": {
