@@ -1,6 +1,6 @@
 import type { ViewDocument } from '#internal/lib/document.js';
 import type { PostgresBindings } from '#internal/lib/postgres.js';
-import type { Scope } from '#internal/lib/scope.js';
+import type { Scope, ScopeFilter } from '#internal/lib/scope.js';
 import { expect } from '@leyman/expect';
 import * as entry from 'lamassu/postgres';
 import { suite, test } from 'mocha-chain';
@@ -98,10 +98,7 @@ suite('createPostgresTranslator', () => {
                 labels({ subject: 'user_id' }),
                 "bindings.item.facts.labels.subject isn't read for this fact",
             ],
-            [
-                labels({ fields: { level: 'lvl' } }),
-                'bindings.item.facts.labels.fields names "level", which it can\'t map',
-            ],
+            [labels({ fields: {} }), "bindings.item.facts.labels.fields isn't read for this fact"],
             [
                 item({ facts: { pinned: { table: 'p', key: { id: 'id' }, element: 'x' } } }),
                 "bindings.item.facts.pinned.element isn't read for this fact",
@@ -154,6 +151,10 @@ suite('createPostgresTranslator', () => {
                 'bindings.item.facts has no relation for "pinned"',
             ],
             [() => translator.where(scope, { alias: 'T' }), 'alias must be a lowercase identifier'],
+            [
+                () => translator.where(scope, { alias: 'X t' }),
+                'alias must be a lowercase identifier',
+            ],
             [
                 () => translator.where(scope, { alias: 't; --' }),
                 'alias must be a lowercase identifier',
@@ -291,5 +292,87 @@ suite('createPostgresTranslator', () => {
         expect(translator.page(scopeOf({ branches: [] }), { limit: 1 }).text).to.equal(
             `SELECT ${columns} FROM "items" t WHERE FALSE ORDER BY t."id" ASC LIMIT $1`
         );
+        expect(
+            translator.page(
+                scopeOf({ branches: [{ related: { fact: 'labels', where: { const: true } } }] }),
+                { limit: 1 }
+            ).text
+        ).to.equal(
+            `SELECT ${columns} FROM "items" t WHERE t."id" IN (SELECT t_1."item_id" FROM "labels" t_1 WHERE TRUE)` +
+                ' ORDER BY t."id" ASC LIMIT $1'
+        );
+    });
+
+    test('Correlates a relation only where its filter reads the row, matching it on the key', () => {
+        // Quoted names, and a record's fields under their own names
+        const translator = createPostgresTranslator(policy, {
+            item: {
+                table: 'my "items"',
+                facts: {
+                    labels: { table: 'labels', key: { id: 'item_id' }, element: 'label' },
+                    grant: { table: 'grants', key: { id: 'item_id' }, subject: 'user_id' },
+                },
+            },
+        });
+        const where = (fact: string, filter: ScopeFilter): string =>
+            translator.where(scopeOf({ branches: [{ related: { fact, where: filter } }] })).text;
+        const element = { element: true } as const;
+        const kind = { column: 'kind' } as const;
+        expect(where('labels', { const: true })).to.equal(
+            't."id" IN (SELECT t_1."item_id" FROM "labels" t_1 WHERE TRUE)'
+        );
+        expect(
+            where('labels', { and: [{ eq: [element, kind] }, { ne: [element, { value: 'y' }] }] })
+        ).to.equal(
+            'EXISTS (SELECT 1 FROM "labels" t_1 WHERE (t_1."item_id" = t."id" AND (t_1."label" = t."kind" AND t_1."label" <> $1)))'
+        );
+        expect(where('labels', { not: { isNull: kind } })).to.equal(
+            'EXISTS (SELECT 1 FROM "labels" t_1 WHERE (t_1."item_id" = t."id" AND NOT (t."kind" IS NULL)))'
+        );
+        expect(where('labels', { not: { in: [element, { value: ['a'] }] } })).to.equal(
+            't."id" IN (SELECT t_1."item_id" FROM "labels" t_1 WHERE NOT (t_1."label" = ANY($1)))'
+        );
+        expect(where('grant', { isNull: { field: 'level' } })).to.equal(
+            't."id" IN (SELECT t_1."item_id" FROM "grants" t_1 WHERE (t_1."user_id" = $1 AND t_1."level" IS NULL))'
+        );
+        expect(translator.count(scopeOf({})).text).to.equal(
+            'SELECT count(*) AS "count" FROM "my ""items""" t WHERE TRUE'
+        );
+        const unbound = createPostgresTranslator(policy, { item: { table: 'items' } });
+        expect(() =>
+            unbound.where(
+                scopeOf({ branches: [{ related: { fact: 'labels', where: { const: true } } }] })
+            )
+        ).to.throw(LamassuUsageError, 'bindings.item.facts has no relation for "labels"');
+    });
+
+    test('Pages after every column of a composite key', () => {
+        const composite = definePolicy({
+            lamassu: '0.1',
+            subject: 'integer',
+            facts: [],
+            resources: {
+                part: {
+                    key: ['ws', 'id'],
+                    columns: { ws: 'integer', id: 'integer' },
+                    immutable: [],
+                    facts: [],
+                    code: [],
+                    views: { read: { columns: ['ws', 'id'], allow: [], deny: [], near: [] } },
+                },
+            },
+        });
+        const translator = createPostgresTranslator(composite, { part: { table: 'parts' } });
+        const scope = scopeOf({ resource: 'part', views: ['read'] });
+        expect(() => translator.page(scope, { limit: 1, after: { id: 1 } })).to.throw(
+            LamassuUsageError,
+            'after must hold the key: ws, id'
+        );
+        expect(translator.page(scope, { limit: 1, after: { ws: 1, id: 2 } })).to.deep.equal({
+            text:
+                'SELECT t."id" AS "id", t."ws" AS "ws" FROM "parts" t WHERE (t."ws", t."id") > ($1, $2)' +
+                ' ORDER BY t."ws" ASC, t."id" ASC LIMIT $3',
+            values: [1, 2, 1],
+        });
     });
 });

@@ -222,8 +222,11 @@ const checkRelation = (at: string, fact: RowFactDocument, binding: unknown): voi
             throw new LamassuUsageError(`${at}.${name} isn't read for this fact`);
         }
     }
-    const fields = typeof fact.type === 'object' ? Object.keys(fact.type.fields) : [];
-    checkColumns(`${at}.fields`, relation.fields, fields, false);
+    if (typeof fact.type === 'object') {
+        checkColumns(`${at}.fields`, relation.fields, Object.keys(fact.type.fields), false);
+    } else if (relation.fields !== undefined) {
+        throw new LamassuUsageError(`${at}.fields isn't read for this fact`);
+    }
 };
 
 /**
@@ -328,13 +331,14 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
      *
      * @param scope - the scope the query selects
      * @param firstParameter - the first placeholder's number
-     * @param shape - how a test against an uncorrelated subquery is written
+     * @param isArrayShape - whether a test against an uncorrelated subquery is written as `= ANY(ARRAY(...))`, or
+     * else as `IN (...)`
      * @returns a writer of the scope's filter, and the values of its placeholders
      */
     const writeQuery = (
         scope: Scope,
         firstParameter: number,
-        shape: PostgresShape
+        isArrayShape: boolean
     ): {
         readonly values: unknown[];
         readonly parameter: (value: unknown) => string;
@@ -351,9 +355,9 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             return `${alias}_${aliases}`;
         };
         const inSubquery = (left: string, select: string): string =>
-            shape === 'in'
-                ? [left, ' IN (', select, ')'].join('')
-                : [left, ' = ANY(ARRAY(', select, '))'].join('');
+            isArrayShape
+                ? [left, ' = ANY(ARRAY(', select, '))'].join('')
+                : [left, ' IN (', select, ')'].join('');
 
         interface Row {
             readonly resource: string;
@@ -547,7 +551,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             if (!Number.isSafeInteger(firstParameter) || firstParameter < 1) {
                 throw new LamassuUsageError('firstParameter must be a positive integer');
             }
-            const query = writeQuery(scope, firstParameter, shape);
+            const query = writeQuery(scope, firstParameter, shape === 'any');
             return { text: query.where(alias), values: query.values };
         },
         page: (scope, options) => {
@@ -559,7 +563,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             if (after !== null && resource.key.some(column => !Object.hasOwn(after, column))) {
                 throw new LamassuUsageError(`after must hold the key: ${resource.key.join(', ')}`);
             }
-            const query = writeQuery(scope, 1, 'in');
+            const query = writeQuery(scope, 1, false);
             const table = [tableOf(bindingOf(scope.resource)), 't'].join(' ');
             const columns = Object.keys(resource.columns)
                 .toSorted(byCodeUnit)
@@ -611,7 +615,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
         },
         count: scope => {
             resourceOf(scope);
-            const query = writeQuery(scope, 1, 'any');
+            const query = writeQuery(scope, 1, true);
             const where = query.where('t');
             const text = [
                 'SELECT count(*) AS "count" FROM',
