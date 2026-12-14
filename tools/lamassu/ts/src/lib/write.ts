@@ -250,27 +250,34 @@ export const allColumns = (resource: CompiledResource): ReadonlySet<string> =>
     new Set(resource.columns.keys().toArray().toSorted(byCodeUnit));
 
 /**
- * A rule set compiled as a view, so the gate decides it as it does a view: its id is the op's, which a scope lists.
+ * A check of a rule set on a row. The rule set is compiled as a view, so the gate decides it as it does a view: its id
+ * is the op's, which a scope lists, and its name the check's.
  *
  * @param resource - the resource written
  * @param op - the op the rule set decides
  * @param check - the check's name, which its verdict carries
+ * @param row - the row it decides on
  * @param set - the allow and deny rules to decide
- * @returns a view whose rules are the set's, which the gate decides as any other
+ * @returns the check, with the rule set as a view
  */
-const rulesView = (
+const ruleStep = (
     resource: CompiledResource,
     op: CompiledOp,
     check: string,
+    row: Prepared,
     set: CompiledRuleSet
-): CompiledView => ({
-    resource: resource.name,
-    name: check,
-    id: op.id,
-    columns: [],
-    allow: set.allow,
-    deny: set.deny,
-    near: [],
+): Step => ({
+    check,
+    row,
+    view: {
+        resource: resource.name,
+        name: check,
+        id: op.id,
+        columns: [],
+        allow: set.allow,
+        deny: set.deny,
+        near: [],
+    },
 });
 
 const writeVerdict = (verdict: Verdict, op: CompiledOp, check: string): WriteVerdict =>
@@ -504,11 +511,7 @@ const referenceSteps = (
     writes.references
         .entries()
         .filter(([column]) => isWritten(column) && after.values[column] !== null)
-        .map(([column, set]) => ({
-            check: `reference:${column}`,
-            row: after,
-            view: rulesView(resource, op, `reference:${column}`, set),
-        }))
+        .map(([column, set]) => ruleStep(resource, op, `reference:${column}`, after, set))
         .toArray();
 
 const createPlan = (
@@ -520,7 +523,7 @@ const createPlan = (
     const op = writes.ops.get('create')!;
     return {
         steps: [
-            { row, check: 'create', view: rulesView(resource, op, 'create', writes.create) },
+            ruleStep(resource, op, 'create', row, writes.create),
             ...referenceSteps(resource, writes, op, row, () => true),
             ...afterSteps(op, row, views.required),
         ],
@@ -553,22 +556,17 @@ const updatePlan = (
     const change: Prepared = { ...before, after: after.values };
     const isChanged = (column: string): boolean =>
         !isSame(before.values[column], after.values[column]);
-    const steps: Step[] = [
-        { check: 'update', row: change, view: rulesView(resource, op, 'update', writes.update) },
-    ];
+    const steps: Step[] = [ruleStep(resource, op, 'update', change, writes.update)];
     for (const group of op.groups) {
         if (group.columns.every(column => !isChanged(column))) {
             continue;
         }
         if (group.kind === 'rules') {
-            const check = `group:${group.name}`;
-            steps.push({ check, row: change, view: rulesView(resource, op, check, group.rules) });
+            steps.push(ruleStep(resource, op, `group:${group.name}`, change, group.rules));
         } else if (group.kind === 'move') {
-            const leave = `leave:${group.name}`;
-            const enter = `enter:${group.name}`;
             steps.push(
-                { check: leave, row: change, view: rulesView(resource, op, leave, group.leave) },
-                { check: enter, row: after, view: rulesView(resource, op, enter, group.enter) }
+                ruleStep(resource, op, `leave:${group.name}`, change, group.leave),
+                ruleStep(resource, op, `enter:${group.name}`, after, group.enter)
             );
         } else {
             const [column] = group.columns;
@@ -592,7 +590,7 @@ const updatePlan = (
                               reasons: freeze([]),
                           }),
                       }
-                    : { check, row: change, view: rulesView(resource, op, check, set) }
+                    : ruleStep(resource, op, check, change, set)
             );
         }
     }
@@ -612,13 +610,7 @@ const deletePlan = (
     writes: CompiledWrites,
     before: Prepared
 ): Plan => ({
-    steps: [
-        {
-            check: 'delete',
-            row: before,
-            view: rulesView(resource, writes.ops.get('delete')!, 'delete', writes.delete),
-        },
-    ],
+    steps: [ruleStep(resource, writes.ops.get('delete')!, 'delete', before, writes.delete)],
     optional: [],
     after: null,
 });
@@ -782,8 +774,6 @@ export const createWrites = (
 } => {
     const { policy } = engine;
     const held = new WeakMap<object, Held>();
-    // Each resource as writes decide it: its tiers go on to the facts only write rules read
-    const writeResources = new Map<string, CompiledResource>();
 
     const writableOf = (
         name: string
@@ -795,12 +785,11 @@ export const createWrites = (
         if (resource.writes === null) {
             throw new LamassuUsageError(`${resource.name} declares no writes`);
         }
-        let writeResource = writeResources.get(name);
-        if (writeResource === undefined) {
-            writeResource = { ...resource, tiers: resource.writes.tiers };
-            writeResources.set(name, writeResource);
-        }
-        return { resource: writeResource, writes: resource.writes };
+        // The resource as writes decide it: its tiers go on to the facts only write rules read
+        return {
+            resource: { ...resource, tiers: resource.writes.tiers },
+            writes: resource.writes,
+        };
     };
 
     /**
@@ -926,8 +915,7 @@ export const createWrites = (
         writes: CompiledWrites,
         { op, kind, targets, patch, views }: Parsed
     ): Promise<readonly RowDecision[]> => {
-        const befores =
-            kind === 'create' ? targets.map(() => null) : await engine.loadRows(resource, targets);
+        const befores = kind === 'create' ? [] : await engine.loadRows(resource, targets);
         return decideRows(
             evaluation,
             resource,
@@ -1047,20 +1035,16 @@ export const createWrites = (
         const row = newRow(resource, own(request, 'row'), null);
         const patch = checkPatch(resource, update, own(onConflict, 'patch'));
         return evaluated(async evaluation => {
-            const check = `reference:${scopedBy}`;
             const [scoped] = await decidePlans(evaluation, resource, create, [
                 {
                     steps: [
-                        {
-                            check,
+                        ruleStep(
+                            resource,
+                            create,
+                            `reference:${scopedBy}`,
                             row,
-                            view: rulesView(
-                                resource,
-                                create,
-                                check,
-                                writes.references.get(scopedBy)!
-                            ),
-                        },
+                            writes.references.get(scopedBy)!
+                        ),
                     ],
                     optional: [],
                     after: null,

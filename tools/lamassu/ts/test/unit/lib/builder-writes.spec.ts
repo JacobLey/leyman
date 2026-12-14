@@ -1,5 +1,5 @@
 import type { TypesOfPolicy } from '#internal/lib/builder.js';
-import type { Applied } from '#internal/lib/write.js';
+import type { Applied, WriteVerdict } from '#internal/lib/write.js';
 import { expectTypeOf } from 'expect-type';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
@@ -514,6 +514,173 @@ suite('buildPolicy writes', () => {
                 folderId: 'f1',
                 views: { body: { granted: true, value: { id: 'd1', body: 'Words' } } },
             },
+        });
+    });
+
+    suite('Decides as the kit wrote it', () => {
+        const world = (memberWorkspaces: readonly string[]) =>
+            memorySources(built, {
+                facts: { memberWorkspaces, suspended: false },
+                resources: {
+                    folder: {
+                        rows: [
+                            { id: 'f1', workspaceId: 'w1' },
+                            { id: 'f2', workspaceId: 'w2' },
+                        ],
+                    },
+                    document: {
+                        rows: [
+                            {
+                                id: 'd1',
+                                folderId: 'f1',
+                                workspaceId: 'w1',
+                                title: 'Plan',
+                                body: 'Words',
+                                status: 'draft',
+                                createdBy: 'ada',
+                            },
+                        ],
+                        facts: { legalHold: [{ key: { id: 'd1' }, value: false }] },
+                    },
+                },
+            }).sources;
+        const checksOf = (decided: object): readonly string[] =>
+            (decided as { readonly verdicts: readonly WriteVerdict[] }).verdicts.map(
+                verdict => verdict.check
+            );
+
+        test('Names the leave and enter checks of a move, and checks no reference set to null', async () => {
+            // Ada wrote d1, so she may target it, but is a member of no workspace
+            const gate = createGate(built, {
+                sources: world([]),
+                principal: { kind: 'user', id: 'ada' },
+                now: 0,
+                audit: () => {},
+            });
+            const move = async (folderId: string | null) =>
+                gate.authorize('document', {
+                    op: 'move',
+                    key: { id: 'd1' },
+                    patch: { folderId },
+                    views: [],
+                });
+            expect(checksOf(await move('f2'))).to.deep.equal([
+                'update',
+                'leave:placement',
+                'enter:placement',
+                'reference:folderId',
+            ]);
+            expect(checksOf(await move(null))).to.deep.equal([
+                'update',
+                'leave:placement',
+                'enter:placement',
+            ]);
+        });
+
+        test('Reports an optional view the written row is not granted', async () => {
+            // Bob is a member of both workspaces, so he may move d1, but only its author reads the body
+            const gate = createGate(built, {
+                sources: world(['w1', 'w2']),
+                principal: { kind: 'user', id: 'bob' },
+                now: 0,
+                audit: () => {},
+            });
+            const decided = await gate.authorize('document', {
+                op: 'move',
+                key: { id: 'd1' },
+                patch: { folderId: 'f2' },
+                views: ['envelope'],
+                optional: ['body'],
+            });
+            const { approval } = decided as Extract<typeof decided, { outcome: 'approved' }>;
+            expect(
+                await gate.apply(approval, write =>
+                    write.rows.map(row => ('set' in row ? { ...row.before, ...row.set } : null))
+                )
+            ).to.deep.equal({
+                outcome: 'ok',
+                after: {
+                    id: 'd1',
+                    title: 'Plan',
+                    folderId: 'f2',
+                    views: { body: { granted: false } },
+                },
+            });
+        });
+
+        test('Audits a code rule a write runs', async () => {
+            const coded = buildPolicy(schema, {
+                folder: () => ({ views: {} }),
+                document: $ => {
+                    const draft = $.rule(
+                        'draft',
+                        $.unsafeCode(
+                            'isDraft',
+                            { columns: ['status'], facts: [] },
+                            (row: { readonly status: string }) => row.status === 'draft'
+                        )
+                    );
+                    return {
+                        views: { envelope: { allow: [draft] } },
+                        writes: {
+                            target: 'envelope',
+                            references: { folderId: { allow: [draft] } },
+                            groups: {
+                                all: {
+                                    columns: ['folderId', 'title', 'body', 'status'],
+                                    rules: { allow: [draft] },
+                                },
+                            },
+                            create: { rules: { allow: [draft] }, after: { mustRead: 'envelope' } },
+                            update: { allow: [draft] },
+                            delete: { allow: [draft] },
+                            ops: { edit: { groups: ['all'], after: { mustRead: 'envelope' } } },
+                        },
+                    };
+                },
+            });
+            const audit: unknown[] = [];
+            const gate = createGate(coded, {
+                sources: memorySources(coded, {
+                    facts: { memberWorkspaces: [], suspended: false },
+                    resources: {
+                        document: {
+                            rows: [
+                                {
+                                    id: 'd1',
+                                    folderId: null,
+                                    workspaceId: 'w1',
+                                    title: 'Plan',
+                                    body: 'Words',
+                                    status: 'draft',
+                                    createdBy: 'ada',
+                                },
+                            ],
+                            facts: { legalHold: [{ key: { id: 'd1' }, value: false }] },
+                        },
+                    },
+                }).sources,
+                principal: { kind: 'user', id: 'ada' },
+                now: 0,
+                audit: entry => {
+                    audit.push(entry);
+                },
+            });
+            const decided = await gate.authorize('document', {
+                op: 'delete',
+                key: { id: 'd1' },
+            });
+            expect(decided.outcome).to.equal('approved');
+            expect(audit).to.deep.equal([
+                {
+                    kind: 'code-rule',
+                    principal: { kind: 'user', id: 'ada' },
+                    resource: 'document',
+                    rule: 'isDraft',
+                    keys: [{ id: 'd1' }],
+                    now: 0,
+                },
+            ]);
         });
     });
 });

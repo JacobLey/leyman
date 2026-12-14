@@ -569,6 +569,7 @@ suite('authorize, used wrongly', () => {
             ['nope', edit, 'The policy has no resource "nope"'],
             ['folder', edit, 'folder declares no writes'],
             ['document', 'edit', 'authorize needs a request: { op, ... }'],
+            ['document', null, 'authorize needs a request: { op, ... }'],
             [
                 'document',
                 { ...edit, op: 'rename' },
@@ -847,6 +848,24 @@ suite('apply', () => {
             LamassuApplyError,
             "title isn't what the approval holds"
         );
+        // A set is what it holds, every element: one in common isn't enough
+        const regrant = gateOf().gate;
+        const grants = await approvalOf(
+            regrant.authorize('share', {
+                op: 'regrant',
+                key: { documentId: 'd1', grantee: 'bob' },
+                patch: { grants: ['body', 'envelope'] },
+                views: [],
+            })
+        );
+        await expect(
+            regrant.apply(grants, input =>
+                (input as Extract<ApplierInput, { kind: 'update' }>).rows.map(({ before }) => ({
+                    ...before,
+                    grants: ['envelope', 'other'],
+                }))
+            )
+        ).to.be.rejectedWith(LamassuApplyError, "grants isn't what the approval holds");
     });
 });
 
