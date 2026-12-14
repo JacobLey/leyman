@@ -150,6 +150,85 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
         { isNull: { after: 'title', field: 'x' } },
         `${writes}/update/allow/0/condition/isNull`,
     ],
+    ['deny rules that are not a list', `${writes}/update/deny`, {}, `${writes}/update/deny`],
+    [
+        "a reference's rules that are not a list",
+        `${writes}/references/folderId/allow`,
+        {},
+        `${writes}/references/folderId/allow`,
+    ],
+    ['groups that are not an object', `${writes}/groups`, [], `${writes}/groups`],
+    [
+        "a group's rules that are not a list",
+        `${writes}/groups/content/rules/allow`,
+        {},
+        `${writes}/groups/content/rules/allow`,
+    ],
+    [
+        'leave rules that are not a list',
+        `${writes}/groups/placement/leave/allow`,
+        {},
+        `${writes}/groups/placement/leave/allow`,
+    ],
+    [
+        'enter rules that are not a list',
+        `${writes}/groups/placement/enter/allow`,
+        {},
+        `${writes}/groups/placement/enter/allow`,
+    ],
+    [
+        "a transition's rules that are not a list",
+        `${writes}/groups/status/transitions/0/rules/allow`,
+        {},
+        `${writes}/groups/status/transitions/0/rules/allow`,
+    ],
+    [
+        "create's rules that are not a list",
+        `${writes}/create/rules/allow`,
+        {},
+        `${writes}/create/rules/allow`,
+    ],
+    ['ops that are not an object', `${writes}/ops`, [], `${writes}/ops`],
+];
+
+// Each change breaks the shape at the pointer given, with the message given: [what, pointer, new value, message]
+const messages: readonly (readonly [string, string, unknown, string])[] = [
+    [
+        'a group with only leave',
+        `${writes}/groups/content`,
+        { columns: ['title'], leave: ruleSet },
+        `${writes}/groups/content: must have "enter"`,
+    ],
+    [
+        'a group with only enter',
+        `${writes}/groups/content`,
+        { columns: ['title'], enter: ruleSet },
+        `${writes}/groups/content: must have "leave"`,
+    ],
+    [
+        'an empty transition table',
+        `${writes}/groups/status/transitions`,
+        [],
+        `${writes}/groups/status/transitions: must hold at least 1 transition`,
+    ],
+    [
+        'a transition from null',
+        `${writes}/groups/status/transitions/0/from`,
+        null,
+        `${writes}/groups/status/transitions/0/from: must be a string, a safe integer or a boolean`,
+    ],
+    [
+        'a blank reason to lose visibility',
+        `${writes}/ops/handOff/after/mayLoseVisibility`,
+        '',
+        `${writes}/ops/handOff/after/mayLoseVisibility: must be a non-blank string: why the writer may lose sight of the row`,
+    ],
+    [
+        'an operand of no kind',
+        `${writes}/update/allow/0/condition`,
+        { isNull: {} },
+        `${writes}/update/allow/0/condition/isNull: must have one of "column", "after", "fact", "context" or "literal"`,
+    ],
 ];
 
 suite('checkShape of writes', () => {
@@ -165,6 +244,13 @@ suite('checkShape of writes', () => {
             expect(error?.kind).to.equal('shape');
             expect(error?.path).to.equal(errorAt);
             expect(validate(document)).to.equal(false);
+        });
+    }
+
+    for (const [what, pointer, value, message] of messages) {
+        test(`Explains why it rejects ${what}`, () => {
+            const document = setAt(copyDocument(writesDocument), pointer, value);
+            expect(shapeError(document)?.message).to.equal(message);
         });
     }
 

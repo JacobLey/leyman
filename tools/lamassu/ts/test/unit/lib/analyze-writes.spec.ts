@@ -157,6 +157,59 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
         '"create" is reserved: create, delete and upsert aren\'t named updates',
     ],
     [
+        'an op named delete',
+        [[`${writes}/ops/delete`, { groups: ['content'], after: { mustRead: 'body' } }]],
+        `${writes}/ops/delete`,
+        '"delete" is reserved: create, delete and upsert aren\'t named updates',
+    ],
+    [
+        'an op named upsert',
+        [[`${writes}/ops/upsert`, { groups: ['content'], after: { mustRead: 'body' } }]],
+        `${writes}/ops/upsert`,
+        '"upsert" is reserved: create, delete and upsert aren\'t named updates',
+    ],
+    [
+        'a view named create',
+        [['/resources/document/views/create', { columns: ['id'], allow: [], deny: [], near: [] }]],
+        writes,
+        'document has a view named "create", and ops share the scope\'s names',
+    ],
+    [
+        'a transition table over a set',
+        [
+            ['/resources/document/columns/tags', 'set<string>'],
+            [`${writes}/groups/status/columns/0`, 'tags'],
+        ],
+        `${writes}/groups/status/columns/0`,
+        "a transition table's column is a string, integer or boolean that isn't nullable, not set<string>",
+    ],
+    [
+        'a transition from a boolean, over integers',
+        [
+            ['/resources/document/columns/status', 'integer'],
+            [`${writes}/groups/content/rules/deny`, []],
+            [
+                `${writes}/groups/status/transitions`,
+                [{ from: true, to: 1, rules: rules({ const: true }) }],
+            ],
+        ],
+        `${writes}/groups/status/transitions/0/from`,
+        'must be a integer, as status is',
+    ],
+    [
+        'a transition from an integer, over booleans',
+        [
+            ['/resources/document/columns/status', 'boolean'],
+            [`${writes}/groups/content/rules/deny`, []],
+            [
+                `${writes}/groups/status/transitions`,
+                [{ from: 0, to: true, rules: rules({ const: true }) }],
+            ],
+        ],
+        `${writes}/groups/status/transitions/0/from`,
+        'must be a boolean, as status is',
+    ],
+    [
         'an op named like a view',
         [[`${writes}/ops/body`, { groups: ['content'], after: { mustRead: 'body' } }]],
         `${writes}/ops/body`,
@@ -223,6 +276,12 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
         'only the rules of an update that see the change (update, a group\'s rules or transitions) read "after"',
     ],
     [
+        'after in leaving a move',
+        [[`${writes}/groups/placement/leave`, rules({ isNull: { after: 'folderId' } })]],
+        `${writes}/groups/placement/leave/allow/0/condition/isNull`,
+        'only the rules of an update that see the change (update, a group\'s rules or transitions) read "after"',
+    ],
+    [
         'after in a delete rule',
         [[`${writes}/delete`, rules({ not: { isNull: { after: 'folderId' } } })]],
         `${writes}/delete/allow/0/condition/not/isNull`,
@@ -286,6 +345,27 @@ suite('analyze writes', () => {
         expect(policy.resources.get('share')!.writes!.upsert).to.equal('documentId');
     });
 
+    test('compiles transitions over integers and booleans, whose rules read after', () => {
+        for (const [type, from, to] of [
+            ['integer', 0, 1],
+            ['boolean', false, true],
+        ] as const) {
+            const { groups } = compile([
+                ['/resources/document/columns/status', type],
+                [`${writes}/groups/content/rules/deny`, []],
+                [`${writes}/create/rules/deny`, []],
+                [
+                    `${writes}/groups/status/transitions`,
+                    [{ from, to, rules: rules({ eq: [{ after: 'status' }, { literal: to }] }) }],
+                ],
+            ]).resources.get('document')!.writes!;
+            const status = groups.get('status')!;
+            expect(status.kind === 'transitions' && status.pairs.keys().toArray()).to.deep.equal([
+                JSON.stringify([from, to]),
+            ]);
+        }
+    });
+
     test('compiles each kind of group', () => {
         const { groups } = compile().resources.get('document')!.writes!;
         const content = groups.get('content')!;
@@ -339,6 +419,20 @@ suite('analyze writes', () => {
             'document.envelope',
         ]);
         expect(shareOps.get('create')!.views).to.deep.equal(['document.body', 'document.envelope']);
+    });
+
+    test("reads the views of a move's leave and enter, its references, and the delete rules", () => {
+        const seesBody = rules({ visible: { view: 'document.body', via: ['id'] } });
+        const { ops } = compile([
+            [`${writes}/groups/placement/leave`, seesBody],
+            [`${writes}/delete`, seesBody],
+        ]).resources.get('document')!.writes!;
+        expect(ops.get('move')!.views).to.deep.equal([
+            'document.envelope',
+            'document.body',
+            'folder.envelope',
+        ]);
+        expect(ops.get('delete')!.views).to.deep.equal(['document.envelope', 'document.body']);
     });
 
     test("lists an op's groups in name order", () => {

@@ -253,15 +253,70 @@ suite('buildPolicy writes', () => {
                             },
                         }) as never,
                 });
-        expect(bad({})).to.throw(
-            LamassuPolicyError,
-            '/resources/document/writes/references: foreign key folderId needs reference rules'
-        );
-        expect(bad({ folderId: {}, title: {} })).to.throw(
-            LamassuPolicyError,
-            "title isn't one of document's foreignKeys, so it has no reference rules"
-        );
+        expect(bad({}))
+            .to.throw(
+                LamassuPolicyError,
+                '/resources/document/writes/references: foreign key folderId needs reference rules'
+            )
+            .that.includes({ kind: 'meaning' });
+        expect(bad({ folderId: {}, title: {} }))
+            .to.throw(
+                LamassuPolicyError,
+                "/resources/document/writes/references: title isn't one of document's foreignKeys, so it has no reference rules"
+            )
+            .that.includes({ kind: 'meaning' });
         expect(bad({ folderId: {} })).to.not.throw();
+    });
+
+    test('Builds an upsert, scoped by a key column that is a foreign key', () => {
+        const sharing = buildPolicy(
+            defineSchema({
+                subject: 'string',
+                facts: {},
+                resources: {
+                    document: { key: 'id', columns: { id: 'string' }, views: { envelope: ['id'] } },
+                    share: {
+                        key: ['documentId', 'grantee'],
+                        columns: { documentId: 'string', grantee: 'string', note: 'string' },
+                        foreignKeys: ['documentId'],
+                        views: { entry: ['documentId', 'grantee', 'note'] },
+                    },
+                },
+            }),
+            {
+                document: $ => ({
+                    views: { envelope: { allow: [$.rule('anyone', $.constant(true))] } },
+                }),
+                share: $ => {
+                    const grantee = $.rule('grantee', $.eq($.col('grantee'), $.subject()));
+                    return {
+                        views: { entry: { allow: [grantee] } },
+                        writes: {
+                            target: 'entry',
+                            references: {
+                                documentId: {
+                                    allow: [
+                                        $.rule(
+                                            'seesDocument',
+                                            $.visible('document.envelope', ['documentId'])
+                                        ),
+                                    ],
+                                },
+                            },
+                            groups: { note: { columns: ['note'], rules: { allow: [grantee] } } },
+                            create: { rules: { allow: [grantee] }, after: { mustRead: 'entry' } },
+                            update: { allow: [grantee] },
+                            delete: { allow: [grantee] },
+                            ops: { renote: { groups: ['note'], after: { mustRead: 'entry' } } },
+                            upsert: { scopedBy: 'documentId' },
+                        },
+                    };
+                },
+            }
+        );
+        expect(sharing.document.resources.share!.writes!.upsert).to.deep.equal({
+            scopedBy: 'documentId',
+        });
     });
 
     test('Types the writes: each op and the columns it may change, and whether there are upserts', () => {
