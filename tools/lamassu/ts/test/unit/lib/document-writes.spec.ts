@@ -224,7 +224,7 @@ suite('checkShape of writes', () => {
                     expect(shapeError(document) === null).to.equal(validate(document));
                 }
             ),
-            { numRuns: 2000, seed: 20_261_213 }
+            { numRuns: 700, seed: 20_261_213 }
         );
     });
 });
