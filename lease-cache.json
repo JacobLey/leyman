@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-13T02:14:49.413Z",
+  "generatedAt": "2026-12-14T02:11:47.912Z",
   "commit": "45ebc4f21141ca58086091103b96b7c6488202d1",
   "settings": {
     "instances": 5,
@@ -68,7 +68,7 @@
           "text": "The new row"
         },
         {
-          "text": "Loads 504 ms after the crashed read began, and caches"
+          "text": "Loads 505 ms after the crashed read began, and caches"
         },
         {
           "text": "Loads, and returns the value"
@@ -94,7 +94,7 @@
           "nextRead": "new"
         },
         "crash": {
-          "loadDelayMs": 504,
+          "loadDelayMs": 505,
           "cached": true
         },
         "unavailable": {
