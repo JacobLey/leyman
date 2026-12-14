@@ -17,6 +17,7 @@ Ideally every row would pass one gate on its way out, the rules would be data a 
 - Deny rules always win, whatever their order. A gate refuses to start without a source for any fact a deny rule reads, and an unanswered key fails closed.
 - Principals cover users, agents acting for a user within a scope, services acting about a user, and audited services with no user.
 - Verdicts name the deciding rule, the tier, and a reason code safe to show the user.
+- Writes are decided before they happen, on exactly the columns they change, then applied through your own client or ORM, with what it wrote checked against what was approved.
 
 It follows a language-neutral [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.1 (exported as `SPEC_VERSION`), with shared test vectors.
 
@@ -34,6 +35,7 @@ It is private for now, so depend on it from the workspace (`"lamassu": "workspac
   - [Pages and counts](#pages-and-counts)
   - [Unchecked rows and raw queries](#unchecked-rows-and-raw-queries)
   - [Postgres](#postgres)
+  - [Writes](#writes)
   - [Test kit](#test-kit)
   - [Principals](#principals)
   - [Verdicts](#verdicts)
@@ -125,6 +127,7 @@ Leaving out `suspended` or `legalHold` from `sources` is a compile error, since 
 | `$.visible('resource.view', [via])`      | the principal may see that view of the row the `via` columns point to |
 | `$.unsafeCode(name, declaration, fn)`    | a condition written as code (see below)                               |
 | `$.rule(name, condition, { reason? })`   | a rule; `reason` is a code safe to show the user                      |
+| `$.after(column)`                        | a column as an update leaves it, in the write rules that see a change |
 
 A row is allowed a view when some allow rule holds and no deny rule does; deny rules win whatever their order. A view with no allow rules allows nothing.
 
@@ -277,6 +280,106 @@ What still needs mapping before the gate sees it:
 | Prisma  | `Decimal` for `Decimal` columns                                         | map to a number, or keep it out of the policy's columns                 |
 | Drizzle | `bigint({ mode: 'number' \| 'bigint' })`, `timestamp({ mode: 'date' })` | as they are; `mode: 'string'` needs parsing                             |
 
+### Writes
+
+A read can be checked after the query, since the gate sees every row before the app does. A write has to be checked before it happens, and on what it will actually do: which columns change, to what, and whether the writer can still see the row afterwards. A resource's rules may return `writes` next to `views`, written with the same kit:
+
+<!-- twoslash
+import type { Applier, Gate, TypesOfPolicy } from 'lamassu';
+type Types = TypesOfPolicy<typeof policy>;
+declare const gate: Gate<Types>;
+declare const applier: Applier<Types['resources']['document']['input']>;
+-->
+```ts
+import { buildPolicy, defineSchema } from 'lamassu';
+
+const schema = defineSchema({
+    subject: 'string',
+    facts: { memberWorkspaces: 'set<string>' },
+    resources: {
+        folder: {
+            key: 'id',
+            columns: { id: 'string', workspaceId: 'string' },
+            immutable: ['workspaceId'],
+            views: { envelope: ['id', 'workspaceId'] },
+        },
+        document: {
+            key: 'id',
+            columns: { id: 'string', folderId: 'string?', workspaceId: 'string', title: 'string', status: 'string', createdBy: 'string' },
+            immutable: ['workspaceId', 'createdBy'],
+            // Columns that point at another row: each needs reference rules
+            foreignKeys: ['folderId'],
+            views: { envelope: ['id', 'title', 'folderId', 'status'] },
+        },
+    },
+});
+
+const policy = buildPolicy(schema, {
+    folder: $ => ({
+        views: { envelope: { allow: [$.rule('member', $.in($.col('workspaceId'), $.fact('memberWorkspaces')))] } },
+    }),
+    document: $ => {
+        const author = $.rule('author', $.eq($.col('createdBy'), $.subject()));
+        const member = $.rule('member', $.in($.col('workspaceId'), $.fact('memberWorkspaces')));
+        return {
+            views: { envelope: { allow: [author, member] } },
+            writes: {
+                // A row the writer can't see is one it can't write: not found
+                target: 'envelope',
+                // Filing a document in a folder needs that folder's envelope
+                references: { folderId: { allow: [$.rule('seesFolder', $.visible('folder.envelope', ['folderId']))] } },
+                // Every column that isn't immutable is in exactly one group
+                groups: {
+                    content: {
+                        columns: ['title'],
+                        rules: { allow: [author, member], deny: [$.rule('blank', $.eq($.after('title'), ''))] },
+                    },
+                    filing: { columns: ['folderId'], leave: { allow: [member] }, enter: { allow: [member] } },
+                    status: {
+                        columns: ['status'],
+                        transitions: [{ from: 'draft', to: 'published', rules: { allow: [author] } }],
+                    },
+                },
+                create: { rules: { allow: [member] }, after: { mustRead: 'envelope' } },
+                update: { allow: [author, member] },
+                delete: { allow: [author] },
+                ops: {
+                    edit: { groups: ['content'], after: { mustRead: 'envelope' } },
+                    publish: { groups: ['status'], after: { mustRead: 'envelope' } },
+                    move: { groups: ['filing'], after: { mayLoseVisibility: 'moved' } },
+                },
+            },
+        };
+    },
+});
+
+// Per request, on the request's gate: decide, then write
+const decided = await gate.authorize('document', {
+    op: 'edit',
+    key: { id: 'd1' },
+    patch: { title: 'Roadmap, v2' },
+    views: ['envelope'],
+});
+if (decided.outcome === 'approved') {
+    // 'ok' with the envelope as written, or 'conflict'
+    const applied = await gate.apply(decided.approval, applier);
+}
+```
+
+Columns are grouped by who may change them, and a group says how: plain rules (which may read the new value with `$.after`), a table of allowed transitions for one column, or `leave` and `enter` rules, read on the row before and after (moving out of one folder and into another). `create`, `update` and `delete` are the rules every write of that kind needs, and `ops` are the named updates a caller asks for, each changing only its groups. The types hold the shape: a column that is in no group or two, an op naming a group that doesn't exist, or a foreign key without reference rules is a compile error, and a patch can only hold its op's columns. An op id, `document.edit` or `document.create`, goes in a scope as a view does, so an agent only writes what its scope lists.
+
+`gate.authorize(resource, request)` decides one write, and writes nothing. It returns `approved` with an approval, `not-found` for a row the writer can't see (so a refusal never confirms that a row exists), `forbidden` with a verdict for each check that denied it (`group:content`, `reference:folderId`, `after:envelope` and so on), or `invalid` for a value that can't be written. Every check runs, so `forbidden` lists everything wrong at once. `authorizeMany` decides one op over many keys or new rows, with a required `mode`: `'all-or-nothing'`, or `'permitted-only'`, which approves what's allowed and counts the rest. A `service` principal writing about a user is held to that user's allow rules, not its near rules, within its own scope, so it writes nothing the user couldn't.
+
+`gate.apply(approval, applier)` writes. The approval holds the exact rows the gate decided on, and your applier, which writes them with your client or ORM, gets each one: a new row, or for an update the columns to `set` and the row as it was `before`. It returns each row as written, or `null` for one it found changed. The gate doesn't trust it: a row that comes back different from what was approved throws `LamassuApplyError`, and a `null` is a `conflict`. An approval applies once, and only on its own gate, which is then spent: any later call on it throws, so the next step makes a new gate rather than deciding on facts the write may have changed.
+
+**The gap between check and write.** A check followed by a separate write lets the world change in between: the row is edited, the membership that allowed the write is revoked, a hold is placed. The approval closes part of it, since what's written is exactly what was checked, and an applier that writes only `WHERE` the row is still as `before` turns an edited row into a `conflict`. A revoked fact needs locks: run the write in a transaction, and make its gate there, from loaders that lock what they read (`FOR UPDATE` on the rows written, `FOR SHARE` on the rows of the facts that allow). A gate keeps every row and fact it loads, so one made before the transaction would decide on what it read unlocked. Then a revoke waits for the write, or the write waits for the revoke and decides without it. [The documents demo](https://github.com/JacobLey/leyman/tree/main/demos/lamassu-documents#writes) is that recipe on Postgres, with the race tests to show it holds.
+
+**Raw SQL may choose the rows; only approved writes change them.** A query of any shape can pick which rows to write, "every draft older than a month", as long as it hands their keys to `authorizeMany`, which decides each one. For a write no approval can cover, such as a migration or backfill, `gate.unsafeRawWrite(resource, { reason }, run)` reports the reason to the audit sink, then runs it. To catch a write that skips both, a database trigger can refuse statements outside one; the demo has one. It catches forgetting, not malice: code with a connection can always write.
+
+**Hand-offs.** An op says what the writer may see afterwards. `{ mustRead: view }` checks the row as the write leaves it, so nobody can make a row they can no longer see by accident. `{ mayLoseVisibility: reason }` allows it: moving a document to another team's folder, or archiving it, is meant to hand it away.
+
+**Upserts.** `{ op: 'upsert', row, onConflict: { op, patch } }` is a create when the key is free and the named update when it isn't, each with its own rules, never both. The resource names the key column it is scoped by (`upsert: { scopedBy }`, a foreign key such as the org a row belongs to), and that reference is decided first, so a writer who may not write under that key learns nothing about whether the row exists. Postgres row-level security gets this wrong both ways: `INSERT ... ON CONFLICT DO UPDATE` checks the insert policy on the proposed row [even when the update path runs](https://www.postgresql.org/docs/current/sql-createpolicy.html), so someone who may only update can't upsert, and `ON CONFLICT DO NOTHING` against a row the writer can't see quietly does nothing, which says the row is there.
+
 ### Test kit
 
 `lamassu/testing` checks the parts of a data layer the gate can't check for you. Each check is a plain async function that throws `LamassuCheckError`, listing every failure, so it runs under any test runner, and inside a fast-check property. It needs nothing installed: `fast-check` is an optional peer, for `lamassu/testing/arbitrary` alone.
@@ -294,12 +397,12 @@ What still needs mapping before the gate sees it:
 
 ### Principals
 
-| `principal`                                          | Rules                                              |
-| ---------------------------------------------------- | -------------------------------------------------- |
-| `{ kind: 'user', id }`                               | each view's allow rules                            |
-| `{ kind: 'delegated', user, agent, scope }`          | the user's allow rules, only for views in `scope`  |
-| `{ kind: 'service', name, about, scope }`            | each view's `near` rules about the subject `about` |
-| `{ kind: 'unbounded-service', name, reason, scope }` | every view in `scope`, reported to the audit sink  |
+| `principal`                                          | Rules                                                                           |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `{ kind: 'user', id }`                               | each view's allow rules                                                         |
+| `{ kind: 'delegated', user, agent, scope }`          | the user's allow rules, only for views in `scope`                               |
+| `{ kind: 'service', name, about, scope }`            | each view's `near` rules about the subject `about`; in a write, its allow rules |
+| `{ kind: 'unbounded-service', name, reason, scope }` | every view in `scope`, reported to the audit sink                               |
 
 Deny rules apply to everyone, and `scope` applies at every delegation hop, where a view outside it is unknown: an agent can never see more than the user it acts for, even through a deny rule or a `not`. So a scope that lists a view without the views it delegates to sees less than it names. `closeScope(policy, views)` returns the views listed and every view they reach through `visible`, for a scope that grants them in full; a scope is never closed for you, so it always says exactly what a principal reaches.
 
@@ -325,19 +428,19 @@ A policy is plain data, with a JSON Schema at `lamassu/policy.schema.json`. `pol
 
 ## API
 
-| Export                                                                                                                                                 | What it does                                                                                                                                                                        |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `defineSchema(schema)`                                                                                                                                 | declares a schema                                                                                                                                                                   |
-| `buildPolicy(schema, rules)`                                                                                                                           | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer                                                                                         |
-| `definePolicy(document, { code })`                                                                                                                     | checks and compiles a policy document read from a file, typed loosely                                                                                                               |
-| `closeScope(policy, views)`                                                                                                                            | the views listed and every view they reach through `visible`, for a delegated or service principal's `scope`                                                                        |
-| `describePolicy(policy)`                                                                                                                               | tiers, each rule's tier, copy-safety and scope exactness, required sources and delegations                                                                                          |
-| `createGate(policy, options)`                                                                                                                          | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `fromKeys`, `scope`, `page`, `countVisible`, `countExact`, `unsafeBypass`, `unsafeUncheckedAggregate` |
-| `createPostgresTranslator(policy, bindings)`                                                                                                           | from `lamassu/postgres`: a scope as Postgres SQL, as `where`, `page` and `count`                                                                                                    |
-| `checkCandidates`, `checkExactCount`, `checkRelation`, `compareWithReference`, `checkImplies`, `checkNearCoversAllow`, `accessReport`, `memorySources` | from `lamassu/testing`: the test kit, and loaders over values in memory; `arbitraryPrincipal` from `lamassu/testing/arbitrary`                                                      |
-| `unchecked(rows)`                                                                                                                                      | marks rows from the datastore as `Unchecked`, which only the gate reads                                                                                                             |
-| `SPEC_VERSION`                                                                                                                                         | the version of the specification this package implements                                                                                                                            |
+| Export                                                                                                                                                 | What it does                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `defineSchema(schema)`                                                                                                                                 | declares a schema                                                                                                                                                                                                                            |
+| `buildPolicy(schema, rules)`                                                                                                                           | builds, checks and compiles a typed policy; throws `LamassuPolicyError` with a JSON pointer                                                                                                                                                  |
+| `definePolicy(document, { code })`                                                                                                                     | checks and compiles a policy document read from a file, typed loosely                                                                                                                                                                        |
+| `closeScope(policy, views)`                                                                                                                            | the views listed and every view they reach through `visible`, for a delegated or service principal's `scope`                                                                                                                                 |
+| `describePolicy(policy)`                                                                                                                               | tiers, each rule's tier, copy-safety and scope exactness, required sources and delegations                                                                                                                                                   |
+| `createGate(policy, options)`                                                                                                                          | a gate for one request: `filter`, `require`, `read`, `explain`, `fromCopies`, `fromKeys`, `scope`, `page`, `countVisible`, `countExact`, `authorize`, `authorizeMany`, `apply`, `unsafeBypass`, `unsafeUncheckedAggregate`, `unsafeRawWrite` |
+| `createPostgresTranslator(policy, bindings)`                                                                                                           | from `lamassu/postgres`: a scope as Postgres SQL, as `where`, `page` and `count`                                                                                                                                                             |
+| `checkCandidates`, `checkExactCount`, `checkRelation`, `compareWithReference`, `checkImplies`, `checkNearCoversAllow`, `accessReport`, `memorySources` | from `lamassu/testing`: the test kit, and loaders over values in memory; `arbitraryPrincipal` from `lamassu/testing/arbitrary`                                                                                                               |
+| `unchecked(rows)`                                                                                                                                      | marks rows from the datastore as `Unchecked`, which only the gate reads                                                                                                                                                                      |
+| `SPEC_VERSION`                                                                                                                                         | the version of the specification this package implements                                                                                                                                                                                     |
 
 `Policy` is a type only: a policy comes from `buildPolicy` or `definePolicy`.
 
-Errors extend `LamassuError`: `LamassuPolicyError`, `LamassuUsageError`, `LamassuRowError`, `LamassuLoaderError`, `LamassuCodeRuleError` and `LamassuDeniedError`.
+Errors extend `LamassuError`: `LamassuPolicyError`, `LamassuUsageError`, `LamassuRowError`, `LamassuLoaderError`, `LamassuCodeRuleError`, `LamassuDeniedError` and `LamassuApplyError`.
