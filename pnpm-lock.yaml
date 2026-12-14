@@ -3755,6 +3755,9 @@ importers:
       juniper-validator:
         specifier: workspace:^
         version: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
+      lamassu:
+        specifier: workspace:^
+        version: file:tools/lamassu/ts(fast-check@4.10.3)
       lease-cache:
         specifier: workspace:^
         version: file:tools/lease-cache
