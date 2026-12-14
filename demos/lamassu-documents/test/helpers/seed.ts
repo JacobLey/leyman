@@ -286,6 +286,8 @@ const insert = (table: string, rows: readonly (readonly unknown[])[]): string =>
  * The seed as SQL, run after `schema.sql` in the template every test clones.
  */
 export const seedSql = [
+    // Seeding writes documents outside any gate, so it names itself as the plan for its session
+    "SET authz.plan = 'unsafe:seed';",
     insert(
         'orgs',
         [...orgs].map(([id, parent]) => [id, parent])

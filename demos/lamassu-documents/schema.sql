@@ -58,7 +58,7 @@ CREATE INDEX documents_recipient ON documents (recipient_org_id, id) WHERE recip
 CREATE INDEX documents_folder ON documents (folder_id, id) WHERE folder_id IS NOT NULL;
 CREATE INDEX documents_creator ON documents (created_by, id);
 CREATE TABLE doc_shares (
-    document_id int NOT NULL REFERENCES documents (id),
+    document_id int NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
     user_id int NOT NULL REFERENCES users (id),
     views text[] NOT NULL,
     expires_at bigint,
@@ -66,3 +66,19 @@ CREATE TABLE doc_shares (
 );
 CREATE INDEX doc_shares_document ON doc_shares (document_id, user_id);
 CREATE TABLE legal_holds (document_id int PRIMARY KEY REFERENCES documents (id));
+
+-- The tripwire: documents change only in a write the gate approved. The applier sets `authz.plan` for its transaction
+-- before it writes, and `unsafeRawWrite` sets it to the reason, so this refuses a statement on documents made without
+-- either. It catches code that forgot the gate, not hostile code: anything on the connection can set the plan. The
+-- setting outlives a transaction as '' rather than NULL, hence the nullif. One call per statement, not per row.
+CREATE FUNCTION require_write_plan() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+    IF nullif(current_setting('authz.plan', true), '') IS NULL THEN
+        RAISE EXCEPTION 'write to % outside an approved write: use the gate, or unsafeRawWrite with a reason', TG_TABLE_NAME
+            USING ERRCODE = 'insufficient_privilege';
+    END IF;
+    RETURN NULL;
+END
+$$;
+CREATE TRIGGER documents_require_write_plan BEFORE INSERT OR UPDATE OR DELETE OR TRUNCATE ON documents
+    FOR EACH STATEMENT EXECUTE FUNCTION require_write_plan();

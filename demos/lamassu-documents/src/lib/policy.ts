@@ -41,6 +41,8 @@ export const documentsSchema = defineSchema({
                 title: 'string',
             },
             immutable: ['workspaceId', 'orgId', 'recipientOrgId', 'createdBy', 'createdAt'],
+            // A document's folder is a row of its own, so filing a document there is checked against the folder too
+            foreignKeys: ['folderId'],
             facts: {
                 // The document's org and every org above it
                 orgAncestors: { key: 'orgId', type: 'set<integer>', relation: 'key' },
@@ -82,6 +84,11 @@ export const documentsSchema = defineSchema({
  * it) is shared with. A document: its author, members of its workspace, admins of its org or of the org it was sent to
  * (or of any org above either), anyone it is shared with for the envelope until the share expires, and anyone who may
  * see its folder. Nobody sees an archived document or one under a legal hold, and a suspended user sees nothing.
+ *
+ * Who may write a document, of those who see it: its author, members of its workspace and admins of its org (or of one
+ * above) update it, the rest (sharees, and those who see its folder) only read it. Its author and members may rename
+ * it, to anything but a blank title; members may file it in a folder they see; admins may archive it, after which
+ * nobody sees it, and delete it. A member creates documents of their own in their workspace, and must see each.
  */
 export const documentsPolicy = buildPolicy(documentsSchema, {
     folder: $ => ({
@@ -105,16 +112,23 @@ export const documentsPolicy = buildPolicy(documentsSchema, {
         const expiresAt = $.field('share', 'expiresAt');
         const unexpired = $.or($.isNull(expiresAt), $.gt(expiresAt, $.now()));
         const archived = $.not($.isNull($.col('archivedAt')));
+        const author = $.rule('author', $.eq($.col('createdBy'), $.subject()));
+        const member = $.rule('member', $.in($.col('workspaceId'), $.fact('memberWorkspaces')));
+        const orgAdmin = $.rule(
+            'orgAdmin',
+            $.intersects($.fact('orgAncestors'), $.fact('adminOrgs'))
+        );
+        const inOwnWorkspace = $.and(
+            $.eq($.col('createdBy'), $.subject()),
+            $.in($.col('workspaceId'), $.fact('memberWorkspaces'))
+        );
         return {
             views: {
                 envelope: {
                     allow: [
-                        $.rule('author', $.eq($.col('createdBy'), $.subject())),
-                        $.rule('member', $.in($.col('workspaceId'), $.fact('memberWorkspaces'))),
-                        $.rule(
-                            'orgAdmin',
-                            $.intersects($.fact('orgAncestors'), $.fact('adminOrgs'))
-                        ),
+                        author,
+                        member,
+                        orgAdmin,
                         $.rule(
                             'recipientAdmin',
                             $.intersects($.fact('recipientAncestors'), $.fact('adminOrgs'))
@@ -127,6 +141,43 @@ export const documentsPolicy = buildPolicy(documentsSchema, {
                         $.rule('archived', archived, { reason: 'archived' }),
                         $.rule('legalHold', $.is($.fact('legalHold')), { reason: 'legal-hold' }),
                     ],
+                },
+            },
+            writes: {
+                // A document the writer can't see is one it can't write: the gate reports it not found
+                target: 'envelope',
+                references: {
+                    folderId: {
+                        allow: [$.rule('seesFolder', $.visible('folder.envelope', ['folderId']))],
+                    },
+                },
+                groups: {
+                    content: {
+                        columns: ['title'],
+                        rules: {
+                            allow: [author, member],
+                            deny: [
+                                $.rule('blankTitle', $.eq($.after('title'), ''), {
+                                    reason: 'blank-title',
+                                }),
+                            ],
+                        },
+                    },
+                    filing: { columns: ['folderId'], rules: { allow: [member] } },
+                    archive: { columns: ['archivedAt'], rules: { allow: [orgAdmin] } },
+                },
+                create: {
+                    rules: {
+                        allow: [$.rule('ownInWorkspace', inOwnWorkspace)],
+                    },
+                    after: { mustRead: 'envelope' },
+                },
+                update: { allow: [author, member, orgAdmin] },
+                delete: { allow: [orgAdmin] },
+                ops: {
+                    rename: { groups: ['content'], after: { mustRead: 'envelope' } },
+                    file: { groups: ['filing'], after: { mustRead: 'envelope' } },
+                    archive: { groups: ['archive'], after: { mayLoseVisibility: 'archived' } },
                 },
             },
         };
@@ -147,6 +198,12 @@ export type FolderRow = DocumentsPolicy['resources']['folder']['row'];
  * A document row, with the policy's column names.
  */
 export type DocumentRow = DocumentsPolicy['resources']['document']['row'];
+
+/**
+ * A document row in any encoding the gate takes: an integer may be a `bigint` and a timestamp a `Date`. An applier is
+ * given the rows it writes as the app handed them in.
+ */
+export type DocumentInput = DocumentsPolicy['resources']['document']['input'];
 
 /**
  * What a data module gives the app for the documents policy. Nothing in it holds a principal: each loader gets the

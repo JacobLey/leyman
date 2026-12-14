@@ -1,5 +1,7 @@
 -- Deterministic seed for the bench. "Now" is 1800000000000 ms throughout.
 SELECT setseed(0.42);
+-- Seeding writes documents outside any gate, so it names itself as the plan for its session
+SET authz.plan = 'unsafe:seed';
 
 -- Orgs. 1 is the big parent: 50 children (2..51), 5,000 grandchildren (52..5051), and 50 chains of 4 below the
 -- first 50 grandchildren (5052..5251), so depth reaches 6. Then 4,000 small roots (5252..9251) and 1,000 children

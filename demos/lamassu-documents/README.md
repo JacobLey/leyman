@@ -190,6 +190,90 @@ const { visible, deniedCount } = await gate.fromKeys('document', keys, {
 
 Every row the modules return is marked with `unchecked(...)`, which only changes its type: an unchecked row has no fields to read until the gate returns it. That only holds if nothing else queries the database, so [`eslint.config.js`](./eslint.config.js) forbids importing `pg` or `drizzle-orm` anywhere in `src` but `src/data`.
 
+## Writes
+
+A read is checked after the query: the gate sees each row before the app does. A write has to be checked before it happens, and the check has to still hold when it lands. Between the gate deciding and the `UPDATE`, another transaction can revoke the admin role that allowed it, place a legal hold on the document, or change the row. Each of those is a write the gate allowed on a state that no longer exists.
+
+The policy's write rules sit next to its view rules. Only those who see a document can write it (anyone else gets `not-found`), and of those only its author, members of its workspace and admins of its org update it: a sharee only reads. The author and members may rename it, though not to a blank title; members may file it in a folder they see, which the `folderId` reference checks against the folder's own view; admins may archive it, which hides it from everyone, so the op says it may lose visibility, and delete it. A member creates documents of their own in their workspace.
+
+[`src/data/pg-writes.ts`](./src/data/pg-writes.ts) runs one write in a transaction on the pg driver. The app makes the gate inside it, from the transaction's sources, decides, and applies:
+
+<!-- twoslash
+import type { AuditEntry } from 'lamassu';
+declare const databaseUrl: string;
+declare const userId: number;
+declare const audit: (entry: AuditEntry<number>) => void;
+-->
+```ts
+import { documentsPolicy, writePgDocuments } from '@leyman/demo-lamassu-documents';
+import { createGate } from 'lamassu';
+import pg from 'pg';
+
+const pool = new pg.Pool({ connectionString: databaseUrl });
+
+const result = await writePgDocuments(pool, async write => {
+    const gate = createGate(documentsPolicy, {
+        principal: { kind: 'user', id: userId },
+        now: Date.now(),
+        audit,
+        sources: write.sources,
+    });
+    const decided = await gate.authorize('document', {
+        op: 'rename',
+        key: { id: 2 },
+        patch: { title: 'Team plan, v2' },
+        views: ['envelope'],
+    });
+    // Forbidden, not found or invalid: nothing to write
+    if (decided.outcome !== 'approved') {
+        return decided;
+    }
+    // `ok` with the envelope as written, or `conflict`
+    return gate.apply(decided.approval, write.applier);
+});
+```
+
+The transaction commits when the callback returns and rolls back when it throws. A gate is spent once it applies, so a second write takes a new gate, and here a new transaction.
+
+### What a write locks
+
+The write's loaders are the read loaders with a lock clause. Locked rows stay as the gate read them until the transaction ends, so the decision still holds when the write lands:
+
+| Rows                                                                                                    | Lock         | So that                                                                                                           |
+| ------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------- |
+| the documents written                                                                                   | `FOR UPDATE` | a second write of one waits, then decides on the row the first left                                               |
+| the subject's `memberships`, `org_admins`, `folder_shares` and `doc_shares` rows, and their `users` row | `FOR SHARE`  | a revoke or a suspension waits for the write to commit; a write that loads after one commits doesn't find the row |
+| `org_closure`, `folder_closure` and `folders`                                                           | none         | they change rarely: a write reads them as they were when it loaded them                                           |
+| `legal_holds`                                                                                           | none         | a hold is an absent row, which can't be locked, so placing one locks the document instead                         |
+
+`FOR SHARE` and not `FOR KEY SHARE`: a revoke that's an `UPDATE` of a column that isn't part of a key (say, setting `revoked_at`) goes straight past `FOR KEY SHARE`. Only the rows a decision loads are locked, and the gate loads only what it needs to decide.
+
+The gate keeps every row and fact it loads, and never loads one again. So the gate that decides a write must be made from the transaction's sources, after `BEGIN`: a gate made earlier, on the pool's sources, would decide on what it read without any lock.
+
+### The applier
+
+The applier writes each row the approval holds, as one statement, and returns it as written:
+
+- An update sets only the columns that changed, `WHERE` every column still has the value the gate decided on (`IS NOT DISTINCT FROM`, so nulls match). With the row locked that's belt and braces; without the lock, it's what stops a write landing on a row someone else changed since.
+- A create inserts with `ON CONFLICT (id) DO NOTHING`, since the gate doesn't check that a key is free.
+- A delete deletes `WHERE` the row is as decided. A document's shares go with it (`ON DELETE CASCADE`); a held one can't be written at all.
+
+A statement that finds nothing returns `null`, which `apply` reports as `conflict`. Whatever the applier returns is checked against the approval: a row that came back different fails with `LamassuApplyError`. A timestamp the app handed in as a `Date` is stored as its milliseconds.
+
+### The tripwire
+
+[`schema.sql`](./schema.sql) puts a statement trigger on `documents` that refuses any write unless the transaction-local setting `authz.plan` is set. The applier sets it to the op (`document.rename`) before it writes, and `write.unsafeRawWrite(gate, { reason }, sql, values)` sets it to `unsafe:<reason>`, after `gate.unsafeRawWrite` has reported the write and its reason to the audit sink. So a write to documents that forgot the gate fails:
+
+```text
+ERROR: write to documents outside an approved write: use the gate, or unsafeRawWrite with a reason
+```
+
+It catches mistakes, not hostile code: anything holding a connection can set `authz.plan` itself. The seeds set it for their session (`SET authz.plan = 'unsafe:seed'`).
+
+### Not with Drizzle
+
+Writes are written for the pg driver only. With Drizzle the recipe is the same: `db.transaction(...)`, `.for('update')` on the documents and `.for('share')` on the fact rows in the loaders, and the applier's conditional update in the query builder.
+
 ## Testing
 
 The tests run against a Postgres database of their own per test, from [pg-dolly](../../tools/pg-dolly), cloned from a template of `schema.sql` and the seed above ([`test/helpers/seed.ts`](./test/helpers/seed.ts)). For each data module and each of the ten principals, they use [lamassu's test kit](../../tools/lamassu/ts):
@@ -200,6 +284,15 @@ The tests run against a Postgres database of their own per test, from [pg-dolly]
 - `checkRelation` compares each relational loader with the seeded rows of its relation, including keys with no rows, a null key, and each user's shares.
 
 A walk through `gate.page`, two documents a page, returns the same pages from both modules, and the documents the reference model allows. Another test reads `sharedWithMe` through `fromKeys`.
+
+[The write tests](./test/integration/writes.spec.ts) apply each kind of write, check the tripwire, and run the races, each on two connections, waiting until Postgres reports one blocked on a lock before going on:
+
+- bob decides to archive document 1 as an admin of org 1, then his admin role is revoked: the revoke waits for the archive to commit.
+- The revoke is made but not committed, then bob decides: his write waits, and once the revoke commits it decides without the role, and finds nothing to archive.
+- The same with the pool's sources, which don't lock: the revoke commits at once, and bob's archive still lands after it.
+- A legal hold is placed by locking the document first: bob's write waits, then finds the document held, and so not there.
+- Two renames of one document in two transactions: the second waits and renames the first's result.
+- The same two renames decided without locks: the second finds the row changed and gets `conflict`.
 
 ## Benchmark
 
@@ -244,7 +337,8 @@ Run on 2026-12-13, in the devcontainer: an OrbStack Linux VM on Apple silicon wi
 
 ## Not covered
 
-- Writes. Keeping `org_closure` and `folder_closure` up to date when an org or folder moves is the app's job, in the same transaction as the move.
+- Writing orgs and folders. Keeping `org_closure` and `folder_closure` up to date when an org or folder moves is the app's job, in the same transaction as the move.
+- Writes through Drizzle (see [Not with Drizzle](#not-with-drizzle)).
 - Shares to groups. A `keyAndSubject` relation matches the subject alone; a share to a group the user belongs to would need a view joining shares to group membership, as the relation the binding names.
 - Migrations. `schema.sql` is the source of the schema, and the Drizzle tables describe only the columns the module reads, with nothing to check them against it but the tests.
 - Signed cursors. `nextCursor` is the key of the last candidate looked at, which may be a document the user can't see. Ids here are not secret; sign or encrypt the cursor where they are.
