@@ -1,0 +1,6184 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "A member creates a draft in a folder they see, gets it back, and the gate is spent",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "create",
+            "row": {
+              "id": "d9",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Notes",
+              "body": "Draft",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            },
+            "views": [
+              "envelope"
+            ],
+            "optional": [
+              "body"
+            ]
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "create",
+              "resource": "document",
+              "op": "create",
+              "keys": [
+                {
+                  "id": "d9"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "apply",
+          "returns": [
+            {
+              "id": "d9",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Notes",
+              "body": "Draft",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            }
+          ],
+          "given": {
+            "kind": "create",
+            "resource": "document",
+            "op": "create",
+            "rows": [
+              {
+                "key": {
+                  "id": "d9"
+                },
+                "row": {
+                  "archivedAt": null,
+                  "body": "Draft",
+                  "createdAt": 1000,
+                  "createdBy": "ada",
+                  "folderId": "f1",
+                  "id": "d9",
+                  "orgId": "acme",
+                  "status": "draft",
+                  "title": "Notes",
+                  "workspaceId": "w1"
+                }
+              }
+            ]
+          },
+          "result": {
+            "outcome": "ok",
+            "after": {
+              "id": "d9",
+              "title": "Notes",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "views": {
+                "body": {
+                  "granted": true,
+                  "value": {
+                    "id": "d9",
+                    "body": "Draft"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "call": "filter",
+          "resource": "document",
+          "rows": [
+            {
+              "id": "d1",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Roadmap",
+              "body": "Ship it",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "error": "usage"
+        },
+        {
+          "call": "apply",
+          "returns": [
+            {
+              "id": "d9",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Notes",
+              "body": "Draft",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            }
+          ],
+          "error": "usage"
+        }
+      ],
+      "log": [
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d9"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A create is checked whole: its rule set, each reference, the view it must still read, and the views asked for",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "create",
+            "row": {
+              "id": "d9",
+              "folderId": "f2",
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Notes",
+              "body": "Draft",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            },
+            "views": [
+              "envelope"
+            ]
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "create",
+                "resource": "document",
+                "key": {
+                  "id": "d9"
+                },
+                "op": "create",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "deny",
+                  "rule": "asSomeoneElse"
+                },
+                "definite": true,
+                "tier": 0,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "asSomeoneElse",
+                    "outcome": "deny"
+                  },
+                  {
+                    "kind": "deny",
+                    "rule": "notDraft",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "not-evaluated"
+                  }
+                ],
+                "reasons": []
+              },
+              {
+                "check": "reference:folderId",
+                "resource": "document",
+                "key": {
+                  "id": "d9"
+                },
+                "op": "create",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-allow"
+                },
+                "definite": true,
+                "tier": 7,
+                "rules": [
+                  {
+                    "kind": "allow",
+                    "rule": "seesFolder",
+                    "outcome": "no"
+                  }
+                ],
+                "reasons": []
+              },
+              {
+                "check": "after:envelope",
+                "resource": "document",
+                "key": {
+                  "id": "d9"
+                },
+                "op": "create",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-allow"
+                },
+                "definite": true,
+                "tier": 7,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "suspended",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "shared",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "inVisibleFolder",
+                    "outcome": "no"
+                  }
+                ],
+                "reasons": [
+                  "not-a-member"
+                ]
+              },
+              {
+                "check": "view:envelope",
+                "resource": "document",
+                "key": {
+                  "id": "d9"
+                },
+                "op": "create",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-allow"
+                },
+                "definite": true,
+                "tier": 7,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "suspended",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "shared",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "inVisibleFolder",
+                    "outcome": "no"
+                  }
+                ],
+                "reasons": [
+                  "not-a-member"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "create",
+            "row": {
+              "id": "d9",
+              "folderId": null,
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Notes",
+              "body": "Draft",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "published"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "create",
+                "resource": "document",
+                "key": {
+                  "id": "d9"
+                },
+                "op": "create",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "deny",
+                  "rule": "notDraft"
+                },
+                "definite": true,
+                "tier": 0,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "asSomeoneElse",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "deny",
+                    "rule": "notDraft",
+                    "outcome": "deny"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "not-evaluated"
+                  }
+                ],
+                "reasons": []
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "create",
+            "row": {
+              "id": "d9",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": 5,
+              "body": "Draft",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "invalid",
+            "column": "title"
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "create",
+            "row": {
+              "id": "d9",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Notes",
+              "body": "Draft",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft",
+              "color": "red"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "invalid",
+            "column": "color"
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "create",
+            "row": {
+              "id": "d9",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Notes",
+              "body": "Draft",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            },
+            "views": [],
+            "key": {
+              "id": "d9"
+            }
+          },
+          "error": "usage"
+        },
+        {
+          "call": "authorize",
+          "resource": "folder",
+          "request": {
+            "op": "create",
+            "row": {},
+            "views": []
+          },
+          "error": "usage"
+        }
+      ],
+      "log": [
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d9"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f2"
+            }
+          ]
+        },
+        {
+          "fact": "adminOrgs"
+        },
+        {
+          "resource": "folder",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "Updates run their op rule set, then each group they change, references, and the view they must still read",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "title": "Plan"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "update",
+              "resource": "document",
+              "op": "edit",
+              "keys": [
+                {
+                  "id": "d1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d4"
+            },
+            "patch": {
+              "title": "Plan"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "update",
+                "resource": "document",
+                "key": {
+                  "id": "d4"
+                },
+                "op": "edit",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "deny",
+                  "rule": "legalHold"
+                },
+                "definite": true,
+                "tier": 6,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "legalHold",
+                    "outcome": "deny"
+                  },
+                  {
+                    "kind": "deny",
+                    "rule": "suspended",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "allow"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "orgAdmin",
+                    "outcome": "not-evaluated"
+                  }
+                ],
+                "reasons": [
+                  "legal-hold"
+                ]
+              },
+              {
+                "check": "group:content",
+                "resource": "document",
+                "key": {
+                  "id": "d4"
+                },
+                "op": "edit",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "deny",
+                  "rule": "archived"
+                },
+                "definite": true,
+                "tier": 0,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "archived",
+                    "outcome": "deny"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "not-evaluated"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "not-evaluated"
+                  }
+                ],
+                "reasons": [
+                  "archived"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d2"
+            },
+            "patch": {
+              "title": "Plan"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "not-found"
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d9"
+            },
+            "patch": {
+              "title": "Plan"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "not-found"
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d4"
+            },
+            "patch": {
+              "title": "Contract"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "update",
+                "resource": "document",
+                "key": {
+                  "id": "d4"
+                },
+                "op": "edit",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "deny",
+                  "rule": "legalHold"
+                },
+                "definite": true,
+                "tier": 6,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "legalHold",
+                    "outcome": "deny"
+                  },
+                  {
+                    "kind": "deny",
+                    "rule": "suspended",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "allow"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "orgAdmin",
+                    "outcome": "not-evaluated"
+                  }
+                ],
+                "reasons": [
+                  "legal-hold"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "status": "published"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "invalid",
+            "column": "status"
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "id": "d7"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "invalid",
+            "column": "id"
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "title": null
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "invalid",
+            "column": "title"
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1",
+              "title": "x"
+            },
+            "patch": {},
+            "views": []
+          },
+          "error": "usage"
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "publish",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "status": "published"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "update",
+              "resource": "document",
+              "op": "publish",
+              "keys": [
+                {
+                  "id": "d1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "publish",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "status": "archived"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "transition:status",
+                "resource": "document",
+                "key": {
+                  "id": "d1"
+                },
+                "op": "publish",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-transition"
+                },
+                "definite": true,
+                "tier": 0,
+                "rules": [],
+                "reasons": []
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "move",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "folderId": "f2"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "reference:folderId",
+                "resource": "document",
+                "key": {
+                  "id": "d1"
+                },
+                "op": "move",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-allow"
+                },
+                "definite": true,
+                "tier": 7,
+                "rules": [
+                  {
+                    "kind": "allow",
+                    "rule": "seesFolder",
+                    "outcome": "no"
+                  }
+                ],
+                "reasons": []
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "handOff",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "folderId": null
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "update",
+              "resource": "document",
+              "op": "handOff",
+              "keys": [
+                {
+                  "id": "d1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "delete",
+            "key": {
+              "id": "d1"
+            }
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "delete",
+              "resource": "document",
+              "op": "delete",
+              "keys": [
+                {
+                  "id": "d1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "delete",
+            "key": {
+              "id": "d4"
+            }
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "delete",
+                "resource": "document",
+                "key": {
+                  "id": "d4"
+                },
+                "op": "delete",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-allow"
+                },
+                "definite": true,
+                "tier": 0,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "legalHold",
+                    "outcome": "not-evaluated"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "no"
+                  }
+                ],
+                "reasons": []
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "delete",
+            "key": {
+              "id": "d4"
+            },
+            "views": []
+          },
+          "error": "usage"
+        }
+      ],
+      "log": [
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d4"
+            }
+          ]
+        },
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d4"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d2"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d2"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f2"
+            }
+          ]
+        },
+        {
+          "fact": "adminOrgs"
+        },
+        {
+          "resource": "folder",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d9"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "An applied update hands the applier only the columns it changes, and returns the views asked for",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "title": "Plan",
+              "body": "Ship it"
+            },
+            "views": [
+              "envelope"
+            ]
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "update",
+              "resource": "document",
+              "op": "edit",
+              "keys": [
+                {
+                  "id": "d1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "apply",
+          "returns": [
+            {
+              "id": "d1",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Plan",
+              "body": "Ship it",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            }
+          ],
+          "given": {
+            "kind": "update",
+            "resource": "document",
+            "op": "edit",
+            "rows": [
+              {
+                "key": {
+                  "id": "d1"
+                },
+                "set": {
+                  "title": "Plan"
+                },
+                "before": {
+                  "archivedAt": null,
+                  "body": "Ship it",
+                  "createdAt": 1000,
+                  "createdBy": "ada",
+                  "folderId": "f1",
+                  "id": "d1",
+                  "orgId": "acme",
+                  "status": "draft",
+                  "title": "Roadmap",
+                  "workspaceId": "w1"
+                }
+              }
+            ]
+          },
+          "result": {
+            "outcome": "ok",
+            "after": {
+              "id": "d1",
+              "title": "Plan",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "views": {}
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "An applier that finds the row changed reports a conflict",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "delete",
+            "key": {
+              "id": "d1"
+            }
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "delete",
+              "resource": "document",
+              "op": "delete",
+              "keys": [
+                {
+                  "id": "d1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "apply",
+          "returns": [
+            null
+          ],
+          "given": {
+            "kind": "delete",
+            "resource": "document",
+            "op": "delete",
+            "rows": [
+              {
+                "key": {
+                  "id": "d1"
+                },
+                "before": {
+                  "archivedAt": null,
+                  "body": "Ship it",
+                  "createdAt": 1000,
+                  "createdBy": "ada",
+                  "folderId": "f1",
+                  "id": "d1",
+                  "orgId": "acme",
+                  "status": "draft",
+                  "title": "Roadmap",
+                  "workspaceId": "w1"
+                }
+              }
+            ]
+          },
+          "result": {
+            "outcome": "conflict"
+          }
+        }
+      ],
+      "log": [
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "An applier that writes something other than the approval fails",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "title": "Plan"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "update",
+              "resource": "document",
+              "op": "edit",
+              "keys": [
+                {
+                  "id": "d1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "apply",
+          "returns": [
+            {
+              "id": "d1",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Other",
+              "body": "Ship it",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            }
+          ],
+          "given": {
+            "kind": "update",
+            "resource": "document",
+            "op": "edit",
+            "rows": [
+              {
+                "key": {
+                  "id": "d1"
+                },
+                "set": {
+                  "title": "Plan"
+                },
+                "before": {
+                  "archivedAt": null,
+                  "body": "Ship it",
+                  "createdAt": 1000,
+                  "createdBy": "ada",
+                  "folderId": "f1",
+                  "id": "d1",
+                  "orgId": "acme",
+                  "status": "draft",
+                  "title": "Roadmap",
+                  "workspaceId": "w1"
+                }
+              }
+            ]
+          },
+          "error": "apply"
+        },
+        {
+          "call": "apply",
+          "returns": [],
+          "error": "usage"
+        }
+      ],
+      "log": [
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "An applier that returns too few rows fails",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "title": "Plan"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "update",
+              "resource": "document",
+              "op": "edit",
+              "keys": [
+                {
+                  "id": "d1"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "apply",
+          "returns": [],
+          "given": {
+            "kind": "update",
+            "resource": "document",
+            "op": "edit",
+            "rows": [
+              {
+                "key": {
+                  "id": "d1"
+                },
+                "set": {
+                  "title": "Plan"
+                },
+                "before": {
+                  "archivedAt": null,
+                  "body": "Ship it",
+                  "createdAt": 1000,
+                  "createdBy": "ada",
+                  "folderId": "f1",
+                  "id": "d1",
+                  "orgId": "acme",
+                  "status": "draft",
+                  "title": "Roadmap",
+                  "workspaceId": "w1"
+                }
+              }
+            ]
+          },
+          "error": "apply"
+        }
+      ],
+      "log": [
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A write of many rows approves all or nothing, or only those permitted, as the caller says",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorizeMany",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "keys": [
+              {
+                "id": "d1"
+              },
+              {
+                "id": "d4"
+              }
+            ],
+            "patch": {
+              "title": "Plan"
+            },
+            "views": [],
+            "mode": "all-or-nothing"
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "update",
+                "resource": "document",
+                "key": {
+                  "id": "d4"
+                },
+                "op": "edit",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "deny",
+                  "rule": "legalHold"
+                },
+                "definite": true,
+                "tier": 6,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "legalHold",
+                    "outcome": "deny"
+                  },
+                  {
+                    "kind": "deny",
+                    "rule": "suspended",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "allow"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "orgAdmin",
+                    "outcome": "not-evaluated"
+                  }
+                ],
+                "reasons": [
+                  "legal-hold"
+                ]
+              },
+              {
+                "check": "group:content",
+                "resource": "document",
+                "key": {
+                  "id": "d4"
+                },
+                "op": "edit",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "deny",
+                  "rule": "archived"
+                },
+                "definite": true,
+                "tier": 0,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "archived",
+                    "outcome": "deny"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "not-evaluated"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "not-evaluated"
+                  }
+                ],
+                "reasons": [
+                  "archived"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorizeMany",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "keys": [
+              {
+                "id": "d1"
+              },
+              {
+                "id": "d2"
+              }
+            ],
+            "patch": {
+              "title": "Plan"
+            },
+            "views": [],
+            "mode": "all-or-nothing"
+          },
+          "result": {
+            "outcome": "not-found"
+          }
+        },
+        {
+          "call": "authorizeMany",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "keys": [
+              {
+                "id": "d1"
+              },
+              {
+                "id": "d2"
+              },
+              {
+                "id": "d4"
+              }
+            ],
+            "patch": {
+              "title": "Plan"
+            },
+            "views": [],
+            "mode": "permitted-only"
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "update",
+              "resource": "document",
+              "op": "edit",
+              "keys": [
+                {
+                  "id": "d1"
+                }
+              ]
+            },
+            "deniedCount": 2
+          }
+        },
+        {
+          "call": "authorizeMany",
+          "resource": "document",
+          "request": {
+            "op": "create",
+            "rows": [
+              {
+                "id": "d8",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Notes",
+                "body": "Draft",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d9",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": 5,
+                "body": "Draft",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              }
+            ],
+            "views": [],
+            "mode": "all-or-nothing"
+          },
+          "result": {
+            "outcome": "invalid",
+            "column": "title",
+            "index": 1
+          }
+        },
+        {
+          "call": "authorizeMany",
+          "resource": "document",
+          "request": {
+            "op": "create",
+            "rows": [
+              {
+                "id": "d9",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Notes",
+                "body": "Draft",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d9",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Notes",
+                "body": "Draft",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              }
+            ],
+            "views": [],
+            "mode": "all-or-nothing"
+          },
+          "error": "usage"
+        },
+        {
+          "call": "authorizeMany",
+          "resource": "document",
+          "request": {
+            "op": "delete",
+            "keys": [
+              {
+                "id": "d1"
+              }
+            ]
+          },
+          "error": "usage"
+        },
+        {
+          "call": "authorizeMany",
+          "resource": "document",
+          "request": {
+            "op": "create",
+            "rows": [
+              {
+                "id": "d8",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Notes",
+                "body": "Draft",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d9",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Notes",
+                "body": "Draft",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              }
+            ],
+            "views": [
+              "envelope"
+            ],
+            "mode": "all-or-nothing"
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "create",
+              "resource": "document",
+              "op": "create",
+              "keys": [
+                {
+                  "id": "d8"
+                },
+                {
+                  "id": "d9"
+                }
+              ]
+            },
+            "deniedCount": 0
+          }
+        },
+        {
+          "call": "apply",
+          "returns": [
+            {
+              "id": "d8",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Notes",
+              "body": "Draft",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            },
+            {
+              "id": "d9",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Notes",
+              "body": "Draft",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            }
+          ],
+          "given": {
+            "kind": "create",
+            "resource": "document",
+            "op": "create",
+            "rows": [
+              {
+                "key": {
+                  "id": "d8"
+                },
+                "row": {
+                  "archivedAt": null,
+                  "body": "Draft",
+                  "createdAt": 1000,
+                  "createdBy": "ada",
+                  "folderId": "f1",
+                  "id": "d8",
+                  "orgId": "acme",
+                  "status": "draft",
+                  "title": "Notes",
+                  "workspaceId": "w1"
+                }
+              },
+              {
+                "key": {
+                  "id": "d9"
+                },
+                "row": {
+                  "archivedAt": null,
+                  "body": "Draft",
+                  "createdAt": 1000,
+                  "createdBy": "ada",
+                  "folderId": "f1",
+                  "id": "d9",
+                  "orgId": "acme",
+                  "status": "draft",
+                  "title": "Notes",
+                  "workspaceId": "w1"
+                }
+              }
+            ]
+          },
+          "result": {
+            "outcome": "ok",
+            "after": [
+              {
+                "id": "d8",
+                "title": "Notes",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "views": {}
+              },
+              {
+                "id": "d9",
+                "title": "Notes",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "views": {}
+              }
+            ]
+          }
+        }
+      ],
+      "log": [
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            },
+            {
+              "id": "d4"
+            }
+          ]
+        },
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            },
+            {
+              "id": "d4"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d2"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d2"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f2"
+            }
+          ]
+        },
+        {
+          "fact": "adminOrgs"
+        },
+        {
+          "resource": "folder",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "An upsert checks the reference it is scoped by first, then creates or updates",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorize",
+          "resource": "share",
+          "request": {
+            "op": "upsert",
+            "row": {
+              "documentId": "d1",
+              "grantee": "cy",
+              "grants": [
+                "envelope"
+              ],
+              "expiresAt": null,
+              "grantedBy": "ada"
+            },
+            "onConflict": {
+              "op": "regrant",
+              "patch": {
+                "grants": [
+                  "envelope"
+                ]
+              }
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "create",
+              "resource": "share",
+              "op": "create",
+              "keys": [
+                {
+                  "documentId": "d1",
+                  "grantee": "cy"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "share",
+          "request": {
+            "op": "upsert",
+            "row": {
+              "documentId": "d1",
+              "grantee": "bob",
+              "grants": [
+                "envelope"
+              ],
+              "expiresAt": null,
+              "grantedBy": "ada"
+            },
+            "onConflict": {
+              "op": "regrant",
+              "patch": {
+                "grants": [
+                  "envelope",
+                  "body"
+                ]
+              }
+            },
+            "views": [
+              "entry"
+            ]
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "update",
+              "resource": "share",
+              "op": "regrant",
+              "keys": [
+                {
+                  "documentId": "d1",
+                  "grantee": "bob"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "share",
+          "request": {
+            "op": "upsert",
+            "row": {
+              "documentId": "d2",
+              "grantee": "cy",
+              "grants": [
+                "envelope"
+              ],
+              "expiresAt": null,
+              "grantedBy": "ada"
+            },
+            "onConflict": {
+              "op": "regrant",
+              "patch": {}
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "reference:documentId",
+                "resource": "share",
+                "key": {
+                  "documentId": "d2",
+                  "grantee": "cy"
+                },
+                "op": "create",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-allow"
+                },
+                "definite": true,
+                "tier": 2,
+                "rules": [
+                  {
+                    "kind": "allow",
+                    "rule": "ceiling",
+                    "outcome": "no"
+                  }
+                ],
+                "reasons": [
+                  "beyond-your-access"
+                ]
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "share",
+          "request": {
+            "op": "upsert",
+            "row": {
+              "documentId": "d3",
+              "grantee": "cy",
+              "grants": [
+                "envelope"
+              ],
+              "expiresAt": null,
+              "grantedBy": "ada"
+            },
+            "onConflict": {
+              "op": "regrant",
+              "patch": {}
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "target",
+                "resource": "share",
+                "key": {
+                  "documentId": "d3",
+                  "grantee": "cy"
+                },
+                "op": "regrant",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-allow"
+                },
+                "definite": true,
+                "tier": 0,
+                "rules": [
+                  {
+                    "kind": "allow",
+                    "rule": "granter",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "grantee",
+                    "outcome": "no"
+                  }
+                ],
+                "reasons": []
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "share",
+          "request": {
+            "op": "upsert",
+            "row": {
+              "documentId": "d1",
+              "grantee": "cy",
+              "grants": [
+                "envelope"
+              ],
+              "expiresAt": null,
+              "grantedBy": "ada"
+            },
+            "onConflict": {
+              "op": "delete"
+            },
+            "views": []
+          },
+          "error": "usage"
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "upsert",
+            "row": {
+              "id": "d9",
+              "folderId": "f1",
+              "workspaceId": "w1",
+              "orgId": "acme",
+              "title": "Notes",
+              "body": "Draft",
+              "createdBy": "ada",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "draft"
+            },
+            "onConflict": {
+              "op": "edit",
+              "patch": {}
+            },
+            "views": []
+          },
+          "error": "usage"
+        }
+      ],
+      "log": [
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "share",
+          "keys": [
+            {
+              "documentId": "d1",
+              "grantee": "cy"
+            }
+          ]
+        },
+        {
+          "resource": "share",
+          "keys": [
+            {
+              "documentId": "d1",
+              "grantee": "bob"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d2"
+            }
+          ]
+        },
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d2"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f2"
+            }
+          ]
+        },
+        {
+          "fact": "adminOrgs"
+        },
+        {
+          "resource": "folder",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d3"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d3"
+            }
+          ]
+        },
+        {
+          "resource": "share",
+          "keys": [
+            {
+              "documentId": "d3",
+              "grantee": "cy"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A delegated principal writes only the ops in its scope, and reads back only the views in it",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "delegated",
+        "user": "ada",
+        "agent": "assistant",
+        "scope": [
+          "document.envelope",
+          "document.publish",
+          "folder.envelope"
+        ]
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "title": "Plan"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "update",
+                "resource": "document",
+                "key": {
+                  "id": "d1"
+                },
+                "op": "edit",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "outside-scope"
+                },
+                "definite": false,
+                "tier": 0,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "legalHold",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "deny",
+                    "rule": "suspended",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "orgAdmin",
+                    "outcome": "outside-scope"
+                  }
+                ],
+                "reasons": []
+              },
+              {
+                "check": "group:content",
+                "resource": "document",
+                "key": {
+                  "id": "d1"
+                },
+                "op": "edit",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "outside-scope"
+                },
+                "definite": false,
+                "tier": 0,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "archived",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "outside-scope"
+                  }
+                ],
+                "reasons": []
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "publish",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "status": "published"
+            },
+            "views": [
+              "body"
+            ]
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "view:body",
+                "resource": "document",
+                "key": {
+                  "id": "d1"
+                },
+                "op": "publish",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "outside-scope"
+                },
+                "definite": false,
+                "tier": 0,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "legalHold",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "deny",
+                    "rule": "suspended",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "orgAdmin",
+                    "outcome": "outside-scope"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "shared",
+                    "outcome": "outside-scope"
+                  }
+                ],
+                "reasons": []
+              }
+            ]
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "publish",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "status": "published"
+            },
+            "views": [
+              "envelope"
+            ],
+            "optional": [
+              "body"
+            ]
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "update",
+              "resource": "document",
+              "op": "publish",
+              "keys": [
+                {
+                  "id": "d1"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "A service writing about a user plays the user's allow rules, not the near rules its reads play",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [],
+          "adminOrgs": [
+            "acme"
+          ],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "service",
+        "name": "importer",
+        "about": "cy",
+        "scope": [
+          "document.envelope",
+          "document.edit",
+          "folder.envelope"
+        ]
+      },
+      "now": 3000,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "document",
+          "rows": [
+            {
+              "id": "d3",
+              "folderId": null,
+              "workspaceId": "w2",
+              "orgId": "acme",
+              "title": "Pitch",
+              "body": "Numbers",
+              "createdBy": "bob",
+              "createdAt": 1000,
+              "archivedAt": null,
+              "status": "published"
+            }
+          ],
+          "views": [
+            "envelope"
+          ],
+          "result": {
+            "visible": [
+              {
+                "id": "d3",
+                "title": "Pitch",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "views": {}
+              }
+            ],
+            "deniedCount": 0
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d3"
+            },
+            "patch": {
+              "title": "Plan"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "not-found"
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "title": "Plan"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "group:content",
+                "resource": "document",
+                "key": {
+                  "id": "d1"
+                },
+                "op": "edit",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-allow"
+                },
+                "definite": true,
+                "tier": 1,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "archived",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "author",
+                    "outcome": "no"
+                  },
+                  {
+                    "kind": "allow",
+                    "rule": "member",
+                    "outcome": "no"
+                  }
+                ],
+                "reasons": [
+                  "not-a-member"
+                ]
+              }
+            ]
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "fact": "adminOrgs"
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d3"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d3"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f1"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d1"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "An unbounded service writes unless a deny rule holds, and only along the transition table",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "archiver",
+        "reason": "archives published documents",
+        "scope": [
+          "document.envelope",
+          "document.publish"
+        ]
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "publish",
+            "key": {
+              "id": "d2"
+            },
+            "patch": {
+              "status": "archived"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "approved",
+            "approval": {
+              "kind": "update",
+              "resource": "document",
+              "op": "publish",
+              "keys": [
+                {
+                  "id": "d2"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "publish",
+            "key": {
+              "id": "d4"
+            },
+            "patch": {
+              "status": "draft"
+            },
+            "views": []
+          },
+          "result": {
+            "outcome": "forbidden",
+            "verdicts": [
+              {
+                "check": "update",
+                "resource": "document",
+                "key": {
+                  "id": "d4"
+                },
+                "op": "publish",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "deny",
+                  "rule": "legalHold"
+                },
+                "definite": true,
+                "tier": 6,
+                "rules": [
+                  {
+                    "kind": "deny",
+                    "rule": "legalHold",
+                    "outcome": "deny"
+                  },
+                  {
+                    "kind": "deny",
+                    "rule": "suspended",
+                    "outcome": "no"
+                  }
+                ],
+                "reasons": [
+                  "legal-hold"
+                ]
+              },
+              {
+                "check": "transition:status",
+                "resource": "document",
+                "key": {
+                  "id": "d4"
+                },
+                "op": "publish",
+                "decision": "deny",
+                "decidedBy": {
+                  "kind": "no-transition"
+                },
+                "definite": true,
+                "tier": 0,
+                "rules": [],
+                "reasons": []
+              }
+            ]
+          }
+        }
+      ],
+      "log": [
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d2"
+            }
+          ]
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d2"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d4"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "legalHold",
+          "keys": [
+            {
+              "id": "d4"
+            }
+          ]
+        }
+      ],
+      "audit": [
+        {
+          "kind": "unbounded-service",
+          "reason": "archives published documents",
+          "principal": {
+            "kind": "unbounded-service",
+            "name": "archiver",
+            "reason": "archives published documents",
+            "scope": [
+              "document.envelope",
+              "document.publish"
+            ]
+          },
+          "now": 1000
+        }
+      ]
+    },
+    {
+      "name": "A raw write is audited and spends the gate, and needs a reason",
+      "policy": "writes",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "draft"
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null,
+                "status": "published"
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500,
+                "status": "archived"
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": "d8"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d9"
+                  },
+                  "value": false
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "share": {
+            "rows": [
+              {
+                "documentId": "d1",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "ada"
+              },
+              {
+                "documentId": "d3",
+                "grantee": "cy",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": null,
+                "grantedBy": "bob"
+              },
+              {
+                "documentId": "d4",
+                "grantee": "bob",
+                "grants": [
+                  "envelope"
+                ],
+                "expiresAt": 5000,
+                "grantedBy": "ada"
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "call": "unsafeRawWrite",
+          "resource": "document",
+          "reason": " ",
+          "value": 1,
+          "error": "usage"
+        },
+        {
+          "call": "unsafeRawWrite",
+          "resource": "document",
+          "reason": "backfill",
+          "value": 3,
+          "result": 3
+        },
+        {
+          "call": "unsafeRawWrite",
+          "resource": "document",
+          "reason": "backfill",
+          "value": 4,
+          "error": "usage"
+        },
+        {
+          "call": "authorize",
+          "resource": "document",
+          "request": {
+            "op": "edit",
+            "key": {
+              "id": "d1"
+            },
+            "patch": {
+              "title": "Plan"
+            },
+            "views": []
+          },
+          "error": "usage"
+        }
+      ],
+      "log": [],
+      "audit": [
+        {
+          "kind": "raw-write",
+          "resource": "document",
+          "reason": "backfill",
+          "principal": {
+            "kind": "user",
+            "id": "ada"
+          },
+          "now": 1000
+        }
+      ]
+    }
+  ]
+}

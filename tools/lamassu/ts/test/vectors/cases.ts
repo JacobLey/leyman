@@ -3,6 +3,7 @@ import type { Principal } from '#internal/lib/principal.js';
 import { copyDocument, domainDocument } from '#test/helpers/domain.js';
 import { setAt } from '#test/helpers/pointer.js';
 import { domainWorld } from '#test/helpers/world.js';
+import { invalidWritePolicies, writeCases, writesDocument } from '#test/vectors/write-cases.js';
 
 /**
  * What a paging call's fetcher does, with the fixed meanings of SPEC.md section 11: the world's rows of the resource,
@@ -15,6 +16,28 @@ export type FetchBehavior = 'keys' | 'overfull' | 'repeat' | 'rows';
  * result and fails when it disagrees with `expect`.
  */
 export type VectorCall =
+    | {
+          readonly call: 'apply';
+          /**
+           * What the applier returns. The call applies the case's last approval.
+           */
+          readonly returns: unknown;
+          /**
+           * `ok` or `conflict`, or the error kind.
+           */
+          readonly expect: 'conflict' | 'ok' | { readonly error: string };
+      }
+    | {
+          readonly call: 'authorize' | 'authorizeMany';
+          readonly resource: string;
+          readonly request: unknown;
+          /**
+           * `approved <op> <keys>` (each key's values joined by `/`; for `authorizeMany`, then `, denied <count>`),
+           * `not-found`, `invalid <column>` (then ` at <index>` for a row of `authorizeMany`), or `forbidden` and each
+           * verdict as `check decidedBy[:rule]`, with `?` for a denial on unknowns; or the error kind.
+           */
+          readonly expect: string | readonly string[] | { readonly error: string };
+      }
     | {
           readonly call: 'countExact';
           readonly resource: string;
@@ -141,11 +164,11 @@ export type VectorCall =
           readonly expect: readonly string[] | { readonly error: string };
       }
     | {
-          readonly call: 'unsafeUncheckedAggregate';
+          readonly call: 'unsafeRawWrite' | 'unsafeUncheckedAggregate';
           readonly resource: string;
           readonly reason: unknown;
           /**
-           * What the call's `run` function returns.
+           * What the call's `run` (or `write`) function returns.
            */
           readonly value: unknown;
           /**
@@ -708,6 +731,7 @@ export const policies: Readonly<Record<string, unknown>> = {
     code: codePolicy,
     edges: edgesPolicy,
     relations: relationsPolicy,
+    writes: writesDocument,
 };
 
 const documents = domainWorld.resources.document.rows;
@@ -2329,6 +2353,7 @@ export const cases: readonly VectorCase[] = [
     },
     ...relationCases,
     ...pagingCases,
+    ...writeCases,
 ];
 
 // A small valid policy, to change into invalid ones
@@ -2603,4 +2628,5 @@ export const invalidPolicies: readonly {
         kind: 'meaning',
         path: '/resources/document/facts/1/relation',
     },
+    ...invalidWritePolicies,
 ];

@@ -5,6 +5,7 @@ import type { Policy } from '#internal/lib/policy.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope, ScopeFilter, ScopeTerm } from '#internal/lib/scope.js';
 import type { Verdict } from '#internal/lib/verdict.js';
+import type { WriteVerdict } from '#internal/lib/write.js';
 import type {
     CodeBehavior,
     CodeMap,
@@ -15,6 +16,7 @@ import type {
 import type { AllVectors } from '#test/vectors/files.js';
 import * as fc from 'fast-check';
 import {
+    LamassuApplyError,
     LamassuCodeRuleError,
     LamassuDeniedError,
     LamassuLoaderError,
@@ -99,6 +101,7 @@ export const errorKind = (error: unknown): string => {
         [LamassuLoaderError, 'loader'],
         [LamassuCodeRuleError, 'code-rule'],
         [LamassuDeniedError, 'denied'],
+        [LamassuApplyError, 'apply'],
     ];
     const found = kinds.find(([type]) => error instanceof type);
     if (found === undefined) {
@@ -113,7 +116,14 @@ const toJson = (value: unknown): unknown => JSON.parse(JSON.stringify(value)) as
 /**
  * A case's call as the vectors hold it: the input, and either the result or the error kind.
  */
-export type CallVector = CallInput & { readonly result?: unknown; readonly error?: string };
+export type CallVector = CallInput & {
+    readonly result?: unknown;
+    readonly error?: string;
+    /**
+     * For `apply`, what the applier was called with (absent when it wasn't).
+     */
+    readonly given?: unknown;
+};
 
 /**
  * A case as the vectors hold it.
@@ -137,7 +147,18 @@ export interface CaseVector {
  * @returns its `views` and, when given, `optional`
  */
 const viewOptions = (
-    call: Exclude<CallInput, { readonly call: 'unsafeBypass' | 'unsafeUncheckedAggregate' }> & {
+    call: Exclude<
+        CallInput,
+        {
+            readonly call:
+                | 'apply'
+                | 'authorize'
+                | 'authorizeMany'
+                | 'unsafeBypass'
+                | 'unsafeRawWrite'
+                | 'unsafeUncheckedAggregate';
+        }
+    > & {
         readonly optional?: readonly string[];
     }
 ): never =>
@@ -211,10 +232,38 @@ const given = (call: object, names: readonly string[]): Record<string, unknown> 
         names.filter(name => Object.hasOwn(call, name)).map(name => [name, (call as Row)[name]])
     );
 
+/**
+ * What a case's calls share: the last approval its writes returned, which `apply` applies, and what the applier was
+ * called with.
+ */
+interface CaseState {
+    approval: unknown;
+    given: unknown;
+}
+
+/**
+ * Runs a write of the vectors, keeping its approval for a later `apply`. An `invalid` outcome is recorded without its
+ * message, which SPEC.md doesn't specify.
+ *
+ * @param state - the case's state, which keeps the approval
+ * @param write - calls `authorize` or `authorizeMany`
+ * @returns its result
+ */
+const written = async (state: CaseState, write: () => Promise<unknown>): Promise<unknown> => {
+    const result = (await write()) as Readonly<Record<string, unknown>>;
+    if (result.outcome === 'approved') {
+        state.approval = result.approval;
+    }
+    return result.outcome === 'invalid'
+        ? Object.fromEntries(Object.entries(result).filter(([field]) => field !== 'message'))
+        : result;
+};
+
 const callGate = async (
     gate: ReturnType<typeof createGate>,
     call: CallInput,
-    world: MemoryWorld
+    world: MemoryWorld,
+    state: CaseState
 ): Promise<unknown> => {
     switch (call.call) {
         case 'filter': {
@@ -276,6 +325,27 @@ const callGate = async (
                 () => call.value
             );
         }
+        case 'authorize': {
+            return written(state, async () => gate.authorize(call.resource, call.request as never));
+        }
+        case 'authorizeMany': {
+            return written(state, async () =>
+                gate.authorizeMany(call.resource, call.request as never)
+            );
+        }
+        case 'apply': {
+            return gate.apply(state.approval as never, write => {
+                state.given = write;
+                return call.returns;
+            });
+        }
+        case 'unsafeRawWrite': {
+            return gate.unsafeRawWrite(
+                call.resource,
+                { reason: call.reason as string },
+                () => call.value
+            );
+        }
         default: {
             throw new TypeError(`Unknown call ${String((call as { call: unknown }).call)}`);
         }
@@ -327,16 +397,26 @@ export const runCase = async (
         }) as CaseVector;
     }
     const calls: CallVector[] = [];
+    const state: CaseState = { approval: undefined, given: undefined };
     for (const call of vectorCase.calls) {
         // A call from the vectors carries its result: only the input is run
         const input = Object.fromEntries(
-            Object.entries(call).filter(([key]) => !['error', 'expect', 'result'].includes(key))
+            Object.entries(call).filter(
+                ([key]) => !['error', 'expect', 'given', 'result'].includes(key)
+            )
         ) as CallInput;
+        state.given = undefined;
+        let outcome: { readonly error: string } | { readonly result: unknown };
         try {
-            calls.push({ ...input, result: await callGate(gate, input, vectorCase.world) });
+            outcome = { result: await callGate(gate, input, vectorCase.world, state) };
         } catch (error) {
-            calls.push({ ...input, error: errorKind(error) });
+            outcome = { error: errorKind(error) };
         }
+        calls.push({
+            ...input,
+            ...(state.given !== undefined && { given: state.given }),
+            ...outcome,
+        });
     }
     return toJson({ ...base, calls, log, audit }) as CaseVector;
 };
@@ -405,6 +485,58 @@ const renderFilter = (filter: ScopeFilter): string => {
 export const renderScope = (scope: Scope): string =>
     `${scope.exact ? 'exact' : 'widened'}: ${scope.branches.map(branch => renderFilter(branch)).join(' | ') || 'nothing'}; ${renderFilter(scope.filter)}`;
 
+const keyText = (key: Readonly<Record<string, unknown>>): string => Object.values(key).join('/');
+
+/**
+ * Restates a write's result in the short form of `VectorCall`'s `expect`.
+ *
+ * @param result - what `authorize` or `authorizeMany` returned
+ * @returns the short form
+ */
+const summarizeWrite = (result: {
+    readonly outcome: string;
+    readonly approval?: unknown;
+    readonly deniedCount?: number;
+    readonly column?: string;
+    readonly index?: number | null;
+    readonly verdicts?: readonly WriteVerdict[];
+}): string | string[] => {
+    switch (result.outcome) {
+        case 'approved': {
+            const approval = result.approval as {
+                readonly op: string;
+                readonly keys: readonly Readonly<Record<string, unknown>>[];
+            };
+            const approved = `approved ${[approval.op, ...approval.keys.map(key => keyText(key))].join(' ')}`;
+            return result.deniedCount === undefined
+                ? approved
+                : `${approved}, denied ${String(result.deniedCount)}`;
+        }
+        case 'invalid': {
+            const at =
+                result.index === undefined || result.index === null
+                    ? ''
+                    : ` at ${String(result.index)}`;
+            return `invalid ${result.column!}${at}`;
+        }
+        case 'forbidden': {
+            return [
+                'forbidden',
+                ...result.verdicts!.map(verdict => {
+                    const by =
+                        'rule' in verdict.decidedBy
+                            ? `${verdict.decidedBy.kind}:${verdict.decidedBy.rule}`
+                            : verdict.decidedBy.kind;
+                    return `${verdict.check} ${by}${verdict.definite ? '' : '?'}`;
+                }),
+            ];
+        }
+        default: {
+            return result.outcome;
+        }
+    }
+};
+
 const describeVerdict = (verdict: Verdict): string => {
     const id = Object.values(verdict.key).join(',');
     const by =
@@ -456,8 +588,16 @@ const summarize = (call: CallVector): unknown => {
         }
         case 'countVisible':
         case 'countExact':
+        case 'unsafeRawWrite':
         case 'unsafeUncheckedAggregate': {
             return call.result;
+        }
+        case 'authorize':
+        case 'authorizeMany': {
+            return summarizeWrite(result as Parameters<typeof summarizeWrite>[0]);
+        }
+        case 'apply': {
+            return result.outcome;
         }
         case 'unsafeBypass': {
             return (call.result as { id: string }[]).map(row => row.id);
@@ -847,10 +987,7 @@ export const computeVectors = async (specVersion: string): Promise<AllVectors> =
                 checkScope(vectorCase, setting, call.result as Scope, rows, allowed);
                 continue;
             }
-            const input = call as CallInput & {
-                readonly rows: readonly Readonly<Record<string, unknown>>[];
-                readonly views: readonly string[];
-            };
+            const input = call as Extract<CallInput, { readonly call: 'explain' | 'fromCopies' }>;
             const expected = referenceVerdicts(setting, input.resource, input.rows, input.views);
             const decisions = (call.result as Verdict[]).map(verdict => verdict.decision);
             if (
