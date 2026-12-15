@@ -481,6 +481,13 @@ func (m *Ci) VersionNotes(
 		}
 	}
 
+	// Fails the version job rather than open a version PR whose merge npm would refuse to publish
+	for _, found := range releases {
+		if err := checkNeverPublished(ctx, found.name, found.to); err != nil {
+			return "", err
+		}
+	}
+
 	return releaseNotes(releases), nil
 }
 
@@ -839,9 +846,15 @@ func readyPackages(byName map[string]workspacePackage, needs map[string][]string
 	return ready
 }
 
-// Fetches a package document from the registry. The caller closes the body.
+// Fetches a document from the registry: a version or dist-tag of the package, or with `document` empty the package
+// document itself. The caller closes the body.
 func npmGet(ctx context.Context, name string, document string) (*http.Response, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, npmRegistry+"/"+url.PathEscape(name)+"/"+document, nil)
+	address := npmRegistry + "/" + url.PathEscape(name)
+	if document != "" {
+		address += "/" + document
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
 	if err != nil {
 		return nil, fmt.Errorf("requesting %s@%s from npm: %w", name, document, err)
 	}
@@ -854,6 +867,8 @@ func npmGet(ctx context.Context, name string, document string) (*http.Response, 
 	return res, nil
 }
 
+// Whether npm has the package's version. A version npm doesn't serve but once published (and since unpublished, by
+// anyone who held the name) is an error: npm never accepts a version number twice, so the package needs another one.
 func versionExists(ctx context.Context, pkg workspacePackage) (bool, error) {
 	res, err := npmGet(ctx, pkg.Name, pkg.Version)
 	if err != nil {
@@ -865,10 +880,47 @@ func versionExists(ctx context.Context, pkg workspacePackage) (bool, error) {
 	case http.StatusOK:
 		return true, nil
 	case http.StatusNotFound:
-		return false, nil
+		return false, checkNeverPublished(ctx, pkg.Name, pkg.Version)
 	default:
 		return false, fmt.Errorf("checking %s@%s on npm: %s", pkg.Name, pkg.Version, res.Status)
 	}
+}
+
+// Fails for a version npm has published before, unpublished or not: such a version "can never be reused"
+// (https://docs.npmjs.com/cli/v11/commands/npm-unpublish). The package document's `time` keeps a timestamp for every
+// version ever published, unpublished ones included, while the version documents 404 for those.
+func checkNeverPublished(ctx context.Context, name, version string) error {
+	res, err := npmGet(ctx, name, "")
+	if err != nil {
+		return err
+	}
+	defer res.Body.Close()
+
+	switch res.StatusCode {
+	case http.StatusOK:
+	case http.StatusNotFound:
+		// The name was never published
+		return nil
+	default:
+		return fmt.Errorf("checking %s's past versions on npm: %s", name, res.Status)
+	}
+
+	var doc struct {
+		// Strings, except `unpublished`, an object
+		Time map[string]json.RawMessage `json:"time"`
+	}
+	if err := json.NewDecoder(res.Body).Decode(&doc); err != nil {
+		return fmt.Errorf("parsing %s's past versions on npm: %w", name, err)
+	}
+
+	if _, ok := doc.Time[version]; ok {
+		return fmt.Errorf(
+			"%s@%s was published to npm before and since unpublished, and npm never accepts a version twice: give it another version",
+			name, version,
+		)
+	}
+
+	return nil
 }
 
 // The dist-tag to publish a package's version under. Empty means npm's default, `latest`.
