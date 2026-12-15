@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-14T02:11:47.912Z",
-  "commit": "45ebc4f21141ca58086091103b96b7c6488202d1",
+  "generatedAt": "2026-12-15T07:56:11.149Z",
+  "commit": "e5d510521f5675debbf18e5dcd10d763f8c3e658",
   "settings": {
     "instances": 5,
     "readsPerInstance": 4,
@@ -201,7 +201,7 @@
           "text": "The old row, cached until it expires"
         },
         {
-          "text": "Loads 1 ms after the crashed read began, and caches"
+          "text": "Loads 4 ms after the crashed read began, and caches"
         },
         {
           "text": "Loads, and returns the value"
@@ -227,7 +227,7 @@
           "nextRead": "old"
         },
         "crash": {
-          "loadDelayMs": 1,
+          "loadDelayMs": 4,
           "cached": true
         },
         "unavailable": {
