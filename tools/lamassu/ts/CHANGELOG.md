@@ -1,6 +1,8 @@
 # lamassu
 
-## 0.1.0
+## 0.1.1
+
+The first published version. npm never reuses a version number, and `0.1.0` was published and unpublished under this name by its previous owner, so this release is `0.1.1`.
 
 ### Minor Changes
 
