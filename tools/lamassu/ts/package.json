@@ -1,6 +1,6 @@
 {
   "name": "lamassu",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "A typed authorization gate that checks every row before your app sees it, with rules as data, batched fact loading and verdicts that explain themselves.",
   "engines": {
     "node": ">=22.12.0"
