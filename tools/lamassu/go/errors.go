@@ -78,7 +78,7 @@ func (e *Error) Is(target error) bool {
 	sentinel, ok := target.(*Error)
 
 	return ok && sentinel.Kind == e.Kind &&
-		slices.Contains([]*Error{ErrShape, ErrMeaning, ErrUsage, ErrRow, ErrLoader, ErrDenied}, sentinel)
+		slices.Contains([]*Error{ErrShape, ErrMeaning, ErrUsage, ErrRow, ErrLoader, ErrDenied, ErrApply}, sentinel)
 }
 
 // namedInMessage is how many denied rows and views the message of a denied error names; its verdicts list them all.

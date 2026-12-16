@@ -336,6 +336,10 @@ func TestApplyContract(t *testing.T) {
 		return []map[string]any{wrong}, nil
 	})
 	expectMessage(t, "a row of the wrong type", err, lamassu.KindApply, ": createdAt must be")
+
+	if !errors.Is(err, lamassu.ErrApply) {
+		t.Errorf("an apply error must match ErrApply: %v", err)
+	}
 }
 
 func TestUnsafeRawWrite(t *testing.T) {
