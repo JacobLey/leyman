@@ -17,17 +17,17 @@ import (
 // The case vectors (SPEC.md section 11), run on one gate per case with sources built from the case's world.
 
 type vectorCall struct {
-	Call     string           `json:"call"`
-	Resource string           `json:"resource"`
-	Rows     []map[string]any `json:"rows"`
-	Key      map[string]any   `json:"key"`
-	Keys     []map[string]any `json:"keys"`
-	Views    []string         `json:"views"`
-	Optional []string         `json:"optional"`
-	Mode     string           `json:"mode"`
-	Reason   string           `json:"reason"`
-	Result   json.RawMessage  `json:"result"`
-	Error    string           `json:"error"`
+	Call     string          `json:"call"`
+	Resource string          `json:"resource"`
+	Rows     []any           `json:"rows"`
+	Key      map[string]any  `json:"key"`
+	Keys     []any           `json:"keys"`
+	Views    []string        `json:"views"`
+	Optional []string        `json:"optional"`
+	Mode     string          `json:"mode"`
+	Reason   string          `json:"reason"`
+	Result   json.RawMessage `json:"result"`
+	Error    string          `json:"error"`
 }
 
 type worldFact struct {
@@ -221,32 +221,44 @@ func errorKind(err error) string {
 	return "unexpected: " + err.Error()
 }
 
+// objects are a vector's rows or keys in Go: an element that isn't an object is a nil map, which the gate refuses as
+// it refuses a value that isn't an object.
+func objects(values []any) []map[string]any {
+	out := make([]map[string]any, len(values))
+	for index, value := range values {
+		out[index], _ = value.(map[string]any)
+	}
+
+	return out
+}
+
 // runCall runs one call, returning its result as the vectors record it.
 //
 //nolint:wrapcheck // The harness checks the gate's own errors
 func runCall(ctx context.Context, gate *lamassu.Gate, call vectorCall) (any, error) {
 	views := lamassu.Views{Views: call.Views, Optional: call.Optional}
+	rows, keys := objects(call.Rows), objects(call.Keys)
 
 	switch call.Call {
 	case "filter":
-		return gate.Filter(ctx, call.Resource, call.Rows, views)
+		return gate.Filter(ctx, call.Resource, rows, views)
 	case "require":
-		return gate.Require(ctx, call.Resource, call.Rows, views)
+		return gate.Require(ctx, call.Resource, rows, views)
 	case "read":
 		return gate.Read(ctx, call.Resource, call.Key, views)
 	case "explain":
-		return gate.Explain(ctx, call.Resource, call.Rows, views)
+		return gate.Explain(ctx, call.Resource, rows, views)
 	case "fromCopies":
-		return gate.FromCopies(ctx, call.Resource, call.Rows, views)
+		return gate.FromCopies(ctx, call.Resource, rows, views)
 	case "fromKeys":
-		result, err := gate.FromKeys(ctx, call.Resource, call.Keys, views, lamassu.KeysMode(call.Mode))
+		result, err := gate.FromKeys(ctx, call.Resource, keys, views, lamassu.KeysMode(call.Mode))
 		if call.Mode == string(lamassu.KeysRequire) {
 			return result.Visible, err
 		}
 
 		return result, err
 	default:
-		return gate.UnsafeBypass(ctx, call.Resource, call.Rows, call.Reason)
+		return gate.UnsafeBypass(ctx, call.Resource, rows, call.Reason)
 	}
 }
 
