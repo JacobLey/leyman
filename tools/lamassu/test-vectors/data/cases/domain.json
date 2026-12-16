@@ -4413,6 +4413,21 @@
         {
           "call": "fromKeys",
           "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            },
+            "d3"
+          ],
+          "views": [
+            "envelope"
+          ],
+          "mode": "filter",
+          "error": "usage"
+        },
+        {
+          "call": "fromKeys",
+          "resource": "document",
           "keys": [],
           "views": [],
           "mode": "filter",

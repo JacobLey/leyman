@@ -735,7 +735,8 @@ export const createRuntimeGate = (
             new LamassuRowError(resource.name, column, message)
     ): Prepared => {
         if (!isRecord(row)) {
-            throw new LamassuRowError(resource.name, '*', 'a row must be an object');
+            // Through `fail`, so a key handed to `fromKeys` that isn't an object is the caller's usage error
+            throw fail('*', 'must be an object');
         }
         const values: Record<string, RuntimeValue> = {};
         const snapshot: Record<string, unknown> = {};

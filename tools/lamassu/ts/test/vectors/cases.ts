@@ -1476,6 +1476,15 @@ export const cases: readonly VectorCase[] = [
                 mode: 'require',
                 expect: { error: 'usage' },
             },
+            // A key that isn't an object is the caller's mistake, as a bad key column is (SPEC 7.3)
+            {
+                call: 'fromKeys',
+                resource: 'document',
+                keys: [{ id: 'd1' }, 'd3'],
+                views: ['envelope'],
+                mode: 'filter',
+                expect: { error: 'usage' },
+            },
             {
                 call: 'fromKeys',
                 resource: 'document',

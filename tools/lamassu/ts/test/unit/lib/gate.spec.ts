@@ -1607,8 +1607,8 @@ suite('gate', () => {
                 gate.filter('document', 'd1' as never, { views: ['body'] })
             ).to.be.rejectedWith(LamassuUsageError, 'rows must be an array');
             for (const [row, view, column, message] of [
-                [null, 'body', '*', 'document.*: a row must be an object'],
-                [[d1], 'body', '*', 'document.*: a row must be an object'],
+                [null, 'body', '*', 'document.*: must be an object'],
+                [[d1], 'body', '*', 'document.*: must be an object'],
                 [
                     { ...d1, createdBy: undefined },
                     'body',
