@@ -1,0 +1,512 @@
+package lamassu
+
+import (
+	"context"
+	"fmt"
+	"maps"
+	"strings"
+	"sync"
+)
+
+// GateOptions are what a gate is created with (SPEC.md section 7).
+type GateOptions struct {
+	Principal Principal
+	// Now is the gate's time, in milliseconds since the Unix epoch: a safe integer.
+	Now     int64
+	Sources Sources
+	// Audit receives audit entries, and is required.
+	Audit AuditSink
+}
+
+// Gate decides rows for one principal at one time, for one request (SPEC.md section 7). Facts, loaded rows and the
+// standings of delegations are memoized for its lifetime, and never shared with another gate. Its calls may run at
+// the same time: a load in flight is shared, never asked twice.
+type Gate struct {
+	policy    *Policy
+	principal Principal
+	checked   checkedPrincipal
+	now       int64
+	sources   Sources
+	audit     AuditSink
+	memo      memo
+}
+
+// NewGate creates a gate. It fails with [KindUsage] for an input that isn't valid or a missing source a deny rule
+// reads (SPEC.md section 5), since a gate that couldn't deny never starts, and with the audit sink's error when it
+// refuses the entry of an [UnboundedService].
+func NewGate(ctx context.Context, policy *Policy, options GateOptions) (*Gate, error) {
+	if policy == nil {
+		return nil, usageError("a gate needs a policy")
+	}
+
+	if _, ok := safeInt64(options.Now); !ok {
+		return nil, usageError("now must be a safe integer: milliseconds since the epoch")
+	}
+
+	if options.Audit == nil {
+		return nil, usageError("audit must be a function, which receives bypasses and unbounded services")
+	}
+
+	if err := policy.checkSources(&options.Sources); err != nil {
+		return nil, err
+	}
+
+	checked, err := policy.checkPrincipal(options.Principal)
+	if err != nil {
+		return nil, err
+	}
+
+	if missing := policy.missingSources(&options.Sources); len(missing) > 0 {
+		return nil, usageError("missing sources for facts that deny rules read: %s. Without them the gate couldn't "+
+			"deny, so it refuses to start", strings.Join(missing, ", "))
+	}
+
+	gate := &Gate{
+		policy: policy, principal: options.Principal, checked: checked, now: options.Now, sources: options.Sources,
+		audit: options.Audit, memo: newMemo(),
+	}
+
+	if unbounded, ok := options.Principal.(UnboundedService); ok {
+		entry := gate.entry(AuditUnboundedService)
+		entry.Reason = unbounded.Reason
+
+		if err := options.Audit(ctx, entry); err != nil {
+			return nil, err
+		}
+	}
+
+	return gate, nil
+}
+
+func (g *Gate) entry(kind AuditKind) AuditEntry {
+	return AuditEntry{Kind: kind, Principal: g.principal, Resource: "", Rule: "", Keys: nil, Reason: "", Now: g.now}
+}
+
+func (g *Gate) loaderContext() LoaderContext {
+	return LoaderContext{Subject: g.checked.subject, Now: g.now}
+}
+
+func (g *Gate) ruleContext() RuleContext {
+	return RuleContext{Now: g.now, Subject: g.checked.subject}
+}
+
+func (g *Gate) inScope(viewID string) bool {
+	return g.checked.scope == nil || g.checked.scope[viewID]
+}
+
+// slot is a memoized load of one viewer fact, row fact key or row key: done closes once it has loaded or failed, and
+// a load in flight is awaited through it. A slot is written only before done closes.
+type slot struct {
+	done  chan struct{}
+	err   error
+	value checked
+	// row is a loaded row, nil when there is none.
+	row map[string]any
+}
+
+func newSlot(name string) *slot {
+	// A loader that panics leaves this error for every call awaiting it, so they fail closed
+	return &slot{
+		done: make(chan struct{}), err: loaderError(name, "didn't return"), value: checked{value: nil, raw: nil},
+		row: nil,
+	}
+}
+
+// settled is a slot that loaded: its value is in the memo.
+func (s *slot) settled() bool {
+	select {
+	case <-s.done:
+		return s.err == nil
+	default:
+		return false
+	}
+}
+
+func (s *slot) wait(ctx context.Context) error {
+	select {
+	case <-s.done:
+		return s.err
+	case <-ctx.Done():
+		return fmt.Errorf("lamassu: awaiting a load: %w", ctx.Err())
+	}
+}
+
+func waitAll(ctx context.Context, slots []*slot) error {
+	for _, waiting := range slots {
+		if err := waiting.wait(ctx); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// memo holds a gate's loads (SPEC.md section 7.5): viewer facts by name, row facts by `resource.fact` then key id,
+// rows by resource then key id, and delegation standings by rules in play, view and key id.
+type memo struct {
+	mu      sync.Mutex
+	viewer  map[string]*slot
+	facts   map[string]map[string]*slot
+	rows    map[string]map[string]*slot
+	visible map[string]partial
+}
+
+func newMemo() memo {
+	return memo{
+		mu: sync.Mutex{}, viewer: map[string]*slot{}, facts: map[string]map[string]*slot{},
+		rows: map[string]map[string]*slot{}, visible: map[string]partial{},
+	}
+}
+
+func slotsOf(slots map[string]map[string]*slot, id string) map[string]*slot {
+	byKey, ok := slots[id]
+	if !ok {
+		byKey = map[string]*slot{}
+		slots[id] = byKey
+	}
+
+	return byKey
+}
+
+// loadViewerFact loads a viewer fact once per gate: a call asking while another loads it awaits that load.
+func (g *Gate) loadViewerFact(ctx context.Context, entry *tierEntry) error {
+	g.memo.mu.Lock()
+	loading, asked := g.memo.viewer[entry.name]
+
+	if !asked {
+		loading = newSlot(entry.name)
+		g.memo.viewer[entry.name] = loading
+	}
+	g.memo.mu.Unlock()
+
+	if !asked {
+		func() {
+			defer close(loading.done)
+
+			value, err := g.sources.viewerFact(entry.name)(ctx, g.loaderContext())
+			if err != nil {
+				loading.err = err
+
+				return
+			}
+
+			read, message := checkValue(entry.typ, value, true)
+			if message != "" {
+				loading.err = loaderError(entry.name, "%s", message)
+
+				return
+			}
+
+			loading.value, loading.err = read, nil
+		}()
+	}
+
+	return loading.wait(ctx)
+}
+
+// callLoader calls a batched loader, checking it answered every key in order.
+func (g *Gate) callLoader(ctx context.Context, name string, loader BatchLoader, keys []map[string]any) ([]Answer,
+	error,
+) {
+	answers, err := loader(ctx, g.loaderContext(), keys)
+	if err != nil {
+		return nil, err
+	}
+
+	for index, key := range keys {
+		if index >= len(answers) || !answers[index].Answered {
+			return nil, loaderError(name, "didn't answer key %s (nil is an answer only with Answered set; a missing "+
+				"one fails closed)", jsonText(key))
+		}
+	}
+
+	if len(answers) > len(keys) {
+		return nil, loaderError(name, "returned %d answers for %d keys", len(answers), len(keys))
+	}
+
+	return answers, nil
+}
+
+// wanted are the keys a load asks for, each once, in the order first needed.
+type wanted struct {
+	ids   []string
+	keys  []map[string]any
+	slots []*slot
+}
+
+func (w *wanted) add(id string, key map[string]any, loading *slot) {
+	w.ids = append(w.ids, id)
+	w.keys = append(w.keys, key)
+	w.slots = append(w.slots, loading)
+}
+
+// fill settles a batch's slots: with each value, or every one with the batch's error.
+func (w *wanted) fill(values []checked, rows []map[string]any, err error) {
+	for index, loading := range w.slots {
+		if err == nil {
+			loading.value = values[index]
+			loading.row = rows[index]
+		}
+
+		loading.err = err
+
+		close(loading.done)
+	}
+}
+
+// isUnmatched reports whether a relational fact's key matches no row of its relation: a key column is null, or the
+// relation matches the subject and there is none (SPEC.md section 7.5).
+func (g *Gate) isUnmatched(entry *tierEntry, values []any) bool {
+	if entry.relation == "" {
+		return false
+	}
+
+	for _, value := range values {
+		if value == nil {
+			return true
+		}
+	}
+
+	return entry.relation == "keyAndSubject" && g.checked.subject == nil
+}
+
+// absentOf is a relational fact's value for a key matching no row: an empty set, a null record, or false.
+func absentOf(typ *valueType) checked {
+	if typ.kind == setType {
+		return checked{value: valueSet{}, raw: []any{}}
+	}
+
+	if typ.kind == recordType {
+		return checked{value: nil, raw: nil}
+	}
+
+	return checked{value: false, raw: false}
+}
+
+func pick(values map[string]any, columns []string) map[string]any {
+	out := make(map[string]any, len(columns))
+	for _, column := range columns {
+		out[column] = values[column]
+	}
+
+	return out
+}
+
+func columnValues(values map[string]any, columns []string) []any {
+	out := make([]any, len(columns))
+	for index, column := range columns {
+		out[index] = values[column]
+	}
+
+	return out
+}
+
+// loadRowFact loads a row fact for the distinct keys of some rows that no call has asked for yet, in the order of the
+// rows, and awaits every key the rows need, including those another call is loading.
+func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entry *tierEntry, rows []*prepared) error {
+	factID := resource.name + "." + entry.name
+	needed := make([]*slot, 0, len(rows))
+	asking := wanted{ids: nil, keys: nil, slots: nil}
+
+	g.memo.mu.Lock()
+	byKey := slotsOf(g.memo.facts, factID)
+
+	for _, row := range rows {
+		values := columnValues(row.values, entry.key)
+		keyID := idOf(values)
+		loading, ok := byKey[keyID]
+
+		if !ok {
+			loading = newSlot(factID)
+			byKey[keyID] = loading
+
+			if g.isUnmatched(entry, values) {
+				// A null key matches no row of the relation, as `NULL = x` never holds in SQL: the absent value,
+				// without asking the loader
+				loading.value, loading.err = absentOf(entry.typ), nil
+				close(loading.done)
+			} else {
+				asking.add(keyID, pick(row.values, entry.key), loading)
+			}
+		}
+
+		needed = append(needed, loading)
+	}
+	g.memo.mu.Unlock()
+
+	if len(asking.ids) > 0 {
+		values, err := g.answerFacts(ctx, factID, resource.name, entry, asking)
+		asking.fill(values, make([]map[string]any, len(asking.ids)), err)
+	}
+
+	return waitAll(ctx, needed)
+}
+
+func (g *Gate) answerFacts(ctx context.Context, factID, resource string, entry *tierEntry, asking wanted) (
+	[]checked, error,
+) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			asking.fill(nil, nil, loaderError(factID, "panicked"))
+			panic(recovered)
+		}
+	}()
+
+	answers, err := g.callLoader(ctx, factID, g.sources.rowFact(resource, entry.name), asking.keys)
+	if err != nil {
+		return nil, err
+	}
+
+	values := make([]checked, len(answers))
+
+	for index, answer := range answers {
+		read, message := checkValue(entry.typ, answer.Value, true)
+		if message != "" {
+			return nil, loaderError(factID, "key %s: %s", asking.ids[index], message)
+		}
+
+		values[index] = read
+	}
+
+	return values, nil
+}
+
+// keyRef is a key to load a row by: its id and its columns, as rules read them.
+type keyRef struct {
+	id  string
+	key map[string]any
+}
+
+// loadRows loads rows by key through the resource's loader, memoized for the gate: keys another call is loading are
+// awaited, not asked again. It returns each key's row, nil when there is none.
+func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []keyRef) (map[string]map[string]any,
+	error,
+) {
+	needed := make([]*slot, 0, len(keys))
+	asking := wanted{ids: nil, keys: nil, slots: nil}
+
+	g.memo.mu.Lock()
+	byKey := slotsOf(g.memo.rows, resource.name)
+
+	asked := map[string]*slot{}
+
+	for _, key := range keys {
+		loading, ok := byKey[key.id]
+		if !ok {
+			loading, ok = asked[key.id]
+		}
+
+		if !ok {
+			loading = newSlot(resource.name)
+			asked[key.id] = loading
+			asking.add(key.id, key.key, loading)
+		}
+
+		needed = append(needed, loading)
+	}
+
+	loader := g.sources.load(resource.name)
+	if len(asking.ids) > 0 && loader == nil {
+		g.memo.mu.Unlock()
+
+		return nil, usageError("no loader for %s (Sources.Resources[%q].Load)", resource.name, resource.name)
+	}
+
+	maps.Copy(byKey, asked)
+	g.memo.mu.Unlock()
+
+	if len(asking.ids) > 0 {
+		rows, err := g.answerRows(ctx, resource, loader, asking)
+		asking.fill(make([]checked, len(asking.ids)), rows, err)
+	}
+
+	if err := waitAll(ctx, needed); err != nil {
+		return nil, err
+	}
+
+	out := make(map[string]map[string]any, len(keys))
+	for index, key := range keys {
+		out[key.id] = needed[index].row
+	}
+
+	return out, nil
+}
+
+func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loader BatchLoader, asking wanted) (
+	[]map[string]any, error,
+) {
+	defer func() {
+		if recovered := recover(); recovered != nil {
+			asking.fill(nil, nil, loaderError(resource.name, "panicked"))
+			panic(recovered)
+		}
+	}()
+
+	answers, err := g.callLoader(ctx, resource.name, loader, asking.keys)
+	if err != nil {
+		return nil, err
+	}
+
+	rows := make([]map[string]any, len(answers))
+
+	for index, answer := range answers {
+		if answer.Value == nil {
+			continue
+		}
+
+		row, ok := answer.Value.(map[string]any)
+		if ok {
+			row = copyColumns(resource, row)
+		}
+
+		if !ok || keyIDOf(resource, row) != asking.ids[index] {
+			return nil, loaderError(resource.name, "answered key %s with a row of another key",
+				jsonText(asking.keys[index]))
+		}
+
+		rows[index] = row
+	}
+
+	return rows, nil
+}
+
+// copyColumns copies the declared columns a loaded row has, so the memo holds a row no later change to the loader's
+// map reaches: sets and records are copied too.
+func copyColumns(resource *compiledResource, row map[string]any) map[string]any {
+	out := map[string]any{}
+
+	for _, column := range resource.columnNames {
+		value, ok := row[column]
+		if !ok {
+			continue
+		}
+
+		// A value that doesn't match its type is copied as is, and fails when a call reads it
+		if read, message := checkValue(resource.columns[column], value, true); message == "" {
+			value = read.raw
+		}
+
+		out[column] = value
+	}
+
+	return out
+}
+
+// keyIDOf is the key id of a loaded row, from its key columns as rules read them, or "" when a key column doesn't
+// hold a value of its type.
+func keyIDOf(resource *compiledResource, row map[string]any) string {
+	values := make([]any, len(resource.key))
+
+	for index, column := range resource.key {
+		value, present := row[column]
+
+		read, message := checkValue(resource.columns[column], value, present)
+		if message != "" {
+			return ""
+		}
+
+		values[index] = read.value
+	}
+
+	return idOf(values)
+}

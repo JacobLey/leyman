@@ -1,0 +1,191 @@
+package lamassu
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+)
+
+// LoaderContext is what every loader receives besides its keys (SPEC.md section 7.2): the principal's subject as
+// rules read it (a string or an int64, nil for an unbounded service) and the gate's now.
+type LoaderContext struct {
+	Subject any
+	Now     int64
+}
+
+// FactLoader loads a viewer fact: its value, of the fact's declared type, or nil for null. An error fails the call
+// that needed the fact, unchanged, and every later call that needs it.
+type FactLoader func(ctx context.Context, loader LoaderContext) (any, error)
+
+// BatchLoader loads a row fact or rows by key (SPEC.md section 7.2). It receives distinct keys, each an object of the
+// fact's (or the resource's) key columns with the values as rules read them (strings, int64s or booleans), and
+// returns one [Answer] per key, in order: for a row fact its value, and for rows the row, or nil when there is none.
+// An unanswered key, a missing or extra answer, a value of the wrong type or a row of another key is a [KindLoader]
+// error, and an error it returns fails the call unchanged: either way the gate fails closed, for every key it asked.
+type BatchLoader func(ctx context.Context, loader LoaderContext, keys []map[string]any) ([]Answer, error)
+
+// Answer is a [BatchLoader]'s answer for one key. Its zero value is no answer, which fails closed: nil is a null (or
+// no row) only when Answered is set, so a loader that forgets a key is never read as answering null.
+type Answer struct {
+	Value    any
+	Answered bool
+}
+
+// AnswerOf answers a key with a value, which may be nil.
+func AnswerOf(value any) Answer {
+	return Answer{Value: value, Answered: true}
+}
+
+// Sources are what a gate loads facts and rows through (SPEC.md section 7). A nil loader is not given.
+type Sources struct {
+	// Facts are the viewer facts' loaders, by name.
+	Facts map[string]FactLoader
+	// Resources are each resource's loaders, by resource name.
+	Resources map[string]ResourceSources
+}
+
+// ResourceSources are one resource's loaders.
+type ResourceSources struct {
+	// Load loads rows by key, for reads by key and delegations to the resource's views.
+	Load BatchLoader
+	// Facts are the row facts' loaders, by name.
+	Facts map[string]BatchLoader
+}
+
+func (s *Sources) viewerFact(name string) FactLoader {
+	return s.Facts[name]
+}
+
+func (s *Sources) rowFact(resource, name string) BatchLoader {
+	return s.Resources[resource].Facts[name]
+}
+
+func (s *Sources) load(resource string) BatchLoader {
+	return s.Resources[resource].Load
+}
+
+// checkSources checks the sources name only viewer facts, resources and row facts the policy declares: a name it
+// doesn't know is most likely a typo, which would leave the fact it was meant for without a source.
+func (p *Policy) checkSources(sources *Sources) error {
+	for _, name := range sortedKeys(sources.Facts) {
+		if _, ok := p.viewerFacts[name]; !ok && sources.Facts[name] != nil {
+			return usageError("sources.Facts names %q, which isn't a viewer fact of the policy", name)
+		}
+	}
+
+	for _, name := range sortedKeys(sources.Resources) {
+		resource, ok := p.resources[name]
+		if !ok {
+			return usageError("sources.Resources names %q, which isn't a resource of the policy", name)
+		}
+
+		facts := sources.Resources[name].Facts
+		for _, fact := range sortedKeys(facts) {
+			if _, ok := resource.rowFacts[fact]; !ok && facts[fact] != nil {
+				return usageError("sources.Resources[%q].Facts names %q, which isn't a row fact of %s", name, fact,
+					name)
+			}
+		}
+	}
+
+	return nil
+}
+
+// missingSources lists the sources deny rules read that the gate wasn't given, in policy order.
+func (p *Policy) missingSources(sources *Sources) []string {
+	missing := []string{}
+
+	for _, fact := range p.required.viewerFacts {
+		if sources.viewerFact(fact) == nil {
+			missing = append(missing, "Facts["+jsonText(fact)+"]")
+		}
+	}
+
+	for _, resource := range sortedKeys(p.required.rowFacts) {
+		for _, fact := range p.required.rowFacts[resource] {
+			if sources.rowFact(resource, fact) == nil {
+				missing = append(missing, "Resources["+jsonText(resource)+"].Facts["+jsonText(fact)+"]")
+			}
+		}
+	}
+
+	for _, resource := range p.required.loaders {
+		if sources.load(resource) == nil {
+			missing = append(missing, "Resources["+jsonText(resource)+"].Load")
+		}
+	}
+
+	return missing
+}
+
+// isProvided reports whether the gate can load a tier: a viewer or row fact needs its loader, and a delegation the
+// target resource's Load, unless it's a self-delegation.
+func (s *Sources) isProvided(resource string, entry *tierEntry) bool {
+	if entry.kind == tierViewer {
+		return s.viewerFact(entry.name) != nil
+	}
+
+	if entry.kind == tierRow {
+		return s.rowFact(resource, entry.name) != nil
+	}
+
+	return entry.self || s.load(entry.resource) != nil
+}
+
+// AuditKind is the kind of an [AuditEntry] (SPEC.md section 7.6).
+type AuditKind string
+
+// The kinds of [AuditEntry].
+const (
+	// AuditUnboundedService is written when a gate is created for an [UnboundedService].
+	AuditUnboundedService AuditKind = kindUnboundedService
+	// AuditBypass is written on each [Gate.UnsafeBypass], before it returns the rows.
+	AuditBypass AuditKind = "bypass"
+	// AuditCodeRule is written once per call and code rule it ran, after the call's evaluation.
+	AuditCodeRule AuditKind = "code-rule"
+)
+
+// AuditEntry is what the audit sink receives (SPEC.md section 7.6). Each kind has only some of the fields, as its
+// JSON form shows.
+type AuditEntry struct {
+	Kind      AuditKind
+	Principal Principal
+	// Resource is a bypass's, or that of the rows a code rule ran for.
+	Resource string
+	// Rule is a code rule's name.
+	Rule string
+	// Keys are a bypass's rows', or those of the rows a code rule ran for, each once, in first-run order.
+	Keys []map[string]any
+	// Reason is an unbounded service's or a bypass's.
+	Reason string
+	Now    int64
+}
+
+// AuditSink receives audit entries, one at a time. An error fails the call that wrote the entry, unchanged (or, for
+// an unbounded service, creating the gate).
+type AuditSink func(ctx context.Context, entry AuditEntry) error
+
+// MarshalJSON writes the entry as SPEC.md section 7.6 does: only its kind's fields.
+func (e AuditEntry) MarshalJSON() ([]byte, error) {
+	out := map[string]any{keyKind: e.Kind, "principal": e.Principal, "now": e.Now}
+
+	switch e.Kind {
+	case AuditUnboundedService:
+		out[keyReason] = e.Reason
+	case AuditBypass:
+		out["resource"] = e.Resource
+		out["keys"] = e.Keys
+		out[keyReason] = e.Reason
+	case AuditCodeRule:
+		out["resource"] = e.Resource
+		out["rule"] = e.Rule
+		out["keys"] = e.Keys
+	}
+
+	data, err := json.Marshal(out)
+	if err != nil {
+		return nil, fmt.Errorf("lamassu: writing an audit entry: %w", err)
+	}
+
+	return data, nil
+}

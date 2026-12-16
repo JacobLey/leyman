@@ -106,3 +106,21 @@ func shapeError(path, format string, args ...any) *Error {
 func meaningError(path, format string, args ...any) *Error {
 	return policyError(KindMeaning, path, format, args...)
 }
+
+func usageError(format string, args ...any) *Error {
+	return policyError(KindUsage, "", format, args...)
+}
+
+// rowError is a bad column of a row the caller handed in.
+func rowError(resource, column, message string) *Error {
+	return policyError(KindRow, "", "%s.%s %s", resource, column, message)
+}
+
+// loaderError is a loader, named by what it loads, that broke its contract.
+func loaderError(name, format string, args ...any) *Error {
+	return policyError(KindLoader, "", "loader "+name+": "+format, args...)
+}
+
+func deniedError(verdicts []Verdict) *Error {
+	return &Error{Kind: KindDenied, Path: "", Message: "", Verdicts: verdicts}
+}

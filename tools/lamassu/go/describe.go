@@ -55,7 +55,7 @@ type TierDescription struct {
 
 // MarshalJSON writes the tier as the specification does: only its kind's fields.
 func (t TierDescription) MarshalJSON() ([]byte, error) {
-	fields := map[string]any{"tier": t.Tier, "kind": t.Kind, keyName: t.Name, "readByDeny": t.ReadByDeny}
+	fields := map[string]any{"tier": t.Tier, keyKind: t.Kind, keyName: t.Name, "readByDeny": t.ReadByDeny}
 
 	switch t.Kind {
 	case string(tierRow):

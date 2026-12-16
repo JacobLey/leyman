@@ -52,6 +52,8 @@ const (
 	keyMayLoseVisibility = "mayLoseVisibility"
 	keyCondition         = "condition"
 	keyReason            = "reason"
+	keyKind              = "kind"
+	keyScope             = "scope"
 )
 
 type typeKind int

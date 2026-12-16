@@ -1,0 +1,909 @@
+package lamassu
+
+import (
+	"context"
+	"slices"
+	"strconv"
+)
+
+// Deciding rows and views in tiers (SPEC.md sections 7.4 and 8).
+
+// prepared is a row as a call read it: a snapshot of the columns it needs as given (for code rules and the rows it
+// returns), the same columns as rules read them, and its key.
+type prepared struct {
+	snapshot map[string]any
+	values   map[string]any
+	key      map[string]any
+	keyID    string
+}
+
+// failure builds the error for a bad column of a row: a row error for rows handed in, a loader error for loaded rows,
+// a usage error for keys handed in.
+type failure func(column, message string) error
+
+func rowFailure(resource string) failure {
+	return func(column, message string) error {
+		return rowError(resource, column, message)
+	}
+}
+
+func loaderFailure(resource string) failure {
+	return func(column, message string) error {
+		return loaderError(resource, "%s %s", column, message)
+	}
+}
+
+func keyFailure(column, message string) error {
+	return usageError("key %s %s", column, message)
+}
+
+// prepare reads the columns a call needs from a row, each once, checking each against its declared type.
+func prepare(resource *compiledResource, row map[string]any, columns []string, fail failure) (*prepared, error) {
+	if row == nil {
+		return nil, fail("*", "must be an object, not nil")
+	}
+
+	out := &prepared{
+		snapshot: make(map[string]any, len(columns)), values: make(map[string]any, len(columns)), key: nil, keyID: "",
+	}
+
+	for _, column := range columns {
+		value, present := row[column]
+
+		read, message := checkValue(resource.columns[column], value, present)
+		if message != "" {
+			return nil, fail(column, message)
+		}
+
+		out.values[column] = read.value
+		out.snapshot[column] = read.raw
+	}
+
+	out.key = pick(out.values, resource.key)
+	out.keyID = idOf(columnValues(out.values, resource.key))
+
+	return out, nil
+}
+
+// mode is how a call evaluates: normal stops at the first decision, explain evaluates every rule, and copy runs only
+// copy-safe rules.
+type mode uint8
+
+const (
+	modeNormal mode = iota
+	modeExplain
+	modeCopy
+)
+
+// columnsFor are the columns deciding some views reads from a row: the key, then the columns of every deny, allow and
+// near rule of the views (whoever asks, so a row that works for one principal works for every one), including those
+// of views of the same row they delegate to.
+func columnsFor(resource *compiledResource, views []*compiledView, evaluation mode) *orderedSet {
+	columns := newOrderedSet()
+	for _, column := range resource.key {
+		columns.add(column)
+	}
+
+	for _, view := range views {
+		for _, rule := range slices.Concat(view.deny, view.allow, view.near) {
+			if evaluation != modeCopy || rule.copySafe {
+				addRuleColumns(resource, rule, columns)
+			}
+		}
+	}
+
+	return columns
+}
+
+// addRuleColumns adds the columns a rule reads, and those of the views of the same row it delegates to.
+func addRuleColumns(resource *compiledResource, rule *compiledRule, columns *orderedSet) {
+	for _, column := range rule.columns {
+		columns.add(column)
+	}
+
+	for _, tier := range rule.tiers {
+		entry := resource.tiers[tier-1]
+		if entry.kind != tierVisible || !entry.self {
+			continue
+		}
+
+		for _, column := range columnsFor(resource, []*compiledView{resource.views[entry.view]}, modeNormal).items {
+			columns.add(column)
+		}
+	}
+}
+
+// Rule outcomes, as verdicts write them; the empty outcome is none yet, `not-evaluated`.
+const (
+	outcomeAllow         = "allow"
+	outcomeDeny          = "deny"
+	outcomeNo            = "no"
+	outcomeUnknown       = "unknown"
+	outcomeNeedsFreshRow = "needs-fresh-row"
+	outcomeOutsideScope  = "outside-scope"
+	outcomeNotEvaluated  = "not-evaluated"
+)
+
+// Decisions and what decided them.
+const (
+	decisionAllow     = "allow"
+	decisionDeny      = "deny"
+	decisionRecheck   = "recheck"
+	decidedNoAllow    = "no-allow"
+	decidedNotFound   = "not-found"
+	decidedUnbounded  = kindUnboundedService
+	decidedFreshRow   = outcomeNeedsFreshRow
+	decidedOutOfScope = outcomeOutsideScope
+)
+
+type ruleState struct {
+	rule      *compiledRule
+	evaluated bool
+	value     partial
+	outcome   string
+	causes    cause
+	missing   []string
+}
+
+type decision struct {
+	decision  string
+	decidedBy DecidedBy
+	definite  bool
+	tier      int
+}
+
+type unit struct {
+	row         *prepared
+	view        *compiledView
+	denies      []*ruleState
+	allows      []*ruleState
+	unsafeDeny  bool
+	unsafeAllow bool
+	allowHeld   *ruleState
+	decided     *decision
+	verdict     *Verdict
+}
+
+type pair struct {
+	row  *prepared
+	view *compiledView
+}
+
+// call is one public call: the rules it plays, and the code rules it ran, for the audit.
+type call struct {
+	play play
+	code []*codeUse
+}
+
+type codeUse struct {
+	resource string
+	rule     string
+	keys     []map[string]any
+	seen     map[string]bool
+}
+
+func (c *call) ran(code *compiledCode, row *prepared) {
+	index := slices.IndexFunc(c.code, func(use *codeUse) bool {
+		return use.resource == code.resource && use.rule == code.name
+	})
+	if index < 0 {
+		index = len(c.code)
+		c.code = append(c.code, &codeUse{resource: code.resource, rule: code.name, keys: nil, seen: map[string]bool{}})
+	}
+
+	use := c.code[index]
+	if !use.seen[row.keyID] {
+		use.seen[row.keyID] = true
+		use.keys = append(use.keys, row.key)
+	}
+}
+
+// flush writes a call's code-rule entries to the audit sink, one at a time, in the order each first ran.
+func (g *Gate) flush(ctx context.Context, done *call) error {
+	for _, use := range done.code {
+		entry := g.entry(AuditCodeRule)
+		entry.Resource, entry.Rule, entry.Keys = use.resource, use.rule, use.keys
+
+		if err := g.audit(ctx, entry); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// evaluation evaluates rows of one resource for some views, in tiers.
+type evaluation struct {
+	gate     *Gate
+	resource *compiledResource
+	mode     mode
+	call     *call
+	settling bool
+	tier     int
+	// selfVisible are self-delegation standings, by tier and row.
+	selfVisible map[int]map[*prepared]partial
+}
+
+func newState(rule *compiledRule, evaluation mode) *ruleState {
+	state := &ruleState{rule: rule, evaluated: false, value: boolean(false), outcome: "", causes: 0, missing: nil}
+	if evaluation == modeCopy && !rule.copySafe {
+		state.outcome = outcomeNeedsFreshRow
+	}
+
+	return state
+}
+
+func anyUnsafe(rules []*compiledRule) bool {
+	return slices.ContainsFunc(rules, func(rule *compiledRule) bool { return !rule.copySafe })
+}
+
+// run decides each pair (SPEC.md section 7.4), returning the units in the order of the pairs.
+func (g *Gate) run(ctx context.Context, resource *compiledResource, pairs []pair, evaluating mode, current *call,
+	settling bool,
+) ([]*unit, error) {
+	state := &evaluation{
+		gate: g, resource: resource, mode: evaluating, call: current, settling: settling, tier: 0,
+		selfVisible: map[int]map[*prepared]partial{},
+	}
+	units := make([]*unit, len(pairs))
+	active := []*unit{}
+
+	for index, decided := range pairs {
+		rules := decided.view.inPlay(current.play)
+		decidedUnit := &unit{
+			row: decided.row, view: decided.view, denies: make([]*ruleState, len(decided.view.deny)),
+			allows: make([]*ruleState, len(rules)), unsafeDeny: evaluating == modeCopy && anyUnsafe(decided.view.deny),
+			unsafeAllow: evaluating == modeCopy && anyUnsafe(rules), allowHeld: nil, decided: nil, verdict: nil,
+		}
+
+		for at, rule := range decided.view.deny {
+			decidedUnit.denies[at] = newState(rule, evaluating)
+		}
+
+		for at, rule := range rules {
+			decidedUnit.allows[at] = newState(rule, evaluating)
+		}
+
+		units[index] = decidedUnit
+
+		if !g.inScope(decided.view.id) {
+			decidedUnit.decided = &decision{
+				decision: decisionDeny, decidedBy: DecidedBy{Kind: decidedOutOfScope, Rule: ""}, definite: false,
+				tier: 0,
+			}
+
+			for _, rule := range slices.Concat(decidedUnit.denies, decidedUnit.allows) {
+				rule.outcome = outcomeOutsideScope
+			}
+
+			continue
+		}
+
+		active = append(active, decidedUnit)
+	}
+
+	if err := state.loop(ctx, active); err != nil {
+		return nil, err
+	}
+
+	for _, decided := range units {
+		decided.verdict = buildVerdict(resource.name, decided)
+	}
+
+	return units, nil
+}
+
+// loop steps every active unit at tier 0, then for each tier loads it for the rows that need it and steps the units
+// that still have a relevant rule, until none has.
+func (e *evaluation) loop(ctx context.Context, active []*unit) error {
+	if err := e.stepAll(active); err != nil {
+		return err
+	}
+
+	open := e.stillOpen(active)
+	for e.tier = 1; e.tier <= len(e.resource.tiers) && len(open) > 0; e.tier++ {
+		entry := e.resource.tiers[e.tier-1]
+
+		if needing := e.needing(open); len(needing) > 0 && e.gate.sources.isProvided(e.resource.name, entry) {
+			if err := e.load(ctx, entry, needing); err != nil {
+				return err
+			}
+		}
+
+		if err := e.stepAll(open); err != nil {
+			return err
+		}
+
+		open = e.stillOpen(open)
+	}
+
+	return nil
+}
+
+func (e *evaluation) stepAll(units []*unit) error {
+	for _, current := range units {
+		if err := e.step(current); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}
+
+// needing are the rows of units with a relevant rule waiting on this tier, each once, in order.
+func (e *evaluation) needing(open []*unit) []*prepared {
+	needing := []*prepared{}
+
+	for _, current := range open {
+		waits := slices.ContainsFunc(e.relevant(current), func(rule *ruleState) bool {
+			return rule.evaluated && rule.value.waitsOn(e.tier)
+		})
+		if waits && !slices.Contains(needing, current.row) {
+			needing = append(needing, current.row)
+		}
+	}
+
+	return needing
+}
+
+func (e *evaluation) stillOpen(units []*unit) []*unit {
+	open := []*unit{}
+
+	for _, current := range units {
+		if len(e.relevant(current)) > 0 {
+			open = append(open, current)
+		}
+	}
+
+	return open
+}
+
+// isUnsettled is a delegation's unit, denied on unknowns, not yet known to be definitely denied: it keeps being
+// evaluated, since `visible` reads the difference.
+func (e *evaluation) isUnsettled(current *unit) bool {
+	return e.settling && current.decided != nil && current.decided.decision == decisionDeny &&
+		!current.decided.definite
+}
+
+// isRefutable is a unit whose rules in play could all still be definitely false, which would make a denial
+// definite.
+func (e *evaluation) isRefutable(current *unit) bool {
+	return e.call.play != playUnbounded && !slices.ContainsFunc(current.allows, func(rule *ruleState) bool {
+		return rule.outcome != "" && rule.outcome != outcomeNo
+	})
+}
+
+func pending(rules ...[]*ruleState) []*ruleState {
+	out := []*ruleState{}
+
+	for _, rule := range slices.Concat(rules...) {
+		if rule.outcome == "" {
+			out = append(out, rule)
+		}
+	}
+
+	return out
+}
+
+func (e *evaluation) relevant(current *unit) []*ruleState {
+	if e.mode == modeExplain {
+		return pending(current.denies, current.allows)
+	}
+
+	if current.decided == nil {
+		if current.allowHeld == nil {
+			return pending(current.denies, current.allows)
+		}
+
+		return pending(current.denies)
+	}
+
+	if e.isUnsettled(current) {
+		if e.isRefutable(current) {
+			return pending(current.denies, current.allows)
+		}
+
+		return pending(current.denies)
+	}
+
+	return nil
+}
+
+func (e *evaluation) env(row *prepared) *env {
+	return &env{
+		row: row.values, rawRow: row.snapshot, after: nil, context: e.gate.ruleContext(),
+		fact: func(tier int) fact { return e.factOf(row, tier) },
+		onCode: func(code *compiledCode) {
+			e.call.ran(code, row)
+		},
+	}
+}
+
+// targetKey is the key a delegation points to from a row, or false when a via value is null.
+func (e *evaluation) targetKey(entry *tierEntry, row *prepared) (keyRef, bool) {
+	values := columnValues(row.values, entry.via)
+	if slices.Contains(values, nil) {
+		return keyRef{id: "", key: nil}, false
+	}
+
+	target := e.gate.policy.resources[entry.resource]
+	key := make(map[string]any, len(values))
+
+	for index, column := range target.key {
+		key[column] = values[index]
+	}
+
+	return keyRef{id: idOf(values), key: key}, true
+}
+
+func loadedFact(value, raw any) fact {
+	return fact{state: factLoaded, value: value, raw: raw, unknown: boolean(false)}
+}
+
+func pendingFact() fact {
+	return fact{state: factPending, value: nil, raw: nil, unknown: boolean(false)}
+}
+
+func unknownFact(unknown partial) fact {
+	return fact{state: factUnknown, value: nil, raw: nil, unknown: unknown}
+}
+
+func standingFact(standing partial, ok bool) fact {
+	if !ok {
+		return pendingFact()
+	}
+
+	if standing.kind == valueUnknown {
+		return unknownFact(standing)
+	}
+
+	return loadedFact(standing.kind == valueTrue, standing.kind == valueTrue)
+}
+
+func slotFact(loaded *slot) fact {
+	if loaded == nil || !loaded.settled() {
+		return pendingFact()
+	}
+
+	return loadedFact(loaded.value.value, loaded.value.raw)
+}
+
+// factOf is a tier's value for a row (SPEC.md section 6). What needs no load holds at every tier: a null via value,
+// a view outside scope, a missing source.
+func (e *evaluation) factOf(row *prepared, tier int) fact {
+	entry := e.resource.tiers[tier-1]
+
+	if entry.kind == tierVisible {
+		if _, ok := e.targetKey(entry, row); !ok {
+			return loadedFact(false, false)
+		}
+
+		if !e.gate.inScope(entry.viewID()) {
+			return unknownFact(unknownOf(causeOutsideScope))
+		}
+	}
+
+	if !e.gate.sources.isProvided(e.resource.name, entry) {
+		return unknownFact(unknownOf(causeMissingSource, tier))
+	}
+
+	if tier > e.tier {
+		return pendingFact()
+	}
+
+	memo := &e.gate.memo
+	memo.mu.Lock()
+	defer memo.mu.Unlock()
+
+	switch entry.kind {
+	case tierViewer:
+		return slotFact(memo.viewer[entry.name])
+	case tierRow:
+		return slotFact(memo.facts[e.resource.name+"."+entry.name][idOf(columnValues(row.values, entry.key))])
+	case tierVisible:
+	}
+
+	if entry.self {
+		standing, ok := e.selfVisible[tier][row]
+
+		return standingFact(standing, ok)
+	}
+
+	target, _ := e.targetKey(entry, row)
+	standing, ok := memo.visible[e.visibleID(entry.viewID(), target.id)]
+
+	return standingFact(standing, ok)
+}
+
+func (e *evaluation) visibleID(viewID, keyID string) string {
+	return strconv.Itoa(int(e.call.play)) + ":" + viewID + ":" + keyID
+}
+
+// reevaluate evaluates a rule again with the facts now available, when it was never evaluated or it waits on this
+// tier, and returns its outcome afterwards.
+func (e *evaluation) reevaluate(rule *ruleState, rowEnv *env) (string, error) {
+	if rule.evaluated && !rule.value.waitsOn(e.tier) {
+		return rule.outcome, nil
+	}
+
+	value, err := rowEnv.evaluate(rule.rule.condition)
+	if err != nil {
+		return "", err
+	}
+
+	rule.evaluated, rule.value = true, value
+
+	switch value.kind {
+	case valueTrue:
+		rule.outcome = outcomeAllow
+		if rule.rule.kind == ruleDeny {
+			rule.outcome = outcomeDeny
+		}
+	case valueFalse:
+		rule.outcome = outcomeNo
+	case valueUnknown:
+		rule.outcome = outcomeUnknown
+		rule.causes = value.causes
+		tiers := slices.Compact(slices.Sorted(slices.Values(value.missing)))
+
+		rule.missing = make([]string, len(tiers))
+		for index, tier := range tiers {
+			rule.missing[index] = e.resource.tiers[tier-1].name
+		}
+	case valueWaiting:
+	}
+
+	return rule.outcome, nil
+}
+
+func (e *evaluation) allowed(current *unit) *decision {
+	if current.unsafeDeny {
+		return &decision{
+			decision: decisionRecheck, decidedBy: DecidedBy{Kind: decidedFreshRow, Rule: ""}, definite: false,
+			tier: e.tier,
+		}
+	}
+
+	decidedBy := DecidedBy{Kind: decidedUnbounded, Rule: ""}
+	if current.allowHeld != nil {
+		decidedBy = DecidedBy{Kind: string(current.allowHeld.rule.kind), Rule: current.allowHeld.rule.name}
+	}
+
+	return &decision{decision: decisionAllow, decidedBy: decidedBy, definite: true, tier: e.tier}
+}
+
+func withOutcome(rules []*ruleState, outcome string) *ruleState {
+	index := slices.IndexFunc(rules, func(rule *ruleState) bool { return rule.outcome == outcome })
+	if index < 0 {
+		return nil
+	}
+
+	return rules[index]
+}
+
+func (e *evaluation) stepDenies(current *unit, rowEnv *env) error {
+	for _, rule := range current.denies {
+		if rule.outcome == "" && (e.mode == modeExplain || current.decided == nil || e.isUnsettled(current)) {
+			if _, err := e.reevaluate(rule, rowEnv); err != nil {
+				return err
+			}
+		}
+	}
+
+	if current.decided != nil {
+		return nil
+	}
+
+	// An unknown deny rule holds too; one that definitely holds names the decision when there is one
+	held := withOutcome(current.denies, outcomeDeny)
+	if held == nil {
+		held = withOutcome(current.denies, outcomeUnknown)
+	}
+
+	if held != nil {
+		current.decided = &decision{
+			decision: decisionDeny, decidedBy: DecidedBy{Kind: string(ruleDeny), Rule: held.rule.name},
+			definite: held.outcome == outcomeDeny, tier: e.tier,
+		}
+	}
+
+	return nil
+}
+
+func (e *evaluation) stepAllows(current *unit, rowEnv *env) error {
+	// Only while choosing does a rule that holds become the one that held; explain evaluates the rest anyway
+	isChoosing := current.decided == nil && current.allowHeld == nil
+
+	for _, rule := range current.allows {
+		if rule.outcome != "" || !e.evaluatesAllow(current, isChoosing) {
+			continue
+		}
+
+		outcome, err := e.reevaluate(rule, rowEnv)
+		if err != nil {
+			return err
+		}
+
+		if isChoosing && outcome == outcomeAllow && current.allowHeld == nil {
+			current.allowHeld = rule
+		}
+	}
+
+	return nil
+}
+
+// evaluatesAllow reports whether a step evaluates the next rule in play without an outcome: in explain mode every
+// one, while choosing each until one has held, and while settling each while every one is `no` or without one.
+func (e *evaluation) evaluatesAllow(current *unit, isChoosing bool) bool {
+	if e.mode == modeExplain || (isChoosing && current.allowHeld == nil) {
+		return true
+	}
+
+	return e.isUnsettled(current) && e.isRefutable(current)
+}
+
+func everyOutcome(rules []*ruleState, test func(outcome string) bool) bool {
+	return !slices.ContainsFunc(rules, func(rule *ruleState) bool { return !test(rule.outcome) })
+}
+
+func (e *evaluation) step(current *unit) error {
+	rowEnv := e.env(current.row)
+
+	if err := e.stepDenies(current, rowEnv); err != nil {
+		return err
+	}
+
+	if err := e.stepAllows(current, rowEnv); err != nil {
+		return err
+	}
+
+	if current.decided != nil {
+		e.settle(current)
+
+		return nil
+	}
+
+	e.decideAfterRules(current)
+
+	return nil
+}
+
+// settle makes a settling unit's denial definite once a deny rule has outcome `deny`, or (unless the principal is an
+// unbounded service) every rule in play is `no`.
+func (e *evaluation) settle(current *unit) {
+	isNo := func(outcome string) bool { return outcome == outcomeNo }
+	if e.isUnsettled(current) && (withOutcome(current.denies, outcomeDeny) != nil ||
+		(e.call.play != playUnbounded && everyOutcome(current.allows, isNo))) {
+		current.decided.definite = true
+	}
+}
+
+// decideAfterRules decides a unit no deny rule has denied (SPEC.md section 7.4, step 4).
+func (e *evaluation) decideAfterRules(current *unit) {
+	isPendingDeny := withOutcome(current.denies, "") != nil
+	if e.call.play == playUnbounded || current.allowHeld != nil {
+		if !isPendingDeny {
+			current.decided = e.allowed(current)
+		}
+
+		return
+	}
+
+	if !everyOutcome(current.allows, func(outcome string) bool { return outcome != "" }) {
+		return
+	}
+
+	if !current.unsafeAllow {
+		current.decided = &decision{
+			decision: decisionDeny, decidedBy: DecidedBy{Kind: decidedNoAllow, Rule: ""},
+			definite: everyOutcome(current.allows, func(outcome string) bool { return outcome == outcomeNo }),
+			tier:     e.tier,
+		}
+	} else if !isPendingDeny {
+		current.decided = &decision{
+			decision: decisionRecheck, decidedBy: DecidedBy{Kind: decidedFreshRow, Rule: ""}, definite: false,
+			tier: e.tier,
+		}
+	}
+}
+
+// standingOf is what a delegation reads of a decided unit: true when allowed, false when definitely denied, and
+// otherwise unknown with the causes of its unknown rules.
+func standingOf(current *unit) partial {
+	if current.decided.decision == decisionAllow {
+		return boolean(true)
+	}
+
+	if current.decided.definite {
+		return boolean(false)
+	}
+
+	causes := cause(0)
+	for _, rule := range slices.Concat(current.denies, current.allows) {
+		causes |= rule.causes
+	}
+
+	return unknownOf(causes)
+}
+
+// load loads a tier for the rows that need it. A delegation decides the target view in a nested evaluation: of the
+// rows themselves for a self-delegation, or of the target rows loaded by key, recording each key's standing.
+func (e *evaluation) load(ctx context.Context, entry *tierEntry, rows []*prepared) error {
+	if entry.kind == tierViewer {
+		return e.gate.loadViewerFact(ctx, entry)
+	}
+
+	if entry.kind == tierRow {
+		return e.gate.loadRowFact(ctx, e.resource, entry, rows)
+	}
+
+	target := e.gate.policy.resources[entry.resource]
+	view := target.views[entry.view]
+	columns := columnsFor(target, []*compiledView{view}, modeNormal).items
+
+	if entry.self {
+		return e.loadSelf(ctx, target, view, columns, rows)
+	}
+
+	keys := e.undecidedTargets(entry, view, rows)
+	if len(keys) == 0 {
+		return nil
+	}
+
+	return e.loadDelegation(ctx, target, view, columns, keys)
+}
+
+// undecidedTargets are the distinct keys some rows delegate to whose standing isn't memoized, in the order first
+// needed. Only rows waiting on the delegation are here, so their via values aren't null. A target whose standing an
+// earlier call recorded isn't decided again, so its code rules don't run again (SPEC.md section 7.6).
+func (e *evaluation) undecidedTargets(entry *tierEntry, view *compiledView, rows []*prepared) []keyRef {
+	keys := []keyRef{}
+
+	e.gate.memo.mu.Lock()
+	defer e.gate.memo.mu.Unlock()
+
+	for _, row := range rows {
+		key, _ := e.targetKey(entry, row)
+		_, known := e.gate.memo.visible[e.visibleID(view.id, key.id)]
+
+		if !known && !slices.ContainsFunc(keys, func(other keyRef) bool { return other.id == key.id }) {
+			keys = append(keys, key)
+		}
+	}
+
+	return keys
+}
+
+// loadDelegation loads the target rows by key, decides the view for those found in one nested evaluation, settling,
+// and records each key's standing (false for a key with no row).
+func (e *evaluation) loadDelegation(ctx context.Context, target *compiledResource, view *compiledView,
+	columns []string, keys []keyRef,
+) error {
+	loaded, err := e.gate.loadRows(ctx, target, keys)
+	if err != nil {
+		return err
+	}
+
+	pairs := []pair{}
+	found := []string{}
+
+	for _, key := range keys {
+		if row := loaded[key.id]; row != nil {
+			targetRow, err := prepare(target, row, columns, loaderFailure(target.name))
+			if err != nil {
+				return err
+			}
+
+			pairs = append(pairs, pair{row: targetRow, view: view})
+			found = append(found, key.id)
+		}
+	}
+
+	units, err := e.gate.run(ctx, target, pairs, modeNormal, e.call, true)
+	if err != nil {
+		return err
+	}
+
+	e.gate.memo.mu.Lock()
+	defer e.gate.memo.mu.Unlock()
+
+	for _, key := range keys {
+		e.gate.memo.visible[e.visibleID(view.id, key.id)] = boolean(false)
+	}
+
+	for index, keyID := range found {
+		e.gate.memo.visible[e.visibleID(view.id, keyID)] = standingOf(units[index])
+	}
+
+	return nil
+}
+
+func (e *evaluation) loadSelf(ctx context.Context, target *compiledResource, view *compiledView, columns []string,
+	rows []*prepared,
+) error {
+	pairs := make([]pair, len(rows))
+
+	// The row's snapshot already holds, checked, every column the view's rules read (see columnsFor)
+	for index, row := range rows {
+		pairs[index] = pair{row: &prepared{
+			snapshot: pick(row.snapshot, columns), values: pick(row.values, columns), key: row.key, keyID: row.keyID,
+		}, view: view}
+	}
+
+	units, err := e.gate.run(ctx, target, pairs, modeNormal, e.call, true)
+	if err != nil {
+		return err
+	}
+
+	standings := make(map[*prepared]partial, len(rows))
+	for index, row := range rows {
+		standings[row] = standingOf(units[index])
+	}
+
+	e.selfVisible[e.tier] = standings
+
+	return nil
+}
+
+func outcomeOf(rule *ruleState) RuleOutcome {
+	out := RuleOutcome{
+		Kind: string(rule.rule.kind), Rule: rule.rule.name, Outcome: rule.outcome, Causes: nil, MissingFacts: nil,
+	}
+
+	if rule.outcome == "" {
+		out.Outcome = outcomeNotEvaluated
+	}
+
+	if rule.outcome == outcomeUnknown {
+		out.Causes = rule.causes.names()
+
+		if len(rule.missing) > 0 {
+			out.MissingFacts = rule.missing
+		}
+	}
+
+	return out
+}
+
+// reasonsOf is the deciding deny rule's reason, or for `no-allow` the reasons of the rules in play that have one,
+// without duplicates, in order; otherwise none (SPEC.md section 8).
+func reasonsOf(decided *decision, denies, allows []*ruleState) []string {
+	reasons := []string{}
+
+	if decided.decidedBy.Kind == string(ruleDeny) {
+		for _, rule := range denies {
+			if rule.rule.name == decided.decidedBy.Rule && rule.rule.hasReason {
+				reasons = append(reasons, rule.rule.reason)
+			}
+		}
+	}
+
+	if decided.decidedBy.Kind == decidedNoAllow {
+		for _, rule := range allows {
+			if rule.rule.hasReason && !slices.Contains(reasons, rule.rule.reason) {
+				reasons = append(reasons, rule.rule.reason)
+			}
+		}
+	}
+
+	return reasons
+}
+
+func buildVerdict(resource string, decided *unit) *Verdict {
+	verdict := verdictOf(resource, decided.row.key, decided.view.name, decided.decided, decided.denies, decided.allows)
+
+	return &verdict
+}
+
+func verdictOf(resource string, key map[string]any, view string, decided *decision, denies, allows []*ruleState,
+) Verdict {
+	rules := make([]RuleOutcome, 0, len(denies)+len(allows))
+	for _, rule := range slices.Concat(denies, allows) {
+		rules = append(rules, outcomeOf(rule))
+	}
+
+	return Verdict{
+		Resource: resource, Key: key, View: view, Decision: decided.decision, DecidedBy: decided.decidedBy,
+		Definite: decided.definite, Tier: decided.tier, Rules: rules, Reasons: reasonsOf(decided, denies, allows),
+	}
+}
