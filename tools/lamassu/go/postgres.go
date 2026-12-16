@@ -99,6 +99,10 @@ type PageQueryOptions struct {
 // PostgresTranslator turns scopes of one policy into Postgres SQL. Each method selects the same rows: every row the
 // gate allows, and exactly those when the scope is exact. Columns are compared as Postgres compares them, so compared
 // string columns need a deterministic collation (SPEC.md section 13).
+//
+// It expects a scope from [Gate.Scope] for the same policy. It checks the scope's resource, relations and delegations
+// against the bindings, but writes the rest as given. Selecting from a scope built by hand is safe for what callers
+// see, since a scope only narrows the candidates and the gate still decides every row; it just selects other rows.
 type PostgresTranslator struct {
 	policy   *Policy
 	bindings PostgresBindings

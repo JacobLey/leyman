@@ -13,6 +13,10 @@ import (
 // Scope is the set of rows a request may see for some views: a row is in it when some branch holds and the filter
 // holds, with SPEC.md section 4's three-valued meaning. When Exact, the gate allows every row it holds for;
 // otherwise it is widened (to true) at each leaf of Widened, and a superset the gate then narrows.
+//
+// Its fields are exported because a scope is SPEC.md's IR, for an app's own translator to read. Translators expect one
+// from [Gate.Scope]. A scope only narrows the candidates a page or count fetches: the gate still decides every row,
+// and [Gate.CountExact] hands the count function the gate's own scope.
 type Scope struct {
 	Resource string   `json:"resource"`
 	Views    []string `json:"views"`
