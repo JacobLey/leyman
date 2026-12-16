@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"reflect"
 	"slices"
 )
 
@@ -20,7 +21,8 @@ type ApplierInput struct {
 
 // ApplierRow is one row to write. Row is a new row with every column (create); Set holds only the columns an update
 // changes; Before is the row as the gate decided on it, with every column (update and delete), for a write
-// conditioned on it (`UPDATE ... WHERE` the row is still as decided). Each holds the values as handed in or loaded.
+// conditioned on it (`UPDATE ... WHERE` the row is still as decided). Each holds the values as handed in or loaded,
+// in maps and slices of its own: changing them changes nothing the gate or its caller holds.
 type ApplierRow struct {
 	Key    map[string]any
 	Row    map[string]any
@@ -51,6 +53,28 @@ func (a ApplierInput) MarshalJSON() ([]byte, error) {
 	}
 
 	return data, nil
+}
+
+// cloneRow copies a row the gate holds, and each set's slice, so an applier shares no memory with the gate or with the
+// rows its caller handed in. A set keeps its slice type.
+func cloneRow(row map[string]any) map[string]any {
+	if row == nil {
+		return nil
+	}
+
+	out := make(map[string]any, len(row))
+
+	for column, value := range row {
+		if list := reflect.ValueOf(value); list.Kind() == reflect.Slice {
+			copied := reflect.MakeSlice(list.Type(), list.Len(), list.Len())
+			reflect.Copy(copied, list)
+			value = copied.Interface()
+		}
+
+		out[column] = value
+	}
+
+	return out
 }
 
 // Applier is the app's write: it writes the rows and returns each as written (a delete, as it was), or nil for a row
@@ -143,13 +167,13 @@ func (g *Gate) Apply(ctx context.Context, approval *Approval, applier Applier) (
 	input := ApplierInput{Kind: kindOf(held.op), Resource: held.resource.name, Op: held.op.name, Rows: nil}
 
 	for _, entry := range held.entries {
-		row := ApplierRow{Key: entry.key, Row: nil, Set: entry.set, Before: nil}
+		row := ApplierRow{Key: cloneRow(entry.key), Row: nil, Set: cloneRow(entry.set), Before: nil}
 		if entry.before != nil {
-			row.Before = entry.before.snapshot
+			row.Before = cloneRow(entry.before.snapshot)
 		}
 
 		if input.Kind == keyCreate {
-			row.Row = entry.after.snapshot
+			row.Row = cloneRow(entry.after.snapshot)
 		}
 
 		input.Rows = append(input.Rows, row)

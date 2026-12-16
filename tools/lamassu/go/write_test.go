@@ -387,3 +387,38 @@ func TestWriteMarshalling(t *testing.T) {
 		}
 	}
 }
+
+// An applier's rows are its own: changing a set in place changes nothing the gate returns.
+func TestApplierRowsAreCopies(t *testing.T) {
+	t.Parallel()
+
+	lab := newWriteLab(t)
+	gate := lab.gate(t, lamassu.User{ID: "ada"}, lab.world)
+	row := func() map[string]any {
+		return map[string]any{
+			"documentId": "d1", "grantee": "cy", "grants": []any{"envelope"}, "expiresAt": nil, "grantedBy": "ada",
+		}
+	}
+	request := createRequest(row())
+	request.Views = []string{"entry"}
+
+	decided := authorized(t, gate, "share", request)
+	if decided.Outcome != lamassu.WriteApproved {
+		t.Fatalf("want approved, got %s", mustMarshal(decided))
+	}
+
+	applied, err := gate.Apply(t.Context(), decided.Approval, func(_ context.Context, write lamassu.ApplierInput) (
+		[]map[string]any, error,
+	) {
+		written, _ := write.Rows[0].Row["grants"].([]any)
+		written[0] = "body"
+
+		return []map[string]any{row()}, nil
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sameJSON(t, "after", applied, json.RawMessage(`{"outcome":"ok","after":{"documentId":"d1","grantee":"cy",`+
+		`"grants":["envelope"],"expiresAt":null,"grantedBy":"ada","views":{}}}`))
+}
