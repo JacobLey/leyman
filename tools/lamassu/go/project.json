@@ -11,6 +11,12 @@
     "biome": {},
     "gofmt": {},
     "go-coverage-report": {},
+    "go-test": {
+      "inputs": [
+        "...",
+        "postgres"
+      ]
+    },
     "install:_": {},
     "install": {},
     "prepare:_": {},

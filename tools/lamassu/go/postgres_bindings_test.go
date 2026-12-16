@@ -1,0 +1,177 @@
+//nolint:exhaustruct_v5 // Hand-built scopes set only the fields their nodes read
+package lamassu_test
+
+import (
+	"strings"
+	"testing"
+
+	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
+)
+
+// Translator arguments, checked before any SQL is written.
+
+func emptyLabPolicy(t *testing.T) *lamassu.Policy {
+	t.Helper()
+
+	empty := map[string]any{"columns": []string{"id"}, "allow": []any{}, "deny": []any{}, "near": []any{}}
+
+	policy, err := lamassu.ParsePolicy(mustMarshal(labDocument(empty, empty)), labRuleCode())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return policy
+}
+
+func TestPostgresBindings(t *testing.T) {
+	t.Parallel()
+
+	policy := emptyLabPolicy(t)
+
+	for name, change := range map[string]func(item *lamassu.PostgresResource){
+		"a resource without a table": func(item *lamassu.PostgresResource) { item.Table = "" },
+		"a schema holding a NUL":     func(item *lamassu.PostgresResource) { item.Schema = "a\x00b" },
+		"an unknown column":          func(item *lamassu.PostgresResource) { item.Columns["nope"] = "nope" },
+		"a column of no name":        func(item *lamassu.PostgresResource) { item.Columns["kind"] = "" },
+		"an unknown fact":            func(item *lamassu.PostgresResource) { item.Facts["nope"] = item.Facts["pinned"] },
+		"a fact of no relation":      func(item *lamassu.PostgresResource) { item.Facts["opaque"] = item.Facts["pinned"] },
+		"a relation without a table": func(item *lamassu.PostgresResource) { setRelation(item, "pinned", "Table", "") },
+		"a relation missing a key":   func(item *lamassu.PostgresResource) { setRelation(item, "pinned", "Key", "") },
+		"a relation without subject": func(item *lamassu.PostgresResource) { setRelation(item, "grant", "Subject", "") },
+		"a subject it doesn't read":  func(item *lamassu.PostgresResource) { setRelation(item, "pinned", "Subject", "s") },
+		"an element it doesn't read": func(item *lamassu.PostgresResource) { setRelation(item, "pinned", "Element", "e") },
+		"fields it doesn't read":     func(item *lamassu.PostgresResource) { setRelation(item, "pinned", "Fields", "f") },
+		"an unknown field":           func(item *lamassu.PostgresResource) { setRelation(item, "grant", "Fields", "nope") },
+	} {
+		bindings := labBindings("lab")
+		item := bindings["item"]
+		change(&item)
+		bindings["item"] = item
+
+		_, err := lamassu.NewPostgresTranslator(policy, bindings)
+		expectKind(t, name, err, lamassu.KindUsage)
+	}
+
+	unknown := labBindings("lab")
+	unknown["nope"] = unknown["item"]
+
+	_, err := lamassu.NewPostgresTranslator(policy, unknown)
+	expectKind(t, "an unknown resource", err, lamassu.KindUsage)
+
+	_, err = lamassu.NewPostgresTranslator(nil, labBindings("lab"))
+	expectKind(t, "no policy", err, lamassu.KindUsage)
+}
+
+// setRelation changes one part of a fact's relation: "Key" drops its key, and "Fields" maps the named field.
+func setRelation(item *lamassu.PostgresResource, fact, part, value string) {
+	relation := item.Facts[fact]
+
+	switch part {
+	case "Table":
+		relation.Table = value
+	case "Key":
+		relation.Key = map[string]string{}
+	case "Subject":
+		relation.Subject = value
+	case "Element":
+		relation.Element = value
+	default:
+		relation.Fields = map[string]string{value: "column"}
+	}
+
+	item.Facts[fact] = relation
+}
+
+func labScope(filter lamassu.Filter) lamassu.Scope {
+	return lamassu.Scope{
+		Resource: "item", Views: []string{"base"}, Subject: int64(1), Widened: []lamassu.Widened{}, Exact: true,
+		Branches: []lamassu.Filter{filter}, Filter: lamassu.Filter{Op: "const", Value: true},
+	}
+}
+
+func TestPostgresArguments(t *testing.T) {
+	t.Parallel()
+
+	policy := emptyLabPolicy(t)
+
+	translator, err := lamassu.NewPostgresTranslator(policy, labBindings(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	scope := labScope(lamassu.Filter{Op: "const", Value: true})
+
+	for name, options := range map[string]lamassu.WhereOptions{
+		"an alias of a capital":     {Alias: "T", FirstParameter: 0, Shape: ""},
+		"an alias of a digit":       {Alias: "1t", FirstParameter: 0, Shape: ""},
+		"a negative parameter":      {Alias: "", FirstParameter: -1, Shape: ""},
+		"an unknown subquery shape": {Alias: "", FirstParameter: 0, Shape: "exists"},
+	} {
+		_, err := translator.Where(scope, options)
+		expectKind(t, name, err, lamassu.KindUsage)
+	}
+
+	for name, options := range map[string]lamassu.PageQueryOptions{
+		"no limit":         {Limit: 0, After: nil, Order: ""},
+		"an unknown order": {Limit: 1, After: nil, Order: "up"},
+		"after of no key":  {Limit: 1, After: map[string]any{"kind": "a"}, Order: ""},
+	} {
+		_, err := translator.Page(scope, options)
+		expectKind(t, name, err, lamassu.KindUsage)
+	}
+
+	unbound := lamassu.Filter{Op: "related", Fact: "opaque", Where: &lamassu.Filter{Op: "const", Value: true}}
+	elsewhere := lamassu.Filter{
+		Op: "visible", View: "folder.read", Via: []string{"parentId"}, Where: &lamassu.Filter{Op: "const", Value: true},
+	}
+
+	for name, scope := range map[string]lamassu.Scope{
+		"an unknown resource":   {Resource: "nope"},
+		"an unbound relation":   labScope(lamassu.Filter{Op: "and", Parts: []lamassu.Filter{unbound}}),
+		"an unbound delegation": labScope(elsewhere),
+	} {
+		_, err := translator.Where(scope, lamassu.WhereOptions{Alias: "", FirstParameter: 0, Shape: ""})
+		expectKind(t, "where of "+name, err, lamassu.KindUsage)
+
+		_, err = translator.Page(scope, lamassu.PageQueryOptions{Limit: 1, After: nil, Order: ""})
+		expectKind(t, "page of "+name, err, lamassu.KindUsage)
+
+		_, err = translator.Count(scope)
+		expectKind(t, "count of "+name, err, lamassu.KindUsage)
+	}
+
+	unboundTranslator, err := lamassu.NewPostgresTranslator(policy, lamassu.PostgresBindings{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = unboundTranslator.Count(scope)
+	expectKind(t, "a resource without bindings", err, lamassu.KindUsage)
+}
+
+func TestPostgresQueryShape(t *testing.T) {
+	t.Parallel()
+
+	translator, err := lamassu.NewPostgresTranslator(emptyLabPolicy(t), labBindings(""))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// A related filter whose junction reads the row is correlated, so an EXISTS, on a table of no schema
+	correlated := labScope(lamassu.Filter{Op: "related", Fact: "grant", Where: &lamassu.Filter{
+		Op: "and", Parts: []lamassu.Filter{
+			{Op: "eq", Terms: []lamassu.Term{{Kind: "field", Name: "level"}, {Kind: "column", Name: "level"}}},
+			{Op: "isNull", Terms: []lamassu.Term{{Kind: "field", Name: "until"}}},
+		},
+	}})
+
+	query, err := translator.Where(correlated, lamassu.WhereOptions{Alias: "item_2", FirstParameter: 3, Shape: ""})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !strings.Contains(query.Text, `EXISTS (SELECT 1 FROM "access_grant" item_2_1 WHERE`) ||
+		!strings.Contains(query.Text, "$3") || len(query.Strings) != len(query.Values)+1 {
+		t.Errorf("a correlated relation, numbered from 3: %s", query.Text)
+	}
+}
