@@ -17,17 +17,25 @@ import (
 // The case vectors (SPEC.md section 11), run on one gate per case with sources built from the case's world.
 
 type vectorCall struct {
-	Call     string          `json:"call"`
-	Resource string          `json:"resource"`
-	Rows     []any           `json:"rows"`
-	Key      map[string]any  `json:"key"`
-	Keys     []any           `json:"keys"`
-	Views    []string        `json:"views"`
-	Optional []string        `json:"optional"`
-	Mode     string          `json:"mode"`
-	Reason   string          `json:"reason"`
-	Result   json.RawMessage `json:"result"`
-	Error    string          `json:"error"`
+	Call     string         `json:"call"`
+	Resource string         `json:"resource"`
+	Rows     []any          `json:"rows"`
+	Key      map[string]any `json:"key"`
+	Keys     []any          `json:"keys"`
+	Views    []string       `json:"views"`
+	Optional []string       `json:"optional"`
+	Mode     string         `json:"mode"`
+	Reason   string         `json:"reason"`
+	// The paging calls'
+	Fetch      string          `json:"fetch"`
+	Limit      int             `json:"limit"`
+	After      any             `json:"after"`
+	BatchSize  int             `json:"batchSize"`
+	MaxFetches int             `json:"maxFetches"`
+	Count      int             `json:"count"`
+	Value      any             `json:"value"`
+	Result     json.RawMessage `json:"result"`
+	Error      string          `json:"error"`
 }
 
 type worldFact struct {
@@ -186,12 +194,7 @@ func (h *harness) rowLoader(resource string, key []string, rows []map[string]any
 			answers[index] = lamassu.AnswerOf(nil)
 
 			for _, row := range rows {
-				held := map[string]any{}
-				for _, column := range key {
-					held[column] = row[column]
-				}
-
-				if sameKey(asked, held) {
+				if sameKey(asked, pickColumns(row, key)) {
 					answers[index] = lamassu.AnswerOf(row)
 				}
 			}
@@ -235,7 +238,7 @@ func objects(values []any) []map[string]any {
 // runCall runs one call, returning its result as the vectors record it.
 //
 //nolint:wrapcheck // The harness checks the gate's own errors
-func runCall(ctx context.Context, gate *lamassu.Gate, call vectorCall) (any, error) {
+func runCall(ctx context.Context, gate *lamassu.Gate, call vectorCall, fetcher lamassu.Fetcher) (any, error) {
 	views := lamassu.Views{Views: call.Views, Optional: call.Optional}
 	rows, keys := objects(call.Rows), objects(call.Keys)
 
@@ -257,12 +260,84 @@ func runCall(ctx context.Context, gate *lamassu.Gate, call vectorCall) (any, err
 		}
 
 		return result, err
-	default:
+	case "unsafeBypass":
 		return gate.UnsafeBypass(ctx, call.Resource, rows, call.Reason)
+	default:
+		return runPaging(ctx, gate, call, fetcher)
 	}
 }
 
-func checkCall(t *testing.T, gate *lamassu.Gate, index int, raw json.RawMessage) {
+// runPaging runs a scope, page or count call, or an unchecked aggregate.
+//
+//nolint:wrapcheck // The harness checks the gate's own errors
+func runPaging(ctx context.Context, gate *lamassu.Gate, call vectorCall, fetcher lamassu.Fetcher) (any, error) {
+	switch call.Call {
+	case "scope":
+		return gate.Scope(ctx, call.Resource, call.Views)
+	case "page":
+		return gate.Page(ctx, call.Resource, lamassu.PageOptions{
+			Views: lamassu.Views{Views: call.Views, Optional: call.Optional}, Fetch: fetcher,
+			Cursor: lamassu.UnsafePlainCursors(), Limit: call.Limit, After: call.After, BatchSize: call.BatchSize,
+			MaxFetches: call.MaxFetches,
+		})
+	case "countVisible":
+		return gate.CountVisible(ctx, call.Resource, lamassu.CountOptions{
+			Views: call.Views, Fetch: fetcher, Cursor: lamassu.UnsafePlainCursors(), After: call.After,
+			BatchSize: call.BatchSize, MaxFetches: call.MaxFetches,
+		})
+	case "countExact":
+		return gate.CountExact(ctx, call.Resource, call.Views, func(context.Context, lamassu.Scope) (int, error) {
+			return call.Count, nil
+		})
+	default:
+		return lamassu.UnsafeUncheckedAggregate(ctx, gate, call.Resource, call.Reason,
+			func(context.Context) (any, error) { return call.Value, nil })
+	}
+}
+
+// fetcherOf is a paging call's fetcher over the world's rows of its resource, in the world's order (SPEC.md section
+// 11): its batch starts after the row whose key is after, and is, by behavior, the next rows, their keys, the first
+// rows whatever after is (repeat), or one row too many (overfull).
+func fetcherOf(behavior string, key []string, rows []map[string]any) lamassu.Fetcher {
+	return func(_ context.Context, request lamassu.CandidateRequest) (lamassu.Candidates, error) {
+		start := 0
+
+		if request.After != nil && behavior != "repeat" {
+			start = len(rows)
+
+			for index, row := range rows {
+				if sameKey(request.After, pickColumns(row, key)) {
+					start = index + 1
+				}
+			}
+		}
+
+		size := request.Limit
+		if behavior == "overfull" {
+			size++
+		}
+
+		batch := rows[start:min(start+size, len(rows))]
+		if behavior == "keys" {
+			return lamassu.KeyCandidates(batch), nil
+		}
+
+		return lamassu.RowCandidates(batch), nil
+	}
+}
+
+func pickColumns(row map[string]any, columns []string) map[string]any {
+	out := map[string]any{}
+	for _, column := range columns {
+		out[column] = row[column]
+	}
+
+	return out
+}
+
+func checkCall(t *testing.T, gate *lamassu.Gate, index int, raw json.RawMessage,
+	fetchers func(behavior, resource string) lamassu.Fetcher,
+) {
 	t.Helper()
 
 	ctx := t.Context()
@@ -273,7 +348,7 @@ func checkCall(t *testing.T, gate *lamassu.Gate, index int, raw json.RawMessage)
 	}
 
 	label := "call " + strconv.Itoa(index) + " (" + call.Call + ")"
-	result, err := runCall(ctx, gate, call)
+	result, err := runCall(ctx, gate, call, fetchers(call.Fetch, call.Resource))
 
 	var lamassuErr *lamassu.Error
 	if errors.As(err, &lamassuErr) && lamassuErr.Kind == lamassu.KindDenied {
@@ -302,7 +377,8 @@ func supported(test vectorCase) (bool, bool) {
 
 		// The calls this harness runs so far: a case with any other call is skipped
 		if !slices.Contains([]string{
-			"filter", "require", "read", "explain", "fromKeys", "unsafeBypass", "fromCopies",
+			"filter", "require", "read", "explain", "fromKeys", "unsafeBypass", "fromCopies", "scope", "page",
+			"countVisible", "countExact", "unsafeUncheckedAggregate",
 		}, call.Call) {
 			return false, true
 		}
@@ -335,8 +411,12 @@ func runCase(t *testing.T, policies map[string]*lamassu.Policy, documents map[st
 	case err != nil:
 		t.Fatalf("creating the gate: %v", err)
 	default:
+		fetchers := func(behavior, resource string) lamassu.Fetcher {
+			return fetcherOf(behavior, keyColumns(documents[test.Policy], resource), test.World.Resources[resource].Rows)
+		}
+
 		for index, call := range test.Calls {
-			checkCall(t, gate, index, call)
+			checkCall(t, gate, index, call, fetchers)
 		}
 	}
 

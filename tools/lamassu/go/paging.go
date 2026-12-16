@@ -1,0 +1,511 @@
+package lamassu
+
+import (
+	"context"
+	"slices"
+	"strings"
+)
+
+// Pages and counts over candidate rows from the app's fetcher (SPEC.md section 7.7).
+
+// CandidateRequest is what a [Fetcher] is asked for: at most Limit candidates that come after the key After (nil
+// for the start) in an order of its own. It may use Scope to select fewer rows, or ignore it.
+type CandidateRequest struct {
+	After map[string]any
+	Limit int
+	Scope Scope
+}
+
+// Candidates are what a [Fetcher] returns: rows, or the keys of rows a query the gate has no say over returned (a
+// join, whose other columns may come from another row), of which only the key columns are read.
+type Candidates struct {
+	list   []map[string]any
+	byKeys bool
+}
+
+// RowCandidates are candidate rows.
+func RowCandidates(rows []map[string]any) Candidates {
+	return Candidates{list: rows, byKeys: false}
+}
+
+// KeyCandidates are the keys of candidate rows, which the gate loads through the resource's Load.
+func KeyCandidates(keys []map[string]any) Candidates {
+	return Candidates{list: keys, byKeys: true}
+}
+
+// Fetcher returns candidates of a resource for pages and counts. An error fails the call unchanged.
+type Fetcher func(ctx context.Context, request CandidateRequest) (Candidates, error)
+
+// CursorMode says how cursors cross to the caller, who may change them: sealed by the app, or plain keys. Its zero
+// value is neither, which is a usage error, so the choice is always explicit.
+type CursorMode struct {
+	seal  func(ctx context.Context, key map[string]any) (string, error)
+	open  func(ctx context.Context, cursor string) (map[string]any, error)
+	plain bool
+}
+
+// SealedCursors seals each cursor with the app's own functions, which seal with a secret of the app's (the gate holds
+// none): a next cursor is seal of the key, and an After cursor must be a string open turns back into a key.
+func SealedCursors(
+	seal func(ctx context.Context, key map[string]any) (string, error),
+	open func(ctx context.Context, cursor string) (map[string]any, error),
+) CursorMode {
+	return CursorMode{seal: seal, open: open, plain: false}
+}
+
+// UnsafePlainCursors hands cursors to the caller as plain keys, which a client may change to any key.
+func UnsafePlainCursors() CursorMode {
+	return CursorMode{seal: nil, open: nil, plain: true}
+}
+
+// PageOptions are a page's (SPEC.md section 7.7).
+type PageOptions struct {
+	Views  Views
+	Fetch  Fetcher
+	Cursor CursorMode
+	// Limit is the most visible rows the page holds: a positive integer.
+	Limit int
+	// After is where the page starts, nil for the start: with sealed cursors a string a call returned, and with
+	// plain ones a key.
+	After any
+	// BatchSize is how many candidates each fetch asks for; zero is Limit.
+	BatchSize int
+	// MaxFetches is the most fetches the page makes: a positive integer.
+	MaxFetches int
+}
+
+// PageResult is a page: its visible rows, in order (as [Gate.Filter] returns them), and the cursor of the last
+// candidate it looked at, nil when it reached the end. A page may hold fewer rows than its limit, or none, and still
+// have a next cursor: the fetches ran out first.
+type PageResult struct {
+	Visible    []map[string]any `json:"visible"`
+	NextCursor any              `json:"nextCursor"`
+}
+
+// CountOptions are a count's: as [PageOptions], without a limit or optional views.
+type CountOptions struct {
+	Views  []string
+	Fetch  Fetcher
+	Cursor CursorMode
+	After  any
+	// BatchSize is how many candidates each fetch asks for: a positive integer.
+	BatchSize  int
+	MaxFetches int
+}
+
+// CountResult is a count of the visible rows, and the cursor to continue it from, nil when it reached the end.
+type CountResult struct {
+	Count      int `json:"count"`
+	NextCursor any `json:"nextCursor"`
+}
+
+// walk is a page or count: the candidates it fetches, and the visible rows it counts.
+type walk struct {
+	resource   *compiledResource
+	views      Views
+	fetch      Fetcher
+	cursor     CursorMode
+	after      any
+	batchSize  int
+	maxFetches int
+	// limit is a page's, 0 for a count.
+	limit   int
+	visible []map[string]any
+	count   int
+}
+
+// Page fetches up to MaxFetches batches of candidates, each after the last candidate before it, and gates each batch
+// as [Gate.Filter] does, until it holds Limit visible rows, a batch is shorter than asked (the end), or the fetches
+// run out.
+func (g *Gate) Page(ctx context.Context, resource string, options PageOptions) (PageResult, error) {
+	if options.Limit <= 0 {
+		return PageResult{}, usageError("limit must be a positive integer")
+	}
+
+	batchSize := options.BatchSize
+	if batchSize == 0 {
+		batchSize = options.Limit
+	}
+
+	run := &walk{
+		resource: nil, views: options.Views, fetch: options.Fetch, cursor: options.Cursor, after: options.After,
+		batchSize: batchSize, maxFetches: options.MaxFetches, limit: options.Limit, visible: []map[string]any{},
+		count: 0,
+	}
+
+	next, err := g.walk(ctx, resource, run)
+	if err != nil {
+		return PageResult{}, err
+	}
+
+	return PageResult{Visible: run.visible, NextCursor: next}, nil
+}
+
+// CountVisible counts the visible rows as [Gate.Page] walks them, without a limit, so a count over more than
+// MaxFetches batches continues from the next cursor.
+func (g *Gate) CountVisible(ctx context.Context, resource string, options CountOptions) (CountResult, error) {
+	run := &walk{
+		resource: nil, views: Views{Views: options.Views, Optional: nil}, fetch: options.Fetch,
+		cursor: options.Cursor, after: options.After, batchSize: options.BatchSize, maxFetches: options.MaxFetches,
+		limit: 0, visible: nil, count: 0,
+	}
+
+	next, err := g.walk(ctx, resource, run)
+	if err != nil {
+		return CountResult{}, err
+	}
+
+	return CountResult{Count: run.count, NextCursor: next}, nil
+}
+
+// walkStart is the key a walk starts after: none when keyID is empty.
+type walkStart struct {
+	keyID string
+	key   map[string]any
+}
+
+// start checks a walk's arguments and opens its cursor.
+func (g *Gate) start(ctx context.Context, resource string, run *walk) (walkStart, error) {
+	none := walkStart{keyID: "", key: nil}
+
+	compiled, err := g.resourceOf(resource)
+	if err != nil {
+		return none, err
+	}
+
+	run.resource = compiled
+
+	if _, _, err := viewRequest(compiled, run.views); err != nil {
+		return none, err
+	}
+
+	if run.fetch == nil {
+		return none, usageError("fetch is required")
+	}
+
+	if run.batchSize <= 0 {
+		return none, usageError("batchSize must be a positive integer")
+	}
+
+	if run.maxFetches <= 0 {
+		return none, usageError("maxFetches must be a positive integer")
+	}
+
+	return g.openAfter(ctx, compiled, run.cursor, run.after)
+}
+
+func (g *Gate) openAfter(ctx context.Context, resource *compiledResource, cursor CursorMode, after any) (
+	walkStart, error,
+) {
+	none := walkStart{keyID: "", key: nil}
+
+	if !cursor.plain && (cursor.seal == nil || cursor.open == nil) {
+		return none, usageError("cursor must be SealedCursors, with functions that seal and open it, or " +
+			"UnsafePlainCursors")
+	}
+
+	if after == nil {
+		return none, nil
+	}
+
+	key, err := openKey(ctx, cursor, after)
+	if err != nil {
+		return none, err
+	}
+
+	if key == nil {
+		return none, usageError("after must be a key of %s: { %s }", resource.name,
+			strings.Join(resource.key, ", "))
+	}
+
+	read, err := checkReadKey(resource, key)
+	if err != nil {
+		return none, err
+	}
+
+	return walkStart{keyID: read.keyID, key: read.key}, nil
+}
+
+// openKey is the key a cursor names: a plain key as given, or a sealed one opened (nil when it isn't one).
+func openKey(ctx context.Context, cursor CursorMode, after any) (map[string]any, error) {
+	if cursor.plain {
+		key, _ := after.(map[string]any)
+
+		return key, nil
+	}
+
+	sealed, ok := after.(string)
+	if !ok {
+		return nil, usageError("after must be a cursor a call returned, a string")
+	}
+
+	key, err := cursor.open(ctx, sealed)
+	if err != nil {
+		return nil, usageError("after can't be opened: it isn't a cursor this app sealed (%v)", err)
+	}
+
+	return key, nil
+}
+
+func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error) {
+	start, err := g.start(ctx, resource, run)
+	if err != nil {
+		return nil, err
+	}
+
+	passed := []string{}
+	cursor := start.key
+
+	if start.keyID != "" {
+		passed = append(passed, start.keyID)
+	}
+
+	scope, err := g.deriveScope(ctx, run.resource, run.views.Views)
+	if err != nil {
+		return nil, err
+	}
+
+	for range run.maxFetches {
+		results, isLast, err := g.batch(ctx, run, CandidateRequest{After: cursor, Limit: run.batchSize, Scope: scope},
+			&passed)
+		if err != nil {
+			return nil, err
+		}
+
+		next, isDone := run.take(results, isLast)
+		if isDone {
+			return g.seal(ctx, run.cursor, next)
+		}
+
+		cursor = next
+	}
+
+	return g.seal(ctx, run.cursor, cursor)
+}
+
+// take counts a batch's visible rows, up to a page's limit. It returns the key of the last candidate it looked at,
+// and whether the walk is done: at the limit, or at the end, when the next cursor is nil.
+func (w *walk) take(results []candidate, isLast bool) (map[string]any, bool) {
+	var cursor map[string]any
+
+	for index, result := range results {
+		cursor = result.row.key
+
+		if result.output != nil {
+			w.count++
+			w.visible = append(w.visible, result.output)
+		}
+
+		if w.count == w.limit {
+			if isLast && index == len(results)-1 {
+				return nil, true
+			}
+
+			return cursor, true
+		}
+	}
+
+	if isLast {
+		return nil, true
+	}
+
+	return cursor, false
+}
+
+// batch fetches and gates one batch of candidates, failing when one was handed before: a fetcher that doesn't advance
+// would otherwise count its rows again on every fetch. isLast is a batch shorter than asked for, the end.
+func (g *Gate) batch(ctx context.Context, run *walk, request CandidateRequest, passed *[]string) (
+	[]candidate, bool, error,
+) {
+	answer, err := run.fetch(ctx, request)
+	if err != nil {
+		return nil, false, err
+	}
+
+	if len(answer.list) > run.batchSize {
+		return nil, false, loaderError(run.resource.name+" fetch", "must return at most the %d rows asked for, or "+
+			"keys of as many", run.batchSize)
+	}
+
+	results, err := g.candidates(ctx, run, answer)
+	if err != nil {
+		return nil, false, err
+	}
+
+	for _, result := range results {
+		if slices.Contains(*passed, result.row.keyID) {
+			return nil, false, loaderError(run.resource.name+" fetch", "returned the key %s again: each batch "+
+				"must come after every key before it", jsonText(result.row.key))
+		}
+
+		*passed = append(*passed, result.row.keyID)
+	}
+
+	return results, len(answer.list) < run.batchSize, nil
+}
+
+// seal is a walk's next cursor: nil at the end, else the key, sealed unless cursors are plain.
+func (g *Gate) seal(ctx context.Context, cursor CursorMode, next map[string]any) (any, error) {
+	if next == nil {
+		return nil, nil //nolint:nilnil // The end of the walk: no next cursor, and JSON's null
+	}
+
+	if cursor.plain {
+		return next, nil
+	}
+
+	return cursor.seal(ctx, next)
+}
+
+// candidate is a candidate's key, and the row the caller gets, nil when it isn't visible.
+type candidate struct {
+	row    *prepared
+	output map[string]any
+}
+
+// candidates gates a batch as [Gate.Filter] does, or for keys as [Gate.FromKeys] does: a key with no row is a
+// candidate that isn't visible, and an invalid key is the fetcher's loader error.
+func (g *Gate) candidates(ctx context.Context, run *walk, answer Candidates) ([]candidate, error) {
+	if !answer.byKeys {
+		decided, err := g.gated(ctx, run.resource, answer.list, run.views, rowFailure(run.resource.name))
+		if err != nil {
+			return nil, err
+		}
+
+		out := make([]candidate, len(decided.rows))
+		for index, row := range decided.rows {
+			out[index] = candidate{row: row, output: decided.results[index]}
+		}
+
+		return out, nil
+	}
+
+	keys, loaded, err := g.loadCandidateKeys(ctx, run.resource, answer.list)
+	if err != nil {
+		return nil, err
+	}
+
+	decided, err := g.gated(ctx, run.resource, foundRows(keys, loaded), run.views, loaderFailure(run.resource.name))
+	if err != nil {
+		return nil, err
+	}
+
+	out := make([]candidate, len(keys))
+	found := 0
+
+	for index, key := range keys {
+		out[index] = candidate{row: key, output: nil}
+
+		if found < len(decided.rows) && decided.rows[found].keyID == key.keyID {
+			out[index].output = decided.results[found]
+			found++
+		}
+	}
+
+	return out, nil
+}
+
+// loadCandidateKeys checks a fetcher's keys, an invalid one being its loader error, and loads their rows.
+func (g *Gate) loadCandidateKeys(ctx context.Context, resource *compiledResource, keys []map[string]any) (
+	[]*prepared, map[string]map[string]any, error,
+) {
+	fail := func(column, message string) error {
+		return loaderError(resource.name+" fetch", "key %s %s", column, message)
+	}
+
+	checked := make([]*prepared, len(keys))
+	refs := make([]keyRef, len(keys))
+
+	for index, key := range keys {
+		read, err := prepare(resource, key, resource.key, fail)
+		if err != nil {
+			return nil, nil, err
+		}
+
+		checked[index], refs[index] = read, keyRef{id: read.keyID, key: read.key}
+	}
+
+	loaded, err := g.loadRows(ctx, resource, refs)
+
+	return checked, loaded, err
+}
+
+// CountExact calls count with the scope of the views and returns its answer, a non-negative integer (else
+// [KindLoader]). It is a usage error, before anything loads, unless the policy makes the scope of every view exact
+// for the principal's kind, as [Policy.Describe] reports it: an endpoint that counts works for every principal of a
+// kind or for none.
+func (g *Gate) CountExact(ctx context.Context, resource string, views []string,
+	count func(ctx context.Context, scope Scope) (int, error),
+) (int, error) {
+	compiled, err := g.resourceOf(resource)
+	if err != nil {
+		return 0, err
+	}
+
+	required, _, err := viewRequest(compiled, Views{Views: views, Optional: nil})
+	if err != nil {
+		return 0, err
+	}
+
+	paths := []string{}
+
+	for _, view := range required {
+		for _, leaf := range g.policy.viewWidening(compiled, view, g.checked.play) {
+			paths = append(paths, leaf.Path)
+		}
+	}
+
+	if len(paths) > 0 {
+		return 0, usageError("CountExact needs an exact scope, and %s is widened at %s", compiled.name,
+			strings.Join(paths, ", "))
+	}
+
+	scope, err := g.deriveScope(ctx, compiled, views)
+	if err != nil {
+		return 0, err
+	}
+
+	counted, err := count(ctx, scope)
+	if err != nil {
+		return 0, err
+	}
+
+	if counted < 0 {
+		return 0, loaderError(compiled.name+" count", "must return a non-negative integer, not %d", counted)
+	}
+
+	return counted, nil
+}
+
+// AuditUncheckedAggregate is written on each [UnsafeUncheckedAggregate], before it runs the aggregate.
+const AuditUncheckedAggregate AuditKind = "unchecked-aggregate"
+
+// UnsafeUncheckedAggregate writes an unchecked aggregate to the gate's audit sink and then runs it, returning what it
+// returns: for a fixed aggregate the gate can't check row by row, such as a total across every principal. The reason
+// is required and non-blank (else [KindUsage]); if the sink fails, the call fails with its error and run isn't
+// called.
+//
+//nolint:ireturn // It returns what the aggregate returns
+func UnsafeUncheckedAggregate[T any](ctx context.Context, gate *Gate, resource, reason string,
+	run func(ctx context.Context) (T, error),
+) (T, error) {
+	var zero T
+
+	compiled, err := gate.resourceOf(resource)
+	if err != nil {
+		return zero, err
+	}
+
+	if isBlank(reason) {
+		return zero, usageError("UnsafeUncheckedAggregate needs a reason, which goes to the audit sink")
+	}
+
+	entry := gate.entry(AuditUncheckedAggregate)
+	entry.Resource, entry.Reason = compiled.name, reason
+
+	if err := gate.audit(ctx, entry); err != nil {
+		return zero, err
+	}
+
+	return run(ctx)
+}

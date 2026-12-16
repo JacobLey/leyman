@@ -176,6 +176,9 @@ func (e AuditEntry) MarshalJSON() ([]byte, error) {
 		out["resource"] = e.Resource
 		out["keys"] = e.Keys
 		out[keyReason] = e.Reason
+	case AuditUncheckedAggregate:
+		out["resource"] = e.Resource
+		out[keyReason] = e.Reason
 	case AuditCodeRule:
 		out["resource"] = e.Resource
 		out["rule"] = e.Rule

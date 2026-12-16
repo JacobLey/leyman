@@ -53,7 +53,9 @@ const (
 	keyCondition         = "condition"
 	keyReason            = "reason"
 	keyKind              = "kind"
-	keyScope             = "scope"
+	// relationKeyAndSubject is a relation matched on the fact's key and the subject.
+	relationKeyAndSubject = "keyAndSubject"
+	keyScope              = "scope"
 )
 
 type typeKind int
@@ -820,7 +822,7 @@ func (c *shapeChecker) rowFacts(value any, path string) []factDoc {
 
 		if relation, ok := doc[keyRelation]; ok && !c.failed() {
 			fact.relation, _ = relation.(string)
-			if fact.relation != keyKey && fact.relation != "keyAndSubject" {
+			if fact.relation != keyKey && fact.relation != relationKeyAndSubject {
 				c.failf(pointer+"/relation", `must be "key" or "keyAndSubject"`)
 			}
 		}

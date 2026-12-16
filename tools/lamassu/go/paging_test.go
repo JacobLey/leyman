@@ -1,0 +1,282 @@
+//nolint:wrapcheck // The tests check the gate's own errors, which their helpers hand back
+package lamassu_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+
+	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
+)
+
+// itemFetcher hands out items in order, as rows or keys, after the key it is given.
+func itemFetcher(byKeys bool, rows ...map[string]any) lamassu.Fetcher {
+	return func(_ context.Context, request lamassu.CandidateRequest) (lamassu.Candidates, error) {
+		start := 0
+
+		for index, row := range rows {
+			if request.After != nil && row["id"] == request.After["id"] {
+				start = index + 1
+			}
+		}
+
+		batch := rows[start:min(start+request.Limit, len(rows))]
+		if byKeys {
+			return lamassu.KeyCandidates(batch), nil
+		}
+
+		return lamassu.RowCandidates(batch), nil
+	}
+}
+
+func failingFetcher(context.Context, lamassu.CandidateRequest) (lamassu.Candidates, error) {
+	return lamassu.Candidates{}, errApp
+}
+
+// sealing seals a key as "sealed:" and its id, and opens only what it sealed.
+func sealing() lamassu.CursorMode {
+	return lamassu.SealedCursors(
+		func(_ context.Context, key map[string]any) (string, error) {
+			id, _ := key["id"].(string)
+			if id == "i2" {
+				return "", errApp
+			}
+
+			return "sealed:" + id, nil
+		},
+		func(_ context.Context, cursor string) (map[string]any, error) {
+			opened, ok := strings.CutPrefix(cursor, "sealed:")
+			if !ok {
+				return nil, errApp
+			}
+
+			if opened == "" {
+				return nil, nil
+			}
+
+			return map[string]any{"id": opened}, nil
+		},
+	)
+}
+
+func pageOptions(fetch lamassu.Fetcher, cursor lamassu.CursorMode, after any) lamassu.PageOptions {
+	return lamassu.PageOptions{
+		Views: lamassu.Views{Views: []string{"main"}, Optional: nil}, Fetch: fetch, Cursor: cursor, Limit: 1,
+		After: after, BatchSize: 0, MaxFetches: 3,
+	}
+}
+
+func TestSealedCursors(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	gate := labGate(ctx, t, labSources(), noAudit)
+	fetch := itemFetcher(false, item("i1", 1), item("i2", 1), item("i3", 1))
+
+	page, err := gate.Page(ctx, "item", pageOptions(fetch, sealing(), nil))
+	if err != nil || page.NextCursor != "sealed:i1" {
+		t.Errorf("the first page: %v, %v", page, err)
+	}
+
+	if _, err := gate.Page(ctx, "item", pageOptions(fetch, sealing(), "sealed:i1")); !errors.Is(err, errApp) {
+		t.Errorf("a seal's error fails the call unchanged: %v", err)
+	}
+
+	for name, after := range map[string]any{
+		"a key":               map[string]any{"id": "i1"},
+		"a string not sealed": "i1",
+		"an invalid key":      "sealed:",
+	} {
+		_, err := gate.Page(ctx, "item", pageOptions(fetch, sealing(), after))
+		expectKind(t, "after of "+name, err, lamassu.KindUsage)
+	}
+}
+
+func TestPageArguments(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	gate := labGate(ctx, t, labSources(), noAudit)
+	fetch := itemFetcher(false, item("i1", 1))
+	plain := lamassu.UnsafePlainCursors()
+
+	for name, options := range map[string]lamassu.PageOptions{
+		"no fetcher":         pageOptions(nil, plain, nil),
+		"no cursor mode":     pageOptions(fetch, lamassu.CursorMode{}, nil),
+		"after of no key":    pageOptions(fetch, plain, "i1"),
+		"after of a bad key": pageOptions(fetch, plain, map[string]any{"id": 1}),
+		"no view": {
+			Views: lamassu.Views{Views: nil, Optional: nil}, Fetch: fetch, Cursor: plain, Limit: 1, After: nil,
+			BatchSize: 0, MaxFetches: 1,
+		},
+	} {
+		_, err := gate.Page(ctx, "item", options)
+		expectKind(t, name, err, lamassu.KindUsage)
+	}
+
+	_, err := gate.Page(ctx, "nope", pageOptions(fetch, plain, nil))
+	expectKind(t, "an unknown resource", err, lamassu.KindUsage)
+
+	count := lamassu.CountOptions{
+		Views: []string{"main"}, Fetch: fetch, Cursor: plain, After: nil, BatchSize: 0, MaxFetches: 1,
+	}
+
+	_, err = gate.CountVisible(ctx, "item", count)
+	expectKind(t, "a count without a batch size", err, lamassu.KindUsage)
+
+	// A page that fills at the last row of the end holds no next cursor
+	options := pageOptions(itemFetcher(false, item("i1", 1), item("i2", 1)), plain, nil)
+	options.Limit, options.BatchSize = 2, 3
+
+	page, err := gate.Page(ctx, "item", options)
+	if err != nil || len(page.Visible) != 2 || page.NextCursor != nil {
+		t.Errorf("a page ending as it fills: %v, %v", page, err)
+	}
+}
+
+func TestPageFailures(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	plain := lamassu.UnsafePlainCursors()
+	run := func(sources lamassu.Sources, fetch lamassu.Fetcher) error {
+		_, err := labGate(ctx, t, sources, noAudit).Page(ctx, "item", pageOptions(fetch, plain, nil))
+
+		return err
+	}
+
+	failingTeams := labSources()
+	failingTeams.Facts["teams"] = func(context.Context, lamassu.LoaderContext) (any, error) { return nil, errApp }
+
+	noLoad := labSources()
+	noLoad.Resources["item"] = lamassu.ResourceSources{Load: nil, Facts: nil}
+
+	invalidRows := labSources()
+	invalidRows.Resources["item"] = lamassu.ResourceSources{Load: rowsOf(item("i1", "high")), Facts: nil}
+
+	for name, test := range map[string]struct {
+		sources lamassu.Sources
+		fetch   lamassu.Fetcher
+		kind    lamassu.Kind
+	}{
+		"an invalid row":        {labSources(), itemFetcher(false, item("i1", "high")), lamassu.KindRow},
+		"an invalid key":        {labSources(), itemFetcher(true, map[string]any{"id": 1}), lamassu.KindLoader},
+		"keys without a load":   {noLoad, itemFetcher(true, item("i1", 1)), lamassu.KindUsage},
+		"keys of invalid rows":  {invalidRows, itemFetcher(true, item("i1", 1)), lamassu.KindLoader},
+		"a fetcher's own error": {labSources(), failingFetcher, ""},
+		"a scope's failed fact": {failingTeams, itemFetcher(false, item("i1", 1)), ""},
+	} {
+		err := run(test.sources, test.fetch)
+		if test.kind == "" {
+			if !errors.Is(err, errApp) {
+				t.Errorf("%s: want the app's error, got %v", name, err)
+			}
+
+			continue
+		}
+
+		expectKind(t, name, err, test.kind)
+	}
+}
+
+// exactPolicy has an exact view, of the items tagged with one of the viewer's teams.
+const exactPolicy = `{
+	"lamassu": "0.1", "subject": "string", "facts": [{"name": "teams", "type": "set<string>"}],
+	"resources": {"item": {
+		"key": ["id"], "columns": {"id": "string", "tags": "set<string>"}, "immutable": [], "facts": [], "code": [],
+		"views": {"main": {
+			"columns": ["id"], "deny": [], "near": [],
+			"allow": [{"name": "tagged", "condition": {"intersects": [{"column": "tags"}, {"fact": "teams"}]}}]
+		}}
+	}}
+}`
+
+func exactGate(t *testing.T, teams lamassu.FactLoader) *lamassu.Gate {
+	t.Helper()
+
+	policy, err := lamassu.ParsePolicy([]byte(exactPolicy), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
+		Principal: lamassu.User{ID: "ada"}, Now: 0, Audit: noAudit, Sources: lamassu.Sources{
+			Facts: map[string]lamassu.FactLoader{"teams": teams}, Resources: nil,
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return gate
+}
+
+func TestScopeAndCountFailures(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	gate := exactGate(t, fact([]any{"red"}))
+	countOne := func(context.Context, lamassu.Scope) (int, error) { return 1, nil }
+
+	_, err := gate.Scope(ctx, "nope", []string{"main"})
+	expectKind(t, "the scope of an unknown resource", err, lamassu.KindUsage)
+
+	_, err = gate.Scope(ctx, "item", nil)
+	expectKind(t, "the scope of no view", err, lamassu.KindUsage)
+
+	_, err = gate.CountExact(ctx, "nope", []string{"main"}, countOne)
+	expectKind(t, "a count of an unknown resource", err, lamassu.KindUsage)
+
+	_, err = gate.CountExact(ctx, "item", nil, countOne)
+	expectKind(t, "a count of no view", err, lamassu.KindUsage)
+
+	if count, err := gate.CountExact(ctx, "item", []string{"main"}, countOne); err != nil || count != 1 {
+		t.Errorf("an exact count: %d, %v", count, err)
+	}
+
+	_, err = gate.CountExact(ctx, "item", []string{"main"}, func(context.Context, lamassu.Scope) (int, error) {
+		return 0, errApp
+	})
+	if !errors.Is(err, errApp) {
+		t.Errorf("a count's error fails the call unchanged: %v", err)
+	}
+
+	failing := exactGate(t, func(context.Context, lamassu.LoaderContext) (any, error) { return nil, errApp })
+
+	if _, err := failing.Scope(ctx, "item", []string{"main"}); !errors.Is(err, errApp) {
+		t.Errorf("a scope's failed fact: %v", err)
+	}
+
+	if _, err := failing.CountExact(ctx, "item", []string{"main"}, countOne); !errors.Is(err, errApp) {
+		t.Errorf("a count's failed fact: %v", err)
+	}
+}
+
+func TestUncheckedAggregates(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	run := func(context.Context) (int, error) { return 42, nil }
+
+	_, err := lamassu.UnsafeUncheckedAggregate(ctx, labGate(ctx, t, labSources(), noAudit), "nope", "totals", run)
+	expectKind(t, "an aggregate of an unknown resource", err, lamassu.KindUsage)
+
+	refusing := labGate(ctx, t, labSources(), func(context.Context, lamassu.AuditEntry) error { return errApp })
+	if _, err := lamassu.UnsafeUncheckedAggregate(ctx, refusing, "item", "totals", run); !errors.Is(err, errApp) {
+		t.Errorf("a sink refusing an aggregate fails it: %v", err)
+	}
+}
+
+func TestScopeMarshalling(t *testing.T) {
+	t.Parallel()
+
+	unwritable := lamassu.Filter{
+		Op: "eq", Value: false, Parts: nil, Fact: "", View: "", Via: nil, Where: nil,
+		Terms: []lamassu.Term{{Kind: "value", Name: "", Value: make(chan int)}, {Kind: "column", Name: "a", Value: nil}},
+	}
+	if _, err := json.Marshal(unwritable); err == nil {
+		t.Error("a filter of no JSON value can't be written")
+	}
+}

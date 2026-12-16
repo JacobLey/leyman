@@ -267,7 +267,7 @@ func (g *Gate) isUnmatched(entry *tierEntry, values []any) bool {
 		}
 	}
 
-	return entry.relation == "keyAndSubject" && g.checked.subject == nil
+	return entry.relation == relationKeyAndSubject && g.checked.subject == nil
 }
 
 // absentOf is a relational fact's value for a key matching no row: an empty set, a null record, or false.
