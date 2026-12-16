@@ -18,17 +18,11 @@ func TestFactNotLoaded(t *testing.T) {
 	}
 }
 
-func TestReadAfter(t *testing.T) {
+func TestInvalidValueMessage(t *testing.T) {
 	t.Parallel()
 
-	// Only the rules of an update read `after`, which a write gives its rows
-	rowEnv := &env{
-		row: nil, rawRow: nil, after: map[string]any{"level": int64(2)}, context: RuleContext{Now: 0, Subject: nil},
-		fact: nil, onCode: nil,
-	}
-
-	read := rowEnv.read(argument{from: fromAfter, column: "level", tier: 0, field: "", hasField: false, value: nil})
-	if read.value != int64(2) {
-		t.Errorf("got %v", read.value)
+	// A write returns an invalid value as its outcome, never as an error, but it carries its message all the same
+	if got := invalidAt(nil)("title", "is missing").Error(); got != "lamassu: title is missing" {
+		t.Errorf("got %q", got)
 	}
 }

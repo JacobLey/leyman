@@ -53,8 +53,17 @@ const (
 	KeysRequire KeysMode = "require"
 )
 
+// resourceOf is the resource a call names. Every call starts here, so it also refuses every call of a spent gate.
 func (g *Gate) resourceOf(name string) (*compiledResource, error) {
-	resource, ok := g.policy.resources[name]
+	if err := g.ready(); err != nil {
+		return nil, err
+	}
+
+	return g.policy.resource(name)
+}
+
+func (p *Policy) resource(name string) (*compiledResource, error) {
+	resource, ok := p.resources[name]
 	if !ok {
 		return nil, usageError("the policy has no resource %q", name)
 	}
@@ -158,7 +167,7 @@ func output(row *prepared, mine []*unit, required int) map[string]any {
 		views[decided.view.name] = grant
 	}
 
-	out["views"] = views
+	out[keyViews] = views
 
 	return out
 }

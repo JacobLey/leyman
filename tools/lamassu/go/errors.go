@@ -24,6 +24,9 @@ const (
 	KindLoader Kind = "loader"
 	// KindDenied is a required row and view that was denied, with the verdicts of every denied one.
 	KindDenied Kind = "denied"
+	// KindApply is an applier that broke its contract: what it returned isn't one row (or nil) per row approved,
+	// exactly as approved (SPEC.md section 14.3).
+	KindApply Kind = "apply"
 )
 
 // Sentinels for [errors.Is]: an [*Error] is each of the one of its kind.
@@ -34,6 +37,7 @@ var (
 	ErrRow     = &Error{Kind: KindRow, Path: "", Message: "", Verdicts: nil}
 	ErrLoader  = &Error{Kind: KindLoader, Path: "", Message: "", Verdicts: nil}
 	ErrDenied  = &Error{Kind: KindDenied, Path: "", Message: "", Verdicts: nil}
+	ErrApply   = &Error{Kind: KindApply, Path: "", Message: "", Verdicts: nil}
 )
 
 // Error is every error lamassu itself reports, of one of SPEC.md section 9's kinds. Match it with [errors.As], or its
@@ -119,6 +123,11 @@ func rowError(resource, column, message string) *Error {
 // loaderError is a loader, named by what it loads, that broke its contract.
 func loaderError(name, format string, args ...any) *Error {
 	return policyError(KindLoader, "", "loader "+name+": "+format, args...)
+}
+
+// applyError is an applier that broke its contract.
+func applyError(resource, format string, args ...any) *Error {
+	return policyError(KindApply, "", "applier of "+resource+": "+format, args...)
 }
 
 func deniedError(verdicts []Verdict) *Error {

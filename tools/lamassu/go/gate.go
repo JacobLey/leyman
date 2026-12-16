@@ -6,6 +6,7 @@ import (
 	"maps"
 	"strings"
 	"sync"
+	"sync/atomic"
 )
 
 // GateOptions are what a gate is created with (SPEC.md section 7).
@@ -29,6 +30,8 @@ type Gate struct {
 	sources   Sources
 	audit     AuditSink
 	memo      memo
+	// spent is set once the gate applies a write: every call after that is a usage error (SPEC.md section 7.5).
+	spent atomic.Bool
 }
 
 // NewGate creates a gate. It fails with [KindUsage] for an input that isn't valid or a missing source a deny rule
@@ -63,7 +66,7 @@ func NewGate(ctx context.Context, policy *Policy, options GateOptions) (*Gate, e
 
 	gate := &Gate{
 		policy: policy, principal: options.Principal, checked: checked, now: options.Now, sources: options.Sources,
-		audit: options.Audit, memo: newMemo(),
+		audit: options.Audit, memo: newMemo(), spent: atomic.Bool{},
 	}
 
 	if unbounded, ok := options.Principal.(UnboundedService); ok {
@@ -149,12 +152,14 @@ type memo struct {
 	facts   map[string]map[string]*slot
 	rows    map[string]map[string]*slot
 	visible map[string]partial
+	// approvals are what the gate approved, each with the rows it decided on.
+	approvals map[*Approval]*heldWrite
 }
 
 func newMemo() memo {
 	return memo{
 		mu: sync.Mutex{}, viewer: map[string]*slot{}, facts: map[string]map[string]*slot{},
-		rows: map[string]map[string]*slot{}, visible: map[string]partial{},
+		rows: map[string]map[string]*slot{}, visible: map[string]partial{}, approvals: map[*Approval]*heldWrite{},
 	}
 }
 

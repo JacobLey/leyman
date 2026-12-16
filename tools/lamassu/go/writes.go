@@ -5,12 +5,23 @@ import (
 	"strconv"
 )
 
-// The checking and compiling of a resource's writes (SPEC.md section 14.1). Deciding writes comes later; this keeps
-// what checking a policy and describing it need.
+// The checking and compiling of a resource's writes (SPEC.md section 14.1).
 
 type compiledRuleSet struct {
 	allow []*compiledRule
 	deny  []*compiledRule
+}
+
+// compiledGroup is a group of columns an update changes together, and the rules it runs: its rules, a rule set per
+// transition (by the JSON text of [from, to]), or leave and enter.
+type compiledGroup struct {
+	name    string
+	kind    groupKind
+	columns []string
+	rules   *compiledRuleSet
+	pairs   map[string]*compiledRuleSet
+	leave   *compiledRuleSet
+	enter   *compiledRuleSet
 }
 
 type compiledOp struct {
@@ -19,6 +30,15 @@ type compiledOp struct {
 	columns []string
 	// views are those deciding it may read: its target, its after view, then those its rules delegate to.
 	views []string
+	// groups are a named op's, by name; mustRead is the view the writer must still read after it, or nil.
+	groups   []*compiledGroup
+	mustRead *compiledView
+}
+
+// compiledReference is the rule set of a column that holds another row's key.
+type compiledReference struct {
+	column string
+	set    *compiledRuleSet
 }
 
 type compiledWrites struct {
@@ -27,6 +47,16 @@ type compiledWrites struct {
 	ops   map[string]*compiledOp
 	// opNames are create, delete, then the named ops by name.
 	opNames []string
+	target  *compiledView
+	// references are by column name.
+	references []compiledReference
+	create     *compiledRuleSet
+	update     *compiledRuleSet
+	remove     *compiledRuleSet
+	// scopedBy is the key column upserts are scoped by, or "" when the resource has no upserts; scoped is its
+	// reference's rule set, which checking the policy requires.
+	scopedBy string
+	scoped   *compiledRuleSet
 }
 
 // setSite is one rule set of a resource's writes, where it sits, and whether its rules see an update's change.
@@ -210,7 +240,7 @@ func literalScalar(value any) string {
 	}
 }
 
-var reservedOps = []string{keyCreate, keyDelete, "upsert"} //nolint:gochecknoglobals // Never changed
+var reservedOps = []string{keyCreate, keyDelete, keyUpsert} //nolint:gochecknoglobals // Never changed
 
 func checkOps(resource *compiledResource, path string) error {
 	writes := resource.doc.writes
@@ -416,8 +446,31 @@ func (c *opCompiler) namedOp(name string) *compiledOp {
 
 	return &compiledOp{
 		name: name, id: c.resource.name + "." + name, columns: columns.items,
-		views: c.reached([]string{writes.target, named.after.mustRead}, paths),
+		views:  c.reached([]string{writes.target, named.after.mustRead}, paths),
+		groups: c.groups(slices.Compact(groups)), mustRead: c.resource.views[named.after.mustRead],
 	}
+}
+
+// groups compiles the named groups' rule sets.
+func (c *opCompiler) groups(names []string) []*compiledGroup {
+	out := make([]*compiledGroup, len(names))
+
+	for index, name := range names {
+		group := c.resource.doc.writes.groups[name]
+		pointer := c.path + "/groups/" + name
+		compiled := &compiledGroup{
+			name: name, kind: group.kind, columns: group.columns, rules: c.ruleSets[pointer+"/rules"],
+			pairs: map[string]*compiledRuleSet{}, leave: c.ruleSets[pointer+"/leave"], enter: c.ruleSets[pointer+"/enter"],
+		}
+
+		for at, transition := range group.transitions {
+			compiled.pairs[jsonText([]any{transition.from, transition.to})] = c.ruleSets[pointer+"/transitions/"+strconv.Itoa(at)+"/rules"]
+		}
+
+		out[index] = compiled
+	}
+
+	return out
 }
 
 // compileOps lists each op's columns and the views its decision may read (SPEC.md section 14.1, "Description"):
@@ -451,14 +504,28 @@ func compileOps(resource *compiledResource, sets []setSite, compiled map[string]
 		creating = append(creating, compiler.path+"/references/"+column)
 	}
 
-	out := &compiledWrites{tiers: tiers, ops: map[string]*compiledOp{}, opNames: []string{keyCreate, keyDelete}}
+	out := &compiledWrites{
+		tiers: tiers, ops: map[string]*compiledOp{}, opNames: []string{keyCreate, keyDelete},
+		target: resource.views[writes.target], references: nil, create: compiler.ruleSets[compiler.path+"/create/rules"],
+		update: compiler.ruleSets[compiler.path+"/update"], remove: compiler.ruleSets[compiler.path+"/delete"],
+		scopedBy: writes.scopedBy, scoped: compiler.ruleSets[compiler.path+"/references/"+writes.scopedBy],
+	}
+
+	for _, column := range sortedKeys(writes.references) {
+		out.references = append(out.references, compiledReference{
+			column: column, set: compiler.ruleSets[compiler.path+"/references/"+column],
+		})
+	}
+
 	out.ops[keyCreate] = &compiledOp{
 		name: keyCreate, id: resource.name + ".create", columns: []string{},
-		views: compiler.reached([]string{writes.createAt.mustRead}, creating),
+		views:  compiler.reached([]string{writes.createAt.mustRead}, creating),
+		groups: nil, mustRead: resource.views[writes.createAt.mustRead],
 	}
 	out.ops[keyDelete] = &compiledOp{
 		name: keyDelete, id: resource.name + ".delete", columns: []string{},
-		views: compiler.reached([]string{writes.target}, []string{compiler.path + "/delete"}),
+		views:  compiler.reached([]string{writes.target}, []string{compiler.path + "/delete"}),
+		groups: nil, mustRead: nil,
 	}
 
 	for _, name := range sortedKeys(writes.ops) {

@@ -15,6 +15,8 @@ type prepared struct {
 	values   map[string]any
 	key      map[string]any
 	keyID    string
+	// after are, for the rules of an update that see the change, the columns as the update leaves them.
+	after map[string]any
 }
 
 // failure builds the error for a bad column of a row: a row error for rows handed in, a loader error for loaded rows,
@@ -45,6 +47,7 @@ func prepare(resource *compiledResource, row map[string]any, columns []string, f
 
 	out := &prepared{
 		snapshot: make(map[string]any, len(columns)), values: make(map[string]any, len(columns)), key: nil, keyID: "",
+		after: nil,
 	}
 
 	for _, column := range columns {
@@ -411,7 +414,7 @@ func (e *evaluation) relevant(current *unit) []*ruleState {
 
 func (e *evaluation) env(row *prepared) *env {
 	return &env{
-		row: row.values, rawRow: row.snapshot, after: nil, context: e.gate.ruleContext(),
+		row: row.values, rawRow: row.snapshot, after: row.after, context: e.gate.ruleContext(),
 		fact: func(tier int) fact { return e.factOf(row, tier) },
 		onCode: func(code *compiledCode) {
 			e.call.ran(code, row)
@@ -827,6 +830,7 @@ func (e *evaluation) loadSelf(ctx context.Context, target *compiledResource, vie
 	for index, row := range rows {
 		pairs[index] = pair{row: &prepared{
 			snapshot: pick(row.snapshot, columns), values: pick(row.values, columns), key: row.key, keyID: row.keyID,
+			after: nil,
 		}, view: view}
 	}
 

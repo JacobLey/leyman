@@ -24,6 +24,10 @@ const (
 	keyCreate            = "create"
 	keyDelete            = "delete"
 	keyKey               = "key"
+	keyUpdate            = "update"
+	keyUpsert            = "upsert"
+	keyViews             = "views"
+	keyOptional          = "optional"
 	keyFacts             = "facts"
 	keyAfter             = "after"
 	keyAllow             = "allow"
@@ -769,7 +773,7 @@ func (c *shapeChecker) transitions(value any, path string) []transitionDoc {
 
 func (c *shapeChecker) writes(value any, path string) *writesDoc {
 	doc := c.object(value, path,
-		[]string{"target", "references", keyGroups, keyCreate, "update", keyDelete, "ops"}, []string{"upsert"})
+		[]string{"target", "references", keyGroups, keyCreate, keyUpdate, keyDelete, "ops"}, []string{keyUpsert})
 	out := &writesDoc{
 		target: c.name(doc["target"], path+"/target"), references: map[string]ruleSetDoc{},
 		groups: map[string]*groupDoc{}, create: ruleSetDoc{allow: nil, deny: nil},
@@ -790,7 +794,7 @@ func (c *shapeChecker) writes(value any, path string) *writesDoc {
 	create := c.object(doc[keyCreate], path+"/create", []string{keyRules, keyAfter}, nil)
 	out.create = c.ruleSet(create[keyRules], path+"/create/rules")
 	out.createAt = c.after(create[keyAfter], path+"/create/after")
-	out.update = c.ruleSet(doc["update"], path+"/update")
+	out.update = c.ruleSet(doc[keyUpdate], path+"/update")
 	out.remove = c.ruleSet(doc[keyDelete], path+"/delete")
 
 	ops, names := c.nameMap(doc["ops"], path+"/ops")
@@ -801,7 +805,7 @@ func (c *shapeChecker) writes(value any, path string) *writesDoc {
 		out.ops[name] = &opDoc{groups: groups, after: c.after(op[keyAfter], pointer+"/after")}
 	}
 
-	if upsert, ok := doc["upsert"]; ok {
+	if upsert, ok := doc[keyUpsert]; ok {
 		scopedBy := c.object(upsert, path+"/upsert", []string{"scopedBy"}, nil)["scopedBy"]
 		out.scopedBy = c.name(scopedBy, path+"/upsert/scopedBy")
 	}
@@ -850,7 +854,7 @@ func (c *shapeChecker) codeRules(value any, path string) []codeDoc {
 }
 
 func (c *shapeChecker) resource(value any, path string) *resourceDoc {
-	doc := c.object(value, path, []string{keyKey, keyColumns, "immutable", keyFacts, keyCode, "views"}, []string{"writes"})
+	doc := c.object(value, path, []string{keyKey, keyColumns, "immutable", keyFacts, keyCode, keyViews}, []string{"writes"})
 	out := &resourceDoc{
 		key: c.names(doc[keyKey], path+"/key", true), columns: map[string]*valueType{}, immutable: nil, facts: nil,
 		code: nil, views: map[string]*viewDoc{}, writes: nil,
@@ -865,7 +869,7 @@ func (c *shapeChecker) resource(value any, path string) *resourceDoc {
 	out.facts = c.rowFacts(doc[keyFacts], path+"/facts")
 	out.code = c.codeRules(doc[keyCode], path+"/code")
 
-	views, names := c.nameMap(doc["views"], path+"/views")
+	views, names := c.nameMap(doc[keyViews], path+"/views")
 	for _, name := range names {
 		pointer := path + "/views/" + name
 		view := c.object(views[name], pointer, []string{keyColumns, keyAllow, keyDeny, keyNear}, nil)

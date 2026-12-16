@@ -27,15 +27,19 @@ type vectorCall struct {
 	Mode     string         `json:"mode"`
 	Reason   string         `json:"reason"`
 	// The paging calls'
-	Fetch      string          `json:"fetch"`
-	Limit      int             `json:"limit"`
-	After      any             `json:"after"`
-	BatchSize  int             `json:"batchSize"`
-	MaxFetches int             `json:"maxFetches"`
-	Count      int             `json:"count"`
-	Value      any             `json:"value"`
-	Result     json.RawMessage `json:"result"`
-	Error      string          `json:"error"`
+	Fetch      string `json:"fetch"`
+	Limit      int    `json:"limit"`
+	After      any    `json:"after"`
+	BatchSize  int    `json:"batchSize"`
+	MaxFetches int    `json:"maxFetches"`
+	Count      int    `json:"count"`
+	Value      any    `json:"value"`
+	// The write calls'
+	Request writeRequest    `json:"request"`
+	Returns []any           `json:"returns"`
+	Given   json.RawMessage `json:"given"`
+	Result  json.RawMessage `json:"result"`
+	Error   string          `json:"error"`
 }
 
 type worldFact struct {
@@ -238,7 +242,8 @@ func objects(values []any) []map[string]any {
 // runCall runs one call, returning its result as the vectors record it.
 //
 //nolint:wrapcheck // The harness checks the gate's own errors
-func runCall(ctx context.Context, gate *lamassu.Gate, call vectorCall, fetcher lamassu.Fetcher) (any, error) {
+func runCall(ctx context.Context, run *caseRun, call vectorCall) (any, error) {
+	gate := run.gate
 	views := lamassu.Views{Views: call.Views, Optional: call.Optional}
 	rows, keys := objects(call.Rows), objects(call.Keys)
 
@@ -263,8 +268,102 @@ func runCall(ctx context.Context, gate *lamassu.Gate, call vectorCall, fetcher l
 	case "unsafeBypass":
 		return gate.UnsafeBypass(ctx, call.Resource, rows, call.Reason)
 	default:
-		return runPaging(ctx, gate, call, fetcher)
+		return run.other(ctx, call)
 	}
+}
+
+// other runs a write call, or a scope, page or count call.
+func (r *caseRun) other(ctx context.Context, call vectorCall) (any, error) {
+	if slices.Contains([]string{"authorize", "authorizeMany", "apply", "unsafeRawWrite"}, call.Call) {
+		return r.write(ctx, call)
+	}
+
+	return runPaging(ctx, r.gate, call, r.fetchers(call.Fetch, call.Resource))
+}
+
+// writeRequest is a write call's request, of either call: a field the vector leaves out is nil.
+type writeRequest struct {
+	Op         string           `json:"op"`
+	Row        map[string]any   `json:"row"`
+	Key        map[string]any   `json:"key"`
+	Rows       []map[string]any `json:"rows"`
+	Keys       []map[string]any `json:"keys"`
+	Patch      map[string]any   `json:"patch"`
+	Views      []string         `json:"views"`
+	Optional   []string         `json:"optional"`
+	Mode       string           `json:"mode"`
+	OnConflict *struct {
+		Op    string         `json:"op"`
+		Patch map[string]any `json:"patch"`
+	} `json:"onConflict"`
+}
+
+// caseRun is one case's gate and what its calls share: the fetchers of its world, and its last approval.
+type caseRun struct {
+	gate     *lamassu.Gate
+	fetchers func(behavior, resource string) lamassu.Fetcher
+	approval *lamassu.Approval
+	// given is what the last apply's applier was called with, nil when it wasn't called.
+	given any
+}
+
+// write runs a write call. An approval is kept for the apply calls after it.
+//
+//nolint:wrapcheck // The harness checks the gate's own errors
+func (r *caseRun) write(ctx context.Context, call vectorCall) (any, error) {
+	request := call.Request
+
+	switch call.Call {
+	case "authorize":
+		single := lamassu.WriteRequest{
+			Op: request.Op, Row: request.Row, Key: request.Key, Patch: request.Patch, Views: request.Views,
+			Optional: request.Optional, OnConflict: nil,
+		}
+		if request.OnConflict != nil {
+			single.OnConflict = &lamassu.OnConflict{Op: request.OnConflict.Op, Patch: request.OnConflict.Patch}
+		}
+
+		decided, err := r.gate.Authorize(ctx, call.Resource, single)
+		r.keep(decided.Approval)
+
+		return withoutMessage(decided, err)
+	case "authorizeMany":
+		decided, err := r.gate.AuthorizeMany(ctx, call.Resource, lamassu.WriteManyRequest{
+			Op: request.Op, Rows: request.Rows, Keys: request.Keys, Patch: request.Patch, Views: request.Views,
+			Optional: request.Optional, Mode: lamassu.WriteMode(request.Mode),
+		})
+		r.keep(decided.Approval)
+
+		return withoutMessage(decided, err)
+	case "apply":
+		r.given = nil
+
+		return r.gate.Apply(ctx, r.approval, func(_ context.Context, write lamassu.ApplierInput) ([]map[string]any, error) {
+			r.given = write
+
+			return objects(call.Returns), nil
+		})
+	default:
+		return lamassu.UnsafeRawWrite(ctx, r.gate, call.Resource, call.Reason,
+			func(context.Context) (any, error) { return call.Value, nil })
+	}
+}
+
+func (r *caseRun) keep(approval *lamassu.Approval) {
+	if approval != nil {
+		r.approval = approval
+	}
+}
+
+// withoutMessage is a write's outcome as the vectors record it: an invalid one without its message, which isn't
+// specified.
+func withoutMessage(decided any, err error) (any, error) {
+	var fields map[string]any
+
+	_ = json.Unmarshal(mustMarshal(decided), &fields)
+	delete(fields, "message")
+
+	return fields, err
 }
 
 // runPaging runs a scope, page or count call, or an unchecked aggregate.
@@ -335,9 +434,7 @@ func pickColumns(row map[string]any, columns []string) map[string]any {
 	return out
 }
 
-func checkCall(t *testing.T, gate *lamassu.Gate, index int, raw json.RawMessage,
-	fetchers func(behavior, resource string) lamassu.Fetcher,
-) {
+func checkCall(t *testing.T, run *caseRun, index int, raw json.RawMessage) {
 	t.Helper()
 
 	ctx := t.Context()
@@ -348,7 +445,7 @@ func checkCall(t *testing.T, gate *lamassu.Gate, index int, raw json.RawMessage,
 	}
 
 	label := "call " + strconv.Itoa(index) + " (" + call.Call + ")"
-	result, err := runCall(ctx, gate, call, fetchers(call.Fetch, call.Resource))
+	result, err := runCall(ctx, run, call)
 
 	var lamassuErr *lamassu.Error
 	if errors.As(err, &lamassuErr) && lamassuErr.Kind == lamassu.KindDenied {
@@ -366,6 +463,25 @@ func checkCall(t *testing.T, gate *lamassu.Gate, index int, raw json.RawMessage,
 	default:
 		sameJSON(t, label, result, call.Result)
 	}
+
+	if call.Call == "apply" {
+		checkGiven(t, label, run.given, call.Given)
+	}
+}
+
+// checkGiven checks what an applier was called with, and that it wasn't called when the vector has nothing.
+func checkGiven(t *testing.T, label string, given any, want json.RawMessage) {
+	t.Helper()
+
+	if want == nil {
+		if given != nil {
+			t.Errorf("%s: the applier was called with %s", label, mustMarshal(given))
+		}
+
+		return
+	}
+
+	sameJSON(t, label+" given", given, want)
 }
 
 // supported reports whether this harness can run a case: every call is one it runs, and Go can hold its principal.
@@ -378,7 +494,8 @@ func supported(test vectorCase) (bool, bool) {
 		// The calls this harness runs so far: a case with any other call is skipped
 		if !slices.Contains([]string{
 			"filter", "require", "read", "explain", "fromKeys", "unsafeBypass", "fromCopies", "scope", "page",
-			"countVisible", "countExact", "unsafeUncheckedAggregate",
+			"countVisible", "countExact", "unsafeUncheckedAggregate", "authorize", "authorizeMany", "apply",
+			"unsafeRawWrite",
 		}, call.Call) {
 			return false, true
 		}
@@ -411,12 +528,12 @@ func runCase(t *testing.T, policies map[string]*lamassu.Policy, documents map[st
 	case err != nil:
 		t.Fatalf("creating the gate: %v", err)
 	default:
-		fetchers := func(behavior, resource string) lamassu.Fetcher {
+		calls := &caseRun{gate: gate, approval: nil, given: nil, fetchers: func(behavior, resource string) lamassu.Fetcher {
 			return fetcherOf(behavior, keyColumns(documents[test.Policy], resource), test.World.Resources[resource].Rows)
-		}
+		}}
 
 		for index, call := range test.Calls {
-			checkCall(t, gate, index, call, fetchers)
+			checkCall(t, calls, index, call)
 		}
 	}
 
