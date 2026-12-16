@@ -1,14 +1,135 @@
 # lamassu-go
 
-Go implementation of [lamassu](../), written from the [specification](../ts/SPEC.md) rather than translated from the TypeScript source, and tested against the shared [test vectors](../test-vectors/). It is in progress, and not published yet.
+Go implementation of lamassu, an authorization gate that checks every row before your app sees it, written from its specification and tested against the shared test vectors.
 
-## Scopes
+Most apps check permissions in the handler: load the document, then ask whether this user may see it. Every new endpoint, export or background job has to remember to ask, and the one that forgets leaks. Rules written as code are also hard to inspect, since nothing can list which facts they read, batch the lookups for a page of rows, or say why a row was hidden.
 
-`Gate.Scope` returns a `Scope`, SPEC.md's filter for the rows a request may see, with its fields exported so an app can write its own translator. `PostgresTranslator` turns one into SQL, and expects a scope from `Gate.Scope` for the same policy. A scope only narrows the candidates: the gate still decides every row it returns.
+Ideally every row would pass one gate on its way out, the rules would be data a tool can read, and a page of fifty rows would cost a handful of batched lookups rather than fifty.
 
-## Writes
+This module is that gate for Go. A policy names resources, their columns, the views (sets of columns) a caller can ask for, and each view's allow and deny rules, in a small closed language that is plain data. A gate is created per request for one principal, and every row goes through it: `Filter` drops what the principal may not see, `Require` fails, `Read` loads by key, and `Explain` says why. Facts are loaded in a fixed order, batched across rows, and only for rows whose rules still need them. Writes are decided before they happen, then applied by your own code, with what it wrote checked against what was approved.
 
-`Gate.Authorize` and `Gate.AuthorizeMany` decide a write and return an `Approval`. The gate never writes itself: `Gate.Apply` hands your applier the rows it decided on, then checks every column of what the applier reports writing against them, so a write that isn't the one approved fails. After `Apply` or `UnsafeRawWrite` the gate is spent and every later call fails, because the write may have changed what the gate remembers.
+It is the Go side of [lamassu](https://www.npmjs.com/package/lamassu). Both implementations follow one [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.1 (exported as `SpecVersion`), and pass the same [test vectors](https://github.com/JacobLey/leyman/tree/main/tools/lamassu/test-vectors), so a policy decides the same way, and calls its loaders in the same order, in either language. The TypeScript [README](https://www.npmjs.com/package/lamassu) explains the policy language, principals and verdicts at length, and all of it holds here.
+
+Don't use it for rules that need unbounded recursion or a graph search: hierarchies are facts your loaders compute. The module isn't released yet.
+
+## Contents
+
+- [Example](#example)
+- [Usage](#usage)
+  - [Policies and gates](#policies-and-gates)
+  - [Typed calls](#typed-calls)
+  - [Scopes](#scopes)
+  - [Pages, counts and cursors](#pages-counts-and-cursors)
+  - [Writes](#writes)
+  - [Test kit](#test-kit)
+- [Differences from the TypeScript implementation](#differences-from-the-typescript-implementation)
+- [Development](#development)
+
+## Example
+
+A policy is a JSON document. This one lets a note's owner see its card (its id and title) and retitle it:
+
+```go
+policy, err := lamassu.ParsePolicy(notesPolicyJSON, lamassu.CodeRules{})
+
+type Note struct {
+	ID    string
+	Owner string
+	Title string
+	Body  *string // body is nullable: "string?"
+}
+type NoteKey struct{ ID string }
+type NoteCard struct{ ID, Title string } // the card view's columns
+type Retitle struct{ Title lamassu.Field[string] }
+
+// Bound once, at startup: a struct that doesn't fit the policy panics here
+notes := lamassu.MustBind[Note, NoteKey](policy, "note")
+cards := lamassu.MustProject[NoteCard](notes, "card")
+retitle := lamassu.MustOp[Retitle](notes, "retitle")
+
+gate, err := lamassu.NewGate(ctx, policy, lamassu.GateOptions{
+	Principal: lamassu.User{ID: "ada"}, Now: time.Now().UnixMilli(), Sources: sources, Audit: audit,
+})
+visible, err := cards.Filter(ctx, gate, []Note{
+	{ID: "n1", Owner: "ada", Title: "Groceries"},
+	{ID: "n2", Owner: "bob", Title: "Taxes"},
+})
+fmt.Println(visible.Visible, visible.DeniedCount) // [{n1 Groceries}] 1
+
+// A write spends its gate, so it gets one of its own
+gate, err = lamassu.NewGate(ctx, policy, options)
+authorization, err := lamassu.Update(ctx, gate, retitle, cards, NoteKey{ID: "n1"},
+	Retitle{Title: lamassu.To("Shopping")})
+written, err := authorization.Apply(ctx, gate, func(ctx context.Context, write lamassu.TypedWrite[Note]) ([]*Note, error) {
+	// UPDATE note SET title = $1 WHERE id = $2 AND title = $3, from write.Rows[0].Before
+	row := *write.Rows[0].Before
+	row.Title = "Shopping"
+	return []*Note{&row}, nil
+})
+fmt.Println(written.Outcome, written.After) // ok [{n1 Shopping}]
+```
+
+The whole program, with its policy and loader, is [`Example_typed`](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/go/example_test.go), which runs with the tests.
+
+## Usage
+
+### Policies and gates
+
+`ParsePolicy` reads a policy document from JSON, and `DefinePolicy` takes one already decoded. Either checks the whole document and fails with a `*lamassu.Error` of kind `KindShape` or `KindMeaning` naming the JSON pointer at fault. Code rules are Go functions, passed by resource and name as `CodeRules`. A policy never changes, so share it.
+
+A gate is made per request with `NewGate`, for one principal (`User`, `Delegated` for an agent acting for a user within a scope, `Service` for a service acting about a user, or `UnboundedService`, which is audited), the time, the sources and an audit sink. A gate refuses to start without a source for any fact a deny rule reads. `Sources` holds a loader for each viewer fact (a fact about the principal, such as their teams), and for each resource a `Load` that finds rows by key and a loader for each row fact. A resource's loaders take a batch of keys, and every answer is checked against the policy's types.
+
+The gate's calls take rows as `map[string]any`, with the values of JSON's data model, any Go integer, a `time.Time` for a timestamp and any slice for a set. Every error is a `*lamassu.Error`, matched with `errors.Is` against `ErrShape`, `ErrMeaning`, `ErrUsage`, `ErrRow`, `ErrLoader`, `ErrDenied` and `ErrApply`; a denied `Require` carries the verdict of each row it denied.
+
+### Typed calls
+
+`Bind` ties a row struct and a key struct to a resource, `Project` ties a struct to a set of the resource's required views, and `OpOf` ties a patch struct to one of its update ops. The calls on them (`Read`, `Filter`, `Require`, `FromKeys`, `Page`, `CountVisible` and `Create` on a projection, `Delete` on a table, and the functions `Update` and `Upsert`) take and return those structs, and make the untyped calls underneath. `Update` and `Upsert` are functions only because a Go method can't add the patch's type parameter.
+
+A column maps to an exported field by a `lamassu:"column"` tag, or else by name ignoring case, as `encoding/json` matches (`ID` holds `id`, `FolderID` holds `folderId`). Unexported fields and fields tagged `lamassu:"-"` are skipped. A string column is held by a field of kind string, a boolean by `bool`, an integer by `int64`, a timestamp by a `time.Time` or an `int64` of milliseconds, a set by a `[]string` or `[]int64`, and a nullable column by a pointer to one of those. A patch's fields are `lamassu.Field[T]`, and only those with `Set` true change their column; `lamassu.To(value)` is one that is set.
+
+Binding fails on a field it can't place on a column, on a field whose type can't hold its column, on two fields for one column, on a field that matches two columns differing only in case, and, for a row or key struct, on a column with no field. The `Must` variants panic instead, so bindings in package-level variables fail when the program starts. Structs are encoded into fresh rows and decoded into fresh structs, so no slice is shared with the gate.
+
+The typed calls ask for required views only. For optional views, use the untyped calls.
+
+### Scopes
+
+`Gate.Scope` returns a `Scope`, SPEC.md's filter for the rows a request may see, as plain data with its fields exported, so an app can write its own translator. It is always a superset of what the gate allows, and says where it had to widen and whether it is exact. `NewPostgresTranslator` turns one into SQL for tables you bind to the policy's resources and relations, and expects a scope from `Gate.Scope` for the same policy. A scope only narrows the candidates: the gate still decides every row it returns.
+
+### Pages, counts and cursors
+
+`Gate.Page` lists rows a page at a time. Your `Fetcher` gets the cursor key to start after, a limit and the scope, and returns candidate rows in key order (`RowCandidates`), or the keys of rows a query the gate has no say over returned (`KeyCandidates`), which it loads through `Load`. The gate decides each candidate, so a fetcher that returns too much is slow, not leaky. `Gate.CountVisible` counts the same way, `Gate.CountExact` hands an exact scope to your count query, and `UnsafeUncheckedAggregate` runs an aggregate the gate can't check row by row, after writing its reason to the audit sink.
+
+A page's next cursor names the last candidate looked at, which may be a row the principal can't see, so every walk says how its cursors cross. `SealedCursors(seal, open)` takes two functions of yours that seal a key into a string with your own secret and open it again, and `UnsafePlainCursors()` hands out plain keys, for callers that are your own code. The zero `CursorMode` is a usage error, so the choice is always made.
+
+### Writes
+
+A write has to be checked before it happens, and on what it will do: which columns change, to what, and whether the writer can still see the row afterwards. `Gate.Authorize` decides one write (a create, a delete, an update op with its patch, or an upsert) and `Gate.AuthorizeMany` decides one op over many rows, in a mode you choose, `WriteAllOrNothing` or `WritePermittedOnly`. Either returns an `*Approval`, or not found, forbidden with the verdict of every check that denied it, or invalid, naming the column that can't be written.
+
+The gate never writes. `Gate.Apply` hands your applier the rows it decided on, each in maps of its own, and checks every column of what the applier reports writing against them, so a write that isn't the one approved fails with `KindApply`. An applier that finds a row changed returns nil for it, and the outcome is a conflict. Only the gate that made an approval applies it, once. After `Apply`, or `UnsafeRawWrite` (a write the gate doesn't decide, audited with its reason), the gate is spent and every later call fails, because the write may have changed what the gate remembers.
+
+Between a check and a write the world can change. An applier that writes only where the row is still as `Before` turns an edited row into a conflict, but a revoked fact needs locks: run the write in a transaction, and make its gate inside it, from loaders that lock what they read (`FOR UPDATE` on the rows written, `FOR SHARE` on the rows of the facts that allow). A gate keeps every row and fact it loads, so one made before the transaction would decide on what it read unlocked. SPEC.md section 14.3 has the details.
+
+### Test kit
+
+The `lamassutest` package checks the parts of a data layer the gate can't check for you. Each check takes a `context.Context` and returns nil when it holds, or a `*lamassutest.CheckError` listing every failure it found, so it works under `go test`, another runner or a plain program.
+
+| Check                  | Fails when                                                                                                                  |
+| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
+| `CheckCandidates`      | a fetcher of candidate rows, fetched to its end, misses a row the gate allows, or returns one an exact scope rules out      |
+| `CheckExactCount`      | a count query for an exact scope counts other than the rows the gate allows                                                 |
+| `CheckRelation`        | a relational fact's loader answers other than what its relation's rows hold, including two rows where a fact reads only one |
+| `CompareWithReference` | the gate and a reference model you write apart from the policy decide a row and view differently                            |
+| `CheckImplies`         | a row allowed one view (a document's body) isn't allowed another (its envelope)                                             |
+| `CheckNearCoversAllow` | a service acting about a subject sees less than the subject does                                                            |
+
+`AccessReport` writes who can see what as a Markdown table, a line per row and a column per principal: commit it, and every change of access shows in review. `NewMemorySources` gives loaders over a world held in memory, with a log of every call they answer.
+
+## Differences from the TypeScript implementation
+
+- Go can't type a string literal, so a resource, view, op or field name that doesn't fit fails when it is bound, not when the program compiles. A `go generate` step writing the structs and bindings from a policy document could move names to compile time, and may be added later.
+- Integers are `int64`, and one beyond 2^53 fails the call that hands it in, as the gate holds integers to JSON's safe range.
+- Three test vectors give a principal a field its kind doesn't have (a user with a scope, for one), which Go's principal structs can't hold, so they are skipped. Every other vector runs.
+- Optional views have no typed form, so they use the untyped calls.
 
 ## Development
 

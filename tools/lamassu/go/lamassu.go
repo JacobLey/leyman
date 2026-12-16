@@ -5,6 +5,27 @@
 //
 // It implements the [specification], and passes the test vectors every lamassu implementation shares.
 //
+// # Typed calls
+//
+// The [Gate]'s calls take rows as map[string]any. [Bind], [Project] and [OpOf] tie Go structs to a resource, to a set
+// of its required views, and to an update op, and the typed calls ([Projection.Filter], [Update] and the rest) encode
+// and decode them around the untyped calls. Go can't type a string literal, so a name or field that doesn't fit
+// fails when it is bound, not when the program compiles: bind at startup ([MustBind], [MustProject] and [MustOp], in
+// package-level variables) and that is the same moment. Optional views have no typed form: use the untyped calls.
+//
+// A column maps to an exported field: by a `lamassu:"column"` tag, else by name ignoring case, as encoding/json
+// matches (ID holds id, FolderID holds folderId). Unexported fields and fields tagged `lamassu:"-"` are skipped. The
+// field's type follows the column's:
+//
+//   - a string column is held by any type of kind string, a boolean by bool, and an integer by int64;
+//   - a timestamp by a time.Time (in UTC when decoded) or an int64 of milliseconds since the Unix epoch;
+//   - a set<string> by a []string and a set<integer> by a []int64, whose order isn't kept, as a set has none;
+//   - a nullable column (T?) by a pointer to its type, nil for null.
+//
+// Integers are int64 only, so a value the gate returns always fits the field it decodes into; one beyond 2^53 still
+// fails per call, as the gate holds integers to JSON's safe range. Structs are encoded into fresh rows and decoded
+// into fresh structs, so no slice is shared between the caller, the gate and an applier.
+//
 // [specification]: https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md
 package lamassu
 

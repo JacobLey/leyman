@@ -9,5 +9,6 @@ Every implementation follows one [specification](./ts/SPEC.md) and passes the sa
 | Directory                         | What it is                                                                       |
 | --------------------------------- | -------------------------------------------------------------------------------- |
 | [`ts`](./ts/)                     | The TypeScript implementation, published as [`lamassu`](https://www.npmjs.com/package/lamassu) |
+| [`go`](./go/)                     | The Go implementation, with typed calls over Go structs and a test kit (not released yet) |
 | [`test-vectors`](./test-vectors/) | The cases every implementation passes (not published)                            |
 | [`ts/SPEC.md`](./ts/SPEC.md)      | The specification, version 0.1                                                   |

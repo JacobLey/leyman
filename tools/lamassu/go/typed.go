@@ -8,21 +8,7 @@ import (
 	"time"
 )
 
-// The typed layer: Go structs bound to a policy's resources, views and ops, checked once when bound, over the untyped
-// calls. Go can't type a string literal, so a name or field that doesn't fit fails when it is bound, not when the
-// program compiles: bind at startup (the Must functions, in package-level variables) and that is the same moment.
-//
-// A column maps to an exported field: by a `lamassu:"column"` tag, else by name ignoring case, as encoding/json
-// matches (ID holds id, FolderID holds folderId). Unexported fields and fields tagged `lamassu:"-"` are skipped. The
-// field's type follows the column's:
-//
-//   - a string column is held by any type of kind string, a boolean by bool, and an integer by int64;
-//   - a timestamp by a time.Time (in UTC when decoded) or an int64 of milliseconds since the Unix epoch;
-//   - a set<string> by a []string and a set<integer> by a []int64, whose order isn't kept, as a set has none;
-//   - a nullable column (T?) by a pointer to its type, nil for null.
-//
-// Integers are int64 only, so a value the gate returns always fits the field it decodes into; one beyond 2^53 still
-// fails per call, as the gate holds integers to JSON's safe range.
+// The typed layer: see "Typed calls" in the package documentation.
 
 // Table is a row struct and a key struct bound to a resource.
 type Table[Row, Key any] struct {
@@ -161,9 +147,14 @@ func must[T any](value *T, err error) *T {
 	return value
 }
 
+// Rows are structs as untyped rows, of fresh values: for a loader that reads structs to return.
+func (t *Table[Row, Key]) Rows(rows []Row) []map[string]any {
+	return encodeAll(t.row, rows)
+}
+
 // Candidates are rows as a page's fetcher returns them.
 func (t *Table[Row, Key]) Candidates(rows []Row) Candidates {
-	return RowCandidates(encodeAll(t.row, rows))
+	return RowCandidates(t.Rows(rows))
 }
 
 // KeyCandidates are keys as a page's fetcher returns them, whose rows the gate loads.
