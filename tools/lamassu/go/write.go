@@ -893,7 +893,8 @@ func (g *Gate) outcomeOf(resource *compiledResource, writeOp *compiledOp, decide
 func (g *Gate) approve(resource *compiledResource, writeOp *compiledOp, isMany bool, entries []*writeEntry) *Approval {
 	keys := make([]map[string]any, len(entries))
 	for index, entry := range entries {
-		keys[index] = entry.key
+		// The caller's keys, so a change it makes to one reaches nothing the gate applies
+		keys[index] = cloneRow(entry.key)
 	}
 
 	approval := &Approval{Resource: resource.name, Op: writeOp.name, Kind: kindOf(writeOp), Keys: keys}

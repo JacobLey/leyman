@@ -141,6 +141,32 @@ func (s *slot) wait(ctx context.Context) error {
 	}
 }
 
+// shareLoad runs a load that other calls may await, under [context.WithoutCancel], so a caller that gives up (its
+// context cancelled, or past its deadline) stops waiting without failing the load for the calls still waiting, or
+// for the rest of the gate. The caller waits for it on its own context. A load that fails still fails every call
+// awaiting it, as its slots hold the error. A panic in the load reaches the caller when it is still waiting, and
+// otherwise only fails the load, as the slots of a load that didn't return do.
+func shareLoad(ctx context.Context, load func(ctx context.Context)) error {
+	finished := make(chan any, 1)
+
+	go func() {
+		defer func() { finished <- recover() }()
+
+		load(context.WithoutCancel(ctx))
+	}()
+
+	select {
+	case recovered := <-finished:
+		if recovered != nil {
+			panic(recovered)
+		}
+
+		return nil
+	case <-ctx.Done():
+		return fmt.Errorf("lamassu: awaiting a load: %w", ctx.Err())
+	}
+}
+
 func waitAll(ctx context.Context, slots []*slot) error {
 	for _, waiting := range slots {
 		if err := waiting.wait(ctx); err != nil {
@@ -192,7 +218,7 @@ func (g *Gate) loadViewerFact(ctx context.Context, entry *tierEntry) error {
 	g.memo.mu.Unlock()
 
 	if !asked {
-		func() {
+		err := shareLoad(ctx, func(ctx context.Context) {
 			defer close(loading.done)
 
 			value, err := g.sources.viewerFact(entry.name)(ctx, g.loaderContext())
@@ -210,7 +236,10 @@ func (g *Gate) loadViewerFact(ctx context.Context, entry *tierEntry) error {
 			}
 
 			loading.value, loading.err = read, nil
-		}()
+		})
+		if err != nil {
+			return err
+		}
 	}
 
 	return loading.wait(ctx)
@@ -220,7 +249,8 @@ func (g *Gate) loadViewerFact(ctx context.Context, entry *tierEntry) error {
 func (g *Gate) callLoader(ctx context.Context, name string, loader BatchLoader, keys []map[string]any) ([]Answer,
 	error,
 ) {
-	answers, err := loader(ctx, g.loaderContext(), keys)
+	// The loader gets keys of its own, so a change it makes to one reaches nothing the gate holds
+	answers, err := loader(ctx, g.loaderContext(), cloneRows(keys))
 	if err != nil {
 		return nil, err
 	}
@@ -347,8 +377,13 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 	g.memo.mu.Unlock()
 
 	if len(asking.ids) > 0 {
-		values, err := g.answerFacts(ctx, factID, resource.name, entry, asking)
-		asking.fill(values, make([]map[string]any, len(asking.ids)), err)
+		err := shareLoad(ctx, func(ctx context.Context) {
+			values, err := g.answerFacts(ctx, factID, resource.name, entry, asking)
+			asking.fill(values, make([]map[string]any, len(asking.ids)), err)
+		})
+		if err != nil {
+			return err
+		}
 	}
 
 	return waitAll(ctx, needed)
@@ -428,8 +463,13 @@ func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []
 	g.memo.mu.Unlock()
 
 	if len(asking.ids) > 0 {
-		rows, err := g.answerRows(ctx, resource, loader, asking)
-		asking.fill(make([]checked, len(asking.ids)), rows, err)
+		err := shareLoad(ctx, func(ctx context.Context) {
+			rows, err := g.answerRows(ctx, resource, loader, asking)
+			asking.fill(make([]checked, len(asking.ids)), rows, err)
+		})
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	if err := waitAll(ctx, needed); err != nil {
@@ -462,16 +502,18 @@ func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loade
 	rows := make([]map[string]any, len(answers))
 
 	for index, answer := range answers {
-		if answer.Value == nil {
+		row, isRow := answer.Value.(map[string]any)
+
+		// No row: nil, or a nil map
+		if answer.Value == nil || (isRow && row == nil) {
 			continue
 		}
 
-		row, ok := answer.Value.(map[string]any)
-		if ok {
+		if isRow {
 			row = copyColumns(resource, row)
 		}
 
-		if !ok || keyIDOf(resource, row) != asking.ids[index] {
+		if !isRow || keyIDOf(resource, row) != asking.ids[index] {
 			return nil, loaderError(resource.name, "answered key %s with a row of another key",
 				jsonText(asking.keys[index]))
 		}
