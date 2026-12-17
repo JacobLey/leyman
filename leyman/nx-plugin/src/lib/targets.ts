@@ -187,6 +187,10 @@ export const targetConfigurations = (
                 '!{projectRoot}/eslint.config.js',
                 '!{projectRoot}/test/**/*',
                 '{workspaceRoot}/.gitignore',
+                // The catalog ranges `pnpm pack` writes and pnpm's peer exceptions; then, through the lockfile, the
+                // installed versions of the dependencies whose peer ranges it checks against
+                '{workspaceRoot}/pnpm-workspace.yaml',
+                '{workspaceRoot}/pnpm-lock.yaml',
                 'dependency-builds',
                 ...checkPackage.inputs,
             ],

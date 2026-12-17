@@ -136,11 +136,12 @@ Packs the package with `pnpm pack`, exactly as it would be published, and checks
 - [Are The Types Wrong](https://arethetypeswrong.github.io/): every entry point resolves to JavaScript and types for ESM consumers, under both Node.js (`node16`) and bundler resolution. CommonJS and `node10` resolution are expected to fail for ESM-only packages, so they are not checked.
 - Declarations: `tsc` type checks the published `.d.ts` files as a strict consumer with `skipLibCheck: false` would. A `@ts-expect-error` in `src/` doesn't reach the declarations, so the error it hid fails here. Errors in dependencies' declarations are ignored.
 - Support floor: `tsconfig.json` extends `@leyman/configs/tsconfig.node-<major>.json` and the installed `@types/node` has that major version (so `catalog:node-<major>`), for the major version of `engines.node` (see [Support floors](../typescript/SKILL.md#support-floors)). Every runtime dependency's `engines.node` must allow the oldest version the package's allows, so lowering a floor fails while a dependency still needs newer, and raising a dependency's fails until its dependents follow.
+- Peer ranges: each peer range fits inside the range every runtime dependency that peers the same package declares, read from its installed copy. With pnpm, `peerDependencyRules.allowedVersions` for that dependency and peer counts as declared, printed as a note.
 - Published files: every top-level path not ignored by `.gitignore` is either published, or on check-package's list of paths never published (`src`, `test`, `project.json`, ...; more with `--not-published`), and nothing on that list is published. A new path, like `data/`, fails until it is added to one or the other.
 
 Every package that isn't `private` gets it, built or not. One with no entry point (no `main`, `exports`, `bin` or types), like `@leyman/configs`, is checked as files only: publint and the published files, with no `engines.node` needed.
 
-It hashes everything in the project but `test/`, `CHANGELOG.md` and `eslint.config.js`, whose contents can't change the result, so a new top-level path still reruns it.
+It hashes everything in the project but `test/`, `CHANGELOG.md` and `eslint.config.js`, whose contents can't change the result, so a new top-level path still reruns it. It also hashes `pnpm-workspace.yaml`, for the catalog ranges `pnpm pack` writes and the peer exceptions, and `pnpm-lock.yaml`, for the dependencies' installed peer ranges.
 
 `e2e/published-entrypoints` complements it at runtime, importing every entry point from the published files.
 

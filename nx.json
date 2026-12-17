@@ -487,6 +487,8 @@
         "!{projectRoot}/eslint.config.js",
         "!{projectRoot}/test/**/*",
         "{workspaceRoot}/.gitignore",
+        "{workspaceRoot}/pnpm-workspace.yaml",
+        "{workspaceRoot}/pnpm-lock.yaml",
         "dependency-builds",
         {
           "externalDependencies": [
