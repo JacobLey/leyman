@@ -68,7 +68,6 @@ trustPolicyExclude:
   # Old releases (already in the lockfile) published by the same maintainers without provenance,
   # after an earlier release or a newer major had it
   - chokidar@4.0.3
-  - semver@6.3.1
   # `@types/node` 22 (the `node-22` catalog) pins `undici-types@~6.21.0`
   - undici-types@6.21.0
   - why-is-node-running@3.2.2
@@ -136,9 +135,10 @@ overrides:
   typed-rest-client>qs: ^6.17.1
   # fork-manifest:end
   # eslint, nx, mocha, test-exclude, typescript-estree, sonarjs and @swc/cli allow minimatch 10 (or 9) at most, below
-  # the pattern amplification fix in 11.0.1, and mocha and test-exclude allow glob 13 at most, below the abort fix in
-  # 14.0.2. They only call APIs both majors share. Remove each once none of them allows a version below its fix.
-  minimatch@>=7 <11.0.1: ^11.0.1
+  # the pattern amplification fix in 11.0.1, and @nx/devkit pins 11.0.8, below the fix in 11.0.10
+  # (GHSA-3924-r96c-gp9w); mocha and test-exclude allow glob 13 at most, below the abort fix in 14.0.2. They only call
+  # APIs both majors share. Remove each once none of them allows a version below its fix.
+  minimatch@>=7 <11.0.10: ^11.0.10
   glob@>=9 <14.0.2: ^14.0.2
   # fork-manifest:when docs-site
   # Optional peer of @vueuse/integrations (via vitepress) for its `useAxios` composable, which the docs site never uses.
