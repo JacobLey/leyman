@@ -431,7 +431,6 @@ suite('LeaseCache', () => {
                     interface Event {
                         at: Date;
                     }
-                    // eslint-disable-next-line unicorn/prefer-temporal -- a `Date` is what this checks
                     const event: Event = { at: new Date() };
                     // @ts-expect-error -- a `Date` doesn't survive JSON
                     expect(await cache.get('event', async () => event)).to.equal(event);
