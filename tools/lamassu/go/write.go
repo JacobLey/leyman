@@ -91,7 +91,7 @@ type WriteVerdict struct {
 	Key       map[string]any `json:"key"`
 	Op        string         `json:"op"`
 	Check     string         `json:"check"`
-	Decision  string         `json:"decision"`
+	Decision  Decision       `json:"decision"`
 	DecidedBy DecidedBy      `json:"decidedBy"`
 	Definite  bool           `json:"definite"`
 	Tier      int            `json:"tier"`
@@ -103,11 +103,10 @@ type WriteVerdict struct {
 // tied to the gate that made it, which holds the rows it decided on, and only that gate's [Gate.Apply] takes it: a
 // copy isn't one.
 type Approval struct {
-	Resource string `json:"resource"`
-	Op       string `json:"op"`
-	// Kind is create, update or delete.
-	Kind string           `json:"kind"`
-	Keys []map[string]any `json:"keys"`
+	Resource string           `json:"resource"`
+	Op       string           `json:"op"`
+	Kind     WriteKind        `json:"kind"`
+	Keys     []map[string]any `json:"keys"`
 }
 
 // Authorized is what [Gate.Authorize] decided: an Approval, not found, forbidden with the Verdicts of every check that
@@ -226,13 +225,31 @@ func allColumns(resource *compiledResource) []string {
 	return slices.SortedFunc(slices.Values(resource.columnNames), byCodeUnit)
 }
 
-func kindOf(op *compiledOp) string {
+func kindOf(op *compiledOp) WriteKind {
 	if op.name == keyCreate || op.name == keyDelete {
-		return op.name
+		return WriteKind(op.name)
 	}
 
-	return keyUpdate
+	return WriteUpdate
 }
+
+// WriteKind is what a write does: create a row, update one, or delete one.
+type WriteKind string
+
+// The kinds of write.
+const (
+	WriteCreate WriteKind = keyCreate
+	WriteUpdate WriteKind = keyUpdate
+	WriteDelete WriteKind = keyDelete
+)
+
+// The ops every resource with writes has, besides its named update ops: a [WriteRequest]'s Op is one of these or an
+// update op's name. An upsert's [Approval] names the op it took.
+const (
+	OpCreate = keyCreate
+	OpDelete = keyDelete
+	OpUpsert = keyUpsert
+)
 
 // writable is the resource a write names, as writes decide it: its tiers go on to the facts only write rules read.
 func (g *Gate) writable(name string) (*compiledResource, *compiledWrites, error) {
@@ -576,7 +593,7 @@ type writeFields struct {
 // returned.
 type parsedWrite struct {
 	op       *compiledOp
-	kind     string
+	kind     WriteKind
 	targets  []*prepared
 	patch    map[string]any
 	required []*compiledView

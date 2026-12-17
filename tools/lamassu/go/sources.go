@@ -127,11 +127,11 @@ func (p *Policy) missingSources(sources *Sources) []string {
 // isProvided reports whether the gate can load a tier: a viewer or row fact needs its loader, and a delegation the
 // target resource's Load, unless it's a self-delegation.
 func (s *Sources) isProvided(resource string, entry *tierEntry) bool {
-	if entry.kind == tierViewer {
+	if entry.kind == TierViewer {
 		return s.viewerFact(entry.name) != nil
 	}
 
-	if entry.kind == tierRow {
+	if entry.kind == TierRow {
 		return s.rowFact(resource, entry.name) != nil
 	}
 

@@ -12,8 +12,7 @@ import (
 
 // ApplierInput is what an applier is asked to write: one entry per row approved, in order.
 type ApplierInput struct {
-	// Kind is create, update or delete.
-	Kind     string
+	Kind     WriteKind
 	Resource string
 	Op       string
 	Rows     []ApplierRow
@@ -38,11 +37,11 @@ func (a ApplierInput) MarshalJSON() ([]byte, error) {
 		rows[index] = map[string]any{keyKey: row.Key}
 
 		switch a.Kind {
-		case keyCreate:
+		case WriteCreate:
 			rows[index]["row"] = row.Row
-		case keyDelete:
+		case WriteDelete:
 			rows[index]["before"] = row.Before
-		default:
+		case WriteUpdate:
 			rows[index]["set"], rows[index]["before"] = row.Set, row.Before
 		}
 	}
@@ -200,7 +199,7 @@ func (g *Gate) Apply(ctx context.Context, approval *Approval, applier Applier) (
 	return checkWritten(held, input.Kind, written)
 }
 
-func checkWritten(held *heldWrite, kind string, written []map[string]any) (Applied, error) {
+func checkWritten(held *heldWrite, kind WriteKind, written []map[string]any) (Applied, error) {
 	name := held.resource.name
 	if len(written) != len(held.entries) {
 		return Applied{}, applyError(name, "must return %d rows (or nils), one per row it was given, in order, not %d",

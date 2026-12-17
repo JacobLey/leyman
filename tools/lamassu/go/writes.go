@@ -329,8 +329,8 @@ func writeSites(sets []setSite) ([]*ruleSite, error) {
 			return nil, err
 		}
 
-		sites = appendSites(sites, ruleDeny, set.set.deny, set.path+"/deny", set.isChange)
-		sites = appendSites(sites, ruleAllow, set.set.allow, set.path+"/allow", set.isChange)
+		sites = appendSites(sites, RuleDeny, set.set.deny, set.path+"/deny", set.isChange)
+		sites = appendSites(sites, RuleAllow, set.set.allow, set.path+"/allow", set.isChange)
 	}
 
 	return sites, nil
@@ -379,7 +379,7 @@ func (a *analyzer) compileWrites(scope *resourceScope, resource *compiledResourc
 		}
 
 		compiled[site.path] = rule
-		if rule.kind == ruleDeny {
+		if rule.kind == RuleDeny {
 			a.requireSources(resource.name, rule, tiers)
 		}
 	}

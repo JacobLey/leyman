@@ -106,7 +106,7 @@ func addRuleColumns(resource *compiledResource, rule *compiledRule, columns *ord
 
 	for _, tier := range rule.tiers {
 		entry := resource.tiers[tier-1]
-		if entry.kind != tierVisible || !entry.self {
+		if entry.kind != TierVisible || !entry.self {
 			continue
 		}
 
@@ -116,40 +116,17 @@ func addRuleColumns(resource *compiledResource, rule *compiledRule, columns *ord
 	}
 }
 
-// Rule outcomes, as verdicts write them; the empty outcome is none yet, `not-evaluated`.
-const (
-	outcomeAllow         = "allow"
-	outcomeDeny          = "deny"
-	outcomeNo            = "no"
-	outcomeUnknown       = "unknown"
-	outcomeNeedsFreshRow = "needs-fresh-row"
-	outcomeOutsideScope  = "outside-scope"
-	outcomeNotEvaluated  = "not-evaluated"
-)
-
-// Decisions and what decided them.
-const (
-	decisionAllow     = "allow"
-	decisionDeny      = "deny"
-	decisionRecheck   = "recheck"
-	decidedNoAllow    = "no-allow"
-	decidedNotFound   = "not-found"
-	decidedUnbounded  = kindUnboundedService
-	decidedFreshRow   = outcomeNeedsFreshRow
-	decidedOutOfScope = outcomeOutsideScope
-)
-
 type ruleState struct {
 	rule      *compiledRule
 	evaluated bool
 	value     partial
-	outcome   string
+	outcome   Outcome
 	causes    cause
 	missing   []string
 }
 
 type decision struct {
-	decision  string
+	decision  Decision
 	decidedBy DecidedBy
 	definite  bool
 	tier      int
@@ -230,7 +207,7 @@ type evaluation struct {
 func newState(rule *compiledRule, evaluation mode) *ruleState {
 	state := &ruleState{rule: rule, evaluated: false, value: boolean(false), outcome: "", causes: 0, missing: nil}
 	if evaluation == modeCopy && !rule.copySafe {
-		state.outcome = outcomeNeedsFreshRow
+		state.outcome = OutcomeNeedsFreshRow
 	}
 
 	return state
@@ -271,12 +248,12 @@ func (g *Gate) run(ctx context.Context, resource *compiledResource, pairs []pair
 
 		if !g.inScope(decided.view.id) {
 			decidedUnit.decided = &decision{
-				decision: decisionDeny, decidedBy: DecidedBy{Kind: decidedOutOfScope, Rule: ""}, definite: false,
+				decision: DecisionDeny, decidedBy: DecidedBy{Kind: DecidedByOutsideScope, Rule: ""}, definite: false,
 				tier: 0,
 			}
 
 			for _, rule := range slices.Concat(decidedUnit.denies, decidedUnit.allows) {
-				rule.outcome = outcomeOutsideScope
+				rule.outcome = OutcomeOutsideScope
 			}
 
 			continue
@@ -366,7 +343,7 @@ func (e *evaluation) stillOpen(units []*unit) []*unit {
 // isUnsettled is a delegation's unit, denied on unknowns, not yet known to be definitely denied: it keeps being
 // evaluated, since `visible` reads the difference.
 func (e *evaluation) isUnsettled(current *unit) bool {
-	return e.settling && current.decided != nil && current.decided.decision == decisionDeny &&
+	return e.settling && current.decided != nil && current.decided.decision == DecisionDeny &&
 		!current.decided.definite
 }
 
@@ -374,7 +351,7 @@ func (e *evaluation) isUnsettled(current *unit) bool {
 // definite.
 func (e *evaluation) isRefutable(current *unit) bool {
 	return e.call.play != playUnbounded && !slices.ContainsFunc(current.allows, func(rule *ruleState) bool {
-		return rule.outcome != "" && rule.outcome != outcomeNo
+		return rule.outcome != "" && rule.outcome != OutcomeNo
 	})
 }
 
@@ -478,7 +455,7 @@ func slotFact(loaded *slot) fact {
 func (e *evaluation) factOf(row *prepared, tier int) fact {
 	entry := e.resource.tiers[tier-1]
 
-	if entry.kind == tierVisible {
+	if entry.kind == TierVisible {
 		if _, ok := e.targetKey(entry, row); !ok {
 			return loadedFact(false, false)
 		}
@@ -501,11 +478,11 @@ func (e *evaluation) factOf(row *prepared, tier int) fact {
 	defer memo.mu.Unlock()
 
 	switch entry.kind {
-	case tierViewer:
+	case TierViewer:
 		return slotFact(memo.viewer[entry.name])
-	case tierRow:
+	case TierRow:
 		return slotFact(memo.facts[e.resource.name+"."+entry.name][idOf(columnValues(row.values, entry.key))])
-	case tierVisible:
+	case TierVisible:
 	}
 
 	if entry.self {
@@ -526,7 +503,7 @@ func (e *evaluation) visibleID(viewID, keyID string) string {
 
 // reevaluate evaluates a rule again with the facts now available, when it was never evaluated or it waits on this
 // tier, and returns its outcome afterwards.
-func (e *evaluation) reevaluate(rule *ruleState, rowEnv *env) (string, error) {
+func (e *evaluation) reevaluate(rule *ruleState, rowEnv *env) (Outcome, error) {
 	if rule.evaluated && !rule.value.waitsOn(e.tier) {
 		return rule.outcome, nil
 	}
@@ -540,14 +517,14 @@ func (e *evaluation) reevaluate(rule *ruleState, rowEnv *env) (string, error) {
 
 	switch value.kind {
 	case valueTrue:
-		rule.outcome = outcomeAllow
-		if rule.rule.kind == ruleDeny {
-			rule.outcome = outcomeDeny
+		rule.outcome = OutcomeAllow
+		if rule.rule.kind == RuleDeny {
+			rule.outcome = OutcomeDeny
 		}
 	case valueFalse:
-		rule.outcome = outcomeNo
+		rule.outcome = OutcomeNo
 	case valueUnknown:
-		rule.outcome = outcomeUnknown
+		rule.outcome = OutcomeUnknown
 		rule.causes = value.causes
 		tiers := slices.Compact(slices.Sorted(slices.Values(value.missing)))
 
@@ -564,20 +541,20 @@ func (e *evaluation) reevaluate(rule *ruleState, rowEnv *env) (string, error) {
 func (e *evaluation) allowed(current *unit) *decision {
 	if current.unsafeDeny {
 		return &decision{
-			decision: decisionRecheck, decidedBy: DecidedBy{Kind: decidedFreshRow, Rule: ""}, definite: false,
+			decision: DecisionRecheck, decidedBy: DecidedBy{Kind: DecidedByNeedsFreshRow, Rule: ""}, definite: false,
 			tier: e.tier,
 		}
 	}
 
-	decidedBy := DecidedBy{Kind: decidedUnbounded, Rule: ""}
+	decidedBy := DecidedBy{Kind: DecidedByUnboundedService, Rule: ""}
 	if current.allowHeld != nil {
-		decidedBy = DecidedBy{Kind: string(current.allowHeld.rule.kind), Rule: current.allowHeld.rule.name}
+		decidedBy = DecidedBy{Kind: DecidedByKind(current.allowHeld.rule.kind), Rule: current.allowHeld.rule.name}
 	}
 
-	return &decision{decision: decisionAllow, decidedBy: decidedBy, definite: true, tier: e.tier}
+	return &decision{decision: DecisionAllow, decidedBy: decidedBy, definite: true, tier: e.tier}
 }
 
-func withOutcome(rules []*ruleState, outcome string) *ruleState {
+func withOutcome(rules []*ruleState, outcome Outcome) *ruleState {
 	index := slices.IndexFunc(rules, func(rule *ruleState) bool { return rule.outcome == outcome })
 	if index < 0 {
 		return nil
@@ -600,15 +577,15 @@ func (e *evaluation) stepDenies(current *unit, rowEnv *env) error {
 	}
 
 	// An unknown deny rule holds too; one that definitely holds names the decision when there is one
-	held := withOutcome(current.denies, outcomeDeny)
+	held := withOutcome(current.denies, OutcomeDeny)
 	if held == nil {
-		held = withOutcome(current.denies, outcomeUnknown)
+		held = withOutcome(current.denies, OutcomeUnknown)
 	}
 
 	if held != nil {
 		current.decided = &decision{
-			decision: decisionDeny, decidedBy: DecidedBy{Kind: string(ruleDeny), Rule: held.rule.name},
-			definite: held.outcome == outcomeDeny, tier: e.tier,
+			decision: DecisionDeny, decidedBy: DecidedBy{Kind: DecidedByDeny, Rule: held.rule.name},
+			definite: held.outcome == OutcomeDeny, tier: e.tier,
 		}
 	}
 
@@ -629,7 +606,7 @@ func (e *evaluation) stepAllows(current *unit, rowEnv *env) error {
 			return err
 		}
 
-		if isChoosing && outcome == outcomeAllow && current.allowHeld == nil {
+		if isChoosing && outcome == OutcomeAllow && current.allowHeld == nil {
 			current.allowHeld = rule
 		}
 	}
@@ -647,7 +624,7 @@ func (e *evaluation) evaluatesAllow(current *unit, isChoosing bool) bool {
 	return e.isUnsettled(current) && e.isRefutable(current)
 }
 
-func everyOutcome(rules []*ruleState, test func(outcome string) bool) bool {
+func everyOutcome(rules []*ruleState, test func(outcome Outcome) bool) bool {
 	return !slices.ContainsFunc(rules, func(rule *ruleState) bool { return !test(rule.outcome) })
 }
 
@@ -676,8 +653,8 @@ func (e *evaluation) step(current *unit) error {
 // settle makes a settling unit's denial definite once a deny rule has outcome `deny`, or (unless the principal is an
 // unbounded service) every rule in play is `no`.
 func (e *evaluation) settle(current *unit) {
-	isNo := func(outcome string) bool { return outcome == outcomeNo }
-	if e.isUnsettled(current) && (withOutcome(current.denies, outcomeDeny) != nil ||
+	isNo := func(outcome Outcome) bool { return outcome == OutcomeNo }
+	if e.isUnsettled(current) && (withOutcome(current.denies, OutcomeDeny) != nil ||
 		(e.call.play != playUnbounded && everyOutcome(current.allows, isNo))) {
 		current.decided.definite = true
 	}
@@ -694,19 +671,19 @@ func (e *evaluation) decideAfterRules(current *unit) {
 		return
 	}
 
-	if !everyOutcome(current.allows, func(outcome string) bool { return outcome != "" }) {
+	if !everyOutcome(current.allows, func(outcome Outcome) bool { return outcome != "" }) {
 		return
 	}
 
 	if !current.unsafeAllow {
 		current.decided = &decision{
-			decision: decisionDeny, decidedBy: DecidedBy{Kind: decidedNoAllow, Rule: ""},
-			definite: everyOutcome(current.allows, func(outcome string) bool { return outcome == outcomeNo }),
+			decision: DecisionDeny, decidedBy: DecidedBy{Kind: DecidedByNoAllow, Rule: ""},
+			definite: everyOutcome(current.allows, func(outcome Outcome) bool { return outcome == OutcomeNo }),
 			tier:     e.tier,
 		}
 	} else if !isPendingDeny {
 		current.decided = &decision{
-			decision: decisionRecheck, decidedBy: DecidedBy{Kind: decidedFreshRow, Rule: ""}, definite: false,
+			decision: DecisionRecheck, decidedBy: DecidedBy{Kind: DecidedByNeedsFreshRow, Rule: ""}, definite: false,
 			tier: e.tier,
 		}
 	}
@@ -715,7 +692,7 @@ func (e *evaluation) decideAfterRules(current *unit) {
 // standingOf is what a delegation reads of a decided unit: true when allowed, false when definitely denied, and
 // otherwise unknown with the causes of its unknown rules.
 func standingOf(current *unit) partial {
-	if current.decided.decision == decisionAllow {
+	if current.decided.decision == DecisionAllow {
 		return boolean(true)
 	}
 
@@ -734,11 +711,11 @@ func standingOf(current *unit) partial {
 // load loads a tier for the rows that need it. A delegation decides the target view in a nested evaluation: of the
 // rows themselves for a self-delegation, or of the target rows loaded by key, recording each key's standing.
 func (e *evaluation) load(ctx context.Context, entry *tierEntry, rows []*prepared) error {
-	if entry.kind == tierViewer {
+	if entry.kind == TierViewer {
 		return e.gate.loadViewerFact(ctx, entry)
 	}
 
-	if entry.kind == tierRow {
+	if entry.kind == TierRow {
 		return e.gate.loadRowFact(ctx, e.resource, entry, rows)
 	}
 
@@ -855,14 +832,14 @@ func (e *evaluation) loadSelf(ctx context.Context, target *compiledResource, vie
 
 func outcomeOf(rule *ruleState) RuleOutcome {
 	out := RuleOutcome{
-		Kind: string(rule.rule.kind), Rule: rule.rule.name, Outcome: rule.outcome, Causes: nil, MissingFacts: nil,
+		Kind: rule.rule.kind, Rule: rule.rule.name, Outcome: rule.outcome, Causes: nil, MissingFacts: nil,
 	}
 
 	if rule.outcome == "" {
-		out.Outcome = outcomeNotEvaluated
+		out.Outcome = OutcomeNotEvaluated
 	}
 
-	if rule.outcome == outcomeUnknown {
+	if rule.outcome == OutcomeUnknown {
 		out.Causes = rule.causes.names()
 
 		if len(rule.missing) > 0 {
@@ -878,7 +855,7 @@ func outcomeOf(rule *ruleState) RuleOutcome {
 func reasonsOf(decided *decision, denies, allows []*ruleState) []string {
 	reasons := []string{}
 
-	if decided.decidedBy.Kind == string(ruleDeny) {
+	if decided.decidedBy.Kind == DecidedByDeny {
 		for _, rule := range denies {
 			if rule.rule.name == decided.decidedBy.Rule && rule.rule.hasReason {
 				reasons = append(reasons, rule.rule.reason)
@@ -886,7 +863,7 @@ func reasonsOf(decided *decision, denies, allows []*ruleState) []string {
 		}
 	}
 
-	if decided.decidedBy.Kind == decidedNoAllow {
+	if decided.decidedBy.Kind == DecidedByNoAllow {
 		for _, rule := range allows {
 			if rule.rule.hasReason && !slices.Contains(reasons, rule.rule.reason) {
 				reasons = append(reasons, rule.rule.reason)

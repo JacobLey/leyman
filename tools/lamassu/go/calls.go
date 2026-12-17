@@ -147,7 +147,7 @@ func output(row *prepared, mine []*unit, required int) map[string]any {
 	out := map[string]any{}
 
 	for _, decided := range mine[:required] {
-		if decided.verdict.Decision != decisionAllow {
+		if decided.verdict.Decision != DecisionAllow {
 			return nil
 		}
 
@@ -159,7 +159,7 @@ func output(row *prepared, mine []*unit, required int) map[string]any {
 	views := map[string]Grant{}
 
 	for _, decided := range mine[required:] {
-		grant := Grant{Granted: decided.verdict.Decision == decisionAllow, Value: nil}
+		grant := Grant{Granted: decided.verdict.Decision == DecisionAllow, Value: nil}
 		if grant.Granted {
 			grant.Value = pick(row.snapshot, decided.view.columns)
 		}
@@ -241,7 +241,7 @@ func (d *gated) deniedVerdicts() []Verdict {
 	denied := []Verdict{}
 
 	for index, decided := range d.units {
-		if index%d.views < d.required && decided.verdict.Decision != decisionAllow {
+		if index%d.views < d.required && decided.verdict.Decision != DecisionAllow {
 			denied = append(denied, *decided.verdict)
 		}
 	}
@@ -370,14 +370,14 @@ func (g *Gate) FromCopies(ctx context.Context, resource string, copies []map[str
 
 	for index, row := range rows {
 		mine := units[index*len(all) : (index+1)*len(all)]
-		isDecision := func(decision string) func(*unit) bool {
+		isDecision := func(decision Decision) func(*unit) bool {
 			return func(decided *unit) bool { return decided.verdict.Decision == decision }
 		}
 
 		switch {
-		case slices.ContainsFunc(mine[:len(required)], isDecision(decisionDeny)):
+		case slices.ContainsFunc(mine[:len(required)], isDecision(DecisionDeny)):
 			out.Denied = append(out.Denied, row.key)
-		case !slices.ContainsFunc(mine, isDecision(decisionRecheck)):
+		case !slices.ContainsFunc(mine, isDecision(DecisionRecheck)):
 			// No required view is denied or recheck, so every one is allowed
 			out.Allowed = append(out.Allowed, output(row, mine, len(required)))
 		default:
@@ -489,7 +489,7 @@ func (g *Gate) deniedByKeys(resource *compiledResource, keys []*prepared, loaded
 		}
 
 		for _, unitOfRow := range decided.units[index*decided.views : index*decided.views+decided.required] {
-			if unitOfRow.verdict.Decision != decisionAllow {
+			if unitOfRow.verdict.Decision != DecisionAllow {
 				denied = append(denied, *unitOfRow.verdict)
 			}
 		}
@@ -512,7 +512,7 @@ func (g *Gate) notFoundVerdict(resource *compiledResource, key map[string]any, v
 	}
 
 	return verdictOf(resource.name, key, view.name, &decision{
-		decision: decisionDeny, decidedBy: DecidedBy{Kind: decidedNotFound, Rule: ""}, definite: true, tier: 0,
+		decision: DecisionDeny, decidedBy: DecidedBy{Kind: DecidedByNotFound, Rule: ""}, definite: true, tier: 0,
 	}, unevaluated(view.deny), unevaluated(view.inPlay(g.checked.play)))
 }
 

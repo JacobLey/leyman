@@ -90,7 +90,7 @@ func rowFactReads(resource *compiledResource, condition *conditionDoc) []string 
 // ruleWidening lists what one rule widens: its condition, read negated for a deny rule.
 func ruleWidening(resource *compiledResource, rule *compiledRule) ([]Widened, []string) {
 	widened, delegates := []Widened{}, []string{}
-	staticWidening(resource, rule.doc.condition, rule.kind == ruleDeny, rule.path+"/condition", &widened, &delegates)
+	staticWidening(resource, rule.doc.condition, rule.kind == RuleDeny, rule.path+"/condition", &widened, &delegates)
 
 	return widened, delegates
 }

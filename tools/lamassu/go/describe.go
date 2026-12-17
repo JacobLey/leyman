@@ -38,10 +38,9 @@ type ResourceDescription struct {
 
 // TierDescription is one tier of a resource: the fact or delegation it loads.
 type TierDescription struct {
-	Tier int `json:"tier"`
-	// Kind is viewer, row or visible.
-	Kind string `json:"kind"`
-	Name string `json:"name"`
+	Tier int      `json:"tier"`
+	Kind TierKind `json:"kind"`
+	Name string   `json:"name"`
 	// ReadByDeny says whether a deny rule reads it, so a gate must be given its source (a self-delegation needs none).
 	ReadByDeny bool
 	// Key and Relation are a row fact's; Relation is "" when it declares none, written as null.
@@ -58,16 +57,16 @@ func (t TierDescription) MarshalJSON() ([]byte, error) {
 	fields := map[string]any{"tier": t.Tier, keyKind: t.Kind, keyName: t.Name, "readByDeny": t.ReadByDeny}
 
 	switch t.Kind {
-	case string(tierRow):
+	case TierRow:
 		fields[keyKey] = t.Key
 		fields[keyRelation] = nil
 
 		if t.Relation != "" {
 			fields[keyRelation] = t.Relation
 		}
-	case string(tierVisible):
+	case TierVisible:
 		fields[keyView], fields[keyVia], fields["self"] = t.View, t.Via, t.Self
-	default:
+	case TierViewer:
 	}
 
 	return json.Marshal(fields) //nolint:wrapcheck // Plain values always marshal
@@ -137,7 +136,7 @@ func describeTiers(tiers []*tierEntry, from int) []TierDescription {
 	for index, entry := range tiers[from:] {
 		relation, key, via := entry.relation, entry.key, entry.via
 		out = append(out, TierDescription{
-			Tier: from + index + 1, Kind: string(entry.kind), Name: entry.name, ReadByDeny: entry.readByDeny, Key: key,
+			Tier: from + index + 1, Kind: entry.kind, Name: entry.name, ReadByDeny: entry.readByDeny, Key: key,
 			Relation: relation, View: entry.viewID(), Via: via, Self: entry.self,
 		})
 	}

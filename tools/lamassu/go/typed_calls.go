@@ -236,7 +236,7 @@ func Upsert[Patch, P, Row, Key any](ctx context.Context, gate *Gate, projection 
 
 // TypedWrite is what a [TypedApplier] is asked to write: [ApplierInput] with structs.
 type TypedWrite[Row any] struct {
-	Kind     string
+	Kind     WriteKind
 	Resource string
 	Op       string
 	Rows     []TypedRow[Row]

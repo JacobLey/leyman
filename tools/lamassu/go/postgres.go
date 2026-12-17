@@ -318,12 +318,12 @@ func isCorrelated(filter Filter) bool {
 		return true
 	}
 
-	return slices.ContainsFunc(filter.Terms, func(term Term) bool { return term.Kind == termColumn })
+	return slices.ContainsFunc(filter.Terms, func(term Term) bool { return term.Kind == TermColumn })
 }
 
-func sqlComparison(operator string) string {
-	return map[string]string{
-		keyEq: "=", keyNe: "<>", "lt": "<", "le": "<=", "gt": ">", "ge": ">=", keyIntersects: "&&",
+func sqlComparison(operator FilterOp) string {
+	return map[FilterOp]string{
+		FilterEq: "=", FilterNe: "<>", FilterLt: "<", FilterLe: "<=", FilterGt: ">", FilterGe: ">=", FilterIntersects: "&&",
 	}[operator]
 }
 
@@ -558,7 +558,7 @@ func (t *PostgresTranslator) resourceOf(scope Scope) (*compiledResource, Postgre
 // checkBound checks the bindings have every relation and delegated resource a filter reads, so writing it can't fail.
 func (t *PostgresTranslator) checkBound(resource string, filter Filter) error {
 	switch filter.Op {
-	case opRelated, opUnrelated:
+	case FilterRelated, FilterUnrelated:
 		if _, ok := t.bindings[resource].Facts[filter.Fact]; !ok {
 			return usageError("bindings.%s.Facts has no relation for %s", resource, jsonText(filter.Fact))
 		}
@@ -569,6 +569,7 @@ func (t *PostgresTranslator) checkBound(resource string, filter Filter) error {
 		}
 
 		return t.checkBound(target, *filter.Where)
+	case FilterConst, FilterAnd, FilterOr, FilterNot, FilterIsNull, FilterEq, FilterNe, FilterLt, FilterLe, FilterGt, FilterGe, FilterIn, FilterIntersects:
 	}
 
 	for _, part := range filter.Parts {
@@ -647,20 +648,21 @@ func (q *queryWriter) where(alias string, branches []Filter) string {
 
 func (q *queryWriter) term(row rowRef, value Term, related *relatedRef) string {
 	switch value.Kind {
-	case termColumn:
+	case TermColumn:
 		return columnOf(q.translator.bindings[row.resource], row.alias, value.Name)
-	case termValue:
+	case TermValue:
 		return q.parameter(value.Value)
-	case termField:
+	case TermField:
 		column := value.Name
 		if bound, ok := related.relation.Fields[column]; ok {
 			column = bound
 		}
 
 		return related.alias + "." + quote(column)
-	default:
-		return related.alias + "." + quote(related.relation.Element)
+	case TermElement:
 	}
+
+	return related.alias + "." + quote(related.relation.Element)
 }
 
 func (q *queryWriter) filter(row rowRef, filter Filter, related *relatedRef) string {
@@ -677,10 +679,11 @@ func (q *queryWriter) filter(row rowRef, filter Filter, related *relatedRef) str
 		return "NOT (" + q.filter(row, filter.Parts[0], related) + ")"
 	case keyIsNull:
 		return q.term(row, filter.Terms[0], related) + " IS NULL"
-	case opRelated, opUnrelated:
-		return q.relation(row, filter.Fact, *filter.Where, filter.Op == opRelated)
+	case FilterRelated, FilterUnrelated:
+		return q.relation(row, filter.Fact, *filter.Where, filter.Op == FilterRelated)
 	case keyVisible:
 		return q.visible(row, filter)
+	case FilterEq, FilterNe, FilterLt, FilterLe, FilterGt, FilterGe, FilterIn, FilterIntersects:
 	}
 
 	left, right := q.term(row, filter.Terms[0], related), q.term(row, filter.Terms[1], related)

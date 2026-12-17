@@ -79,7 +79,7 @@ func viewStep(check string, row *prepared, view *compiledView) writeStep {
 
 func writeVerdictOf(verdict *Verdict, op *compiledOp, check string) WriteVerdict {
 	return WriteVerdict{
-		Resource: verdict.Resource, Key: verdict.Key, Op: op.name, Check: check, Decision: decisionDeny,
+		Resource: verdict.Resource, Key: verdict.Key, Op: op.name, Check: check, Decision: DecisionDeny,
 		DecidedBy: verdict.DecidedBy, Definite: verdict.Definite, Tier: verdict.Tier, Rules: verdict.Rules,
 		Reasons: verdict.Reasons,
 	}
@@ -177,8 +177,8 @@ func (p *planner) groupSteps(writeOp *compiledOp, group *compiledGroup, change, 
 		}
 
 		return []writeStep{{check: check, pair: pair{row: nil, view: nil}, fixed: &WriteVerdict{
-			Resource: p.resource.name, Key: change.key, Op: writeOp.name, Check: check, Decision: decisionDeny,
-			DecidedBy: DecidedBy{Kind: "no-transition", Rule: ""}, Definite: true, Tier: 0, Rules: []RuleOutcome{},
+			Resource: p.resource.name, Key: change.key, Op: writeOp.name, Check: check, Decision: DecisionDeny,
+			DecidedBy: DecidedBy{Kind: DecidedByNoTransition, Rule: ""}, Definite: true, Tier: 0, Rules: []RuleOutcome{},
 			Reasons: []string{},
 		}}}
 	case plainGroup:
@@ -223,7 +223,7 @@ func (p *writePlan) decided(units []*unit, writeOp *compiledOp) decidedPlan {
 			shown = append(shown, decided)
 		}
 
-		if decided.verdict.Decision != decisionAllow {
+		if decided.verdict.Decision != DecisionAllow {
 			denied = append(denied, writeVerdictOf(decided.verdict, writeOp, step.check))
 		}
 	}
@@ -280,7 +280,7 @@ func (g *Gate) decideRows(ctx context.Context, current *call, planner *planner, 
 			target := units[taken]
 			taken++
 
-			if target.verdict.Decision != decisionAllow {
+			if target.verdict.Decision != DecisionAllow {
 				verdict := writeVerdictOf(target.verdict, writeOp, "target")
 				out[index].target = &verdict
 

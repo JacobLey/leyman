@@ -8,14 +8,6 @@ import (
 
 // The compiled form of rules: conditions with names resolved to tiers, and what each rule reads (SPEC.md section 5).
 
-type ruleKind string
-
-const (
-	ruleAllow ruleKind = keyAllow
-	ruleDeny  ruleKind = keyDeny
-	ruleNear  ruleKind = keyNear
-)
-
 type nodeOp int
 
 const (
@@ -70,7 +62,7 @@ type compiledCode struct {
 }
 
 type compiledRule struct {
-	kind      ruleKind
+	kind      RuleKind
 	name      string
 	reason    string
 	hasReason bool
@@ -88,17 +80,19 @@ type compiledRule struct {
 	path string
 }
 
-type tierKind string
+// TierKind is what a tier loads: a viewer fact, a row fact, or the rows of a delegation (`visible`).
+type TierKind string
 
+// The kinds of tier.
 const (
-	tierViewer  tierKind = "viewer"
-	tierRow     tierKind = "row"
-	tierVisible tierKind = keyVisible
+	TierViewer  TierKind = "viewer"
+	TierRow     TierKind = "row"
+	TierVisible TierKind = keyVisible
 )
 
 // tierEntry is one tier of a resource: the fact or delegation it loads (SPEC.md section 5, "Tiers").
 type tierEntry struct {
-	kind       tierKind
+	kind       TierKind
 	name       string
 	readByDeny bool
 	typ        *valueType
@@ -114,7 +108,7 @@ type tierEntry struct {
 
 // columns are the row's columns the tier is keyed by: a row fact's key columns, a delegation's via columns.
 func (e *tierEntry) columns() []string {
-	if e.kind == tierRow {
+	if e.kind == TierRow {
 		return e.key
 	}
 
@@ -156,7 +150,7 @@ type refs map[string]*conditionDoc
 
 // ruleSite is a rule where it sits in the document.
 type ruleSite struct {
-	kind ruleKind
+	kind RuleKind
 	rule *ruleDoc
 	path string
 	// isChange marks a rule that sees an update's change, and so may read `after`.
@@ -607,7 +601,7 @@ func (c *ruleCompiler) compile(site *ruleSite, reads refs) (*compiledRule, error
 // fact keyed by immutable columns, or a delegation (not to the row itself) via immutable columns.
 func (c *ruleCompiler) copySafeTier(tier int) bool {
 	entry := c.tiers[tier-1]
-	if entry.kind == tierViewer {
+	if entry.kind == TierViewer {
 		return true
 	}
 

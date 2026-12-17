@@ -14,19 +14,19 @@ const (
 )
 
 // names lists the causes in code-unit order.
-func (c cause) names() []string {
-	names := []string{}
+func (c cause) names() []Cause {
+	names := []Cause{}
 
 	if c&causeMissingSource != 0 {
-		names = append(names, "missing-source")
+		names = append(names, CauseMissingSource)
 	}
 
 	if c&causeNull != 0 {
-		names = append(names, "null")
+		names = append(names, CauseNull)
 	}
 
 	if c&causeOutsideScope != 0 {
-		names = append(names, outcomeOutsideScope)
+		names = append(names, CauseOutsideScope)
 	}
 
 	return names

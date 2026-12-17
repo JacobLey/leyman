@@ -33,7 +33,7 @@ type Scope struct {
 // Part, an "in", "intersects" or "isNull"), "related" and "unrelated" (Fact and Where), or "visible" (View, Via and
 // Where).
 type Filter struct {
-	Op    string
+	Op    FilterOp
 	Value bool
 	Parts []Filter
 	Terms []Term
@@ -46,19 +46,43 @@ type Filter struct {
 // Term is an operand of a filter. Kind is "column" or "field" (Name), "element" (the set element of a relation row,
 // inside related), or "value" (Value: a string, an int64, a boolean, or a non-empty sorted []string or []int64).
 type Term struct {
-	Kind  string
+	Kind  TermKind
 	Name  string
 	Value any
 }
 
-// Filter ops and term kinds the derivation writes, besides the condition keys.
+// FilterOp is a [Filter]'s op, its key in SPEC.md section 12.
+type FilterOp string
+
+// The ops of a [Filter]: the comparisons (relations) are the ones from FilterEq to FilterIntersects.
 const (
-	opRelated   = "related"
-	opUnrelated = "unrelated"
-	termColumn  = keyColumn
-	termField   = keyField
-	termElement = "element"
-	termValue   = "value"
+	FilterConst      FilterOp = keyConst
+	FilterAnd        FilterOp = keyAnd
+	FilterOr         FilterOp = keyOr
+	FilterNot        FilterOp = keyNot
+	FilterEq         FilterOp = "eq"
+	FilterNe         FilterOp = "ne"
+	FilterLt         FilterOp = "lt"
+	FilterLe         FilterOp = "le"
+	FilterGt         FilterOp = "gt"
+	FilterGe         FilterOp = "ge"
+	FilterIn         FilterOp = "in"
+	FilterIntersects FilterOp = "intersects"
+	FilterIsNull     FilterOp = keyIsNull
+	FilterRelated    FilterOp = "related"
+	FilterUnrelated  FilterOp = "unrelated"
+	FilterVisible    FilterOp = keyVisible
+)
+
+// TermKind is what a [Term] is.
+type TermKind string
+
+// The kinds of [Term].
+const (
+	TermColumn  TermKind = keyColumn
+	TermField   TermKind = keyField
+	TermElement TermKind = "element"
+	TermValue   TermKind = "value"
 )
 
 // MarshalJSON writes the filter as SPEC.md section 12 does.
@@ -74,15 +98,15 @@ func (f Filter) MarshalJSON() ([]byte, error) {
 		body = f.Parts[0]
 	case keyIsNull:
 		body = f.Terms[0]
-	case opRelated, opUnrelated:
+	case FilterRelated, FilterUnrelated:
 		body = map[string]any{keyFact: f.Fact, "where": f.Where}
 	case keyVisible:
 		body = map[string]any{keyView: f.View, keyVia: f.Via, "where": f.Where}
-	default:
+	case FilterEq, FilterNe, FilterLt, FilterLe, FilterGt, FilterGe, FilterIn, FilterIntersects:
 		body = f.Terms
 	}
 
-	return marshalNode(map[string]any{f.Op: body})
+	return marshalNode(map[string]any{string(f.Op): body})
 }
 
 // MarshalJSON writes the term as SPEC.md section 12 does.
@@ -90,13 +114,14 @@ func (t Term) MarshalJSON() ([]byte, error) {
 	var body any = t.Name
 
 	switch t.Kind {
-	case termElement:
+	case TermElement:
 		body = true
-	case termValue:
+	case TermValue:
 		body = t.Value
+	case TermColumn, TermField:
 	}
 
-	return marshalNode(map[string]any{t.Kind: body})
+	return marshalNode(map[string]any{string(t.Kind): body})
 }
 
 func marshalNode(node map[string]any) ([]byte, error) {
@@ -112,7 +137,7 @@ func constFilter(value bool) Filter {
 	return Filter{Op: keyConst, Value: value, Parts: nil, Terms: nil, Fact: "", View: "", Via: nil, Where: nil}
 }
 
-func junctionFilter(op string, parts []Filter) Filter {
+func junctionFilter(op FilterOp, parts []Filter) Filter {
 	return Filter{Op: op, Value: false, Parts: parts, Terms: nil, Fact: "", View: "", Via: nil, Where: nil}
 }
 
@@ -120,20 +145,20 @@ func notFilter(test Filter) Filter {
 	return junctionFilter(keyNot, []Filter{test})
 }
 
-func testFilter(op string, terms ...Term) Filter {
+func testFilter(op FilterOp, terms ...Term) Filter {
 	return Filter{Op: op, Value: false, Parts: nil, Terms: terms, Fact: "", View: "", Via: nil, Where: nil}
 }
 
-func relationFilter(op, fact string, where Filter) Filter {
+func relationFilter(op FilterOp, fact string, where Filter) Filter {
 	return Filter{Op: op, Value: false, Parts: nil, Terms: nil, Fact: fact, View: "", Via: nil, Where: &where}
 }
 
 func columnTerm(name string) Term {
-	return Term{Kind: termColumn, Name: name, Value: nil}
+	return Term{Kind: TermColumn, Name: name, Value: nil}
 }
 
 func elementTerm() Term {
-	return Term{Kind: termElement, Name: "", Value: nil}
+	return Term{Kind: TermElement, Name: "", Value: nil}
 }
 
 func (f Filter) isConst(value bool) bool {
@@ -215,7 +240,7 @@ func joined(operator string, filters []Filter, identity bool) Filter {
 		return filters[0]
 	}
 
-	return junctionFilter(operator, filters)
+	return junctionFilter(FilterOp(operator), filters)
 }
 
 type classKind uint8
@@ -244,7 +269,7 @@ func fixedValue(value any) classified {
 func valueTerm(value any) Term {
 	set, isSet := value.(valueSet)
 	if !isSet {
-		return Term{Kind: termValue, Name: "", Value: value}
+		return Term{Kind: TermValue, Name: "", Value: value}
 	}
 
 	strs, ints := []string{}, []int64{}
@@ -261,12 +286,12 @@ func valueTerm(value any) Term {
 	if len(ints) > 0 {
 		slices.Sort(ints)
 
-		return Term{Kind: termValue, Name: "", Value: ints}
+		return Term{Kind: TermValue, Name: "", Value: ints}
 	}
 
 	slices.SortFunc(strs, byCodeUnit)
 
-	return Term{Kind: termValue, Name: "", Value: strs}
+	return Term{Kind: TermValue, Name: "", Value: strs}
 }
 
 func isEmptySet(value any) bool {
@@ -362,10 +387,10 @@ func termsComparison(operator string, left classified, right *classified, terms 
 			operator = flipped(operator)
 		}
 
-		return testFilter(operator, terms...)
+		return testFilter(FilterOp(operator), terms...)
 	}
 
-	test := testFilter(operator, terms...)
+	test := testFilter(FilterOp(operator), terms...)
 	if !negated {
 		return test
 	}
@@ -386,7 +411,7 @@ func emptySetComparison(terms []Term, negated bool) Filter {
 	nonNull := []part{}
 
 	for _, term := range terms {
-		if term.Kind != termValue {
+		if term.Kind != TermValue {
 			nonNull = append(nonNull, exactly(notFilter(testFilter(keyIsNull, term))))
 		}
 	}
@@ -411,10 +436,10 @@ func setLeaf(operator, fact string, other classified, negated bool) Filter {
 	}
 
 	if !negated {
-		return relationFilter(opRelated, fact, where)
+		return relationFilter(FilterRelated, fact, where)
 	}
 
-	unrelated := relationFilter(opUnrelated, fact, where)
+	unrelated := relationFilter(FilterUnrelated, fact, where)
 	if other.kind == classTerm {
 		return junctionFilter(keyAnd, []Filter{notFilter(testFilter(keyIsNull, term)), unrelated})
 	}
@@ -506,7 +531,7 @@ func (d *deriver) classifyRowFact(resource *compiledResource, operand operandDoc
 		}
 
 		return classified{
-			kind: classTerm, value: nil, fact: "", term: Term{Kind: termField, Name: operand.field, Value: nil},
+			kind: classTerm, value: nil, fact: "", term: Term{Kind: TermField, Name: operand.field, Value: nil},
 		}
 	}
 
@@ -688,11 +713,11 @@ func (d *deriver) grouped(resource *compiledResource, condition *conditionDoc, n
 	related := exactly(constFilter(false))
 
 	if !present.filter.isConst(false) {
-		related = part{filter: relationFilter(opRelated, fact, present.filter), widened: present.widened}
+		related = part{filter: relationFilter(FilterRelated, fact, present.filter), widened: present.widened}
 	}
 
 	return anyOf([]part{
-		related, allOf([]part{exactly(relationFilter(opUnrelated, fact, constFilter(true))), absent}),
+		related, allOf([]part{exactly(relationFilter(FilterUnrelated, fact, constFilter(true))), absent}),
 	})
 }
 
@@ -892,7 +917,7 @@ func (g *Gate) deriveScope(ctx context.Context, resource *compiledResource, view
 		}
 
 		entry := &tierEntry{
-			kind: tierViewer, name: name, readByDeny: false, typ: g.policy.viewerFacts[name], key: nil, relation: "",
+			kind: TierViewer, name: name, readByDeny: false, typ: g.policy.viewerFacts[name], key: nil, relation: "",
 			resource: "", view: "", via: nil, self: false,
 		}
 		if err := g.loadViewerFact(ctx, entry); err != nil {

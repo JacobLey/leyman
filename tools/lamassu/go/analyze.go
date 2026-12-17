@@ -285,15 +285,15 @@ func viewSites(name string, doc *resourceDoc) []*ruleSite {
 		view := doc.views[viewName]
 		pointer := "/resources/" + name + "/views/" + viewName
 
-		sites = appendSites(sites, ruleDeny, view.deny, pointer+"/deny", false)
-		sites = appendSites(sites, ruleAllow, view.allow, pointer+"/allow", false)
-		sites = appendSites(sites, ruleNear, view.near, pointer+"/near", false)
+		sites = appendSites(sites, RuleDeny, view.deny, pointer+"/deny", false)
+		sites = appendSites(sites, RuleAllow, view.allow, pointer+"/allow", false)
+		sites = appendSites(sites, RuleNear, view.near, pointer+"/near", false)
 	}
 
 	return sites
 }
 
-func appendSites(sites []*ruleSite, kind ruleKind, rules []ruleDoc, path string, isChange bool) []*ruleSite {
+func appendSites(sites []*ruleSite, kind RuleKind, rules []ruleDoc, path string, isChange bool) []*ruleSite {
 	for index := range rules {
 		sites = append(sites, &ruleSite{
 			kind: kind, rule: &rules[index], path: path + "/" + strconv.Itoa(index),
@@ -324,7 +324,7 @@ func (s *resourceScope) collectSites(sites []*ruleSite) (*collected, error) {
 
 		for ref, condition := range reads {
 			out.referenced[ref] = condition
-			if site.kind == ruleDeny {
+			if site.kind == RuleDeny {
 				out.denyReferenced[ref] = condition
 			}
 		}
@@ -341,7 +341,7 @@ func (s *resourceScope) buildTiers(referenced, denyReferenced refs) []*tierEntry
 	for _, fact := range s.doc.facts {
 		if _, ok := referenced[fact.name]; ok {
 			viewer = append(viewer, &tierEntry{
-				kind: tierViewer, name: fact.name, readByDeny: false, typ: fact.typ, key: nil, relation: "",
+				kind: TierViewer, name: fact.name, readByDeny: false, typ: fact.typ, key: nil, relation: "",
 				resource: "", view: "", via: nil, self: false,
 			})
 		}
@@ -350,7 +350,7 @@ func (s *resourceScope) buildTiers(referenced, denyReferenced refs) []*tierEntry
 	for _, fact := range s.resource.facts {
 		if _, ok := referenced[fact.name]; ok {
 			row = append(row, &tierEntry{
-				kind: tierRow, name: fact.name, readByDeny: false, typ: fact.typ, key: fact.key,
+				kind: TierRow, name: fact.name, readByDeny: false, typ: fact.typ, key: fact.key,
 				relation: fact.relation, resource: "", view: "", via: nil, self: false,
 			})
 		}
@@ -362,7 +362,7 @@ func (s *resourceScope) buildTiers(referenced, denyReferenced refs) []*tierEntry
 			// A via names as many columns as the target's key
 			self := resource == s.name && slices.Equal(condition.via, s.resource.key)
 			visible = append(visible, &tierEntry{
-				kind: tierVisible, name: ref, readByDeny: false, typ: nil, key: nil, relation: "",
+				kind: TierVisible, name: ref, readByDeny: false, typ: nil, key: nil, relation: "",
 				resource: resource, view: view, via: condition.via, self: self,
 			})
 		}
@@ -432,9 +432,9 @@ func (a *analyzer) requireSources(resource string, rule *compiledRule, tiers []*
 		entry := tiers[tier-1]
 
 		switch {
-		case entry.kind == tierViewer:
+		case entry.kind == TierViewer:
 			a.requiredViewer[entry.name] = true
-		case entry.kind == tierRow:
+		case entry.kind == TierRow:
 			if a.requiredRow[resource] == nil {
 				a.requiredRow[resource] = map[string]bool{}
 			}
@@ -451,7 +451,7 @@ func targetsOf(rule *compiledRule, tiers []*tierEntry) []string {
 	var targets []string
 
 	for _, tier := range rule.tiers {
-		if entry := tiers[tier-1]; entry.kind == tierVisible {
+		if entry := tiers[tier-1]; entry.kind == TierVisible {
 			targets = append(targets, entry.viewID())
 		}
 	}
@@ -515,11 +515,11 @@ func (a *analyzer) compileViews(resource *compiledResource, rules []*compiledRul
 			}
 
 			switch rule.kind {
-			case ruleDeny:
+			case RuleDeny:
 				view.deny = append(view.deny, rule)
-			case ruleAllow:
+			case RuleAllow:
 				view.allow = append(view.allow, rule)
-			case ruleNear:
+			case RuleNear:
 				view.near = append(view.near, rule)
 			}
 		}
