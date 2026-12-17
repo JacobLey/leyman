@@ -57,6 +57,10 @@ export type VectorCall =
           readonly views: readonly string[];
           readonly fetch: FetchBehavior;
           readonly after?: unknown;
+          /**
+           * Given only to test that a count refuses one.
+           */
+          readonly order?: unknown;
           readonly batchSize: unknown;
           readonly maxFetches: unknown;
           /**
@@ -118,6 +122,7 @@ export type VectorCall =
           readonly fetch: FetchBehavior;
           readonly limit: unknown;
           readonly after?: unknown;
+          readonly order?: unknown;
           readonly batchSize?: unknown;
           readonly maxFetches: unknown;
           /**
@@ -1263,6 +1268,234 @@ const pagingCases: readonly VectorCase[] = [
                 limit: 5,
                 maxFetches: 5,
                 expect: { visible: ['c1', 'c2'], nextCursor: null },
+            },
+        ],
+    },
+];
+
+// Times that order the documents: d2 and d4 tie, and are ordered by key
+const createdAt: Readonly<Record<string, number>> = { d1: 1000, d2: 1300, d3: 900, d4: 1300 };
+const orderedWorld = {
+    ...domainWorld,
+    resources: {
+        ...domainWorld.resources,
+        document: {
+            ...domainWorld.resources.document,
+            rows: domainWorld.resources.document.rows.map(row => ({
+                ...row,
+                createdAt: createdAt[row.id as string],
+            })),
+        },
+    },
+};
+const newestFirst = [{ column: 'createdAt', direction: 'desc' }] as const;
+
+// Ordered pages (SPEC.md section 7.7): the fetcher sorts the world's rows by the order, then by key
+const orderedCases: readonly VectorCase[] = [
+    {
+        name: 'Pages newest first, with the key breaking ties, from positions',
+        policy: 'domain',
+        world: orderedWorld,
+        principal: ada,
+        now: 1000,
+        calls: [
+            // D2, d4, d1, d3: d2 is hidden, and the page ends at d1
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: newestFirst,
+                limit: 2,
+                maxFetches: 5,
+                expect: { visible: ['d4', 'd1'], nextCursor: { id: 'd1', createdAt: 1000 } },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: newestFirst,
+                limit: 2,
+                after: { id: 'd1', createdAt: 1000 },
+                maxFetches: 5,
+                expect: { visible: ['d3'], nextCursor: null },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'keys',
+                order: newestFirst,
+                limit: 2,
+                maxFetches: 5,
+                expect: { visible: ['d4', 'd1'], nextCursor: { id: 'd1', createdAt: 1000 } },
+            },
+            // The row after names was deleted: the walk goes on from its position
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: newestFirst,
+                limit: 5,
+                after: { id: 'd0', createdAt: 1100 },
+                maxFetches: 5,
+                expect: { visible: ['d1', 'd3'], nextCursor: null },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'keys',
+                order: newestFirst,
+                limit: 5,
+                after: { id: 'd9', createdAt: 1300 },
+                maxFetches: 5,
+                expect: { visible: ['d1', 'd3'], nextCursor: null },
+            },
+            // Nulls first, then by title descending within a folder: d3, d1, d4, d2
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: [
+                    { column: 'folderId', direction: 'asc', nulls: 'first' },
+                    { column: 'title', direction: 'desc' },
+                ],
+                limit: 3,
+                maxFetches: 5,
+                expect: {
+                    visible: ['d3', 'd1', 'd4'],
+                    nextCursor: { id: 'd4', folderId: 'f1', title: 'Contract' },
+                },
+            },
+            // Nulls last, descending: d2, d1, d4, d3
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: [{ column: 'folderId', direction: 'desc', nulls: 'last' }],
+                limit: 2,
+                maxFetches: 5,
+                expect: { visible: ['d1', 'd4'], nextCursor: { id: 'd4', folderId: 'f1' } },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: [{ column: 'folderId', direction: 'desc', nulls: 'last' }],
+                limit: 2,
+                after: { id: 'd4', folderId: 'f1' },
+                maxFetches: 5,
+                expect: { visible: ['d3'], nextCursor: null },
+            },
+            // After a null, with nulls first: every folder comes after it
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: [{ column: 'folderId', direction: 'asc', nulls: 'first' }],
+                limit: 5,
+                after: { id: 'd3', folderId: null },
+                maxFetches: 5,
+                expect: { visible: ['d1', 'd4'], nextCursor: null },
+            },
+            // A key column may be ordered too: the whole key descending
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'keys',
+                order: [{ column: 'id', direction: 'desc' }],
+                limit: 2,
+                maxFetches: 5,
+                expect: { visible: ['d4', 'd3'], nextCursor: { id: 'd3' } },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'repeat',
+                order: newestFirst,
+                limit: 2,
+                maxFetches: 5,
+                expect: { error: 'loader' },
+            },
+        ],
+    },
+    {
+        name: 'An order the page may not use, or a position of the wrong shape, is refused',
+        policy: 'domain',
+        world: orderedWorld,
+        principal: ada,
+        now: 1000,
+        calls: [
+            // Body is a column of the body view, which the page doesn't require
+            ...[
+                [{ column: 'body', direction: 'asc' }],
+                [{ column: 'archivedAt', direction: 'asc', nulls: 'last' }],
+                [{ column: 'nothing', direction: 'asc' }],
+                [{ column: 'folderId', direction: 'asc' }],
+                [{ column: 'title', direction: 'asc', nulls: 'first' }],
+                [{ column: 'title', direction: 'up' }],
+                [{ column: 'title', direction: 'asc', by: 'length' }],
+                [
+                    { column: 'title', direction: 'asc' },
+                    { column: 'title', direction: 'desc' },
+                ],
+                { column: 'title', direction: 'asc' },
+            ].map(order => ({
+                ...envelope,
+                call: 'page' as const,
+                fetch: 'rows' as const,
+                order,
+                limit: 2,
+                maxFetches: 5,
+                expect: { error: 'usage' },
+            })),
+            // An optional view's columns are no more orderable: the rows it isn't granted for would show them
+            {
+                ...envelope,
+                optional: ['body'],
+                call: 'page',
+                fetch: 'rows',
+                order: [{ column: 'body', direction: 'asc' }],
+                limit: 2,
+                maxFetches: 5,
+                expect: { error: 'usage' },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: newestFirst,
+                limit: 2,
+                after: { id: 'd1' },
+                maxFetches: 5,
+                expect: { error: 'usage' },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: newestFirst,
+                limit: 2,
+                after: { id: 'd1', createdAt: '1000' },
+                maxFetches: 5,
+                expect: { error: 'usage' },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: newestFirst,
+                limit: 2,
+                after: { id: 'd1', createdAt: null },
+                maxFetches: 5,
+                expect: { error: 'usage' },
+            },
+            {
+                ...envelope,
+                call: 'countVisible',
+                fetch: 'rows',
+                order: newestFirst,
+                batchSize: 2,
+                maxFetches: 5,
+                expect: { error: 'usage' },
             },
         ],
     },
@@ -2592,6 +2825,7 @@ export const cases: readonly VectorCase[] = [
     },
     ...relationCases,
     ...pagingCases,
+    ...orderedCases,
     ...writeCases,
 ];
 

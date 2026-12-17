@@ -785,7 +785,7 @@ Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies" | 
              "result"?: any, "error"?: ErrorKind }
          | { "call": "scope", "resource": Name, "views": [Name ...], "result"?: Scope, "error"?: ErrorKind }
          | { "call": "page" | "countVisible", "resource": Name, "views": [Name ...], "optional"?: [Name ...],
-             "fetch": Fetch, "limit"?: any, "after"?: any, "batchSize"?: any, "maxFetches": any,
+             "fetch": Fetch, "limit"?: any, "after"?: any, "order"?: any, "batchSize"?: any, "maxFetches": any,
              "result"?: any, "error"?: ErrorKind }
          | { "call": "countExact", "resource": Name, "views": [Name ...], "count": any,
              "result"?: any, "error"?: ErrorKind }
@@ -810,10 +810,12 @@ A call's `views` and `optional` are its argument of section 7.3, held flat: the 
 `optional` out when the call has none, and a `fromKeys` call its `mode` too, when the vector has one (one without
 tests that a missing mode is `usage`). An `unsafeBypass` call gets `{reason}`.
 
-A `page` or `countVisible` call (section 7.7) gets its `views`, `optional`, `limit`, `after`, `batchSize` and
-`maxFetches` as given (each only when the vector has it), `cursor` `unsafePlain`, and a fetcher whose order is the
-world's rows of the resource, in the world's order. Given `{after, limit}`, its batch starts after the row whose key
-columns equal `after` (from the first row for `null`, and empty when no row has that key), and it returns, by `fetch`:
+A `page` or `countVisible` call (section 7.7) gets its `views`, `optional`, `limit`, `after`, `order`, `batchSize` and
+`maxFetches` as given (each only when the vector has it), `cursor` `unsafePlain`, and a fetcher. Given
+`{after, limit, order}` with an empty `order`, its rows are the world's rows of the resource, in the world's order, and
+its batch starts after the row whose key columns equal `after` (from the first row for `null`, and empty when no row has
+that key). With an order, its rows are the world's rows sorted by that order and then by key (section 7.7), and its
+batch starts at the first row after the position `after`, whether or not a row has that position. It returns, by `fetch`:
 `rows`, the next `limit` rows; `keys`, `{keys}` of those rows (a whole row serves as a key, since only its key columns
 are read); `repeat`, the first `limit` rows whatever `after` is, so it never advances; `overfull`, the next `limit` + 1
 rows. A `countExact` call's `count` function returns the vector's `count`, and an `unsafeUncheckedAggregate` call gets

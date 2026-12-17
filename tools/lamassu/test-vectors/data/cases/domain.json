@@ -9123,6 +9123,1178 @@
       "audit": []
     },
     {
+      "name": "Pages newest first, with the key breaking ties, from positions",
+      "policy": "domain",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1300,
+                "archivedAt": null
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 900,
+                "archivedAt": null
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1300,
+                "archivedAt": 1500
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "createdAt",
+              "direction": "desc"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "d4",
+                "title": "Contract",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 1300,
+                "views": {}
+              },
+              {
+                "id": "d1",
+                "title": "Roadmap",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "views": {}
+              }
+            ],
+            "nextCursor": {
+              "id": "d1",
+              "createdAt": 1000
+            }
+          }
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "createdAt",
+              "direction": "desc"
+            }
+          ],
+          "limit": 2,
+          "after": {
+            "id": "d1",
+            "createdAt": 1000
+          },
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "d3",
+                "title": "Pitch",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 900,
+                "views": {}
+              }
+            ],
+            "nextCursor": null
+          }
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "keys",
+          "order": [
+            {
+              "column": "createdAt",
+              "direction": "desc"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "d4",
+                "title": "Contract",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 1300,
+                "views": {}
+              },
+              {
+                "id": "d1",
+                "title": "Roadmap",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "views": {}
+              }
+            ],
+            "nextCursor": {
+              "id": "d1",
+              "createdAt": 1000
+            }
+          }
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "createdAt",
+              "direction": "desc"
+            }
+          ],
+          "limit": 5,
+          "after": {
+            "id": "d0",
+            "createdAt": 1100
+          },
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "d1",
+                "title": "Roadmap",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "views": {}
+              },
+              {
+                "id": "d3",
+                "title": "Pitch",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 900,
+                "views": {}
+              }
+            ],
+            "nextCursor": null
+          }
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "keys",
+          "order": [
+            {
+              "column": "createdAt",
+              "direction": "desc"
+            }
+          ],
+          "limit": 5,
+          "after": {
+            "id": "d9",
+            "createdAt": 1300
+          },
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "d1",
+                "title": "Roadmap",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "views": {}
+              },
+              {
+                "id": "d3",
+                "title": "Pitch",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 900,
+                "views": {}
+              }
+            ],
+            "nextCursor": null
+          }
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "folderId",
+              "direction": "asc",
+              "nulls": "first"
+            },
+            {
+              "column": "title",
+              "direction": "desc"
+            }
+          ],
+          "limit": 3,
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "d3",
+                "title": "Pitch",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 900,
+                "views": {}
+              },
+              {
+                "id": "d1",
+                "title": "Roadmap",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "views": {}
+              },
+              {
+                "id": "d4",
+                "title": "Contract",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 1300,
+                "views": {}
+              }
+            ],
+            "nextCursor": {
+              "id": "d4",
+              "folderId": "f1",
+              "title": "Contract"
+            }
+          }
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "folderId",
+              "direction": "desc",
+              "nulls": "last"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "d1",
+                "title": "Roadmap",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "views": {}
+              },
+              {
+                "id": "d4",
+                "title": "Contract",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 1300,
+                "views": {}
+              }
+            ],
+            "nextCursor": {
+              "id": "d4",
+              "folderId": "f1"
+            }
+          }
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "folderId",
+              "direction": "desc",
+              "nulls": "last"
+            }
+          ],
+          "limit": 2,
+          "after": {
+            "id": "d4",
+            "folderId": "f1"
+          },
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "d3",
+                "title": "Pitch",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 900,
+                "views": {}
+              }
+            ],
+            "nextCursor": null
+          }
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "folderId",
+              "direction": "asc",
+              "nulls": "first"
+            }
+          ],
+          "limit": 5,
+          "after": {
+            "id": "d3",
+            "folderId": null
+          },
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "d1",
+                "title": "Roadmap",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "views": {}
+              },
+              {
+                "id": "d4",
+                "title": "Contract",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 1300,
+                "views": {}
+              }
+            ],
+            "nextCursor": null
+          }
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "keys",
+          "order": [
+            {
+              "column": "id",
+              "direction": "desc"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "result": {
+            "visible": [
+              {
+                "id": "d4",
+                "title": "Contract",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 1300,
+                "views": {}
+              },
+              {
+                "id": "d3",
+                "title": "Pitch",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "createdBy": "bob",
+                "createdAt": 900,
+                "views": {}
+              }
+            ],
+            "nextCursor": {
+              "id": "d3"
+            }
+          }
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "repeat",
+          "order": [
+            {
+              "column": "createdAt",
+              "direction": "desc"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "loader"
+        }
+      ],
+      "log": [
+        {
+          "fact": "memberWorkspaces"
+        },
+        {
+          "fact": "adminOrgs"
+        },
+        {
+          "fact": "suspended"
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d2"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "keys": [
+            {
+              "id": "f2"
+            }
+          ]
+        },
+        {
+          "resource": "folder",
+          "fact": "orgAncestors",
+          "keys": [
+            {
+              "orgId": "acme"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "fact": "share",
+          "keys": [
+            {
+              "id": "d3"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d2"
+            },
+            {
+              "id": "d4"
+            }
+          ]
+        },
+        {
+          "resource": "document",
+          "keys": [
+            {
+              "id": "d1"
+            },
+            {
+              "id": "d3"
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "An order the page may not use, or a position of the wrong shape, is refused",
+      "policy": "domain",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1300,
+                "archivedAt": null
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 900,
+                "archivedAt": null
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1300,
+                "archivedAt": 1500
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada"
+      },
+      "now": 1000,
+      "calls": [
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "body",
+              "direction": "asc"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "archivedAt",
+              "direction": "asc",
+              "nulls": "last"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "nothing",
+              "direction": "asc"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "folderId",
+              "direction": "asc"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "title",
+              "direction": "asc",
+              "nulls": "first"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "title",
+              "direction": "up"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "title",
+              "direction": "asc",
+              "by": "length"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "title",
+              "direction": "asc"
+            },
+            {
+              "column": "title",
+              "direction": "desc"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": {
+            "column": "title",
+            "direction": "asc"
+          },
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "optional": [
+            "body"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "body",
+              "direction": "asc"
+            }
+          ],
+          "limit": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "createdAt",
+              "direction": "desc"
+            }
+          ],
+          "limit": 2,
+          "after": {
+            "id": "d1"
+          },
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "createdAt",
+              "direction": "desc"
+            }
+          ],
+          "limit": 2,
+          "after": {
+            "id": "d1",
+            "createdAt": "1000"
+          },
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "page",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "createdAt",
+              "direction": "desc"
+            }
+          ],
+          "limit": 2,
+          "after": {
+            "id": "d1",
+            "createdAt": null
+          },
+          "maxFetches": 5,
+          "error": "usage"
+        },
+        {
+          "resource": "document",
+          "views": [
+            "envelope"
+          ],
+          "call": "countVisible",
+          "fetch": "rows",
+          "order": [
+            {
+              "column": "createdAt",
+              "direction": "desc"
+            }
+          ],
+          "batchSize": 2,
+          "maxFetches": 5,
+          "error": "usage"
+        }
+      ],
+      "log": [],
+      "audit": []
+    },
+    {
       "name": "Generated 1",
       "policy": "domain",
       "world": {

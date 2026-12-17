@@ -1,6 +1,7 @@
 import type { CodeImplementations } from '#internal/lib/analyze.js';
 import type { PolicyDocument } from '#internal/lib/document.js';
 import type { MemoryWorld } from '#internal/lib/memory.js';
+import type { PageOrder } from '#internal/lib/paging.js';
 import type { Policy } from '#internal/lib/policy.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope, ScopeFilter, ScopeTerm } from '#internal/lib/scope.js';
@@ -25,6 +26,7 @@ import {
     LamassuUsageError,
 } from '#internal/lib/errors.js';
 import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
+import { compareBy } from '#test/helpers/order.js';
 import {
     isMissingRequired,
     randomPolicy,
@@ -198,26 +200,43 @@ const batches: Readonly<
 };
 
 /**
- * A paging call's fetcher, as SPEC.md section 11 gives it: the world's rows of the resource are its order, and a batch
- * starts after the row whose key is `after` (none when no row has it).
+ * A paging call's fetcher, as SPEC.md section 11 gives it. Without an order, the world's rows of the resource are its
+ * order, and a batch starts after the row whose key is `after` (none when no row has it). With one, its order is the
+ * world's rows sorted by the order then by key, and a batch starts at the first row after the position `after`, so a
+ * position whose row is gone still has a place.
  *
  * @param world - the case's world, whose rows of the resource the fetcher hands out
  * @param resource - the resource paged
  * @param behavior - what the fetcher does
- * @returns a function of `{after, limit}` returning the batch
+ * @param key - the resource's key columns
+ * @returns a function of `{after, limit, order}` returning the batch
  */
 const fetcherOf =
-    (world: MemoryWorld, resource: string, behavior: FetchBehavior) =>
-    ({ after, limit }: { readonly after: Row | null; readonly limit: number }): unknown => {
-        const rows = world.resources?.[resource]?.rows ?? [];
+    (world: MemoryWorld, resource: string, behavior: FetchBehavior, key: readonly string[]) =>
+    ({
+        after,
+        limit,
+        order,
+    }: {
+        readonly after: Row | null;
+        readonly limit: number;
+        readonly order: readonly PageOrder[];
+    }): unknown => {
+        const given = world.resources?.[resource]?.rows ?? [];
+        if (order.length > 0) {
+            const compare = compareBy(order, key);
+            const sorted = given.toSorted(compare);
+            const start = sorted.findIndex(row => after === null || compare(row, after) > 0);
+            return batches[behavior](sorted, start === -1 ? sorted.length : start, limit);
+        }
         let start = 0;
         if (after !== null) {
-            const at = rows.findIndex(row =>
+            const at = given.findIndex(row =>
                 Object.entries(after).every(([column, value]) => row[column] === value)
             );
-            start = at === -1 ? rows.length : at + 1;
+            start = at === -1 ? given.length : at + 1;
         }
-        return batches[behavior](rows, start, limit);
+        return batches[behavior](given, start, limit);
     };
 
 /**
@@ -263,8 +282,11 @@ const callGate = async (
     gate: ReturnType<typeof createGate>,
     call: CallInput,
     world: MemoryWorld,
-    state: CaseState
+    state: CaseState,
+    policy: Policy
 ): Promise<unknown> => {
+    const keyOf = (resource: string): readonly string[] =>
+        policy.document.resources[resource]?.key ?? [];
     switch (call.call) {
         case 'filter': {
             return gate.filter(call.resource, call.rows, viewOptions(call));
@@ -299,16 +321,16 @@ const callGate = async (
         case 'page': {
             return gate.page(call.resource, {
                 ...(viewOptions(call) as object),
-                ...given(call, ['limit', 'after', 'batchSize', 'maxFetches']),
-                fetch: fetcherOf(world, call.resource, call.fetch),
+                ...given(call, ['limit', 'after', 'batchSize', 'maxFetches', 'order']),
+                fetch: fetcherOf(world, call.resource, call.fetch, keyOf(call.resource)),
                 cursor: 'unsafePlain',
             } as never);
         }
         case 'countVisible': {
             return gate.countVisible(call.resource, {
                 ...(viewOptions(call) as object),
-                ...given(call, ['after', 'batchSize', 'maxFetches']),
-                fetch: fetcherOf(world, call.resource, call.fetch),
+                ...given(call, ['after', 'batchSize', 'maxFetches', 'order']),
+                fetch: fetcherOf(world, call.resource, call.fetch, keyOf(call.resource)),
                 cursor: 'unsafePlain',
             } as never);
         }
@@ -408,7 +430,7 @@ export const runCase = async (
         state.given = undefined;
         let outcome: { readonly error: string } | { readonly result: unknown };
         try {
-            outcome = { result: await callGate(gate, input, vectorCase.world, state) };
+            outcome = { result: await callGate(gate, input, vectorCase.world, state, policy) };
         } catch (error) {
             outcome = { error: errorKind(error) };
         }
