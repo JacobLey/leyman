@@ -56,11 +56,11 @@ catalogs:
       specifier: ^2.5.0
       version: 2.5.0
     '@nx/devkit':
-      specifier: ^24.0.5
-      version: 24.0.5
+      specifier: ^24.1.1
+      version: 24.1.1
     '@nx/js':
-      specifier: ^24.0.5
-      version: 24.0.5
+      specifier: ^24.1.1
+      version: 24.1.1
     '@rgrove/parse-xml':
       specifier: ^5.2.0
       version: 5.2.0
@@ -290,8 +290,8 @@ catalogs:
       specifier: ^4.0.1
       version: 4.0.1
     nx:
-      specifier: ^24.0.5
-      version: 24.0.5
+      specifier: ^24.1.1
+      version: 24.1.1
     oauth4webapi:
       specifier: ^3.8.9
       version: 3.8.9
@@ -1137,7 +1137,7 @@ importers:
     dependencies:
       '@nx/devkit':
         specifier: 'catalog:'
-        version: 24.0.5(nx@24.0.5(@swc/core@1.16.30))
+        version: 24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       ci-info:
         specifier: 'catalog:'
         version: 4.5.0
@@ -1167,7 +1167,7 @@ importers:
         version: file:tools/lifecycle-planner
       nx:
         specifier: 'catalog:'
-        version: 24.0.5(@swc/core@1.16.30)
+        version: 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       parse-cwd:
         specifier: workspace:^
         version: file:tools/parse-cwd
@@ -2858,7 +2858,7 @@ importers:
         version: file:tools/normalized-react-query(@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       openapi3-ts:
         specifier: 'catalog:'
         version: 4.6.3
@@ -3680,7 +3680,7 @@ importers:
         version: file:leyman/framework
       '@leyman/nx-plugin':
         specifier: workspace:^
-        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.30))
+        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       '@swc/cli':
         specifier: 'catalog:'
         version: 0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@8.1.1)
@@ -3782,7 +3782,7 @@ importers:
         version: file:tools/normalized-react-query(@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       parse-cwd:
         specifier: workspace:^
         version: file:tools/parse-cwd
@@ -4359,19 +4359,19 @@ importers:
         version: file:leyman/eslint-config(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(supports-color@8.1.1)(typescript@7.0.2)
       '@leyman/mutation':
         specifier: workspace:^
-        version: file:leyman/mutation(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.30))
+        version: file:leyman/mutation(eslint@10.14.0(supports-color@8.1.1))(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       '@leyman/nx-plugin':
         specifier: workspace:^
-        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.30))
+        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       '@leyman/readme-typecheck':
         specifier: workspace:^
         version: file:leyman/readme-typecheck
       '@naxodev/gonx':
         specifier: 'catalog:'
-        version: 5.0.2(@nx/devkit@24.0.5(nx@24.0.5(@swc/core@1.16.30)))(nx@24.0.5(@swc/core@1.16.30))
+        version: 5.0.2(@nx/devkit@24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)))(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       '@nx/js':
         specifier: 'catalog:'
-        version: 24.0.5(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc/cli@0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.30))(supports-color@8.1.1)
+        version: 24.1.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc/cli@0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(supports-color@8.1.1)
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.0.2
@@ -4401,10 +4401,10 @@ importers:
         version: 3.0.0
       nx:
         specifier: 'catalog:'
-        version: 24.0.5(@swc/core@1.16.30)
+        version: 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -4416,7 +4416,7 @@ importers:
     dependencies:
       '@leyman/nx-plugin':
         specifier: workspace:^
-        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@10.2.2))(nx@24.0.5(@swc/core@1.16.30))
+        version: file:leyman/nx-plugin(eslint@10.14.0(supports-color@10.2.2))(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       '@stryker-mutator/core':
         specifier: 'catalog:'
         version: 10.1.1(@types/node@26.6.11)
@@ -4480,7 +4480,7 @@ importers:
     dependencies:
       '@nx/devkit':
         specifier: 'catalog:'
-        version: 24.0.5(nx@24.0.5(@swc/core@1.16.30))
+        version: 24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       juniper:
         specifier: workspace:^
         version: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
@@ -4511,7 +4511,7 @@ importers:
         version: file:leyman/expect
       '@nx/js':
         specifier: 'catalog:'
-        version: 24.0.5(@babel/traverse@7.29.8(supports-color@10.2.2))(@swc/cli@0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@10.2.2))(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.30))(supports-color@10.2.2)
+        version: 24.1.1(@babel/traverse@7.29.8(supports-color@10.2.2))(@swc/cli@0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@10.2.2))(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(supports-color@10.2.2)
       '@swc/cli':
         specifier: 'catalog:'
         version: 0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@10.2.2)
@@ -4547,10 +4547,10 @@ importers:
         version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
       nx:
         specifier: 'catalog:'
-        version: 24.0.5(@swc/core@1.16.30)
+        version: 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -8180,8 +8180,8 @@ packages:
     resolution: {integrity: sha512-ZXRY4jNvVgSVQ8DL3LTcakaAtXwTVUxE81hslsyD2AtoXW/wVob10HkOJ1X/pAlcI7D+2YoZKg5do8G/w6RYgA==}
     engines: {node: '>=8'}
 
-  '@jest/diff-sequences@30.0.1':
-    resolution: {integrity: sha512-n5H8QLDJ47QqbCNn5SuFjCRDrOLEZ0h8vAHCK5RL9Ls7Xa8AQLa/YxAc9UjFqoEDM48muwtBGjtMY5cr0PLDCw==}
+  '@jest/diff-sequences@30.3.0':
+    resolution: {integrity: sha512-cG51MVnLq1ecVUaQ3fr6YuuAOitHK1S4WUJHnsPFE/quQr33ADUx1FfrTCpMCRxvy0Yr9BThKpDjSlcTi91tMA==}
     engines: {node: ^18.14.0 || ^20.0.0 || ^22.0.0 || >=24.0.0}
 
   '@jridgewell/gen-mapping@0.3.13':
@@ -8536,79 +8536,84 @@ packages:
   '@nodable/entities@3.1.0':
     resolution: {integrity: sha512-LsS/DjHr+uDM647Gru/cA8+J3a3HfhttwCKLyuoyN7yXTFCxKBtSgMQBvrW9yNPa2/zDRUNuGPaH5QUFoa4arQ==}
 
-  '@nx/devkit@24.0.5':
-    resolution: {integrity: sha512-mXDYdlPQi3f3OukZsqqmwKO0Gkv9k+r1I6jctF5QXaYB7o5JT7n9wYO30CKQ938k9t8WPfaWRU4kioaoWX3uDw==}
+  '@nx/devkit@24.1.1':
+    resolution: {integrity: sha512-tjCi/nz6ehYAq826lzwUYCLwJh7pCJXWtUr/RpVMsnmtauqDLoO7tTyXA13UXnyjwA4I6B8TjGs0g4hhAGHHhQ==}
     peerDependencies:
       nx: '>= 23 <= 25 || ^24.0.0-0'
 
-  '@nx/js@24.0.5':
-    resolution: {integrity: sha512-QoM31DBUmvXBWujHDPLN77e2/31D4GkQTdCziy5cNev+ZoPwLTUDEdxUlccKMJtSH79i0VP8E65wPoXI2D1nsg==}
+  '@nx/js@24.1.1':
+    resolution: {integrity: sha512-cl5EYxMdjq/uQcZ1wxILaeN2Ojiz69naq51eBz+DcZ8dv7G8a8jprFtAiXNAyH2kopt2r3twcJGXj/kC87ysOQ==}
     peerDependencies:
       '@swc/cli': '>=0.6.0 <0.9.0'
-      typescript: '*'
-      verdaccio: ^6.0.5
+      nx: 24.1.1
+      typescript: ^5.8.0 || ^6.0.0
+      verdaccio: ^6.0.5 || ^7.0.0
     peerDependenciesMeta:
       '@swc/cli':
+        optional: true
+      nx:
+        optional: true
+      typescript:
         optional: true
       verdaccio:
         optional: true
 
-  '@nx/nx-darwin-arm64@24.0.5':
-    resolution: {integrity: sha512-9PjlxLE/EUoqHeply47177Pj3uUzfeitHGb/BaxQsQxuYckccWtfzXPnfyvfhTovDL/h8Tik2WBS6oObNh/YAg==}
+  '@nx/nx-darwin-arm64@24.1.1':
+    resolution: {integrity: sha512-pITPlb6nxUdLx6XpYumYLS217IS8GYh+qvXSfEvfaq2wf6WwBKfcT3NrKEsAV/mFLw1EOMsXQoHRfklyyLHb9Q==}
     cpu: [arm64]
     os: [darwin]
 
-  '@nx/nx-darwin-x64@24.0.5':
-    resolution: {integrity: sha512-dGwwlyWtuQxAbcXyC1+mdSBdJal4oT3eat6v/ObLkuV9T7rA9LuhLKemzJjXrxHgU2OAWT9RioEIfc1jjzsKYw==}
+  '@nx/nx-darwin-x64@24.1.1':
+    resolution: {integrity: sha512-EFQbQSU2Cz1fLVKZBoF/cSKnXzdPHwWwtk1fJrPwsNjywX3DZpmvkMsu8Lty+X/jXfSnVnM10+xRurisG4Mq5Q==}
     cpu: [x64]
     os: [darwin]
 
-  '@nx/nx-freebsd-x64@24.0.5':
-    resolution: {integrity: sha512-j577U7wxQGJMXyXXQyuJIc2LBwjHwpElDdFgqamoQjTnoYoJWUtYW5AHzqTma9DMu++PvXLfQzg/j42pkJZH4A==}
+  '@nx/nx-freebsd-x64@24.1.1':
+    resolution: {integrity: sha512-w/cHIRWFkz5rFUVo+Uly7WP0R2y4zqWzed8aL3EKEsEYeFT8orjy88uniVG17BHUFMXgrhBi/P/lZvIiR2ZtWw==}
     cpu: [x64]
     os: [freebsd]
 
-  '@nx/nx-linux-arm-gnueabihf@24.0.5':
-    resolution: {integrity: sha512-ANRCi1N5D6MLBZ3Jf9tqUlOyr1DnOsqPRqJrRbmIJlpElEndawL02HeE/BrJT9sP/Tu1Tt4uQs+/x1TJD1SVjQ==}
+  '@nx/nx-linux-arm-gnueabihf@24.1.1':
+    resolution: {integrity: sha512-V3v+CLixTiDu/3Fx4ahHqipacQeblA7cm3m7LlUP7RQUu4hV/OAiSD2F+98DOspYG/WTUTXQECLlaOPKPTDSog==}
     cpu: [arm]
     os: [linux]
 
-  '@nx/nx-linux-arm64-gnu@24.0.5':
-    resolution: {integrity: sha512-+UUfUOqqel1f3Qls1H6LYaBD+h72dElbl21mo+8m7D271QJBPrqWLf6hB+KhIVLj+n/Jreg9fSA92j9VSKr0xQ==}
+  '@nx/nx-linux-arm64-gnu@24.1.1':
+    resolution: {integrity: sha512-AZcPWpPppBC+OVX/QC7zQ/38GwJ5Gla80HNcPJc0+JLlqeYGoURkWheiQCxu6+1BwoBMRn3Wfbw4hYIYj8xShA==}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@nx/nx-linux-arm64-musl@24.0.5':
-    resolution: {integrity: sha512-jTuuza0fhv3CA6avIVkjm5XttFmJP2p28zDzMXvHSdNga56k7BaZekSHiSQyv1Y5ot6LCalSsimuyXVMfgcyAQ==}
+  '@nx/nx-linux-arm64-musl@24.1.1':
+    resolution: {integrity: sha512-f5RHHd/QiTougMKIzm2XVTmJxaxU1XRniYhc5VWMxFDoJpWhFnTxcGPPGZYDSx9nGYsTfbFE97N91RzTUC5vog==}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@nx/nx-linux-x64-gnu@24.0.5':
-    resolution: {integrity: sha512-B9FXZuMkXXGoFEZiPtx81VAigRF5/9DrXTOFHG419QXM3Dz3BsCMP8rwowcz+WbXzw0+DNKm8tIKE5wEBsYuVA==}
+  '@nx/nx-linux-x64-gnu@24.1.1':
+    resolution: {integrity: sha512-9mWWV+PVmI+RuIvKjiGoQN6/6tgyXdiMZOxaf6n0igDW/ylQMlyHmnEnKDxCi3VE23cmcjGclj0Hl4onFFVoTg==}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@nx/nx-linux-x64-musl@24.0.5':
-    resolution: {integrity: sha512-zrykHhL2yvHfpdzGCSdlTc2gGQZXNtut9/agF2b30JbDqXH9RIyVGg2su2/Su69OQuDuAEYfM8rGMYQdY2fV5w==}
+  '@nx/nx-linux-x64-musl@24.1.1':
+    resolution: {integrity: sha512-ILumfCKUaoE52R66yksA8JZvrvDo7GRVy/aXJuGSLEMhc7CY0amW7dl6gwtOIQZ9o/8ktwncPguC/8g6HLeT0Q==}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@nx/nx-win32-arm64-msvc@24.0.5':
-    resolution: {integrity: sha512-GIkAmdDfPiYF3VPJP+GeXNH6fv5yvP9o8h6aV0Utc6Sws0a0T8ZTwczUTaWm3+R1ELqcBvjR+739wnKBWegkmQ==}
+  '@nx/nx-win32-arm64-msvc@24.1.1':
+    resolution: {integrity: sha512-8tpIqolHYxtBbabcxnR07G4nv3ifMy8yGYRqntDl2r51fSrJf9TKginKLBCpT4/B6FPTe7CNDqPdjX/y/2AfWw==}
     cpu: [arm64]
     os: [win32]
 
-  '@nx/nx-win32-x64-msvc@24.0.5':
-    resolution: {integrity: sha512-uwZ5cJ8DviPXRDkSeTdJsiOvYFaQ3fqdnBaJBt3nR3eveCLePyGJLMWzUQoaYcEKJAzI5MPOsXstlY3zMihWeA==}
+  '@nx/nx-win32-x64-msvc@24.1.1':
+    resolution: {integrity: sha512-CTetoP9KbppUGKEb6O7RMdunKJH70NvrhZ1ZtInN+j0uJe80f4cLF2dg0QOhV3TTvOP+OXVVR6AqKo7SmTa/DA==}
     cpu: [x64]
     os: [win32]
 
-  '@nx/workspace@24.0.5':
-    resolution: {integrity: sha512-NFJZsfe/5F9OOJLQdeSXTZ+IrIWHwDRqWkBAnQgW3iEPa41G+40PPaZs0HAGlisDxNQ91IpUilhHxNJnfDKjAQ==}
+  '@nx/workspace@24.1.1':
+    resolution: {integrity: sha512-IiijJ07lm6kKAbnyUG0/p+oVJyHI1IKYFwp62QW2fXBNZCvL2SLUkylsPRCemICGYK78UhxE4DmgOlZvYiceIg==}
 
   '@opentelemetry/api@1.9.1':
     resolution: {integrity: sha512-gLyJlPHPZYdAk1JENA9LeHejZe1Ti77/pTeFm/nMXmQH/HFZlcS/O2XJB+L8fkbrNSqhdtlvjBVjxwUYanNH5Q==}
@@ -12425,6 +12430,10 @@ packages:
     resolution: {integrity: sha512-L3/cjhQ5E6lft0VCp/2mO3Ic74RnutKy3rz7iGwp/6w1hKcO262g2rbfacFyw6eBig5OdI0nu5PpuA0/WQs9Tw==}
     engines: {node: 20 || >=22}
 
+  minimatch@11.0.8:
+    resolution: {integrity: sha512-nFQuYSTVrGvysVBps5Ih+0BdnYFN/Cj3C816r6+p7yK+FHrVLGE4O4N9AFwykrlNlvM2HYt+Rad1Uiro6h88Ig==}
+    engines: {node: 20 || >=22}
+
   minimatch@3.1.5:
     resolution: {integrity: sha512-VgjWUsnnT6n+NUk6eZq77zeFdpW2LWDzP6zFGrCbHXiYNul5Dzqk2HHQ5uFH2DNW5Xbp8+jVzaeNt94ssEEl4w==}
 
@@ -12580,16 +12589,19 @@ packages:
     engines: {node: '>=24'}
     hasBin: true
 
-  nx@24.0.5:
-    resolution: {integrity: sha512-w4a4GvCfcjcF2TBULFTCVpv3MbEpG/oXOQCT6kuQepW3Psu4hOccBhVL0kdP6cG5xyvtz/AM76nMxNVOlMm/2w==}
+  nx@24.1.1:
+    resolution: {integrity: sha512-OITPcvD/ac/JY7TvCnp41sRRG5wRVHfPExgD3MoIRYBgpb4W16FRsacEhka1j0E/Pjft1RiWTWBdn0Vdajvbzg==}
     hasBin: true
     peerDependencies:
       '@swc-node/register': ^1.11.1
       '@swc/core': ^1.15.8
+      typescript: ^5.8.0 || ^6.0.0
     peerDependenciesMeta:
       '@swc-node/register':
         optional: true
       '@swc/core':
+        optional: true
+      typescript:
         optional: true
 
   oauth-dev-server@file:tools/oauth-dev-server:
@@ -13259,11 +13271,6 @@ packages:
     resolution: {integrity: sha512-BR7VvDCVHO+q2xBEWskxS6DJE1qRnb7DxzUrogb71CWoSficBxYsiAGd+Kl0mmq/MprG9yArRkyrQxTO6XjMzA==}
     hasBin: true
 
-  semver@7.8.5:
-    resolution: {integrity: sha512-Y7/KDsb8LjooZpwaqGyulO6DQlksgCncchHGk+sZIY4SBvUocMBEFH5Ur1fI4dV+Jvl0w6cjvucaIi40puRioA==}
-    engines: {node: '>=10'}
-    hasBin: true
-
   semver@7.8.6:
     resolution: {integrity: sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw==}
     engines: {node: '>=10'}
@@ -13689,6 +13696,9 @@ packages:
 
   tslib@2.8.1:
     resolution: {integrity: sha512-oJFu94HQb+KVduSUQL7wnpmqnfmLsOA/nAh6b6EH0wCEoK0/mPeXU6c3wKDV83MkOuHPRHtSXKKU99IBazS/2w==}
+
+  tslib@2.9.1:
+    resolution: {integrity: sha512-a4Ux9VKuIMHsOS7ENbEq6hK2ZGYIT27Rtl0E4eD9KqwxhKiQeMZE/9xb3IdYwWaSOyIBQLExhQgXDTYoiCxnWA==}
 
   tsscmp@1.0.6:
     resolution: {integrity: sha512-LxhtAkPDTkVCMQjt2h6eBVY28KCjikZqZfMcC15YBeNjkgUpdCfBu5HoiOTDu86v6smE8yOjyEktJ8hlbANHQA==}
@@ -16409,7 +16419,7 @@ snapshots:
   '@emnapi/core@1.4.5':
     dependencies:
       '@emnapi/wasi-threads': 1.0.4
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@emnapi/runtime@1.10.0':
     dependencies:
@@ -16423,11 +16433,11 @@ snapshots:
 
   '@emnapi/runtime@1.4.5':
     dependencies:
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@emnapi/wasi-threads@1.0.4':
     dependencies:
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@emnapi/wasi-threads@1.2.1':
     dependencies:
@@ -17028,7 +17038,7 @@ snapshots:
 
   '@istanbuljs/schema@0.1.3': {}
 
-  '@jest/diff-sequences@30.0.1': {}
+  '@jest/diff-sequences@30.3.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
@@ -17369,9 +17379,9 @@ snapshots:
 
   '@leyman/lamassu-test-vectors@file:tools/lamassu/test-vectors': {}
 
-  '@leyman/mutation@file:leyman/mutation(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.30))':
+  '@leyman/mutation@file:leyman/mutation(eslint@10.14.0(supports-color@8.1.1))(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))':
     dependencies:
-      '@leyman/nx-plugin': file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.30))
+      '@leyman/nx-plugin': file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       '@stryker-mutator/core': 10.1.1(@types/node@26.6.11)
       '@stryker-mutator/mocha-runner': 10.1.1(patch_hash=d496530aa16ee71cfeeba8cdd44820c829087766f7576fe902e92b8d8ebe0177)(@stryker-mutator/core@10.1.1(@types/node@26.6.11))(mocha@12.0.3)
       entry-script: file:tools/entry-script
@@ -17382,9 +17392,9 @@ snapshots:
       - eslint
       - nx
 
-  '@leyman/nx-plugin@file:leyman/nx-plugin(eslint@10.14.0(supports-color@10.2.2))(nx@24.0.5(@swc/core@1.16.30))':
+  '@leyman/nx-plugin@file:leyman/nx-plugin(eslint@10.14.0(supports-color@10.2.2))(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))':
     dependencies:
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.30))
+      '@nx/devkit': 24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
       semver: 7.8.6
@@ -17393,9 +17403,9 @@ snapshots:
       - eslint
       - nx
 
-  '@leyman/nx-plugin@file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.0.5(@swc/core@1.16.30))':
+  '@leyman/nx-plugin@file:leyman/nx-plugin(eslint@10.14.0(supports-color@8.1.1))(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))':
     dependencies:
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.30))
+      '@nx/devkit': 24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       semver: 7.8.6
@@ -17562,13 +17572,13 @@ snapshots:
       '@tybys/wasm-util': 0.10.4
     optional: true
 
-  '@naxodev/gonx@5.0.2(@nx/devkit@24.0.5(nx@24.0.5(@swc/core@1.16.30)))(nx@24.0.5(@swc/core@1.16.30))':
+  '@naxodev/gonx@5.0.2(@nx/devkit@24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)))(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))':
     dependencies:
       '@melkeydev/go-blueprint': 0.10.11
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.30))
+      '@nx/devkit': 24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       chalk: 4.1.2
       npm-run-path: 4.0.1
-      nx: 24.0.5(@swc/core@1.16.30)
+      nx: 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       p-limit: 6.2.0
       tree-sitter-go: 0.25.0
       tslib: 2.8.1
@@ -17580,16 +17590,16 @@ snapshots:
 
   '@nodable/entities@3.1.0': {}
 
-  '@nx/devkit@24.0.5(nx@24.0.5(@swc/core@1.16.30))':
+  '@nx/devkit@24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))':
     dependencies:
       ejs: 5.0.1
-      minimatch: 11.0.10
-      nx: 24.0.5(@swc/core@1.16.30)
+      minimatch: 11.0.8
+      nx: 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       semver: 7.8.6
       tslib: 2.8.1
       yargs-parser: 21.1.1
 
-  '@nx/js@24.0.5(@babel/traverse@7.29.8(supports-color@10.2.2))(@swc/cli@0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@10.2.2))(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.30))(supports-color@10.2.2)':
+  '@nx/js@24.1.1(@babel/traverse@7.29.8(supports-color@10.2.2))(@swc/cli@0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@10.2.2))(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(supports-color@10.2.2)':
     dependencies:
       '@babel/core': 7.29.7(supports-color@10.2.2)
       '@babel/plugin-proposal-decorators': 7.28.6(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)
@@ -17601,8 +17611,8 @@ snapshots:
       '@babel/preset-env': 7.28.6(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/preset-typescript': 7.28.5(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)
       '@babel/runtime': 7.29.7
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.30))
-      '@nx/workspace': 24.0.5(@swc/core@1.16.30)
+      '@nx/devkit': 24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
+      '@nx/workspace': 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       '@zkochan/js-yaml': 0.0.7
       babel-plugin-const-enum: 1.2.0(@babel/core@7.29.7(supports-color@10.2.2))(supports-color@10.2.2)
       babel-plugin-macros: 3.1.0
@@ -17620,17 +17630,17 @@ snapshots:
       source-map-support: 0.5.21
       tinyglobby: 0.2.17
       tslib: 2.8.1
-      typescript: '@typescript/typescript6@6.0.2'
     optionalDependencies:
       '@swc/cli': 0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@10.2.2)
+      nx: 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
+      typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
       - '@babel/traverse'
       - '@swc-node/register'
       - '@swc/core'
-      - nx
       - supports-color
 
-  '@nx/js@24.0.5(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc/cli@0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(nx@24.0.5(@swc/core@1.16.30))(supports-color@8.1.1)':
+  '@nx/js@24.1.1(@babel/traverse@7.29.8(supports-color@8.1.1))(@swc/cli@0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@8.1.1))(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))(supports-color@8.1.1)':
     dependencies:
       '@babel/core': 7.29.7(supports-color@8.1.1)
       '@babel/plugin-proposal-decorators': 7.28.6(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
@@ -17642,8 +17652,8 @@ snapshots:
       '@babel/preset-env': 7.28.6(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
       '@babel/preset-typescript': 7.28.5(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
       '@babel/runtime': 7.29.7
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.30))
-      '@nx/workspace': 24.0.5(@swc/core@1.16.30)
+      '@nx/devkit': 24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
+      '@nx/workspace': 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       '@zkochan/js-yaml': 0.0.7
       babel-plugin-const-enum: 1.2.0(@babel/core@7.29.7(supports-color@8.1.1))(supports-color@8.1.1)
       babel-plugin-macros: 3.1.0
@@ -17661,52 +17671,52 @@ snapshots:
       source-map-support: 0.5.21
       tinyglobby: 0.2.17
       tslib: 2.8.1
-      typescript: '@typescript/typescript6@6.0.2'
     optionalDependencies:
       '@swc/cli': 0.8.2(@swc/core@1.16.30)(chokidar@5.0.0)(supports-color@8.1.1)
+      nx: 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
+      typescript: '@typescript/typescript6@6.0.2'
     transitivePeerDependencies:
       - '@babel/traverse'
       - '@swc-node/register'
       - '@swc/core'
-      - nx
       - supports-color
 
-  '@nx/nx-darwin-arm64@24.0.5':
+  '@nx/nx-darwin-arm64@24.1.1':
     optional: true
 
-  '@nx/nx-darwin-x64@24.0.5':
+  '@nx/nx-darwin-x64@24.1.1':
     optional: true
 
-  '@nx/nx-freebsd-x64@24.0.5':
+  '@nx/nx-freebsd-x64@24.1.1':
     optional: true
 
-  '@nx/nx-linux-arm-gnueabihf@24.0.5':
+  '@nx/nx-linux-arm-gnueabihf@24.1.1':
     optional: true
 
-  '@nx/nx-linux-arm64-gnu@24.0.5':
+  '@nx/nx-linux-arm64-gnu@24.1.1':
     optional: true
 
-  '@nx/nx-linux-arm64-musl@24.0.5':
+  '@nx/nx-linux-arm64-musl@24.1.1':
     optional: true
 
-  '@nx/nx-linux-x64-gnu@24.0.5':
+  '@nx/nx-linux-x64-gnu@24.1.1':
     optional: true
 
-  '@nx/nx-linux-x64-musl@24.0.5':
+  '@nx/nx-linux-x64-musl@24.1.1':
     optional: true
 
-  '@nx/nx-win32-arm64-msvc@24.0.5':
+  '@nx/nx-win32-arm64-msvc@24.1.1':
     optional: true
 
-  '@nx/nx-win32-x64-msvc@24.0.5':
+  '@nx/nx-win32-x64-msvc@24.1.1':
     optional: true
 
-  '@nx/workspace@24.0.5(@swc/core@1.16.30)':
+  '@nx/workspace@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)':
     dependencies:
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.30))
+      '@nx/devkit': 24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       '@zkochan/js-yaml': 0.0.7
       chalk: 4.1.2
-      nx: 24.0.5(@swc/core@1.16.30)
+      nx: 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       picomatch: 4.0.7
       semver: 7.8.6
       tslib: 2.8.1
@@ -17714,6 +17724,7 @@ snapshots:
     transitivePeerDependencies:
       - '@swc-node/register'
       - '@swc/core'
+      - typescript
 
   '@opentelemetry/api@1.9.1': {}
 
@@ -18279,7 +18290,7 @@ snapshots:
 
   '@tybys/wasm-util@0.9.0':
     dependencies:
-      tslib: 2.8.1
+      tslib: 2.9.1
 
   '@types/accepts@1.3.7':
     dependencies:
@@ -22457,6 +22468,11 @@ snapshots:
       '@isaacs/nonrecursive-glob-match': 1.1.0
       brace-expansion: 5.0.12
 
+  minimatch@11.0.8:
+    dependencies:
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      brace-expansion: 5.0.12
+
   minimatch@3.1.5:
     dependencies:
       brace-expansion: 1.1.21
@@ -22577,9 +22593,9 @@ snapshots:
       path-key: 4.0.0
       unicorn-magic: 0.3.0
 
-  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2):
+  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2):
     dependencies:
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.30))
+      '@nx/devkit': 24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       ci-info: 4.5.0
       entry-script: file:tools/entry-script
       fast-equals: 6.4.3
@@ -22589,7 +22605,7 @@ snapshots:
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
       lifecycle-planner: file:tools/lifecycle-planner
-      nx: 24.0.5(@swc/core@1.16.30)
+      nx: 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       parse-cwd: file:tools/parse-cwd
       unknown-error: file:tools/unknown-error
       yargs: 18.2.1
@@ -22599,10 +22615,11 @@ snapshots:
       - '@swc/core'
       - eslint
       - prettier
+      - typescript
 
-  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2):
+  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
-      '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.30))
+      '@nx/devkit': 24.1.1(nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2))
       ci-info: 4.5.0
       entry-script: file:tools/entry-script
       fast-equals: 6.4.3
@@ -22612,7 +22629,7 @@ snapshots:
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       lifecycle-planner: file:tools/lifecycle-planner
-      nx: 24.0.5(@swc/core@1.16.30)
+      nx: 24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2)
       parse-cwd: file:tools/parse-cwd
       unknown-error: file:tools/unknown-error
       yargs: 18.2.1
@@ -22622,15 +22639,17 @@ snapshots:
       - '@swc/core'
       - eslint
       - prettier
+      - typescript
 
-  nx@24.0.5(@swc/core@1.16.30):
+  nx@24.1.1(@swc/core@1.16.30)(@typescript/typescript6@6.0.2):
     dependencies:
       '@clack/core': 1.4.3
       '@clack/prompts': 1.7.0
       '@emnapi/core': 1.4.5
       '@emnapi/runtime': 1.4.5
       '@emnapi/wasi-threads': 1.0.4
-      '@jest/diff-sequences': 30.0.1
+      '@isaacs/nonrecursive-glob-match': 1.1.0
+      '@jest/diff-sequences': 30.3.0
       '@napi-rs/wasm-runtime': 0.2.4
       '@tybys/wasm-util': 0.9.0
       '@yarnpkg/lockfile': 1.1.0
@@ -22677,7 +22696,7 @@ snapshots:
       lines-and-columns: 2.0.3
       log-symbols: 4.1.0
       mimic-fn: 2.1.0
-      minimatch: 11.0.10
+      minimatch: 11.0.8
       minimist: 1.2.8
       npm-run-path: 4.0.1
       once: 1.4.0
@@ -22690,7 +22709,7 @@ snapshots:
       resolve.exports: 2.0.3
       restore-cursor: 3.1.0
       safe-buffer: 5.2.1
-      semver: 7.8.5
+      semver: 7.8.6
       signal-exit: 3.0.7
       sisteransi: 1.0.5
       smol-toml: 1.9.0
@@ -22702,7 +22721,7 @@ snapshots:
       tar-stream: 2.2.0
       tmp: 0.2.7
       tsconfig-paths: 4.2.0
-      tslib: 2.8.1
+      tslib: 2.9.1
       undici: 7.30.1
       util-deprecate: 1.0.2
       wcwidth: 1.0.1
@@ -22714,17 +22733,18 @@ snapshots:
       yargs: 17.7.2
       yargs-parser: 21.1.1
     optionalDependencies:
-      '@nx/nx-darwin-arm64': 24.0.5
-      '@nx/nx-darwin-x64': 24.0.5
-      '@nx/nx-freebsd-x64': 24.0.5
-      '@nx/nx-linux-arm-gnueabihf': 24.0.5
-      '@nx/nx-linux-arm64-gnu': 24.0.5
-      '@nx/nx-linux-arm64-musl': 24.0.5
-      '@nx/nx-linux-x64-gnu': 24.0.5
-      '@nx/nx-linux-x64-musl': 24.0.5
-      '@nx/nx-win32-arm64-msvc': 24.0.5
-      '@nx/nx-win32-x64-msvc': 24.0.5
+      '@nx/nx-darwin-arm64': 24.1.1
+      '@nx/nx-darwin-x64': 24.1.1
+      '@nx/nx-freebsd-x64': 24.1.1
+      '@nx/nx-linux-arm-gnueabihf': 24.1.1
+      '@nx/nx-linux-arm64-gnu': 24.1.1
+      '@nx/nx-linux-arm64-musl': 24.1.1
+      '@nx/nx-linux-x64-gnu': 24.1.1
+      '@nx/nx-linux-x64-musl': 24.1.1
+      '@nx/nx-win32-arm64-msvc': 24.1.1
+      '@nx/nx-win32-x64-msvc': 24.1.1
       '@swc/core': 1.16.30
+      typescript: '@typescript/typescript6@6.0.2'
 
   oauth-dev-server@file:tools/oauth-dev-server(@modelcontextprotocol/client@2.5.0)(supports-color@8.1.1):
     dependencies:
@@ -23451,8 +23471,6 @@ snapshots:
 
   semver@6.3.1: {}
 
-  semver@7.8.5: {}
-
   semver@7.8.6: {}
 
   send@1.2.1(supports-color@8.1.1):
@@ -23935,6 +23953,8 @@ snapshots:
   tslib@1.14.1: {}
 
   tslib@2.8.1: {}
+
+  tslib@2.9.1: {}
 
   tsscmp@1.0.6: {}
 

@@ -180,8 +180,8 @@ catalog:
   '@modelcontextprotocol/server': ^2.5.0
   '@naxodev/gonx': ^5.0.2
   '@noble/hashes': ^2.5.0
-  '@nx/devkit': ^24.0.5
-  '@nx/js': ^24.0.5
+  '@nx/devkit': ^24.1.1
+  '@nx/js': ^24.1.1
   openapi-typescript: ^7.13.0
   quicktype-core: ^26.0.0
   semver: ^7.8.6
@@ -262,7 +262,7 @@ catalog:
   miniflare: ^4.20260730.0
   mocha: ^12.0.3
   normalize-exception: ^4.0.1
-  nx: ^24.0.5
+  nx: ^24.1.1
   oauth4webapi: ^3.8.9
   oidc-provider: ^9.16.1
   openapi-types: ^12.1.3
