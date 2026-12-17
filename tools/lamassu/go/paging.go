@@ -533,6 +533,10 @@ func UnsafeUncheckedAggregate[T any](ctx context.Context, gate *Gate, resource, 
 		return zero, usageError("UnsafeUncheckedAggregate needs a reason, which goes to the audit sink")
 	}
 
+	if run == nil {
+		return zero, usageError("UnsafeUncheckedAggregate needs a function to run, checked before it is audited")
+	}
+
 	entry := gate.entry(AuditUncheckedAggregate)
 	entry.Resource, entry.Reason = compiled.name, reason
 

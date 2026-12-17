@@ -272,6 +272,10 @@ func UnsafeRawWrite[T any](ctx context.Context, gate *Gate, resource, reason str
 		return zero, usageError("UnsafeRawWrite needs a reason, which goes to the audit sink")
 	}
 
+	if write == nil {
+		return zero, usageError("UnsafeRawWrite needs a write function, checked before the gate is spent")
+	}
+
 	if err := gate.spend(); err != nil {
 		return zero, err
 	}

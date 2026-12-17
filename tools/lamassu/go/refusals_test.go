@@ -170,3 +170,21 @@ func TestNilPointersInTheBuilder(t *testing.T) {
 func notesNow() time.Time {
 	return time.UnixMilli(0)
 }
+
+// TestUnsafeCallsWithoutACallback calls the unsafe calls with a nil callback: a usage error, before the gate is spent
+// or anything is audited (SPEC.md sections 7.3 and 14.3), so the gate still answers.
+func TestUnsafeCallsWithoutACallback(t *testing.T) {
+	t.Parallel()
+
+	gate := notesGate(t, notesLoader(storedNotes()))
+
+	_, err := lamassu.UnsafeRawWrite[int](t.Context(), gate, "note", "a reason", nil)
+	expectKind(t, "UnsafeRawWrite", err, lamassu.KindUsage)
+
+	_, err = lamassu.UnsafeUncheckedAggregate[int](t.Context(), gate, "note", "a reason", nil)
+	expectKind(t, "UnsafeUncheckedAggregate", err, lamassu.KindUsage)
+
+	if _, err := gate.Scope(t.Context(), "note", []string{"card"}); err != nil {
+		t.Errorf("the gate was spent: %v", err)
+	}
+}
