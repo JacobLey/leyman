@@ -60,6 +60,23 @@ const (
 	// relationKeyAndSubject is a relation matched on the fact's key and the subject.
 	relationKeyAndSubject = "keyAndSubject"
 	keyScope              = "scope"
+	keyLt                 = "lt"
+	keyLe                 = "le"
+	keyGt                 = "gt"
+	keyGe                 = "ge"
+	keyFrom               = "from"
+	keyTo                 = "to"
+	keyLamassu            = "lamassu"
+	keySubject            = "subject"
+	keyResources          = "resources"
+	keyImmutable          = "immutable"
+	keyWrites             = "writes"
+	keyTarget             = "target"
+	keyReferences         = "references"
+	keyOps                = "ops"
+	keyScopedBy           = "scopedBy"
+	contextNow            = "now"
+	contextSubject        = "subject"
 )
 
 type typeKind int
@@ -532,11 +549,11 @@ func (c *shapeChecker) factOperand(object map[string]any, path string) operandDo
 }
 
 func (c *shapeChecker) context(value any, path string) operandFrom {
-	if value == "subject" {
+	if value == contextSubject {
 		return fromSubject
 	}
 
-	if value != "now" {
+	if value != contextNow {
 		c.failf(path, `must be "now" or "subject"`)
 	}
 
@@ -551,7 +568,7 @@ func has(object map[string]any, key string) bool {
 
 // operators are the keys a condition may have, each alone.
 var operators = []string{ //nolint:gochecknoglobals // Never changed
-	keyAnd, keyCode, keyConst, keyEq, "ge", "gt", keyIn, keyIntersects, keyIsNull, "le", "lt", keyNe, keyNot, keyOr, keyVisible,
+	keyAnd, keyCode, keyConst, keyEq, keyGe, keyGt, keyIn, keyIntersects, keyIsNull, keyLe, keyLt, keyNe, keyNot, keyOr, keyVisible,
 }
 
 func (c *shapeChecker) condition(value any, path string) *conditionDoc {
@@ -757,14 +774,14 @@ func (c *shapeChecker) transitions(value any, path string) []transitionDoc {
 
 	for index, item := range items {
 		pointer := path + "/" + strconv.Itoa(index)
-		doc := c.object(item, pointer, []string{"from", "to", keyRules}, nil)
+		doc := c.object(item, pointer, []string{keyFrom, keyTo, keyRules}, nil)
 
 		if c.failed() {
 			return nil
 		}
 
-		from := c.scalarLiteral(doc["from"], pointer+"/from")
-		to := c.scalarLiteral(doc["to"], pointer+"/to")
+		from := c.scalarLiteral(doc[keyFrom], pointer+"/from")
+		to := c.scalarLiteral(doc[keyTo], pointer+"/to")
 		out = append(out, transitionDoc{from: from, to: to, rules: c.ruleSet(doc[keyRules], pointer+"/rules")})
 	}
 
@@ -773,15 +790,15 @@ func (c *shapeChecker) transitions(value any, path string) []transitionDoc {
 
 func (c *shapeChecker) writes(value any, path string) *writesDoc {
 	doc := c.object(value, path,
-		[]string{"target", "references", keyGroups, keyCreate, keyUpdate, keyDelete, "ops"}, []string{keyUpsert})
+		[]string{keyTarget, keyReferences, keyGroups, keyCreate, keyUpdate, keyDelete, keyOps}, []string{keyUpsert})
 	out := &writesDoc{
-		target: c.name(doc["target"], path+"/target"), references: map[string]ruleSetDoc{},
+		target: c.name(doc[keyTarget], path+"/target"), references: map[string]ruleSetDoc{},
 		groups: map[string]*groupDoc{}, create: ruleSetDoc{allow: nil, deny: nil},
 		createAt: afterDoc{mustRead: "", mayLoseVisibility: ""}, update: ruleSetDoc{allow: nil, deny: nil},
 		remove: ruleSetDoc{allow: nil, deny: nil}, ops: map[string]*opDoc{}, scopedBy: "",
 	}
 
-	references, names := c.nameMap(doc["references"], path+"/references")
+	references, names := c.nameMap(doc[keyReferences], path+"/references")
 	for _, name := range names {
 		out.references[name] = c.ruleSet(references[name], path+"/references/"+name)
 	}
@@ -797,7 +814,7 @@ func (c *shapeChecker) writes(value any, path string) *writesDoc {
 	out.update = c.ruleSet(doc[keyUpdate], path+"/update")
 	out.remove = c.ruleSet(doc[keyDelete], path+"/delete")
 
-	ops, names := c.nameMap(doc["ops"], path+"/ops")
+	ops, names := c.nameMap(doc[keyOps], path+"/ops")
 	for _, name := range names {
 		pointer := path + "/ops/" + name
 		op := c.object(ops[name], pointer, []string{keyGroups, keyAfter}, nil)
@@ -806,7 +823,7 @@ func (c *shapeChecker) writes(value any, path string) *writesDoc {
 	}
 
 	if upsert, ok := doc[keyUpsert]; ok {
-		scopedBy := c.object(upsert, path+"/upsert", []string{"scopedBy"}, nil)["scopedBy"]
+		scopedBy := c.object(upsert, path+"/upsert", []string{keyScopedBy}, nil)[keyScopedBy]
 		out.scopedBy = c.name(scopedBy, path+"/upsert/scopedBy")
 	}
 
@@ -854,7 +871,7 @@ func (c *shapeChecker) codeRules(value any, path string) []codeDoc {
 }
 
 func (c *shapeChecker) resource(value any, path string) *resourceDoc {
-	doc := c.object(value, path, []string{keyKey, keyColumns, "immutable", keyFacts, keyCode, keyViews}, []string{"writes"})
+	doc := c.object(value, path, []string{keyKey, keyColumns, keyImmutable, keyFacts, keyCode, keyViews}, []string{keyWrites})
 	out := &resourceDoc{
 		key: c.names(doc[keyKey], path+"/key", true), columns: map[string]*valueType{}, immutable: nil, facts: nil,
 		code: nil, views: map[string]*viewDoc{}, writes: nil,
@@ -865,7 +882,7 @@ func (c *shapeChecker) resource(value any, path string) *resourceDoc {
 		out.columns[name] = c.valueType(columns[name], path+"/columns/"+name)
 	}
 
-	out.immutable = c.names(doc["immutable"], path+"/immutable", false)
+	out.immutable = c.names(doc[keyImmutable], path+"/immutable", false)
 	out.facts = c.rowFacts(doc[keyFacts], path+"/facts")
 	out.code = c.codeRules(doc[keyCode], path+"/code")
 
@@ -879,7 +896,7 @@ func (c *shapeChecker) resource(value any, path string) *resourceDoc {
 		out.views[name] = &viewDoc{columns: columns, allow: allow, deny: deny, near: c.rules(view[keyNear], pointer+"/near")}
 	}
 
-	if writes, ok := doc["writes"]; ok {
+	if writes, ok := doc[keyWrites]; ok {
 		out.writes = c.writes(writes, path+"/writes")
 	}
 
@@ -890,13 +907,13 @@ func (c *shapeChecker) resource(value any, path string) *resourceDoc {
 // references are checked by the analyzer afterwards.
 func checkShape(value any) (*policyDoc, error) {
 	checker := &shapeChecker{err: nil}
-	doc := checker.object(value, "", []string{"lamassu", "subject", keyFacts, "resources"}, nil)
+	doc := checker.object(value, "", []string{keyLamassu, keySubject, keyFacts, keyResources}, nil)
 
-	if !checker.failed() && doc["lamassu"] != SpecVersion {
+	if !checker.failed() && doc[keyLamassu] != SpecVersion {
 		checker.failf("/lamassu", "must be %q, the version of SPEC.md this implementation follows", SpecVersion)
 	}
 
-	subject, _ := doc["subject"].(string)
+	subject, _ := doc[keySubject].(string)
 	if !checker.failed() && subject != scalarString && subject != scalarInteger {
 		checker.failf("/subject", `must be "string" or "integer"`)
 	}
@@ -910,7 +927,7 @@ func checkShape(value any) (*policyDoc, error) {
 		out.facts = append(out.facts, factDoc{name: name, key: nil, relation: "", typ: checker.factType(fact[keyType], pointer+"/type")})
 	}
 
-	resources, names := checker.nameMap(doc["resources"], "/resources")
+	resources, names := checker.nameMap(doc[keyResources], "/resources")
 	for _, name := range names {
 		out.resources[name] = checker.resource(resources[name], "/resources/"+name)
 	}
