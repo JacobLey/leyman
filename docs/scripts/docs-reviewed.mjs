@@ -8,7 +8,7 @@
  * for each of its `sources`: its README, its `WHY-*.md`, and the declarations reachable from its
  * `package.json` `exports` and `types` (following relative and `#` imports, and imports of
  * workspace packages with no pages of their own, so a declaration only internal code imports is
- * left out); plus the files its `surface` globs match, which must include a CLI's flags. An
+ * left out), and any JSON file it exports, such as a schema; plus the files its `surface` globs match, which must include a CLI's flags. An
  * infrastructure entry's is its source's README and its `surface`. Each file's path and SHA-256,
  * with line endings normalized, is recorded beside the pages, in `reviewed.txt`, so a renamed
  * declaration file counts as a change too. It reads only files, not Git, so it runs the same on
@@ -97,6 +97,11 @@ const bySlug = () => {
  * TypeScript source (such as a `types` condition pointing into `src/`) isn't published.
  */
 const builtFile = /\.(?:[cm]?js|d\.[cm]?ts)$/v;
+/**
+ * A path a package exports as data rather than a module, such as a JSON Schema: it has no
+ * declarations, so the file itself is its surface.
+ */
+const dataFile = /\.json$/v;
 /**
  * The declaration file TypeScript reads for a module path, as written in `exports` or an import.
  *
@@ -262,7 +267,7 @@ const readPackage = directory => {
             continue;
         }
         for (const target of exportedPaths(value)) {
-            if (!builtFile.test(target)) {
+            if (!builtFile.test(target) && !dataFile.test(target)) {
                 throw new ReviewError(
                     `${directory}/package.json exports ${subpath} as ${target}, which docs-reviewed.mjs can't find declarations for`
                 );
@@ -310,7 +315,15 @@ const declarations = source => {
         return { file: path.posix.join(directory, declarationOf(target)), directory };
     };
     const found = new Set();
-    const queue = entryPoints.map(file => ({ file, directory: source }));
+    const queue = [
+        ...entryPoints,
+        // A JSON export is read by its users as it is, so the file is its own declaration
+        ...Object.entries(exportsBySubpath(packageJson.exports))
+            .filter(([subpath]) => subpath !== './package.json')
+            .flatMap(([, value]) => exportedPaths(value))
+            .filter(target => dataFile.test(target))
+            .map(target => path.posix.join(source, target)),
+    ].map(file => ({ file, directory: source }));
     while (queue.length > 0) {
         const { file, directory } = queue.pop();
         if (found.has(file)) {
@@ -323,6 +336,9 @@ const declarations = source => {
             );
         }
         found.add(file);
+        if (dataFile.test(file)) {
+            continue;
+        }
         const { specifiers, referenced } = moduleReferences(file);
         queue.push(...referenced.map(reference => ({ file: reference, directory })));
         for (const specifier of specifiers) {
