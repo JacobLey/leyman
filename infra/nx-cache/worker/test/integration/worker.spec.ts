@@ -65,7 +65,7 @@ suite('nx-cache-worker', () => {
 
     suite('read', () => {
         withWorker.test('a stored result', async ({ env, issuer }) => {
-            const hash = await store(env, issuer.sign(), 'the tarball');
+            const hash = await store(env, issuer.sign({}), 'the tarball');
 
             const response = await handle(new Request(url(hash)), env, Date.now());
 
@@ -84,7 +84,7 @@ suite('nx-cache-worker', () => {
         });
 
         withWorker.test('a result older than the maximum age', async ({ env, issuer }) => {
-            const hash = await store(env, issuer.sign());
+            const hash = await store(env, issuer.sign({}));
 
             const response = await handle(new Request(url(hash)), env, Date.now() + 8 * dayMs);
 
@@ -115,9 +115,9 @@ suite('nx-cache-worker', () => {
 
     suite('write', () => {
         withWorker.test('a result already stored is kept', async ({ env, issuer }) => {
-            const hash = await store(env, issuer.sign(), 'first');
+            const hash = await store(env, issuer.sign({}), 'first');
 
-            const response = await handle(put(hash, 'second', issuer.sign()), env, Date.now());
+            const response = await handle(put(hash, 'second', issuer.sign({})), env, Date.now());
 
             expect(response.status).to.equal(409);
             const read = await handle(new Request(url(hash)), env, Date.now());
@@ -125,7 +125,7 @@ suite('nx-cache-worker', () => {
         });
 
         withWorker.test('an expired result is replaced', async ({ env, issuer }) => {
-            const hash = await store(env, issuer.sign(), 'first');
+            const hash = await store(env, issuer.sign({}), 'first');
             const later = Date.now() + 8 * dayMs;
 
             const response = await handle(
@@ -143,7 +143,7 @@ suite('nx-cache-worker', () => {
         withWorker.test(
             'a result older than the refresh age is replaced',
             async ({ env, issuer }) => {
-                const hash = await store(env, issuer.sign(), 'first');
+                const hash = await store(env, issuer.sign({}), 'first');
                 const stored = await env.cache.head(hash);
                 const uploaded = stored?.uploaded.getTime() ?? 0;
                 const atRefreshAge = uploaded + 5 * dayMs;
@@ -166,12 +166,12 @@ suite('nx-cache-worker', () => {
                 method: 'PUT',
                 body: blob.stream(),
                 duplex: 'half',
-                headers: { authorization: `Bearer ${issuer.sign()}` },
+                headers: { authorization: `Bearer ${issuer.sign({})}` },
             };
             const stream = new Request(url(uniqueHash()), streamInit);
             const empty = new Request(url(uniqueHash()), {
                 method: 'PUT',
-                headers: { authorization: `Bearer ${issuer.sign()}`, 'content-length': '0' },
+                headers: { authorization: `Bearer ${issuer.sign({})}`, 'content-length': '0' },
             });
 
             for (const request of [stream, empty]) {
@@ -197,7 +197,7 @@ suite('nx-cache-worker', () => {
             });
 
             withWorker.test('not a token from the issuer', async ({ env, issuer }) => {
-                const [header, payload, signature] = issuer.sign().split('.') as [
+                const [header, payload, signature] = issuer.sign({}).split('.') as [
                     string,
                     string,
                     string,
@@ -322,8 +322,8 @@ suite('nx-cache-worker', () => {
                 const issuer = await startIssuer();
                 try {
                     const own = { ...env, oidcIssuer: issuer.url };
-                    await store(own, issuer.sign());
-                    await store(own, issuer.sign());
+                    await store(own, issuer.sign({}));
+                    await store(own, issuer.sign({}));
                     expect(issuer.keyRequests()).to.equal(1);
 
                     const later = Date.now() + 2 * 60 * 60 * 1000;
@@ -338,10 +338,10 @@ suite('nx-cache-worker', () => {
                 const issuer = await startIssuer();
                 try {
                     const own = { ...env, oidcIssuer: issuer.url };
-                    await store(own, issuer.sign());
+                    await store(own, issuer.sign({}));
                     await issuer.rotate();
 
-                    await store(own, issuer.sign());
+                    await store(own, issuer.sign({}));
 
                     expect(issuer.keyRequests()).to.equal(2);
                 } finally {
@@ -357,7 +357,7 @@ suite('nx-cache-worker', () => {
                 try {
                     for (const issuer of [failing, closed]) {
                         const response = await handle(
-                            put(uniqueHash(), 'tarball', issuer.sign()),
+                            put(uniqueHash(), 'tarball', issuer.sign({})),
                             { ...env, oidcIssuer: issuer.url },
                             Date.now()
                         );
@@ -376,7 +376,7 @@ suite('nx-cache-worker', () => {
             const stored = await miniflare.dispatchFetch(url(hash), {
                 method: 'PUT',
                 body: 'tarball',
-                headers: { authorization: `Bearer ${issuer.sign()}`, 'content-length': '7' },
+                headers: { authorization: `Bearer ${issuer.sign({})}`, 'content-length': '7' },
             });
             expect(stored.status).to.equal(200);
 
@@ -390,7 +390,7 @@ suite('nx-cache-worker', () => {
         });
 
         withWorker.test('handles requests as of now', async ({ env, issuer }) => {
-            const hash = await store(env, issuer.sign());
+            const hash = await store(env, issuer.sign({}));
 
             const response = await worker.fetch(new Request(url(hash)), env);
 

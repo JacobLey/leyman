@@ -29,7 +29,7 @@ export interface Issuer {
      * @returns the JWT
      */
     readonly sign: (
-        claims?: Readonly<Record<string, unknown>>,
+        claims: Readonly<Record<string, unknown>>,
         options?: { header?: Readonly<Record<string, unknown>>; untrusted?: boolean }
     ) => string;
     /**
@@ -107,7 +107,7 @@ export const startIssuer = async (): Promise<Issuer> => {
 
     return {
         keyRequests: () => keyRequests,
-        sign: (claims = {}, { header = {}, untrusted = false } = {}) => {
+        sign: (claims, { header = {}, untrusted = false } = {}) => {
             const seconds = Math.floor(Date.now() / 1000);
             const encodedHeader = base64url(
                 JSON.stringify({ alg: 'RS256', kid: key.kid, ...header })
