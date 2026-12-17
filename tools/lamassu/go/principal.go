@@ -3,6 +3,7 @@ package lamassu
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 )
 
 // Principal is who a gate decides for (SPEC.md section 7.1): a [User], a [Delegated] user, a [Service] acting about a
@@ -223,6 +224,68 @@ func (p *Policy) scopeOf(ids []string) (map[string]bool, error) {
 	}
 
 	return scope, nil
+}
+
+// CloseScope closes a scope over delegation (SPEC.md section 7.1, "closing" a scope): the ids listed, then every view
+// their deny, allow and boundary rules reach through `visible`, directly or through others, each once, in the order
+// first reached. A write op reaches the views [Policy.Describe] lists for it (its target, its after view and the views
+// its rules delegate to). A delegated or service principal sees a view only if every view it delegates to is in its
+// scope too, so pass the closed list as its Scope to let the listed views work in full. A scope is never closed
+// implicitly, so it always says exactly which views a principal reaches. An id that isn't a view or write op of the
+// policy is an [ErrUsage] error. The result is a new slice, never nil.
+func CloseScope(policy *Policy, ids []string) ([]string, error) {
+	if policy == nil {
+		return nil, usageError("policy is required")
+	}
+
+	known := policy.scopeIDs()
+	closed := []string{}
+
+	for _, listed := range ids {
+		if !known[listed] {
+			return nil, usageError("%q isn't a view or write op of the policy", listed)
+		}
+
+		if !slices.Contains(closed, listed) {
+			closed = append(closed, listed)
+		}
+	}
+
+	// The queue holds what is reached and not yet walked, so each view reached is walked in turn.
+	targets := policy.delegationTargets()
+	queue := slices.Clone(closed)
+
+	for len(queue) > 0 {
+		for _, to := range targets[queue[0]] {
+			if !slices.Contains(closed, to) {
+				closed = append(closed, to)
+				queue = append(queue, to)
+			}
+		}
+
+		queue = queue[1:]
+	}
+
+	return closed, nil
+}
+
+// delegationTargets lists what each view reaches through `visible` and each write op reads, in order.
+func (p *Policy) delegationTargets() map[string][]string {
+	targets := map[string][]string{}
+
+	for _, edge := range p.delegations {
+		targets[edge.From] = append(targets[edge.From], edge.To)
+	}
+
+	for _, resource := range p.resources {
+		if resource.writes != nil {
+			for _, op := range resource.writes.ops {
+				targets[op.id] = op.views
+			}
+		}
+	}
+
+	return targets
 }
 
 // scopeIDs are the ids a scope may name: every view and write op of the policy.
