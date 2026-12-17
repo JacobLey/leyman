@@ -25,8 +25,8 @@ func benchSizes() []int {
 // hidden by a hold: so most rows reach a row fact, a related row and a deny fact.
 //
 //nolint:exhaustruct_v5 // The policy leaves out what it doesn't use
-func benchPolicy(b *testing.B) *lamassu.Policy {
-	b.Helper()
+func benchPolicy(tb testing.TB) *lamassu.Policy {
+	tb.Helper()
 
 	owner := lamassu.Rule{Name: "owner", Condition: lamassu.Eq(lamassu.Col("owner"), lamassu.Subject())}
 	onlyOwner := lamassu.RuleSetInput{Allow: []lamassu.Rule{owner}}
@@ -75,7 +75,7 @@ func benchPolicy(b *testing.B) *lamassu.Policy {
 		},
 	}), nil)
 	if err != nil {
-		b.Fatal(err)
+		tb.Fatal(err)
 	}
 
 	return policy
