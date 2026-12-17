@@ -14,11 +14,11 @@ import (
 	"github.com/JacobLey/leyman/tools/lamassu/go/lamassutest"
 )
 
-// The test policy. item: base allows rows of kind a, and near the subject also those it owns; full allows even ids (a
-// code rule, so its scope isn't exact); pinned's near rule reads a fact its allow rule doesn't; facts reads every fact, so each is listed among the tiers. part: a composite
+// The test policy. item: base allows rows of kind a, and boundary the subject also those it owns; full allows even ids (a
+// code rule, so its scope isn't exact); pinned's boundary rule reads a fact its allow rule doesn't; facts reads every fact, so each is listed among the tiers. part: a composite
 // key, a boolean fact keyed by a nullable column, and a relational fact only a write rule reads.
 const policyText = `{
-	"lamassu": "0.1",
+	"lamassu": "0.2",
 	"subject": "integer",
 	"facts": [{"name": "kinds", "type": "set<string>"}],
 	"resources": {
@@ -40,7 +40,7 @@ const policyText = `{
 					"columns": ["id", "kind"],
 					"allow": [{"name": "a", "condition": {"eq": [{"column": "kind"}, {"literal": "a"}]}}],
 					"deny": [],
-					"near": [
+					"boundary": [
 						{"name": "a", "condition": {"eq": [{"column": "kind"}, {"literal": "a"}]}},
 						{"name": "owned", "condition": {"eq": [{"column": "ownerId"}, {"context": "subject"}]}}
 					]
@@ -49,13 +49,13 @@ const policyText = `{
 					"columns": ["id"],
 					"allow": [{"name": "even", "condition": {"code": "even"}}],
 					"deny": [],
-					"near": []
+					"boundary": []
 				},
 				"pinned": {
 					"columns": ["id"],
 					"allow": [{"name": "a", "condition": {"eq": [{"column": "kind"}, {"literal": "a"}]}}],
 					"deny": [],
-					"near": [{"name": "pinned", "condition": {"eq": [{"fact": "pinned"}, {"literal": true}]}}]
+					"boundary": [{"name": "pinned", "condition": {"eq": [{"fact": "pinned"}, {"literal": true}]}}]
 				},
 				"facts": {
 					"columns": ["id"],
@@ -68,7 +68,7 @@ const policyText = `{
 						{"name": "kinds", "condition": {"in": [{"column": "kind"}, {"fact": "kinds"}]}}
 					],
 					"deny": [],
-					"near": []
+					"boundary": []
 				}
 			}
 		},
@@ -89,7 +89,7 @@ const policyText = `{
 						{"name": "tagged", "condition": {"eq": [{"fact": "tagged"}, {"literal": true}]}}
 					],
 					"deny": [],
-					"near": []
+					"boundary": []
 				}
 			},
 			"writes": {
@@ -189,7 +189,7 @@ func userAllows(row map[string]any, view string) bool {
 	return id%2 == 0
 }
 
-func nearAllows(row map[string]any, view string, subject int64) bool {
+func boundaryAllows(row map[string]any, view string, subject int64) bool {
 	return view == "base" && (row["kind"] == "a" || row["ownerId"] == subject)
 }
 

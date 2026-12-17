@@ -93,10 +93,10 @@ func labRules(random *rand.Rand, prefix string, pool []string, most int) []any {
 
 func labView(random *rand.Rand, columns []string, pool []string) map[string]any {
 	return map[string]any{
-		"columns": columns,
-		"allow":   labRules(random, "allow", pool, 3),
-		"deny":    labRules(random, "deny", pool, 2),
-		"near":    labRules(random, "near", pool, 2),
+		"columns":  columns,
+		"allow":    labRules(random, "allow", pool, 3),
+		"deny":     labRules(random, "deny", pool, 2),
+		"boundary": labRules(random, "boundary", pool, 2),
 	}
 }
 
@@ -105,7 +105,7 @@ func labDocument(base, full map[string]any) map[string]any {
 	var document map[string]any
 
 	_ = json.Unmarshal([]byte(`{
-		"lamassu": "0.1",
+		"lamassu": "0.2",
 		"subject": "integer",
 		"facts": [
 			{"name": "kinds", "type": "set<string>"},

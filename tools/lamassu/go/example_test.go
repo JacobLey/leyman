@@ -30,11 +30,11 @@ func notesPolicy() map[string]any {
 					Groups: map[string]lamassu.Group{
 						"text": lamassu.RuleGroup{Columns: []string{"title", "body"}, Rules: onlyOwner},
 					},
-					Create: lamassu.CreateInput{Rules: onlyOwner, After: lamassu.MustRead("card")},
+					Create: lamassu.CreateInput{Rules: onlyOwner, After: lamassu.KeepsVisible("card")},
 					Update: lamassu.RuleSetInput{Allow: []lamassu.Rule{{Name: "anyone", Condition: lamassu.Constant(true)}}},
 					Delete: onlyOwner,
 					Ops: map[string]lamassu.OpInput{
-						"retitle": {Groups: []string{"text"}, After: lamassu.MustRead("card")},
+						"retitle": {Groups: []string{"text"}, After: lamassu.KeepsVisible("card")},
 					},
 				},
 			},

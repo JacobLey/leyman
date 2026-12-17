@@ -37,7 +37,7 @@ func domainPolicy() map[string]any {
 						Deny: []lamassu.Rule{
 							{Name: "suspended", Condition: lamassu.Is(lamassu.Fact("suspended")), Reason: "suspended"},
 						},
-						Near: []lamassu.Rule{
+						Boundary: []lamassu.Rule{
 							{Name: "member", Condition: lamassu.In(lamassu.Col("workspaceId"), lamassu.Fact("memberWorkspaces"))},
 						},
 					},
@@ -86,7 +86,7 @@ func domainPolicy() map[string]any {
 						Deny: []lamassu.Rule{
 							{Name: "suspended", Condition: lamassu.Is(lamassu.Fact("suspended")), Reason: "suspended"},
 						},
-						Near: []lamassu.Rule{
+						Boundary: []lamassu.Rule{
 							{Name: "author", Condition: lamassu.Eq(lamassu.Col("createdBy"), lamassu.Subject())},
 							{Name: "member", Condition: lamassu.In(lamassu.Col("workspaceId"), lamassu.Fact("memberWorkspaces"))},
 							{Name: "orgMember", Condition: lamassu.Intersects(lamassu.Fact("orgAncestors"), lamassu.Fact("adminOrgs"))},
@@ -111,7 +111,7 @@ func domainPolicy() map[string]any {
 							{Name: "legalHold", Condition: lamassu.Is(lamassu.Fact("legalHold")), Reason: "legal-hold"},
 							{Name: "suspended", Condition: lamassu.Is(lamassu.Fact("suspended")), Reason: "suspended"},
 						},
-						Near: []lamassu.Rule{
+						Boundary: []lamassu.Rule{
 							{Name: "author", Condition: lamassu.Eq(lamassu.Col("createdBy"), lamassu.Subject())},
 							{Name: "member", Condition: lamassu.In(lamassu.Col("workspaceId"), lamassu.Fact("memberWorkspaces"))},
 						},
@@ -131,7 +131,7 @@ func domainPolicy() map[string]any {
 						Deny: []lamassu.Rule{
 							{Name: "malware", Condition: lamassu.Is(lamassu.Col("malware")), Reason: "malware"},
 						},
-						Near: []lamassu.Rule{
+						Boundary: []lamassu.Rule{
 							{Name: "documentBody", Condition: lamassu.Visible("document.body", "documentId")},
 						},
 					},
@@ -173,7 +173,7 @@ func writesPolicy() map[string]any {
 						Deny: []lamassu.Rule{
 							{Name: "suspended", Condition: lamassu.Is(lamassu.Fact("suspended")), Reason: "suspended"},
 						},
-						Near: []lamassu.Rule{
+						Boundary: []lamassu.Rule{
 							{Name: "member", Condition: lamassu.In(lamassu.Col("workspaceId"), lamassu.Fact("memberWorkspaces"))},
 						},
 					},
@@ -192,7 +192,7 @@ func writesPolicy() map[string]any {
 						Deny: []lamassu.Rule{
 							{Name: "malware", Condition: lamassu.Is(lamassu.Col("malware")), Reason: "malware"},
 						},
-						Near: []lamassu.Rule{
+						Boundary: []lamassu.Rule{
 							{Name: "documentBody", Condition: lamassu.Visible("document.body", "documentId")},
 						},
 					},
@@ -241,7 +241,7 @@ func writesPolicy() map[string]any {
 						Deny: []lamassu.Rule{
 							{Name: "suspended", Condition: lamassu.Is(lamassu.Fact("suspended")), Reason: "suspended"},
 						},
-						Near: []lamassu.Rule{
+						Boundary: []lamassu.Rule{
 							{Name: "author", Condition: lamassu.Eq(lamassu.Col("createdBy"), lamassu.Subject())},
 							{Name: "member", Condition: lamassu.In(lamassu.Col("workspaceId"), lamassu.Fact("memberWorkspaces"))},
 							{Name: "orgMember", Condition: lamassu.Intersects(lamassu.Fact("orgAncestors"), lamassu.Fact("adminOrgs"))},
@@ -266,7 +266,7 @@ func writesPolicy() map[string]any {
 							{Name: "legalHold", Condition: lamassu.Is(lamassu.Fact("legalHold")), Reason: "legal-hold"},
 							{Name: "suspended", Condition: lamassu.Is(lamassu.Fact("suspended")), Reason: "suspended"},
 						},
-						Near: []lamassu.Rule{
+						Boundary: []lamassu.Rule{
 							{Name: "author", Condition: lamassu.Eq(lamassu.Col("createdBy"), lamassu.Subject())},
 							{Name: "member", Condition: lamassu.In(lamassu.Col("workspaceId"), lamassu.Fact("memberWorkspaces"))},
 						},
@@ -358,7 +358,7 @@ func writesPolicy() map[string]any {
 								{Name: "notDraft", Condition: lamassu.Ne(lamassu.Col("status"), lamassu.Literal("draft"))},
 							},
 						},
-						After: lamassu.MustRead("envelope"),
+						After: lamassu.KeepsVisible("envelope"),
 					},
 					Update: lamassu.RuleSetInput{
 						Allow: []lamassu.Rule{
@@ -382,15 +382,15 @@ func writesPolicy() map[string]any {
 					Ops: map[string]lamassu.OpInput{
 						"edit": {
 							Groups: []string{"content"},
-							After:  lamassu.MustRead("envelope"),
+							After:  lamassu.KeepsVisible("envelope"),
 						},
 						"publish": {
 							Groups: []string{"status"},
-							After:  lamassu.MustRead("envelope"),
+							After:  lamassu.KeepsVisible("envelope"),
 						},
 						"move": {
 							Groups: []string{"placement"},
-							After:  lamassu.MustRead("envelope"),
+							After:  lamassu.KeepsVisible("envelope"),
 						},
 						"handOff": {
 							Groups: []string{"placement"},
@@ -470,7 +470,7 @@ func writesPolicy() map[string]any {
 					Ops: map[string]lamassu.OpInput{
 						"regrant": {
 							Groups: []string{"access"},
-							After:  lamassu.MustRead("entry"),
+							After:  lamassu.KeepsVisible("entry"),
 						},
 					},
 					Upsert: &lamassu.UpsertInput{ScopedBy: "documentId"},
@@ -608,7 +608,7 @@ func relationsPolicy() map[string]any {
 						Deny: []lamassu.Rule{
 							{Name: "held", Condition: lamassu.Is(lamassu.Fact("held"))},
 						},
-						Near: []lamassu.Rule{
+						Boundary: []lamassu.Rule{
 							{Name: "owner", Condition: lamassu.Eq(lamassu.Col("ownerId"), lamassu.Subject())},
 							{Name: "scored", Condition: lamassu.Gt(lamassu.Fact("score"), lamassu.Literal(5))},
 						},

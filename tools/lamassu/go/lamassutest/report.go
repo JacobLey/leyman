@@ -133,9 +133,9 @@ func decideFor(ctx context.Context, policy *lamassu.Policy, options lamassu.Gate
 	return decide(ctx, gate, resource, key, rows, views)
 }
 
-// NearCheck is what [CheckNearCoversAllow] checks.
-type NearCheck struct {
-	// Policy is the policy whose near and allow rules are compared.
+// BoundaryCheck is what [CheckBoundaryCoversAllow] checks.
+type BoundaryCheck struct {
+	// Policy is the policy whose boundary and allow rules are compared.
 	Policy *lamassu.Policy
 	// GateOptions are everything a gate needs but the principal, which must be left nil.
 	GateOptions lamassu.GateOptions
@@ -149,19 +149,19 @@ type NearCheck struct {
 	Rows []map[string]any
 }
 
-// nearService is the name of the service [CheckNearCoversAllow] plays.
-const nearService = "lamassu-check"
+// boundaryService is the name of the service [CheckBoundaryCoversAllow] plays.
+const boundaryService = "lamassu-check"
 
-// CheckNearCoversAllow checks that a view's near rules cover its allow rules for a subject: a service acting about the
+// CheckBoundaryCoversAllow checks that a view's boundary rules cover its allow rules for a subject: a service acting about the
 // subject sees every row the subject sees. Each row the subject's own gate allows and the service's doesn't is a
 // failure, once per key, in row order. The service's scope is every view of the policy, so a rule reading another
 // view through a delegation isn't cut off by it.
-func CheckNearCoversAllow(ctx context.Context, check NearCheck) error {
+func CheckBoundaryCoversAllow(ctx context.Context, check BoundaryCheck) error {
 	if check.GateOptions.Principal != nil {
 		return usage("GateOptions.Principal must be nil: the check creates the subject's gate and the service's")
 	}
 
-	key, err := keyColumns(check.Policy, "CheckNearCoversAllow", check.Resource)
+	key, err := keyColumns(check.Policy, "CheckBoundaryCoversAllow", check.Resource)
 	if err != nil {
 		return err
 	}
@@ -174,23 +174,23 @@ func CheckNearCoversAllow(ctx context.Context, check NearCheck) error {
 		return err
 	}
 
-	service := lamassu.Service{Name: nearService, About: check.Subject, Scope: viewIDs(check.Policy)}
+	service := lamassu.Service{Name: boundaryService, About: check.Subject, Scope: viewIDs(check.Policy)}
 
-	near, err := decideFor(ctx, check.Policy, check.GateOptions, service, check.Resource, key, check.Rows, views)
+	boundary, err := decideFor(ctx, check.Policy, check.GateOptions, service, check.Resource, key, check.Rows, views)
 	if err != nil {
 		return err
 	}
 
-	nearIDs := allowedIDs(near)
+	boundaryIDs := allowedIDs(boundary)
 	failures := []string{}
 
 	for _, id := range allowedIDs(own) {
-		if !slices.Contains(nearIDs, id) {
-			failures = append(failures, id+" is allowed, and not near")
+		if !slices.Contains(boundaryIDs, id) {
+			failures = append(failures, id+" is allowed, and not boundary")
 		}
 	}
 
-	return report(fmt.Sprintf("The near rules of %s.%s don't cover its allow rules for %s", check.Resource,
+	return report(fmt.Sprintf("The boundary rules of %s.%s don't cover its allow rules for %s", check.Resource,
 		check.View, textOf(check.Subject)), failures)
 }
 

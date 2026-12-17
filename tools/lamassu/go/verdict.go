@@ -20,11 +20,11 @@ type Verdict struct {
 	Reasons []string `json:"reasons"`
 }
 
-// DecidedBy is what decided a verdict: a rule (Kind allow, deny or near, with its name), or no-allow, outside-scope,
+// DecidedBy is what decided a verdict: a rule (Kind allow, deny or boundary, with its name), or no-allow, outside-scope,
 // unbounded-service, needs-fresh-row or not-found.
 type DecidedBy struct {
 	Kind DecidedByKind `json:"kind"`
-	// Rule names the deciding rule, for Kind allow, deny and near.
+	// Rule names the deciding rule, for Kind allow, deny and boundary.
 	Rule string `json:"rule,omitempty"`
 }
 
@@ -56,7 +56,7 @@ type DecidedByKind string
 const (
 	DecidedByAllow            DecidedByKind = keyAllow
 	DecidedByDeny             DecidedByKind = keyDeny
-	DecidedByNear             DecidedByKind = keyNear
+	DecidedByBoundary         DecidedByKind = keyBoundary
 	DecidedByNoAllow          DecidedByKind = "no-allow"
 	DecidedByOutsideScope     DecidedByKind = "outside-scope"
 	DecidedByUnboundedService DecidedByKind = kindUnboundedService
@@ -66,14 +66,14 @@ const (
 	DecidedByNoTransition DecidedByKind = "no-transition"
 )
 
-// RuleKind is a rule's kind: a deny rule, an allow rule, or a near rule, which a [Service] plays.
+// RuleKind is a rule's kind: a deny rule, an allow rule, or a boundary rule, which a [Service] plays.
 type RuleKind string
 
 // The kinds of rule.
 const (
-	RuleAllow RuleKind = keyAllow
-	RuleDeny  RuleKind = keyDeny
-	RuleNear  RuleKind = keyNear
+	RuleAllow    RuleKind = keyAllow
+	RuleDeny     RuleKind = keyDeny
+	RuleBoundary RuleKind = keyBoundary
 )
 
 // Outcome is one rule's outcome in a verdict.

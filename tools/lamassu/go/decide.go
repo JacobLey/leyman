@@ -79,7 +79,7 @@ const (
 )
 
 // columnsFor are the columns deciding some views reads from a row: the key, then the columns of every deny, allow and
-// near rule of the views (whoever asks, so a row that works for one principal works for every one), including those
+// boundary rule of the views (whoever asks, so a row that works for one principal works for every one), including those
 // of views of the same row they delegate to.
 func columnsFor(resource *compiledResource, views []*compiledView, evaluation mode) *orderedSet {
 	columns := newOrderedSet()
@@ -88,7 +88,7 @@ func columnsFor(resource *compiledResource, views []*compiledView, evaluation mo
 	}
 
 	for _, view := range views {
-		for _, rule := range slices.Concat(view.deny, view.allow, view.near) {
+		for _, rule := range slices.Concat(view.deny, view.allow, view.boundary) {
 			if evaluation != modeCopy || rule.copySafe {
 				addRuleColumns(resource, rule, columns)
 			}

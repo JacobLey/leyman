@@ -13,7 +13,7 @@ import (
 func emptyLabPolicy(t *testing.T) *lamassu.Policy {
 	t.Helper()
 
-	empty := map[string]any{"columns": []string{"id"}, "allow": []any{}, "deny": []any{}, "near": []any{}}
+	empty := map[string]any{"columns": []string{"id"}, "allow": []any{}, "deny": []any{}, "boundary": []any{}}
 
 	policy, err := lamassu.ParsePolicy(mustMarshal(labDocument(empty, empty)), labRuleCode())
 	if err != nil {

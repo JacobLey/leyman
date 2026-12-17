@@ -263,13 +263,13 @@ type CodeInput struct {
 	Facts   []string
 }
 
-// ViewInput is a view: its columns, its allow and deny rules, and the near rules a service acting about a subject uses
+// ViewInput is a view: its columns, its allow and deny rules, and the boundary rules a service acting about a subject uses
 // in place of the allow rules.
 type ViewInput struct {
-	Columns []string
-	Allow   []Rule
-	Deny    []Rule
-	Near    []Rule
+	Columns  []string
+	Allow    []Rule
+	Deny     []Rule
+	Boundary []Rule
 }
 
 // WritesInput is how a resource's rows are written (SPEC.md section 14).
@@ -372,16 +372,16 @@ type UpsertInput struct {
 	ScopedBy string
 }
 
-// AfterInput is what must hold once a row is written: MustRead, or MayLoseVisibility.
+// AfterInput is what must hold once a row is written: KeepsVisible, or MayLoseVisibility.
 type AfterInput interface {
 	afterNode() map[string]any
 }
 
-// MustRead is a view the writer must still be allowed once the row is written.
-type MustRead string
+// KeepsVisible is a view the writer must still be allowed once the row is written.
+type KeepsVisible string
 
-func (m MustRead) afterNode() map[string]any {
-	return map[string]any{keyMustRead: string(m)}
+func (m KeepsVisible) afterNode() map[string]any {
+	return map[string]any{keyKeepsVisible: string(m)}
 }
 
 // MayLoseVisibility is the reason the writer may lose sight of the row it writes.
@@ -445,10 +445,10 @@ func codeNode(code CodeInput) any {
 
 func viewNode(view ViewInput) any {
 	return map[string]any{
-		keyColumns: listOf(view.Columns, plain[string]),
-		keyAllow:   listOf(view.Allow, ruleNode),
-		keyDeny:    listOf(view.Deny, ruleNode),
-		keyNear:    listOf(view.Near, ruleNode),
+		keyColumns:  listOf(view.Columns, plain[string]),
+		keyAllow:    listOf(view.Allow, ruleNode),
+		keyDeny:     listOf(view.Deny, ruleNode),
+		keyBoundary: listOf(view.Boundary, ruleNode),
 	}
 }
 

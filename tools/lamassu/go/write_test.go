@@ -263,17 +263,17 @@ func TestWriteLoadedRows(t *testing.T) {
 }
 
 const codeWritePolicy = `{
-	"lamassu": "0.1", "subject": "string", "facts": [],
+	"lamassu": "0.2", "subject": "string", "facts": [],
 	"resources": {
 		"note": {
 			"key": ["id"], "columns": {"id": "string", "owner": "string"}, "immutable": ["owner"], "facts": [],
 			"code": [{"name": "approved", "columns": ["owner"], "facts": []}],
 			"views": {"all": {"columns": ["id", "owner"], "allow": [{"name": "anyone", "condition": {"const": true}}],
-				"deny": [], "near": []}},
+				"deny": [], "boundary": []}},
 			"writes": {
 				"target": "all",
 				"create": {"rules": {"allow": [{"name": "approved", "condition": {"code": "approved"}}], "deny": []},
-					"after": {"mustRead": "all"}},
+					"after": {"keepsVisible": "all"}},
 				"update": {"allow": [], "deny": []},
 				"delete": {"allow": [], "deny": []},
 				"references": {}, "groups": {}, "ops": {}

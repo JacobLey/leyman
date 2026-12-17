@@ -16,7 +16,7 @@ import (
 // The typed layer, on a policy with every column type (round trips) and on the vectors' writes policy (calls).
 
 const typedPolicy = `{
-	"lamassu": "0.1", "subject": "string", "facts": [],
+	"lamassu": "0.2", "subject": "string", "facts": [],
 	"resources": {
 		"item": {
 			"key": ["id"],
@@ -28,9 +28,9 @@ const typedPolicy = `{
 			"immutable": [], "facts": [], "code": [],
 			"views": {
 				"all": {"columns": ["id", "label", "count", "limit", "done", "at", "until", "stamp", "tags", "sizes",
-					"flags"], "allow": [{"name": "anyone", "condition": {"const": true}}], "deny": [], "near": []},
+					"flags"], "allow": [{"name": "anyone", "condition": {"const": true}}], "deny": [], "boundary": []},
 				"short": {"columns": ["id", "count"], "allow": [{"name": "anyone", "condition": {"const": true}}],
-					"deny": [], "near": []}
+					"deny": [], "boundary": []}
 			}
 		},
 		"pair": {

@@ -158,7 +158,7 @@ func TestNilPointersInTheBuilder(t *testing.T) {
 			input.Resources["thing"].Writes.Groups["name"] = (*lamassu.RuleGroup)(nil)
 		},
 		"after": func(input *lamassu.PolicyInput) {
-			input.Resources["thing"].Writes.Create.After = (*lamassu.MustRead)(nil)
+			input.Resources["thing"].Writes.Create.After = (*lamassu.KeepsVisible)(nil)
 		},
 	} {
 		input, _ := zeroValueCases()

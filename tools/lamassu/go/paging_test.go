@@ -185,11 +185,11 @@ func TestPageFailures(t *testing.T) {
 
 // exactPolicy has an exact view, of the items tagged with one of the viewer's teams.
 const exactPolicy = `{
-	"lamassu": "0.1", "subject": "string", "facts": [{"name": "teams", "type": "set<string>"}],
+	"lamassu": "0.2", "subject": "string", "facts": [{"name": "teams", "type": "set<string>"}],
 	"resources": {"item": {
 		"key": ["id"], "columns": {"id": "string", "tags": "set<string>"}, "immutable": [], "facts": [], "code": [],
 		"views": {"main": {
-			"columns": ["id"], "deny": [], "near": [],
+			"columns": ["id"], "deny": [], "boundary": [],
 			"allow": [{"name": "tagged", "condition": {"intersects": [{"column": "tags"}, {"fact": "teams"}]}}]
 		}}
 	}}

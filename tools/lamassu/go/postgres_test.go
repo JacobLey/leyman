@@ -455,11 +455,11 @@ func unionPolicy(t *testing.T) *lamassu.Policy {
 		}}}
 	}
 	document := labDocument(map[string]any{
-		"columns": []string{"id"}, "deny": []any{}, "near": []any{}, "allow": []any{
+		"columns": []string{"id"}, "deny": []any{}, "boundary": []any{}, "allow": []any{
 			rule("flagged", "flag", map[string]any{"literal": true}),
 			rule("owned", "ownerId", map[string]any{"context": "subject"}),
 		},
-	}, map[string]any{"columns": []string{"id"}, "allow": []any{}, "deny": []any{}, "near": []any{}})
+	}, map[string]any{"columns": []string{"id"}, "allow": []any{}, "deny": []any{}, "boundary": []any{}})
 
 	policy, err := lamassu.ParsePolicy(mustMarshal(document), labRuleCode())
 	if err != nil {
@@ -524,13 +524,13 @@ func TestPostgresUnionPages(t *testing.T) {
 // compositePolicy keys folders and documents by workspace and id: a document is readable when tagged public or in an
 // open folder, unless tagged secret.
 const compositePolicy = `{
-	"lamassu": "0.1", "subject": "integer", "facts": [],
+	"lamassu": "0.2", "subject": "integer", "facts": [],
 	"resources": {
 		"folder": {
 			"key": ["ws", "id"], "columns": {"ws": "integer", "id": "integer", "open": "boolean?"},
 			"immutable": [], "facts": [], "code": [],
 			"views": {"read": {
-				"columns": ["ws", "id"], "deny": [], "near": [],
+				"columns": ["ws", "id"], "deny": [], "boundary": [],
 				"allow": [{"name": "open", "condition": {"eq": [{"column": "open"}, {"literal": true}]}}]
 			}}
 		},
@@ -540,7 +540,7 @@ const compositePolicy = `{
 			"immutable": [], "code": [],
 			"facts": [{"name": "tags", "key": ["ws", "id"], "type": "set<string>", "relation": "key"}],
 			"views": {"read": {
-				"columns": ["ws", "id"], "near": [],
+				"columns": ["ws", "id"], "boundary": [],
 				"allow": [
 					{"name": "public", "condition": {"in": [{"literal": "public"}, {"fact": "tags"}]}},
 					{"name": "inFolder", "condition": {"visible": {"view": "folder.read", "via": ["folderWs", "folderId"]}}}

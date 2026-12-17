@@ -88,18 +88,18 @@ type OpDescription struct {
 
 // ViewDescription describes one view.
 type ViewDescription struct {
-	Columns []string          `json:"columns"`
-	Allow   []RuleDescription `json:"allow"`
-	Deny    []RuleDescription `json:"deny"`
-	Near    []RuleDescription `json:"near"`
-	Scope   ViewScope         `json:"scope"`
+	Columns  []string          `json:"columns"`
+	Allow    []RuleDescription `json:"allow"`
+	Deny     []RuleDescription `json:"deny"`
+	Boundary []RuleDescription `json:"boundary"`
+	Scope    ViewScope         `json:"scope"`
 }
 
 // ViewScope says whether the view's scope is exact for each kind of principal.
 type ViewScope struct {
 	// User is for users and delegated principals, whose allow rules are in play.
 	User Exactness `json:"user"`
-	// Service is for services, whose near rules are in play.
+	// Service is for services, whose boundary rules are in play.
 	Service Exactness `json:"service"`
 	// UnboundedService is for unbounded services, which have no rules in play.
 	UnboundedService Exactness `json:"unboundedService"`
@@ -176,13 +176,13 @@ func (p *Policy) describeResource(resource *compiledResource) ResourceDescriptio
 	for _, name := range resource.viewNames {
 		view := resource.views[name]
 		out.Views[name] = ViewDescription{
-			Columns: view.columns,
-			Allow:   describeRules(resource, view.allow),
-			Deny:    describeRules(resource, view.deny),
-			Near:    describeRules(resource, view.near),
+			Columns:  view.columns,
+			Allow:    describeRules(resource, view.allow),
+			Deny:     describeRules(resource, view.deny),
+			Boundary: describeRules(resource, view.boundary),
 			Scope: ViewScope{
 				User:             exactness(p.viewWidening(resource, view, playAllow)),
-				Service:          exactness(p.viewWidening(resource, view, playNear)),
+				Service:          exactness(p.viewWidening(resource, view, playBoundary)),
 				UnboundedService: exactness(p.viewWidening(resource, view, playUnbounded)),
 			},
 		}

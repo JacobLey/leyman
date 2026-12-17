@@ -1,12 +1,12 @@
 package lamassu
 
 // play says which rules decide a view besides its deny rules: its allow rules (a user, a delegated principal), its
-// near rules (a service), or none (an unbounded service).
+// boundary rules (a service), or none (an unbounded service).
 type play int
 
 const (
 	playAllow play = iota
-	playNear
+	playBoundary
 	playUnbounded
 )
 

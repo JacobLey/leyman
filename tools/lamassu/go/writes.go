@@ -30,9 +30,9 @@ type compiledOp struct {
 	columns []string
 	// views are those deciding it may read: its target, its after view, then those its rules delegate to.
 	views []string
-	// groups are a named op's, by name; mustRead is the view the writer must still read after it, or nil.
-	groups   []*compiledGroup
-	mustRead *compiledView
+	// groups are a named op's, by name; keepsVisible is the view the writer must still read after it, or nil.
+	groups       []*compiledGroup
+	keepsVisible *compiledView
 }
 
 // compiledReference is the rule set of a column that holds another row's key.
@@ -304,12 +304,12 @@ func checkUpsert(resource *compiledResource, pointer string) error {
 }
 
 func checkAfter(resource *compiledResource, after afterDoc, pointer string) error {
-	if after.mustRead == "" {
+	if after.keepsVisible == "" {
 		return nil
 	}
 
-	if _, ok := resource.views[after.mustRead]; !ok {
-		return meaningError(pointer+"/mustRead", "%s has no view %q", resource.name, after.mustRead)
+	if _, ok := resource.views[after.keepsVisible]; !ok {
+		return meaningError(pointer+"/keepsVisible", "%s has no view %q", resource.name, after.keepsVisible)
 	}
 
 	return nil
@@ -446,8 +446,8 @@ func (c *opCompiler) namedOp(name string) *compiledOp {
 
 	return &compiledOp{
 		name: name, id: c.resource.name + "." + name, columns: columns.items,
-		views:  c.reached([]string{writes.target, named.after.mustRead}, paths),
-		groups: c.groups(slices.Compact(groups)), mustRead: c.resource.views[named.after.mustRead],
+		views:  c.reached([]string{writes.target, named.after.keepsVisible}, paths),
+		groups: c.groups(slices.Compact(groups)), keepsVisible: c.resource.views[named.after.keepsVisible],
 	}
 }
 
@@ -519,13 +519,13 @@ func compileOps(resource *compiledResource, sets []setSite, compiled map[string]
 
 	out.ops[keyCreate] = &compiledOp{
 		name: keyCreate, id: resource.name + ".create", columns: []string{},
-		views:  compiler.reached([]string{writes.createAt.mustRead}, creating),
-		groups: nil, mustRead: resource.views[writes.createAt.mustRead],
+		views:  compiler.reached([]string{writes.createAt.keepsVisible}, creating),
+		groups: nil, keepsVisible: resource.views[writes.createAt.keepsVisible],
 	}
 	out.ops[keyDelete] = &compiledOp{
 		name: keyDelete, id: resource.name + ".delete", columns: []string{},
 		views:  compiler.reached([]string{writes.target}, []string{compiler.path + "/delete"}),
-		groups: nil, mustRead: nil,
+		groups: nil, keepsVisible: nil,
 	}
 
 	for _, name := range sortedKeys(writes.ops) {

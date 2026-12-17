@@ -8,7 +8,7 @@ Ideally every row would pass one gate on its way out, the rules would be data a 
 
 This module is that gate for Go. A policy names resources, their columns, the views (sets of columns) a caller can ask for, and each view's allow and deny rules, in a small closed language that is plain data. A gate is created per request for one principal, and every row goes through it: `Filter` drops what the principal may not see, `Require` fails, `Read` loads by key, and `Explain` says why. Facts are loaded in a fixed order, batched across rows, and only for rows whose rules still need them. Writes are decided before they happen, then applied by your own code, with what it wrote checked against what was approved.
 
-It is the Go side of [lamassu](https://www.npmjs.com/package/lamassu). Both implementations follow one [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.1 (exported as `SpecVersion`), and pass the same [test vectors](https://github.com/JacobLey/leyman/tree/main/tools/lamassu/test-vectors), so a policy decides the same way, and calls its loaders in the same order, in either language. The TypeScript [README](https://www.npmjs.com/package/lamassu) explains the policy language, principals and verdicts at length, and all of it holds here.
+It is the Go side of [lamassu](https://www.npmjs.com/package/lamassu). Both implementations follow one [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.2 (exported as `SpecVersion`), and pass the same [test vectors](https://github.com/JacobLey/leyman/tree/main/tools/lamassu/test-vectors), so a policy decides the same way, and calls its loaders in the same order, in either language. The TypeScript [README](https://www.npmjs.com/package/lamassu) explains the policy language, principals and verdicts at length, and all of it holds here.
 
 Don't use it for rules that need unbounded recursion or a graph search: hierarchies are facts your loaders compute. The module isn't released yet.
 
@@ -49,10 +49,10 @@ policy, err := lamassu.DefinePolicy(lamassu.BuildPolicy(lamassu.PolicyInput{
 				Groups: map[string]lamassu.Group{
 					"text": lamassu.RuleGroup{Columns: []string{"title", "body"}, Rules: onlyOwner},
 				},
-				Create: lamassu.CreateInput{Rules: onlyOwner, After: lamassu.MustRead("card")},
+				Create: lamassu.CreateInput{Rules: onlyOwner, After: lamassu.KeepsVisible("card")},
 				Update: lamassu.RuleSetInput{Allow: []lamassu.Rule{{Name: "anyone", Condition: lamassu.Constant(true)}}},
 				Delete: onlyOwner,
-				Ops:    map[string]lamassu.OpInput{"retitle": {Groups: []string{"text"}, After: lamassu.MustRead("card")}},
+				Ops:    map[string]lamassu.OpInput{"retitle": {Groups: []string{"text"}, After: lamassu.KeepsVisible("card")}},
 			},
 		},
 	},
@@ -101,7 +101,7 @@ The whole program, with its policy and loader, is [`Example_typed`](https://gith
 
 ### Writing a policy
 
-The rule builder writes a policy in Go, next to the code rules it names. `BuildPolicy` turns a `PolicyInput` into the plain policy document that `DefinePolicy` checks, and its parts follow the document one for one: a `ResourceInput` has the resource's key, columns, facts, code rule declarations, views and writes, and a `Rule` has a name, a `Condition` and an optional reason. Conditions (`Eq`, `In`, `Intersects`, `IsNull`, `And`, `Or`, `Not`, `Constant`, `Visible`, `UnsafeCode`) and operands (`Col`, `After`, `Fact`, `FactField`, `Now`, `Subject`, `Literal`) are different types, so `Eq(Col("owner"), Subject())` compiles and a column where a condition belongs doesn't. A field group is a `RuleGroup`, a `MoveGroup` (leave and enter rules) or a `TransitionGroup[T]` over a string, integer or boolean column, and what holds after a write is `MustRead("view")` or `MayLoseVisibility("why")`.
+The rule builder writes a policy in Go, next to the code rules it names. `BuildPolicy` turns a `PolicyInput` into the plain policy document that `DefinePolicy` checks, and its parts follow the document one for one: a `ResourceInput` has the resource's key, columns, facts, code rule declarations, views and writes, and a `Rule` has a name, a `Condition` and an optional reason. Conditions (`Eq`, `In`, `Intersects`, `IsNull`, `And`, `Or`, `Not`, `Constant`, `Visible`, `UnsafeCode`) and operands (`Col`, `After`, `Fact`, `FactField`, `Now`, `Subject`, `Literal`) are different types, so `Eq(Col("owner"), Subject())` compiles and a column where a condition belongs doesn't. A field group is a `RuleGroup`, a `MoveGroup` (leave and enter rules) or a `TransitionGroup[T]` over a string, integer or boolean column, and what holds after a write is `KeepsVisible("view")` or `MayLoseVisibility("why")`.
 
 The builder doesn't check names or types: `DefinePolicy` does, as it does for any document, and fails on a column that doesn't exist or a comparison of a string with a timestamp. A field left out writes an empty list, or null where something is required, so a forgotten condition fails there too rather than meaning something. Two zero values do mean something, and are worth a second look: a rule set left out (a resource's `Update` or `Delete`) has no allow rule, so it allows nothing, and a transition's `From` or `To` left out is the zero value, so `Transition[bool]{To: true}` is the change from false to true.
 
@@ -160,14 +160,14 @@ Between a check and a write the world can change. An applier that writes only wh
 
 The `lamassutest` package checks the parts of a data layer the gate can't check for you. Each check takes a `context.Context` and returns nil when it holds, or a `*lamassutest.CheckError` listing every failure it found, so it works under `go test`, another runner or a plain program.
 
-| Check                  | Fails when                                                                                                                       |
-| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `CheckCandidates`      | a candidate fetcher (of rows or keys), fetched to its end, misses a row the gate allows, or returns one an exact scope rules out |
-| `CheckExactCount`      | a count query for an exact scope counts other than the rows the gate allows                                                      |
-| `CheckRelation`        | a relational fact's loader answers other than what its relation's rows hold, including two rows where a fact reads only one      |
-| `CompareWithReference` | the gate and a reference model you write apart from the policy decide a row and view differently                                 |
-| `CheckImplies`         | a row allowed one view (a document's body) isn't allowed another (its envelope)                                                  |
-| `CheckNearCoversAllow` | a service acting about a subject sees less than the subject does                                                                 |
+| Check                      | Fails when                                                                                                                       |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `CheckCandidates`          | a candidate fetcher (of rows or keys), fetched to its end, misses a row the gate allows, or returns one an exact scope rules out |
+| `CheckExactCount`          | a count query for an exact scope counts other than the rows the gate allows                                                      |
+| `CheckRelation`            | a relational fact's loader answers other than what its relation's rows hold, including two rows where a fact reads only one      |
+| `CompareWithReference`     | the gate and a reference model you write apart from the policy decide a row and view differently                                 |
+| `CheckImplies`             | a row allowed one view (a document's body) isn't allowed another (its envelope)                                                  |
+| `CheckBoundaryCoversAllow` | a service acting about a subject sees less than the subject does                                                                 |
 
 `AccessReport` writes who can see what as a Markdown table, a line per row and a column per principal: commit it, and every change of access shows in review. `NewMemorySources` gives loaders over a world held in memory, with a log of every call they answer.
 

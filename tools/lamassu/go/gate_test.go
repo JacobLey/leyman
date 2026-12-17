@@ -15,7 +15,7 @@ import (
 
 // labPolicy has a view for each path through the gate the vectors don't reach.
 const labPolicy = `{
-	"lamassu": "0.1",
+	"lamassu": "0.2",
 	"subject": "string",
 	"facts": [
 		{"name": "teams", "type": "set<string>"},
@@ -34,7 +34,7 @@ const labPolicy = `{
 					"columns": ["id", "ownerId"],
 					"allow": [{"name": "owner", "condition": {"eq": [{"column": "ownerId"}, {"context": "subject"}]}}],
 					"deny": [{"name": "audited", "condition": {"code": "audited"}}],
-					"near": []
+					"boundary": []
 				}
 			}
 		},
@@ -59,37 +59,37 @@ const labPolicy = `{
 					"columns": ["id", "level"],
 					"allow": [{"name": "tagged", "condition": {"intersects": [{"column": "tags"}, {"fact": "teams"}]}}],
 					"deny": [{"name": "flagged", "condition": {"code": "flagged"}}],
-					"near": [{"name": "recent", "condition": {"gt": [{"column": "at"}, {"literal": 5}]}}]
+					"boundary": [{"name": "recent", "condition": {"gt": [{"column": "at"}, {"literal": 5}]}}]
 				},
 				"quick": {
 					"columns": ["id"],
 					"allow": [{"name": "quick", "condition": {"code": "quick"}}],
 					"deny": [{"name": "quick", "condition": {"code": "quick"}}],
-					"near": []
+					"boundary": []
 				},
 				"junction": {
 					"columns": ["id"],
 					"allow": [{"name": "junction", "condition": {"or": [{"code": "quick"}]}}],
 					"deny": [],
-					"near": []
+					"boundary": []
 				},
 				"teamed": {
 					"columns": ["id"],
 					"allow": [{"name": "teamed", "condition": {"code": "teamed"}}],
 					"deny": [],
-					"near": []
+					"boundary": []
 				},
 				"inFolder": {
 					"columns": ["id"],
 					"allow": [{"name": "inFolder", "condition": {"visible": {"view": "folder.main", "via": ["folderId"]}}}],
 					"deny": [],
-					"near": []
+					"boundary": []
 				},
 				"self": {
 					"columns": ["id"],
 					"allow": [{"name": "self", "condition": {"visible": {"view": "item.main", "via": ["id"]}}}],
 					"deny": [],
-					"near": []
+					"boundary": []
 				},
 				"owned": {
 					"columns": ["id"],
@@ -99,7 +99,7 @@ const labPolicy = `{
 						{"name": "labelled", "condition": {"in": [{"literal": "a"}, {"fact": "labels"}]}}
 					],
 					"deny": [],
-					"near": []
+					"boundary": []
 				}
 			}
 		}

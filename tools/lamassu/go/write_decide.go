@@ -69,7 +69,7 @@ type decidedPlan struct {
 // lists, and its name the check's.
 func ruleStep(resource *compiledResource, op *compiledOp, check string, row *prepared, set *compiledRuleSet) writeStep {
 	return writeStep{check: check, fixed: nil, pair: pair{row: row, view: &compiledView{
-		resource: resource.name, name: check, id: op.id, columns: nil, allow: set.allow, deny: set.deny, near: nil,
+		resource: resource.name, name: check, id: op.id, columns: nil, allow: set.allow, deny: set.deny, boundary: nil,
 	}}}
 }
 
@@ -98,8 +98,8 @@ type planner struct {
 func (p *planner) afterSteps(op *compiledOp, after *prepared) []writeStep {
 	steps := []writeStep{}
 
-	if op.mustRead != nil {
-		steps = append(steps, viewStep("after:"+op.mustRead.name, after, op.mustRead))
+	if op.keepsVisible != nil {
+		steps = append(steps, viewStep("after:"+op.keepsVisible.name, after, op.keepsVisible))
 	}
 
 	for _, view := range p.required {

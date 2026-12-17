@@ -27,7 +27,7 @@ type Delegated struct {
 	Scope []string
 }
 
-// Service is a service acting about a subject, playing the views' near rules within Scope. About is the subject.
+// Service is a service acting about a subject, playing the views' boundary rules within Scope. About is the subject.
 type Service struct {
 	Name  string
 	About any
@@ -180,7 +180,7 @@ func (p *Policy) checkPrincipal(principal Principal) (checkedPrincipal, error) {
 	}
 
 	if fields.kind == kindService {
-		out.play = playNear
+		out.play = playBoundary
 	}
 
 	if fields.kind == kindUnboundedService {

@@ -103,7 +103,7 @@ func TestAccessReportFollowsTheGate(t *testing.T) {
 		lines = append(lines, "| key | service | user |", "| --- | --- | --- |")
 
 		for _, row := range rows {
-			service := map[bool]string{true: "base", false: "-"}[nearAllows(row, "base", about)]
+			service := map[bool]string{true: "base", false: "-"}[boundaryAllows(row, "base", about)]
 			granted := []string{}
 
 			for _, view := range options.Views {
@@ -199,7 +199,7 @@ func TestAccessReportRefusesWhatItCantUse(t *testing.T) {
 	}
 }
 
-func TestCheckNearCoversAllow(t *testing.T) {
+func TestCheckBoundaryCoversAllow(t *testing.T) {
 	t.Parallel()
 
 	random := newRandom(20261222)
@@ -209,15 +209,15 @@ func TestCheckNearCoversAllow(t *testing.T) {
 		rows := randomRows(random, 10)
 		rows = append(rows, rows[:random.IntN(len(rows)+1)]...)
 		subject := int64(1 + random.IntN(2))
-		check := lamassutest.NearCheck{
+		check := lamassutest.BoundaryCheck{
 			Policy: policy, GateOptions: gateOptions(), Subject: subject, Resource: "item", View: "base", Rows: rows,
 		}
-		expectHolds(t, lamassutest.CheckNearCoversAllow(t.Context(), check))
+		expectHolds(t, lamassutest.CheckBoundaryCoversAllow(t.Context(), check))
 
 		failures := []string{}
 
 		for _, row := range rows {
-			failure := idOf(row) + " is allowed, and not near"
+			failure := idOf(row) + " is allowed, and not boundary"
 			if userAllows(row, "full") && !slices.Contains(failures, failure) {
 				failures = append(failures, failure)
 			}
@@ -225,23 +225,23 @@ func TestCheckNearCoversAllow(t *testing.T) {
 
 		check.View = "full"
 
-		err := lamassutest.CheckNearCoversAllow(t.Context(), check)
+		err := lamassutest.CheckBoundaryCoversAllow(t.Context(), check)
 		if len(failures) == 0 {
 			expectHolds(t, err)
 		} else {
-			expectFailures(t, err, "The near rules of item.full don't cover its allow rules for "+
+			expectFailures(t, err, "The boundary rules of item.full don't cover its allow rules for "+
 				strconv.FormatInt(subject, 10), failures)
 		}
 	}
 
-	check := lamassutest.NearCheck{
+	check := lamassutest.BoundaryCheck{
 		Policy: policy, GateOptions: gateOptions(), Subject: int64(1), Resource: "item", View: "base",
 		Rows: []map[string]any{{"id": int64(1), "kind": "a"}},
 	}
 	// A row without a column the rules read
-	expectError(t, lamassutest.CheckNearCoversAllow(t.Context(), check), lamassu.ErrRow)
+	expectError(t, lamassutest.CheckBoundaryCoversAllow(t.Context(), check), lamassu.ErrRow)
 
-	// Only the service's gate loads what the near rules read
+	// Only the service's gate loads what the boundary rules read
 	check.View, check.Rows = "pinned", fixedRows()
 	check.GateOptions.Sources = lamassu.Sources{Facts: nil, Resources: map[string]lamassu.ResourceSources{
 		"item": {Load: nil, Facts: map[string]lamassu.BatchLoader{
@@ -250,11 +250,11 @@ func TestCheckNearCoversAllow(t *testing.T) {
 			},
 		}},
 	}}
-	expectError(t, lamassutest.CheckNearCoversAllow(t.Context(), check), errTest)
+	expectError(t, lamassutest.CheckBoundaryCoversAllow(t.Context(), check), errTest)
 
 	check.Policy = nil
-	expectError(t, lamassutest.CheckNearCoversAllow(t.Context(), check), lamassu.ErrUsage)
+	expectError(t, lamassutest.CheckBoundaryCoversAllow(t.Context(), check), lamassu.ErrUsage)
 
 	check.GateOptions.Principal = lamassu.User{ID: int64(1)}
-	expectError(t, lamassutest.CheckNearCoversAllow(t.Context(), check), lamassu.ErrUsage)
+	expectError(t, lamassutest.CheckBoundaryCoversAllow(t.Context(), check), lamassu.ErrUsage)
 }

@@ -32,7 +32,7 @@ const (
 	keyAfter             = "after"
 	keyAllow             = "allow"
 	keyDeny              = "deny"
-	keyNear              = "near"
+	keyBoundary          = "boundary"
 	keyIn                = "in"
 	keyIntersects        = "intersects"
 	keyEq                = "eq"
@@ -52,7 +52,7 @@ const (
 	keyField             = "field"
 	keyContext           = "context"
 	keyGroups            = "groups"
-	keyMustRead          = "mustRead"
+	keyKeepsVisible      = "keepsVisible"
 	keyMayLoseVisibility = "mayLoseVisibility"
 	keyCondition         = "condition"
 	keyReason            = "reason"
@@ -178,10 +178,10 @@ type ruleDoc struct {
 }
 
 type viewDoc struct {
-	columns []string
-	allow   []ruleDoc
-	deny    []ruleDoc
-	near    []ruleDoc
+	columns  []string
+	allow    []ruleDoc
+	deny     []ruleDoc
+	boundary []ruleDoc
 }
 
 type factDoc struct {
@@ -204,7 +204,7 @@ type ruleSetDoc struct {
 }
 
 type afterDoc struct {
-	mustRead          string
+	keepsVisible      string
 	mayLoseVisibility string
 }
 
@@ -712,12 +712,12 @@ func (c *shapeChecker) after(value any, path string) afterDoc {
 			c.failf(path+"/mayLoseVisibility", "must be a non-blank string: why the writer may lose sight of the row")
 		}
 
-		return afterDoc{mustRead: "", mayLoseVisibility: text}
+		return afterDoc{keepsVisible: "", mayLoseVisibility: text}
 	}
 
-	mustRead := c.name(c.object(value, path, []string{keyMustRead}, nil)[keyMustRead], path+"/mustRead")
+	keepsVisible := c.name(c.object(value, path, []string{keyKeepsVisible}, nil)[keyKeepsVisible], path+"/keepsVisible")
 
-	return afterDoc{mustRead: mustRead, mayLoseVisibility: ""}
+	return afterDoc{keepsVisible: keepsVisible, mayLoseVisibility: ""}
 }
 
 // scalarLiteral reads a transition's end: a string, a safe integer or a boolean.
@@ -794,7 +794,7 @@ func (c *shapeChecker) writes(value any, path string) *writesDoc {
 	out := &writesDoc{
 		target: c.name(doc[keyTarget], path+"/target"), references: map[string]ruleSetDoc{},
 		groups: map[string]*groupDoc{}, create: ruleSetDoc{allow: nil, deny: nil},
-		createAt: afterDoc{mustRead: "", mayLoseVisibility: ""}, update: ruleSetDoc{allow: nil, deny: nil},
+		createAt: afterDoc{keepsVisible: "", mayLoseVisibility: ""}, update: ruleSetDoc{allow: nil, deny: nil},
 		remove: ruleSetDoc{allow: nil, deny: nil}, ops: map[string]*opDoc{}, scopedBy: "",
 	}
 
@@ -889,11 +889,11 @@ func (c *shapeChecker) resource(value any, path string) *resourceDoc {
 	views, names := c.nameMap(doc[keyViews], path+"/views")
 	for _, name := range names {
 		pointer := path + "/views/" + name
-		view := c.object(views[name], pointer, []string{keyColumns, keyAllow, keyDeny, keyNear}, nil)
+		view := c.object(views[name], pointer, []string{keyColumns, keyAllow, keyDeny, keyBoundary}, nil)
 		columns := c.names(view[keyColumns], pointer+"/columns", true)
 		allow := c.rules(view[keyAllow], pointer+"/allow")
 		deny := c.rules(view[keyDeny], pointer+"/deny")
-		out.views[name] = &viewDoc{columns: columns, allow: allow, deny: deny, near: c.rules(view[keyNear], pointer+"/near")}
+		out.views[name] = &viewDoc{columns: columns, allow: allow, deny: deny, boundary: c.rules(view[keyBoundary], pointer+"/boundary")}
 	}
 
 	if writes, ok := doc[keyWrites]; ok {

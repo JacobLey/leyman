@@ -12,7 +12,7 @@ import (
 
 // basePolicy is a valid policy using every part of the language, which the tests below break one place at a time.
 const basePolicy = `{
-	"lamassu": "0.1",
+	"lamassu": "0.2",
 	"subject": "string",
 	"facts": [
 		{"name": "teams", "type": "set<string>"},
@@ -30,7 +30,7 @@ const basePolicy = `{
 					"columns": ["id", "ownerId"],
 					"allow": [{"name": "owner", "condition": {"eq": [{"column": "ownerId"}, {"context": "subject"}]}}],
 					"deny": [],
-					"near": []
+					"boundary": []
 				}
 			}
 		},
@@ -62,7 +62,7 @@ const basePolicy = `{
 						]}}
 					],
 					"deny": [{"name": "odd", "condition": {"code": "odd"}}],
-					"near": []
+					"boundary": []
 				}
 			},
 			"writes": {
@@ -81,7 +81,7 @@ const basePolicy = `{
 					"placement": {"columns": ["folderId"], "leave": {"allow": [], "deny": []},
 						"enter": {"allow": [], "deny": []}}
 				},
-				"create": {"rules": {"allow": [], "deny": []}, "after": {"mustRead": "main"}},
+				"create": {"rules": {"allow": [], "deny": []}, "after": {"keepsVisible": "main"}},
 				"update": {"allow": [], "deny": []},
 				"delete": {"allow": [], "deny": []},
 				"ops": {"edit": {"groups": ["content", "status"], "after": {"mayLoseVisibility": "handing off"}}},
@@ -398,9 +398,9 @@ func policyErrorCases() []policyErrorCase {
 		},
 		{
 			"must read",
-			[]change{{writes + "/create/after/mustRead", "1"}},
+			[]change{{writes + "/create/after/keepsVisible", "1"}},
 			lamassu.KindShape,
-			writes + "/create/after/mustRead",
+			writes + "/create/after/keepsVisible",
 		},
 		{"after", []change{{writes + "/create/after", 1}}, lamassu.KindShape, writes + "/create/after"},
 		{
@@ -409,7 +409,7 @@ func policyErrorCases() []policyErrorCase {
 			lamassu.KindShape, writes + "/ops/edit/after/mayLoseVisibility",
 		},
 		{"lose visibility extra", []change{{writes + "/ops/edit/after", map[string]any{
-			"mayLoseVisibility": "x", "mustRead": "main",
+			"mayLoseVisibility": "x", "keepsVisible": "main",
 		}}}, lamassu.KindShape, writes + "/ops/edit/after"},
 		{
 			"upsert",
@@ -590,9 +590,9 @@ func policyErrorCases() []policyErrorCase {
 		},
 		{
 			"create must read",
-			[]change{{writes + "/create/after/mustRead", "nope"}},
+			[]change{{writes + "/create/after/keepsVisible", "nope"}},
 			lamassu.KindMeaning,
-			writes + "/create/after/mustRead",
+			writes + "/create/after/keepsVisible",
 		},
 		{"allow rules twice", []change{{writes + "/update/allow", []any{
 			map[string]any{"name": "a", "condition": map[string]any{"const": true}},

@@ -413,7 +413,7 @@ func (g *Gate) loadWriteRows(ctx context.Context, resource *compiledResource, ke
 // sink's error then wins. A write approves only once its evaluation is audited.
 func (g *Gate) evaluated(ctx context.Context, decide func(current *call) error) error {
 	play := g.checked.play
-	if play == playNear {
+	if play == playBoundary {
 		// A service writing about its subject plays the subject's allow rules (SPEC.md section 14.2)
 		play = playAllow
 	}

@@ -105,8 +105,8 @@ func kitchenSink() (map[string]any, lamassu.CodeRules) {
 							lamassu.Eq(lamassu.Col("done"), lamassu.Literal(false)),
 							lamassu.UnsafeCode("even"),
 						)}},
-						Deny: []lamassu.Rule{{Name: "held", Condition: lamassu.Is(lamassu.Fact("held")), Reason: "held"}},
-						Near: []lamassu.Rule{owner},
+						Deny:     []lamassu.Rule{{Name: "held", Condition: lamassu.Is(lamassu.Fact("held")), Reason: "held"}},
+						Boundary: []lamassu.Rule{owner},
 					},
 				},
 				Writes: &lamassu.WritesInput{
@@ -127,11 +127,11 @@ func kitchenSink() (map[string]any, lamassu.CodeRules) {
 						"body":  lamassu.RuleGroup{Columns: []string{"size", "tags", "nums", "at"}, Rules: only(owner)},
 						"place": lamassu.MoveGroup{Columns: []string{"place"}, Leave: only(owner), Enter: only(anyone)},
 					},
-					Create: lamassu.CreateInput{Rules: only(owner), After: lamassu.MustRead("main")},
+					Create: lamassu.CreateInput{Rules: only(owner), After: lamassu.KeepsVisible("main")},
 					Update: only(owner),
 					Delete: only(owner),
 					Ops: map[string]lamassu.OpInput{
-						"edit": {Groups: []string{"body", "stage", "rank", "level", "done"}, After: lamassu.MustRead("main")},
+						"edit": {Groups: []string{"body", "stage", "rank", "level", "done"}, After: lamassu.KeepsVisible("main")},
 						"move": {Groups: []string{"place"}, After: lamassu.MayLoseVisibility("moving it may hide it")},
 					},
 					Upsert: &lamassu.UpsertInput{ScopedBy: "orgId"},
@@ -266,7 +266,7 @@ func (n nodeKinds) resource(value any) {
 
 	for _, view := range members(resource["views"]) {
 		view := n.object("view", view)
-		n.rules(view["allow"], view["deny"], view["near"])
+		n.rules(view["allow"], view["deny"], view["boundary"])
 	}
 
 	if writes, ok := resource["writes"]; ok {
@@ -408,8 +408,8 @@ func zeroValueCases() (lamassu.PolicyInput, map[string]lamassu.PolicyInput) {
 			input.Writes = &lamassu.WritesInput{
 				Target: "main",
 				Groups: map[string]lamassu.Group{"name": lamassu.RuleGroup{Columns: []string{"name"}}},
-				Create: lamassu.CreateInput{After: lamassu.MustRead("main")},
-				Ops:    map[string]lamassu.OpInput{"rename": {Groups: []string{"name"}, After: lamassu.MustRead("main")}},
+				Create: lamassu.CreateInput{After: lamassu.KeepsVisible("main")},
+				Ops:    map[string]lamassu.OpInput{"rename": {Groups: []string{"name"}, After: lamassu.KeepsVisible("main")}},
 			}
 			change(input.Writes)
 		})

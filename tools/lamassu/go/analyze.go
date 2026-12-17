@@ -16,17 +16,17 @@ type compiledView struct {
 	columns  []string
 	allow    []*compiledRule
 	deny     []*compiledRule
-	near     []*compiledRule
+	boundary []*compiledRule
 }
 
-// rules are the view's deny rules and the given rules in play: allow, near or none.
+// rules are the view's deny rules and the given rules in play: allow, boundary or none.
 func (v *compiledView) inPlay(play play) []*compiledRule {
 	if play == playAllow {
 		return v.allow
 	}
 
-	if play == playNear {
-		return v.near
+	if play == playBoundary {
+		return v.boundary
 	}
 
 	return nil
@@ -247,7 +247,7 @@ func draftViews(name string, doc *resourceDoc) error {
 		for _, list := range []struct {
 			kind  string
 			rules []ruleDoc
-		}{{keyDeny, view.deny}, {keyAllow, view.allow}, {keyNear, view.near}} {
+		}{{keyDeny, view.deny}, {keyAllow, view.allow}, {keyBoundary, view.boundary}} {
 			if err := checkNames(ruleNames(list.rules), pointer+"/"+list.kind); err != nil {
 				return err
 			}
@@ -277,7 +277,7 @@ func (a *analyzer) checkImplementations(drafts map[string]*resourceDraft) error 
 }
 
 // viewSites lists a resource's view rules, in the order every walk goes: views by name, each view's deny rules, then
-// allow rules, then near rules.
+// allow rules, then boundary rules.
 func viewSites(name string, doc *resourceDoc) []*ruleSite {
 	var sites []*ruleSite
 
@@ -287,7 +287,7 @@ func viewSites(name string, doc *resourceDoc) []*ruleSite {
 
 		sites = appendSites(sites, RuleDeny, view.deny, pointer+"/deny", false)
 		sites = appendSites(sites, RuleAllow, view.allow, pointer+"/allow", false)
-		sites = appendSites(sites, RuleNear, view.near, pointer+"/near", false)
+		sites = appendSites(sites, RuleBoundary, view.boundary, pointer+"/boundary", false)
 	}
 
 	return sites
@@ -505,7 +505,7 @@ func (a *analyzer) compileViews(resource *compiledResource, rules []*compiledRul
 		viewID := resource.name + "." + viewName
 		view := &compiledView{
 			resource: resource.name, name: viewName, id: viewID,
-			columns: resource.doc.views[viewName].columns, allow: nil, deny: nil, near: nil,
+			columns: resource.doc.views[viewName].columns, allow: nil, deny: nil, boundary: nil,
 		}
 		prefix := "/resources/" + resource.name + "/views/" + viewName + "/"
 
@@ -519,15 +519,15 @@ func (a *analyzer) compileViews(resource *compiledResource, rules []*compiledRul
 				view.deny = append(view.deny, rule)
 			case RuleAllow:
 				view.allow = append(view.allow, rule)
-			case RuleNear:
-				view.near = append(view.near, rule)
+			case RuleBoundary:
+				view.boundary = append(view.boundary, rule)
 			}
 		}
 
 		resource.views[viewName] = view
 		edges := newOrderedSet()
 
-		for _, rule := range slices.Concat(view.deny, view.allow, view.near) {
+		for _, rule := range slices.Concat(view.deny, view.allow, view.boundary) {
 			for _, target := range targetsOf(rule, resource.tiers) {
 				edges.add(target)
 			}
