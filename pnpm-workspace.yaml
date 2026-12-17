@@ -231,8 +231,8 @@ catalog:
   esbuild: ^0.28.2
   escape-string-regexp: ^5.0.0
   express: ^5.3.0
-  eslint: ^10.14.0
-  eslint-config-prettier: ^10.1.8
+  eslint: ^10.16.0
+  eslint-config-prettier: ^10.2.0
   expect-type: ^1.4.0
   fast-xml-parser: ^5.12.1
   fast-check: ^4.10.3
@@ -240,7 +240,7 @@ catalog:
   fastify: ^5.12.8
   find-up: ^8.0.0
   github-slugger: ^2.0.0
-  globals: ^17.13.0
+  globals: ^17.15.0
   hono: ^4.13.17
   ignore: ^7.0.17
   inversify: ^8.3.1
@@ -327,17 +327,17 @@ catalogs:
     '@eslint-community/eslint-plugin-eslint-comments': ~4.8.1
     '@eslint/js': ~10.0.1
     '@stylistic/eslint-plugin': ~5.10.0
-    '@typescript-eslint/eslint-plugin': ~8.74.0
-    '@typescript-eslint/parser': ~8.74.0
-    '@typescript-eslint/utils': ~8.74.0
-    eslint-plugin-import-x: ~4.18.0
-    eslint-plugin-jsdoc: ~65.4.2
+    '@typescript-eslint/eslint-plugin': ~8.75.0
+    '@typescript-eslint/parser': ~8.75.0
+    '@typescript-eslint/utils': ~8.75.0
+    eslint-plugin-import-x: ~4.19.0
+    eslint-plugin-jsdoc: ~65.7.5
     'eslint-plugin-jsx-a11y': ~6.10.2
-    eslint-plugin-n: ~18.5.0
-    eslint-plugin-perfectionist: ~5.13.0
+    eslint-plugin-n: ~18.6.0
+    eslint-plugin-perfectionist: ~5.14.0
     eslint-plugin-react: ~7.37.5
     eslint-plugin-react-hooks: ~7.1.1
-    eslint-plugin-regexp: ~3.3.2
+    eslint-plugin-regexp: ~3.3.3
     eslint-plugin-sonarjs: ~4.2.3
     eslint-plugin-unicorn: ~79.0.0
   # `@types/node` for published packages, one catalog per support floor: a package uses the one its `engines.node`

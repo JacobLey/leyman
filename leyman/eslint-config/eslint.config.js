@@ -1,3 +1,4 @@
+// eslint-disable-next-line import-x/no-self-package-import -- Lints the package with its build, as a consumer gets it
 import configGenerator from '@leyman/eslint-config';
 import packageJson from './package.json' with { type: 'json' };
 

@@ -191,11 +191,7 @@ const packageEslint = async (
     const eslint = new ESLint({ cwd: directory, overrideConfigFile: true, overrideConfig: config });
     return {
         // Each rule as ESLint resolves it: `[severity, ...options]`, with the rule's defaults filled in
-        rulesFor: async (file: string) =>
-            ((await eslint.calculateConfigForFile(file)) as Linter.Config).rules as Record<
-                string,
-                [number, ...unknown[]]
-            >,
+        rulesFor: async (file: string) => (await eslint.calculateConfigForFile(file))!.rules!,
         reported: async (file: string) => {
             const [result] = await eslint.lintFiles([file]);
             return result!.messages.map(message => message.ruleId);

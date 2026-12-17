@@ -591,6 +591,8 @@ export default async function makeEslintConfigForPackage({
                 disableMissingParamChecks: true,
             },
         ],
+        // A `@default` holds a value, which may well repeat the name it's the default of
+        'jsdoc/informative-docs': ['error', { excludedTags: ['default'] }],
         // Reads `package.json` from the working directory, which is the workspace root, not the file's package.
         // `import-x/no-extraneous-dependencies` checks each package's imports.
         'jsdoc/imports-as-dependencies': 'off',
@@ -693,6 +695,9 @@ export default async function makeEslintConfigForPackage({
                 allowExperimental: true,
             },
         ],
+        // A fixed timeout makes the result depend on how fast the machine is. A caller bounds a long run with its own
+        // signal, and a test with its runner's timeout
+        'n/require-child-process-timeout': 'off',
 
         // JSX a11y, React and React Hooks, for a package that depends on React
         ...react?.rules,
@@ -1011,6 +1016,8 @@ export default async function makeEslintConfigForPackage({
                 'unicorn/consistent-function-scoping': 'off',
                 // Fluent test setup (e.g. haywire's `bind(identifier(A).nullable())`) nests calls by design
                 'unicorn/max-nested-calls': 'off',
+                // Tests import the package by its own name, to test what its consumers get
+                'import-x/no-self-package-import': 'off',
                 // A test that branches runs one of its paths, and doesn't say which
                 'leyman/no-conditional-in-test': 'error',
                 '@typescript-eslint/ban-ts-comment': [
