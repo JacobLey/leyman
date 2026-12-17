@@ -122,15 +122,23 @@ const checkNamed = (value: unknown, field: string): void => {
 /**
  * Checks the principal is well-formed, with a subject of the policy's type and a scope of the policy's views.
  *
+ * Each field is read once, into a frozen copy (its scope copied too) that the gate uses from then on: a principal whose
+ * fields are getters, or that is changed after the gate is made, can't be checked as one kind and played or audited
+ * as another.
+ *
  * @param policy - compiled policy
- * @param principal - candidate
- * @returns the scope (`null` for a user) and the subject
+ * @param candidate - the principal as handed in
+ * @returns the principal's copy, its scope (`null` for a user) and its subject
  * @throws {LamassuUsageError} naming the field that isn't valid
  */
 export const checkPrincipal = (
     policy: CompiledPolicy,
-    principal: Principal
-): { readonly scope: ReadonlySet<string> | null; readonly subject: number | string | null } => {
+    candidate: Principal
+): {
+    readonly principal: Principal;
+    readonly scope: ReadonlySet<string> | null;
+    readonly subject: number | string | null;
+} => {
     const subjectOf = (value: unknown, field: string): number | string => {
         const isOk =
             policy.subject === 'string' ? typeof value === 'string' : Number.isSafeInteger(value);
@@ -155,10 +163,20 @@ export const checkPrincipal = (
         }
         return new Set(value as readonly string[]);
     };
-    if (!isRecord(principal)) {
+    if (!isRecord(candidate)) {
         throw new LamassuUsageError('principal must be an object');
     }
-    const given: Readonly<Record<string, unknown>> = principal;
+    const given: Readonly<Record<string, unknown>> = Object.freeze(
+        Object.fromEntries(
+            Object.entries(candidate).map(([field, value]) => [
+                field,
+                field === 'scope' && Array.isArray(value)
+                    ? Object.freeze([...(value as readonly unknown[])])
+                    : value,
+            ])
+        )
+    );
+    const principal = given as unknown as Principal;
     const fields = fieldsOf.get(String(given.kind));
     // A field holding undefined counts as not given, as a source does
     const extra = Object.entries(given).find(
@@ -171,15 +189,20 @@ export const checkPrincipal = (
     }
     switch (principal.kind) {
         case 'user': {
-            return { scope: null, subject: subjectOf(principal.id, 'id') };
+            return { principal, scope: null, subject: subjectOf(principal.id, 'id') };
         }
         case 'delegated': {
             checkNamed(principal.agent, 'agent');
-            return { scope: scopeOf(principal.scope), subject: subjectOf(principal.user, 'user') };
+            return {
+                principal,
+                scope: scopeOf(principal.scope),
+                subject: subjectOf(principal.user, 'user'),
+            };
         }
         case 'service': {
             checkNamed(principal.name, 'name');
             return {
+                principal,
                 scope: scopeOf(principal.scope),
                 subject: subjectOf(principal.about, 'about'),
             };
@@ -187,7 +210,7 @@ export const checkPrincipal = (
         case 'unbounded-service': {
             checkNamed(principal.name, 'name');
             checkNamed(principal.reason, 'reason');
-            return { scope: scopeOf(principal.scope), subject: null };
+            return { principal, scope: scopeOf(principal.scope), subject: null };
         }
         default: {
             throw new LamassuUsageError(

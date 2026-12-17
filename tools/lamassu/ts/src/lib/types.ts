@@ -137,11 +137,15 @@ const scalarOf = (
 
 /**
  * Copies a scalar handed in, so the gate's copy can't be changed through the caller's: a `Date` is the one mutable one.
+ * A `Date` is copied from the time rules read (its `getTime()`), not from the object again, so a subclass that answers
+ * `getTime()` with another time than it holds is returned as decided.
  *
  * @param value - a scalar that matched its type
- * @returns the same value, or a new `Date` at the same time
+ * @param read - the value rules read from it
+ * @returns the same value, or a new `Date` at the time read
  */
-const copyScalar = (value: unknown): unknown => (isDate(value) ? new Date(value) : value);
+const copyScalar = (value: unknown, read: boolean | number | string): unknown =>
+    isDate(value) ? new Date(read as number) : value;
 
 /**
  * A value as the gate holds it once checked: what rules read, and a copy of the value as handed in, which code rules
@@ -177,7 +181,7 @@ export const checkValue = (
         const scalar = scalarOf(type.scalar, value);
         return scalar === undefined
             ? fail(`must be ${typeName(type)}, got ${describe(value)}`)
-            : { value: scalar, raw: copyScalar(value) };
+            : { value: scalar, raw: copyScalar(value, scalar) };
     }
     if (type.kind === 'set') {
         if (!Array.isArray(value)) {

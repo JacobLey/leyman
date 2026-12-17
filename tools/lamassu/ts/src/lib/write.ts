@@ -884,8 +884,15 @@ export const createWrites = (
             }
             return newRow(resource, target, isMany ? index : null);
         });
-        const ids = targets.map(target => target.keyId);
-        const twice = ids.findIndex((id, at) => ids.indexOf(id) !== at);
+        // The first key seen before, found in one pass: a batch may hold tens of thousands of keys
+        const seen = new Set<string>();
+        const twice = targets.findIndex(target => {
+            if (seen.has(target.keyId)) {
+                return true;
+            }
+            seen.add(target.keyId);
+            return false;
+        });
         if (twice !== -1) {
             throw new LamassuUsageError(
                 `The key ${JSON.stringify(targets[twice]!.key)} is written twice`

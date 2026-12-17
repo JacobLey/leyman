@@ -718,6 +718,19 @@ suite('authorizeMany', () => {
         });
     });
 
+    test('Finds a key written twice among many in one pass', async () => {
+        // A step quadratic in the keys takes many seconds here, past the test's timeout; a linear one, milliseconds
+        const keys = Array.from({ length: 100_000 }, (_, index) => ({ id: `k${index}` }));
+        const { gate } = gateOf();
+        await expect(
+            gate.authorizeMany('document', {
+                op: 'delete',
+                keys: [...keys, { id: 'k0' }],
+                mode: 'all-or-nothing',
+            })
+        ).to.be.rejectedWith(LamassuUsageError, 'The key {"id":"k0"} is written twice');
+    });
+
     test('Refuses a request that is not valid', async () => {
         const { gate } = gateOf(ada);
         const usage: readonly (readonly [Row, string])[] = [
@@ -946,6 +959,19 @@ suite('unsafeRawWrite', () => {
         ).to.be.rejectedWith(Error, 'sink down');
         expect(isRun).to.equal(false);
         expect(entries).to.deep.equal(['unbounded-service']);
+    });
+
+    test('Refuses a write or run that is not a function before spending or auditing', async () => {
+        const { gate, audit } = gateOf();
+        await expect(
+            gate.unsafeRawWrite('document', { reason: 'backfill' }, 'UPDATE' as never)
+        ).to.be.rejectedWith(LamassuUsageError, 'unsafeRawWrite needs a write');
+        await expect(
+            gate.unsafeUncheckedAggregate('document', { reason: 'total' }, 5 as never)
+        ).to.be.rejectedWith(LamassuUsageError, 'unsafeUncheckedAggregate needs run');
+        expect(audit).to.deep.equal([]);
+        // Not spent: the next call works
+        expect(await gate.unsafeRawWrite('document', { reason: 'backfill' }, () => 1)).to.equal(1);
     });
 
     test('Needs a reason and a resource of the policy', async () => {

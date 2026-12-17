@@ -449,7 +449,8 @@ then that the gate has a `load`), then each row in order.
   views (`optional` is a `usage` error) and reads no row.
 - `unsafeUncheckedAggregate(resource, {reason}, run)` audits an unchecked aggregate and then calls `run` (a function
   of the host language, with no arguments) and returns what it returns. It is for a fixed aggregate the gate can't
-  check row by row, such as a total across every principal. The reason is required and non-blank.
+  check row by row, such as a total across every principal. The reason is required and non-blank, and `run` must be a
+  function (else `usage`, checked after the reason and before the entry is audited).
 
 A returned row has the key columns and every required view's columns as fields, and `views`, mapping each optional view
 to `{granted: true, value: <the key and that view's columns>}` or `{granted: false}`. The results:
@@ -1150,8 +1151,9 @@ The rows returned come from what the gate decided on, never from the applier. An
 with its error, unchanged; the gate is spent either way.
 
 `unsafeRawWrite(resource, {reason}, write)` is for a write the gate doesn't decide, such as a migration. The resource
-must be one of the policy's and the reason non-blank (else `usage`); then the gate is spent, a raw-write entry audited
-(section 7.6), and `write`, a function of the host language with no arguments, called, its result returned.
+must be one of the policy's, the reason non-blank and `write` a function of the host language with no arguments (else
+`usage`, in that order); then the gate is spent, a raw-write entry audited (section 7.6), and `write` called, its result
+returned.
 
 **Locking is the app's.** Between `authorize` and the applier, another request can change what was decided on: revoke
 a membership, move the row. A gate can't prevent this; the app closes the gap by loading, in one transaction, the row

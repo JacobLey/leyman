@@ -23,6 +23,19 @@ suite('types', () => {
             expect(convert('timestamp', 1_700_000_000_000)).to.equal(1_700_000_000_000);
         });
 
+        test('Copies a Date from the time rules read, even from a subclass that holds another', () => {
+            class Shifted extends Date {
+                public override getTime(): number {
+                    return 900;
+                }
+            }
+            const checked = checkValue(parseValueType('timestamp'), new Shifted(0), message => {
+                throw new TypeError(message);
+            });
+            expect(checked.value).to.equal(900);
+            expect(Date.prototype.getTime.call(checked.raw)).to.equal(900);
+        });
+
         test('Reads a Date as its epoch milliseconds, and a safe bigint as a number, keeping each as handed in', () => {
             const date = new Date(1_700_000_000_000);
             const checked = checkValue(parseValueType('timestamp'), date, message => {

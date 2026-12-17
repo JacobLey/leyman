@@ -36,6 +36,53 @@ suite('principal', () => {
         }
     });
 
+    test('Reads each field of a principal once, and plays and audits that copy', async () => {
+        let reads = 0;
+        const agent = { user: 'ada', agent: 'assistant', scope: ['document.envelope'] };
+        // A kind that turns into an unbounded service once read: only the first read counts
+        Object.defineProperty(agent, 'kind', {
+            enumerable: true,
+            get: () => {
+                reads += 1;
+                return reads === 1 ? 'delegated' : 'unbounded-service';
+            },
+        });
+        const audit: unknown[] = [];
+        const gate = createGate(policy, {
+            sources: memorySources(policy, domainWorld).sources,
+            principal: agent as never,
+            audit: entry => {
+                audit.push(entry);
+            },
+            now: 0,
+        });
+        // Changing the scope afterwards changes nothing either
+        agent.scope.push('document.body');
+        const { visible } = await gate.filter('document', domainWorld.resources.document.rows, {
+            views: ['envelope'],
+        });
+        const bypassed = await gate.unsafeBypass('document', [], { reason: 'audit check' });
+        expect(reads).to.equal(1);
+        expect(bypassed).to.deep.equal([]);
+        // What ada sees; an unbounded service would see d2 too
+        expect(visible.map(row => row.id)).to.deep.equal(['d1', 'd3', 'd4']);
+        expect(audit).to.deep.equal([
+            {
+                kind: 'bypass',
+                resource: 'document',
+                keys: [],
+                reason: 'audit check',
+                principal: {
+                    kind: 'delegated',
+                    user: 'ada',
+                    agent: 'assistant',
+                    scope: ['document.envelope'],
+                },
+                now: 0,
+            },
+        ]);
+    });
+
     test('Refuses a principal that is not valid, naming the field', () => {
         for (const [principal, message] of [
             [null, 'principal must be an object'],

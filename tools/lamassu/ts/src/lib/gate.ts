@@ -242,6 +242,25 @@ const resourceSource = (sources: RuntimeSources, resource: string, name: string)
 const rowFactSource = (sources: RuntimeSources, resource: string, name: string): unknown =>
     own(resourceSource(sources, resource, 'facts'), name);
 
+/**
+ * Checks a callback argument is a function, before anything is audited or spent.
+ *
+ * @template F - the function's type
+ * @param value - the argument
+ * @param message - the usage error's message
+ * @returns the function
+ * @throws {LamassuUsageError} when it isn't one
+ */
+const functionArgument = <F extends (...args: never[]) => unknown>(
+    value: F,
+    message: string
+): F => {
+    if (typeof value !== 'function') {
+        throw new LamassuUsageError(message);
+    }
+    return value;
+};
+
 const playOf = (principal: Principal): Play => {
     if (principal.kind === 'service') {
         return 'near';
@@ -595,7 +614,7 @@ export const createRuntimeGate = (
     if (!isObject(options)) {
         throw new LamassuUsageError('createGate needs options: { principal, now, sources, audit }');
     }
-    const { principal, now, sources, audit } = options;
+    const { principal: given, now, sources, audit } = options;
     if (!Number.isSafeInteger(now)) {
         throw new LamassuUsageError('now must be a safe integer: milliseconds since the epoch');
     }
@@ -608,7 +627,8 @@ export const createRuntimeGate = (
         throw new LamassuUsageError('sources must be an object');
     }
     checkSources(policy, sources);
-    const { scope, subject } = checkPrincipal(policy, principal);
+    // From here on, only the principal's copy is read
+    const { principal, scope, subject } = checkPrincipal(policy, given);
     const missing = missingSources(policy, sources);
     if (missing.length > 0) {
         throw new LamassuUsageError(
@@ -1689,9 +1709,9 @@ export const createRuntimeGate = (
             await ready();
             const resource = resourceOf(policy, resourceName);
             const reason = unsafeReason('unsafeBypass', bypass);
-            const keys = rowList(rows).map(
-                row => prepare(resource, row, new Set(resource.key)).key
-            );
+            // One copy, taken before anything is awaited: the rows audited are the rows returned
+            const copied = [...rowList(rows)] as Row[];
+            const keys = copied.map(row => prepare(resource, row, new Set(resource.key)).key);
             // The rows are returned only once the sink has accepted the entry
             await audit({
                 kind: 'bypass',
@@ -1701,7 +1721,7 @@ export const createRuntimeGate = (
                 principal,
                 now,
             });
-            return freeze([...rows]);
+            return freeze(copied);
         },
         fromKeys: async (resourceName, keys, request) => {
             await ready();
@@ -1755,6 +1775,11 @@ export const createRuntimeGate = (
         unsafeRawWrite: async (resourceName, rawWrite, write) => {
             const resource = resourceOf(policy, resourceName);
             const reason = unsafeReason('unsafeRawWrite', rawWrite);
+            // Checked before the gate is spent and the write audited, as apply checks its applier
+            const run = functionArgument(
+                write,
+                'unsafeRawWrite needs a write: a function that writes and returns what it returns'
+            );
             await spend();
             // `write` is called only once the sink has accepted the entry
             await audit({
@@ -1764,12 +1789,16 @@ export const createRuntimeGate = (
                 principal,
                 now,
             });
-            return write();
+            return run();
         },
         unsafeUncheckedAggregate: async (resourceName, aggregate, runAggregate) => {
             await ready();
             const resource = resourceOf(policy, resourceName);
             const reason = unsafeReason('unsafeUncheckedAggregate', aggregate);
+            const run = functionArgument(
+                runAggregate,
+                'unsafeUncheckedAggregate needs run: a function that computes the aggregate'
+            );
             // `run` is called only once the sink has accepted the entry
             await audit({
                 kind: 'unchecked-aggregate',
@@ -1778,7 +1807,7 @@ export const createRuntimeGate = (
                 principal,
                 now,
             });
-            return runAggregate();
+            return run();
         },
     };
     return {

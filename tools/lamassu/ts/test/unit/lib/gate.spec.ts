@@ -1858,6 +1858,24 @@ suite('gate', () => {
             });
         });
 
+        test('Returns from a bypass the rows it audited, even when the array changes meanwhile', async () => {
+            const rows: Row[] = [d2];
+            const keys: unknown[] = [];
+            const gate = createGate(policy, {
+                sources: memorySources(policy, domainWorld).sources,
+                principal: ada,
+                now: 1000,
+                audit: entry => {
+                    keys.push(entry.kind === 'bypass' ? entry.keys : null);
+                    rows[0] = d4;
+                },
+            });
+            expect(
+                await gate.unsafeBypass('document', rows, { reason: 'migration' })
+            ).to.deep.equal([d2]);
+            expect(keys).to.deep.equal([[{ id: 'd2' }]]);
+        });
+
         test('Returns rows unchecked from a bypass, and audits it', async () => {
             const { gate, audit, log } = gateOf();
             const rows = [d2, d4];
