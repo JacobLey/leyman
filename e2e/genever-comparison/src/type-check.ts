@@ -35,7 +35,7 @@ export interface Diagnostic {
      */
     readonly line: number;
     /**
-     * The message.
+     * What TypeScript reports, its chained messages joined by newlines.
      */
     readonly message: string;
 }
