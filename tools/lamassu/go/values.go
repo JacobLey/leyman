@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 // valueSet is a set value as rules read it: its elements, strings or int64s, without duplicates (SPEC.md section 4).
@@ -126,6 +127,7 @@ func scalarOf(scalar string, value any) (any, bool) {
 
 		return flag, ok
 	case scalarTimestamp:
+		// UnixMilli floors, on either side of the epoch, as SPEC.md section 4 reads a database time ("Database times")
 		if at, ok := value.(time.Time); ok {
 			return safeInt64(at.UnixMilli())
 		}
@@ -134,18 +136,20 @@ func scalarOf(scalar string, value any) (any, bool) {
 	return safeInteger(value)
 }
 
-// stringOf is a string, or a value of a named string type (type ID string) as a plain string.
+// stringOf is a well-formed string, or a value of a named string type (type ID string) as a plain string. A string
+// that isn't valid UTF-8 is no string (SPEC.md section 4): another implementation could read it as a different one.
 func stringOf(value any) (string, bool) {
-	if text, ok := value.(string); ok {
-		return text, true
+	text, ok := value.(string)
+	if !ok {
+		named := reflect.ValueOf(value)
+		if named.Kind() != reflect.String {
+			return "", false
+		}
+
+		text = named.String()
 	}
 
-	named := reflect.ValueOf(value)
-	if named.Kind() != reflect.String {
-		return "", false
-	}
-
-	return named.String(), true
+	return text, utf8.ValidString(text)
 }
 
 func describeValue(value any) string {

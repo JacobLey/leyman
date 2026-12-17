@@ -3,6 +3,7 @@ package lamassu_test
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
@@ -69,5 +70,45 @@ func TestValuesKeepTheirTypes(t *testing.T) {
 
 	if given[0] != "a" {
 		t.Error("the set handed back is the caller's own slice")
+	}
+}
+
+// TestTimesReadAsTheirFloor hands the gate times finer than milliseconds, on both sides of the epoch: each reads as
+// the floor of its epoch milliseconds (SPEC.md section 4, "Database times"), so 0.1 ms before the epoch is -1, not 0.
+//
+//nolint:exhaustruct_v5 // The policy leaves out what it doesn't use
+func TestTimesReadAsTheirFloor(t *testing.T) {
+	t.Parallel()
+
+	for nanoseconds, millisecond := range map[int64]int64{
+		1_900_000: 1, -100_000: -1, -1_000_000: -1, -1_000_001: -2, 1_800_000_000_000_999_999: 1_800_000_000_000,
+	} {
+		policy := mustDefine(t, lamassu.BuildPolicy(lamassu.PolicyInput{
+			Subject: lamassu.TypeString,
+			Resources: map[string]lamassu.ResourceInput{"event": {
+				Key:     []string{"id"},
+				Columns: map[string]lamassu.ValueType{"id": "string", "at": "timestamp"},
+				Views: map[string]lamassu.ViewInput{"card": {Columns: []string{"id"}, Allow: []lamassu.Rule{{
+					Name: "then", Condition: lamassu.Eq(lamassu.Col("at"), lamassu.Literal(millisecond)),
+				}}}},
+			}},
+		}))
+
+		gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
+			Principal: lamassu.User{ID: "ada"}, Now: notesNow(), Sources: lamassu.Sources{Facts: nil, Resources: nil},
+			Audit: noAudit,
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		row := map[string]any{"id": "e1", "at": time.Unix(0, nanoseconds)}
+
+		result, err := gate.Filter(t.Context(), "event", []map[string]any{row}, lamassu.Views{
+			Required: []string{"card"}, Optional: nil,
+		})
+		if err != nil || len(result.Visible) != 1 {
+			t.Errorf("%d ns isn't read as %d ms: %v, %v", nanoseconds, millisecond, result, err)
+		}
 	}
 }

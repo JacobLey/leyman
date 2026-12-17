@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"unicode/utf8"
 )
 
 // The policy document, as the shape check reads it from plain data (SPEC.md section 2). Object members are kept by
@@ -467,7 +468,11 @@ func (c *shapeChecker) literal(value any, path string) operandDoc {
 	out := operandDoc{from: fromLiteral, name: "", field: "", hasField: false, literal: nil, isSet: false}
 
 	switch literal := value.(type) {
-	case string, bool:
+	case string:
+		c.wellFormed(literal, path)
+
+		out.literal = literal
+	case bool:
 		out.literal = literal
 	case []any:
 		out.isSet = true
@@ -485,13 +490,23 @@ func (c *shapeChecker) literal(value any, path string) operandDoc {
 }
 
 // setLiteral reads a set literal's elements, all strings or all safe integers, or fails at the literal as a whole.
+// wellFormed fails a string that isn't well-formed Unicode (SPEC.md section 2, "Strings"): in Go, one that isn't valid
+// UTF-8, which is what ParsePolicy makes of a lone surrogate escape.
+func (c *shapeChecker) wellFormed(text, path string) {
+	if !utf8.ValidString(text) {
+		c.failf(path, "must be a well-formed string: no lone surrogate, nor an invalid UTF-8 byte")
+	}
+}
+
 func (c *shapeChecker) setLiteral(items []any, path string) []any {
 	elements := make([]any, 0, len(items))
 	strings, integers := 0, 0
 
-	for _, item := range items {
+	for index, item := range items {
 		if text, ok := item.(string); ok {
 			strings++
+
+			c.wellFormed(text, path+"/"+strconv.Itoa(index))
 
 			elements = append(elements, text)
 		} else if integer, ok := safeInteger(item); ok {
@@ -679,6 +694,8 @@ func (c *shapeChecker) rule(value any, path string) ruleDoc {
 			c.failf(path+"/reason", "must be a non-blank string")
 		}
 
+		c.wellFormed(text, path+"/reason")
+
 		out.reason, out.hasReason = text, true
 	}
 
@@ -712,6 +729,8 @@ func (c *shapeChecker) after(value any, path string) afterDoc {
 			c.failf(path+"/mayLoseVisibility", "must be a non-blank string: why the writer may lose sight of the row")
 		}
 
+		c.wellFormed(text, path+"/mayLoseVisibility")
+
 		return afterDoc{keepsVisible: "", mayLoseVisibility: text}
 	}
 
@@ -722,8 +741,12 @@ func (c *shapeChecker) after(value any, path string) afterDoc {
 
 // scalarLiteral reads a transition's end: a string, a safe integer or a boolean.
 func (c *shapeChecker) scalarLiteral(value any, path string) any {
-	switch value.(type) {
-	case string, bool:
+	switch literal := value.(type) {
+	case string:
+		c.wellFormed(literal, path)
+
+		return value
+	case bool:
 		return value
 	default:
 		integer, ok := safeInteger(value)

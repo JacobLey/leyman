@@ -441,7 +441,7 @@ func checkCall(t *testing.T, run *caseRun, index int, raw json.RawMessage) {
 	ctx := t.Context()
 
 	var call vectorCall
-	if err := json.Unmarshal(raw, &call); err != nil {
+	if err := decodeVector(raw, &call); err != nil {
 		t.Fatal(err)
 	}
 
@@ -485,26 +485,38 @@ func checkGiven(t *testing.T, label string, given any, want json.RawMessage) {
 	sameJSON(t, label+" given", given, want)
 }
 
-// supported reports whether this harness can run a case: every call is one it runs, and Go can hold its principal.
-func supported(test vectorCase) (bool, bool) {
+// supported counts a case's ordered pages, page calls with an order, which Go doesn't take yet: a case holding one is
+// skipped whole, since its load log and audit span every call. It also reports whether Go can hold the case's
+// principal. A call the harness doesn't know fails the test.
+func supported(t *testing.T, test vectorCase) (int, bool) {
+	t.Helper()
+
+	ordered := 0
+
 	for _, raw := range test.Calls {
-		var call vectorCall
+		var call struct {
+			Call  string          `json:"call"`
+			Order json.RawMessage `json:"order"`
+		}
 
 		_ = json.Unmarshal(raw, &call) // Read again, and checked, when the call runs
 
-		// The calls this harness runs so far: a case with any other call is skipped
 		if !slices.Contains([]string{
 			"filter", "require", "read", "explain", "fromKeys", "unsafeBypass", "fromCopies", "scope", "page",
 			"countVisible", "countExact", "unsafeUncheckedAggregate", "authorize", "authorizeMany", "apply",
 			"unsafeRawWrite",
 		}, call.Call) {
-			return false, true
+			t.Errorf("%s: the harness doesn't run %q calls", test.Name, call.Call)
+		}
+
+		if call.Call == "page" && call.Order != nil {
+			ordered++
 		}
 	}
 
 	_, expressible := principalOf(test.Principal)
 
-	return true, expressible
+	return ordered, expressible
 }
 
 func runCase(t *testing.T, policies map[string]*lamassu.Policy, documents map[string]map[string]any,
@@ -553,7 +565,7 @@ func readDocuments(t *testing.T) map[string]map[string]any {
 
 	for policyID, raw := range file.Policies {
 		var document map[string]any
-		if err := json.Unmarshal(raw, &document); err != nil {
+		if err := decodeVector(raw, &document); err != nil {
 			t.Fatal(err)
 		}
 
@@ -580,14 +592,15 @@ func TestCases(t *testing.T) {
 		readVectors(t, filepath.Join("cases", entry.Name()), &file)
 
 		name := strings.TrimSuffix(entry.Name(), ".json")
-		ran, skipped, inexpressible, calls, skippedCalls := 0, 0, 0, 0, 0
+		ran, skipped, ordered, inexpressible, calls, skippedCalls := 0, 0, 0, 0, 0, 0
 
 		for _, test := range file.Cases {
-			isRun, isExpressible := supported(test)
+			orderedPages, isExpressible := supported(t, test)
 
 			switch {
-			case !isRun:
+			case orderedPages > 0:
 				skipped++
+				ordered += orderedPages
 				skippedCalls += len(test.Calls)
 			case !isExpressible:
 				inexpressible++
@@ -603,7 +616,8 @@ func TestCases(t *testing.T) {
 			}
 		}
 
-		t.Logf("%s: %d cases (%d calls) run; skipped %d cases with calls not yet supported and %d with a principal "+
-			"Go can't hold (%d calls)", name, ran, calls, skipped, inexpressible, skippedCalls)
+		t.Logf("%s: %d cases (%d calls) run; skipped %d cases with ordered pages (%d page calls with an order) and %d "+
+			"with a principal Go can't hold (%d calls in all)", name, ran, calls, skipped, ordered, inexpressible,
+			skippedCalls)
 	}
 }

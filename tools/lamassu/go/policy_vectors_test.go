@@ -1,12 +1,16 @@
 package lamassu_test
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
 	"reflect"
+	"strconv"
+	"strings"
 	"testing"
+	"unicode/utf16"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
@@ -20,9 +24,142 @@ func readVectors(t *testing.T, name string, out any) {
 		t.Fatal(err)
 	}
 
-	if err := json.Unmarshal(data, out); err != nil {
+	if err := decodeVector(markLoneSurrogates(data), out); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// loneSurrogateMark stands for a lone surrogate escape while encoding/json decodes the vectors, since it would make
+// U+FFFD of one: U+10FFFF, a noncharacter no vector holds, then the escape's four hex digits. The vectors write a string
+// that isn't well-formed as such an escape (SPEC.md section 11), and the harness hands the gate the bytes UTF-8's
+// pattern gives the surrogate, which aren't valid UTF-8, as ParsePolicy reads it.
+const loneSurrogateMark = "\U0010FFFF"
+
+// markLoneSurrogates rewrites each lone surrogate escape in JSON text as the mark. A backslash only appears in a
+// string, so the text is scanned as a whole.
+func markLoneSurrogates(data []byte) []byte {
+	out := make([]byte, 0, len(data))
+
+	for index := 0; index < len(data); index++ {
+		if data[index] != '\\' || data[index+1] != 'u' {
+			if data[index] == '\\' {
+				out = append(out, data[index])
+				index++
+			}
+
+			out = append(out, data[index])
+
+			continue
+		}
+
+		width := escapeWidth(data[index:])
+		if width == 0 {
+			out = append(out, `\udbff\udfff`...)
+			out = append(out, data[index+2:index+6]...)
+			width = 6
+		} else {
+			out = append(out, data[index:index+width]...)
+		}
+
+		index += width - 1
+	}
+
+	return out
+}
+
+// escapeWidth is the length of the `\u` escape text starts with, or of the surrogate pair it starts, or 0 when it is a
+// lone surrogate.
+func escapeWidth(text []byte) int {
+	unit := hexOf(text[2:6])
+	if !utf16.IsSurrogate(unit) {
+		return 6
+	}
+
+	if unit < 0xDC00 && len(text) >= 12 && text[6] == '\\' && text[7] == 'u' {
+		if low := hexOf(text[8:12]); low >= 0xDC00 && low <= 0xDFFF {
+			return 12
+		}
+	}
+
+	return 0
+}
+
+func hexOf(digits []byte) rune {
+	unit, _ := strconv.ParseUint(string(digits), 16, 16) // Valid JSON has four hex digits after a `\u`
+
+	return rune(unit)
+}
+
+// decodeVector decodes vector JSON, already marked, turning each mark back into the bytes of its lone surrogate.
+func decodeVector(data []byte, out any) error {
+	if err := json.Unmarshal(data, out); err != nil {
+		return err //nolint:wrapcheck // The harness only fails on it
+	}
+
+	unmarkStrings(reflect.ValueOf(out))
+
+	return nil
+}
+
+// unmarkStrings rewrites, in place, every string a decoded value holds.
+func unmarkStrings(value reflect.Value) {
+	if unmark, ok := unmarkers()[value.Kind()]; ok {
+		unmark(value)
+	}
+}
+
+// unmarkers rewrite the strings of each kind of value that can hold one.
+func unmarkers() map[reflect.Kind]func(reflect.Value) {
+	return map[reflect.Kind]func(reflect.Value){
+		reflect.Pointer: func(value reflect.Value) { unmarkStrings(value.Elem()) },
+		reflect.Interface: func(value reflect.Value) {
+			if !value.IsNil() {
+				value.Set(unmarkedCopy(value.Elem()))
+			}
+		},
+		reflect.Struct: func(value reflect.Value) {
+			for index := range value.NumField() {
+				unmarkStrings(value.Field(index))
+			}
+		},
+		reflect.Slice: func(value reflect.Value) {
+			for index := range value.Len() {
+				unmarkStrings(value.Index(index))
+			}
+		},
+		reflect.Map: func(value reflect.Value) {
+			for _, key := range value.MapKeys() {
+				value.SetMapIndex(key, unmarkedCopy(value.MapIndex(key)))
+			}
+		},
+		reflect.String: func(value reflect.Value) {
+			if value.CanSet() {
+				value.SetString(unmarked(value.String()))
+			}
+		},
+	}
+}
+
+// unmarkedCopy is a settable copy of a value a map or an interface holds, its strings rewritten.
+func unmarkedCopy(value reflect.Value) reflect.Value {
+	out := reflect.New(value.Type()).Elem()
+	out.Set(value)
+	unmarkStrings(out)
+
+	return out
+}
+
+func unmarked(text string) string {
+	before, after, found := strings.Cut(text, loneSurrogateMark)
+	if !found {
+		return text
+	}
+
+	unit := hexOf([]byte(after[:4]))
+
+	//nolint:gosec // A surrogate's bits, by UTF-8's pattern for three bytes: each byte is under 0x100
+	return before + string([]byte{0xE0 | byte(unit>>12), 0x80 | byte(unit>>6&0x3F), 0x80 | byte(unit&0x3F)}) +
+		unmarked(after[4:])
 }
 
 // errThrown is what a code rule with the `throw` behavior returns.
@@ -176,7 +313,10 @@ func TestInvalidPolicies(t *testing.T) {
 
 			_ = json.Unmarshal(vector.Policy, &document) // A document that isn't an object reads as nil
 
-			_, err := lamassu.ParsePolicy(vector.Policy, codeRules(document, vector.Code))
+			// The policy's text as the vectors write it, each lone surrogate an escape again, for ParsePolicy to read
+			text := bytes.ReplaceAll(vector.Policy, []byte(`\udbff\udfff`), []byte(`\u`))
+
+			_, err := lamassu.ParsePolicy(text, codeRules(document, vector.Code))
 
 			var policyErr *lamassu.Error
 			if !errors.As(err, &policyErr) {

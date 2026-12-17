@@ -1,7 +1,9 @@
 package lamassu
 
 import (
+	"reflect"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -55,5 +57,36 @@ func TestIDsAreInjective(t *testing.T) {
 	same := []any{"a\xfe", int64(1), false, nil}
 	if idOf(same) != idOf(slices.Clone(same)) {
 		t.Error("equal values have different ids")
+	}
+}
+
+// TestStringsAsWritten parses JSON strings: a lone surrogate escape or an invalid byte is kept as written, as bytes
+// that aren't valid UTF-8, and everything else reads as encoding/json reads it.
+func TestStringsAsWritten(t *testing.T) {
+	t.Parallel()
+
+	// "%" stands for a backslash and "u", to keep the escapes readable here
+	for text, want := range map[string]string{
+		`"plain ß %00e9 %d83d%de00"`: "plain ß é 😀",
+		`"\\ud800 is no escape"`:     `\ud800 is no escape`,
+		`"a%d800"`:                   "a\xed\xa0\x80",
+		`"%dc00b"`:                   "\xed\xb0\x80b",
+		`"%d800%0041"`:               "\xed\xa0\x80A",
+		`"%d800%d800"`:               "\xed\xa0\x80\xed\xa0\x80",
+		`"\"\\\/\b\f\n\r\t%0041%00e9%20ac%d83d%de00%d800"`: "\"\\/\b\f\n\r\tAé€😀\xed\xa0\x80",
+		"\"raw \xff byte\"": "raw \xff byte",
+	} {
+		text = strings.ReplaceAll(text, "%", `\`+"u")
+		want = strings.ReplaceAll(want, "%", `\`+"u")
+
+		got, err := parseJSON([]byte(text))
+		if err != nil || got != want {
+			t.Errorf("%s read as %q (%v), not %q", text, got, err, want)
+		}
+	}
+
+	document, err := parseJSON([]byte(strings.ReplaceAll(`{"a%d800": ["%dfff"]}`, "%", `\`+"u")))
+	if err != nil || !reflect.DeepEqual(document, map[string]any{"a\xed\xa0\x80": []any{"\xed\xbf\xbf"}}) {
+		t.Errorf("read keys and elements as %q (%v)", document, err)
 	}
 }

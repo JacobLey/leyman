@@ -8,57 +8,60 @@ import (
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
 
-// TestKeysDifferingInInvalidBytes decides rows whose keys differ only in bytes that aren't valid UTF-8: each is
-// decided on its own facts and its own related row, never another's.
-func TestKeysDifferingInInvalidBytes(t *testing.T) {
+// TestStringsThatArentUTF8 hands the gate strings that aren't valid UTF-8, which another implementation could read as
+// other strings (SPEC.md section 2, "Strings"): a row's is a row error, a loaded one a loader error, a subject a usage
+// error, and a policy's a shape error.
+func TestStringsThatArentUTF8(t *testing.T) {
 	t.Parallel()
 
 	policy := invalidBytesPolicy(t)
-
-	folders := map[string]string{"f\xfe": "ada", "f\xff": "bob"}
 	load := func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
 		answers := make([]lamassu.Answer, len(keys))
 		for index, key := range keys {
-			id, _ := key["id"].(string)
-			answers[index] = lamassu.AnswerOf(map[string]any{"id": id, "owner": folders[id]})
+			answers[index] = lamassu.AnswerOf(map[string]any{"id": key["id"], "owner": "ada\xff"})
 		}
 
 		return answers, nil
 	}
-	shared := func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
-		answers := make([]lamassu.Answer, len(keys))
-		for index, key := range keys {
-			answers[index] = lamassu.AnswerOf(key["id"] == "d\xfe")
-		}
-
-		return answers, nil
-	}
-
-	gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
-		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(0), Audit: noAudit, Sources: lamassu.Sources{
-			Facts: nil,
-			Resources: map[string]lamassu.ResourceSources{
-				"folder": {Load: load, Facts: nil},
-				"doc":    {Load: nil, Facts: map[string]lamassu.BatchLoader{"shared": shared}},
+	gateFor := func(subject any) (*lamassu.Gate, error) {
+		return lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
+			Principal: lamassu.User{ID: subject}, Now: time.UnixMilli(0), Audit: noAudit, Sources: lamassu.Sources{
+				Facts: nil, Resources: map[string]lamassu.ResourceSources{"folder": {Load: load, Facts: nil}},
 			},
-		},
-	})
+		})
+	}
+
+	_, err := gateFor("ada\xff")
+	expectKind(t, "a subject", err, lamassu.KindUsage)
+
+	gate, err := gateFor("ada")
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	docs := []map[string]any{{"id": "d\xfe", "folder": "f\xfe"}, {"id": "d\xff", "folder": "f\xff"}}
-
-	for _, view := range []string{"viaFolder", "viaShare"} {
-		result, err := gate.Filter(t.Context(), "doc", docs, lamassu.Views{Required: []string{view}, Optional: nil})
-		if err != nil {
-			t.Fatal(err)
-		}
-
-		if len(result.Visible) != 1 || result.Visible[0]["id"] != "d\xfe" {
-			t.Errorf("%s: ada sees %q, not only d\\xfe", view, result.Visible)
-		}
+	folder := lamassu.Views{Required: []string{"viaFolder"}, Optional: nil}
+	for kind, doc := range map[lamassu.Kind]map[string]any{
+		lamassu.KindRow:    {"id": "d\xfe", "folder": "f1"},
+		lamassu.KindLoader: {"id": "d1", "folder": "f1"},
+	} {
+		_, err := gate.Filter(t.Context(), "doc", []map[string]any{doc}, folder)
+		expectKind(t, string(kind), err, kind)
 	}
+
+	literal := lamassu.BuildPolicy(lamassu.PolicyInput{ //nolint:exhaustruct_v5 // Only what the literal needs
+		Subject: lamassu.TypeString,
+		Resources: map[string]lamassu.ResourceInput{"doc": { //nolint:exhaustruct_v5 // Only what the literal needs
+			Key: []string{"id"}, Columns: map[string]lamassu.ValueType{"id": "string"},
+			Views: map[string]lamassu.ViewInput{"card": { //nolint:exhaustruct_v5 // Only what the literal needs
+				Columns: []string{"id"},
+				Allow: []lamassu.Rule{{
+					Name: "named", Condition: lamassu.Eq(lamassu.Col("id"), lamassu.Literal("d\xff")), Reason: "",
+				}},
+			}},
+		}},
+	})
+	_, err = lamassu.DefinePolicy(literal, nil)
+	expectKind(t, "a literal", err, lamassu.KindShape)
 }
 
 // invalidBytesPolicy has documents seen through their folder, or when shared.
