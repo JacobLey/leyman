@@ -33,6 +33,8 @@ type compiledOp struct {
 	// groups are a named op's, by name; keepsVisible is the view the writer must still read after it, or nil.
 	groups       []*compiledGroup
 	keepsVisible *compiledView
+	// mayLoseVisibility is the reason an op whose after is mayLoseVisibility gives, or "".
+	mayLoseVisibility string
 }
 
 // compiledReference is the rule set of a column that holds another row's key.
@@ -448,6 +450,7 @@ func (c *opCompiler) namedOp(name string) *compiledOp {
 		name: name, id: c.resource.name + "." + name, columns: columns.items,
 		views:  c.reached([]string{writes.target, named.after.keepsVisible}, paths),
 		groups: c.groups(slices.Compact(groups)), keepsVisible: c.resource.views[named.after.keepsVisible],
+		mayLoseVisibility: named.after.mayLoseVisibility,
 	}
 }
 
@@ -521,11 +524,12 @@ func compileOps(resource *compiledResource, sets []setSite, compiled map[string]
 		name: keyCreate, id: resource.name + ".create", columns: []string{},
 		views:  compiler.reached([]string{writes.createAt.keepsVisible}, creating),
 		groups: nil, keepsVisible: resource.views[writes.createAt.keepsVisible],
+		mayLoseVisibility: writes.createAt.mayLoseVisibility,
 	}
 	out.ops[keyDelete] = &compiledOp{
 		name: keyDelete, id: resource.name + ".delete", columns: []string{},
 		views:  compiler.reached([]string{writes.target}, []string{compiler.path + "/delete"}),
-		groups: nil, keepsVisible: nil,
+		groups: nil, keepsVisible: nil, mayLoseVisibility: "",
 	}
 
 	for _, name := range sortedKeys(writes.ops) {

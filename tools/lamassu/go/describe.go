@@ -80,10 +80,13 @@ type WritesDescription struct {
 	Ops map[string]OpDescription `json:"ops"`
 }
 
-// OpDescription is a write op's columns and the views its decision may read.
+// OpDescription is a write op's columns and the views its decision may read, and for an op whose after is
+// mayLoseVisibility its reason (SPEC.md section 14.1), so a reader sees which writes may lose sight of a row, and why.
 type OpDescription struct {
 	Columns []string `json:"columns"`
 	Views   []string `json:"views"`
+	// MayLoseVisibility is "" for an op that keeps the row visible or says nothing, and is then left out of the JSON.
+	MayLoseVisibility string `json:"mayLoseVisibility,omitempty"`
 }
 
 // ViewDescription describes one view.
@@ -167,7 +170,7 @@ func (p *Policy) describeResource(resource *compiledResource) ResourceDescriptio
 		ops := map[string]OpDescription{}
 		for _, name := range resource.writes.opNames {
 			op := resource.writes.ops[name]
-			ops[name] = OpDescription{Columns: op.columns, Views: op.views}
+			ops[name] = OpDescription{Columns: op.columns, Views: op.views, MayLoseVisibility: op.mayLoseVisibility}
 		}
 
 		out.Writes = &WritesDescription{Tiers: describeTiers(resource.writes.tiers, len(resource.tiers)), Ops: ops}
