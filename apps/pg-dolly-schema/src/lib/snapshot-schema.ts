@@ -74,10 +74,11 @@ const run = async (command: string, cwd: string, url: string): Promise<number | 
  * The dump is also built as a template, which proves it applies as is, and leaves it ready for tests.
  *
  * @param options - The migrate command, and where the schema goes
- * @throws {PgDollySchemaMigrateError} When the migrate command fails
- * @throws {PgDollySchemaEmptyError} When the migrate command leaves the database empty
- * @throws {Error} `pg-dolly`'s `PgDollyMissingUrlError` without `url` or `DATABASE_URL`, and `PgDollyPrefixError` for an
- * invalid `prefix`
+ * @rejects {PgDollySchemaMigrateError} When the migrate command fails
+ * @rejects {PgDollySchemaEmptyError} When the migrate command leaves the database empty
+ * @rejects {Error} `pg-dolly`'s `PgDollyMissingUrlError` without `url` or `DATABASE_URL`, `PgDollyPrefixError` for an
+ * invalid `prefix`, and `PgDollyDumpError` when `pg_dump` fails
+ * @rejects {Error} `populate-files`' `PopulateFilesCheckError` with `check`, when `file` isn't up to date
  */
 export const snapshotSchema = async (options: SnapshotSchemaOptions): Promise<void> => {
     const cwd = options.cwd ?? process.cwd();
