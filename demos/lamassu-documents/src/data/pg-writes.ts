@@ -46,7 +46,9 @@ const insertValues = columnNames.map((_name, at) => `$${at + 1}`).join(', ');
 const parameter = (value: unknown): unknown => (value instanceof Date ? value.getTime() : value);
 
 /**
- * A condition that holds only while a row is as the gate decided on it: every column, null included, as it was.
+ * A condition that holds only while a row is as the gate decided on it: every column, null included, as it was. The key
+ * is matched with `=`, which the primary key's index serves; `IS NOT DISTINCT FROM`, which treats nulls as equal, is
+ * for the other columns, and no btree index serves it.
  *
  * @param before - the row as decided on
  * @param first - the number of the condition's first parameter
@@ -57,15 +59,65 @@ const unchanged = (
     first: number
 ): { readonly sql: string; readonly values: readonly unknown[] } => ({
     sql: columnNames
-        .map((name, at) => `${sqlColumns[name]} IS NOT DISTINCT FROM $${first + at}`)
+        .map(
+            (name, at) =>
+                `${sqlColumns[name]} ${name === 'id' ? '=' : 'IS NOT DISTINCT FROM'} $${first + at}`
+        )
         .join(' AND '),
     values: columnNames.map(name => parameter(before[name])),
 });
 
 /**
- * Writes each row of an approval, as one statement a row, and returns each as written, or null where the row has
- * changed since the gate decided on it (or, for a create, where its key is taken). The gate compares what this
- * returns with what it approved.
+ * The statement that writes one row of an approval and returns it as written: a create inserts and never updates, so a
+ * key that is taken (perhaps by a row the writer can't see) writes nothing; an update or delete holds only while the
+ * row is as the gate decided on it; an update that changes nothing writes nothing and reads the row back under the
+ * same condition.
+ *
+ * @param write - the approval's rows
+ * @returns each row's statement, returning the row, in order
+ */
+const statementsOf = (
+    write: ApplierInput<DocumentInput>
+): readonly { readonly text: string; readonly values: readonly unknown[] }[] => {
+    if (write.kind === 'create') {
+        return write.rows.map(({ row }) => ({
+            text: `INSERT INTO documents (${insertColumns}) VALUES (${insertValues}) ON CONFLICT (id) DO NOTHING RETURNING ${documentColumns}`,
+            values: columnNames.map(name => parameter(row[name])),
+        }));
+    }
+    if (write.kind === 'update') {
+        return write.rows.map(({ set, before }) => {
+            const changes = Object.entries(set);
+            if (changes.length === 0) {
+                const condition = unchanged(before, 1);
+                return {
+                    text: `SELECT ${documentColumns} FROM documents WHERE ${condition.sql}`,
+                    values: condition.values,
+                };
+            }
+            const condition = unchanged(before, changes.length + 1);
+            const assignments = changes
+                .map(([name], at) => `${sqlColumns[name as keyof DocumentRow]} = $${at + 1}`)
+                .join(', ');
+            return {
+                text: `UPDATE documents SET ${assignments} WHERE ${condition.sql} RETURNING ${documentColumns}`,
+                values: [...changes.map(([, value]) => parameter(value)), ...condition.values],
+            };
+        });
+    }
+    return write.rows.map(({ before }) => {
+        const condition = unchanged(before, 1);
+        return {
+            text: `DELETE FROM documents WHERE ${condition.sql} RETURNING ${documentColumns}`,
+            values: condition.values,
+        };
+    });
+};
+
+/**
+ * Writes each row of an approval, one statement a row, and returns each as written, or null where the row has changed
+ * since the gate decided on it (or, for a create, where its key is taken). The gate compares what this returns with
+ * what it approved.
  *
  * @param query - the transaction's queries
  * @param write - the approved rows
@@ -77,47 +129,19 @@ const applyDocuments = async (
 ): Promise<readonly (DocumentRow | null)[]> => {
     // The tripwire's plan: transaction-local, and named for the op
     await query("SELECT set_config('authz.plan', $1, true)", [`${write.resource}.${write.op}`]);
-    const one = async (text: string, values: readonly unknown[]): Promise<DocumentRow | null> => {
-        const [row] = await query<DocumentRow>(`${text} RETURNING ${documentColumns}`, values);
-        return row ?? null;
-    };
-    // A pg client runs one query at a time, in the order sent
-    if (write.kind === 'create') {
-        return Promise.all(
-            write.rows.map(async ({ row }) =>
-                one(
-                    `INSERT INTO documents (${insertColumns}) VALUES (${insertValues}) ON CONFLICT (id) DO NOTHING`,
-                    columnNames.map(name => parameter(row[name]))
-                )
-            )
-        );
+    const written: (DocumentRow | null)[] = [];
+    // One at a time: a client runs one query at a time, and pg refuses to queue them from 9.0
+    for (const statement of statementsOf(write)) {
+        const [row] = await query<DocumentRow>(statement.text, statement.values);
+        written.push(row ?? null);
     }
-    if (write.kind === 'update') {
-        return Promise.all(
-            write.rows.map(async ({ set, before }) => {
-                const changes = Object.entries(set);
-                const condition = unchanged(before, changes.length + 1);
-                const assignments = changes
-                    .map(([name], at) => `${sqlColumns[name as keyof DocumentRow]} = $${at + 1}`)
-                    .join(', ');
-                return one(`UPDATE documents SET ${assignments} WHERE ${condition.sql}`, [
-                    ...changes.map(([, value]) => parameter(value)),
-                    ...condition.values,
-                ]);
-            })
-        );
-    }
-    return Promise.all(
-        write.rows.map(async ({ before }) => {
-            const condition = unchanged(before, 1);
-            return one(`DELETE FROM documents WHERE ${condition.sql}`, condition.values);
-        })
-    );
+    return written;
 };
 
 /**
  * Runs a write in a transaction of its own, at read committed, and commits it once `run` returns, or rolls it back if
- * `run` throws. Inside, the app creates the gate from `sources`, decides, and applies through `applier`.
+ * `run` throws or the applier found a conflict (a row changed, or a create's key taken), which `apply` reports as
+ * `conflict`. Inside, the app creates the gate from `sources`, decides, and applies through `applier`.
  *
  * @template T - what `run` returns
  * @param pool - the app's pool, which this never ends
@@ -133,10 +157,16 @@ export const writePgDocuments = async <T>(
     const query = queryOn(client);
     const transaction = async (): Promise<T> => {
         await client.query('BEGIN');
+        // Set by the applier, read once run returns
+        const applied = { isConflicted: false };
         try {
             const result = await run({
                 sources: pgSources(query, writeLocks),
-                applier: async write => applyDocuments(query, write),
+                applier: async write => {
+                    const written = await applyDocuments(query, write);
+                    applied.isConflicted ||= written.includes(null);
+                    return written;
+                },
                 unsafeRawWrite: async (gate, options, text, values) =>
                     gate.unsafeRawWrite('document', options, async () => {
                         await query("SELECT set_config('authz.plan', $1, true)", [
@@ -146,7 +176,8 @@ export const writePgDocuments = async <T>(
                         return rowCount;
                     }),
             });
-            await client.query('COMMIT');
+            // A conflict leaves the approval's other rows written: undo them, so all or nothing holds
+            await client.query(applied.isConflicted ? 'ROLLBACK' : 'COMMIT');
             return result;
         } catch (error) {
             await client.query('ROLLBACK');

@@ -234,7 +234,7 @@ const result = await writePgDocuments(pool, async write => {
 });
 ```
 
-The transaction commits when the callback returns and rolls back when it throws. A gate is spent once it applies, so a second write takes a new gate, and here a new transaction.
+The transaction commits when the callback returns, and rolls back when it throws or the applier found a conflict (below). A gate is spent once it applies, so a second write, or a retry after `conflict`, takes a new gate, and here a new transaction.
 
 ### What a write locks
 
@@ -249,17 +249,20 @@ The write's loaders are the read loaders with a lock clause. Locked rows stay as
 
 `FOR SHARE` and not `FOR KEY SHARE`: a revoke that's an `UPDATE` of a column that isn't part of a key (say, setting `revoked_at`) goes straight past `FOR KEY SHARE`. Only the rows a decision loads are locked, and the gate loads only what it needs to decide.
 
+Two costs come with this. The share lock on the subject's `users` row makes any update of that row (a profile edit, say) wait until the subject's open writes commit. And a legal hold is only safe if whoever places one locks the document first (`SELECT ... FOR UPDATE`, then the insert, in one transaction): nothing in the schema enforces that, so it is a rule for every writer of `legal_holds`.
+
 The gate keeps every row and fact it loads, and never loads one again. So the gate that decides a write must be made from the transaction's sources, after `BEGIN`: a gate made earlier, on the pool's sources, would decide on what it read without any lock.
 
 ### The applier
 
-The applier writes each row the approval holds, as one statement, and returns it as written:
+The applier writes each row the approval holds, as one statement, one after another on the transaction's client, and returns it as written:
 
-- An update sets only the columns that changed, `WHERE` every column still has the value the gate decided on (`IS NOT DISTINCT FROM`, so nulls match). With the row locked that's belt and braces; without the lock, it's what stops a write landing on a row someone else changed since.
-- A create inserts with `ON CONFLICT (id) DO NOTHING`, since the gate doesn't check that a key is free.
+- An update sets only the columns that changed, `WHERE` the key is `=` the row's and every other column still has the value the gate decided on (`IS NOT DISTINCT FROM`, so nulls match; no index serves it, so the key is matched with `=`, which the primary key serves). With the row locked that's belt and braces; without the lock, it's what stops a write landing on a row someone else changed since.
+- An update that changes nothing (a patch of values the row already holds) is approved with an empty `set`: the applier writes nothing and reads the row back under the same condition.
+- A create only inserts, with `ON CONFLICT (id) DO NOTHING`: the gate doesn't check that a key is free, and the row holding it may be one the writer can't see. An upsert here would overwrite that row with only the create rules checked.
 - A delete deletes `WHERE` the row is as decided. A document's shares go with it (`ON DELETE CASCADE`); a held one can't be written at all.
 
-A statement that finds nothing returns `null`, which `apply` reports as `conflict`. Whatever the applier returns is checked against the approval: a row that came back different fails with `LamassuApplyError`. A timestamp the app handed in as a `Date` is stored as its milliseconds.
+A statement that finds nothing returns `null`, which `apply` reports as `conflict`. By then the approval's other rows are written, so the write rolls the transaction back, and an all-or-nothing approval writes all its rows or none. Whatever the applier returns is checked against the approval: a row that came back different fails with `LamassuApplyError`. A timestamp the app handed in as a `Date` is stored as its milliseconds.
 
 ### The tripwire
 
@@ -323,7 +326,7 @@ The tests run against a Postgres database of their own per test, from [pg-dolly]
 
 A walk through `gate.page`, two documents a page, returns the same pages from both modules, and the documents the reference model allows. Another test reads `sharedWithMe` through `fromKeys`.
 
-[The write tests](./test/integration/writes.spec.ts) apply each kind of write, check the tripwire, and run the races, for each data module, each race on two connections, waiting until Postgres reports one blocked on a lock before going on:
+[The write tests](./test/integration/writes.spec.ts) apply each kind of write (a create over a taken key, an update that changes nothing, and an all-or-nothing approval that conflicts on one row and writes none among them), check that statements go one at a time and match the key by its index, check the tripwire, and run the races, for each data module, each race on two connections, waiting until Postgres reports one blocked on a lock before going on:
 
 - bob decides to archive document 1 as an admin of org 1, then his admin role is revoked: the revoke waits for the archive to commit.
 - The revoke is made but not committed, then bob decides: his write waits, and once the revoke commits it decides without the role, and finds nothing to archive.
@@ -378,5 +381,4 @@ Run on 2026-12-13, in the devcontainer: an OrbStack Linux VM on Apple silicon wi
 - Writing orgs and folders. Keeping `org_closure` and `folder_closure` up to date when an org or folder moves is the app's job, in the same transaction as the move.
 - Shares to groups. A `keyAndSubject` relation matches the subject alone; a share to a group the user belongs to would need a view joining shares to group membership, as the relation the binding names.
 - Migrations. `schema.sql` is the source of the schema, and the Drizzle tables describe only the columns the module reads, with nothing to check them against it but the tests.
-- Signed cursors. `nextCursor` is the key of the last candidate looked at, which may be a document the user can't see. Ids here are not secret; sign or encrypt the cursor where they are.
 - Listing folders, and other views such as a document's body: one view keeps the example small.

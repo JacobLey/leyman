@@ -238,7 +238,9 @@ export interface DocumentsWrite<Statement extends readonly unknown[]> {
      */
     readonly sources: Sources<DocumentsPolicy>;
     /**
-     * Writes an approval's rows on the transaction, each only if the row is still as the gate decided on it.
+     * Writes an approval's rows on the transaction, each only if the row is still as the gate decided on it: a create
+     * only inserts, and an update with nothing to set reads the row back. A row it finds changed, or a create's key
+     * taken, makes the transaction roll back when the callback returns, so `apply`'s `conflict` writes nothing.
      */
     readonly applier: Applier<DocumentInput>;
     /**

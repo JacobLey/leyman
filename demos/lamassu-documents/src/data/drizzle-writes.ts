@@ -3,7 +3,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import type { ApplierInput } from 'lamassu';
 import type { DrizzleLocks, DrizzleQueries } from '#internal/data/drizzle.js';
 import type { DocumentInput, DocumentRow, DocumentsWrite } from '#internal/lib/policy.js';
-import { and, eq, getTableColumns, isNull, sql } from 'drizzle-orm';
+import { and, eq, getTableColumns, isNull, sql, TransactionRollbackError } from 'drizzle-orm';
 import { drizzleSources } from '#internal/data/drizzle.js';
 import { documents } from '#internal/data/tables.js';
 
@@ -73,9 +73,41 @@ const setPlan = async (tx: DrizzleQueries, plan: string): Promise<void> => {
 };
 
 /**
- * Writes each row of an approval, as one statement a row, and returns each as written, or null where the row has
- * changed since the gate decided on it (or, for a create, where its key is taken). The gate compares what this
- * returns with what it approved.
+ * Writes one row of an approval and returns it as written, or null: a create inserts and never updates, so a key that
+ * is taken (perhaps by a row the writer can't see) writes nothing; an update or delete holds only while the row is as
+ * the gate decided on it; an update that changes nothing writes nothing and reads the row back under that condition.
+ *
+ * @param tx - the transaction
+ * @param write - the approved rows
+ * @param index - the row's index among them
+ * @returns its statement's rows: the row, or none
+ */
+const writeOne = async (
+    tx: DrizzleQueries,
+    write: ApplierInput<DocumentInput>,
+    index: number
+): Promise<readonly DocumentRow[]> => {
+    if (write.kind === 'create') {
+        return tx
+            .insert(documents)
+            .values(storedRow(write.rows[index]!.row) as DocumentRow)
+            .onConflictDoNothing({ target: documents.id })
+            .returning();
+    }
+    if (write.kind === 'update') {
+        const { set, before } = write.rows[index]!;
+        // Drizzle refuses an update with nothing to set
+        return Object.keys(set).length === 0
+            ? tx.select().from(documents).where(unchanged(before))
+            : tx.update(documents).set(storedRow(set)).where(unchanged(before)).returning();
+    }
+    return tx.delete(documents).where(unchanged(write.rows[index]!.before)).returning();
+};
+
+/**
+ * Writes each row of an approval, one statement a row, and returns each as written, or null where the row has changed
+ * since the gate decided on it (or, for a create, where its key is taken). The gate compares what this returns with
+ * what it approved.
  *
  * @param tx - the transaction
  * @param write - the approved rows
@@ -87,41 +119,19 @@ const applyDocuments = async (
 ): Promise<readonly (DocumentRow | null)[]> => {
     // Named for the op
     await setPlan(tx, [write.resource, write.op].join('.'));
-    const one = async (rows: Promise<readonly DocumentRow[]>): Promise<DocumentRow | null> => {
-        const [row] = await rows;
-        return row ?? null;
-    };
-    // A transaction's client runs one query at a time, in the order sent
-    if (write.kind === 'create') {
-        return Promise.all(
-            write.rows.map(async ({ row }) =>
-                one(
-                    tx
-                        .insert(documents)
-                        .values(storedRow(row) as DocumentRow)
-                        .onConflictDoNothing({ target: documents.id })
-                        .returning()
-                )
-            )
-        );
+    const written: (DocumentRow | null)[] = [];
+    // One at a time: a transaction's client runs one query at a time, and pg refuses to queue them from 9.0
+    for (const index of write.rows.keys()) {
+        const [row] = await writeOne(tx, write, index);
+        written.push(row ?? null);
     }
-    if (write.kind === 'update') {
-        return Promise.all(
-            write.rows.map(async ({ set, before }) =>
-                one(tx.update(documents).set(storedRow(set)).where(unchanged(before)).returning())
-            )
-        );
-    }
-    return Promise.all(
-        write.rows.map(async ({ before }) =>
-            one(tx.delete(documents).where(unchanged(before)).returning())
-        )
-    );
+    return written;
 };
 
 /**
  * Runs a write in a Drizzle transaction, at read committed, which commits once `run` returns, or rolls back if `run`
- * throws. Inside, the app creates the gate from `sources`, decides, and applies through `applier`.
+ * throws or the applier found a conflict (a row changed, or a create's key taken), which `apply` reports as
+ * `conflict`. Inside, the app creates the gate from `sources`, decides, and applies through `applier`.
  *
  * @template T - what `run` returns
  * @param db - the app's Drizzle database on node-postgres, whose pool this never ends
@@ -132,16 +142,38 @@ const applyDocuments = async (
 export const writeDrizzleDocuments = async <T>(
     db: NodePgDatabase,
     run: (write: DocumentsWrite<DrizzleStatement>) => Promise<T>
-): Promise<T> =>
-    db.transaction(async tx =>
-        run({
-            sources: drizzleSources(tx, writeLocks),
-            applier: async write => applyDocuments(tx, write),
-            unsafeRawWrite: async (gate, options, statement) =>
-                gate.unsafeRawWrite('document', options, async () => {
-                    await setPlan(tx, ['unsafe', options.reason].join(':'));
-                    const { rowCount } = await tx.execute(statement);
-                    return rowCount;
-                }),
-        })
-    );
+): Promise<T> => {
+    // What run returned, kept for when the transaction is rolled back on a conflict
+    const rolledBack: { kept: { readonly result: T } | null } = { kept: null };
+    try {
+        return await db.transaction(async tx => {
+            // Set by the applier, read once run returns
+            const applied = { isConflicted: false };
+            const result = await run({
+                sources: drizzleSources(tx, writeLocks),
+                applier: async write => {
+                    const written = await applyDocuments(tx, write);
+                    applied.isConflicted ||= written.includes(null);
+                    return written;
+                },
+                unsafeRawWrite: async (gate, options, statement) =>
+                    gate.unsafeRawWrite('document', options, async () => {
+                        await setPlan(tx, ['unsafe', options.reason].join(':'));
+                        const { rowCount } = await tx.execute(statement);
+                        return rowCount;
+                    }),
+            });
+            // A conflict leaves the approval's other rows written: undo them, so all or nothing holds
+            if (applied.isConflicted) {
+                rolledBack.kept = { result };
+                tx.rollback();
+            }
+            return result;
+        });
+    } catch (error) {
+        if (error instanceof TransactionRollbackError && rolledBack.kept !== null) {
+            return rolledBack.kept.result;
+        }
+        throw error;
+    }
+};

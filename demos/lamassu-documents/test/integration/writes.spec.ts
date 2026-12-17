@@ -1,5 +1,5 @@
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import type {
     DocumentInput,
     DocumentsPolicy,
@@ -10,6 +10,7 @@ import type {
 import type { Applier, AuditEntry, Authorized, Gate, GateOptions } from 'lamassu';
 import { setTimeout } from 'node:timers/promises';
 import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
 import {
     documentsPolicy,
     writeDrizzleDocuments,
@@ -122,6 +123,107 @@ const envelopeOf = (title: string) => {
     };
 };
 
+/**
+ * A new document of ada's in workspace 2.
+ *
+ * @param id - its key
+ * @returns the row, as a create request takes it
+ */
+const newDocument = (id: number) => ({
+    id,
+    workspaceId: 2,
+    orgId: 2,
+    recipientOrgId: null,
+    folderId: 22,
+    createdBy: users.ada,
+    createdAt: NOW,
+    archivedAt: null,
+    title: `Minutes ${id}`,
+});
+
+/**
+ * A query a client sent.
+ */
+interface Sent {
+    readonly text: string;
+    readonly values: readonly unknown[];
+}
+
+/**
+ * Wraps a pool so every client it lends records what it sends, and how many of its queries were in flight at once.
+ *
+ * @param pool - the test's pool
+ * @returns the wrapped pool, the queries sent, and the most in flight on one client at once
+ */
+const watch = (
+    pool: Pool
+): { readonly pool: Pool; readonly sent: readonly Sent[]; readonly mostAtOnce: () => number } => {
+    const sent: Sent[] = [];
+    let most = 0;
+    const connect = async (): Promise<PoolClient> => {
+        const client = await pool.connect();
+        let inFlight = 0;
+        const query = client.query.bind(client) as (...args: unknown[]) => Promise<unknown>;
+        return new Proxy(client, {
+            get: (target, name, receiver): unknown =>
+                name === 'query'
+                    ? async (
+                          config: string | { text: string; values?: unknown[] },
+                          values?: unknown[]
+                      ) => {
+                          const text = typeof config === 'string' ? config : config.text;
+                          sent.push({
+                              text,
+                              values:
+                                  values ?? (typeof config === 'string' ? [] : config.values) ?? [],
+                          });
+                          inFlight += 1;
+                          most = Math.max(most, inFlight);
+                          try {
+                              return await (values === undefined
+                                  ? query(config)
+                                  : query(config, values));
+                          } finally {
+                              inFlight -= 1;
+                          }
+                      }
+                    : Reflect.get(target, name, receiver),
+        });
+    };
+    return {
+        sent,
+        pool: new Proxy(pool, {
+            get: (target, name, receiver): unknown =>
+                name === 'connect' ? connect : Reflect.get(target, name, receiver),
+        }),
+        mostAtOnce: () => most,
+    };
+};
+
+/**
+ * Plans a statement with sequential scans off, so an index that can serve it is used.
+ *
+ * @param pool - the test's pool, on which it is planned
+ * @param statement - a statement a client sent, with its values
+ * @returns the plan, as EXPLAIN writes it
+ */
+const planOf = async (pool: Pool, statement: Sent): Promise<string> => {
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        await client.query('SET LOCAL enable_seqscan = off');
+        // One column a line, named QUERY PLAN
+        const { rows } = await client.query<Record<string, string>>({
+            text: `EXPLAIN ${statement.text}`,
+            values: [...statement.values],
+        });
+        return rows.flatMap(row => Object.values(row)).join('\n');
+    } finally {
+        await client.query('ROLLBACK');
+        client.release();
+    }
+};
+
 const rename = (title: string) =>
     ({ op: 'rename', key: { id: 2 }, patch: { title }, views: ['envelope'] }) as const;
 const archive = { op: 'archive', key: { id: 1 }, patch: { archivedAt: NOW }, views: [] } as const;
@@ -209,6 +311,74 @@ const writeSuite = <Statement extends readonly unknown[]>(
                     });
                     // A create doesn't check that its key is free: the insert finds it taken
                     expect(await created(2)).to.deep.equal({ outcome: 'conflict' });
+                    // Even by a row ada can't see, which the insert never overwrites
+                    const hidden = await stored(pool, 4);
+                    expect(await created(4)).to.deep.equal({ outcome: 'conflict' });
+                    expect(await stored(pool, 4)).to.deep.equal(hidden);
+                }
+            );
+
+            withData.test(
+                'Rolls back every row of an approval when one conflicts',
+                async ({ pool, db }) => {
+                    const applied = await module.transaction({ pool, db }, async write => {
+                        const gate = gateFor(ada, write.sources);
+                        const decided = await gate.authorizeMany('document', {
+                            op: 'create',
+                            rows: [newDocument(100), newDocument(2), newDocument(101)],
+                            views: [],
+                            mode: 'all-or-nothing',
+                        });
+                        expect(decided.outcome).to.equal('approved');
+                        return decided.outcome === 'approved'
+                            ? gate.apply(decided.approval, write.applier)
+                            : decided;
+                    });
+                    // Key 2 is taken: 100 was inserted before it, and rolled back with it
+                    expect(applied).to.deep.equal({ outcome: 'conflict' });
+                    expect(await stored(pool, 100)).to.equal(null);
+                    expect(await stored(pool, 101)).to.equal(null);
+                }
+            );
+
+            withData.test(
+                'Approves and applies an update that changes nothing, writing nothing',
+                async ({ pool, db }) => {
+                    const applied = await module.transaction({ pool, db }, async write => {
+                        const gate = gateFor(ada, write.sources);
+                        const decided = await gate.authorize('document', rename('Team plan'));
+                        return applyIfApproved(gate, decided, write.applier);
+                    });
+                    expect(applied).to.deep.equal({
+                        outcome: 'ok',
+                        after: envelopeOf('Team plan'),
+                    });
+                }
+            );
+
+            withData.test(
+                'Sends one statement at a time, matching the key by its index',
+                async ({ pool }) => {
+                    const watched = watch(pool);
+                    const on = { pool: watched.pool, db: drizzle({ client: watched.pool }) };
+                    await module.transaction(on, async write => {
+                        const gate = gateFor(ada, write.sources);
+                        const decided = await gate.authorizeMany('document', {
+                            op: 'create',
+                            rows: [newDocument(100), newDocument(101), newDocument(102)],
+                            views: [],
+                            mode: 'all-or-nothing',
+                        });
+                        return applyIfApproved(gate, decided, write.applier);
+                    });
+                    await module.transaction(on, async write => {
+                        const gate = gateFor(ada, write.sources);
+                        const decided = await gate.authorize('document', rename('Renamed'));
+                        return applyIfApproved(gate, decided, write.applier);
+                    });
+                    expect(watched.mostAtOnce()).to.equal(1);
+                    const update = watched.sent.find(sent => /^update/iv.test(sent.text));
+                    expect(await planOf(pool, update!)).to.include('Index Scan');
                 }
             );
 
