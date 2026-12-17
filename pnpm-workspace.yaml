@@ -130,17 +130,6 @@ overrides:
   # version itself, so 7.0 alongside the classic backend is fine.
   # @drop-when released https://github.com/typescript-eslint/typescript-eslint/issues/13294 tagged v*
   '@typescript-eslint/typescript-estree>@typescript/native:peer': ~7.0.0 || >=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
-  # miniflare 4 (7.28.0) and wrangler's miniflare 5 prerelease (7.29.1) pin undici exactly, below the advisory fixes
-  # in 7.30.1. Remove once neither pins a version below that.
-  undici@7: ^7.30.1
-  # Both pin ws exactly at 8.21.0 too, below the pong memory exhaustion fix in 8.23.0. Remove once neither pins a
-  # version below that.
-  ws@8: ^8.23.0
-  # fork-manifest:repo-only
-  # miniflare 4 pins sharp exactly at 0.35.2 (libheif and librsvg advisories fixed in 0.35.5), and its stable line
-  # has had no release since. Remove once a miniflare 4 release depends on >=0.35.5.
-  miniflare>sharp: 0.35.5
-  # fork-manifest:end
   # fork-manifest:repo-only
   # @stryker-mutator/core 10 depends on typed-rest-client ~2.3.0 (for its dashboard reporter), which pins qs exactly at
   # 6.15.1, below the DoS fixes in 6.16.1. typed-rest-client 3 allows ^6.16.1. Remove once StrykerJS depends on it.
@@ -258,8 +247,7 @@ catalog:
   mdast-util-gfm: ^3.1.0
   mdast-util-to-string: ^4.0.0
   micromark-extension-gfm: ^3.0.0
-  # The stable line, for tests. wrangler 4 ships a 5.x prerelease of its own, whose options are still changing
-  miniflare: ^4.20260730.0
+  miniflare: ^5.20261207.1
   mocha: ^12.0.3
   normalize-exception: ^4.0.1
   nx: ^24.1.1

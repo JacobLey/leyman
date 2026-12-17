@@ -1,5 +1,6 @@
 import type { CacheBucket, Env } from '@leyman/nx-cache-worker';
 import { randomUUID } from 'node:crypto';
+import { readdir, readFile } from 'node:fs/promises';
 import Path from 'node:path';
 import { Miniflare } from 'miniflare';
 import { audience, repositoryId } from './issuer.js';
@@ -7,7 +8,23 @@ import { audience, repositoryId } from './issuer.js';
 /**
  * The built Worker, which `wrangler deploy` bundles.
  */
-const scriptPath = Path.join(import.meta.dirname, '../../dist/worker.js');
+const distPath = Path.join(import.meta.dirname, '../../dist');
+
+/**
+ * Read the built Worker's modules, as `wrangler deploy` would find them.
+ *
+ * @returns every `.js` file the build wrote, by its path in `dist`, as an ES module
+ */
+const readModules = async (): Promise<Record<string, { contents: string; type: 'esm' }>> => {
+    const files = await readdir(distPath, { recursive: true });
+    const paths = files.filter(path => path.endsWith('.js'));
+    const contents = await Promise.all(
+        paths.map(async path => readFile(Path.join(distPath, path), 'utf8'))
+    );
+    return Object.fromEntries(
+        paths.map((path, i) => [path, { contents: contents[i]!, type: 'esm' as const }])
+    );
+};
 
 /**
  * Run the Worker on workerd, the runtime Cloudflare runs it on, with an R2 bucket of its own (in memory).
@@ -24,13 +41,27 @@ export const startWorker = async (issuer: string): Promise<{ env: Env; miniflare
         repositoryId,
     };
     const miniflare = new Miniflare({
-        bindings: vars,
-        // The same as `wrangler.jsonc`'s
-        compatibilityDate: '2026-08-06',
-        modules: true,
-        modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }],
-        r2Buckets: ['cache'],
-        scriptPath,
+        // Shares nothing with other Miniflare processes on the machine
+        enableDevRegistry: false,
+        workers: [
+            {
+                config: {
+                    // The same as `wrangler.jsonc`'s
+                    compatibilityDate: '2026-12-07',
+                    env: {
+                        ...Object.fromEntries(
+                            Object.entries(vars).map(([name, value]) => [
+                                name,
+                                { type: 'text', value },
+                            ])
+                        ),
+                        cache: { name: 'cache', type: 'r2' },
+                    },
+                    manifest: { mainModule: 'worker.js', modules: await readModules() },
+                    name: 'leyman-nx-cache',
+                },
+            },
+        ],
     });
     await miniflare.ready;
     const r2 = (await miniflare.getR2Bucket('cache')) as unknown as CacheBucket & {

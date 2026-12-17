@@ -7,7 +7,7 @@
   "main": "dist/worker.js",
   // The newest date the tests' Miniflare (and its workerd) supports, so tests run with the same runtime behavior.
   // Keep in sync with `compatibilityDate` in `test/helpers/miniflare.ts`
-  "compatibility_date": "2026-08-06",
+  "compatibility_date": "2026-12-07",
   "workers_dev": true,
   "preview_urls": false,
   "r2_buckets": [
