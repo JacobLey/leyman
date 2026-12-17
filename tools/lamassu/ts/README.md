@@ -163,11 +163,11 @@ A rule can only become a query if everything it reads is in the database. Column
 
 ### Pages and counts
 
-`gate.page(resource, { views, fetch, limit, maxFetches })` lists rows a page at a time. Your `fetch` gets `{ after, limit, scope }` and returns at most `limit` candidate rows after the key `after`, in key order; it can run a translator's query for the scope, a query of your own, or ignore the scope. A fetcher whose query the gate has no say over, like a join, returns `{ keys }` instead, and the gate loads those rows through your `load`, as `fromKeys` does. The gate decides each candidate, so a fetcher that returns too much is slow, never leaky. A page fetches `batchSize` candidates at a time (`limit` by default) until it has `limit` visible rows, the candidates run out, or it has fetched `maxFetches` times. There is no time budget: how much a page may cost is your call, and a page can come back short, or empty, with a `nextCursor` to go on from. A fetcher that returns a key it returned before in the walk, or the key it was asked to come after, fails the call with `LamassuLoaderError` rather than counting a row twice.
+`gate.page(resource, { views, fetch, cursor, limit, maxFetches })` lists rows a page at a time. Your `fetch` gets `{ after, limit, scope }` and returns at most `limit` candidate rows that come after the key `after` in an order of its own (the gate doesn't check the order, only that no key comes back twice); it can run a translator's query for the scope, a query of your own, or ignore the scope. A fetcher whose query the gate has no say over, like a join, returns `{ keys }` instead, and the gate loads those rows through your `load`, as `fromKeys` does. The gate decides each candidate, so a fetcher that returns too much is slow, never leaky. A page fetches `batchSize` candidates at a time (`limit` by default) until it has `limit` visible rows, the candidates run out, or it has fetched `maxFetches` times. There is no time budget: how much a page may cost is your call, and a page can come back short, or empty, with a `nextCursor` to go on from. A fetcher that returns a key it returned before in the walk, or the key it was asked to come after, fails the call with `LamassuLoaderError` rather than counting a row twice.
 
 `nextCursor` names the last candidate looked at, which may be a row the principal can't see, and comes back from a client as the next `after`. So every walk says how its cursors cross, with a required `cursor` option: `{ seal, open }`, two functions of yours that seal a key into a string with your own secret (an authenticated cipher such as AES-GCM) and open it again, or `'unsafePlain'` for plain keys, only where the caller is your own code. With a seal, `nextCursor` and `after` are strings. A cursor `open` throws on, or that opens to something other than a key of the resource with values of its types, fails the call with `LamassuUsageError` before anything is fetched; the gate holds no secret of its own.
 
-`gate.countVisible(resource, { views, fetch, batchSize, maxFetches })` counts the same way. `gate.countExact(resource, { views, count })` hands an exact scope to your `count` (a translator's `count` query) and returns its answer without gating any row; it throws `LamassuUsageError` unless `describePolicy` reports each view's scope exact for the principal's kind, so whether an endpoint can count never depends on who is asking. `gate.unsafeUncheckedAggregate(resource, { reason }, run)` is for a fixed query the gate can't check row by row, such as a total across everyone: it reports the reason to the audit sink, then runs it.
+`gate.countVisible(resource, { views, fetch, cursor, batchSize, maxFetches })` counts the same way. `gate.countExact(resource, { views, count })` hands an exact scope to your `count` (a translator's `count` query) and returns its answer without gating any row; it throws `LamassuUsageError` unless `describePolicy` reports each view's scope exact for the principal's kind, so whether an endpoint can count never depends on who is asking. `gate.unsafeUncheckedAggregate(resource, { reason }, run)` is for a fixed query the gate can't check row by row, such as a total across everyone: it reports the reason to the audit sink, then runs it.
 
 ### Unchecked rows and raw queries
 
@@ -196,6 +196,18 @@ export default [
 ```
 
 A raw query, or an ORM's, needs one more step. A join can hand back one row's key with another row's columns, and the gate would check the first row and return the second's data. `gate.fromKeys(resource, keys, { views, mode })` reads only the key of each row such a query returned, loads the rows by key through your `load`, and gates those. `mode` is required, since whether a denied row is dropped or fails the request is a choice no default should make: `'filter'` returns the visible rows and how many were denied, a key with no row counting as denied, as `filter` does; `'require'` returns every row, as `require` does, or throws `LamassuDeniedError`, where a key with no row has a verdict decided by `not-found`.
+
+`gate.read(resource, key, { views })` loads one row by key and gates it, a row that doesn't exist and one that is denied both coming back `{ found: false }`. It loads one key at a time: for many keys, `fromKeys` loads them in one batch.
+
+Which call takes rows from where:
+
+| Rows                                                                      | Call                   | Why                                                                          |
+| ------------------------------------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------- |
+| selected from the resource's own table, every column as stored            | `filter` or `require`  | the gate decides on the columns it is handed                                 |
+| from a join, a raw query or an ORM's, where a column may be another row's | `fromKeys`             | only the key is read; the row is loaded through `load`                       |
+| a page or count whose query is a join                                     | a fetcher's `{ keys }` | the same, inside `page` and `countVisible`                                   |
+| a copy that may be stale: a cache, a search index                         | `fromCopies`           | decides only what a stale copy can't get wrong; the rest come back `recheck` |
+| one row by key                                                            | `read`                 | loads and gates it, telling a missing row from a denied one to no one        |
 
 `ResourceLoader`, `RowFactLoader`, `ViewerFactLoader` and `CandidateFetcher` type each function from the policy's types (`TypesOfPolicy<typeof policy>`), for a data module written apart from `createGate`.
 
@@ -268,9 +280,9 @@ const { visible, nextCursor } = await gate.page('document', {
 
 `where(scope)` is the filter alone, for a query of your own; `page` reads candidate rows in key order, after the key of the last row of the page before, with one `SELECT` per allow rule merged by `UNION`, so each can use its own index; `count` counts them. A column not listed has its own name. Placeholders carry no casts: Postgres infers each from the column it is compared with. The SQL means what the scope means, `NULL`s included, so an exact scope selects exactly what the gate allows; still hand what it returns to the gate (as `page` does), which also checks the widened rules and picks the views.
 
-That holds on two assumptions the gate can't check. Strings compare by code unit, as the gate compares them: a column of `char(n)` (which ignores trailing spaces), `citext`, or a nondeterministic collation matches rows the gate doesn't, so keep compared columns `text` or `varchar` with a deterministic collation. And a table behind a record or boolean fact holds at most one row per key (and subject): give it a unique constraint. `checkRelation` flags such duplicates in the rows a test seeds.
+That holds on two assumptions the gate can't check. Strings compare by code unit, as the gate compares them: a column of `char(n)` (which ignores trailing spaces), `citext`, or a nondeterministic collation matches rows the gate doesn't, so keep compared columns `text` or `varchar` with a deterministic collation. The same goes for any column whose type compares values the gate holds as different strings: a `uuid` matches `'A0EE…'` and `'a0ee…'` alike, a `numeric` `'1.0'` and `'1'`, and an enum compares by declaration order, not code unit, under `<`. Hand the gate such values as the database writes them back (a `uuid` lower case), or compare them only with `eq` on values that came from the database. And a table behind a record or boolean fact holds at most one row per key (and subject): give it a unique constraint. `checkRelation` flags such duplicates in the rows a test seeds.
 
-Timestamps are compared as epoch milliseconds, so a `timestamptz` column needs a `bigint` column or a view beside it.
+Timestamps are compared as epoch milliseconds, so a `timestamptz` column needs a column or a view beside it holding them, read back as a number (the gate takes a `bigint` for an `integer`, not yet for a `timestamp`).
 
 ### Values from a database
 
@@ -283,12 +295,12 @@ Rules decide on the number. Rows come back as they were handed in, from the gate
 
 What still needs mapping before the gate sees it:
 
-| Source  | Returns                                                                 | For the gate                                                            |
-| ------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------- |
-| `pg`    | `int8` (`bigint`) and `numeric` as strings, `int8[]` as strings         | parse them: `types.setTypeParser(20, BigInt)` (and 1016 for `int8[]`)   |
-| `pg`    | `date` as a `Date` at local midnight                                    | a `date` is no timestamp: read it as text, or declare a `bigint` column |
-| Prisma  | `Decimal` for `Decimal` columns                                         | map to a number, or keep it out of the policy's columns                 |
-| Drizzle | `bigint({ mode: 'number' \| 'bigint' })`, `timestamp({ mode: 'date' })` | as they are; `mode: 'string'` needs parsing                             |
+| Source  | Returns                                                                 | For the gate                                                                                                                                                                                                                |
+| ------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pg`    | `int8` (`bigint`) and `numeric` as strings, `int8[]` as strings         | parse `int8` with `types.setTypeParser(20, BigInt)`, and `int8[]` (1016) with an array parser, such as `postgres-array`'s `parse(text, BigInt)`; a timestamp's milliseconds as `float8`, since a `bigint` is no `timestamp` |
+| `pg`    | `date` as a `Date` at local midnight                                    | a `date` is no timestamp: read it as text, or declare a `bigint` column                                                                                                                                                     |
+| Prisma  | `Decimal` for `Decimal` columns                                         | map to a number, or keep it out of the policy's columns                                                                                                                                                                     |
+| Drizzle | `bigint({ mode: 'number' \| 'bigint' })`, `timestamp({ mode: 'date' })` | as they are; `mode: 'string'` needs parsing                                                                                                                                                                                 |
 
 ### Writes
 
@@ -331,20 +343,22 @@ const policy = buildPolicy(schema, {
     document: $ => {
         const author = $.rule('author', $.eq($.col('createdBy'), $.subject()));
         const member = $.rule('member', $.in($.col('workspaceId'), $.fact('memberWorkspaces')));
+        const seesFolder = $.rule('seesFolder', $.visible('folder.envelope', ['folderId']));
         return {
             views: { envelope: { allow: [author, member] } },
             writes: {
                 // A row the writer can't see is one it can't write: not found
                 target: 'envelope',
                 // Filing a document in a folder needs that folder's envelope
-                references: { folderId: { allow: [$.rule('seesFolder', $.visible('folder.envelope', ['folderId']))] } },
+                references: { folderId: { allow: [seesFolder] } },
                 // Every column that isn't immutable is in exactly one group
                 groups: {
                     content: {
                         columns: ['title'],
                         rules: { allow: [author, member], deny: [$.rule('blank', $.eq($.after('title'), ''))] },
                     },
-                    filing: { columns: ['folderId'], leave: { allow: [member] }, enter: { allow: [member] } },
+                    // Leave is decided on the row as it is (the folder it leaves), enter on the row as it is left
+                    filing: { columns: ['folderId'], leave: { allow: [seesFolder] }, enter: { allow: [author] } },
                     status: {
                         columns: ['status'],
                         transitions: [{ from: 'draft', to: 'published', rules: { allow: [author] } }],
@@ -459,4 +473,4 @@ A policy is plain data, with a JSON Schema at `lamassu/policy.schema.json`. `pol
 
 `Policy` is a type only: a policy comes from `buildPolicy` or `definePolicy`.
 
-Errors extend `LamassuError`: `LamassuPolicyError`, `LamassuUsageError`, `LamassuRowError`, `LamassuLoaderError`, `LamassuCodeRuleError`, `LamassuDeniedError` and `LamassuApplyError`.
+Errors extend `LamassuError`: `LamassuPolicyError`, `LamassuUsageError`, `LamassuRowError`, `LamassuLoaderError`, `LamassuCodeRuleError`, `LamassuDeniedError` and `LamassuApplyError`. A mistake in the call is thrown, as `LamassuUsageError`; a write request whose values can't be written is an answer, not a mistake, so `authorize` and `authorizeMany` return it as `{ outcome: 'invalid', column, message }`, to report to whoever sent the values.
