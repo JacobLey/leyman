@@ -94,24 +94,6 @@ allowBuilds:
   workerd: false
   # fork-manifest:end
 
-peerDependencyRules:
-  allowedVersions:
-    # No release declares ESLint 10 yet, but they run on it (`@leyman/eslint-config` adapts eslint-plugin-react's rules).
-    # Remove once they do: jsx-eslint/eslint-plugin-jsx-a11y#1081 and jsx-eslint/eslint-plugin-react#4022.
-    # @drop-when released https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/pull/1081
-    eslint-plugin-jsx-a11y>eslint: '10'
-    # @drop-when released https://github.com/jsx-eslint/eslint-plugin-react/pull/4022
-    eslint-plugin-react>eslint: '10'
-    # openapi-typescript declares TypeScript 5 at most, but genever-comparison's runs on 6. Remove once a release
-    # declares 6.
-    # @drop-when released https://github.com/openapi-ts/openapi-typescript/issues/2723 tagged openapi-typescript@*
-    openapi-typescript>typescript: '6'
-    # typescript-estree's optional peer asks for TypeScript 7.1 (its experimental tsgo backend), but packages on the
-    # default catalog have 7.0 under the same name. It's only loaded when the backend is asked for, which checks the
-    # version itself, so 7.0 alongside the classic backend is fine.
-    # @drop-when released https://github.com/typescript-eslint/typescript-eslint/issues/13294 tagged v*
-    '@typescript-eslint/typescript-estree>@typescript/native': '7.0'
-
 packageExtensions:
   # @nx/js imports typescript without declaring it, so pnpm's strict layout can't resolve it. As a peer, it resolves to
   # @leyman/main's.
@@ -131,6 +113,23 @@ packageExtensions:
   # fork-manifest:end
 
 overrides:
+  # A `:peer` override replaces the range a package declares for that peer, so each keeps the declared range and adds
+  # the version used here.
+  # No release declares ESLint 10 yet, but they run on it (`@leyman/eslint-config` adapts eslint-plugin-react's rules).
+  # Remove once they do: jsx-eslint/eslint-plugin-jsx-a11y#1081 and jsx-eslint/eslint-plugin-react#4022.
+  # @drop-when released https://github.com/jsx-eslint/eslint-plugin-jsx-a11y/pull/1081
+  eslint-plugin-jsx-a11y>eslint:peer: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9 || ^10
+  # @drop-when released https://github.com/jsx-eslint/eslint-plugin-react/pull/4022
+  eslint-plugin-react>eslint:peer: ^3 || ^4 || ^5 || ^6 || ^7 || ^8 || ^9.7 || ^10
+  # openapi-typescript declares TypeScript 5 at most, but genever-comparison's runs on 6. Remove once a release
+  # declares 6.
+  # @drop-when released https://github.com/openapi-ts/openapi-typescript/issues/2723 tagged openapi-typescript@*
+  openapi-typescript>typescript:peer: ^5.x || ^6
+  # typescript-estree's optional peer asks for TypeScript 7.1 (its experimental tsgo backend), but packages on the
+  # default catalog have 7.0 under the same name. It's only loaded when the backend is asked for, which checks the
+  # version itself, so 7.0 alongside the classic backend is fine.
+  # @drop-when released https://github.com/typescript-eslint/typescript-eslint/issues/13294 tagged v*
+  '@typescript-eslint/typescript-estree>@typescript/native:peer': ~7.0.0 || >=7.1.0-dev.20261009.1 || >=7.1.0-beta <7.1.0-dev
   # miniflare 4 (7.28.0) and wrangler's miniflare 5 prerelease (7.29.1) pin undici exactly, below the advisory fixes
   # in 7.30.1. Remove once neither pins a version below that.
   undici@7: ^7.30.1
