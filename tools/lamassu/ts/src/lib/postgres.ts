@@ -292,7 +292,7 @@ const checkColumns = (
     names: unknown,
     allowed: readonly string[],
     isComplete: boolean,
-    times: readonly string[] = []
+    times: readonly string[]
 ): void => {
     if (names === undefined && !isComplete) {
         return;
@@ -331,7 +331,7 @@ const checkRelation = (at: string, fact: RowFactDocument, binding: unknown): voi
     }
     checkTable(at, binding);
     const relation = binding as PostgresRelation;
-    checkColumns(`${at}.key`, relation.key, fact.key, true);
+    checkColumns(`${at}.key`, relation.key, fact.key, true, []);
     const used = {
         subject: fact.relation === 'keyAndSubject',
         element: typeof fact.type === 'string' && fact.type.startsWith('set<'),

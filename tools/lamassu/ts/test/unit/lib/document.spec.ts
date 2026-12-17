@@ -247,6 +247,18 @@ suite('checkShape', () => {
         });
     }
 
+    test('Says why a version or a string is refused', () => {
+        expect(shapeError(setAt(copyDocument(), '/lamassu', '0.1'))?.message).to.equal(
+            '/lamassu: must be "0.2", the version of SPEC.md this implementation follows'
+        );
+        expect(
+            shapeError(setAt(copyDocument(), condition, { eq: [operand, { literal: '\u{DFFF}' }] }))
+                ?.message
+        ).to.equal(
+            `${condition}/eq/1/literal: must be well-formed Unicode, with no lone surrogate`
+        );
+    });
+
     for (const [what, pointer, value] of valid) {
         test(`Accepts ${what}, as the JSON Schema does`, () => {
             const document = setAt(copyDocument(), pointer, value);

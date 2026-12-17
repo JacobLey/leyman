@@ -125,7 +125,7 @@ suite('types', () => {
                 -(2n ** 53n),
                 'must be timestamp, got bigint -9007199254740992, not a safe integer',
             ],
-            ['a bigint for a string', 'string', 5n, 'must be string, got bigint 5'],
+            ['a bigint for a string', 'string', 5n, /must be string, got bigint 5$/v],
             ['a string with a lone surrogate', 'string', 'a\u{D800}', 'must be string, got string'],
             [
                 'a set holding a string with a lone surrogate',
