@@ -9,10 +9,7 @@ import { setAt } from '#test/helpers/pointer.js';
 
 type Changes = readonly (readonly [pointer: string, value: unknown])[];
 
-const compile = (
-    changes: Changes = [],
-    implementations: CodeImplementations = {}
-): CompiledPolicy => {
+const compile = (changes: Changes, implementations: CodeImplementations = {}): CompiledPolicy => {
     let document = copyDocument();
     for (const [pointer, value] of changes) {
         document = setAt(document, pointer, value);
@@ -654,7 +651,7 @@ suite('analyze', () => {
     });
 
     test('Places each rule at the tier of the last fact it reads', () => {
-        const policy = compile();
+        const policy = compile([]);
         const shared = rule(policy, 'allow', 3);
         expect(shared?.tiers).to.deep.equal([4]);
         expect(shared?.tier).to.equal(4);
@@ -847,7 +844,7 @@ suite('analyze', () => {
     });
 
     test('Lists delegations, including those of near rules, and their depth', () => {
-        const policy = compile();
+        const policy = compile([]);
         // Resources in code-unit order, whatever order the document lists them in
         expect(policy.delegations).to.deep.equal([
             { from: 'attachment.content', to: 'document.body' },

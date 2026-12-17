@@ -30,7 +30,7 @@ const ada: Principal<string, `${string}.${string}`> = { kind: 'user', id: 'ada' 
 const d1 = writesWorld.resources.document.rows[0]!;
 
 const gateOf = (
-    principal: Principal<string, `${string}.${string}`> = ada,
+    principal: Principal<string, `${string}.${string}`>,
     world: MemoryWorld = writesWorld
 ): {
     readonly gate: LooseGate;
@@ -101,7 +101,7 @@ const approvalOf = async (
 
 suite('authorize a create', () => {
     test('Approves a new row the rules allow, and applies exactly it', async () => {
-        const { gate, log } = gateOf();
+        const { gate, log } = gateOf(ada);
         const decided = await gate.authorize('document', {
             op: 'create',
             row: newDocument,
@@ -146,7 +146,7 @@ suite('authorize a create', () => {
     });
 
     test('Returns no row without views, and checks no reference that is null', async () => {
-        const { gate, log } = gateOf();
+        const { gate, log } = gateOf(ada);
         const approval = await approvalOf(
             gate.authorize('document', {
                 op: 'create',
@@ -159,7 +159,7 @@ suite('authorize a create', () => {
     });
 
     test('Forbids a create its rules, references or after view deny, naming each check', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const decided = await gate.authorize('document', {
             op: 'create',
             row: { ...newDocument, workspaceId: 'w2', folderId: 'f2', createdBy: 'bob' },
@@ -187,7 +187,7 @@ suite('authorize a create', () => {
     });
 
     test('Reports a new row that is missing a column, has another, or holds a bad value', async () => {
-        const { gate, log } = gateOf();
+        const { gate, log } = gateOf(ada);
         const missing = without(newDocument, 'archivedAt');
         const cases: readonly (readonly [Row, string, string])[] = [
             [missing, 'archivedAt', 'is missing: a new row holds every column'],
@@ -214,7 +214,7 @@ suite('authorize a create', () => {
 
 suite('authorize an update', () => {
     test('Approves an edit, giving the applier only the columns it changes', async () => {
-        const { gate, log } = gateOf();
+        const { gate, log } = gateOf(ada);
         const approval = await approvalOf(
             gate.authorize('document', {
                 op: 'edit',
@@ -249,7 +249,7 @@ suite('authorize an update', () => {
     });
 
     test('Checks only the update rules when nothing changes', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const approval = await approvalOf(
             gate.authorize('document', {
                 op: 'publish',
@@ -264,7 +264,7 @@ suite('authorize an update', () => {
     });
 
     test('Forbids an update its rule set and a changed group deny, each named', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const decided = await gate.authorize('document', {
             op: 'edit',
             key: { id: 'd4' },
@@ -282,7 +282,7 @@ suite('authorize an update', () => {
     });
 
     test('Reports a key with no row, or a row the principal cannot target, as not found', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         for (const id of ['d2', 'd99']) {
             expect(
                 await gate.authorize('document', {
@@ -296,7 +296,7 @@ suite('authorize an update', () => {
     });
 
     test('Follows the transition table, and forbids a change it has no entry for', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         await approvalOf(
             gate.authorize('document', {
                 op: 'publish',
@@ -331,7 +331,7 @@ suite('authorize an update', () => {
     });
 
     test('Checks leaving and entering on a move, and the reference of the column it changes', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const decided = await gate.authorize('document', {
             op: 'move',
             key: { id: 'd1' },
@@ -352,7 +352,7 @@ suite('authorize an update', () => {
     });
 
     test('Reads the value after an update in the rules that see the change', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         await approvalOf(
             gate.authorize('share', {
                 op: 'regrant',
@@ -373,7 +373,7 @@ suite('authorize an update', () => {
     });
 
     test("Reports a patch column the op doesn't write, or a bad value, before loading", async () => {
-        const { gate, log } = gateOf();
+        const { gate, log } = gateOf(ada);
         const cases: readonly (readonly [Row, string, string])[] = [
             [
                 { title: 'x', status: 'published' },
@@ -418,7 +418,7 @@ suite('authorize an update', () => {
 
 suite('authorize a delete', () => {
     test('Approves a delete, applying it with the row as it was', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const approval = await approvalOf(
             gate.authorize('document', { op: 'delete', key: { id: 'd1' } })
         );
@@ -438,7 +438,7 @@ suite('authorize a delete', () => {
     });
 
     test('Forbids a delete its rules deny', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const decided = await gate.authorize('document', { op: 'delete', key: { id: 'd4' } });
         expect(checksOf((decided as { verdicts: readonly WriteVerdict[] }).verdicts)).to.deep.equal(
             ['delete no-allow']
@@ -462,7 +462,7 @@ suite('authorize an upsert', () => {
     });
 
     test('Creates a row that does not exist, and updates one that does', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         expect(await approvalOf(gate.authorize('share', upsertOf(share)))).to.deep.equal({
             resource: 'share',
             op: 'create',
@@ -485,7 +485,7 @@ suite('authorize an upsert', () => {
     });
 
     test("Says nothing of a row under a parent the writer can't reference", async () => {
-        const { gate, log } = gateOf();
+        const { gate, log } = gateOf(ada);
         const decided = await gate.authorize('share', upsertOf({ ...share, documentId: 'd2' }));
         expect(checksOf((decided as { verdicts: readonly WriteVerdict[] }).verdicts)).to.deep.equal(
             ['reference:documentId no-allow']
@@ -497,7 +497,7 @@ suite('authorize an upsert', () => {
     });
 
     test('Forbids an update of an existing row the writer cannot target, with its verdict', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const decided = await gate.authorize('share', upsertOf({ ...share, documentId: 'd3' }));
         const { verdicts } = decided as { verdicts: readonly WriteVerdict[] };
         expect(checksOf(verdicts)).to.deep.equal(['target no-allow']);
@@ -505,7 +505,7 @@ suite('authorize an upsert', () => {
     });
 
     test("Forbids an update of an existing row that its op's checks deny", async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const decided = await gate.authorize(
             'share',
             upsertOf({ ...share, documentId: 'd4', grantee: 'bob' })
@@ -516,7 +516,7 @@ suite('authorize an upsert', () => {
     });
 
     test('Reports a bad row or patch as invalid, and a bad upsert as a usage error', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         expect(
             await gate.authorize('share', upsertOf({ ...share, grants: 'body' }))
         ).to.deep.include({
@@ -563,7 +563,7 @@ suite('authorize an upsert', () => {
 
 suite('authorize, used wrongly', () => {
     test('Refuses a request that is not valid, naming what is wrong', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const edit = { op: 'edit', key: { id: 'd1' }, patch: {}, views: [] };
         const usage: readonly (readonly [string, unknown, string])[] = [
             ['nope', edit, 'The policy has no resource "nope"'],
@@ -636,7 +636,7 @@ suite('authorizeMany', () => {
     });
 
     test('Approves every row or none, all or nothing', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         expect(
             await gate.authorizeMany('document', editMany(['d1', 'd2'], 'all-or-nothing'))
         ).to.deep.equal({
@@ -658,7 +658,7 @@ suite('authorizeMany', () => {
     });
 
     test('Approves the permitted rows only, counting the rest', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const decided = await gate.authorizeMany(
             'document',
             editMany(['d4', 'd1', 'd99', 'd2'], 'permitted-only')
@@ -668,7 +668,7 @@ suite('authorizeMany', () => {
     });
 
     test('Creates and deletes many', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const created = await gate.authorizeMany('document', {
             op: 'create',
             rows: [newDocument, { ...newDocument, id: 'd8', workspaceId: 'w2' }],
@@ -691,7 +691,7 @@ suite('authorizeMany', () => {
     });
 
     test('Reports the row at fault, or the patch', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         expect(
             await gate.authorizeMany('document', {
                 op: 'create',
@@ -719,7 +719,7 @@ suite('authorizeMany', () => {
     });
 
     test('Refuses a request that is not valid', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const usage: readonly (readonly [Row, string])[] = [
             [
                 editMany(['d1'], 'all'),
@@ -764,7 +764,7 @@ suite('apply', () => {
     const editD1 = { op: 'edit', key: { id: 'd1' }, patch: { title: 'Next' }, views: [] };
 
     test('Spends the gate: every call after it is refused', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const first = await approvalOf(gate.authorize('document', editD1));
         const second = await approvalOf(gate.authorize('document', editD1));
         await gate.apply(first, echo());
@@ -781,9 +781,9 @@ suite('apply', () => {
     });
 
     test("Refuses an approval this gate didn't make, and an applier that isn't a function", async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const approval = await approvalOf(gate.authorize('document', editD1));
-        const other = gateOf().gate;
+        const other = gateOf(ada).gate;
         const message = "apply needs an approval this gate's authorize or authorizeMany returned";
         await expect(other.apply(approval, echo())).to.be.rejectedWith(LamassuUsageError, message);
         await expect(gate.apply({ ...approval }, echo())).to.be.rejectedWith(
@@ -804,7 +804,7 @@ suite('apply', () => {
     });
 
     test('Reports a conflict when the applier found a row changed or gone', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const approval = await approvalOf(gate.authorize('document', editD1));
         expect(await gate.apply(approval, async () => [null])).to.deep.equal({
             outcome: 'conflict',
@@ -832,7 +832,7 @@ suite('apply', () => {
             ],
         ];
         for (const [applier, message] of cases) {
-            const { gate } = gateOf();
+            const { gate } = gateOf(ada);
             const approval = await approvalOf(gate.authorize('document', editD1));
             await expect(gate.apply(approval, applier)).to.be.rejectedWith(
                 LamassuApplyError,
@@ -840,7 +840,7 @@ suite('apply', () => {
             );
         }
         // A delete returns the row as it was
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         const approval = await approvalOf(
             gate.authorize('document', { op: 'delete', key: { id: 'd1' } })
         );
@@ -849,7 +849,7 @@ suite('apply', () => {
             "title isn't what the approval holds"
         );
         // A set is what it holds, every element: one in common isn't enough
-        const regrant = gateOf().gate;
+        const regrant = gateOf(ada).gate;
         const grants = await approvalOf(
             regrant.authorize('share', {
                 op: 'regrant',
@@ -871,7 +871,7 @@ suite('apply', () => {
 
 suite('unsafeRawWrite', () => {
     test('Audits the write, spends the gate, then runs it', async () => {
-        const { gate, audit } = gateOf();
+        const { gate, audit } = gateOf(ada);
         const order: string[] = [];
         expect(
             await gate.unsafeRawWrite('document', { reason: 'backfill statuses' }, () => {
@@ -949,7 +949,7 @@ suite('unsafeRawWrite', () => {
     });
 
     test('Needs a reason and a resource of the policy', async () => {
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         await expect(gate.unsafeRawWrite('document', { reason: ' ' }, () => 1)).to.be.rejectedWith(
             LamassuUsageError,
             'unsafeRawWrite needs a reason, which goes to the audit sink'

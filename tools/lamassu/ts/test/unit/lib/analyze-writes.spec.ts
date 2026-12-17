@@ -14,10 +14,7 @@ import { writesDocument } from '#test/helpers/writes-domain.js';
 
 type Changes = readonly (readonly [pointer: string, value: unknown])[];
 
-const compile = (
-    changes: Changes = [],
-    implementations: CodeImplementations = {}
-): CompiledPolicy => {
+const compile = (changes: Changes, implementations: CodeImplementations = {}): CompiledPolicy => {
     let document = copyDocument(writesDocument);
     for (const [pointer, value] of changes) {
         document = setAt(document, pointer, value);
@@ -329,7 +326,7 @@ suite('analyze writes', () => {
     }
 
     test('accepts the example domain', () => {
-        const policy = compile();
+        const policy = compile([]);
         expect(policy.resources.get('folder')!.writes).to.equal(null);
         const writesOf = policy.resources.get('document')!.writes!;
         expect(writesOf.target.name).to.equal('envelope');
@@ -367,7 +364,7 @@ suite('analyze writes', () => {
     });
 
     test('compiles each kind of group', () => {
-        const { groups } = compile().resources.get('document')!.writes!;
+        const { groups } = compile([]).resources.get('document')!.writes!;
         const content = groups.get('content')!;
         const placement = groups.get('placement')!;
         const status = groups.get('status')!;
@@ -385,7 +382,7 @@ suite('analyze writes', () => {
     });
 
     test('gives each op its columns and the views it reads', () => {
-        const { ops } = compile().resources.get('document')!.writes!;
+        const { ops } = compile([]).resources.get('document')!.writes!;
         const summary = Object.fromEntries(
             [...ops].map(([name, op]) => [
                 name,
@@ -412,7 +409,7 @@ suite('analyze writes', () => {
             views: ['document.envelope'],
             after: null,
         });
-        const shareOps = compile().resources.get('share')!.writes!.ops;
+        const shareOps = compile([]).resources.get('share')!.writes!.ops;
         expect(shareOps.get('regrant')!.views).to.deep.equal([
             'share.entry',
             'document.body',
@@ -469,7 +466,7 @@ suite('analyze writes', () => {
     });
 
     test('requires the sources of write deny rules', () => {
-        const policy = compile();
+        const policy = compile([]);
         expect(policy.required.loaders).to.deep.equal(['document']);
         expect(policy.required.rowFacts.get('document')).to.deep.equal(['legalHold']);
     });
@@ -497,7 +494,7 @@ suite('analyze writes', () => {
 
 suite('writes in descriptions and scopes', () => {
     test('Describes the tiers only writes load and what each op reads', () => {
-        const description = describeCompiled(compile());
+        const description = describeCompiled(compile([]));
         // eslint-disable-next-line unicorn/prefer-structured-clone -- the JSON round trip is the assertion
         expect(JSON.parse(JSON.stringify(description))).to.deep.equal(description);
         expect(description.resources.folder).to.not.have.property('writes');
