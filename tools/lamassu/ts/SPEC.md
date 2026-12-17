@@ -674,6 +674,7 @@ of the rows it can; it must be scalar, not a set, and named once. `nulls` is req
 for one that is never null (`usage`). An entry with another field, or a `direction` other than the two, is `usage`.
 The order is checked after the views, before anything else of the call. A position's columns are the key's, in key
 order, then the order's that aren't key columns, in order. The fetcher gets the order as checked.
+
 - `countExact(resource, {views, count})` is a `usage` error unless the policy makes the scope of every view asked for
   exact for the principal's kind, as `describePolicy` reports it (`user` for users and delegated principals, `service`,
   `unboundedService`), before loading anything; then it derives the scope, calls `count` with it, and returns its
@@ -907,7 +908,6 @@ short, by leaf (the rules after the table are complete; `t` is a term, never a k
 | `visible(V, via)`                    | `V`'s view filter, inline or in `visible`                  | widened, `negated-visible`                                | `V` out of scope or without `load`: false, negated `or(isNull(via) ...)`    |
 | a code rule                          | widened, `code`                                            | widened, `code`                                           | a declared fact without a source: false                                     |
 | row facts that can't be a relation   | widened, `two-row-facts` or `opaque-fact`                  | the same                                                  | never                                                                       |
-
 
 - `const` is its value, or the opposite when negated. `and` and `or` (swapped when negated) combine their parts'
   filters.

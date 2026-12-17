@@ -720,7 +720,7 @@ suite('authorizeMany', () => {
 
     test('Finds a key written twice among many', async () => {
         const keys = Array.from({ length: 100 }, (_, index) => ({ id: `k${index}` }));
-        const { gate } = gateOf();
+        const { gate } = gateOf(ada);
         await expect(
             gate.authorizeMany('document', {
                 op: 'delete',
@@ -961,7 +961,7 @@ suite('unsafeRawWrite', () => {
     });
 
     test('Refuses a write or run that is not a function before spending or auditing', async () => {
-        const { gate, audit } = gateOf();
+        const { gate, audit } = gateOf(ada);
         await expect(
             gate.unsafeRawWrite('document', { reason: 'backfill' }, 'UPDATE' as never)
         ).to.be.rejectedWith(LamassuUsageError, 'unsafeRawWrite needs a write');
