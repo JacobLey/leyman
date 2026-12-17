@@ -193,6 +193,26 @@ suite('createPostgresTranslator', () => {
             [() => translator.page(scope, { limit: 2.5 }), 'limit must be a positive integer'],
             [
                 () => translator.page(scope, { limit: 1, after: { ownerId: 1 } }),
+                'after.id must be integer, got missing',
+            ],
+            [
+                () => translator.page(scope, { limit: 1, after: { id: '1' } }),
+                'after.id must be integer, got string "1"',
+            ],
+            [
+                () => translator.page(scope, { limit: 1, after: { id: 1.5 } }),
+                'after.id must be integer, got 1.5, not a safe integer',
+            ],
+            [
+                () => translator.page(scope, { limit: 1, after: { id: null } }),
+                "after.id is null, but integer isn't nullable",
+            ],
+            [
+                () => translator.page(scope, { limit: 1, after: [1] as never }),
+                'after must hold the key: id',
+            ],
+            [
+                () => translator.page(scope, { limit: 1, after: 'id' as never }),
                 'after must hold the key: id',
             ],
         ];
@@ -493,7 +513,7 @@ suite('createPostgresTranslator', () => {
         ).to.throw(LamassuUsageError, 'bindings.item.facts has no relation for "labels"');
     });
 
-    test('Pages after every column of a composite key', () => {
+    test('Pages after every column of a composite key, checked and read as rules read it', () => {
         const composite = definePolicy({
             lamassu: '0.1',
             subject: 'integer',
@@ -501,7 +521,7 @@ suite('createPostgresTranslator', () => {
             resources: {
                 part: {
                     key: ['ws', 'id'],
-                    columns: { ws: 'integer', id: 'integer' },
+                    columns: { ws: 'integer', id: 'timestamp' },
                     immutable: [],
                     facts: [],
                     code: [],
@@ -513,13 +533,31 @@ suite('createPostgresTranslator', () => {
         const scope = scopeOf({ resource: 'part', views: ['read'] });
         expect(() => translator.page(scope, { limit: 1, after: { id: 1 } })).to.throw(
             LamassuUsageError,
+            'after.ws must be integer, got missing'
+        );
+        expect(() => translator.page(scope, { limit: 1, after: 2 as never })).to.throw(
+            LamassuUsageError,
             'after must hold the key: ws, id'
         );
+        expect(() => translator.page(scope, { limit: 1, after: { ws: 1, id: 'x' } })).to.throw(
+            LamassuUsageError,
+            'after.id must be timestamp, got string "x"'
+        );
+        expect(() =>
+            translator.page(scope, { limit: 1, after: { ws: 1, id: new Date(Number.NaN) } })
+        ).to.throw(LamassuUsageError, 'after.id must be timestamp, got an invalid Date');
         expect(sqlOf(translator.page(scope, { limit: 1, after: { ws: 1, id: 2 } }))).to.deep.equal({
             text:
                 'SELECT t."id" AS "id", t."ws" AS "ws" FROM "parts" t WHERE (t."ws", t."id") > ($1, $2)' +
                 ' ORDER BY t."ws" ASC, t."id" ASC LIMIT $3',
             values: [1, 2, 1],
         });
+        // A row serves as the key, and the encodings a driver returns are passed as the values rules read
+        expect(
+            translator.page(scope, {
+                limit: 1,
+                after: { ws: 1n, id: new Date(2), other: 'ignored' },
+            }).values
+        ).to.deep.equal([1, 2, 1]);
     });
 });

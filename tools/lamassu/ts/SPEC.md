@@ -938,7 +938,8 @@ Equivalent SQL is as good: a `related` whose fact has one key column and whose `
 be `key IN (SELECT ...)` or `key = ANY(ARRAY(SELECT ...))` instead of `EXISTS`, since a null key matches no relation
 row either way. A query that pages or counts selects the same rows: a page orders them by the key, starts after the
 key `after` (compared as a row, so `(a, b) > (x, y)`), and may write each branch as its own `SELECT` merged by `UNION`;
-a count is `count(*)` over the selected rows.
+a count is `count(*)` over the selected rows. Each of `after`'s key columns must hold a value of its column's type (a
+`usage` error otherwise, as for a page's `after` in section 7.7), since a cursor may come from a client.
 
 **Testing.** The test vectors stop at the scope (section 11): SQL is checked against a database. Each implementation
 property-tests its own translator against Postgres: for random policies, worlds and principals, the rows its SQL

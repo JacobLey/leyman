@@ -5,6 +5,7 @@ import type { Scope, ScopeFilter, ScopeTerm } from '#internal/lib/scope.js';
 import { byCodeUnit } from '#internal/lib/document.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
 import { own } from '#internal/lib/own.js';
+import { checkValue, parseValueType } from '#internal/lib/types.js';
 
 /**
  * A table (or view) of the database: its name, and its schema when it isn't on the search path.
@@ -144,7 +145,9 @@ export interface PostgresTranslator {
     /**
      * A page of candidate rows, every column under its policy name, in key order: one `SELECT` per branch of the
      * scope, merged by `UNION`, so each can use its own index. `after` holds the key of the last row of the page
-     * before, or is `null` for the first page.
+     * before (other columns are ignored, so the row itself serves), or is `null` for the first page. Each key column
+     * must hold a value of its type, as the gate reads it (SPEC.md section 13), and is passed as the value rules read:
+     * a `bigint` as a number, a `Date` as its epoch milliseconds.
      */
     readonly page: (
         scope: Scope,
@@ -340,6 +343,33 @@ const comparisons: Readonly<Record<string, string>> = {
 };
 
 const aliasPattern = /^[_a-z][\d_a-z]*$/v;
+
+/**
+ * Reads the key a page starts after: each key column's value, checked against its type (SPEC.md section 13).
+ *
+ * @param resource - the resource paged
+ * @param after - the key handed in, or a row holding it
+ * @returns the key's values in key order, as rules read them
+ * @throws {LamassuUsageError} naming the first key column that is missing or of another type
+ */
+const keyOf = (
+    resource: PolicyDocument['resources'][string],
+    after: unknown
+): readonly unknown[] => {
+    if (!isRecordObject(after)) {
+        throw new LamassuUsageError(`after must hold the key: ${resource.key.join(', ')}`);
+    }
+    return resource.key.map(
+        column =>
+            checkValue(
+                parseValueType(resource.columns[column]!),
+                Object.hasOwn(after, column) ? after[column] : undefined,
+                message => {
+                    throw new LamassuUsageError(`after.${column} ${message}`);
+                }
+            ).value
+    );
+};
 
 /**
  * Turns scopes of one policy into Postgres SQL (SPEC.md, "Scope"), with the meaning the gate gives them. SQL's
@@ -617,9 +647,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             if (!Number.isSafeInteger(limit) || limit < 1) {
                 throw new LamassuUsageError('limit must be a positive integer');
             }
-            if (after !== null && resource.key.some(column => !Object.hasOwn(after, column))) {
-                throw new LamassuUsageError(`after must hold the key: ${resource.key.join(', ')}`);
-            }
+            const last = after === null ? null : keyOf(resource, after);
             const query = writeQuery(scope, false);
             const table = [tableOf(bindingOf(scope.resource)), 't'].join(' ');
             const columns = Object.keys(resource.columns)
@@ -633,13 +661,15 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             const ownKey = resource.key.map(column => columnOf(scope.resource, 't', column));
             const select = (branches: readonly ScopeFilter[]): string => {
                 const conditions = [query.where('t', branches)];
-                if (after !== null) {
-                    const last = resource.key.map(column => query.parameter(after[column]));
+                if (last !== null) {
                     conditions.push(
                         [
                             joinSql(ownKey, ', '),
                             order === 'asc' ? '>' : '<',
-                            joinSql(last, ', '),
+                            joinSql(
+                                last.map(value => query.parameter(value)),
+                                ', '
+                            ),
                         ].join(' ')
                     );
                 }
