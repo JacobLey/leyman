@@ -2,21 +2,27 @@ package lamassu
 
 import (
 	"context"
+	"slices"
 	"strings"
 )
 
 // Pages and counts over candidate rows from the app's fetcher (SPEC.md section 7.7).
 
-// CandidateRequest is what a [Fetcher] is asked for: at most Limit candidates that come after the key After (nil
-// for the start) in an order of its own. It may use Scope to select fewer rows, or ignore it.
+// CandidateRequest is what a [Fetcher] is asked for: at most Limit candidates that come strictly after the position
+// After (nil for the start). With an Order, the candidates come in that order, then by key ascending, and a position
+// is the key's columns then the order's; without one (Order is empty), they come in an order of the fetcher's own, and
+// a position is the key. It may use Scope to select fewer rows, or ignore it.
 type CandidateRequest struct {
 	After map[string]any
 	Limit int
 	Scope Scope
+	Order []PageOrder
 }
 
-// Candidates are what a [Fetcher] returns: rows, or the keys of rows a query the gate has no say over returned (a
-// join, whose other columns may come from another row), of which only the key columns are read.
+// Candidates are what a [Fetcher] returns: rows, or the positions of rows a query the gate has no say over returned (a
+// join, whose other columns may come from another row), of which only the position's columns are read: the key, by
+// which the gate loads the row, and in an ordered page the order columns, from which the walk goes on whether or not
+// the row is still there.
 type Candidates struct {
 	list   []map[string]any
 	byKeys bool
@@ -27,7 +33,8 @@ func RowCandidates(rows []map[string]any) Candidates {
 	return Candidates{list: rows, byKeys: false}
 }
 
-// KeyCandidates are the keys of candidate rows, which the gate loads through the resource's Load.
+// KeyCandidates are the positions of candidate rows (their keys, without an order), whose rows the gate loads by key
+// through the resource's Load.
 func KeyCandidates(keys []map[string]any) Candidates {
 	return Candidates{list: keys, byKeys: true}
 }
@@ -64,8 +71,9 @@ func cloneRows(rows []map[string]any) []map[string]any {
 // Fetcher returns candidates of a resource for pages and counts. An error fails the call unchanged.
 type Fetcher func(ctx context.Context, request CandidateRequest) (Candidates, error)
 
-// CursorMode says how cursors cross to the caller, who may change them: sealed by the app, or plain keys. Its zero
-// value is neither, which is a usage error, so the choice is always explicit.
+// CursorMode says how cursors cross to the caller, who may change them: sealed by the app, or plain positions. Its zero
+// value is neither, which is a usage error, so the choice is always explicit. A cursor names a row the caller may not
+// see, and in an ordered page holds its order columns' values.
 type CursorMode struct {
 	seal  func(ctx context.Context, key map[string]any) (string, error)
 	open  func(ctx context.Context, cursor string) (map[string]any, error)
@@ -73,7 +81,8 @@ type CursorMode struct {
 }
 
 // SealedCursors seals each cursor with the app's own functions, which seal with a secret of the app's (the gate holds
-// none): a next cursor is seal of the key, and an After cursor must be a string open turns back into a key.
+// none): a next cursor is seal of the position, and an After cursor must be a string open turns back into a
+// position.
 func SealedCursors(
 	seal func(ctx context.Context, key map[string]any) (string, error),
 	open func(ctx context.Context, cursor string) (map[string]any, error),
@@ -81,7 +90,8 @@ func SealedCursors(
 	return CursorMode{seal: seal, open: open, plain: false}
 }
 
-// UnsafePlainCursors hands cursors to the caller as plain keys, which a client may change to any key.
+// UnsafePlainCursors hands cursors to the caller as plain positions, which a client may change to any position. In an
+// ordered page a plain cursor shows the last candidate's order values, which may be a row the caller can't see.
 func UnsafePlainCursors() CursorMode {
 	return CursorMode{seal: nil, open: nil, plain: true}
 }
@@ -94,8 +104,10 @@ type PageOptions struct {
 	// Limit is the most visible rows the page holds: a positive integer.
 	Limit int
 	// After is where the page starts, nil for the start: with sealed cursors a string a call returned, and with
-	// plain ones a key.
+	// plain ones a position (a map of the key's and the order's columns).
 	After any
+	// Order is the page's order, then the key ascending; nil is the fetcher's own order (SPEC.md section 7.7).
+	Order []PageOrder
 	// BatchSize is how many candidates each fetch asks for; zero is Limit.
 	BatchSize int
 	// MaxFetches is the most fetches the page makes: a positive integer.
@@ -110,7 +122,8 @@ type PageResult struct {
 	NextCursor any              `json:"nextCursor"`
 }
 
-// CountOptions are a count's: as [PageOptions], without a limit or optional views.
+// CountOptions are a count's: as [PageOptions], without a limit, optional views or an order, since a count has no
+// order (its fetcher is asked with an empty one).
 type CountOptions struct {
 	Views  []string
 	Fetch  Fetcher
@@ -140,6 +153,9 @@ type walk struct {
 	limit   int
 	visible []map[string]any
 	count   int
+	// order is a page's, checked when the walk starts, and columns its positions'.
+	order   []PageOrder
+	columns []string
 }
 
 // Page fetches up to MaxFetches batches of candidates, each after the last candidate before it, and gates each batch
@@ -158,7 +174,7 @@ func (g *Gate) Page(ctx context.Context, resource string, options PageOptions) (
 	run := &walk{
 		resource: nil, views: options.Views, fetch: options.Fetch, cursor: options.Cursor, after: options.After,
 		batchSize: batchSize, maxFetches: options.MaxFetches, limit: options.Limit, visible: []map[string]any{},
-		count: 0,
+		count: 0, order: options.Order, columns: nil,
 	}
 
 	next, err := g.walk(ctx, resource, run)
@@ -175,7 +191,7 @@ func (g *Gate) CountVisible(ctx context.Context, resource string, options CountO
 	run := &walk{
 		resource: nil, views: Views{Required: options.Views, Optional: nil}, fetch: options.Fetch,
 		cursor: options.Cursor, after: options.After, batchSize: options.BatchSize, maxFetches: options.MaxFetches,
-		limit: 0, visible: nil, count: 0,
+		limit: 0, visible: nil, count: 0, order: nil, columns: nil,
 	}
 
 	next, err := g.walk(ctx, resource, run)
@@ -203,9 +219,16 @@ func (g *Gate) start(ctx context.Context, resource string, run *walk) (walkStart
 
 	run.resource = compiled
 
-	if _, _, err := viewRequest(compiled, run.views); err != nil {
+	required, _, err := viewRequest(compiled, run.views)
+	if err != nil {
 		return none, err
 	}
+
+	if run.order, err = checkOrder(compiled, required, run.order); err != nil {
+		return none, err
+	}
+
+	run.columns = positionColumns(compiled, run.order)
 
 	if run.fetch == nil {
 		return none, usageError("fetch is required")
@@ -219,12 +242,11 @@ func (g *Gate) start(ctx context.Context, resource string, run *walk) (walkStart
 		return none, usageError("maxFetches must be a positive integer")
 	}
 
-	return g.openAfter(ctx, compiled, run.cursor, run.after)
+	return g.openAfter(ctx, run)
 }
 
-func (g *Gate) openAfter(ctx context.Context, resource *compiledResource, cursor CursorMode, after any) (
-	walkStart, error,
-) {
+func (g *Gate) openAfter(ctx context.Context, run *walk) (walkStart, error) {
+	resource, cursor, after := run.resource, run.cursor, run.after
 	none := walkStart{keyID: "", key: nil}
 
 	if !cursor.plain && (cursor.seal == nil || cursor.open == nil) {
@@ -236,26 +258,33 @@ func (g *Gate) openAfter(ctx context.Context, resource *compiledResource, cursor
 		return none, nil
 	}
 
-	key, err := openKey(ctx, cursor, after)
+	position, err := openPosition(ctx, cursor, after)
 	if err != nil {
 		return none, err
 	}
 
-	if key == nil {
-		return none, usageError("after must be a key of %s: { %s }", resource.name,
-			strings.Join(resource.key, ", "))
+	if position == nil || len(position) != len(run.columns) {
+		name := "position"
+		if len(run.order) == 0 {
+			name = "key"
+		}
+
+		return none, usageError("after must be a %s of %s: { %s }", name, resource.name,
+			strings.Join(run.columns, ", "))
 	}
 
-	read, err := checkReadKey(resource, key)
+	read, err := prepare(resource, position, run.columns, func(column, message string) error {
+		return usageError("after %s %s", column, message)
+	})
 	if err != nil {
 		return none, err
 	}
 
-	return walkStart{keyID: read.keyID, key: read.key}, nil
+	return walkStart{keyID: read.keyID, key: pick(read.values, run.columns)}, nil
 }
 
-// openKey is the key a cursor names: a plain key as given, or a sealed one opened (nil when it isn't one).
-func openKey(ctx context.Context, cursor CursorMode, after any) (map[string]any, error) {
+// openPosition is the position a cursor names: a plain one as given, or a sealed one opened (nil when it isn't one).
+func openPosition(ctx context.Context, cursor CursorMode, after any) (map[string]any, error) {
 	if cursor.plain {
 		key, _ := after.(map[string]any)
 
@@ -267,12 +296,12 @@ func openKey(ctx context.Context, cursor CursorMode, after any) (map[string]any,
 		return nil, usageError("after must be a cursor a call returned, a string")
 	}
 
-	key, err := cursor.open(ctx, sealed)
+	position, err := cursor.open(ctx, sealed)
 	if err != nil {
 		return nil, usageError("after can't be opened: it isn't a cursor this app sealed (%v)", err)
 	}
 
-	return key, nil
+	return position, nil
 }
 
 func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error) {
@@ -294,8 +323,11 @@ func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error
 	}
 
 	for range run.maxFetches {
-		results, isLast, err := g.batch(ctx, run, CandidateRequest{After: cursor, Limit: run.batchSize, Scope: scope},
-			passed)
+		request := CandidateRequest{
+			After: cloneRow(cursor), Limit: run.batchSize, Scope: scope, Order: slices.Clone(run.order),
+		}
+
+		results, isLast, err := g.batch(ctx, run, request, passed)
 		if err != nil {
 			return nil, err
 		}
@@ -311,13 +343,14 @@ func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error
 	return g.seal(ctx, run.cursor, cursor)
 }
 
-// take counts a batch's visible rows, up to a page's limit. It returns the key of the last candidate it looked at,
-// and whether the walk is done: at the limit, or at the end, when the next cursor is nil.
+// take counts a batch's visible rows, up to a page's limit. It returns the position of the last candidate it looked
+// at, and whether the walk is done: at the limit, or at the end, when the next cursor is nil.
 func (w *walk) take(results []candidate, isLast bool) (map[string]any, bool) {
 	var cursor map[string]any
 
 	for index, result := range results {
-		cursor = result.row.key
+		// Read from the row the fetcher returned, or the position it named, never from a row loaded
+		cursor = pick(result.row.values, w.columns)
 
 		if result.output != nil {
 			w.count++
@@ -377,7 +410,7 @@ func (g *Gate) batch(ctx context.Context, run *walk, request CandidateRequest, p
 	return results, len(answer.list) < run.batchSize, nil
 }
 
-// seal is a walk's next cursor: nil at the end, else the key, sealed unless cursors are plain.
+// seal is a walk's next cursor: nil at the end, else the position, sealed unless cursors are plain.
 func (g *Gate) seal(ctx context.Context, cursor CursorMode, next map[string]any) (any, error) {
 	if next == nil {
 		return nil, nil //nolint:nilnil // The end of the walk: no next cursor, and JSON's null
@@ -413,7 +446,7 @@ func (g *Gate) candidates(ctx context.Context, run *walk, answer Candidates) ([]
 		return out, nil
 	}
 
-	keys, loaded, err := g.loadCandidateKeys(ctx, run.resource, answer.list)
+	keys, loaded, err := g.loadCandidateKeys(ctx, run.resource, answer.list, run.columns)
 	if err != nil {
 		return nil, err
 	}
@@ -438,19 +471,20 @@ func (g *Gate) candidates(ctx context.Context, run *walk, answer Candidates) ([]
 	return out, nil
 }
 
-// loadCandidateKeys checks a fetcher's keys, an invalid one being its loader error, and loads their rows.
-func (g *Gate) loadCandidateKeys(ctx context.Context, resource *compiledResource, keys []map[string]any) (
-	[]*prepared, map[string]map[string]any, error,
-) {
+// loadCandidateKeys checks a fetcher's positions, reading only their columns (anything else a query returned may
+// belong to another row), an invalid one being its loader error, and loads their rows by key.
+func (g *Gate) loadCandidateKeys(ctx context.Context, resource *compiledResource, keys []map[string]any,
+	columns []string,
+) ([]*prepared, map[string]map[string]any, error) {
 	fail := func(column, message string) error {
-		return loaderError(resource.name+" fetch", "key %s %s", column, message)
+		return loaderError(resource.name+" fetch", "position %s %s", column, message)
 	}
 
 	checked := make([]*prepared, len(keys))
 	refs := make([]keyRef, len(keys))
 
 	for index, key := range keys {
-		read, err := prepare(resource, key, resource.key, fail)
+		read, err := prepare(resource, key, columns, fail)
 		if err != nil {
 			return nil, nil, err
 		}

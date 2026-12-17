@@ -37,7 +37,7 @@ func TestANilGateIsAnError(t *testing.T) {
 		"Page": func() error {
 			return errOf(gate.Page(ctx, "note", lamassu.PageOptions{
 				Views: views, Fetch: nil, Cursor: lamassu.UnsafePlainCursors(), After: nil, Limit: 1, BatchSize: 0,
-				MaxFetches: 1,
+				MaxFetches: 1, Order: nil,
 			}))
 		},
 		"CountVisible": func() error {

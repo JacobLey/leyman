@@ -1,6 +1,7 @@
 package lamassu_test
 
 import (
+	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -111,4 +112,19 @@ func TestTimesReadAsTheirFloor(t *testing.T) {
 			t.Errorf("%d ns isn't read as %d ms: %v, %v", nanoseconds, millisecond, result, err)
 		}
 	}
+}
+
+// TestNoOrderBySet pages in the order of a set column a view shows: a set has no order (SPEC.md section 7.7).
+func TestNoOrderBySet(t *testing.T) {
+	t.Parallel()
+
+	_, err := taggedGate(t, "ada").Page(t.Context(), "note", lamassu.PageOptions{
+		Views: lamassu.Views{Required: []string{"card"}, Optional: nil},
+		Fetch: func(context.Context, lamassu.CandidateRequest) (lamassu.Candidates, error) {
+			return lamassu.RowCandidates(nil), nil
+		},
+		Cursor: lamassu.UnsafePlainCursors(), Limit: 1, After: nil, BatchSize: 0, MaxFetches: 1,
+		Order: []lamassu.PageOrder{{Column: "tags", Direction: lamassu.Asc, Nulls: ""}},
+	})
+	expectKind(t, "an order by a set", err, lamassu.KindUsage)
 }

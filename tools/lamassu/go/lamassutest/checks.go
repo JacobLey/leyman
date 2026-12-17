@@ -108,7 +108,9 @@ type candidateWalk struct {
 
 // next fetches the batch after the last candidate, and reports whether it was the last: shorter than asked for.
 func (w *candidateWalk) next(ctx context.Context, scope lamassu.Scope) (bool, error) {
-	request := lamassu.CandidateRequest{After: w.after, Limit: w.batchSize, Scope: scope}
+	request := lamassu.CandidateRequest{
+		After: w.after, Limit: w.batchSize, Scope: scope, Order: []lamassu.PageOrder{},
+	}
 
 	answer, err := w.check.Fetch(ctx, request)
 	if err != nil {

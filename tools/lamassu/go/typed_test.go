@@ -511,6 +511,7 @@ func typedCalls(ctx context.Context, tables *writeTables) map[string]func(gate *
 		"Page": func(gate *lamassu.Gate) error {
 			return errOf(tables.envelopes.Page(ctx, gate, lamassu.Paging{
 				Fetch: fetch, Cursor: lamassu.UnsafePlainCursors(), Limit: 1, After: nil, BatchSize: 0, MaxFetches: 1,
+				Order: nil,
 			}))
 		},
 		"CountVisible": func(gate *lamassu.Gate) error {
@@ -627,6 +628,7 @@ func TestTypedPages(t *testing.T) {
 
 	page, err := tables.envelopes.Page(ctx, gate, lamassu.Paging{
 		Fetch: byKeys, Cursor: lamassu.UnsafePlainCursors(), Limit: 5, After: nil, BatchSize: 5, MaxFetches: 1,
+		Order: nil,
 	})
 	if err != nil || len(page.Visible) != 2 || page.Visible[0].ID != "d1" {
 		t.Errorf("page: got %+v, %v", page, err)
@@ -636,11 +638,13 @@ func TestTypedPages(t *testing.T) {
 		Fetch: func(context.Context, lamassu.CandidateRequest) (lamassu.Candidates, error) {
 			return tables.documents.Candidates([]document{firstDocument()}), nil
 		},
-		Cursor: lamassu.UnsafePlainCursors(), Limit: 5, After: nil, BatchSize: 5, MaxFetches: 1,
+		Cursor: lamassu.UnsafePlainCursors(), Limit: 5, After: nil, BatchSize: 5, MaxFetches: 1, Order: nil,
 	})
 	if err != nil || !reflect.DeepEqual(rows.Visible, page.Visible[:1]) {
 		t.Errorf("page of rows: got %+v, %v", rows, err)
 	}
+
+	checkTypedOrder(t, tables, gate)
 
 	counted, err := tables.envelopes.CountVisible(ctx, gate, lamassu.Counting{
 		Fetch: byKeys, Cursor: lamassu.UnsafePlainCursors(), After: nil, BatchSize: 5, MaxFetches: 1,
@@ -648,4 +652,30 @@ func TestTypedPages(t *testing.T) {
 	if err != nil || counted.Count != 2 {
 		t.Errorf("count: got %s, %v", mustMarshal(counted), err)
 	}
+}
+
+// checkTypedOrder pages a projection in an order: the fetcher is asked in it, and a column the projection's views
+// don't show is refused when the page is asked for.
+func checkTypedOrder(t *testing.T, tables *writeTables, gate *lamassu.Gate) {
+	t.Helper()
+
+	var asked []lamassu.PageOrder
+
+	newest := []lamassu.PageOrder{{Column: "createdAt", Direction: lamassu.Desc, Nulls: ""}}
+	paging := lamassu.Paging{
+		Fetch: func(_ context.Context, request lamassu.CandidateRequest) (lamassu.Candidates, error) {
+			asked = request.Order
+
+			return tables.documents.Candidates([]document{firstDocument()}), nil
+		},
+		Cursor: lamassu.UnsafePlainCursors(), Limit: 5, After: nil, BatchSize: 5, MaxFetches: 1, Order: newest,
+	}
+
+	if _, err := tables.envelopes.Page(t.Context(), gate, paging); err != nil || !reflect.DeepEqual(asked, newest) {
+		t.Errorf("ordered page: asked in %v, %v", asked, err)
+	}
+
+	paging.Order = []lamassu.PageOrder{{Column: "body", Direction: lamassu.Asc, Nulls: ""}}
+	_, err := tables.envelopes.Page(t.Context(), gate, paging)
+	expectKind(t, "an order by a column the projection doesn't show", err, lamassu.KindUsage)
 }

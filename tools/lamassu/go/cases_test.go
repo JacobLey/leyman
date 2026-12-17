@@ -33,8 +33,10 @@ type vectorCall struct {
 	After      any    `json:"after"`
 	BatchSize  int    `json:"batchSize"`
 	MaxFetches int    `json:"maxFetches"`
-	Count      int    `json:"count"`
-	Value      any    `json:"value"`
+	// Order is a page's, read when the call runs: Go's types can't hold every order a vector writes
+	Order json.RawMessage `json:"order"`
+	Count int             `json:"count"`
+	Value any             `json:"value"`
 	// The write calls'
 	Request writeRequest    `json:"request"`
 	Returns []any           `json:"returns"`
@@ -279,7 +281,12 @@ func (r *caseRun) other(ctx context.Context, call vectorCall) (any, error) {
 		return r.write(ctx, call)
 	}
 
-	return runPaging(ctx, r.gate, call, r.fetchers(call.Fetch, call.Resource))
+	order, expressible := orderOf(call.Call, call.Order)
+	if !expressible {
+		return nil, errRefusedByType
+	}
+
+	return runPaging(ctx, r.gate, call, order, r.fetchers(call.Fetch, call.Resource))
 }
 
 // writeRequest is a write call's request, of either call: a field the vector leaves out is nil.
@@ -370,7 +377,9 @@ func withoutMessage(decided any, err error) (any, error) {
 // runPaging runs a scope, page or count call, or an unchecked aggregate.
 //
 //nolint:wrapcheck // The harness checks the gate's own errors
-func runPaging(ctx context.Context, gate *lamassu.Gate, call vectorCall, fetcher lamassu.Fetcher) (any, error) {
+func runPaging(ctx context.Context, gate *lamassu.Gate, call vectorCall, order []lamassu.PageOrder,
+	fetcher lamassu.Fetcher,
+) (any, error) {
 	switch call.Call {
 	case "scope":
 		return gate.Scope(ctx, call.Resource, call.Views)
@@ -378,7 +387,7 @@ func runPaging(ctx context.Context, gate *lamassu.Gate, call vectorCall, fetcher
 		return gate.Page(ctx, call.Resource, lamassu.PageOptions{
 			Views: lamassu.Views{Required: call.Views, Optional: call.Optional}, Fetch: fetcher,
 			Cursor: lamassu.UnsafePlainCursors(), Limit: call.Limit, After: call.After, BatchSize: call.BatchSize,
-			MaxFetches: call.MaxFetches,
+			MaxFetches: call.MaxFetches, Order: order,
 		})
 	case "countVisible":
 		return gate.CountVisible(ctx, call.Resource, lamassu.CountOptions{
@@ -397,32 +406,49 @@ func runPaging(ctx context.Context, gate *lamassu.Gate, call vectorCall, fetcher
 
 // fetcherOf is a paging call's fetcher over the world's rows of its resource, in the world's order (SPEC.md section
 // 11): its batch starts after the row whose key is after, and is, by behavior, the next rows, their keys, the first
-// rows whatever after is (repeat), or one row too many (overfull).
+// rows whatever after is (repeat), or one row too many (overfull). With an order, the rows are sorted by it, then by
+// key, and the batch starts at the first row after the position, whether or not a row has it.
 func fetcherOf(behavior string, key []string, rows []map[string]any) lamassu.Fetcher {
 	return func(_ context.Context, request lamassu.CandidateRequest) (lamassu.Candidates, error) {
-		start := 0
-
-		if request.After != nil && behavior != "repeat" {
-			start = len(rows)
-
-			for index, row := range rows {
-				if sameKey(request.After, pickColumns(row, key)) {
-					start = index + 1
-				}
-			}
-		}
+		ordered, start := batchStart(behavior, key, rows, request)
 
 		size := request.Limit
 		if behavior == "overfull" {
 			size++
 		}
 
-		batch := rows[start:min(start+size, len(rows))]
+		batch := ordered[start:min(start+size, len(ordered))]
 		if behavior == "keys" {
 			return lamassu.KeyCandidates(batch), nil
 		}
 
 		return lamassu.RowCandidates(batch), nil
+	}
+}
+
+// batchStart is the rows in the request's order, and the index of the batch's first.
+func batchStart(behavior string, key []string, rows []map[string]any, request lamassu.CandidateRequest) (
+	[]map[string]any, int,
+) {
+	if len(request.Order) > 0 {
+		rows = sortedRows(rows, request.Order, key)
+	}
+
+	switch {
+	case request.After == nil || behavior == "repeat":
+		return rows, 0
+	case len(request.Order) > 0:
+		return rows, afterPosition(rows, request.After, request.Order, key)
+	default:
+		start := len(rows)
+
+		for index, row := range rows {
+			if sameKey(request.After, pickColumns(row, key)) {
+				start = index + 1
+			}
+		}
+
+		return rows, start
 	}
 }
 
@@ -485,13 +511,12 @@ func checkGiven(t *testing.T, label string, given any, want json.RawMessage) {
 	sameJSON(t, label+" given", given, want)
 }
 
-// supported counts a case's ordered pages, page calls with an order, which Go doesn't take yet: a case holding one is
-// skipped whole, since its load log and audit span every call. It also reports whether Go can hold the case's
-// principal. A call the harness doesn't know fails the test.
+// supported counts a case's calls whose order Go's types rule out, which run as usage errors (see orderOf), and
+// reports whether Go can hold the case's principal. A call the harness doesn't know fails the test.
 func supported(t *testing.T, test vectorCase) (int, bool) {
 	t.Helper()
 
-	ordered := 0
+	refused := 0
 
 	for _, raw := range test.Calls {
 		var call struct {
@@ -509,14 +534,16 @@ func supported(t *testing.T, test vectorCase) (int, bool) {
 			t.Errorf("%s: the harness doesn't run %q calls", test.Name, call.Call)
 		}
 
-		if call.Call == "page" && call.Order != nil {
-			ordered++
+		if call.Call == "page" || call.Call == "countVisible" {
+			if _, ok := orderOf(call.Call, call.Order); !ok {
+				refused++
+			}
 		}
 	}
 
 	_, expressible := principalOf(test.Principal)
 
-	return ordered, expressible
+	return refused, expressible
 }
 
 func runCase(t *testing.T, policies map[string]*lamassu.Policy, documents map[string]map[string]any,
@@ -592,22 +619,19 @@ func TestCases(t *testing.T) {
 		readVectors(t, filepath.Join("cases", entry.Name()), &file)
 
 		name := strings.TrimSuffix(entry.Name(), ".json")
-		ran, skipped, ordered, inexpressible, calls, skippedCalls := 0, 0, 0, 0, 0, 0
+		ran, refused, inexpressible, calls, skippedCalls := 0, 0, 0, 0, 0
 
 		for _, test := range file.Cases {
-			orderedPages, isExpressible := supported(t, test)
+			refusedByType, isExpressible := supported(t, test)
 
 			switch {
-			case orderedPages > 0:
-				skipped++
-				ordered += orderedPages
-				skippedCalls += len(test.Calls)
 			case !isExpressible:
 				inexpressible++
 				skippedCalls += len(test.Calls)
 			default:
 				ran++
 				calls += len(test.Calls)
+				refused += refusedByType
 
 				t.Run(name+"/"+test.Name, func(t *testing.T) {
 					t.Parallel()
@@ -616,8 +640,7 @@ func TestCases(t *testing.T) {
 			}
 		}
 
-		t.Logf("%s: %d cases (%d calls) run; skipped %d cases with ordered pages (%d page calls with an order) and %d "+
-			"with a principal Go can't hold (%d calls in all)", name, ran, calls, skipped, ordered, inexpressible,
-			skippedCalls)
+		t.Logf("%s: %d cases (%d calls, %d of them an order Go's types rule out) run; skipped %d cases with a "+
+			"principal Go can't hold (%d calls)", name, ran, calls, refused, inexpressible, skippedCalls)
 	}
 }

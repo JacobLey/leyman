@@ -27,7 +27,9 @@ type Paged[P any] struct {
 	NextCursor any
 }
 
-// Paging is a typed page's options: [PageOptions] without its views, which the projection gives.
+// Paging is a typed page's options: [PageOptions] without its views, which the projection gives. Order names
+// columns, as Go can't type a column's name: each must be a key column or one of the projection's views shows, checked
+// when the page is asked for (else [KindUsage]).
 type Paging struct {
 	Fetch      Fetcher
 	Cursor     CursorMode
@@ -35,6 +37,7 @@ type Paging struct {
 	After      any
 	BatchSize  int
 	MaxFetches int
+	Order      []PageOrder
 }
 
 // Counting is a typed count's options: [CountOptions] without its views, which the projection gives.
@@ -115,7 +118,8 @@ func (as *Projection[P, Row, Key]) FromKeys(ctx context.Context, gate *Gate, key
 }
 
 // Page is [Gate.Page] with the projection's views. Its fetcher returns untyped candidates: the table's
-// [Table.Candidates] and [Table.KeyCandidates] write them from structs.
+// [Table.Candidates] and [Table.KeyCandidates] write them from structs. In an ordered page a candidate's position
+// holds the order columns too, which a Key struct can't: return the rows, or positions as [KeyCandidates] of maps.
 func (as *Projection[P, Row, Key]) Page(ctx context.Context, gate *Gate, options Paging) (Paged[P],
 	error,
 ) {
@@ -126,7 +130,7 @@ func (as *Projection[P, Row, Key]) Page(ctx context.Context, gate *Gate, options
 
 	page, err := gate.Page(ctx, resource, PageOptions{
 		Views: views, Fetch: options.Fetch, Cursor: options.Cursor, Limit: options.Limit, After: options.After,
-		BatchSize: options.BatchSize, MaxFetches: options.MaxFetches,
+		BatchSize: options.BatchSize, MaxFetches: options.MaxFetches, Order: options.Order,
 	})
 	if err != nil {
 		return Paged[P]{}, err
