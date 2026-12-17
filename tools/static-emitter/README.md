@@ -76,6 +76,7 @@ Individual exports are also available at sub-paths:
 | `static-emitter/typed-event`         | `TypedEvent`        |
 
 Events are declared as a map of `eventName → value`, passed as a generic:
+
 - When the value is an `Event` subclass (e.g. `MouseEvent`), that event is dispatched as-is.
 - Any other value is a _detail_, dispatched inside a `TypedCustomEvent`.
 
@@ -109,12 +110,14 @@ Emit from a class whose events are all known, like `ChildEmitter`, or from outsi
 ### Native semantics
 
 Both classes are real `EventTarget`s, so native behavior applies:
+
 - A listener that throws does not stop other listeners, and the error is not thrown by `emit()`/`dispatchEvent()`. It is reported instead (`uncaughtException` in Node.js, `window.onerror` in browsers).
 - `addEventListener` ignores a listener already registered for the same event. `on`/`once` wrap each listener, so every call registers it again.
 
 ### Node.js events helpers
 
 Node.js's `events.once()` and `events.on()` call an object's `on` and `once` methods when it has them, so they treat a `StaticEmitter` as an `EventEmitter` rather than an `EventTarget`:
+
 - `events.once()` resolves with `[detail, event]` instead of `[event]`, and leaves an `error` listener behind.
 - An `events.on()` iterator that ends (by `break`, `return` or an aborted signal) leaves its listener behind.
 

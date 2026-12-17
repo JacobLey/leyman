@@ -6,7 +6,6 @@ This demo puts [BentoCache](https://bentocache.dev) together with Valkey to buil
 
 It's a worked example rather than a package, and isn't published. The code itself is short, so most of what follows explains why it's built this way, including what BentoCache doesn't do and what was learned while building it.
 
-
 ## Example
 
 A cache on a Valkey connection the application already has (say, for rate limiting), with copies in memory kept in sync, stale values served while refreshing, and each miss loaded once across every instance:

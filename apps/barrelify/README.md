@@ -38,6 +38,7 @@ npm i barrelify --save-dev
 ## Example
 
 Given file structure:
+
 ```
 /
 ├─┬ cjs

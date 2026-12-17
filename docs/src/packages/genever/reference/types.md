@@ -54,7 +54,6 @@ A property named after a member of `Object.prototype`, such as `toString` or `co
 - Swagger 2.0 documents.
 - An OpenAPI document's `webhooks` and operations' `callbacks` have no types, though their schemas in `components` do.
 
-
 ## Precise types
 
 Where other generators commonly lose type information, genever keeps it:

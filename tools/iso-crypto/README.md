@@ -304,6 +304,7 @@ iso-crypto is an ESM module. That means it _must_ be `import`ed. To load from a 
 Most cryptographic methods return instances of [`Uint8Array`](https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Uint8Array), instead of strings. Those can encoded as text via the `encode` method. In NodeJS the response is often actually a [`Buffer`](https://nodejs.org/api/buffer.html) which extends `Uint8Array`.
 
 Any method that takes input "text" (`InputText`, see [Types](#types)) allows 3 formats:
+
 - string - inferred as `UTF8` encoding
 - Uint8Array - "raw" encoding, from any realm (an iframe's or a `node:vm` context's, as well as the page's own), and any subclass such as Node.js's `Buffer`
 - { text: string; encoding: string } - text with a custom encoding
@@ -318,6 +319,7 @@ Algorithm options are literal types. An options object declared on its own widen
 Any method that performs hashing can take the Hash algorithm as an option. The default algorithm is `SHA256`. In any case where hashing _should not_ be used (e.g. custom hashing already implemented), declare the `raw` option.
 
 e.g.
+
 ```ts
 import { encrypt } from 'iso-crypto';
 

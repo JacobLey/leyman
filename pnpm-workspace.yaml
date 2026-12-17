@@ -169,7 +169,7 @@ catalog:
   '@aws-sdk/client-dynamodb': ^3.1188.0
   '@aws-sdk/client-eventbridge': ^3.1188.0
   '@aws-sdk/client-sqs': ^3.1188.0
-  '@biomejs/biome': ^2.6.4
+  '@biomejs/biome': ^2.6.10
   '@changesets/cli': ^3.1.0
   '@happy-dom/global-registrator': ^21.0.4
   '@hono/node-server': ^2.1.11
@@ -275,7 +275,7 @@ catalog:
   # `dagger/main.go` in sync.
   playwright: 1.64.1
   pony-cause: ^2.1.11
-  prettier: ^3.9.10
+  prettier: ^3.10.2
   publint: ^0.3.25
   # Pinned: the version punycode-esm ports, which its tests compare against. Move both together.
   punycode.js: 2.3.1

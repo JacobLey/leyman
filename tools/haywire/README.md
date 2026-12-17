@@ -248,7 +248,6 @@ Sometimes we want to inject values that don't map directly to a class. Most like
 
 `identifier` can also be used parameter-less, passing the type as generic type parameter instead!
 
-
 ** **NOTE!!** ** This is the one place where Haywire is potentially type unsafe. Since types and generics do not exist at runtime, haywire has no way of knowing if an id has been instantiated before. Therefore it is _critical_ to only have a single instance of an id for a given type.
 
 <!-- twoslash
@@ -400,6 +399,7 @@ const scopedloggerBinding = loggerBinding.scoped(singletonScope);
 Note that singletons are not _globally_ singular, and just singular for a given container.
 
 Scopes can also be "eager". This means that containers will _immediately_ attempt to construct this instance when a dependent is requested. Usually this is unnecessary but has two main advantages:
+
 1. Eager bindings can instantiate async providers, then `supply` them _synchronously_ to dependents.
 2. Expensive/slow operations can be pushed toward the start of processing, so that they are available earlier and will not block future requests.
 
@@ -473,6 +473,7 @@ Every call to `container.get()` is a new "request". Any calls to a supplier are 
 A request scope means a single value is created and shared for all values instantiated during that request. On a separate future request, a new value will be instantiated.
 
 Scope options are:
+
 - `transientScope`
   - This is the simplest, and the default. If X is transient and a binding declares it as a dependency, it will create a new X. If there is more than one dependent, both will receive unique instances. There is no "eager" version.
 - `singletonScope`
@@ -522,6 +523,7 @@ bind(IdMiddleware).withDependencies([randomId]).withConstructorProvider();
 ```
 
 There are a few problems with this though:
+
 1. It makes it hard for downstream consumers to specify a dependency on the output of the method itself (`string` instead of `() => string`).
 2. What if our "randomId" required dependencies of its own, such as a seed? In the implementation above, the inputs would be frozen when the method is generated, rather than dynamically refetching every time.
 
@@ -708,6 +710,7 @@ bind(pluginId.list('multi')).withFactory(() => [{ name: 'a' }, { name: 'b' }]);
 ```
 
 Things to keep in mind:
+
 - Elements come in the order their bindings were added: `addBinding()` appends, `mergeModule(other)` puts `other`'s bindings after this module's, and a container factory's `bindInstance()` elements follow the module's, in the order they were bound. A `list('multi')` binding's elements keep the order its provider returned them in.
 - `nullable()`/`undefinable()` apply to each _element_. A list can only be requested (or depended on) as non-null if _every_ binding is non-null, so a single `.nullable()` binding makes the whole list nullable.
 - A nullable `list('multi')` provider that returns `null` contributes a single `null` element (same for `undefined`). Return `[]` for "no elements".
@@ -863,6 +866,7 @@ The replaced binding's dependencies stay required by the module's types, even if
 ### Requesting instances from a container
 
 So far we have:
+
 - Defined the type with identifiers
 - Bind providers based on dependencies
 - Collected these bindings in a Module
@@ -895,12 +899,14 @@ createContainer(
 The container is the final goal of Haywire, and exposes an API to finally instantiate the types and bindings you defined earlier.
 
 There are two types of Containers:
+
 - `Container`
   - The default, which only supports instantiating values asynchronously `container.getAsync(<identifier>)`
 - `SyncContainer`
   - Only created if _every_ binding in the module is synchronous. Supports the full async API for consistency, but also a `container.get(<identifier>)` which synchronously instantiates a value.
 
 If you _need_ synchronous access, but have promises internally you have two options:
+
 1. Use synchronous suppliers internally to take advantage of cached eager promises.
 2. Provide promises instead of literal values. This is different than a deferred promise though, and can quickly become unwieldy.
 
@@ -1264,6 +1270,7 @@ Due to the type safety requirements of Haywire, it is highly recommended to conf
 Haywire is 100% compatible with vanilla javascript, so using a laxer version of typescript _may_ work as intended. However it is only tested and maintained with the strictest settings.
 
 These settings include:
+
 - [strict](https://www.typescriptlang.org/tsconfig/#strict) `= true`
   - And all additional "strict" settings that are included in this
 - [exactOptionalPropertyTypes](https://www.typescriptlang.org/tsconfig/#exactOptionalPropertyTypes) `= true`
@@ -1293,6 +1300,7 @@ This means it may be tricky to use haywire instances as either the parameters or
 Any sort of "conditional" and "DRY" logic should be handled by mixing and matching modules based on your environment.
 
 The two exceptions to this rule are:
+
 - `identifier<T>()` allows a generic to define a type
 - All types publicly exposed in the [Types](#types) section of API.
 
@@ -1349,6 +1357,7 @@ The two exceptions to this rule are:
 Returns a `HaywireId` to be used as a type tracker in all Haywire APIs.
 
 Method signatures:
+
 - `identifier<T>(name?: string)`
   - Returns an id for an arbitrary type `T`. It will produce a _new and unique_ id every time it is called, so it is critical to only instantiate once!
   - Optionally provide a `name` to be included whenever the id is stringified in debug logs or errors. Default is `'haywire-id'`. It is only a label, not part of the id's type, so it doesn't tell ids of the same type apart: use `.named()` for that.

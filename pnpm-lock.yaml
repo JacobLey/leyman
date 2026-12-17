@@ -26,8 +26,8 @@ catalogs:
       specifier: ^3.1188.0
       version: 3.1188.0
     '@biomejs/biome':
-      specifier: ^2.6.4
-      version: 2.6.4
+      specifier: ^2.6.10
+      version: 2.6.10
     '@changesets/cli':
       specifier: ^3.1.0
       version: 3.1.0
@@ -323,8 +323,8 @@ catalogs:
       specifier: ^2.1.11
       version: 2.1.11
     prettier:
-      specifier: ^3.9.10
-      version: 3.9.10
+      specifier: ^3.10.2
+      version: 3.10.2
     publint:
       specifier: ^0.3.25
       version: 0.3.25
@@ -519,7 +519,7 @@ importers:
         version: file:tools/parse-cwd
       populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       tinyglobby:
         specifier: 'catalog:'
         version: 0.2.17
@@ -532,7 +532,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -608,7 +608,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -678,7 +678,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -729,14 +729,14 @@ importers:
     dependencies:
       genever:
         specifier: workspace:^
-        version: file:apps/genever/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/genever/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -791,7 +791,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -824,7 +824,7 @@ importers:
         version: file:apps/juniper-arbitrary(fast-check@4.10.3)(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
       load-populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -839,7 +839,7 @@ importers:
         version: file:tools/entry-script
       format-file:
         specifier: workspace:^
-        version: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+        version: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature:
         specifier: workspace:^
         version: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@10.2.2))
@@ -848,7 +848,7 @@ importers:
         version: file:tools/parse-cwd
       populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -858,7 +858,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -931,7 +931,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1001,7 +1001,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1071,7 +1071,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1149,7 +1149,7 @@ importers:
         version: 6.4.3
       format-file:
         specifier: workspace:^
-        version: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+        version: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       haywire:
         specifier: workspace:^
         version: file:tools/haywire
@@ -1180,7 +1180,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1213,7 +1213,7 @@ importers:
         version: typescript@7.0.2
       barrelify:
         specifier: workspace:^
-        version: file:apps/barrelify(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/barrelify(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -1231,7 +1231,7 @@ importers:
         version: file:apps/juniper-arbitrary(fast-check@4.10.3)(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       load-populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -1255,14 +1255,14 @@ importers:
         version: file:tools/pg-dolly
       populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       yargs:
         specifier: 'catalog:'
         version: 18.2.1
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1337,7 +1337,7 @@ importers:
         version: file:tools/parse-cwd
       populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       unknown-error:
         specifier: workspace:^
         version: file:tools/unknown-error
@@ -1347,7 +1347,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1401,7 +1401,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
 
   apps/populate-files/ts:
     dependencies:
@@ -1410,7 +1410,7 @@ importers:
         version: 4.5.0
       format-file:
         specifier: workspace:^
-        version: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+        version: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature:
         specifier: workspace:^
         version: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@10.2.2))
@@ -1426,7 +1426,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1480,7 +1480,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1513,7 +1513,7 @@ importers:
         version: 10.14.0(supports-color@8.1.1)
       genever-content-mapper:
         specifier: workspace:^
-        version: file:apps/genever-content-mapper(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/genever-content-mapper(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -1537,7 +1537,7 @@ importers:
         version: file:tools/entry-script
       format-file:
         specifier: workspace:^
-        version: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+        version: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       haywire:
         specifier: workspace:^
         version: file:tools/haywire
@@ -1568,7 +1568,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1604,7 +1604,7 @@ importers:
         version: 10.14.0(supports-color@10.2.2)
       load-populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -1631,7 +1631,7 @@ importers:
         version: file:tools/entry-script
       format-file:
         specifier: workspace:^
-        version: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+        version: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature:
         specifier: workspace:^
         version: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@10.2.2))
@@ -1640,14 +1640,14 @@ importers:
         version: file:tools/parse-cwd
       populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       yargs:
         specifier: 'catalog:'
         version: 18.2.1
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1726,7 +1726,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@hono/node-server':
         specifier: 'catalog:'
         version: 2.1.11(hono@4.13.17)
@@ -1826,7 +1826,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@hono/node-server':
         specifier: 'catalog:'
         version: 2.1.11(hono@4.13.17)
@@ -1907,7 +1907,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
 
   demos/blake3-wasm/typescript:
     dependencies:
@@ -1920,7 +1920,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1978,7 +1978,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2033,7 +2033,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2091,7 +2091,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@happy-dom/global-registrator':
         specifier: 'catalog:'
         version: 21.0.4
@@ -2143,7 +2143,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2179,7 +2179,7 @@ importers:
         version: 1.4.0
       genever-content-mapper:
         specifier: workspace:^
-        version: file:apps/genever-content-mapper(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/genever-content-mapper(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -2201,7 +2201,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2255,7 +2255,7 @@ importers:
         version: file:tools/pg-dolly
       pg-dolly-schema:
         specifier: workspace:^
-        version: file:apps/pg-dolly-schema(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/pg-dolly-schema(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -2301,7 +2301,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2346,7 +2346,7 @@ importers:
         version: 4.10.3
       genever-content-mapper:
         specifier: workspace:^
-        version: file:apps/genever-content-mapper(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/genever-content-mapper(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       juniper:
         specifier: workspace:^
         version: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
@@ -2383,7 +2383,7 @@ importers:
         version: 13.1.0(openapi-types@12.1.3)
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2416,13 +2416,13 @@ importers:
         version: 10.14.0(supports-color@8.1.1)
       format-file:
         specifier: workspace:^
-        version: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+        version: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       genever:
         specifier: workspace:^
-        version: file:apps/genever/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/genever/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       load-populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -2453,7 +2453,7 @@ importers:
         version: 3.1188.0
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2529,7 +2529,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2590,7 +2590,7 @@ importers:
         version: 3.1188.0
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2660,7 +2660,7 @@ importers:
         version: 3.1188.0
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2720,7 +2720,7 @@ importers:
         version: 3.1188.0
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@hono/node-server':
         specifier: 'catalog:'
         version: 2.1.11(hono@4.13.17)
@@ -2783,7 +2783,7 @@ importers:
         version: file:tools/aws-emulator-launch/ts
       barrelify:
         specifier: workspace:^
-        version: file:apps/barrelify(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/barrelify(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       chai:
         specifier: 'catalog:'
         version: 6.3.0
@@ -2810,7 +2810,7 @@ importers:
         version: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@8.1.1))
       genever:
         specifier: workspace:^
-        version: file:apps/genever/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/genever/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       haywire:
         specifier: workspace:^
         version: file:tools/haywire
@@ -2846,7 +2846,7 @@ importers:
         version: file:tools/lease-cache
       load-populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -2858,7 +2858,7 @@ importers:
         version: file:tools/normalized-react-query(@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       openapi3-ts:
         specifier: 'catalog:'
         version: 4.6.3
@@ -2870,10 +2870,10 @@ importers:
         version: file:tools/pg-dolly
       pg-dolly-schema:
         specifier: workspace:^
-        version: file:apps/pg-dolly-schema(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/pg-dolly-schema(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       redis:
         specifier: 'catalog:'
         version: 6.4.0(@opentelemetry/api@1.9.1)
@@ -2885,7 +2885,7 @@ importers:
         version: 4.10.0
       turbo-lifecycle:
         specifier: workspace:^
-        version: file:apps/turbo-lifecycle(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)(turbo@2.11.14)
+        version: file:apps/turbo-lifecycle(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)(turbo@2.11.14)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -2909,7 +2909,7 @@ importers:
         version: file:tools/constant-consistent-hash/weighted-rendezvous-hash
       xenever:
         specifier: workspace:^
-        version: file:apps/xenever(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/xenever(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       zod:
         specifier: 'catalog:'
         version: 4.6.7
@@ -2918,7 +2918,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2966,7 +2966,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3026,7 +3026,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3077,7 +3077,7 @@ importers:
     dependencies:
       genever:
         specifier: workspace:^
-        version: file:apps/genever/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/genever/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       json-schema-to-ts:
         specifier: 'catalog:'
         version: 3.1.1
@@ -3105,7 +3105,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3153,7 +3153,7 @@ importers:
         version: file:apps/juniper-arbitrary(fast-check@4.10.3)(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       load-populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -3168,7 +3168,7 @@ importers:
         version: 3.1188.0
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3243,7 +3243,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3334,7 +3334,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3379,7 +3379,7 @@ importers:
         version: 13.1.0(openapi-types@12.1.3)
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3430,7 +3430,7 @@ importers:
         version: 4.10.3
       genever:
         specifier: workspace:^
-        version: file:apps/genever/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/genever/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       juniper:
         specifier: workspace:^
         version: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
@@ -3460,7 +3460,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3545,7 +3545,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3590,7 +3590,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@happy-dom/global-registrator':
         specifier: 'catalog:'
         version: 21.0.4
@@ -3662,7 +3662,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/check-package':
         specifier: workspace:^
         version: file:apps/check-package
@@ -3707,7 +3707,7 @@ importers:
         version: file:tools/aws-emulator-launch/ts
       barrelify:
         specifier: workspace:^
-        version: file:apps/barrelify(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/barrelify(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -3731,13 +3731,13 @@ importers:
         version: file:tools/find-import
       format-file:
         specifier: workspace:^
-        version: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+        version: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature:
         specifier: workspace:^
         version: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@8.1.1))
       genever:
         specifier: workspace:^
-        version: file:apps/genever/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/genever/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       haywire:
         specifier: workspace:^
         version: file:tools/haywire
@@ -3770,7 +3770,7 @@ importers:
         version: file:tools/lifecycle-planner
       load-populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -3782,7 +3782,7 @@ importers:
         version: file:tools/normalized-react-query(@tanstack/react-query@5.108.7(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       parse-cwd:
         specifier: workspace:^
         version: file:tools/parse-cwd
@@ -3791,10 +3791,10 @@ importers:
         version: file:tools/pg-dolly
       pg-dolly-schema:
         specifier: workspace:^
-        version: file:apps/pg-dolly-schema(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/pg-dolly-schema(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       punycode-esm:
         specifier: workspace:^
         version: file:tools/punycode-esm
@@ -3812,7 +3812,7 @@ importers:
         version: file:tools/test-chain/test-chain-core
       turbo-lifecycle:
         specifier: workspace:^
-        version: file:apps/turbo-lifecycle(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)(turbo@2.11.14)
+        version: file:apps/turbo-lifecycle(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)(turbo@2.11.14)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -3833,7 +3833,7 @@ importers:
         version: file:tools/constant-consistent-hash/weighted-rendezvous-hash
       xenever:
         specifier: workspace:^
-        version: file:apps/xenever(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/xenever(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       yaml:
         specifier: 'catalog:'
         version: 2.9.1
@@ -3842,7 +3842,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3896,7 +3896,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -3968,14 +3968,14 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       xenever:
         specifier: workspace:^
-        version: file:apps/xenever(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/xenever(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       xml-xsd-engine:
         specifier: 'catalog:'
         version: 1.7.3
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4017,7 +4017,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4062,7 +4062,7 @@ importers:
         version: '@typescript/typescript6@6.0.2'
       xenever:
         specifier: workspace:^
-        version: file:apps/xenever(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/xenever(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       xmllint-wasm:
         specifier: 'catalog:'
         version: 5.3.0(@types/node@26.6.11)
@@ -4071,7 +4071,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4122,7 +4122,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
 
   leyman/eslint-config:
     dependencies:
@@ -4186,7 +4186,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4244,7 +4244,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4296,7 +4296,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4344,7 +4344,7 @@ importers:
     dependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@changesets/cli':
         specifier: 'catalog:'
         version: 3.1.0
@@ -4404,7 +4404,7 @@ importers:
         version: 24.0.5(@swc/core@1.16.30)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -4435,7 +4435,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4496,7 +4496,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/check-package':
         specifier: workspace:^
         version: file:apps/check-package
@@ -4538,7 +4538,7 @@ importers:
         version: 10.14.0(supports-color@10.2.2)
       load-populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -4550,7 +4550,7 @@ importers:
         version: 24.0.5(@swc/core@1.16.30)
       nx-lifecycle:
         specifier: workspace:^
-        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       typescript:
         specifier: 'catalog:'
         version: '@typescript/typescript6@6.0.2'
@@ -4572,7 +4572,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4621,7 +4621,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4672,7 +4672,7 @@ importers:
         version: 3.1188.0
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4720,19 +4720,19 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
 
   tools/constant-consistent-hash/test-vectors:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
 
   tools/constant-consistent-hash/ts:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4771,7 +4771,7 @@ importers:
         version: 1.4.0
       load-populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -4790,7 +4790,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4848,7 +4848,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4899,7 +4899,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -4957,7 +4957,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5008,7 +5008,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5060,7 +5060,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5115,7 +5115,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5157,7 +5157,7 @@ importers:
         version: file:tools/test-chain/mocha-chain(@types/mocha@10.0.10)(mocha@12.0.3)
       prettier:
         specifier: 'catalog:'
-        version: 3.9.10
+        version: 3.10.2
       tmp-promise:
         specifier: 'catalog:'
         version: 3.0.3
@@ -5172,13 +5172,13 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
 
   tools/generated-signature/ts:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5233,7 +5233,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5293,7 +5293,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5353,7 +5353,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
 
   tools/idempotency-keys/ts:
     devDependencies:
@@ -5362,7 +5362,7 @@ importers:
         version: 3.1188.0
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5434,7 +5434,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5467,7 +5467,7 @@ importers:
         version: typescript@7.0.2
       barrelify:
         specifier: workspace:^
-        version: file:apps/barrelify(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/barrelify(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5497,13 +5497,13 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
 
   tools/lamassu/ts:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5554,7 +5554,7 @@ importers:
         version: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
       load-populate-files:
         specifier: workspace:^
-        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+        version: file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -5575,7 +5575,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5642,7 +5642,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5702,7 +5702,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@happy-dom/global-registrator':
         specifier: 'catalog:'
         version: 21.0.4
@@ -5747,7 +5747,7 @@ importers:
         version: typescript@7.0.2
       barrelify:
         specifier: workspace:^
-        version: file:apps/barrelify(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/barrelify(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -5781,7 +5781,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5838,7 +5838,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5887,7 +5887,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5944,7 +5944,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -5995,7 +5995,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -6022,7 +6022,7 @@ importers:
         version: typescript@7.0.2
       barrelify:
         specifier: workspace:^
-        version: file:apps/barrelify(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+        version: file:apps/barrelify(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       c8:
         specifier: 'catalog:'
         version: 12.0.0
@@ -6050,7 +6050,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -6105,7 +6105,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -6151,7 +6151,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -6190,7 +6190,7 @@ importers:
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
-        version: 2.6.4
+        version: 2.6.10
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -7097,71 +7097,71 @@ packages:
     resolution: {integrity: sha512-6zABk/ECA/QYSCQ1NGiVwwbQerUCZ+TQbp64Q3AgmfNvurHH0j8TtXa1qbShXA6qqkpAj4V5W8pP6mLe1mcMqA==}
     engines: {node: '>=18'}
 
-  '@biomejs/biome@2.6.4':
-    resolution: {integrity: sha512-8sKKwaNW4ot22awZ3lBjwWLHnUFXgXnrBPYS2gNlBAXRbDC++7kqjK2H7dR/FgCDtPvO1xfKpgEhJkGxAKYkxA==}
+  '@biomejs/biome@2.6.10':
+    resolution: {integrity: sha512-cpdkEmVimYKUOu9GtaDQs7HEPLknqyfBzlBONfkI05VGR7WkL0kTdQ9Fy/dl7S7Do8KDE3dxO7BJx4teWQRwoQ==}
     engines: {node: '>=14.21.3'}
     hasBin: true
 
-  '@biomejs/cli-android-arm64@2.6.4':
-    resolution: {integrity: sha512-jwrwigP4tBcHxzuV8izioX/BOUhJL/4e2rNSOE5nCjBkVC018LQAQUGiH+CNkFYvLtQ1dcZo5/xXERmaAGc7JQ==}
+  '@biomejs/cli-android-arm64@2.6.10':
+    resolution: {integrity: sha512-VSeOiWI6nIKfqUnwTE9PIA5pzzVt/HGeYR+XR/sKZS2IK6Ow8XrHnYr21/G8gv49qKyJMIVGBg7LSQ+haYTLEQ==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [android]
 
-  '@biomejs/cli-android-x64@2.6.4':
-    resolution: {integrity: sha512-HdGInPJ4nZFwHxzvEtcp2nmSBtUyJrurmtIK43upFckuS3+ZqVM05HtsxQWnqGsuy/pxckIAjyKWlEKRlBXUyA==}
+  '@biomejs/cli-android-x64@2.6.10':
+    resolution: {integrity: sha512-2fDzSCkXkD3QdLP3KXVrZd9ZYzCf3RF4c1fJ8enTdBqo8osd4pxEgBOVdema45OXUqd2ETI9xMCAj4/jdv05Pw==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [android]
 
-  '@biomejs/cli-darwin-arm64@2.6.4':
-    resolution: {integrity: sha512-0VvcUz46wbg59Q4TZ59KkIjDJrxEyu4Eoe79+F4SChxoWe+W7AEyIp6F5r72C9+p6MsB6dIovnZt1D30lGM3XA==}
+  '@biomejs/cli-darwin-arm64@2.6.10':
+    resolution: {integrity: sha512-BHQz2DiXPM8V5B+Mj2cp9+Jva1iMXARf3now7eCy78gtKweKWThvoBxGwWnRRaGtChVasZiKbOwKKfsie8tlBA==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [darwin]
 
-  '@biomejs/cli-darwin-x64@2.6.4':
-    resolution: {integrity: sha512-fxmvkF81srlS3DiMyfm+aG3J0eG+6/BjaxRyjy57KbLSafnq0PO+hHfVWmtH2ty0S7nm6yDXBRwySfFeaRJKRQ==}
+  '@biomejs/cli-darwin-x64@2.6.10':
+    resolution: {integrity: sha512-CbTvsWg1vO4d1Kqtik17RuRdkOkgcqfKvPfdfZa0LzSjexNNr4Jxlqu0T82htFhWwfApNKCmM3BzhJBThY+j5Q==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [darwin]
 
-  '@biomejs/cli-linux-arm64-musl@2.6.4':
-    resolution: {integrity: sha512-31ZaH/MHqPX+O+evRwRrCHQ8W5/9adY+/eMytGGWZnRx1T41QsWIF09+/WujynLBhWZUxNGS5CtsWLwgOFTAyg==}
+  '@biomejs/cli-linux-arm64-musl@2.6.10':
+    resolution: {integrity: sha512-7FQYizRztwR3EKHB5KvT5EsFaql3QRjebOzI7yM896Kt5dVa+bYNqK8wEXWD/sSaQr0p9Acj60w10Dw47OSb/g==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@biomejs/cli-linux-arm64@2.6.4':
-    resolution: {integrity: sha512-6+bK1Y/evmIUiJr7auertuMbiaYVicJhqA1bZyL47lCMWugv8l0gFQCqvR/gN1vZMHYm+HwoTKgeMxdNFCoQTg==}
+  '@biomejs/cli-linux-arm64@2.6.10':
+    resolution: {integrity: sha512-mgdDObU9esnB4LHDTeHW5rNY97L0cnSBhgz3aVn3xN452kOUJ8aDfEDVdYxzrEL43ifkPFG8IYXvrJS93z9VlQ==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@biomejs/cli-linux-x64-musl@2.6.4':
-    resolution: {integrity: sha512-bomSa2XdQAGGj6Cwdm4M13qE+lN9+AOlW8KtI4hdyVyRRF/Z71qPAi95T4wtdZK0QpBbkTW8hgbZZCwPi4xzIw==}
+  '@biomejs/cli-linux-x64-musl@2.6.10':
+    resolution: {integrity: sha512-stw0eamOkE2DJc3WwuC1KEBo9PGPmE6TJf/1ZHNXfR7JWYgspfRA9WimmFG1Nua2QWQP9+t2znkJfRFKamDLGw==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@biomejs/cli-linux-x64@2.6.4':
-    resolution: {integrity: sha512-tbFZMdL6dP/ws4edXxYG9WhvaVa1ZDzL4G5DzahnWW7Psib9H+VTdyU4XXVxpJk5j/nYZroSbvSNyYlpW3yCIw==}
+  '@biomejs/cli-linux-x64@2.6.10':
+    resolution: {integrity: sha512-GcVJ9SJjWBMQUgwn+VQwEzN5mlKk/XQRlK+Bunu25FohZOtr9wtygIKQSS+9ChWoauUbN/4Y/nFTltng5XghRA==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@biomejs/cli-win32-arm64@2.6.4':
-    resolution: {integrity: sha512-eCsqt8Ma3eVap+oyJCDnJZH60SIU464B66n3y38EUTJdM1T/HfZol1FJC9vb+sHToX0ix8XzqPcwJnOzyAJz0g==}
+  '@biomejs/cli-win32-arm64@2.6.10':
+    resolution: {integrity: sha512-Fmv2JxQbQRmx7qSMFZslzzcQVbQq4wo6wfXmql0w8AP6oa5EFPDDuh131kiGMjdmeXyxpc5l1JGhWT+tEOqgsQ==}
     engines: {node: '>=14.21.3'}
     cpu: [arm64]
     os: [win32]
 
-  '@biomejs/cli-win32-x64@2.6.4':
-    resolution: {integrity: sha512-pYsMy5AThiHFOZAsngg8qN4PurM6nInKBhVX7sbj3eNpRQqo1Hb0MgCwPL7VqVMrmcEEMj9Ks3qbkallR65e8g==}
+  '@biomejs/cli-win32-x64@2.6.10':
+    resolution: {integrity: sha512-JxmB7xWbMJxYhuEh/3E3GuVyp0aU1Yzw2RZDF6IstobKAlpXvh3FjBx1F6g66sETvqPuBzE6l2CNGWdptIILPA==}
     engines: {node: '>=14.21.3'}
     cpu: [x64]
     os: [win32]
@@ -12954,8 +12954,8 @@ packages:
     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
     engines: {node: '>= 0.8.0'}
 
-  prettier@3.9.10:
-    resolution: {integrity: sha512-skGHTH1Yb9QvaTC4hWnRTzEYtCpApF0UMBPz+t/0ZPzP8ihefo/btKd+QA7pUE0fEwA1SbS/NmhyEcstdXOIdA==}
+  prettier@3.10.2:
+    resolution: {integrity: sha512-VQGIFOC0JNYLvfT57+Tre9wvgpc1Njx0JcnTDwRD6IFQGPTfPMghvi2A7gSwa/I0emKTK4KpBIN4mWYHyCDNDQ==}
     engines: {node: '>=14'}
     hasBin: true
 
@@ -16134,47 +16134,47 @@ snapshots:
 
   '@bcoe/v8-coverage@1.0.2': {}
 
-  '@biomejs/biome@2.6.4':
+  '@biomejs/biome@2.6.10':
     optionalDependencies:
-      '@biomejs/cli-android-arm64': 2.6.4
-      '@biomejs/cli-android-x64': 2.6.4
-      '@biomejs/cli-darwin-arm64': 2.6.4
-      '@biomejs/cli-darwin-x64': 2.6.4
-      '@biomejs/cli-linux-arm64': 2.6.4
-      '@biomejs/cli-linux-arm64-musl': 2.6.4
-      '@biomejs/cli-linux-x64': 2.6.4
-      '@biomejs/cli-linux-x64-musl': 2.6.4
-      '@biomejs/cli-win32-arm64': 2.6.4
-      '@biomejs/cli-win32-x64': 2.6.4
+      '@biomejs/cli-android-arm64': 2.6.10
+      '@biomejs/cli-android-x64': 2.6.10
+      '@biomejs/cli-darwin-arm64': 2.6.10
+      '@biomejs/cli-darwin-x64': 2.6.10
+      '@biomejs/cli-linux-arm64': 2.6.10
+      '@biomejs/cli-linux-arm64-musl': 2.6.10
+      '@biomejs/cli-linux-x64': 2.6.10
+      '@biomejs/cli-linux-x64-musl': 2.6.10
+      '@biomejs/cli-win32-arm64': 2.6.10
+      '@biomejs/cli-win32-x64': 2.6.10
 
-  '@biomejs/cli-android-arm64@2.6.4':
+  '@biomejs/cli-android-arm64@2.6.10':
     optional: true
 
-  '@biomejs/cli-android-x64@2.6.4':
+  '@biomejs/cli-android-x64@2.6.10':
     optional: true
 
-  '@biomejs/cli-darwin-arm64@2.6.4':
+  '@biomejs/cli-darwin-arm64@2.6.10':
     optional: true
 
-  '@biomejs/cli-darwin-x64@2.6.4':
+  '@biomejs/cli-darwin-x64@2.6.10':
     optional: true
 
-  '@biomejs/cli-linux-arm64-musl@2.6.4':
+  '@biomejs/cli-linux-arm64-musl@2.6.10':
     optional: true
 
-  '@biomejs/cli-linux-arm64@2.6.4':
+  '@biomejs/cli-linux-arm64@2.6.10':
     optional: true
 
-  '@biomejs/cli-linux-x64-musl@2.6.4':
+  '@biomejs/cli-linux-x64-musl@2.6.10':
     optional: true
 
-  '@biomejs/cli-linux-x64@2.6.4':
+  '@biomejs/cli-linux-x64@2.6.10':
     optional: true
 
-  '@biomejs/cli-win32-arm64@2.6.4':
+  '@biomejs/cli-win32-arm64@2.6.10':
     optional: true
 
-  '@biomejs/cli-win32-x64@2.6.4':
+  '@biomejs/cli-win32-x64@2.6.10':
     optional: true
 
   '@borewit/text-codec@0.2.2': {}
@@ -19567,13 +19567,13 @@ snapshots:
   bare-events@2.5.4:
     optional: true
 
-  barrelify@file:apps/barrelify(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10):
+  barrelify@file:apps/barrelify(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
       ci-info: 4.5.0
       entry-script: file:tools/entry-script
       ignore: 7.0.17
       parse-cwd: file:tools/parse-cwd
-      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       tinyglobby: 0.2.17
       unknown-error: file:tools/unknown-error
       yargs: 18.2.1
@@ -21147,13 +21147,13 @@ snapshots:
       hasown: 2.0.4
       mime-types: 2.1.35
 
-  format-file@file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10):
+  format-file@file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2):
     dependencies:
       find-up: 8.0.0
       haywire: file:tools/haywire
     optionalDependencies:
-      '@biomejs/biome': 2.6.4
-      prettier: 3.9.10
+      '@biomejs/biome': 2.6.10
+      prettier: 3.10.2
 
   formdata-node@4.4.1:
     dependencies:
@@ -21196,23 +21196,23 @@ snapshots:
     optionalDependencies:
       eslint: 10.14.0(supports-color@8.1.1)
 
-  genever-content-mapper@file:apps/genever-content-mapper(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10):
+  genever-content-mapper@file:apps/genever-content-mapper(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
-      genever: file:apps/genever/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+      genever: file:apps/genever/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       yaml: 2.9.1
     transitivePeerDependencies:
       - '@biomejs/biome'
       - eslint
       - prettier
 
-  genever@file:apps/genever/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10):
+  genever@file:apps/genever/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
       ci-info: 4.5.0
       entry-script: file:tools/entry-script
-      format-file: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+      format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@8.1.1))
       parse-cwd: file:tools/parse-cwd
-      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       yaml: 2.9.1
       yargs: 18.2.1
     transitivePeerDependencies:
@@ -21745,7 +21745,7 @@ snapshots:
       js-yaml: 5.4.2
       lodash: 4.18.1
       minimist: 1.2.8
-      prettier: 3.9.10
+      prettier: 3.10.2
       tinyglobby: 0.2.17
 
   json-schema-to-zod@2.8.1: {}
@@ -21943,7 +21943,7 @@ snapshots:
     dependencies:
       uc.micro: 3.0.0
 
-  load-populate-files@file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10):
+  load-populate-files@file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2):
     dependencies:
       ci-info: 4.5.0
       default-import: file:tools/default-import
@@ -21951,7 +21951,7 @@ snapshots:
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@10.2.2)))
       parse-cwd: file:tools/parse-cwd
-      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       unknown-error: file:tools/unknown-error
       yargs: 18.2.1
     transitivePeerDependencies:
@@ -21959,7 +21959,7 @@ snapshots:
       - eslint
       - prettier
 
-  load-populate-files@file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10):
+  load-populate-files@file:apps/populate-files/load-populate-files(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
       ci-info: 4.5.0
       default-import: file:tools/default-import
@@ -21967,7 +21967,7 @@ snapshots:
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
       juniper-validator: file:apps/juniper-validator(juniper@file:apps/juniper(eslint@10.14.0(supports-color@8.1.1)))
       parse-cwd: file:tools/parse-cwd
-      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       unknown-error: file:tools/unknown-error
       yargs: 18.2.1
     transitivePeerDependencies:
@@ -22577,13 +22577,13 @@ snapshots:
       path-key: 4.0.0
       unicorn-magic: 0.3.0
 
-  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10):
+  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2):
     dependencies:
       '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.30))
       ci-info: 4.5.0
       entry-script: file:tools/entry-script
       fast-equals: 6.4.3
-      format-file: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+      format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       haywire: file:tools/haywire
       haywire-launcher: file:tools/haywire-launcher(entry-script@file:tools/entry-script)(haywire@file:tools/haywire)
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@10.2.2))
@@ -22600,13 +22600,13 @@ snapshots:
       - eslint
       - prettier
 
-  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.4)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10):
+  nx-lifecycle@file:apps/nx-lifecycle(@biomejs/biome@2.6.10)(@swc/core@1.16.30)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
       '@nx/devkit': 24.0.5(nx@24.0.5(@swc/core@1.16.30))
       ci-info: 4.5.0
       entry-script: file:tools/entry-script
       fast-equals: 6.4.3
-      format-file: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+      format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       haywire: file:tools/haywire
       haywire-launcher: file:tools/haywire-launcher(entry-script@file:tools/entry-script)(haywire@file:tools/haywire)
       juniper: file:apps/juniper(eslint@10.14.0(supports-color@8.1.1))
@@ -22965,11 +22965,11 @@ snapshots:
 
   pg-connection-string@2.14.1: {}
 
-  pg-dolly-schema@file:apps/pg-dolly-schema(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10):
+  pg-dolly-schema@file:apps/pg-dolly-schema(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
       entry-script: file:tools/entry-script
       pg-dolly: file:tools/pg-dolly
-      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       yargs: 18.2.1
     transitivePeerDependencies:
       - '@biomejs/biome'
@@ -23055,10 +23055,10 @@ snapshots:
 
   pony-cause@2.1.11: {}
 
-  populate-files@file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10):
+  populate-files@file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2):
     dependencies:
       ci-info: 4.5.0
-      format-file: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+      format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@10.2.2))
       parse-cwd: file:tools/parse-cwd
       uint8array-extras: 1.6.0
@@ -23068,10 +23068,10 @@ snapshots:
       - eslint
       - prettier
 
-  populate-files@file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10):
+  populate-files@file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
       ci-info: 4.5.0
-      format-file: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+      format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@8.1.1))
       parse-cwd: file:tools/parse-cwd
       uint8array-extras: 1.6.0
@@ -23107,7 +23107,7 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier@3.9.10: {}
+  prettier@3.10.2: {}
 
   pretty-format@27.5.1:
     dependencies:
@@ -23950,11 +23950,11 @@ snapshots:
 
   tunnel@0.0.6: {}
 
-  turbo-lifecycle@file:apps/turbo-lifecycle(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)(turbo@2.11.14):
+  turbo-lifecycle@file:apps/turbo-lifecycle(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)(turbo@2.11.14):
     dependencies:
       ci-info: 4.5.0
       entry-script: file:tools/entry-script
-      format-file: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+      format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       haywire: file:tools/haywire
       haywire-launcher: file:tools/haywire-launcher(entry-script@file:tools/entry-script)(haywire@file:tools/haywire)
       jsonc-parser: 3.3.1
@@ -24603,30 +24603,30 @@ snapshots:
 
   ws@8.23.0: {}
 
-  xenever@file:apps/xenever(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10):
+  xenever@file:apps/xenever(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2):
     dependencies:
       '@rgrove/parse-xml': 5.2.0
       ci-info: 4.5.0
       entry-script: file:tools/entry-script
-      format-file: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+      format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@10.2.2))
       parse-cwd: file:tools/parse-cwd
-      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.9.10)
+      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@10.2.2))(prettier@3.10.2)
       yargs: 18.2.1
     transitivePeerDependencies:
       - '@biomejs/biome'
       - eslint
       - prettier
 
-  xenever@file:apps/xenever(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10):
+  xenever@file:apps/xenever(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2):
     dependencies:
       '@rgrove/parse-xml': 5.2.0
       ci-info: 4.5.0
       entry-script: file:tools/entry-script
-      format-file: file:tools/format-file(@biomejs/biome@2.6.4)(prettier@3.9.10)
+      format-file: file:tools/format-file(@biomejs/biome@2.6.10)(prettier@3.10.2)
       generated-signature: file:tools/generated-signature/ts(eslint@10.14.0(supports-color@8.1.1))
       parse-cwd: file:tools/parse-cwd
-      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.4)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.9.10)
+      populate-files: file:apps/populate-files/ts(@biomejs/biome@2.6.10)(eslint@10.14.0(supports-color@8.1.1))(prettier@3.10.2)
       yargs: 18.2.1
     transitivePeerDependencies:
       - '@biomejs/biome'

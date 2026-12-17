@@ -4,7 +4,7 @@ description: A read-through cache on Valkey built from BentoCache and lease-cach
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:dce878a94ba42e3bd9a5835de655e1d5 Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:ff6726d0055307deaa525d562618b5c7 Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
 
 # Read-through cache
 
@@ -15,7 +15,6 @@ A read-through cache on Valkey built from BentoCache and lease-cache, with a mem
 This demo puts [BentoCache](https://bentocache.dev) together with Valkey to build a read-through cache that's fit for production, using [lease-cache](/packages/lease-cache/) where BentoCache falls short. Every feature sits behind its own option, so its effect (and its cost) can be tested on its own.
 
 It's a worked example rather than a package, and isn't published. The code itself is short, so most of what follows explains why it's built this way, including what BentoCache doesn't do and what was learned while building it.
-
 
 ## Example
 

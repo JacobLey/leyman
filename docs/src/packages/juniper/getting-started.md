@@ -134,7 +134,6 @@ if (validate(input)) {
 }
 ```
 
-
 ## Mistakes are compile errors
 
 Juniper is opinionated about schemas that can't be right. Each schema only exposes the keywords that apply to it:

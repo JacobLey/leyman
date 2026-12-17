@@ -4,7 +4,7 @@ description: A small notes API built properly from the spec down to the database
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:d676259f5e1592c6587426173798df85 Generated from demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:b5b0d8410c11db69c537c207263df333 Generated from demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/openapi/README.md, demos/openapi/spec/README.md, demos/openapi/client/README.md, demos/openapi/database/README.md, demos/openapi/server/README.md and demos/openapi/go/README.md instead, and the description only here. -->
 
 # OpenAPI
 
@@ -63,7 +63,6 @@ The database schema is whatever the migrations build. Drizzle generates SQL migr
 - Pagination beyond a `limit` (cursors), rate limiting, and CORS. Tokens are issued by an authorization server (the [dev OAuth server](https://github.com/JacobLey/leyman/tree/main/tools/oauth-dev-server) in tests), and the API only verifies them.
 - Spec linting beyond the spec package's own tests (e.g. [Spectral](https://github.com/stoplightio/spectral)).
 - The cost of validating every response in production. It catches a handler breaking the contract before a client does, but a busy service might only sample.
-
 
 ## The spec
 
@@ -144,7 +143,6 @@ The tests check that the document:
 - documents a `400` for every operation, since the server rejects requests that don't match
 - takes an `Idempotency-Key` on its write (and only there), documenting the `409` and `422` it may answer
 
-
 ## The client
 
 A typed client for the [OpenAPI demo](/demos/openapi/)'s notes API, with types imported from the spec through a content mapper and routes read from `openapi.json` at runtime.
@@ -219,7 +217,6 @@ await client.call('getNote', { path: { noteId: 'abc' }, body: { title: 'Dolly' }
 
 Unit tests use a `fetch` that records each request and answers with a canned response, and one test uses the real `fetch` against a local HTTP server. The server's tests use this client against the real service.
 
-
 ## The database
 
 The Postgres schema for the [OpenAPI demo](/demos/openapi/), with its Drizzle tables, the migrations that build them, and a `schema.sql` snapshot of the result for tests to clone.
@@ -267,7 +264,6 @@ Migrations are plain SQL, generated and then reviewed. `drizzle-kit generate --n
 ### Testing
 
 The tests check what the server relies on, against a clone of `schema.sql`. The database fills in the id and the time, ids made in one transaction are in order, the indexes are the ones the Drizzle schema declares, `idempotency_keys` is created exactly as idempotency-keys declares it, and migrating a clone does nothing.
-
 
 ## The server
 
@@ -447,7 +443,6 @@ Every test gets its own database, cloned by [`pg-dolly`](/packages/pg-dolly/) fr
 Idempotency keys are tested against the same Postgres. A retry replays the same note, and a key reused on another note gets a `422`. A duplicate of a running request waits and replays, with the handler held open until the store reports that the duplicate found the key held, so nothing depends on timing. With `waitMs: 0` the duplicate gets a `409` instead. Two callers' keys are kept apart, a request without a key adds a note every time, and an oversized body doesn't hold a key. If a key's response can't be stored (its table is dropped mid-request), the response is still sent and the failure is reported.
 
 One test posts notes generated from the document with [`juniper-arbitrary`](/packages/juniper-arbitrary/), and checks they come back as sent. Text is where a server and a database tend to disagree, and hand-written cases only cover the characters someone thought of.
-
 
 ## In Go
 

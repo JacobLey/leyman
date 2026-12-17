@@ -124,6 +124,7 @@ export default MyApp;
 `entry-script` is an ESM module, for Node.js 22.12 or later. It _must_ be `import`ed. To load from a CJS module, use dynamic import: `const { EntryScript } = await import('entry-script');`.
 
 The `default` export of a module using `entry-script` must be either:
+
 - An instance of an `EntryScript` subclass, in which case the instance `main(argv)` method is called.
 - The `EntryScript` subclass itself, in which case the static `main(argv)` method is called.
 
@@ -174,6 +175,7 @@ Available as both a **static** and an **instance** method.
 **Returns** `Promise<void>` — resolves when the script has finished executing.
 
 The method to implement is determined by the export pattern:
+
 - `export default new MyApp()` → implement the **instance** method.
 - `export default MyApp` → implement the **static** method.
 

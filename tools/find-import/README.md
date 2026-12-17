@@ -29,6 +29,7 @@ npm i find-import
 ## Example
 
 Given file structure:
+
 ```
 /
 └─┬ root

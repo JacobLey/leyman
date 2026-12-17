@@ -2,7 +2,7 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- haywire`, never by hand.
-f3f2ad82b6699a01070c99ea73317b62750d6d3c11c229c3a7f235f8f6870b13  tools/haywire/README.md
+24542ad4d9c6569175dd4a5a87ef5525b48bacd9536e4c7220594a80bf86a2e3  tools/haywire/README.md
 eb916fad66d91460e9f622b51639309db92406702f4958249ceec4c38178ed39  tools/haywire/WHY-HAYWIRE.md
 c7ab332f76945deb51a8356da3d7b974904a1cc9603527dcc5cc5161391b1304  tools/haywire/constructable.d.ts
 c50004e1dbe02e39c73540094ae34866a9a5808ad55f62297dff398e73dcbe77  tools/haywire/dist/binding.d.ts
