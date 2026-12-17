@@ -172,7 +172,7 @@ func (p *planner) groupSteps(writeOp *compiledOp, group *compiledGroup, change, 
 		column := group.columns[0]
 		check := "transition:" + group.name
 
-		if set, ok := group.pairs[jsonText([]any{change.values[column], after.values[column]})]; ok {
+		if set, ok := group.pairs[idOf([]any{change.values[column], after.values[column]})]; ok {
 			return []writeStep{ruleStep(p.resource, writeOp, check, change, set)}
 		}
 

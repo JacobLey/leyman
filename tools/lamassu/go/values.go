@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"reflect"
+	"strconv"
+	"strings"
 	"time"
 )
 
@@ -138,7 +140,26 @@ func describeValue(value any) string {
 	return string(text)
 }
 
-// idOf identifies values as rules read them, for the memo: a key's columns, or a fact's key.
+// idOf identifies values as rules read them, for the memo and the transition table: a key's columns, or a fact's key.
+// It is injective, so two keys share an id only when their values are equal: each value is written with a tag for its
+// type, and a string with its length before its bytes as they are. (JSON wouldn't do: it writes every byte that isn't
+// valid UTF-8 as U+FFFD, so keys differing only in such bytes would share an id.)
 func idOf(values []any) string {
-	return jsonText(values)
+	var built strings.Builder
+
+	for _, value := range values {
+		switch typed := value.(type) {
+		case string:
+			built.WriteString("s" + strconv.Itoa(len(typed)) + ":" + typed)
+		case int64:
+			built.WriteString("i" + strconv.FormatInt(typed, 10) + ";")
+		case bool:
+			built.WriteString("b" + strconv.FormatBool(typed) + ";")
+		default:
+			// null, the only other value a key column, fact key or transition holds
+			built.WriteString("n;")
+		}
+	}
+
+	return built.String()
 }

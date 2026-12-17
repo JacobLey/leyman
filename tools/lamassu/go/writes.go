@@ -464,7 +464,7 @@ func (c *opCompiler) groups(names []string) []*compiledGroup {
 		}
 
 		for at, transition := range group.transitions {
-			compiled.pairs[jsonText([]any{transition.from, transition.to})] = c.ruleSets[pointer+"/transitions/"+strconv.Itoa(at)+"/rules"]
+			compiled.pairs[idOf([]any{transition.from, transition.to})] = c.ruleSets[pointer+"/transitions/"+strconv.Itoa(at)+"/rules"]
 		}
 
 		out[index] = compiled
