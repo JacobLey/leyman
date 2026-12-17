@@ -475,6 +475,12 @@ Each call decides every (row, view) asked for, as **units**, for one resource at
 deny rule and per rule in play: value (initially not evaluated) and outcome (`allow`, `deny`, `no`, `unknown`, or
 none). A deny rule **holds** when its outcome is `deny` or `unknown`.
 
+A unit is in one of three states. **Undecided**: it has no decision yet. **Decided**: it has its decision, which
+never changes, and in normal mode nothing more of it is evaluated. **Settling**: in a delegation's nested evaluation
+only, it is decided `deny` but not definite, and is still evaluated until it is definite or has no relevant rule left
+(**Settling**, below), since the delegation reads the difference. The steps below take each unit from undecided to
+decided, or to settling and then decided.
+
 A unit outside the principal's scope is decided at once: `deny`, decidedBy `outside-scope`, not definite, tier 0,
 every rule `outside-scope`. Every other unit is **active**. Then, for `t = 0, 1, …, number of tiers`:
 
@@ -844,7 +850,23 @@ unbounded service, one branch: true), and each deny rule's filter, read negated.
 branches), its denials)`. The scope's branches are the first requested view's, its filter the `and` of that view's
 denials and the other views' filters, in the order requested. A condition's filter is derived with its polarity
 (negated under an odd number of `not`s, which are pushed to the leaves: `not and` is `or not`, `not eq` is `ne`, `not
-lt` is `ge`, `not gt` is `le`, and the reverse), and with the readings of the facts already grouped (below):
+lt` is `ge`, `not gt` is `le`, and the reverse), and with the readings of the facts already grouped (below). In
+short, by leaf (the rules after the table are complete; `t` is a term, never a known value):
+
+| Leaf                                 | Filter                                                     | Negated                                                   | Folds when                                                                  |
+| ------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------------------- |
+| `const`                              | its value                                                  | the opposite                                              | always                                                                      |
+| known values only                    |                                                            |                                                           | always, by section 4; unknown is false, negated or not                      |
+| `eq` … `ge` with a term              | `{op: [l, r]}`                                             | the flipped op                                            | a side is a known null: false                                               |
+| `in`, `intersects` with a term       | `{op: [l, r]}`                                             | `not(op)`; for `in(t, t)` also `and(not(isNull(l)), ...)` | a known null: false; an empty set: false, negated `and(not(isNull(t)) ...)` |
+| `isNull` of a term                   | `isNull`                                                   | `not(isNull)`                                             | of a known value: always                                                    |
+| a fact without a source              | false                                                      | false                                                     | always                                                                      |
+| a relational set fact `S`            | `related(S, ...)` on `element`                             | `unrelated(S, ...)`, and `not(isNull(x))` for a term `x`  | as `in` and `intersects`                                                    |
+| a grouped record or boolean fact `F` | `or(related(F, present), and(unrelated(F, true), absent))` | the same, each reading derived negated                    | each reading folds as its leaves do                                         |
+| `visible(V, via)`                    | `V`'s view filter, inline or in `visible`                  | widened, `negated-visible`                                | `V` out of scope or without `load`: false, negated `or(isNull(via) ...)`    |
+| a code rule                          | widened, `code`                                            | widened, `code`                                           | a declared fact without a source: false                                     |
+| row facts that can't be a relation   | widened, `two-row-facts` or `opaque-fact`                  | the same                                                  | never                                                                       |
+
 
 - `const` is its value, or the opposite when negated. `and` and `or` (swapped when negated) combine their parts'
   filters.
@@ -877,6 +899,15 @@ lt` is `ge`, `not gt` is `le`, and the reverse), and with the readings of the fa
 - A code rule is false when a fact it declares has no source, and otherwise widened (`code`). A leaf reading row facts
   is widened by the first of: two different row facts (`two-row-facts`), a row fact that declares no relation
   (`opaque-fact`), one set fact on both sides (`two-row-facts`).
+
+**An example.** The `sets` case of the vectors (`cases/sets.json`) derives `item.main` for a user whose viewer fact
+`myLevels` is `[9, 7, 9]`. Its allow rules are `in(3, levels)` and `intersects(levels, myLevels)`, and its deny rule
+`intersects(ranks, [2, 1])`. The scope loads `myLevels` and nothing else. The first rule is a comparison of a known
+value and a column: `{"in": [{"value": 3}, {"column": "levels"}]}`. In the second the viewer fact is a known value,
+written as a sorted set without its duplicate: `{"intersects": [{"column": "levels"}, {"value": [7, 9]}]}`. These are
+the two branches. The deny rule is read negated, and an `intersects` with a term becomes `not` of the test:
+`{"not": {"intersects": [{"column": "ranks"}, {"value": [1, 2]}]}}`, which is the filter. Nothing is widened, so the
+scope is exact.
 
 **Folding.** A widened part is true, and keeps its `{path, reason}` (the leaf's JSON pointer in the policy document).
 `and` is false when a part is false (dropping every part's widenings), else the `and` of the parts that aren't true,
