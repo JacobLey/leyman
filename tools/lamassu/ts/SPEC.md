@@ -1003,7 +1003,7 @@ side `m`, a time in milliseconds, written `at(m)` as a time:
 | `ne(t, m)` | `(t < at(m) OR t >= at(m + 1))`  |
 
 `at(m)` is `to_timestamp(m / 1000.0)` for a value (its parameter is `m`, or `m + 1` computed before it is sent) or a
-column of milliseconds, and `date_trunc('milliseconds', m)` (plus `INTERVAL '1 millisecond'` for `m + 1`) for another
+column of milliseconds, and `date_trunc('milliseconds', m, 'UTC')` (plus `INTERVAL '1 millisecond'` for `m + 1`) for another
 time column. Each keeps SQL's three values: a null on either side gives null. A key column can't be bound as a time,
 since a key is matched with `=`; where a time column is matched with another table's key column (a fact's key, a
 `visible` via), it is matched as `floor(extract(epoch FROM t) * 1000)`.
@@ -1030,10 +1030,29 @@ each node has the node's three-valued meaning, which is SQL's (section 4), so `N
 
 Equivalent SQL is as good: a `related` whose fact has one key column and whose `where` reads no column of the row may
 be `key IN (SELECT ...)` or `key = ANY(ARRAY(SELECT ...))` instead of `EXISTS`, since a null key matches no relation
-row either way. A query that pages or counts selects the same rows: a page orders them by the key, starts after the
-key `after` (compared as a row, so `(a, b) > (x, y)`), and may write each branch as its own `SELECT` merged by `UNION`;
-a count is `count(*)` over the selected rows. Each of `after`'s key columns must hold a value of its column's type (a
-`usage` error otherwise, as for a page's `after` in section 7.7), since a cursor may come from a client.
+row either way. A query that pages or counts selects the same rows; a count is `count(*)` over them.
+
+**Pages.** A page takes the order of section 7.7 (checked as there, against the scope's views) and `after`, a position
+or `null`, and orders the rows by the order's columns and then by the key's columns it doesn't hold, ascending:
+`ORDER BY` each with `ASC` or `DESC`, and for a nullable column `NULLS FIRST` or `NULLS LAST` as its `nulls` says (never
+Postgres's default, which differs by direction). Each of `after`'s position columns must hold a value of its column's
+type (a `usage` error otherwise, as for a page's `after` in section 7.7), since a cursor may come from a client; other
+fields are ignored, so a row serves. With the columns of that `ORDER BY` written `c1 ... cn` and `after`'s values
+`v1 ... vn`, a row is after the position when:
+
+- every direction is the same and no column is nullable: a row comparison, `(c1, ..., cn) > (v1, ..., vn)` ascending or
+  `<` descending;
+- otherwise column by column, `after(1)`, where `after(i)` is `beyond(i) OR (same(i) AND after(i + 1))` and `after(n)` is
+  `beyond(n)`. For a value `v`, `beyond` is `c > v` ascending or `c < v` descending, `OR c IS NULL` added when nulls
+  come last, and `same` is `c = v`; for a null, `beyond` is `c IS NOT NULL` when nulls come first and false (the term
+  dropped) when they come last, and `same` is `c IS NULL`.
+
+A page may write each branch of the scope as its own `SELECT`, each ordered and limited the same way, merged by `UNION`
+under the same `ORDER BY` and `LIMIT`. A column bound as a time (above) is ordered, and compared with a position, as
+`date_trunc('milliseconds', c, 'UTC')`, the millisecond a position holds: ordered by its microseconds, rows within one
+millisecond would come in another order than their positions, and a page would skip or repeat them. A position's time
+is `to_timestamp(v / 1000.0)`. An index serves that order only as an expression index on it, which the time zone
+argument allows: without it, `date_trunc` of a `timestamptz` depends on the session's time zone, so can't be indexed.
 
 **Testing.** The test vectors stop at the scope (section 11): SQL is checked against a database. Each implementation
 property-tests its own translator against Postgres: for random policies, worlds and principals, the rows its SQL

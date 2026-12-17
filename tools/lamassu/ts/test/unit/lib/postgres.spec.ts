@@ -237,11 +237,11 @@ suite('createPostgresTranslator', () => {
             ],
             [
                 () => translator.page(scope, { limit: 1, after: [1] as never }),
-                'after must hold the key: id',
+                'after must hold the position: id',
             ],
             [
                 () => translator.page(scope, { limit: 1, after: 'id' as never }),
-                'after must hold the key: id',
+                'after must hold the position: id',
             ],
         ];
         for (const [call, message] of cases) {
@@ -449,7 +449,7 @@ suite('createPostgresTranslator', () => {
                 translator.page(scopeOf({ branches, filter: { isNull: { column: 'flag' } } }), {
                     limit: 10,
                     after: { id: 4 },
-                    order: 'desc',
+                    order: [{ column: 'id', direction: 'desc' }],
                 })
             )
         ).to.deep.equal({
@@ -594,11 +594,11 @@ suite('createPostgresTranslator', () => {
         // Another timestamptz column, read as its floor
         expect(where({ related: { fact: 'grant', where: { le: [until, seen] } } }).text).to.equal(
             'EXISTS (SELECT 1 FROM "grants" t_1 WHERE (t_1."item_id" = t."id" AND t_1."user_id" = $1' +
-                ' AND t_1."expires_at" < (date_trunc(\'milliseconds\', t."seen_at") + INTERVAL \'1 millisecond\')))'
+                " AND t_1.\"expires_at\" < (date_trunc('milliseconds', t.\"seen_at\", 'UTC') + INTERVAL '1 millisecond')))"
         );
         expect(where({ related: { fact: 'grant', where: { ge: [until, seen] } } }).text).to.equal(
             'EXISTS (SELECT 1 FROM "grants" t_1 WHERE (t_1."item_id" = t."id" AND t_1."user_id" = $1' +
-                ' AND t_1."expires_at" >= date_trunc(\'milliseconds\', t."seen_at")))'
+                ' AND t_1."expires_at" >= date_trunc(\'milliseconds\', t."seen_at", \'UTC\')))'
         );
         // Null is null as it is: no rewrite
         expect(where({ isNull: seen }).text).to.equal('t."seen_at" IS NULL');
@@ -691,6 +691,100 @@ suite('createPostgresTranslator', () => {
         );
     });
 
+    test('Pages in an order, after a position, with nulls placed as asked', () => {
+        const ordered = definePolicy(
+            scopeLabDocument({
+                base: emptyView,
+                full: { ...emptyView, columns: ['id', 'level', 'seenAt', 'kind'] },
+            }),
+            { code: scopeLabCode }
+        );
+        const translator = createPostgresTranslator(ordered, {
+            item: {
+                ...bindings.item!,
+                columns: { ownerId: 'owner_id', seenAt: { column: 'seen_at', as: 'timestamptz' } },
+            },
+        });
+        const columns =
+            't."dueAt" AS "dueAt", t."flag" AS "flag", t."id" AS "id", t."kind" AS "kind", t."level" AS "level",' +
+            ' t."owner_id" AS "ownerId", t."parentId" AS "parentId", t."seen_at" AS "seenAt", t."tags" AS "tags"';
+        const order = [
+            { column: 'level', direction: 'desc', nulls: 'last' },
+            { column: 'seenAt', direction: 'asc', nulls: 'first' },
+        ] as const;
+        const seen = `date_trunc('milliseconds', t."seen_at", 'UTC')`;
+        const orderBy = `ORDER BY t."level" DESC NULLS LAST, ${seen} ASC NULLS FIRST, t."id" ASC`;
+        const full = scopeOf({ views: ['full'] });
+        expect(sqlOf(translator.page(full, { limit: 5, order }))).to.deep.equal({
+            text: `SELECT ${columns} FROM "items" t WHERE TRUE ${orderBy} LIMIT $1`,
+            values: [5],
+        });
+        // After a null: nulls first, so any time is after it; then a value, which nulls last come after
+        expect(
+            sqlOf(
+                translator.page(full, {
+                    order,
+                    limit: 5,
+                    after: { id: 3, level: 2, seenAt: null, kind: 'ignored' },
+                })
+            )
+        ).to.deep.equal({
+            text:
+                `SELECT ${columns} FROM "items" t WHERE ((t."level" < $1 OR t."level" IS NULL) OR (t."level" = $2 AND` +
+                ` (${seen} IS NOT NULL OR (${seen} IS NULL AND t."id" > $3)))) ${orderBy} LIMIT $4`,
+            values: [2, 2, 3, 5],
+        });
+        // After a time, read as its millisecond; a null level with nulls last has nothing after it but more nulls
+        expect(
+            sqlOf(
+                translator.page(full, {
+                    limit: 5,
+                    order: [
+                        { column: 'level', direction: 'asc', nulls: 'last' },
+                        { column: 'seenAt', direction: 'desc', nulls: 'last' },
+                    ],
+                    after: { id: 3, level: null, seenAt: new Date(7) },
+                })
+            )
+        ).to.deep.equal({
+            text:
+                `SELECT ${columns} FROM "items" t WHERE (t."level" IS NULL AND ((${seen} < to_timestamp($1 / 1000.0)` +
+                ` OR ${seen} IS NULL) OR (${seen} = to_timestamp($2 / 1000.0) AND t."id" > $3)))` +
+                ` ORDER BY t."level" ASC NULLS LAST, ${seen} DESC NULLS LAST, t."id" ASC LIMIT $4`,
+            values: [7, 7, 3, 5],
+        });
+        // Each branch is ordered and limited, and the union again by the columns as selected
+        expect(
+            translator.page(
+                scopeOf({
+                    views: ['full'],
+                    branches: [
+                        { eq: [{ column: 'kind' }, { value: 'a' }] },
+                        { eq: [{ column: 'level' }, { value: 1 }] },
+                    ],
+                }),
+                { limit: 5, order }
+            ).text
+        ).to.equal(
+            `SELECT * FROM ((SELECT ${columns} FROM "items" t WHERE t."kind" = $1 ${orderBy} LIMIT $2) UNION` +
+                ` (SELECT ${columns} FROM "items" t WHERE t."level" = $3 ${orderBy} LIMIT $4)) AS t ORDER BY` +
+                ` "level" DESC NULLS LAST, date_trunc('milliseconds', "seenAt", 'UTC') ASC NULLS FIRST, "id" ASC LIMIT $5`
+        );
+        expect(() =>
+            translator.page(full, { order, limit: 5, after: { id: 3, level: 2 } })
+        ).to.throw(LamassuUsageError, 'after.seenAt must be timestamp?, got missing');
+        // Ordered as the gate orders: only by what the scope's views show
+        expect(() =>
+            translator.page(scopeOf({}), {
+                limit: 5,
+                order: [{ column: 'kind', direction: 'asc' }],
+            })
+        ).to.throw(
+            LamassuUsageError,
+            'order[0].column must be a key column or a column of a required view'
+        );
+    });
+
     test('Pages after every column of a composite key, checked and read as rules read it', () => {
         const composite = definePolicy({
             lamassu: '0.2',
@@ -699,15 +793,19 @@ suite('createPostgresTranslator', () => {
             resources: {
                 part: {
                     key: ['ws', 'id'],
-                    columns: { ws: 'integer', id: 'timestamp' },
+                    columns: { ws: 'integer', id: 'timestamp', at: 'timestamp' },
                     immutable: [],
                     facts: [],
                     code: [],
-                    views: { read: { columns: ['ws', 'id'], allow: [], deny: [], boundary: [] } },
+                    views: {
+                        read: { columns: ['ws', 'id', 'at'], allow: [], deny: [], boundary: [] },
+                    },
                 },
             },
         });
-        const translator = createPostgresTranslator(composite, { part: { table: 'parts' } });
+        const translator = createPostgresTranslator(composite, {
+            part: { table: 'parts', columns: { at: { column: 'at', as: 'timestamptz' } } },
+        });
         const scope = scopeOf({ resource: 'part', views: ['read'] });
         expect(() => translator.page(scope, { limit: 1, after: { id: 1 } })).to.throw(
             LamassuUsageError,
@@ -715,7 +813,7 @@ suite('createPostgresTranslator', () => {
         );
         expect(() => translator.page(scope, { limit: 1, after: 2 as never })).to.throw(
             LamassuUsageError,
-            'after must hold the key: ws, id'
+            'after must hold the position: ws, id'
         );
         expect(() => translator.page(scope, { limit: 1, after: { ws: 1, id: 'x' } })).to.throw(
             LamassuUsageError,
@@ -724,12 +822,54 @@ suite('createPostgresTranslator', () => {
         expect(() =>
             translator.page(scope, { limit: 1, after: { ws: 1, id: new Date(Number.NaN) } })
         ).to.throw(LamassuUsageError, 'after.id must be timestamp, got an invalid Date');
+        const columns = 't."at" AS "at", t."id" AS "id", t."ws" AS "ws"';
         expect(sqlOf(translator.page(scope, { limit: 1, after: { ws: 1, id: 2 } }))).to.deep.equal({
             text:
-                'SELECT t."id" AS "id", t."ws" AS "ws" FROM "parts" t WHERE (t."ws", t."id") > ($1, $2)' +
+                `SELECT ${columns} FROM "parts" t WHERE (t."ws", t."id") > ($1, $2)` +
                 ' ORDER BY t."ws" ASC, t."id" ASC LIMIT $3',
             values: [1, 2, 1],
         });
+        // One way, and never null: a row comparison, the time read as its millisecond
+        const at = `date_trunc('milliseconds', t."at", 'UTC')`;
+        expect(
+            sqlOf(
+                translator.page(scope, {
+                    limit: 1,
+                    order: [{ column: 'at', direction: 'asc' }],
+                    after: { ws: 1, id: 2, at: 5 },
+                })
+            )
+        ).to.deep.equal({
+            text:
+                `SELECT ${columns} FROM "parts" t WHERE (${at}, t."ws", t."id") > (to_timestamp($1 / 1000.0), $2, $3)` +
+                ` ORDER BY ${at} ASC, t."ws" ASC, t."id" ASC LIMIT $4`,
+            values: [5, 1, 2, 1],
+        });
+        // Every column one way: the whole key descending is a row comparison too
+        expect(
+            translator.page(scope, {
+                limit: 1,
+                order: [
+                    { column: 'ws', direction: 'desc' },
+                    { column: 'id', direction: 'desc' },
+                ],
+                after: { ws: 1, id: 2 },
+            }).text
+        ).to.equal(
+            `SELECT ${columns} FROM "parts" t WHERE (t."ws", t."id") < ($1, $2) ORDER BY t."ws" DESC, t."id" DESC LIMIT $3`
+        );
+        // Mixed: column by column
+        expect(
+            translator.page(scope, {
+                limit: 1,
+                order: [{ column: 'at', direction: 'desc' }],
+                after: { ws: 1, id: 2, at: 5 },
+            }).text
+        ).to.equal(
+            `SELECT ${columns} FROM "parts" t WHERE (${at} < to_timestamp($1 / 1000.0) OR (${at} = to_timestamp($2 / 1000.0)` +
+                ' AND (t."ws" > $3 OR (t."ws" = $4 AND t."id" > $5))))' +
+                ` ORDER BY ${at} DESC, t."ws" ASC, t."id" ASC LIMIT $6`
+        );
         // A row serves as the key, and the encodings a driver returns are passed as the values rules read
         expect(
             translator.page(scope, {

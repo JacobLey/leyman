@@ -6177,7 +6177,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -6291,7 +6292,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -6443,7 +6446,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -6572,7 +6576,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [
@@ -6695,7 +6701,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -6747,7 +6754,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -6890,7 +6899,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -6927,7 +6937,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -7115,7 +7127,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -7196,7 +7209,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -7339,7 +7354,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -7415,7 +7431,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [
@@ -7584,7 +7602,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -7704,7 +7723,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [
@@ -7836,7 +7857,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -7916,7 +7938,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -8018,7 +8042,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -8065,7 +8090,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -8211,7 +8238,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [],
                 "deny": [
@@ -8261,7 +8289,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -8509,7 +8539,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [],
                 "deny": [
@@ -8574,7 +8605,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -8717,7 +8750,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -8768,7 +8802,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -8861,7 +8897,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [],
                 "deny": [
@@ -8896,7 +8933,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -9047,7 +9086,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -9159,7 +9199,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -9293,7 +9335,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -9372,7 +9415,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -9468,7 +9513,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -9519,7 +9565,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -9639,7 +9687,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -9676,7 +9725,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -9846,7 +9897,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -9913,7 +9965,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -10093,7 +10147,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -10178,7 +10233,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -10327,7 +10384,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -10350,7 +10408,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -10419,7 +10479,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -10457,7 +10518,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -10605,7 +10668,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -10687,7 +10751,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -10857,7 +10923,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -10965,7 +11032,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [],
@@ -11085,7 +11154,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -11188,7 +11258,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -11284,7 +11356,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -11345,7 +11418,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -11552,7 +11627,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -11688,7 +11764,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [
@@ -11845,7 +11923,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -11954,7 +12033,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -12146,7 +12227,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -12242,7 +12324,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -12454,7 +12538,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -12548,7 +12633,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -12688,7 +12775,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -12794,7 +12882,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -12916,7 +13006,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -12975,7 +13066,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -13116,7 +13209,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -13200,7 +13294,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -13347,7 +13443,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -13384,7 +13481,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -13589,7 +13688,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [],
                 "deny": [
@@ -13640,7 +13740,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -13841,7 +13943,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -13956,7 +14059,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -14126,7 +14231,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -14224,7 +14330,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -14364,7 +14472,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -14463,7 +14572,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -14669,7 +14780,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -14762,7 +14874,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [
@@ -14907,7 +15021,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -14944,7 +15059,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [
                   {
@@ -15088,7 +15205,8 @@
               "base": {
                 "columns": [
                   "id",
-                  "kind"
+                  "kind",
+                  "seenAt"
                 ],
                 "allow": [
                   {
@@ -15198,7 +15316,9 @@
               "full": {
                 "columns": [
                   "id",
-                  "level"
+                  "level",
+                  "flag",
+                  "dueAt"
                 ],
                 "allow": [],
                 "deny": [

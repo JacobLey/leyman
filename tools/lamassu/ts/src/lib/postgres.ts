@@ -1,10 +1,12 @@
 import type { PolicyTypes } from '#internal/lib/builder.js';
 import type { PolicyDocument, RowFactDocument, ValueTypeName } from '#internal/lib/document.js';
+import type { PageOrder } from '#internal/lib/paging.js';
 import type { Policy, UntypedPolicy } from '#internal/lib/policy.js';
 import type { Scope, ScopeFilter, ScopeTerm } from '#internal/lib/scope.js';
 import { byCodeUnit } from '#internal/lib/document.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
 import { own } from '#internal/lib/own.js';
+import { checkOrder } from '#internal/lib/paging.js';
 import { checkValue, parseValueType } from '#internal/lib/types.js';
 
 /**
@@ -154,18 +156,19 @@ export interface PostgresTranslator {
         }
     ) => PostgresQuery;
     /**
-     * A page of candidate rows, every column under its policy name, in key order: one `SELECT` per branch of the
-     * scope, merged by `UNION`, so each can use its own index. `after` holds the key of the last row of the page
-     * before (other columns are ignored, so the row itself serves), or is `null` for the first page. Each key column
-     * must hold a value of its type, as the gate reads it (SPEC.md section 13), and is passed as the value rules read:
-     * a `bigint` as a number, a `Date` as its epoch milliseconds.
+     * A page of candidate rows, every column under its policy name, in `order` and then by key ascending (by key alone
+     * without one): one `SELECT` per branch of the scope, merged by `UNION`, so each can use its own index. `order` is
+     * checked as the gate's `page` checks it, against the scope's views. `after` holds the position of the last row of
+     * the page before, its key and order columns (other columns are ignored, so the row itself serves), or is `null`
+     * for the first page. Each of its columns must hold a value of its type, as the gate reads it (SPEC.md section
+     * 13), and is passed as the value rules read: a `bigint` as a number, a `Date` as its epoch milliseconds.
      */
     readonly page: (
         scope: Scope,
         options: {
             readonly limit: number;
             readonly after?: Readonly<Record<string, unknown>> | null;
-            readonly order?: 'asc' | 'desc';
+            readonly order?: readonly PageOrder[];
         }
     ) => PostgresQuery;
     /**
@@ -445,21 +448,23 @@ const flipped: Readonly<Record<string, string>> = {
 const aliasPattern = /^[_a-z][\d_a-z]*$/v;
 
 /**
- * Reads the key a page starts after: each key column's value, checked against its type (SPEC.md section 13).
+ * Reads the position a page starts after: each of its columns' value, checked against its type (SPEC.md section 13).
  *
  * @param resource - the resource paged
- * @param after - the key handed in, or a row holding it
- * @returns the key's values in key order, as rules read them
- * @throws {LamassuUsageError} naming the first key column that is missing or of another type
+ * @param after - the position handed in, or a row holding it
+ * @param columns - the position's columns: the key's, then the order's
+ * @returns the values in that order, as rules read them
+ * @throws {LamassuUsageError} naming the first column that is missing or of another type
  */
-const keyOf = (
+const positionOf = (
     resource: PolicyDocument['resources'][string],
-    after: unknown
+    after: unknown,
+    columns: readonly string[]
 ): readonly unknown[] => {
     if (!isRecordObject(after)) {
-        throw new LamassuUsageError(`after must hold the key: ${resource.key.join(', ')}`);
+        throw new LamassuUsageError(`after must hold the position: ${columns.join(', ')}`);
     }
-    return resource.key.map(
+    return columns.map(
         column =>
             checkValue(
                 parseValueType(resource.columns[column]!),
@@ -633,7 +638,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
                     return `to_timestamp(${parameter(milliseconds)} / 1000.0)`;
                 }
                 if (other.isTimestamptz) {
-                    const floor = `date_trunc('milliseconds', ${other.sql})`;
+                    const floor = `date_trunc('milliseconds', ${other.sql}, 'UTC')`;
                     return isNext ? `(${floor} + INTERVAL '1 millisecond')` : floor;
                 }
                 return isNext
@@ -831,11 +836,41 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
         },
         page: (scope, options) => {
             const resource = resourceOf(scope);
-            const { limit, after = null, order = 'asc' } = options;
+            const { limit, after = null } = options;
             if (!Number.isSafeInteger(limit) || limit < 1) {
                 throw new LamassuUsageError('limit must be a positive integer');
             }
-            const last = after === null ? null : keyOf(resource, after);
+            const orderable = new Map(
+                [
+                    ...new Set([
+                        ...resource.key,
+                        ...scope.views.flatMap(view => resource.views[view]!.columns),
+                    ]),
+                ].map(column => [column, parseValueType(resource.columns[column]!)])
+            );
+            // The order, then the key columns it doesn't hold, ascending: no two rows tie
+            const order: readonly PageOrder[] = [...checkOrder(options.order, orderable)];
+            const sorted: readonly PageOrder[] = [
+                ...order,
+                ...resource.key
+                    .filter(column => order.every(entry => entry.column !== column))
+                    .map(column => ({ column, direction: 'asc' as const })),
+            ];
+            const positionColumns = [
+                ...resource.key,
+                ...order
+                    .map(entry => entry.column)
+                    .filter(column => !resource.key.includes(column)),
+            ];
+            const last =
+                after === null
+                    ? null
+                    : new Map(
+                          positionOf(resource, after, positionColumns).map((value, index) => [
+                              positionColumns[index]!,
+                              value,
+                          ])
+                      );
             const query = writeQuery(scope, false);
             const table = [tableOf(bindingOf(scope.resource)), 't'].join(' ');
             const columns = Object.keys(resource.columns)
@@ -843,23 +878,101 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
                 .map(column =>
                     [columnOf(scope.resource, 't', column), 'AS', quote(column)].join(' ')
                 );
-            const direction = order === 'asc' ? 'ASC' : 'DESC';
-            const orderBy = (key: readonly string[]): string =>
-                ['ORDER BY', key.map(column => [column, direction].join(' ')).join(', ')].join(' ');
-            const ownKey = resource.key.map(column => columnOf(scope.resource, 't', column));
+            /**
+             * What a column is ordered by: a `timestamptz` column by its millisecond, as a position holds it, since
+             * microseconds would order rows within one millisecond otherwise than their positions (SPEC.md section 13).
+             *
+             * @param column - the policy's name for it
+             * @param sql - the column as the query reads it
+             * @returns the SQL to order by
+             */
+            const sortKey = (column: string, sql: string): string =>
+                boundColumn(bindingOf(scope.resource).columns, column).isTimestamptz
+                    ? `date_trunc('milliseconds', ${sql}, 'UTC')`
+                    : sql;
+            const orderBy = (sqlOf: (column: string) => string): string =>
+                [
+                    'ORDER BY',
+                    sorted
+                        .map(({ column, direction, nulls }) =>
+                            [
+                                sortKey(column, sqlOf(column)),
+                                direction === 'asc' ? 'ASC' : 'DESC',
+                                ...(nulls === undefined
+                                    ? []
+                                    : ['NULLS', nulls === 'first' ? 'FIRST' : 'LAST']),
+                            ].join(' ')
+                        )
+                        .join(', '),
+                ].join(' ');
+            const parameterOf = (column: string, value: unknown): string => {
+                const parameter = query.parameter(value);
+                return boundColumn(bindingOf(scope.resource).columns, column).isTimestamptz
+                    ? `to_timestamp(${parameter} / 1000.0)`
+                    : parameter;
+            };
+            const ownOf = (column: string): string =>
+                sortKey(column, columnOf(scope.resource, 't', column));
+            /**
+             * The rows strictly after the position `last` in the order: a row comparison when every column goes one
+             * way and none is nullable, and otherwise column by column, each after the position's value or equal to it
+             * and after it in the columns that follow.
+             *
+             * @param position - the position's values
+             * @returns the condition
+             */
+            const afterSql = (position: ReadonlyMap<string, unknown>): string => {
+                const [{ direction }] = sorted as [PageOrder, ...PageOrder[]];
+                if (
+                    sorted.every(
+                        entry => entry.direction === direction && entry.nulls === undefined
+                    )
+                ) {
+                    return [
+                        joinSql(
+                            sorted.map(entry => ownOf(entry.column)),
+                            ', '
+                        ),
+                        direction === 'asc' ? '>' : '<',
+                        joinSql(
+                            sorted.map(entry =>
+                                parameterOf(entry.column, position.get(entry.column))
+                            ),
+                            ', '
+                        ),
+                    ].join(' ');
+                }
+                // From the last column back: after this column's value, or equal to it and after in the rest
+                let rest = '';
+                for (const { column, direction: way, nulls } of sorted.toReversed()) {
+                    const read = ownOf(column);
+                    const value = position.get(column);
+                    let beyond: string;
+                    let same: string;
+                    if (value === null) {
+                        // Nulls are equal; a non-null value is after a null only when nulls come first
+                        beyond = nulls === 'first' ? `${read} IS NOT NULL` : 'FALSE';
+                        same = `${read} IS NULL`;
+                    } else {
+                        beyond = `${read} ${way === 'asc' ? '>' : '<'} ${parameterOf(column, value)}`;
+                        if (nulls === 'last') {
+                            beyond = `(${beyond} OR ${read} IS NULL)`;
+                        }
+                        same = `${read} = ${parameterOf(column, value)}`;
+                    }
+                    if (rest === '') {
+                        rest = beyond;
+                        continue;
+                    }
+                    const sameThen = `(${same} AND ${rest})`;
+                    rest = beyond === 'FALSE' ? sameThen : `(${beyond} OR ${sameThen})`;
+                }
+                return rest;
+            };
             const select = (branches: readonly ScopeFilter[]): string => {
                 const conditions = [query.where('t', branches)];
                 if (last !== null) {
-                    conditions.push(
-                        [
-                            joinSql(ownKey, ', '),
-                            order === 'asc' ? '>' : '<',
-                            joinSql(
-                                last.map(value => query.parameter(value)),
-                                ', '
-                            ),
-                        ].join(' ')
-                    );
+                    conditions.push(afterSql(last));
                 }
                 return [
                     'SELECT',
@@ -868,7 +981,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
                     table,
                     'WHERE',
                     andSql(conditions),
-                    orderBy(ownKey),
+                    orderBy(column => columnOf(scope.resource, 't', column)),
                     'LIMIT',
                     query.parameter(limit),
                 ].join(' ');
@@ -876,13 +989,13 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             if (scope.branches.length < 2) {
                 return finish(select(scope.branches), query.values);
             }
-            // One query per branch, each able to use its own index, merged in key order
+            // One query per branch, each able to use its own index, merged in the same order
             const union = scope.branches
                 .map(branch => ['(', select([branch]), ')'].join(''))
                 .join(' UNION ');
             const text = [
                 ['SELECT * FROM (', union, ') AS t'].join(''),
-                orderBy(resource.key.map(column => quote(column))),
+                orderBy(column => quote(column)),
                 'LIMIT',
                 query.parameter(limit),
             ].join(' ');

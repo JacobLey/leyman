@@ -193,7 +193,7 @@ const orderFields = new Set(['column', 'direction', 'nulls']);
  * column or a required view's, a set column, a column twice, or `nulls` given for a column that is never null or
  * missing for one that may be
  */
-const checkOrder = (
+export const checkOrder = (
     order: unknown,
     orderable: ReadonlyMap<string, TypeInfo>
 ): readonly PageOrder[] => {

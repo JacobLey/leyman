@@ -121,8 +121,8 @@ const view = (columns: readonly string[], pool: readonly Condition[]) =>
  * The scope lab's policy, with the given views.
  *
  * @param views - its two views, `base` and `full`
- * @param views.base - a view of `id` and `kind`
- * @param views.full - a view of `id` and `level`
+ * @param views.base - a view of `id`, `kind` and `seenAt`
+ * @param views.full - a view of `id`, `level`, `flag` and `dueAt`
  * @returns the policy document
  */
 export const scopeLabDocument = (views: {
@@ -189,9 +189,12 @@ export const scopeLabDocument = (views: {
  */
 export const scopeLabPolicy: fc.Arbitrary<PolicyDocument> = fc
     .record({
-        base: view(['id', 'kind'], leaves),
+        base: view(['id', 'kind', 'seenAt'], leaves),
         // Delegations three times over, so a fair share of policies delegate
-        full: view(['id', 'level'], [...leaves, ...delegations, ...delegations, ...delegations]),
+        full: view(
+            ['id', 'level', 'flag', 'dueAt'],
+            [...leaves, ...delegations, ...delegations, ...delegations]
+        ),
     })
     .map(views => scopeLabDocument(views));
 

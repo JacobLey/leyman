@@ -1,6 +1,7 @@
 import type { Client } from 'pg';
 import type { Condition, PolicyDocument } from '#internal/lib/document.js';
 import type { MemoryWorld } from '#internal/lib/memory.js';
+import type { PageOrder } from '#internal/lib/paging.js';
 import type { PostgresBindings } from '#internal/lib/postgres.js';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
@@ -9,6 +10,7 @@ import { LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
 import { createPostgresTranslator } from '#internal/lib/postgres.js';
 import { withDatabase } from '#test/helpers/database.js';
+import { compareBy } from '#test/helpers/order.js';
 import { subjectOf } from '#test/helpers/reference.js';
 import {
     scopeLabCode,
@@ -210,6 +212,7 @@ suite('createPostgresTranslator', () => {
                     fc.integer({ min: 1, max: 3 }),
                     fc.record({ seenAt: fc.boolean(), dueAt: fc.boolean(), until: fc.boolean() }),
                     fc.array(fc.integer({ min: 0, max: 999 }), { minLength: 1, maxLength: 12 }),
+                    fc.gen(),
                     async (
                         document,
                         { world, rows },
@@ -218,8 +221,27 @@ suite('createPostgresTranslator', () => {
                         now,
                         limit,
                         times,
-                        micros
+                        micros,
+                        g
                     ) => {
+                        // Any order of what the views show: mixed directions, nulls either end, times to the microsecond
+                        const item = document.resources.item!;
+                        const orderable = [
+                            ...new Set(['id', ...views.flatMap(view => item.views[view]!.columns)]),
+                        ].filter(column => !item.columns[column]!.startsWith('set'));
+                        const order: readonly PageOrder[] = g(fc.shuffledSubarray, orderable).map(
+                            column => ({
+                                column,
+                                direction: g(() =>
+                                    fc.constantFrom('asc' as const, 'desc' as const)
+                                ),
+                                ...(item.columns[column]!.endsWith('?') && {
+                                    nulls: g(() =>
+                                        fc.constantFrom('first' as const, 'last' as const)
+                                    ),
+                                }),
+                            })
+                        );
                         const policy = definePolicy(document, { code: scopeLabCode });
                         const { sources } = memorySources(policy, world);
                         let gate: ReturnType<typeof createGate> | null = null;
@@ -259,32 +281,52 @@ suite('createPostgresTranslator', () => {
                                 ...count.values,
                             ]);
                             expect(counted.rows[0]!.count, count.text).to.equal(inScope.length);
-                            // Pages in each order read every row in scope once, each one the gate can check
-                            for (const order of ['asc', 'desc'] as const) {
-                                const paged: unknown[] = [];
-                                let after: Row | null = null;
-                                let isLast = false;
-                                while (!isLast) {
-                                    const query = translator.page(scope, {
-                                        limit,
-                                        after,
-                                        order,
-                                    });
-                                    const { rows: pageRows } = await client.query<Row>(query.text, [
-                                        ...query.values,
-                                    ]);
-                                    const checked = await gate.filter('item', pageRows, { views });
-                                    expect(idsOf(checked.visible)).to.deep.equal(
-                                        idsOf(pageRows).filter(id => allowed.includes(id))
-                                    );
-                                    paged.push(...idsOf(pageRows));
-                                    after = pageRows.at(-1) ?? null;
-                                    isLast = pageRows.length < limit;
-                                }
-                                expect(paged).to.deep.equal(
-                                    order === 'asc' ? inScope : inScope.toReversed()
+                            // Pages read every row in scope once, in order, each one the gate can check
+                            const inOrder = rows
+                                .filter(row => inScope.includes(row.id))
+                                .toSorted(compareBy(order, ['id']));
+                            const paged: unknown[] = [];
+                            let after: Row | null = null;
+                            let isLast = false;
+                            while (!isLast) {
+                                const query = translator.page(scope, { limit, after, order });
+                                const { rows: pageRows } = await client.query<Row>(query.text, [
+                                    ...query.values,
+                                ]);
+                                const checked = await gate.filter('item', pageRows, { views });
+                                expect(idsOf(checked.visible)).to.deep.equal(
+                                    idsOf(pageRows).filter(id => allowed.includes(id))
                                 );
+                                paged.push(...idsOf(pageRows));
+                                after = pageRows.at(-1) ?? null;
+                                isLast = pageRows.length < limit;
                             }
+                            expect(paged, JSON.stringify(order)).to.deep.equal(idsOf(inOrder));
+                            // The gate pages the visible rows once, in order, over the translator's pages
+                            const walked: unknown[] = [];
+                            let cursor: unknown = null;
+                            do {
+                                const page = await gate.page('item', {
+                                    views,
+                                    order,
+                                    limit,
+                                    after: cursor as never,
+                                    maxFetches: 2,
+                                    cursor: 'unsafePlain',
+                                    fetch: async request => {
+                                        const query = translator.page(request.scope, request);
+                                        const fetched = await client.query<Row>(query.text, [
+                                            ...query.values,
+                                        ]);
+                                        return fetched.rows;
+                                    },
+                                });
+                                walked.push(...idsOf(page.visible));
+                                cursor = page.nextCursor;
+                            } while (cursor !== null);
+                            expect(walked).to.deep.equal(
+                                idsOf(inOrder).filter(id => allowed.includes(id))
+                            );
                         } finally {
                             await client.query('ROLLBACK');
                         }
@@ -472,7 +514,11 @@ suite('createPostgresTranslator', () => {
                 const found: unknown[][] = [];
                 let after: Row | null = null;
                 for (let page = 0; page < 5; page++) {
-                    const query = translator.page(scope, { limit: 2, after, order });
+                    const query = translator.page(scope, {
+                        after,
+                        limit: 2,
+                        order: order === 'asc' ? [] : [{ column: 'id', direction: 'desc' }],
+                    });
                     const { rows } = await client.query<Row>(query.text, [...query.values]);
                     found.push(idsOf(rows));
                     after = rows.at(-1) ?? null;
@@ -635,7 +681,17 @@ suite('createPostgresTranslator, with composite keys', () => {
                             let after: Row | null = null;
                             let isLast = false;
                             while (!isLast) {
-                                const query = translator.page(scope, { limit, after, order });
+                                const query = translator.page(scope, {
+                                    limit,
+                                    after,
+                                    order:
+                                        order === 'asc'
+                                            ? []
+                                            : [
+                                                  { column: 'ws', direction: 'desc' },
+                                                  { column: 'id', direction: 'desc' },
+                                              ],
+                                });
                                 const { rows } = await client.query<Row>(query.text, [
                                     ...query.values,
                                 ]);
