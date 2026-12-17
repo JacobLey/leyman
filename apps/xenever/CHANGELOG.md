@@ -1,5 +1,13 @@
 # xenever
 
+## 0.6.1
+
+### Patch Changes
+
+- 492312f: Update dependencies: ci-info@4.5.0, fast-equals@6.4.3, ignore@7.0.17, semver@7.8.6, yargs@18.2.1
+- Updated dependencies [492312f]
+  - populate-files@2.1.3
+
 ## 0.6.0
 
 ### Minor Changes

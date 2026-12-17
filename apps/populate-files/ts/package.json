@@ -1,6 +1,6 @@
 {
   "name": "populate-files",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "Populate static files with dynamic content, and make sure they stay in sync.",
   "engines": {
     "node": ">=24"

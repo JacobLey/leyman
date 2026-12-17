@@ -1,6 +1,6 @@
 {
   "name": "load-populate-files",
-  "version": "2.1.2",
+  "version": "2.1.3",
   "description": "Load and dynamically populate file content based on a single file's config.",
   "engines": {
     "node": ">=24"
