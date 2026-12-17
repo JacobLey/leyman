@@ -19,27 +19,58 @@ export interface PeersPackageJson {
 }
 
 /**
- * The peer versions pnpm's `peerDependencyRules.allowedVersions` accepts beyond what a dependency declares, keyed
- * `<dependency>><peer>` as pnpm writes them. npm has no such setting.
+ * The workspace's exceptions to the peer ranges dependencies declare, keyed `<dependency>><peer>` as pnpm writes
+ * them. npm has neither setting.
+ */
+interface PeerExceptions {
+    /**
+     * The versions `peerDependencyRules.allowedVersions` accepts beyond the declared range.
+     */
+    allowed: Readonly<Record<string, string>>;
+    /**
+     * The ranges `overrides` puts in place of the declared range, from its `<dependency>><peer>:peer` keys
+     * ({@link https://pnpm.io/settings#overrides}). `-` removes the peer.
+     */
+    overrides: Readonly<Record<string, string>>;
+}
+
+/**
+ * Reads one of pnpm's settings for the workspace the package is in.
+ *
+ * @param cwd - the package directory, where pnpm reads the workspace's settings from
+ * @param name - the setting's key, as `pnpm-workspace.yaml` spells it
+ * @returns its value, or `null` when unset
+ */
+const pnpmSetting = async (cwd: string, name: string): Promise<unknown> => {
+    const { stdout } = await execFileAsync('pnpm', ['config', 'get', name, '--json'], { cwd });
+    return JSON.parse(stdout) as unknown;
+};
+
+/**
+ * The workspace's exceptions to declared peer ranges.
  *
  * @param cwd - the package directory, where pnpm reads the workspace's settings from
  * @param packWith - the package manager
- * @returns each allowed range, by key
+ * @returns the exceptions, none unless packing with pnpm
  */
-const allowedVersionsOf = async (
-    cwd: string,
-    packWith: PackWith
-): Promise<Readonly<Record<string, string>>> => {
+const peerExceptionsOf = async (cwd: string, packWith: PackWith): Promise<PeerExceptions> => {
     if (packWith !== 'pnpm') {
-        return {};
+        return { allowed: {}, overrides: {} };
     }
-    const { stdout } = await execFileAsync(
-        'pnpm',
-        ['config', 'get', 'peerDependencyRules', '--json'],
-        { cwd }
-    );
-    const rules = JSON.parse(stdout) as { allowedVersions?: Record<string, string> } | null;
-    return rules?.allowedVersions ?? {};
+    const [rules, overrides] = await Promise.all([
+        pnpmSetting(cwd, 'peerDependencyRules') as Promise<{
+            allowedVersions?: Record<string, string>;
+        } | null>,
+        pnpmSetting(cwd, 'overrides') as Promise<Record<string, string> | null>,
+    ]);
+    return {
+        allowed: rules?.allowedVersions ?? {},
+        overrides: Object.fromEntries(
+            Object.entries(overrides ?? {}).flatMap(([key, range]) =>
+                key.endsWith(':peer') ? [[key.slice(0, -':peer'.length), range]] : []
+            )
+        ),
+    };
 };
 
 /**
@@ -109,7 +140,9 @@ const isWithin = (range: string, domain: string): boolean =>
  * @param params.name - the dependency's package name
  * @param params.declared - the dependency's range, as declared and as published
  * @param params.allowed - the range `peerDependencyRules.allowedVersions` adds for this dependency and peer, if any
- * @returns a note when the allowed versions settle it, a problem when nothing does, or `null` when the range fits
+ * @param params.override - the range a `:peer` override puts in place of the declared one, if any
+ * @returns a note when the workspace's exceptions settle it, a problem when nothing does, or `null` when the range
+ * fits
  */
 const checkAgainst = ({
     peer,
@@ -117,12 +150,14 @@ const checkAgainst = ({
     name,
     declared,
     allowed,
+    override,
 }: {
     peer: string;
     range: string;
     name: string;
     declared: DeclaredRange;
     allowed: string | undefined;
+    override: string | undefined;
 }): { kind: 'note' | 'problem'; message: string } | null => {
     const theirRange = declared.published;
     if (theirRange === null) {
@@ -141,10 +176,26 @@ const checkAgainst = ({
         return null;
     }
     const rule = `${name}>${peer}`;
-    if (allowed !== undefined && isWithin(range, `${theirRange} || ${allowed}`)) {
+    const settledBy = [
+        ...(override === undefined
+            ? []
+            : [
+                  override === '-'
+                      ? `overrides removes it with "${rule}:peer": "-"`
+                      : `overrides replaces it with "${rule}:peer": "${override}"`,
+              ]),
+        ...(allowed === undefined
+            ? []
+            : [`peerDependencyRules.allowedVersions allows "${rule}": "${allowed}"`]),
+    ];
+    // An override replaces the declared range, which the allowed versions then add to
+    const domain = [override ?? theirRange, ...(allowed === undefined ? [] : [allowed])].join(
+        ' || '
+    );
+    if (settledBy.length > 0 && (override === '-' || isWithin(range, domain))) {
         return {
             kind: 'note',
-            message: `peerDependencies: ${peer} is "${range}", outside ${name}'s "${theirRange}", but peerDependencyRules.allowedVersions allows "${rule}": "${allowed}".`,
+            message: `peerDependencies: ${peer} is "${range}", outside ${name}'s "${theirRange}", but ${settledBy.join(' and ')}.`,
         };
     }
     return {
@@ -159,14 +210,15 @@ const checkAgainst = ({
  * package's dependencies doesn't support, such as a `typescript: *` beside typescript-eslint's `>=4.8.4 <6.1.0`.
  * Only the installed version of each dependency is read.
  *
- * With pnpm, a range `peerDependencyRules.allowedVersions` adds for exactly that dependency and peer
- * (`<dependency>><peer>`) counts as declared, since the workspace already accepts it there. Each one that settles a
- * range is a note rather than a problem, so the exception stays visible.
+ * With pnpm, the workspace's exceptions for exactly that dependency and peer count as declared, since the workspace
+ * already accepts them there: a range `peerDependencyRules.allowedVersions` adds (`<dependency>><peer>`), and a
+ * range an override puts in place of the declared one (`<dependency>><peer>:peer`, where `-` removes the peer). Each
+ * one that settles a range is a note rather than a problem, so the exception stays visible.
  *
  * @param params - the package, its `package.json` and its package manager
  * @param params.cwd - the package directory
  * @param params.packageJson - the published `package.json`
- * @param params.packWith - the package manager, whose settings may allow more versions
+ * @param params.packWith - the package manager, whose settings may make exceptions
  * @returns each problem found, and a note for each exception that settled one
  */
 export const peerProblems = async ({
@@ -194,7 +246,7 @@ export const peerProblems = async ({
             ].flatMap(dependencies => Object.keys(dependencies ?? {}))
         ),
     ].toSorted((a, b) => Number(a > b) - Number(a < b));
-    const allowedVersions = await allowedVersionsOf(cwd, packWith);
+    const exceptions = await peerExceptionsOf(cwd, packWith);
     const installed = await Promise.all(
         runtimeDependencies.map(async name => {
             const path = await findInstalled(cwd, `${name}/package.json`);
@@ -241,7 +293,8 @@ export const peerProblems = async ({
                     range,
                     name,
                     declared,
-                    allowed: allowedVersions[`${name}>${peer}`],
+                    allowed: exceptions.allowed[`${name}>${peer}`],
+                    override: exceptions.overrides[`${name}>${peer}`],
                 });
             if (finding) {
                 (finding.kind === 'note' ? notes : problems).push(finding.message);

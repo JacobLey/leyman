@@ -870,6 +870,102 @@ suite('checkPackage', () => {
             );
         });
 
+        suite('A :peer override', () => {
+            const outsidePlugin = (overrides: string): Record<string, string> => ({
+                ...goodPackage({
+                    dependencies: { plugin: '^1' },
+                    peerDependencies: { host: '^1 || ^2' },
+                }),
+                'pnpm-workspace.yaml': `packages:\n  - pkg\noverrides:\n${overrides}`,
+                'node_modules/plugin/package.json': JSON.stringify({
+                    peerDependencies: { host: '^1' },
+                }),
+                'node_modules/host/package.json': JSON.stringify({}),
+            });
+
+            withWorkspace.test(
+                "Notes a range settled by the override of the dependency's peer",
+                async ({ cwd, writeFiles }) => {
+                    await writeFiles(outsidePlugin("  plugin>host:peer: '^1 || ^2'\n"));
+
+                    expect(await checkPackage({ profile: 'esm-only', cwd, tsc })).to.deep.equal({
+                        problems: [],
+                        suggestions: [
+                            `peerDependencies: host is "^1 || ^2", outside plugin's "^1", but overrides replaces it with "plugin>host:peer": "^1 || ^2".`,
+                        ],
+                        filesOnly: false,
+                    });
+                }
+            );
+
+            withWorkspace.test(
+                'Reports a range outside the override, which replaces the declared range',
+                async ({ cwd, writeFiles }) => {
+                    await writeFiles(outsidePlugin("  plugin>host:peer: '2'\n"));
+
+                    const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                    expect(problems).to.deep.equal([
+                        `peerDependencies: host is "^1 || ^2", which allows versions outside plugin's "^1". Narrow it to fit.`,
+                    ]);
+                }
+            );
+
+            withWorkspace.test('Notes a peer the override removes', async ({ cwd, writeFiles }) => {
+                await writeFiles(outsidePlugin("  plugin>host:peer: '-'\n"));
+
+                const { problems, suggestions } = await checkPackage({
+                    profile: 'esm-only',
+                    cwd,
+                    tsc,
+                });
+
+                expect(problems).to.deep.equal([]);
+                expect(suggestions).to.deep.equal([
+                    `peerDependencies: host is "^1 || ^2", outside plugin's "^1", but overrides removes it with "plugin>host:peer": "-".`,
+                ]);
+            });
+
+            withWorkspace.test(
+                'Adds the allowed versions to the override',
+                async ({ cwd, writeFiles }) => {
+                    await writeFiles({
+                        ...outsidePlugin("  plugin>host:peer: '^1'\n"),
+                        'pnpm-workspace.yaml':
+                            "packages:\n  - pkg\noverrides:\n  plugin>host:peer: '^1'\npeerDependencyRules:\n  allowedVersions:\n    plugin>host: '2'\n",
+                    });
+
+                    const { problems, suggestions } = await checkPackage({
+                        profile: 'esm-only',
+                        cwd,
+                        tsc,
+                    });
+
+                    expect(problems).to.deep.equal([]);
+                    expect(suggestions).to.deep.equal([
+                        `peerDependencies: host is "^1 || ^2", outside plugin's "^1", but overrides replaces it with "plugin>host:peer": "^1" and peerDependencyRules.allowedVersions allows "plugin>host": "2".`,
+                    ]);
+                }
+            );
+
+            withWorkspace.test(
+                'Ignores overrides not scoped to the peer of the dependency',
+                async ({ cwd, writeFiles }) => {
+                    await writeFiles(
+                        outsidePlugin(
+                            "  host:peer: '^1 || ^2'\n  other>host:peer: '^1 || ^2'\n  plugin>host: '^1 || ^2'\n"
+                        )
+                    );
+
+                    const { problems } = await checkPackage({ profile: 'esm-only', cwd, tsc });
+
+                    expect(problems).to.deep.equal([
+                        `peerDependencies: host is "^1 || ^2", which allows versions outside plugin's "^1". Narrow it to fit.`,
+                    ]);
+                }
+            );
+        });
+
         suite('A workspace dependency', () => {
             const workspacePlugin = (
                 theirRange: string,

@@ -67,8 +67,8 @@ export interface CheckPackageResult {
      */
     readonly problems: readonly string[];
     /**
-     * Publint's suggestions, and each peer range exception `peerDependencyRules.allowedVersions` settled, which are
-     * worth reading but don't fail anything.
+     * Publint's suggestions, and each peer range exception pnpm's settings settled (`peerDependencyRules.allowedVersions`
+     * or a `:peer` override), which are worth reading but don't fail anything.
      */
     readonly suggestions: readonly string[];
     /**
