@@ -209,7 +209,7 @@ const withChange = (
 };
 
 const nullsPolicy = {
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'integer',
     // No case gives limit a source, so a comparison with it is unknown, and with a null too
     facts: [{ name: 'limit', type: 'integer' }],
@@ -258,7 +258,7 @@ const nullsPolicy = {
 
 // Integer sets: a column, a viewer fact and a literal, each handed in unsorted and with a duplicate somewhere
 const setsPolicy = {
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'integer',
     facts: [{ name: 'myLevels', type: 'set<integer>' }],
     resources: {
@@ -299,7 +299,7 @@ const setsPolicy = {
 // An ethical wall: a memo's body is hidden from anyone who can see its matter, `clean` is allowed only to those who
 // can't, and `home` is denied outside the viewer's home org. Each is where an unknown must deny, never allow.
 const wallsPolicy = {
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'string',
     facts: [
         { name: 'memberOrgs', type: 'set<string>' },
@@ -379,7 +379,7 @@ const wallsPolicy = {
 // Boundaries are inclusive at the opening (`le`) and exclusive at the closing (`gt`); a freeze holds from its instant
 // on (`ge`), and a null freeze is no freeze because the deny rule tests isNull first.
 const calendarPolicy = {
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'string',
     facts: [],
     resources: {
@@ -451,7 +451,7 @@ const calendarPolicy = {
 // denied on unknowns, and then settles: s1 becomes definite through a deny rule, s2 because every allow rule is
 // false, and S3 and s4 stay unknown. `title` is read by no rule.
 const settlePolicy = {
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'string',
     facts: [],
     resources: {
@@ -525,7 +525,7 @@ const codeRule = (name: string, columns: readonly string[], facts: readonly stri
 
 // Tickets decided by code rules with the fixed meanings of SPEC.md section 11, and comments that delegate to them
 const codePolicy = {
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'string',
     facts: [{ name: 'vip', type: 'boolean' }],
     resources: {
@@ -608,7 +608,7 @@ const plainResource = (views: Readonly<Record<string, unknown>>) => ({
 // Only for its description: delegation edges are listed by source view, each view's targets in order of first
 // appearance (deny, allow, boundary rules; each rule's delegations in tier order), not in the order a walk meets them
 const edgesPolicy = {
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'string',
     facts: [],
     resources: {
@@ -654,7 +654,7 @@ export const codeRules: Readonly<Record<string, CodeMap>> = {
  * one that declares no relation, so its rule widens the scope.
  */
 const relationsPolicy = {
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'integer',
     facts: [{ name: 'kinds', type: 'set<string>' }],
     resources: {
@@ -2597,7 +2597,7 @@ export const cases: readonly VectorCase[] = [
 
 // A small valid policy, to change into invalid ones
 const tinyPolicy = {
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'string',
     facts: [],
     resources: {

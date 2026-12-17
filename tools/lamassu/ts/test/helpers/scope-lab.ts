@@ -15,6 +15,22 @@ import * as fc from 'fast-check';
  * a code rule, and delegations to the same resource (by key, and by a parent column).
  */
 
+/**
+ * Comparisons of times: a column against a value, now, a viewer fact, a row fact's field and another column, either
+ * way round.
+ */
+export const scopeLabTimeLeaves: readonly Condition[] = [
+    { gt: [{ column: 'seenAt' }, { context: 'now' }] },
+    { le: [{ column: 'seenAt' }, { literal: 1_800_000_000_000 }] },
+    { eq: [{ column: 'dueAt' }, { literal: 1 }] },
+    { ne: [{ column: 'dueAt' }, { context: 'now' }] },
+    { lt: [{ context: 'now' }, { column: 'dueAt' }] },
+    { ge: [{ column: 'dueAt' }, { fact: 'since' }] },
+    { lt: [{ column: 'seenAt' }, { column: 'dueAt' }] },
+    { eq: [{ column: 'seenAt' }, { column: 'dueAt' }] },
+    { le: [{ fact: 'grant', field: 'until' }, { column: 'seenAt' }] },
+];
+
 const leaves: readonly Condition[] = [
     { in: [{ column: 'kind' }, { fact: 'kinds' }] },
     { in: [{ literal: 'a' }, { column: 'tags' }] },
@@ -55,6 +71,7 @@ const leaves: readonly Condition[] = [
     { in: [{ context: 'subject' }, { fact: 'members' }] },
     { eq: [{ fact: 'pinned' }, { fact: 'byOwner' }] },
     { isNull: { fact: 'maxLevel' } },
+    ...scopeLabTimeLeaves,
 ];
 
 const delegations: readonly Condition[] = [
@@ -112,13 +129,14 @@ export const scopeLabDocument = (views: {
     readonly base: ViewDocument;
     readonly full: ViewDocument;
 }): PolicyDocument => ({
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'integer',
     facts: [
         { name: 'kinds', type: 'set<string>' },
         { name: 'maxLevel', type: 'integer?' },
         { name: 'clearance', type: 'boolean' },
         { name: 'profile', type: { fields: { level: 'integer?' }, nullable: true } },
+        { name: 'since', type: 'timestamp?' },
     ],
     resources: {
         item: {
@@ -131,6 +149,8 @@ export const scopeLabDocument = (views: {
                 flag: 'boolean?',
                 ownerId: 'integer?',
                 parentId: 'integer?',
+                seenAt: 'timestamp?',
+                dueAt: 'timestamp?',
             },
             immutable: [],
             facts: [
@@ -187,6 +207,13 @@ export const scopeLabCode: CodeImplementations = {
 };
 
 const ids = [1, 2, 3, 4] as const;
+
+/**
+ * The times of the scope lab, in epoch milliseconds: around the epoch, on either side, and in 2027, where a time's
+ * milliseconds as seconds (`m / 1000.0`) are no longer exact in floating point.
+ */
+export const scopeLabTimes = [-2, -1, 0, 1, 2, 3, 4, 1_800_000_000_000, 1_800_000_000_001] as const;
+const time = fc.constantFrom(...scopeLabTimes);
 const maybe = <T>(arbitrary: fc.Arbitrary<T>): fc.Arbitrary<T | null> =>
     fc.option(arbitrary, { nil: null });
 // In any order: a set's order is not its value, and a scope writes it sorted
@@ -211,6 +238,8 @@ export const scopeLabWorld: fc.Arbitrary<{
                     flag: maybe(fc.boolean()),
                     ownerId: maybe(fc.integer({ min: 1, max: 2 })),
                     parentId: maybe(fc.integer({ min: 1, max: 5 })),
+                    seenAt: maybe(time),
+                    dueAt: maybe(time),
                 })
             )
         ),
@@ -221,13 +250,14 @@ export const scopeLabWorld: fc.Arbitrary<{
             nil: undefined,
             freq: 8,
         }),
+        since: fc.option(maybe(time), { nil: undefined, freq: 8 }),
         labels: fc.option(fc.tuple(...ids.map(() => strings)), { nil: undefined, freq: 8 }),
         grant: fc.option(
             fc.tuple(
                 ...ids.map(() =>
                     maybe(
                         fc.record({
-                            until: maybe(fc.integer({ min: 0, max: 4 })),
+                            until: maybe(time),
                             level: maybe(fc.integer({ min: 0, max: 2 })),
                         })
                     )
@@ -247,7 +277,7 @@ export const scopeLabWorld: fc.Arbitrary<{
     })
     .map(({ rows, isLoaded, ...facts }) => {
         const viewer: Record<string, unknown> = {};
-        for (const name of ['kinds', 'maxLevel', 'clearance', 'profile'] as const) {
+        for (const name of ['kinds', 'maxLevel', 'clearance', 'profile', 'since'] as const) {
             if (facts[name] !== undefined) {
                 viewer[name] = facts[name];
             }

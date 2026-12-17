@@ -106,8 +106,8 @@ const describe = (value: unknown): string => {
 
 /**
  * Reads a scalar handed in as the value rules compare. Besides the values of SPEC.md section 4, this binding takes a
- * `bigint` in the safe-integer range for an integer and a valid `Date` for a timestamp (its epoch milliseconds): what
- * Prisma, Drizzle and `pg` return for `bigint` and `timestamptz` columns.
+ * `bigint` in the safe-integer range for an integer or a timestamp, and a valid `Date` for a timestamp (its epoch
+ * milliseconds): what Prisma, Drizzle and `pg` return for `bigint` and `timestamptz` columns.
  *
  * @param scalar - the declared scalar type
  * @param value - value handed in
@@ -127,7 +127,7 @@ const scalarOf = (
     if (Number.isSafeInteger(value)) {
         return value as number;
     }
-    if (scalar === 'integer' && typeof value === 'bigint') {
+    if (typeof value === 'bigint') {
         return isSafeBigInt(value) ? Number(value) : undefined;
     }
     if (scalar === 'timestamp' && isDate(value)) {

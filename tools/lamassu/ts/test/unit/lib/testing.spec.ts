@@ -409,7 +409,7 @@ suite('Test kit', () => {
 
     test('Joins the columns of a composite key, and skips a key with a null column', async () => {
         const composite = definePolicy({
-            lamassu: '0.1',
+            lamassu: '0.2',
             subject: 'integer',
             facts: [],
             resources: {

@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.1",
+  "specVersion": "0.2",
   "cases": [
     {
       "name": "A comparison with null is unknown, so it never allows, and isNull is the only test for null",

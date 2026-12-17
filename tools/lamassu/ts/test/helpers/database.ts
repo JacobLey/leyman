@@ -6,7 +6,9 @@ import { PgDolly } from 'pg-dolly';
 
 /**
  * The scope lab's tables, under names unlike the policy's, so the bindings are what connects them: a schema, a table
- * whose name needs quoting, and columns renamed. Then folders and documents, each keyed by workspace and id.
+ * whose name needs quoting, and columns renamed. Each time is stored twice, as epoch milliseconds and as a
+ * `timestamptz` within the same millisecond, for bindings to choose between. Then folders and documents, each keyed by
+ * workspace and id.
  */
 export const labSchema = `
 CREATE SCHEMA lab;
@@ -17,10 +19,20 @@ CREATE TABLE lab."Item" (
     lvl bigint,
     flag boolean,
     owner_id bigint,
-    parent_id bigint
+    parent_id bigint,
+    seen_ms bigint,
+    seen_tz timestamptz,
+    due_ms bigint,
+    due_tz timestamptz
 );
 CREATE TABLE lab.label (item_id bigint NOT NULL, label text NOT NULL);
-CREATE TABLE lab.access_grant (item_id bigint NOT NULL, subject_id bigint NOT NULL, until bigint, lvl bigint);
+CREATE TABLE lab.access_grant (
+    item_id bigint NOT NULL,
+    subject_id bigint NOT NULL,
+    until bigint,
+    lvl bigint,
+    until_tz timestamptz
+);
 CREATE TABLE lab.pinned (item_id bigint NOT NULL);
 CREATE TABLE lab.by_owner (owner_id bigint NOT NULL);
 CREATE TABLE lab.note (owner_id bigint NOT NULL, subject_id bigint NOT NULL, note text NOT NULL);

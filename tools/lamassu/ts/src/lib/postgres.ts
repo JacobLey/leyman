@@ -1,5 +1,5 @@
 import type { PolicyTypes } from '#internal/lib/builder.js';
-import type { PolicyDocument, RowFactDocument } from '#internal/lib/document.js';
+import type { PolicyDocument, RowFactDocument, ValueTypeName } from '#internal/lib/document.js';
 import type { Policy, UntypedPolicy } from '#internal/lib/policy.js';
 import type { Scope, ScopeFilter, ScopeTerm } from '#internal/lib/scope.js';
 import { byCodeUnit } from '#internal/lib/document.js';
@@ -13,6 +13,17 @@ import { checkValue, parseValueType } from '#internal/lib/types.js';
 export interface PostgresTable {
     readonly table: string;
     readonly schema?: string;
+}
+
+/**
+ * A column bound with how it stores its values, where that isn't as the gate reads them. `timestamptz` binds a
+ * `timestamp` column, or a record fact's `timestamp` field, to a Postgres `timestamptz` (or `timestamp`) column: the gate
+ * reads such a time as the floor of its epoch milliseconds (SPEC.md section 4), and the translator compares it so,
+ * rewriting the other side of each comparison rather than the column, so an index on the column still serves it.
+ */
+export interface PostgresColumn {
+    readonly column: string;
+    readonly as: 'timestamptz';
 }
 
 /**
@@ -35,7 +46,7 @@ export interface PostgresRelation extends PostgresTable {
     /**
      * For a record fact, the relation's column for each field. A field not listed is the column of the same name.
      */
-    readonly fields?: Readonly<Record<string, string>>;
+    readonly fields?: Readonly<Record<string, string | PostgresColumn>>;
 }
 
 /**
@@ -49,7 +60,7 @@ export interface PostgresResource<
     Row = Readonly<Record<string, unknown>>,
     Facts = Readonly<Record<string, unknown>>,
 > extends PostgresTable {
-    readonly columns?: { readonly [Column in keyof Row]?: string };
+    readonly columns?: { readonly [Column in keyof Row]?: string | PostgresColumn };
     readonly facts?: { readonly [Fact in keyof Facts]?: PostgresRelation };
 }
 
@@ -182,6 +193,36 @@ const isName = (value: unknown): value is string =>
 const isRecordObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
+const isTimestamp = (type: ValueTypeName): boolean => {
+    const parsed = parseValueType(type);
+    return parsed.kind === 'scalar' && parsed.scalar === 'timestamp';
+};
+
+/**
+ * A bound column: its name, and whether it stores a time as `timestamptz`.
+ */
+interface BoundColumn {
+    readonly name: string;
+    readonly isTimestamptz: boolean;
+}
+
+/**
+ * Reads a checked binding of a name: a column name, or a `timestamptz` column; a name not listed is its own column.
+ *
+ * @param columns - the map of names to columns, if any
+ * @param name - the policy's name
+ * @returns the column, quoted, and how it stores times
+ */
+const boundColumn = (
+    columns: Readonly<Record<string, string | PostgresColumn | undefined>> | undefined,
+    name: string
+): BoundColumn => {
+    const binding = own(columns, name) as string | PostgresColumn | undefined;
+    return binding === undefined || typeof binding === 'string'
+        ? { name: quote(binding ?? name), isTimestamptz: false }
+        : { name: quote(binding.column), isTimestamptz: true };
+};
+
 const joinSql = (parts: readonly string[], separator: string): string =>
     parts.length === 1 ? parts[0]! : ['(', parts.join(separator), ')'].join('');
 
@@ -207,19 +248,51 @@ const checkTable = (at: string, binding: unknown): void => {
 };
 
 /**
+ * Checks a column bound as `timestamptz`.
+ *
+ * @param at - where it is in the bindings, for the error
+ * @param binding - the binding, an object
+ * @param isTime - whether the name it binds may be one: a `timestamp`, not matched by key
+ * @throws {LamassuUsageError} when it isn't `{ column, as: 'timestamptz' }`, or binds another name
+ */
+const checkTimestamptz = (
+    at: string,
+    binding: Readonly<Record<string, unknown>>,
+    isTime: boolean
+): void => {
+    if (
+        !isName(binding.column) ||
+        binding.as !== 'timestamptz' ||
+        Object.keys(binding).length !== 2
+    ) {
+        throw new LamassuUsageError(
+            `${at} must be a column name, or { column, as: 'timestamptz' }`
+        );
+    }
+    if (!isTime) {
+        // A key is matched with `=`, which would compare microseconds the gate doesn't read
+        throw new LamassuUsageError(
+            `${at} binds a column that isn't a timestamp, or is a key column, as timestamptz`
+        );
+    }
+};
+
+/**
  * Checks a map from the policy's names to columns.
  *
  * @param at - where the map is in the bindings, for the error
  * @param names - the map, `undefined` when not given
  * @param allowed - the policy's names it may map
  * @param isComplete - whether it must map every allowed name
+ * @param times - the names it may bind as `timestamptz`: those of type `timestamp` that aren't matched by key
  * @throws {LamassuUsageError} when it maps a name not allowed, or to something other than a column name
  */
 const checkColumns = (
     at: string,
     names: unknown,
     allowed: readonly string[],
-    isComplete: boolean
+    isComplete: boolean,
+    times: readonly string[] = []
 ): void => {
     if (names === undefined && !isComplete) {
         return;
@@ -231,7 +304,9 @@ const checkColumns = (
         if (!allowed.includes(name)) {
             throw new LamassuUsageError(`${at} names ${JSON.stringify(name)}, which it can't map`);
         }
-        if (!isName(column)) {
+        if (isRecordObject(column)) {
+            checkTimestamptz(`${at}.${name}`, column, times.includes(name));
+        } else if (!isName(column)) {
             throw new LamassuUsageError(`${at}.${name} must be a column name`);
         }
     }
@@ -270,7 +345,14 @@ const checkRelation = (at: string, fact: RowFactDocument, binding: unknown): voi
         }
     }
     if (typeof fact.type === 'object') {
-        checkColumns(`${at}.fields`, relation.fields, Object.keys(fact.type.fields), false);
+        const fields = Object.entries(fact.type.fields);
+        checkColumns(
+            `${at}.fields`,
+            relation.fields,
+            fields.map(([field]) => field),
+            false,
+            fields.filter(([, type]) => isTimestamp(type)).map(([field]) => field)
+        );
     } else if (relation.fields !== undefined) {
         throw new LamassuUsageError(`${at}.fields isn't read for this fact`);
     }
@@ -297,7 +379,15 @@ const checkBindings = (document: PolicyDocument, bindings: unknown): void => {
         }
         checkTable(at, binding);
         const { columns, facts = {} } = binding as PostgresResource;
-        checkColumns(`${at}.columns`, columns, Object.keys(resource.columns), false);
+        checkColumns(
+            `${at}.columns`,
+            columns,
+            Object.keys(resource.columns),
+            false,
+            Object.entries(resource.columns)
+                .filter(([column, type]) => isTimestamp(type) && !resource.key.includes(column))
+                .map(([column]) => column)
+        );
         if (!isRecordObject(facts)) {
             throw new LamassuUsageError(`${at}.facts must map row facts to their relations`);
         }
@@ -342,6 +432,16 @@ const comparisons: Readonly<Record<string, string>> = {
     intersects: '&&',
 };
 
+// The same comparison with its sides swapped
+const flipped: Readonly<Record<string, string>> = {
+    eq: 'eq',
+    ne: 'ne',
+    lt: 'gt',
+    le: 'ge',
+    gt: 'lt',
+    ge: 'le',
+};
+
 const aliasPattern = /^[_a-z][\d_a-z]*$/v;
 
 /**
@@ -375,8 +475,9 @@ const keyOf = (
  * Turns scopes of one policy into Postgres SQL (SPEC.md, "Scope"), with the meaning the gate gives them. SQL's
  * three-valued logic is the policy's, so a row is selected exactly when the scope holds for it.
  *
- * Columns are compared as Postgres compares them. A `timestamp` column holds epoch milliseconds as a `bigint` (a table
- * that stores `timestamptz` can expose them through a generated column or a view), and a set column is an array.
+ * Columns are compared as Postgres compares them. A `timestamp` column holds epoch milliseconds as a `bigint`, or is
+ * bound as `timestamptz` and compared as the floor of its epoch milliseconds (SPEC.md section 13, "Time columns"), and
+ * a set column is an array.
  *
  * @template T - the policy's types
  * @param policy - the policy whose gates derive the scopes
@@ -390,6 +491,15 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
 ): PostgresTranslator => {
     const { document } = policy;
     checkBindings(document, bindings);
+
+    /**
+     * One side of a comparison: a value, written as a parameter only once it is known which, or SQL, a column that may
+     * store a time as `timestamptz`.
+     */
+    type Side =
+        | { readonly kind: 'sql'; readonly sql: string; readonly isTimestamptz: boolean }
+        | { readonly kind: 'value'; readonly value: unknown };
+    type SqlSide = Extract<Side, { readonly kind: 'sql' }>;
 
     /**
      * The policy's document of a resource a scope names.
@@ -414,11 +524,29 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
         }
         return binding;
     };
+    const boundOf = (resource: string, alias: string, column: string): Side => {
+        const bound = boundColumn(bindingOf(resource).columns, column);
+        return {
+            kind: 'sql',
+            sql: [alias, bound.name].join('.'),
+            isTimestamptz: bound.isTimestamptz,
+        };
+    };
     const columnOf = (resource: string, alias: string, column: string): string =>
-        [
-            alias,
-            quote((own(bindingOf(resource).columns, column) as string | undefined) ?? column),
-        ].join('.');
+        (boundOf(resource, alias, column) as SqlSide).sql;
+    /**
+     * A column as a value to match with `=` against another table's key column: a `timestamptz` column as the epoch
+     * milliseconds the gate reads (their floor), since `=` on the time would compare microseconds.
+     *
+     * @param resource - the resource the column is of
+     * @param alias - the alias of the row it is read from
+     * @param column - the policy's name for it
+     * @returns its SQL
+     */
+    const matchedColumnOf = (resource: string, alias: string, column: string): string => {
+        const { sql, isTimestamptz } = boundOf(resource, alias, column) as SqlSide;
+        return isTimestamptz ? `floor(extract(epoch FROM ${sql}) * 1000)` : sql;
+    };
 
     /**
      * Writes one query, marking its placeholders for `finish` and numbering the aliases of its subqueries in order.
@@ -460,20 +588,67 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             readonly alias: string;
         }
 
-        const term = (row: Row, value: ScopeTerm, related: RelatedRow | null): string => {
+        const sideOf = (row: Row, value: ScopeTerm, related: RelatedRow | null): Side => {
             if ('column' in value) {
-                return columnOf(row.resource, row.alias, value.column);
+                return boundOf(row.resource, row.alias, value.column);
             }
             if ('value' in value) {
-                return parameter(value.value);
+                return { kind: 'value', value: value.value };
             }
             // `field` and `element` only appear inside a `related` filter's `where`
             const { relation, alias } = related!;
-            const column =
+            const bound =
                 'field' in value
-                    ? ((own(relation.fields, value.field) as string | undefined) ?? value.field)
-                    : relation.element!;
-            return [alias, quote(column)].join('.');
+                    ? boundColumn(relation.fields, value.field)
+                    : { name: quote(relation.element!), isTimestamptz: false };
+            return {
+                kind: 'sql',
+                sql: [alias, bound.name].join('.'),
+                isTimestamptz: bound.isTimestamptz,
+            };
+        };
+        const sqlOf = (side: Side): string =>
+            side.kind === 'value' ? parameter(side.value) : side.sql;
+        const term = (row: Row, value: ScopeTerm, related: RelatedRow | null): string =>
+            sqlOf(sideOf(row, value, related));
+
+        /**
+         * Writes a comparison of a `timestamptz` column with a time in epoch milliseconds (a value, a column of them,
+         * or another `timestamptz` column, read as its floor): as the gate compares the column's floor, but with the
+         * other side rewritten to a time, so the column stays bare and its index serves. `floor(t) > m` is
+         * `t >= m + 1ms`, `floor(t) <= m` is `t < m + 1ms`, `floor(t) >= m` is `t >= m`, `floor(t) < m` is `t < m`,
+         * and `=` and `<>` are inside or outside the half-open millisecond `[m, m + 1ms)`. Each keeps SQL's three
+         * values: a null on either side gives null.
+         *
+         * @param time - the `timestamptz` column
+         * @param op - the comparison, with the column on its left
+         * @param other - the other side
+         * @returns its SQL
+         */
+        const timeComparison = (time: string, op: string, other: Side): string => {
+            const at = (isNext: boolean): string => {
+                if (other.kind === 'value') {
+                    // The value is a safe integer: the gate checked it as a timestamp
+                    const milliseconds = (other.value as number) + (isNext ? 1 : 0);
+                    return `to_timestamp(${parameter(milliseconds)} / 1000.0)`;
+                }
+                if (other.isTimestamptz) {
+                    const floor = `date_trunc('milliseconds', ${other.sql})`;
+                    return isNext ? `(${floor} + INTERVAL '1 millisecond')` : floor;
+                }
+                return isNext
+                    ? `to_timestamp((${other.sql} + 1) / 1000.0)`
+                    : `to_timestamp(${other.sql} / 1000.0)`;
+            };
+            const forms: Readonly<Record<string, () => string>> = {
+                gt: () => `${time} >= ${at(true)}`,
+                ge: () => `${time} >= ${at(false)}`,
+                lt: () => `${time} < ${at(false)}`,
+                le: () => `${time} < ${at(true)}`,
+                eq: () => `(${time} >= ${at(false)} AND ${time} < ${at(true)})`,
+                ne: () => `(${time} < ${at(false)} OR ${time} >= ${at(true)})`,
+            };
+            return forms[op]!();
         };
 
         /**
@@ -525,10 +700,15 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
                     'WHERE',
                     andSql(conditions),
                 ];
-                return inSubquery(columnOf(row.resource, row.alias, column), select.join(' '));
+                return inSubquery(
+                    matchedColumnOf(row.resource, row.alias, column),
+                    select.join(' ')
+                );
             }
             const match = key.map(column =>
-                [relationColumn(column), columnOf(row.resource, row.alias, column)].join(' = ')
+                [relationColumn(column), matchedColumnOf(row.resource, row.alias, column)].join(
+                    ' = '
+                )
             );
             const select = ['SELECT 1 FROM', from, 'WHERE', andSql([...match, ...conditions])].join(
                 ' '
@@ -569,7 +749,7 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
                 // eslint-disable-next-line @typescript-eslint/no-use-before-define -- filters and delegations recurse
                 filterSql(target, visible.where, null),
             ].join(' ');
-            const via = visible.via.map(column => columnOf(row.resource, row.alias, column));
+            const via = visible.via.map(column => matchedColumnOf(row.resource, row.alias, column));
             return via.length === 1
                 ? inSubquery(via[0]!, select)
                 : [joinSql(via, ', '), ' IN (', select, ')'].join('');
@@ -604,7 +784,15 @@ export const createPostgresTranslator = <T extends PolicyTypes>(
             const [[op, [left, right]]] = Object.entries(filter) as [
                 [string, readonly [ScopeTerm, ScopeTerm]],
             ];
-            const sides = [term(row, left, related), term(row, right, related)] as const;
+            const [first, second] = [sideOf(row, left, related), sideOf(row, right, related)];
+            // Only `eq` ... `ge` compare times: no set holds them
+            if (first.kind === 'sql' && first.isTimestamptz) {
+                return timeComparison(first.sql, op, second);
+            }
+            if (second.kind === 'sql' && second.isTimestamptz) {
+                return timeComparison(second.sql, flipped[op]!, first);
+            }
+            const sides = [sqlOf(first), sqlOf(second)] as const;
             return op === 'in'
                 ? [sides[0], ' = ANY(', sides[1], ')'].join('')
                 : [sides[0], comparisons[op]!, sides[1]].join(' ');

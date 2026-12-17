@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.1",
+  "specVersion": "0.2",
   "cases": [
     {
       "name": "A member sees their workspace, a share and their own documents, loading facts tier by tier",

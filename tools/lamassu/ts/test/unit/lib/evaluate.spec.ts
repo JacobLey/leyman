@@ -46,7 +46,7 @@ const compile = (
 ): { node: Node; resource: CompiledResource } => {
     const policy = analyze(
         checkShape({
-            lamassu: '0.1',
+            lamassu: '0.2',
             subject: 'string',
             facts: [{ name: 'groups', type: 'set<string>' }],
             resources: {

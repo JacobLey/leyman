@@ -611,7 +611,7 @@ suite('gate', () => {
         const seen: unknown[] = [];
         const absentPolicy = definePolicy(
             {
-                lamassu: '0.1',
+                lamassu: '0.2',
                 subject: 'integer',
                 facts: [],
                 resources: {
@@ -850,7 +850,7 @@ suite('gate', () => {
         suite('Settles a view denied on unknowns before a delegation reads it', () => {
             // `outer.o` is allowed exactly when `target.v` is definitely denied
             const settlePolicy = definePolicy({
-                lamassu: '0.1',
+                lamassu: '0.2',
                 subject: 'string',
                 facts: [],
                 resources: {
@@ -1109,7 +1109,7 @@ suite('gate', () => {
         let runs = 0;
         const tickets = definePolicy(
             {
-                lamassu: '0.1',
+                lamassu: '0.2',
                 subject: 'string',
                 facts: [],
                 resources: {
@@ -2273,7 +2273,7 @@ suite('gate', () => {
 
     suite('Snapshot', () => {
         const snapshotDocument = {
-            lamassu: '0.1',
+            lamassu: '0.2',
             subject: 'string',
             facts: [{ name: 'member', type: 'set<string>' }],
             resources: {
@@ -2415,7 +2415,7 @@ suite('gate', () => {
 
         test('Decides on a Date or bigint as its number, and returns the row as handed in', async () => {
             const encoded = definePolicy({
-                lamassu: '0.1',
+                lamassu: '0.2',
                 subject: 'integer',
                 facts: [{ name: 'since', type: 'timestamp' }],
                 resources: {

@@ -53,6 +53,12 @@ suite('types', () => {
             expect(checked.raw).to.deep.equal(new Date(1_700_000_000_000));
             expect(convert('integer?', -(2n ** 53n) + 1n)).to.equal(-(2 ** 53) + 1);
             expect(convert('integer', 2n ** 53n - 1n)).to.equal(Number.MAX_SAFE_INTEGER);
+            // As a driver returns a bigint column of epoch milliseconds
+            const time = checkValue(parseValueType('timestamp?'), 1_700_000_000_000n, message => {
+                throw new TypeError(message);
+            });
+            expect(time.value).to.equal(1_700_000_000_000);
+            expect(time.raw).to.equal(1_700_000_000_000n);
             expect(convert('set<integer>', [1n, 2, 1])).to.deep.equal(new Set([1, 2]));
             expect(
                 checkValue(parseValueType('set<integer>'), [1n, 2], message => {
@@ -113,7 +119,12 @@ suite('types', () => {
                 2n ** 53n,
                 'must be integer, got bigint 9007199254740992, not a safe integer',
             ],
-            ['a bigint for a timestamp', 'timestamp', 5n, /must be timestamp, got bigint 5$/v],
+            [
+                'a bigint for a timestamp beyond the safe integers',
+                'timestamp',
+                -(2n ** 53n),
+                'must be timestamp, got bigint -9007199254740992, not a safe integer',
+            ],
             ['a bigint for a string', 'string', 5n, 'must be string, got bigint 5'],
             ['a string with a lone surrogate', 'string', 'a\u{D800}', 'must be string, got string'],
             [

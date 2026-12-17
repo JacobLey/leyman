@@ -1072,7 +1072,7 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
     }
     return compilePolicy(
         {
-            lamassu: '0.1',
+            lamassu: '0.2',
             subject: schema.subject,
             facts: Object.entries(schema.facts ?? {}).map(([fact, type]) => ({ name: fact, type })),
             resources,

@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.1",
+  "specVersion": "0.2",
   "cases": [
     {
       "name": "A relational fact keyed by a null column has its absent value, never asked of the loader",

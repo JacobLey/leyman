@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.1",
+  "specVersion": "0.2",
   "cases": [
     {
       "name": "Scope lab 40, setting 1",
@@ -7,13 +7,16 @@
       "world": {
         "facts": {
           "kinds": [
-            "a"
+            "x",
+            "a",
+            "b"
           ],
-          "maxLevel": 1,
+          "maxLevel": 2,
           "clearance": true,
           "profile": {
-            "level": 2
-          }
+            "level": 1
+          },
+          "since": -1
         },
         "resources": {
           "item": {
@@ -25,16 +28,22 @@
                 "level": 0,
                 "flag": true,
                 "ownerId": 1,
-                "parentId": 5
+                "parentId": 5,
+                "seenAt": 0,
+                "dueAt": -2
               },
               {
                 "id": 2,
                 "kind": "b",
-                "tags": null,
-                "level": null,
+                "tags": [
+                  "a"
+                ],
+                "level": 0,
                 "flag": true,
-                "ownerId": 1,
-                "parentId": 2
+                "ownerId": 2,
+                "parentId": 3,
+                "seenAt": null,
+                "dueAt": 3
               },
               {
                 "id": 3,
@@ -42,65 +51,35 @@
                 "tags": [],
                 "level": 1,
                 "flag": true,
-                "ownerId": 2,
-                "parentId": 2
+                "ownerId": 1,
+                "parentId": 1,
+                "seenAt": 4,
+                "dueAt": null
               },
               {
                 "id": 4,
                 "kind": "x",
-                "tags": [],
-                "level": 1,
+                "tags": [
+                  "a",
+                  "b"
+                ],
+                "level": 2,
                 "flag": false,
-                "ownerId": null,
-                "parentId": null
+                "ownerId": 1,
+                "parentId": 3,
+                "seenAt": 2,
+                "dueAt": 3
               }
             ],
             "facts": {
-              "labels": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": [
-                    "b",
-                    "a"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": [
-                    "a"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": [
-                    "x",
-                    "a",
-                    "b"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": [
-                    "x"
-                  ]
-                }
-              ],
               "grant": [
                 {
                   "key": {
                     "id": 1
                   },
                   "value": {
-                    "until": 1,
-                    "level": 1
+                    "until": 0,
+                    "level": null
                   }
                 },
                 {
@@ -109,7 +88,7 @@
                   },
                   "value": {
                     "until": 4,
-                    "level": 2
+                    "level": null
                   }
                 },
                 {
@@ -122,7 +101,10 @@
                   "key": {
                     "id": 4
                   },
-                  "value": null
+                  "value": {
+                    "until": null,
+                    "level": null
+                  }
                 }
               ],
               "pinned": [
@@ -156,9 +138,7 @@
                   "key": {
                     "id": 1
                   },
-                  "value": [
-                    "b"
-                  ]
+                  "value": []
                 },
                 {
                   "key": {
@@ -171,148 +151,7 @@
                     "id": 3
                   },
                   "value": [
-                    "b",
-                    "a",
                     "x"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": []
-                }
-              ],
-              "byOwner": [
-                {
-                  "key": {
-                    "ownerId": 1
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "ownerId": 2
-                  },
-                  "value": false
-                }
-              ]
-            }
-          }
-        }
-      },
-      "principal": {
-        "kind": "service",
-        "name": "mailer",
-        "about": 2,
-        "scope": [
-          "item.base",
-          "item.full"
-        ]
-      },
-      "now": 3,
-      "createError": "usage",
-      "calls": [],
-      "log": [],
-      "audit": []
-    },
-    {
-      "name": "Scope lab 40, setting 2",
-      "policy": "scopeLab40",
-      "world": {
-        "facts": {
-          "maxLevel": 1,
-          "clearance": true,
-          "profile": {
-            "level": 1
-          }
-        },
-        "resources": {
-          "item": {
-            "facts": {
-              "labels": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": [
-                    "b"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": [
-                    "x"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": []
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": [
-                    "b"
-                  ]
-                }
-              ],
-              "pinned": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": false
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": false
-                }
-              ],
-              "opaque": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": [
-                    "x"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": [
-                    "b",
-                    "x"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": [
-                    "x",
-                    "a"
                   ]
                 },
                 {
@@ -339,29 +178,16 @@
                   "key": {
                     "id": 3
                   },
-                  "value": [
-                    3
-                  ]
+                  "value": []
                 },
                 {
                   "key": {
                     "id": 4
                   },
-                  "value": []
-                }
-              ],
-              "byOwner": [
-                {
-                  "key": {
-                    "ownerId": 1
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "ownerId": 2
-                  },
-                  "value": true
+                  "value": [
+                    2,
+                    3
+                  ]
                 }
               ],
               "notes": [
@@ -369,16 +195,20 @@
                   "key": {
                     "ownerId": 1
                   },
-                  "value": []
+                  "value": [
+                    "b",
+                    "a",
+                    "x"
+                  ]
                 },
                 {
                   "key": {
                     "ownerId": 2
                   },
                   "value": [
-                    "a",
                     "b",
-                    "x"
+                    "x",
+                    "a"
                   ]
                 }
               ]
@@ -390,139 +220,86 @@
         "kind": "user",
         "id": 1
       },
-      "now": 3,
+      "now": 1,
       "createError": "usage",
       "calls": [],
       "log": [],
       "audit": []
     },
     {
-      "name": "Scope lab 40, setting 3",
+      "name": "Scope lab 40, setting 2",
       "policy": "scopeLab40",
       "world": {
         "facts": {
           "kinds": [
-            "x"
+            "x",
+            "a"
           ],
           "maxLevel": null,
           "clearance": false,
-          "profile": {
-            "level": 0
-          }
+          "profile": null,
+          "since": 1800000000000
         },
         "resources": {
           "item": {
             "rows": [
               {
                 "id": 1,
-                "kind": null,
-                "tags": null,
-                "level": null,
-                "flag": false,
-                "ownerId": 1,
-                "parentId": 2
+                "kind": "a",
+                "tags": [
+                  "x",
+                  "a"
+                ],
+                "level": 1,
+                "flag": true,
+                "ownerId": 2,
+                "parentId": null,
+                "seenAt": -1,
+                "dueAt": 1800000000000
               },
               {
                 "id": 2,
-                "kind": "a",
-                "tags": null,
-                "level": 0,
+                "kind": "x",
+                "tags": [
+                  "b"
+                ],
+                "level": null,
                 "flag": true,
-                "ownerId": null,
-                "parentId": 2
+                "ownerId": 1,
+                "parentId": 4,
+                "seenAt": 4,
+                "dueAt": null
               },
               {
                 "id": 3,
                 "kind": "b",
-                "tags": [
-                  "b"
-                ],
-                "level": 1,
-                "flag": true,
+                "tags": null,
+                "level": 2,
+                "flag": false,
                 "ownerId": 1,
-                "parentId": 1
+                "parentId": null,
+                "seenAt": 2,
+                "dueAt": 4
               },
               {
                 "id": 4,
-                "kind": null,
-                "tags": null,
-                "level": 2,
+                "kind": "a",
+                "tags": [],
+                "level": null,
                 "flag": true,
                 "ownerId": 1,
-                "parentId": null
+                "parentId": 5,
+                "seenAt": 1800000000001,
+                "dueAt": -2
               }
             ],
             "facts": {
-              "grant": [
+              "labels": [
                 {
                   "key": {
                     "id": 1
                   },
-                  "value": {
-                    "until": null,
-                    "level": 1
-                  }
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": null
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": {
-                    "until": 3,
-                    "level": 1
-                  }
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": {
-                    "until": 2,
-                    "level": null
-                  }
-                }
-              ],
-              "pinned": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": false
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": true
-                }
-              ],
-              "opaque": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": [
-                    "x",
-                    "a"
-                  ]
+                  "value": []
                 },
                 {
                   "key": {
@@ -535,9 +312,82 @@
                     "id": 3
                   },
                   "value": [
+                    "a",
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": {
+                    "until": 4,
+                    "level": 0
+                  }
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": null,
+                    "level": 0
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": {
+                    "until": 1800000000001,
+                    "level": 0
+                  }
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": {
+                    "until": 2,
+                    "level": 1
+                  }
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "b",
                     "x",
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
                     "a",
                     "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "a",
+                    "x"
                   ]
                 },
                 {
@@ -552,11 +402,7 @@
                   "key": {
                     "id": 1
                   },
-                  "value": [
-                    1,
-                    2,
-                    3
-                  ]
+                  "value": []
                 },
                 {
                   "key": {
@@ -569,7 +415,6 @@
                     "id": 3
                   },
                   "value": [
-                    1,
                     2
                   ]
                 },
@@ -589,6 +434,228 @@
                     "ownerId": 1
                   },
                   "value": false
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "notes": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": []
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 2
+      },
+      "now": 0,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "Scope lab 40, setting 3",
+      "policy": "scopeLab40",
+      "world": {
+        "facts": {
+          "kinds": [
+            "x",
+            "b"
+          ],
+          "maxLevel": 0,
+          "clearance": false,
+          "profile": {
+            "level": 0
+          },
+          "since": 1800000000000
+        },
+        "resources": {
+          "item": {
+            "facts": {
+              "labels": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": -2,
+                    "level": 0
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": {
+                    "until": 3,
+                    "level": null
+                  }
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": {
+                    "until": 4,
+                    "level": 0
+                  }
+                }
+              ],
+              "pinned": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": true
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "a",
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "x",
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "members": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    3
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              ],
+              "byOwner": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": true
                 },
                 {
                   "key": {
@@ -621,657 +688,7 @@
         "kind": "user",
         "id": 2
       },
-      "now": 0,
-      "createError": "usage",
-      "calls": [],
-      "log": [],
-      "audit": []
-    },
-    {
-      "name": "Scope lab 40, setting 4",
-      "policy": "scopeLab40",
-      "world": {
-        "facts": {
-          "kinds": [
-            "b"
-          ],
-          "maxLevel": 1,
-          "clearance": true,
-          "profile": {
-            "level": 0
-          }
-        },
-        "resources": {
-          "item": {
-            "rows": [
-              {
-                "id": 1,
-                "kind": "x",
-                "tags": [
-                  "x"
-                ],
-                "level": 1,
-                "flag": false,
-                "ownerId": null,
-                "parentId": null
-              },
-              {
-                "id": 2,
-                "kind": "a",
-                "tags": [
-                  "x"
-                ],
-                "level": null,
-                "flag": null,
-                "ownerId": 1,
-                "parentId": 4
-              },
-              {
-                "id": 3,
-                "kind": null,
-                "tags": null,
-                "level": 2,
-                "flag": null,
-                "ownerId": 2,
-                "parentId": 4
-              },
-              {
-                "id": 4,
-                "kind": "x",
-                "tags": [
-                  "a"
-                ],
-                "level": 0,
-                "flag": null,
-                "ownerId": 1,
-                "parentId": null
-              }
-            ],
-            "facts": {
-              "labels": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": []
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": [
-                    "a",
-                    "b"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": [
-                    "b",
-                    "x"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": [
-                    "a",
-                    "x"
-                  ]
-                }
-              ],
-              "pinned": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": false
-                }
-              ],
-              "opaque": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": []
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": [
-                    "b",
-                    "a",
-                    "x"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": []
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": []
-                }
-              ],
-              "members": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": [
-                    2
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": [
-                    1
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": []
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": [
-                    1
-                  ]
-                }
-              ],
-              "byOwner": [
-                {
-                  "key": {
-                    "ownerId": 1
-                  },
-                  "value": false
-                },
-                {
-                  "key": {
-                    "ownerId": 2
-                  },
-                  "value": true
-                }
-              ],
-              "notes": [
-                {
-                  "key": {
-                    "ownerId": 1
-                  },
-                  "value": [
-                    "x"
-                  ]
-                },
-                {
-                  "key": {
-                    "ownerId": 2
-                  },
-                  "value": [
-                    "a",
-                    "x"
-                  ]
-                }
-              ]
-            }
-          }
-        }
-      },
-      "principal": {
-        "kind": "service",
-        "name": "mailer",
-        "about": 1,
-        "scope": [
-          "item.base"
-        ]
-      },
-      "now": 0,
-      "createError": "usage",
-      "calls": [],
-      "log": [],
-      "audit": []
-    },
-    {
-      "name": "Scope lab 40, setting 5",
-      "policy": "scopeLab40",
-      "world": {
-        "facts": {
-          "kinds": [
-            "x"
-          ],
-          "maxLevel": 0,
-          "clearance": true,
-          "profile": {
-            "level": null
-          }
-        },
-        "resources": {
-          "item": {
-            "facts": {
-              "grant": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": {
-                    "until": 4,
-                    "level": 0
-                  }
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": {
-                    "until": null,
-                    "level": 2
-                  }
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": null
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": {
-                    "until": 1,
-                    "level": 1
-                  }
-                }
-              ],
-              "pinned": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": false
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": true
-                }
-              ],
-              "opaque": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": [
-                    "x"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": [
-                    "a"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": []
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": []
-                }
-              ],
-              "members": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": [
-                    2
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": []
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": [
-                    1,
-                    2
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": [
-                    1,
-                    3
-                  ]
-                }
-              ],
-              "byOwner": [
-                {
-                  "key": {
-                    "ownerId": 1
-                  },
-                  "value": false
-                },
-                {
-                  "key": {
-                    "ownerId": 2
-                  },
-                  "value": false
-                }
-              ],
-              "notes": [
-                {
-                  "key": {
-                    "ownerId": 1
-                  },
-                  "value": [
-                    "x",
-                    "b",
-                    "a"
-                  ]
-                },
-                {
-                  "key": {
-                    "ownerId": 2
-                  },
-                  "value": [
-                    "x"
-                  ]
-                }
-              ]
-            }
-          }
-        }
-      },
-      "principal": {
-        "kind": "unbounded-service",
-        "name": "indexer",
-        "reason": "reindex",
-        "scope": []
-      },
       "now": 2,
-      "createError": "usage",
-      "calls": [],
-      "log": [],
-      "audit": []
-    },
-    {
-      "name": "Scope lab 40, setting 6",
-      "policy": "scopeLab40",
-      "world": {
-        "facts": {
-          "kinds": [],
-          "clearance": true,
-          "profile": {
-            "level": 1
-          }
-        },
-        "resources": {
-          "item": {
-            "facts": {
-              "labels": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": [
-                    "x",
-                    "a"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": []
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": []
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": [
-                    "a"
-                  ]
-                }
-              ],
-              "grant": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": {
-                    "until": null,
-                    "level": 1
-                  }
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": {
-                    "until": null,
-                    "level": 2
-                  }
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": {
-                    "until": 0,
-                    "level": 2
-                  }
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": {
-                    "until": 1,
-                    "level": 2
-                  }
-                }
-              ],
-              "pinned": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": true
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": false
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": true
-                }
-              ],
-              "opaque": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": [
-                    "x",
-                    "a",
-                    "b"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": [
-                    "a",
-                    "x"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": [
-                    "b"
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": []
-                }
-              ],
-              "members": [
-                {
-                  "key": {
-                    "id": 1
-                  },
-                  "value": []
-                },
-                {
-                  "key": {
-                    "id": 2
-                  },
-                  "value": [
-                    1
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 3
-                  },
-                  "value": [
-                    1,
-                    2
-                  ]
-                },
-                {
-                  "key": {
-                    "id": 4
-                  },
-                  "value": [
-                    2
-                  ]
-                }
-              ],
-              "byOwner": [
-                {
-                  "key": {
-                    "ownerId": 1
-                  },
-                  "value": false
-                },
-                {
-                  "key": {
-                    "ownerId": 2
-                  },
-                  "value": false
-                }
-              ],
-              "notes": [
-                {
-                  "key": {
-                    "ownerId": 1
-                  },
-                  "value": [
-                    "x"
-                  ]
-                },
-                {
-                  "key": {
-                    "ownerId": 2
-                  },
-                  "value": []
-                }
-              ]
-            }
-          }
-        }
-      },
-      "principal": {
-        "kind": "service",
-        "name": "mailer",
-        "about": 1,
-        "scope": []
-      },
-      "now": 0,
       "calls": [
         {
           "views": [
@@ -1284,12 +701,36 @@
             "views": [
               "base"
             ],
-            "widened": [],
-            "subject": 1,
-            "exact": true,
-            "branches": [],
+            "widened": [
+              {
+                "path": "/resources/item/views/base/allow/1/condition",
+                "reason": "code"
+              }
+            ],
+            "subject": 2,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
             "filter": {
-              "const": false
+              "unrelated": {
+                "fact": "notes",
+                "where": {
+                  "in": [
+                    {
+                      "element": true
+                    },
+                    {
+                      "value": [
+                        "b",
+                        "x"
+                      ]
+                    }
+                  ]
+                }
+              }
             }
           }
         },
@@ -1305,7 +746,7 @@
               "full"
             ],
             "widened": [],
-            "subject": 1,
+            "subject": 2,
             "exact": true,
             "branches": [],
             "filter": {
@@ -1327,7 +768,7 @@
               "base"
             ],
             "widened": [],
-            "subject": 1,
+            "subject": 2,
             "exact": true,
             "branches": [],
             "filter": {
@@ -1336,6 +777,956 @@
           }
         }
       ],
+      "log": [
+        {
+          "fact": "kinds"
+        },
+        {
+          "fact": "maxLevel"
+        }
+      ],
+      "audit": []
+    },
+    {
+      "name": "Scope lab 40, setting 4",
+      "policy": "scopeLab40",
+      "world": {
+        "facts": {
+          "kinds": [],
+          "maxLevel": 0,
+          "clearance": false,
+          "profile": {
+            "level": 2
+          },
+          "since": 1800000000001
+        },
+        "resources": {
+          "item": {
+            "rows": [
+              {
+                "id": 1,
+                "kind": "a",
+                "tags": [
+                  "b"
+                ],
+                "level": 0,
+                "flag": false,
+                "ownerId": 1,
+                "parentId": 2,
+                "seenAt": 2,
+                "dueAt": 1800000000000
+              },
+              {
+                "id": 2,
+                "kind": "x",
+                "tags": [
+                  "a",
+                  "b"
+                ],
+                "level": 1,
+                "flag": false,
+                "ownerId": 1,
+                "parentId": 4,
+                "seenAt": null,
+                "dueAt": 2
+              },
+              {
+                "id": 3,
+                "kind": "a",
+                "tags": [
+                  "b"
+                ],
+                "level": 0,
+                "flag": null,
+                "ownerId": 1,
+                "parentId": 3,
+                "seenAt": 3,
+                "dueAt": 2
+              },
+              {
+                "id": 4,
+                "kind": "x",
+                "tags": [],
+                "level": null,
+                "flag": true,
+                "ownerId": 1,
+                "parentId": 3,
+                "seenAt": 1800000000001,
+                "dueAt": -1
+              }
+            ],
+            "facts": {
+              "labels": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "b",
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "a",
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": {
+                    "until": 2,
+                    "level": null
+                  }
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": {
+                    "until": null,
+                    "level": 1
+                  }
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": {
+                    "until": 3,
+                    "level": 0
+                  }
+                }
+              ],
+              "pinned": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": true
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "a",
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    "b"
+                  ]
+                }
+              ],
+              "members": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    1,
+                    3
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "byOwner": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": true
+                }
+              ],
+              "notes": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": [
+                    "b"
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "indexer",
+        "reason": "reindex",
+        "scope": [
+          "item.base",
+          "item.full"
+        ]
+      },
+      "now": 0,
+      "calls": [
+        {
+          "views": [
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "base"
+            ],
+            "widened": [],
+            "subject": null,
+            "exact": true,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "const": true
+            }
+          }
+        },
+        {
+          "views": [
+            "full"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/full/deny/0/condition/or/0/or/1",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": null,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "and": [
+                {
+                  "in": [
+                    {
+                      "column": "kind"
+                    },
+                    {
+                      "column": "tags"
+                    }
+                  ]
+                },
+                {
+                  "or": [
+                    {
+                      "related": {
+                        "fact": "pinned",
+                        "where": {
+                          "ne": [
+                            {
+                              "value": true
+                            },
+                            {
+                              "column": "flag"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "and": [
+                        {
+                          "unrelated": {
+                            "fact": "pinned",
+                            "where": {
+                              "const": true
+                            }
+                          }
+                        },
+                        {
+                          "ne": [
+                            {
+                              "value": false
+                            },
+                            {
+                              "column": "flag"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        },
+        {
+          "views": [
+            "full",
+            "base"
+          ],
+          "resource": "item",
+          "call": "scope",
+          "result": {
+            "resource": "item",
+            "views": [
+              "full",
+              "base"
+            ],
+            "widened": [
+              {
+                "path": "/resources/item/views/full/deny/0/condition/or/0/or/1",
+                "reason": "two-row-facts"
+              }
+            ],
+            "subject": null,
+            "exact": false,
+            "branches": [
+              {
+                "const": true
+              }
+            ],
+            "filter": {
+              "and": [
+                {
+                  "in": [
+                    {
+                      "column": "kind"
+                    },
+                    {
+                      "column": "tags"
+                    }
+                  ]
+                },
+                {
+                  "or": [
+                    {
+                      "related": {
+                        "fact": "pinned",
+                        "where": {
+                          "ne": [
+                            {
+                              "value": true
+                            },
+                            {
+                              "column": "flag"
+                            }
+                          ]
+                        }
+                      }
+                    },
+                    {
+                      "and": [
+                        {
+                          "unrelated": {
+                            "fact": "pinned",
+                            "where": {
+                              "const": true
+                            }
+                          }
+                        },
+                        {
+                          "ne": [
+                            {
+                              "value": false
+                            },
+                            {
+                              "column": "flag"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "kinds"
+        },
+        {
+          "fact": "maxLevel"
+        }
+      ],
+      "audit": [
+        {
+          "kind": "unbounded-service",
+          "reason": "reindex",
+          "principal": {
+            "kind": "unbounded-service",
+            "name": "indexer",
+            "reason": "reindex",
+            "scope": [
+              "item.base",
+              "item.full"
+            ]
+          },
+          "now": 0
+        }
+      ]
+    },
+    {
+      "name": "Scope lab 40, setting 5",
+      "policy": "scopeLab40",
+      "world": {
+        "facts": {
+          "kinds": [
+            "x",
+            "a"
+          ],
+          "maxLevel": 1,
+          "profile": null,
+          "since": null
+        },
+        "resources": {
+          "item": {
+            "rows": [
+              {
+                "id": 1,
+                "kind": null,
+                "tags": [],
+                "level": 2,
+                "flag": true,
+                "ownerId": 1,
+                "parentId": 1,
+                "seenAt": 1,
+                "dueAt": -1
+              },
+              {
+                "id": 2,
+                "kind": "x",
+                "tags": [],
+                "level": 0,
+                "flag": false,
+                "ownerId": 2,
+                "parentId": 3,
+                "seenAt": 1800000000000,
+                "dueAt": 3
+              },
+              {
+                "id": 3,
+                "kind": "b",
+                "tags": null,
+                "level": 1,
+                "flag": true,
+                "ownerId": null,
+                "parentId": 1,
+                "seenAt": 1800000000001,
+                "dueAt": -2
+              },
+              {
+                "id": 4,
+                "kind": "a",
+                "tags": [
+                  "x",
+                  "b",
+                  "a"
+                ],
+                "level": null,
+                "flag": false,
+                "ownerId": 1,
+                "parentId": 3,
+                "seenAt": 1800000000001,
+                "dueAt": 1
+              }
+            ],
+            "facts": {
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": {
+                    "until": 1800000000000,
+                    "level": 2
+                  }
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": -2,
+                    "level": 1
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": {
+                    "until": 1800000000001,
+                    "level": 0
+                  }
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "a",
+                    "x",
+                    "b"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": []
+                }
+              ],
+              "members": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    1,
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    2,
+                    3
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    3
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    1
+                  ]
+                }
+              ],
+              "byOwner": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "notes": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": [
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": []
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "unbounded-service",
+        "name": "indexer",
+        "reason": "reindex",
+        "scope": []
+      },
+      "now": 1,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    },
+    {
+      "name": "Scope lab 40, setting 6",
+      "policy": "scopeLab40",
+      "world": {
+        "facts": {
+          "maxLevel": 2,
+          "clearance": false,
+          "profile": {
+            "level": null
+          },
+          "since": 2
+        },
+        "resources": {
+          "item": {
+            "rows": [
+              {
+                "id": 1,
+                "kind": null,
+                "tags": [],
+                "level": 0,
+                "flag": false,
+                "ownerId": 2,
+                "parentId": 4,
+                "seenAt": 1800000000000,
+                "dueAt": -1
+              },
+              {
+                "id": 2,
+                "kind": "a",
+                "tags": [
+                  "b"
+                ],
+                "level": null,
+                "flag": false,
+                "ownerId": 1,
+                "parentId": 1,
+                "seenAt": -2,
+                "dueAt": 1800000000000
+              },
+              {
+                "id": 3,
+                "kind": "b",
+                "tags": [],
+                "level": 2,
+                "flag": null,
+                "ownerId": 1,
+                "parentId": 3,
+                "seenAt": 0,
+                "dueAt": 1800000000001
+              },
+              {
+                "id": 4,
+                "kind": "b",
+                "tags": [
+                  "b",
+                  "a"
+                ],
+                "level": 0,
+                "flag": true,
+                "ownerId": 1,
+                "parentId": 1,
+                "seenAt": 3,
+                "dueAt": 0
+              }
+            ],
+            "facts": {
+              "grant": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": {
+                    "until": -2,
+                    "level": 1
+                  }
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": {
+                    "until": 1800000000000,
+                    "level": null
+                  }
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": null
+                }
+              ],
+              "pinned": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": true
+                }
+              ],
+              "opaque": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": [
+                    "a",
+                    "x"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": [
+                    "b",
+                    "x",
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    "x",
+                    "b",
+                    "a"
+                  ]
+                }
+              ],
+              "members": [
+                {
+                  "key": {
+                    "id": 1
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 2
+                  },
+                  "value": [
+                    1,
+                    3
+                  ]
+                },
+                {
+                  "key": {
+                    "id": 3
+                  },
+                  "value": []
+                },
+                {
+                  "key": {
+                    "id": 4
+                  },
+                  "value": [
+                    1,
+                    2
+                  ]
+                }
+              ],
+              "byOwner": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": true
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": false
+                }
+              ],
+              "notes": [
+                {
+                  "key": {
+                    "ownerId": 1
+                  },
+                  "value": [
+                    "x",
+                    "a"
+                  ]
+                },
+                {
+                  "key": {
+                    "ownerId": 2
+                  },
+                  "value": []
+                }
+              ]
+            }
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 2
+      },
+      "now": 4,
+      "createError": "usage",
+      "calls": [],
       "log": [],
       "audit": []
     }

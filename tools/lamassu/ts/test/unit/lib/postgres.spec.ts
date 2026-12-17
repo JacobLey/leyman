@@ -97,6 +97,34 @@ suite('createPostgresTranslator', () => {
                 'bindings.item.columns names "nope", which it can\'t map',
             ],
             [item({ columns: { id: 1 } }), 'bindings.item.columns.id must be a column name'],
+            ...[
+                { column: 'seen', as: 'timestamp' },
+                { column: '', as: 'timestamptz' },
+                { column: 'seen', as: 'timestamptz', zone: 'UTC' },
+            ].map(
+                binding =>
+                    [
+                        item({ columns: { seenAt: binding } }),
+                        "bindings.item.columns.seenAt must be a column name, or { column, as: 'timestamptz' }",
+                    ] as const
+            ),
+            [
+                item({ columns: { level: { column: 'lvl', as: 'timestamptz' } } }),
+                "bindings.item.columns.level binds a column that isn't a timestamp, or is a key column, as timestamptz",
+            ],
+            [
+                item({
+                    facts: {
+                        grant: {
+                            table: 'g',
+                            key: { id: 'id' },
+                            subject: 's',
+                            fields: { level: { column: 'lvl', as: 'timestamptz' } },
+                        },
+                    },
+                }),
+                "bindings.item.facts.grant.fields.level binds a column that isn't a timestamp, or is a key column, as timestamptz",
+            ],
             [item({ facts: [] }), 'bindings.item.facts must map row facts to their relations'],
             [
                 item({ facts: { nope: {} } }),
@@ -223,7 +251,7 @@ suite('createPostgresTranslator', () => {
 
     test('Reads only names the bindings and the policy hold, never Object.prototype members', () => {
         const prototypePolicy = definePolicy({
-            lamassu: '0.1',
+            lamassu: '0.2',
             subject: 'string',
             facts: [],
             resources: {
@@ -404,8 +432,8 @@ suite('createPostgresTranslator', () => {
     test('Pages one query per branch, merged in key order', () => {
         const translator = createPostgresTranslator(policy, bindings);
         const columns =
-            't."flag" AS "flag", t."id" AS "id", t."kind" AS "kind", t."level" AS "level",' +
-            ' t."owner_id" AS "ownerId", t."parentId" AS "parentId", t."tags" AS "tags"';
+            't."dueAt" AS "dueAt", t."flag" AS "flag", t."id" AS "id", t."kind" AS "kind", t."level" AS "level",' +
+            ' t."owner_id" AS "ownerId", t."parentId" AS "parentId", t."seenAt" AS "seenAt", t."tags" AS "tags"';
         const branches = [
             { eq: [{ column: 'kind' }, { value: 'a' }] },
             { eq: [{ column: 'level' }, { value: 1 }] },
@@ -513,9 +541,159 @@ suite('createPostgresTranslator', () => {
         ).to.throw(LamassuUsageError, 'bindings.item.facts has no relation for "labels"');
     });
 
+    test('Compares a timestamptz column as the floor of its milliseconds, rewriting the other side', () => {
+        const translator = createPostgresTranslator(policy, {
+            item: {
+                table: 'items',
+                columns: { seenAt: { column: 'seen_at', as: 'timestamptz' }, dueAt: 'due_ms' },
+                facts: {
+                    grant: {
+                        table: 'grants',
+                        key: { id: 'item_id' },
+                        subject: 'user_id',
+                        fields: { until: { column: 'expires_at', as: 'timestamptz' } },
+                    },
+                },
+            },
+        });
+        const seen = { column: 'seenAt' } as const;
+        const due = { column: 'dueAt' } as const;
+        const until = { field: 'until' } as const;
+        const where = (filter: ScopeFilter) =>
+            sqlOf(translator.where(scopeOf({ branches: [filter] })));
+        const at = (parameter: string): string => `to_timestamp(${parameter} / 1000.0)`;
+        // A value: its parameter is the bound, or the bound after it, computed before it is sent
+        expect(where({ gt: [seen, { value: 5 }] })).to.deep.equal({
+            text: `t."seen_at" >= ${at('$1')}`,
+            values: [6],
+        });
+        expect(where({ ge: [seen, { value: 5 }] })).to.deep.equal({
+            text: `t."seen_at" >= ${at('$1')}`,
+            values: [5],
+        });
+        expect(where({ lt: [seen, { value: -5 }] })).to.deep.equal({
+            text: `t."seen_at" < ${at('$1')}`,
+            values: [-5],
+        });
+        // Flipped when the column is on the right: 5 >= floor(seen) is floor(seen) <= 5
+        expect(where({ ge: [{ value: 5 }, seen] })).to.deep.equal({
+            text: `t."seen_at" < ${at('$1')}`,
+            values: [6],
+        });
+        expect(where({ eq: [seen, { value: 5 }] })).to.deep.equal({
+            text: `(t."seen_at" >= ${at('$1')} AND t."seen_at" < ${at('$2')})`,
+            values: [5, 6],
+        });
+        expect(where({ ne: [{ value: 5 }, seen] })).to.deep.equal({
+            text: `(t."seen_at" < ${at('$1')} OR t."seen_at" >= ${at('$2')})`,
+            values: [5, 6],
+        });
+        // A column of milliseconds
+        expect(where({ le: [seen, due] }).text).to.equal(`t."seen_at" < ${at('(t."due_ms" + 1)')}`);
+        expect(where({ gt: [due, seen] }).text).to.equal(`t."seen_at" < ${at('t."due_ms"')}`);
+        // Another timestamptz column, read as its floor
+        expect(where({ related: { fact: 'grant', where: { le: [until, seen] } } }).text).to.equal(
+            'EXISTS (SELECT 1 FROM "grants" t_1 WHERE (t_1."item_id" = t."id" AND t_1."user_id" = $1' +
+                ' AND t_1."expires_at" < (date_trunc(\'milliseconds\', t."seen_at") + INTERVAL \'1 millisecond\')))'
+        );
+        expect(where({ related: { fact: 'grant', where: { ge: [until, seen] } } }).text).to.equal(
+            'EXISTS (SELECT 1 FROM "grants" t_1 WHERE (t_1."item_id" = t."id" AND t_1."user_id" = $1' +
+                ' AND t_1."expires_at" >= date_trunc(\'milliseconds\', t."seen_at")))'
+        );
+        // Null is null as it is: no rewrite
+        expect(where({ isNull: seen }).text).to.equal('t."seen_at" IS NULL');
+        expect(where({ lt: [due, { value: 3 }] }).text).to.equal('t."due_ms" < $1');
+    });
+
+    test('Matches a timestamptz column with a key of milliseconds as its floor', () => {
+        const timed = definePolicy({
+            lamassu: '0.2',
+            subject: 'integer',
+            facts: [],
+            resources: {
+                day: {
+                    key: ['at'],
+                    columns: { at: 'timestamp' },
+                    immutable: [],
+                    facts: [],
+                    code: [],
+                    views: {
+                        open: {
+                            columns: ['at'],
+                            allow: [{ name: 'any', condition: { const: true } }],
+                            deny: [],
+                            boundary: [],
+                        },
+                    },
+                },
+                event: {
+                    key: ['id'],
+                    columns: { id: 'integer', at: 'timestamp?' },
+                    immutable: [],
+                    facts: [{ name: 'holiday', key: ['at'], type: 'boolean', relation: 'key' }],
+                    code: [],
+                    views: {
+                        open: {
+                            columns: ['id'],
+                            allow: [
+                                {
+                                    name: 'onAnOpenDay',
+                                    condition: { visible: { view: 'day.open', via: ['at'] } },
+                                },
+                                {
+                                    name: 'onAHoliday',
+                                    condition: { eq: [{ fact: 'holiday' }, { literal: true }] },
+                                },
+                            ],
+                            deny: [],
+                            boundary: [],
+                        },
+                    },
+                },
+            },
+        });
+        const translator = createPostgresTranslator(timed, {
+            day: { table: 'days', columns: { at: 'at_ms' } },
+            event: {
+                table: 'events',
+                columns: { at: { column: 'at', as: 'timestamptz' } },
+                facts: { holiday: { table: 'holidays', key: { at: 'at_ms' } } },
+            },
+        });
+        const floor = 'floor(extract(epoch FROM t."at") * 1000)';
+        expect(
+            translator.where(
+                scopeOf({
+                    resource: 'event',
+                    views: ['open'],
+                    branches: [
+                        { visible: { view: 'day.open', via: ['at'], where: { const: true } } },
+                    ],
+                })
+            ).text
+        ).to.equal(`${floor} IN (SELECT t_1."at_ms" FROM "days" t_1 WHERE TRUE)`);
+        expect(
+            translator.where(
+                scopeOf({
+                    resource: 'event',
+                    views: ['open'],
+                    branches: [{ related: { fact: 'holiday', where: { const: true } } }],
+                })
+            ).text
+        ).to.equal(`${floor} IN (SELECT t_1."at_ms" FROM "holidays" t_1 WHERE TRUE)`);
+        expect(() =>
+            createPostgresTranslator(timed, {
+                day: { table: 'days', columns: { at: { column: 'at', as: 'timestamptz' } } },
+            })
+        ).to.throw(
+            LamassuUsageError,
+            "bindings.day.columns.at binds a column that isn't a timestamp, or is a key column, as timestamptz"
+        );
+    });
+
     test('Pages after every column of a composite key, checked and read as rules read it', () => {
         const composite = definePolicy({
-            lamassu: '0.1',
+            lamassu: '0.2',
             subject: 'integer',
             facts: [],
             resources: {

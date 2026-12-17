@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.1",
+  "specVersion": "0.2",
   "invalidPolicies": [
     {
       "name": "Another version",
@@ -557,7 +557,7 @@
     {
       "name": "A rule with two operators",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -1111,7 +1111,7 @@
     {
       "name": "A literal with a lone surrogate",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -1664,7 +1664,7 @@
     {
       "name": "A literal set holding a lone surrogate",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -2220,7 +2220,7 @@
     {
       "name": "A reason with a lone surrogate",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -2773,7 +2773,7 @@
     {
       "name": "A float literal",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -3326,7 +3326,7 @@
     {
       "name": "A member name that is not a name, reported before any member value",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [],
         "resources": {
@@ -3386,7 +3386,7 @@
     {
       "name": "A set literal of mixed types",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [],
         "resources": {
@@ -3448,7 +3448,7 @@
     {
       "name": "A reason of only white space",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [],
         "resources": {
@@ -3507,7 +3507,7 @@
     {
       "name": "Rule names repeated in two lists, reported in the deny rules first",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [],
         "resources": {
@@ -3578,7 +3578,7 @@
     {
       "name": "Row fact names are all checked before any row fact key",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [],
         "resources": {
@@ -3652,7 +3652,7 @@
     {
       "name": "Code rule names are all checked before any code rule column",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [],
         "resources": {
@@ -3726,7 +3726,7 @@
     {
       "name": "A code rule's declaration, checked before the views",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [],
         "resources": {
@@ -3792,7 +3792,7 @@
     {
       "name": "A code rule named like an Object.prototype method, without an implementation",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -3961,7 +3961,7 @@
     {
       "name": "An implementation for an undeclared code rule",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [],
         "resources": {
@@ -4025,7 +4025,7 @@
     {
       "name": "An implementation for a resource the policy does not have",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [],
         "resources": {
@@ -4089,7 +4089,7 @@
     {
       "name": "An unknown column",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -4637,7 +4637,7 @@
     {
       "name": "Ordering strings",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -5190,7 +5190,7 @@
     {
       "name": "isNull of a value that is never null",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -5738,7 +5738,7 @@
     {
       "name": "A view without the key",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -6288,7 +6288,7 @@
     {
       "name": "A delegation cycle",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -6839,7 +6839,7 @@
     {
       "name": "A code rule without an implementation",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -7398,7 +7398,7 @@
     {
       "name": "A row fact with a blank name",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -7951,7 +7951,7 @@
     {
       "name": "A row fact keyed by a column name rather than a list of them",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -8502,7 +8502,7 @@
     {
       "name": "A relation that is neither \"key\" nor \"keyAndSubject\"",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -9055,7 +9055,7 @@
     {
       "name": "A relational set that is nullable",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -9608,7 +9608,7 @@
     {
       "name": "A relational record that is never null, checked after the key columns",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -10161,7 +10161,7 @@
     {
       "name": "A relational record that is never null",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -10714,7 +10714,7 @@
     {
       "name": "A relational scalar that is not a boolean",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -11267,7 +11267,7 @@
     {
       "name": "A relational boolean that is nullable",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -11820,7 +11820,7 @@
     {
       "name": "Writes without ops",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -13015,7 +13015,7 @@
     {
       "name": "A transition table without transitions",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -14151,7 +14151,7 @@
     {
       "name": "A blank reason to lose sight of a row",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -15380,7 +15380,7 @@
     {
       "name": "A target that is not a view",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -16609,7 +16609,7 @@
     {
       "name": "A reference on a set",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -17842,7 +17842,7 @@
     {
       "name": "A group changing an immutable column",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -19072,7 +19072,7 @@
     {
       "name": "A column in two groups, reported at the later group by name",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -20302,7 +20302,7 @@
     {
       "name": "A column in no group",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -21530,7 +21530,7 @@
     {
       "name": "A transition table over two columns",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -22711,7 +22711,7 @@
     {
       "name": "A transition table over a nullable column",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -23954,7 +23954,7 @@
     {
       "name": "A transition from a value of another type",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -25183,7 +25183,7 @@
     {
       "name": "A transition that changes nothing",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -26412,7 +26412,7 @@
     {
       "name": "A transition listed twice",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -27641,7 +27641,7 @@
     {
       "name": "An op named create",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -28878,7 +28878,7 @@
     {
       "name": "An op named like a view",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -30115,7 +30115,7 @@
     {
       "name": "An op changing a group that is not declared",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -31345,7 +31345,7 @@
     {
       "name": "An op that must read a view that is not declared",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -32574,7 +32574,7 @@
     {
       "name": "A view named delete on a written resource",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -33811,7 +33811,7 @@
     {
       "name": "An upsert scoped by a column that is not a key column",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -35040,7 +35040,7 @@
     {
       "name": "An upsert scoped by a key column with no reference rules",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -36269,7 +36269,7 @@
     {
       "name": "Two deny rules of one rule set with one name",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -37504,7 +37504,7 @@
     {
       "name": "A create rule reading a value after an update",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -38733,7 +38733,7 @@
     {
       "name": "An update rule reading a column after it that does not exist",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {
@@ -39962,7 +39962,7 @@
     {
       "name": "A write rule that does not type-check",
       "policy": {
-        "lamassu": "0.1",
+        "lamassu": "0.2",
         "subject": "string",
         "facts": [
           {

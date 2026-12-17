@@ -22,7 +22,7 @@ Ideally every row would pass one gate on its way out, the rules would be data a 
 - Verdicts name the deciding rule, the tier, and a reason code safe to show the user.
 - Writes are decided before they happen, on exactly the columns they change, then applied through your own client or ORM, with what it wrote checked against what was approved.
 
-It follows a language-neutral [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.1 (exported as `SPEC_VERSION`), with shared test vectors.
+It follows a language-neutral [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.2 (exported as `SPEC_VERSION`), with shared test vectors.
 
 Don't use it for rules that need unbounded recursion or a graph search: hierarchies are facts your loaders compute.
 
@@ -284,14 +284,14 @@ A set of values, such as the workspaces a user belongs to, is always one array p
 
 That holds on two assumptions the gate can't check. Strings compare by code unit, as the gate compares them: a column of `char(n)` (which ignores trailing spaces), `citext`, or a nondeterministic collation matches rows the gate doesn't, so keep compared columns `text` or `varchar` with a deterministic collation. The same goes for any column whose type compares values the gate holds as different strings: a `uuid` matches `'A0EE…'` and `'a0ee…'` alike, a `numeric` `'1.0'` and `'1'`, and an enum compares by declaration order, not code unit, under `<`. Hand the gate such values as the database writes them back (a `uuid` lower case), or compare them only with `eq` on values that came from the database. And a table behind a record or boolean fact holds at most one row per key (and subject): give it a unique constraint. `checkRelation` flags such duplicates in the rows a test seeds.
 
-Timestamps are compared as epoch milliseconds, so a `timestamptz` column needs a column or a view beside it holding them, read back as a number (the gate takes a `bigint` for an `integer`, not yet for a `timestamp`).
+A `timestamp` is epoch milliseconds, so a column of them can be a `bigint`. A `timestamptz` column holds microseconds, and the gate reads one (as `pg` parses it into a `Date`) as the floor of its milliseconds; bind it as `{ column: 'expires_at', as: 'timestamptz' }`, in a resource's `columns` or a record fact's `fields`, and the translator compares it as that floor. It rewrites the other side of each comparison, never the column: `expires_at > $1` becomes `expires_at >= to_timestamp(($1 + 1) / 1000.0)`, with the `+ 1` computed before it is sent, so an index on `expires_at` still serves. A key column can't be bound so, since keys are matched with `=`.
 
 ### Values from a database
 
 The specification's values are JSON: an `integer` is a safe integer and a `timestamp` is epoch milliseconds. This package also takes the two encodings drivers and ORMs return for them, so rows can go to the gate as they come back:
 
-- a `bigint` for an `integer` (and in a `set<integer>`), when it is a safe integer: one beyond `Number.MAX_SAFE_INTEGER` fails the call, as a `LamassuRowError` in a row or a `LamassuLoaderError` from a loader, rather than losing precision;
-- a valid `Date` for a `timestamp`: an invalid one fails the same way.
+- a `bigint` for an `integer` or a `timestamp` (and in a `set<integer>`), when it is a safe integer: one beyond `Number.MAX_SAFE_INTEGER` fails the call, as a `LamassuRowError` in a row or a `LamassuLoaderError` from a loader, rather than losing precision;
+- a valid `Date` for a `timestamp`: an invalid one fails the same way. A database time finer than milliseconds is the floor of its milliseconds, which is what `pg` parses a `timestamptz` into.
 
 Rules decide on the number. Rows come back as they were handed in, from the gate's copy, so a row of `bigint` ids returns `bigint` ids, and `filter`, `require`, `fromCopies`, `unsafeBypass` and `page` type them that way (`page` by its fetcher's row type: `CandidateFetcher<Types, 'document', DocumentRow>`). Rows a resource's `load` returns are typed as any encoding the gate takes. Keys are the exception: the keys a loader gets, a fetcher's `after` and `nextCursor` hold the numbers, so a cursor is plain JSON.
 
@@ -299,12 +299,12 @@ A string must be well-formed Unicode, as every database's text is: one holding a
 
 What still needs mapping before the gate sees it:
 
-| Source  | Returns                                                                 | For the gate                                                                                                                                                                                                                |
-| ------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pg`    | `int8` (`bigint`) and `numeric` as strings, `int8[]` as strings         | parse `int8` with `types.setTypeParser(20, BigInt)`, and `int8[]` (1016) with an array parser, such as `postgres-array`'s `parse(text, BigInt)`; a timestamp's milliseconds as `float8`, since a `bigint` is no `timestamp` |
-| `pg`    | `date` as a `Date` at local midnight                                    | a `date` is no timestamp: read it as text, or declare a `bigint` column                                                                                                                                                     |
-| Prisma  | `Decimal` for `Decimal` columns                                         | map to a number, or keep it out of the policy's columns                                                                                                                                                                     |
-| Drizzle | `bigint({ mode: 'number' \| 'bigint' })`, `timestamp({ mode: 'date' })` | as they are; `mode: 'string'` needs parsing                                                                                                                                                                                 |
+| Source  | Returns                                                                 | For the gate                                                                                                                                    |
+| ------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pg`    | `int8` (`bigint`) and `numeric` as strings, `int8[]` as strings         | parse `int8` with `types.setTypeParser(20, BigInt)`, and `int8[]` (1016) with an array parser, such as `postgres-array`'s `parse(text, BigInt)` |
+| `pg`    | `date` as a `Date` at local midnight                                    | a `date` is no timestamp: read it as text, or declare a `bigint` column                                                                         |
+| Prisma  | `Decimal` for `Decimal` columns                                         | map to a number, or keep it out of the policy's columns                                                                                         |
+| Drizzle | `bigint({ mode: 'number' \| 'bigint' })`, `timestamp({ mode: 'date' })` | as they are; `mode: 'string'` needs parsing                                                                                                     |
 
 ### Writes
 

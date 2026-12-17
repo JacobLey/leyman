@@ -515,7 +515,7 @@ suite('Scope', () => {
 
         test('Inlines only a delegation to the same row, by all its key columns', async () => {
             const policy = definePolicy({
-                lamassu: '0.1',
+                lamassu: '0.2',
                 subject: 'integer',
                 facts: [],
                 resources: {

@@ -597,7 +597,7 @@ suite('Paging', () => {
             })
         ).to.be.rejectedWith(LamassuUsageError, 'views must name at least one required view');
         const composite = definePolicy({
-            lamassu: '0.1',
+            lamassu: '0.2',
             subject: 'integer',
             facts: [],
             resources: {

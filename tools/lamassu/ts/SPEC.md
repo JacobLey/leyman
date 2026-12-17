@@ -1,14 +1,15 @@
 # lamassu specification
 
-Version 0.1
+Version 0.2
 
 This document defines what every implementation of lamassu does, so one written from it alone (in any language) makes
 the same decisions, calls loaders in the same order and writes the same verdicts as every other. The
 [test vectors](./test-vectors/) check it. Where an implementation's API differs by language (names, async style, error
 types), only what is observable is specified: decisions, verdicts, outputs, loader calls, audit entries and error kinds.
 
-Versions are `major.minor`. Implementations that share a major version agree on everything here; a minor version adds
-without changing an existing decision. Policy documents name the version they are written for.
+Versions are `major.minor`. From 1.0, implementations that share a major version agree on everything here, and a minor
+version adds without changing an existing decision. Before 1.0, a minor version may change anything, so a policy
+document names the exact version it is written for, and an implementation reads only its own.
 
 ## 1. Model
 
@@ -52,7 +53,7 @@ record's `fields`) means nothing: wherever this specification walks an object, i
 goes by name in **code-unit order** (comparing UTF-16 code units; names are ASCII, so this is byte order).
 
 ```text
-Policy      = { "lamassu": "0.1", "subject": "string" | "integer",
+Policy      = { "lamassu": "0.2", "subject": "string" | "integer",
                 "facts": [ { "name": Name, "type": FactType } ... ],
                 "resources": { Name: Resource ... } }
 Resource    = { "key": [Name ...1+], "columns": { Name: ValueType ... }, "immutable": [Name ...],
@@ -207,6 +208,11 @@ checked against its declared type; a value that doesn't match is an error (secti
 also take its language's own encoding of a value, such as a date object for a timestamp or a big integer in the safe
 range: it decides on the value of this table, and an encoding that has none (an invalid date, an integer out of range)
 is the same error. Such encodings are the binding's own, and outside the test vectors.
+
+**Database times.** A time stored with a finer precision than milliseconds (Postgres's `timestamptz` holds
+microseconds) is read as the **floor** of its epoch milliseconds: 1.9 ms after the epoch is 1, and 0.1 ms before it is
+−1. A binding reading such a time reads it so, and a translator compares such a column as its floor (section 13), so
+the gate and a query agree on every row.
 
 **Three-valued logic.** Conditions have three values: true, false and **unknown**. This is SQL's three-valued logic,
 so a rule compiles to a `WHERE` clause unchanged: a `WHERE` drops rows whose condition is unknown, and `NOT unknown` is
@@ -738,7 +744,7 @@ key may grant it.
 
 ## 11. Test vectors
 
-The vectors are JSON files under `test-vectors/data/`, each an object whose first key is `"specVersion": "0.1"`, so
+The vectors are JSON files under `test-vectors/data/`, each an object whose first key is `"specVersion": "0.2"`, so
 none nears the size some tools stop formatting at. A case names its policy by id, from `policies.json`:
 
 ```text
@@ -956,10 +962,30 @@ written.
 
 **Values.** A value term is always a parameter, never written into the SQL, and carries no cast, so the database types
 it from what it is compared with. A `string` is text, an `integer` an integer, a `timestamp` its epoch milliseconds as
-a `bigint` (a table storing a timestamp type exposes them through a generated column or a view), a `boolean` a boolean,
-and a set an array. The scope's `subject` is a parameter too. Strings must compare as section 4 does, by code unit, so
+a `bigint`, a `boolean` a boolean, and a set an array. The scope's `subject` is a parameter too. Strings must compare as section 4 does, by code unit, so
 compared columns need a deterministic collation and no type that compares otherwise (Postgres's `char(n)` ignores
 trailing spaces, `citext` case); this is the app's to keep, and outside what a translator can check.
+
+**Time columns.** A binding may say that a `timestamp` column, or a record fact's `timestamp` field, is stored as a time
+(`timestamptz`) rather than as epoch milliseconds. Such a column is compared as its floor (section 4), with the other
+side of the comparison rewritten instead of the column, so an index on the column still serves. With the column `t` on
+the left (a comparison with it on the right is flipped first: `lt` and `gt` swap, as do `le` and `ge`) and the other
+side `m`, a time in milliseconds, written `at(m)` as a time:
+
+| Comparison | SQL                              |
+| ---------- | -------------------------------- |
+| `gt(t, m)` | `t >= at(m + 1)`                 |
+| `ge(t, m)` | `t >= at(m)`                     |
+| `lt(t, m)` | `t < at(m)`                      |
+| `le(t, m)` | `t < at(m + 1)`                  |
+| `eq(t, m)` | `(t >= at(m) AND t < at(m + 1))` |
+| `ne(t, m)` | `(t < at(m) OR t >= at(m + 1))`  |
+
+`at(m)` is `to_timestamp(m / 1000.0)` for a value (its parameter is `m`, or `m + 1` computed before it is sent) or a
+column of milliseconds, and `date_trunc('milliseconds', m)` (plus `INTERVAL '1 millisecond'` for `m + 1`) for another
+time column. Each keeps SQL's three values: a null on either side gives null. A key column can't be bound as a time,
+since a key is matched with `=`; where a time column is matched with another table's key column (a fact's key, a
+`visible` via), it is matched as `floor(extract(epoch FROM t) * 1000)`.
 
 **Each node.** A row is selected when `or(branches)` and `filter` are true for it; no branches is `FALSE`. The SQL of
 each node has the node's three-valued meaning, which is SQL's (section 4), so `NULL`s need no special case:
@@ -1228,6 +1254,27 @@ before it commits. A gate memoizes rows (section 7.5), so a write decides on a r
 gate that will lock does its write's loads first, inside the transaction.
 
 ## Changelog
+
+### 0.2
+
+Breaking, so a 0.1 document must be rewritten for 0.2:
+
+- `near` rules are **boundary** rules: the view key `near` is `boundary`, a verdict's `decidedBy` kind `near` is
+  `boundary`, and `describePolicy` lists a view's `boundary` rules (sections 2, 7.4, 8).
+- `after: {mustRead}` is `after: {keepsVisible}`, the pair of `mayLoseVisibility` (section 14).
+- Every string is well-formed Unicode (section 2): a lone surrogate in a policy is a `shape` error, a value holding one
+  isn't of type `string` (section 4), and a subject holding one is `usage`.
+- A time stored finer than milliseconds is read as the floor of its epoch milliseconds (section 4), and a translator
+  may bind a `timestamp` column or field to a time column, compared as that floor (section 13).
+
+Added: `describePolicy` gives an op's `mayLoseVisibility` reason (section 14.1).
+
+Stated since 0.1's release, each as 0.1 implementations already behaved except the first: `unsafeRawWrite` and
+`unsafeUncheckedAggregate` refuse a callback that isn't a function before spending the gate or auditing (section 14.3,
+7.3); what an applier must do (section 14.3); a `load` is needed only when there is a key to load; `page` checks
+`limit`, and `apply` and `unsafeRawWrite` their arguments, before awaiting the creation audit (section 7.6); upsert's
+check order and a duplicate key's place in it (section 14.3); a fetcher's invalid row is a `row` error (section 7.7);
+and references are per column (section 14).
 
 ### 0.1
 

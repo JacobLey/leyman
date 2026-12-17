@@ -1,5 +1,5 @@
 import type { Client } from 'pg';
-import type { PolicyDocument } from '#internal/lib/document.js';
+import type { Condition, PolicyDocument } from '#internal/lib/document.js';
 import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { PostgresBindings } from '#internal/lib/postgres.js';
 import * as fc from 'fast-check';
@@ -15,6 +15,7 @@ import {
     scopeLabDocument,
     scopeLabPolicy,
     scopeLabPrincipal,
+    scopeLabTimes,
     scopeLabWorld,
 } from '#test/helpers/scope-lab.js';
 
@@ -22,11 +23,30 @@ type Row = Readonly<Record<string, unknown>>;
 
 const lab = { schema: 'lab' } as const;
 
-const bindings: PostgresBindings = {
+/**
+ * Which times the bindings read from their `timestamptz` column, the rest from their milliseconds.
+ */
+interface TimeBindings {
+    readonly seenAt: boolean;
+    readonly dueAt: boolean;
+    readonly until: boolean;
+}
+
+const timeColumn = (isTimestamptz: boolean, name: string) =>
+    isTimestamptz ? { column: `${name}_tz`, as: 'timestamptz' as const } : `${name}_ms`;
+
+const bindingsWith = (times: TimeBindings): PostgresBindings => ({
     item: {
         ...lab,
         table: 'Item',
-        columns: { id: 'item_id', level: 'lvl', ownerId: 'owner_id', parentId: 'parent_id' },
+        columns: {
+            id: 'item_id',
+            level: 'lvl',
+            ownerId: 'owner_id',
+            parentId: 'parent_id',
+            seenAt: timeColumn(times.seenAt, 'seen'),
+            dueAt: timeColumn(times.dueAt, 'due'),
+        },
         facts: {
             labels: { ...lab, table: 'label', key: { id: 'item_id' }, element: 'label' },
             grant: {
@@ -34,7 +54,10 @@ const bindings: PostgresBindings = {
                 table: 'access_grant',
                 key: { id: 'item_id' },
                 subject: 'subject_id',
-                fields: { level: 'lvl' },
+                fields: {
+                    level: 'lvl',
+                    until: times.until ? { column: 'until_tz', as: 'timestamptz' } : 'until',
+                },
             },
             pinned: { ...lab, table: 'pinned', key: { id: 'item_id' } },
             byOwner: { ...lab, table: 'by_owner', key: { ownerId: 'owner_id' } },
@@ -48,6 +71,24 @@ const bindings: PostgresBindings = {
             members: { ...lab, table: 'member', key: { id: 'item_id' }, element: 'member' },
         },
     },
+});
+
+const bindings = bindingsWith({ seenAt: false, dueAt: false, until: false });
+
+/**
+ * A time as `timestamptz` text, `micros` microseconds past its millisecond, so the gate's floor of it is the time.
+ *
+ * @param milliseconds - the time, or null
+ * @param micros - how far past it, 0 to 999
+ * @returns ISO 8601 text with microseconds, or null
+ */
+const timestamptz = (milliseconds: unknown, micros: number): string | null => {
+    if (milliseconds === null) {
+        return null;
+    }
+    const date = new Date(milliseconds as number);
+    const iso = date.toISOString();
+    return `${iso.slice(0, -1)}${String(micros).padStart(3, '0')}Z`;
 };
 
 interface Entry {
@@ -60,10 +101,12 @@ interface Entry {
  * matched on it, and other rows for a stranger, which must never match.
  *
  * @param subject - the principal's subject, or `null`
+ * @param asTimestamptz - writes a time as the `timestamptz` the relation stores beside its milliseconds
  * @returns each fact's table, and the rows an entry becomes
  */
 const relationRows = (
-    subject: unknown
+    subject: unknown,
+    asTimestamptz: (milliseconds: unknown) => string | null
 ): Readonly<Record<string, readonly [string, (entry: Entry) => unknown[][]]>> => {
     const stranger = 999;
     const subjects = subject === null ? [] : [subject];
@@ -77,8 +120,11 @@ const relationRows = (
             'access_grant',
             ({ key, value }) => {
                 const { until, level } = (value ?? {}) as { until?: unknown; level?: unknown };
-                const own = value === null ? [] : subjects.map(id => [key.id, id, until, level]);
-                return [[key.id, stranger, 4, 2], ...own];
+                const own =
+                    value === null
+                        ? []
+                        : subjects.map(id => [key.id, id, until, level, asTimestamptz(until)]);
+                return [[key.id, stranger, 4, 2, asTimestamptz(4)], ...own];
             },
         ],
         notes: [
@@ -94,25 +140,45 @@ const relationRows = (
 };
 
 /**
- * Writes a world into the lab's tables: its rows, and each row fact's value as the rows of its relation.
+ * Writes a world into the lab's tables: its rows, and each row fact's value as the rows of its relation. Each time is
+ * written as its milliseconds and as a `timestamptz` some microseconds past them, taken in turn from `micros`.
  *
  * @param client - a client in a transaction
  * @param world - the world, with its row facts
  * @param rows - the world's items
  * @param subject - the principal's subject, or `null`
+ * @param micros - microseconds past each time's millisecond, used in turn
  */
 const insertWorld = async (
     client: Client,
     world: MemoryWorld,
     rows: readonly Row[],
-    subject: unknown
+    subject: unknown,
+    micros: readonly number[] = [0]
 ): Promise<void> => {
+    let turn = 0;
+    const asTimestamptz = (milliseconds: unknown): string | null => {
+        turn += 1;
+        return timestamptz(milliseconds, micros[turn % micros.length]!);
+    };
     const facts = world.resources?.item?.facts ?? {};
     const inserts: (readonly [string, unknown[]])[] = rows.map(row => [
         'Item',
-        [row.id, row.kind, row.tags, row.level, row.flag, row.ownerId, row.parentId],
+        [
+            row.id,
+            row.kind,
+            row.tags,
+            row.level,
+            row.flag,
+            row.ownerId,
+            row.parentId,
+            row.seenAt,
+            asTimestamptz(row.seenAt),
+            row.dueAt,
+            asTimestamptz(row.dueAt),
+        ],
     ]);
-    const relations = Object.entries(relationRows(subject));
+    const relations = Object.entries(relationRows(subject, asTimestamptz));
     for (const [fact, [table, rowsOf]] of relations) {
         const entries = facts[fact] ?? [];
         inserts.push(
@@ -140,9 +206,20 @@ suite('createPostgresTranslator', () => {
                     scopeLabWorld,
                     scopeLabPrincipal,
                     fc.constantFrom<[string, ...string[]]>(['base'], ['full'], ['full', 'base']),
-                    fc.integer({ min: 0, max: 4 }),
+                    fc.constantFrom(...scopeLabTimes),
                     fc.integer({ min: 1, max: 3 }),
-                    async (document, { world, rows }, principal, views, now, limit) => {
+                    fc.record({ seenAt: fc.boolean(), dueAt: fc.boolean(), until: fc.boolean() }),
+                    fc.array(fc.integer({ min: 0, max: 999 }), { minLength: 1, maxLength: 12 }),
+                    async (
+                        document,
+                        { world, rows },
+                        principal,
+                        views,
+                        now,
+                        limit,
+                        times,
+                        micros
+                    ) => {
                         const policy = definePolicy(document, { code: scopeLabCode });
                         const { sources } = memorySources(policy, world);
                         let gate: ReturnType<typeof createGate> | null = null;
@@ -163,10 +240,10 @@ suite('createPostgresTranslator', () => {
                         const scope = await gate.scope('item', { views });
                         const { visible } = await gate.filter('item', rows, { views });
                         const allowed = idsOf(visible);
-                        const translator = createPostgresTranslator(policy, bindings);
+                        const translator = createPostgresTranslator(policy, bindingsWith(times));
                         await client.query('BEGIN');
                         try {
-                            await insertWorld(client, world, rows, subjectOf(principal));
+                            await insertWorld(client, world, rows, subjectOf(principal), micros);
                             const where = translator.where(scope);
                             const found = await client.query<Row>(
                                 `SELECT t.item_id AS id FROM lab."Item" t WHERE ${where.text} ORDER BY t.item_id`,
@@ -218,6 +295,126 @@ suite('createPostgresTranslator', () => {
                 { numRuns: 300, seed: 20_261_312 }
             );
             expect(counts.exact).to.be.greaterThan(counts.runs / 4);
+        }
+    );
+
+    withClient.test(
+        'Compares times as the gate does, whichever side is bound as timestamptz, exactly',
+        async ({ client }) => {
+            const operands = [
+                { column: 'seenAt' },
+                { column: 'dueAt' },
+                { context: 'now' },
+                { literal: 1 },
+                { fact: 'since' },
+                { fact: 'grant', field: 'until' },
+            ] as const;
+            const time = fc.option(fc.constantFrom(-1, 0, 1, 1_800_000_000_000), { nil: null });
+            const ids = [1, 2, 3, 4];
+            await fc.assert(
+                fc.asyncProperty(
+                    fc.constantFrom('eq', 'ne', 'lt', 'le', 'gt', 'ge'),
+                    fc.constantFrom(...operands),
+                    fc.constantFrom(...operands),
+                    fc.boolean(),
+                    fc.tuple(...ids.map(() => fc.tuple(time, time, time))),
+                    time,
+                    fc.constantFrom(-1, 0, 1, 1_800_000_000_000),
+                    fc.record({ seenAt: fc.boolean(), dueAt: fc.boolean(), until: fc.boolean() }),
+                    fc.array(fc.integer({ min: 0, max: 999 }), { minLength: 1, maxLength: 12 }),
+                    async (op, left, right, isNegated, values, since, now, times, micros) => {
+                        const comparison = { [op]: [left, right] } as unknown as Condition;
+                        const document = scopeLabDocument({
+                            base: {
+                                columns: ['id'],
+                                allow: [
+                                    {
+                                        name: 'compared',
+                                        condition: isNegated ? { not: comparison } : comparison,
+                                    },
+                                ],
+                                deny: [],
+                                boundary: [],
+                            },
+                            full: { columns: ['id'], allow: [], deny: [], boundary: [] },
+                        });
+                        const rows = ids.map((id, index) => ({
+                            id,
+                            kind: null,
+                            tags: null,
+                            level: null,
+                            flag: null,
+                            ownerId: null,
+                            parentId: null,
+                            seenAt: values[index]![0],
+                            dueAt: values[index]![1],
+                        }));
+                        const world: MemoryWorld = {
+                            facts: { since },
+                            resources: {
+                                item: {
+                                    rows,
+                                    facts: {
+                                        grant: ids.map((id, index) => ({
+                                            key: { id },
+                                            value: { until: values[index]![2], level: null },
+                                        })),
+                                    },
+                                },
+                            },
+                        };
+                        const policy = definePolicy(document, { code: scopeLabCode });
+                        const gate = createGate(policy, {
+                            now,
+                            sources: memorySources(policy, world).sources,
+                            principal: { kind: 'user', id: 1 },
+                            audit: () => {},
+                        });
+                        const scope = await gate.scope('item', { views: ['base'] });
+                        expect(scope.exact).to.equal(true);
+                        const { visible } = await gate.filter('item', rows, { views: ['base'] });
+                        await client.query('BEGIN');
+                        try {
+                            await insertWorld(client, world, rows, 1, micros);
+                            const where = createPostgresTranslator(
+                                policy,
+                                bindingsWith(times)
+                            ).where(scope);
+                            const found = await client.query<Row>(
+                                `SELECT t.item_id AS id FROM lab."Item" t WHERE ${where.text} ORDER BY t.item_id`,
+                                [...where.values]
+                            );
+                            expect(idsOf(found.rows), where.text).to.deep.equal(idsOf(visible));
+                        } finally {
+                            await client.query('ROLLBACK');
+                        }
+                    }
+                ),
+                { numRuns: 400, seed: 20_261_217 }
+            );
+        }
+    );
+
+    withClient.test(
+        "Reads a timestamptz as pg's Date does: the floor of its epoch milliseconds, before 1970 too",
+        async ({ client }) => {
+            const times = [
+                ['1969-12-31T23:59:59.998999Z', -2],
+                ['1969-12-31T23:59:59.999001Z', -1],
+                ['1970-01-01T00:00:00.000999Z', 0],
+                ['2027-01-15T08:00:00.000500Z', 1_800_000_000_000],
+                ['1900-06-01T12:00:00.123999Z', -2_195_899_199_877],
+            ] as const;
+            const { rows } = await client.query<{
+                at: Date;
+                floor: string;
+            }>(
+                'SELECT at, floor(extract(epoch FROM at) * 1000)::text AS floor FROM unnest($1::timestamptz[]) AS at',
+                [times.map(([text]) => text)]
+            );
+            expect(rows.map(row => row.at.getTime())).to.deep.equal(times.map(([, ms]) => ms));
+            // As the translator matches a time column with a key column of milliseconds
+            expect(rows.map(row => Number(row.floor))).to.deep.equal(times.map(([, ms]) => ms));
         }
     );
 
@@ -289,7 +486,7 @@ suite('createPostgresTranslator', () => {
 });
 
 const compositeDocument: PolicyDocument = {
-    lamassu: '0.1',
+    lamassu: '0.2',
     subject: 'integer',
     facts: [],
     resources: {
