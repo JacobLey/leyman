@@ -9,8 +9,8 @@ export interface ValkeyPublisher {
 }
 
 /**
- * What is needed from a connection in subscriber mode, which can run nothing else. An ioredis `Redis` fits as is,
- * and subscribes again by itself when it reconnects.
+ * What is needed from the connection that subscribes. An ioredis `Redis` fits as is, and subscribes again by itself
+ * when it reconnects.
  */
 export interface ValkeySubscriber {
     subscribe: (channel: string) => Promise<unknown>;
@@ -25,7 +25,8 @@ export interface ValkeyNotifierOptions {
      */
     readonly publisher: ValkeyPublisher;
     /**
-     * A connection of its own, as subscribing takes it over. The notifier never closes either connection.
+     * A connection of its own: on RESP2 (ioredis 5's protocol, or 6's with `protocol: 2`), subscribing takes it over.
+     * The notifier never closes either connection.
      */
     readonly subscriber: ValkeySubscriber;
     /**

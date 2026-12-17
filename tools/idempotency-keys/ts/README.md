@@ -386,7 +386,7 @@ Announces with `SELECT pg_notify(channel, identity)` on `publisher` (such as the
 
 #### `ValkeyNotifier.listen({ publisher, subscriber, channel? })`
 
-Announces with `PUBLISH channel identity` on `publisher`, and subscribes on `subscriber`, a connection of its own (subscribing takes it over). An ioredis `Redis` fits both, and subscribes again by itself after reconnecting; wait for it to be ready (`lazyConnect` and `await subscriber.connect()`) before listening. `channel` defaults to `idempotency_keys`.
+Announces with `PUBLISH channel identity` on `publisher`, and subscribes on `subscriber`, a connection of its own (on RESP2, ioredis 5's protocol or 6's with `protocol: 2`, subscribing takes it over). An ioredis `Redis` fits both, and subscribes again by itself after reconnecting; wait for it to be ready (`lazyConnect` and `await subscriber.connect()`) before listening. `channel` defaults to `idempotency_keys`.
 
 **Returns** `Promise<ValkeyNotifier>`, once subscribed. `.close()` unsubscribes; it never closes either connection.
 

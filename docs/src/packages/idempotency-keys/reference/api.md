@@ -195,11 +195,11 @@ An ioredis client itself, whose own `eval` replies with text, is a type error. A
 
 ### `ValkeyNotifier.listen(options)`
 
-| Option       | Type               | Default              | Description                                                                                                                                                                            |
-| ------------ | ------------------ | -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `publisher`  | `ValkeyPublisher`  | —                    | Required. Anything with `publish(channel, message)`, such as an ioredis `Redis`.                                                                                                       |
-| `subscriber` | `ValkeySubscriber` | —                    | Required. A connection of its own, as subscribing takes it over. An ioredis `Redis` fits, and subscribes again by itself after reconnecting; wait for it to be ready before listening. |
-| `channel`    | `string`           | `'idempotency_keys'` | The channel every server shares.                                                                                                                                                       |
+| Option       | Type               | Default              | Description                                                                                                                                                                                                                                     |
+| ------------ | ------------------ | -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `publisher`  | `ValkeyPublisher`  | —                    | Required. Anything with `publish(channel, message)`, such as an ioredis `Redis`.                                                                                                                                                                |
+| `subscriber` | `ValkeySubscriber` | —                    | Required. A connection of its own: on RESP2 (ioredis 5's protocol, or 6's with `protocol: 2`), subscribing takes it over. An ioredis `Redis` fits, and subscribes again by itself after reconnecting; wait for it to be ready before listening. |
+| `channel`    | `string`           | `'idempotency_keys'` | The channel every server shares.                                                                                                                                                                                                                |
 
 **Returns** `Promise<ValkeyNotifier>`, once subscribed. `notifier.close()` unsubscribes. It never closes either connection.
 

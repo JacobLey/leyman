@@ -60,7 +60,7 @@ import { ValkeyNotifier } from 'idempotency-keys/valkey';
 declare const store: IdempotencyStore;
 // ---cut---
 const publisher = new Redis('redis://valkey:6379');
-// A connection of its own, as subscribing takes it over
+// A connection of its own: on RESP2 (ioredis 5, or `protocol: 2`), subscribing takes it over
 const subscriber = new Redis('redis://valkey:6379', { lazyConnect: true });
 await subscriber.connect();
 
