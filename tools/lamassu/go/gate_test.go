@@ -319,7 +319,7 @@ func TestCallArguments(t *testing.T) {
 
 	ctx := t.Context()
 	gate := labGate(t.Context(), t, labSources(), noAudit)
-	main := lamassu.Views{Views: []string{"main"}, Optional: nil}
+	main := lamassu.Views{Required: []string{"main"}, Optional: nil}
 	rows := []map[string]any{item("i1", 1)}
 
 	for name, run := range map[string]func(resource string, views lamassu.Views) error{
@@ -355,11 +355,11 @@ func TestCallArguments(t *testing.T) {
 		},
 	} {
 		expectKind(t, name+" of an unknown resource", run("nope", main), lamassu.KindUsage)
-		expectKind(t, name+" of no view", run("item", lamassu.Views{Views: nil, Optional: nil}), lamassu.KindUsage)
-		expectKind(t, name+" of an unknown view", run("item", lamassu.Views{Views: []string{"nope"}, Optional: nil}),
+		expectKind(t, name+" of no view", run("item", lamassu.Views{Required: nil, Optional: nil}), lamassu.KindUsage)
+		expectKind(t, name+" of an unknown view", run("item", lamassu.Views{Required: []string{"nope"}, Optional: nil}),
 			lamassu.KindUsage)
 		expectKind(t, name+" of a view twice", run("item", lamassu.Views{
-			Views: []string{"main"}, Optional: []string{"main"},
+			Required: []string{"main"}, Optional: []string{"main"},
 		}), lamassu.KindUsage)
 	}
 }
@@ -369,7 +369,7 @@ func TestCallRows(t *testing.T) {
 
 	ctx := t.Context()
 	gate := labGate(ctx, t, labSources(), noAudit)
-	main := lamassu.Views{Views: []string{"main"}, Optional: nil}
+	main := lamassu.Views{Required: []string{"main"}, Optional: nil}
 	rows := []map[string]any{item("i1", 1)}
 
 	for name, run := range map[string]func(rows []map[string]any) error{
@@ -426,7 +426,7 @@ func TestLoaderContracts(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	main := lamassu.Views{Views: []string{"main"}, Optional: nil}
+	main := lamassu.Views{Required: []string{"main"}, Optional: nil}
 	key := map[string]any{"id": "i1"}
 	readWith := func(load lamassu.BatchLoader) error {
 		sources := labSources()
@@ -466,7 +466,7 @@ func TestLoaderContracts(t *testing.T) {
 	}
 
 	read, err := labGate(t.Context(), t, sources, noAudit).Read(ctx, "item", key, lamassu.Views{
-		Views: []string{"inFolder"}, Optional: nil,
+		Required: []string{"inFolder"}, Optional: nil,
 	})
 	if err != nil || !read.Found {
 		t.Errorf("read through a delegation: %v, %v", read, err)
@@ -482,7 +482,7 @@ func TestFactContracts(t *testing.T) {
 	ctx := t.Context()
 	explain := func(sources lamassu.Sources, view string, rows ...map[string]any) error {
 		_, err := labGate(ctx, t, sources, noAudit).Explain(ctx, "item", rows, lamassu.Views{
-			Views: []string{view}, Optional: nil,
+			Required: []string{view}, Optional: nil,
 		})
 
 		return err
@@ -545,7 +545,7 @@ func TestFailedLoadsAreMemoized(t *testing.T) {
 	gate := labGate(t.Context(), t, sources, noAudit)
 	for range 2 {
 		_, err := gate.Filter(t.Context(), "item", []map[string]any{item("i1", 1)}, lamassu.Views{
-			Views: []string{"main"}, Optional: nil,
+			Required: []string{"main"}, Optional: nil,
 		})
 		if !errors.Is(err, errApp) {
 			t.Errorf("want the loader's error, got %v", err)
@@ -560,8 +560,8 @@ func TestFailedLoadsAreMemoized(t *testing.T) {
 func TestPanickingLoaders(t *testing.T) {
 	t.Parallel()
 
-	main := lamassu.Views{Views: []string{"main"}, Optional: nil}
-	owned := lamassu.Views{Views: []string{"owned"}, Optional: nil}
+	main := lamassu.Views{Required: []string{"main"}, Optional: nil}
+	owned := lamassu.Views{Required: []string{"owned"}, Optional: nil}
 	rows := []map[string]any{item("i1", 1)}
 	sources := labSources()
 	sources.Facts["teams"] = func(context.Context, lamassu.LoaderContext) (any, error) { panic(errApp) }
@@ -626,7 +626,7 @@ func TestConcurrentLoads(t *testing.T) {
 	}
 
 	gate := labGate(t.Context(), t, sources, noAudit)
-	main := lamassu.Views{Views: []string{"main"}, Optional: nil}
+	main := lamassu.Views{Required: []string{"main"}, Optional: nil}
 	rows := []map[string]any{item("i1", 1)}
 
 	var group sync.WaitGroup
@@ -671,7 +671,7 @@ func TestCodeRuleErrors(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	views := func(view string) lamassu.Views { return lamassu.Views{Views: []string{view}, Optional: nil} }
+	views := func(view string) lamassu.Views { return lamassu.Views{Required: []string{view}, Optional: nil} }
 
 	for name, run := range map[string]func(gate *lamassu.Gate) error{
 		"a deny rule at tier 0": func(gate *lamassu.Gate) error {
@@ -730,7 +730,7 @@ func TestAuditRefusals(t *testing.T) {
 	t.Parallel()
 
 	ctx := t.Context()
-	views := func(view string) lamassu.Views { return lamassu.Views{Views: []string{view}, Optional: nil} }
+	views := func(view string) lamassu.Views { return lamassu.Views{Required: []string{view}, Optional: nil} }
 	sources := labSources()
 	sources.Resources["folder"] = lamassu.ResourceSources{
 		Load: rowsOf(map[string]any{"id": "f1", "ownerId": 1}), Facts: nil,
@@ -768,7 +768,7 @@ func TestValues(t *testing.T) {
 
 	ctx := t.Context()
 	gate := labGate(t.Context(), t, labSources(), noAudit)
-	main := lamassu.Views{Views: []string{"main"}, Optional: nil}
+	main := lamassu.Views{Required: []string{"main"}, Optional: nil}
 
 	row := item("i1", int16(1))
 	row["at"] = time.UnixMilli(10)
@@ -802,7 +802,7 @@ func TestCopies(t *testing.T) {
 
 	// A delegation via a mutable column isn't copy-safe, so the copy can't decide it
 	result, err := labGate(t.Context(), t, labSources(), noAudit).FromCopies(t.Context(), "item",
-		[]map[string]any{item("i1", 1)}, lamassu.Views{Views: []string{"inFolder"}, Optional: nil})
+		[]map[string]any{item("i1", 1)}, lamassu.Views{Required: []string{"inFolder"}, Optional: nil})
 	if err != nil || len(result.Recheck) != 1 {
 		t.Errorf("want the row to recheck: %v, %v", result, err)
 	}
@@ -815,7 +815,7 @@ func TestCodeRuleWithoutSource(t *testing.T) {
 	sources.Facts["teams"] = nil
 
 	verdicts, err := labGate(t.Context(), t, sources, noAudit).Explain(t.Context(), "item", []map[string]any{item("i1", 1)},
-		lamassu.Views{Views: []string{"teamed"}, Optional: nil})
+		lamassu.Views{Required: []string{"teamed"}, Optional: nil})
 	if err != nil || len(verdicts) != 1 || verdicts[0].Rules[0].Outcome != "unknown" {
 		t.Errorf("a code rule reading a fact without a source is unknown: %v, %v", verdicts, err)
 	}

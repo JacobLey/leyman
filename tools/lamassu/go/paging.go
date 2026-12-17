@@ -173,7 +173,7 @@ func (g *Gate) Page(ctx context.Context, resource string, options PageOptions) (
 // MaxFetches batches continues from the next cursor.
 func (g *Gate) CountVisible(ctx context.Context, resource string, options CountOptions) (CountResult, error) {
 	run := &walk{
-		resource: nil, views: Views{Views: options.Views, Optional: nil}, fetch: options.Fetch,
+		resource: nil, views: Views{Required: options.Views, Optional: nil}, fetch: options.Fetch,
 		cursor: options.Cursor, after: options.After, batchSize: options.BatchSize, maxFetches: options.MaxFetches,
 		limit: 0, visible: nil, count: 0,
 	}
@@ -288,7 +288,7 @@ func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error
 		passed[start.keyID] = true
 	}
 
-	scope, err := g.deriveScope(ctx, run.resource, run.views.Views)
+	scope, err := g.deriveScope(ctx, run.resource, run.views.Required)
 	if err != nil {
 		return nil, err
 	}
@@ -475,7 +475,7 @@ func (g *Gate) CountExact(ctx context.Context, resource string, views []string,
 		return 0, err
 	}
 
-	required, _, err := viewRequest(compiled, Views{Views: views, Optional: nil})
+	required, _, err := viewRequest(compiled, Views{Required: views, Optional: nil})
 	if err != nil {
 		return 0, err
 	}

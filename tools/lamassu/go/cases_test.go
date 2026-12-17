@@ -245,7 +245,7 @@ func objects(values []any) []map[string]any {
 //nolint:wrapcheck // The harness checks the gate's own errors
 func runCall(ctx context.Context, run *caseRun, call vectorCall) (any, error) {
 	gate := run.gate
-	views := lamassu.Views{Views: call.Views, Optional: call.Optional}
+	views := lamassu.Views{Required: call.Views, Optional: call.Optional}
 	rows, keys := objects(call.Rows), objects(call.Keys)
 
 	switch call.Call {
@@ -376,7 +376,7 @@ func runPaging(ctx context.Context, gate *lamassu.Gate, call vectorCall, fetcher
 		return gate.Scope(ctx, call.Resource, call.Views)
 	case "page":
 		return gate.Page(ctx, call.Resource, lamassu.PageOptions{
-			Views: lamassu.Views{Views: call.Views, Optional: call.Optional}, Fetch: fetcher,
+			Views: lamassu.Views{Required: call.Views, Optional: call.Optional}, Fetch: fetcher,
 			Cursor: lamassu.UnsafePlainCursors(), Limit: call.Limit, After: call.After, BatchSize: call.BatchSize,
 			MaxFetches: call.MaxFetches,
 		})

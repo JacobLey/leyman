@@ -17,7 +17,7 @@ func TestANilGateIsAnError(t *testing.T) {
 
 	var gate *lamassu.Gate
 
-	views := lamassu.Views{Views: []string{"card"}, Optional: nil}
+	views := lamassu.Views{Required: []string{"card"}, Optional: nil}
 	keep := func(context.Context) (int, error) { return 0, nil }
 	notes := lamassu.MustBind[Note, NoteKey](mustDefine(t, notesPolicy()), "note")
 	cards := lamassu.MustProject[NoteCard](notes, "card")

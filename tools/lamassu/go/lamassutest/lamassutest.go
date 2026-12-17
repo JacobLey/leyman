@@ -78,7 +78,7 @@ func (d decided) all() bool {
 func decide(ctx context.Context, gate *lamassu.Gate, resource string, key []string, rows []map[string]any,
 	views []string,
 ) ([]decided, error) {
-	verdicts, err := gate.Explain(ctx, resource, rows, lamassu.Views{Views: views, Optional: nil})
+	verdicts, err := gate.Explain(ctx, resource, rows, lamassu.Views{Required: views, Optional: nil})
 	if err != nil {
 		return nil, fmt.Errorf("lamassutest: deciding the rows of %s: %w", resource, err)
 	}

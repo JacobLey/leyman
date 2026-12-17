@@ -50,7 +50,7 @@ func TestKeysDifferingInInvalidBytes(t *testing.T) {
 	docs := []map[string]any{{"id": "d\xfe", "folder": "f\xfe"}, {"id": "d\xff", "folder": "f\xff"}}
 
 	for _, view := range []string{"viaFolder", "viaShare"} {
-		result, err := gate.Filter(t.Context(), "doc", docs, lamassu.Views{Views: []string{view}, Optional: nil})
+		result, err := gate.Filter(t.Context(), "doc", docs, lamassu.Views{Required: []string{view}, Optional: nil})
 		if err != nil {
 			t.Fatal(err)
 		}

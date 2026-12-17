@@ -124,7 +124,7 @@ func TestANilMapIsNoRow(t *testing.T) {
 	})
 
 	read, err := gate.Read(t.Context(), "note", map[string]any{"id": "n1"}, lamassu.Views{
-		Views: []string{"card"}, Optional: nil,
+		Required: []string{"card"}, Optional: nil,
 	})
 	if err != nil || read.Found {
 		t.Errorf("a nil map read as %v, %v", read, err)
@@ -151,7 +151,7 @@ func TestACancelledCallerLeavesTheLoad(t *testing.T) {
 
 		return inner(ctx, loader, keys)
 	})
-	card, key := lamassu.Views{Views: []string{"card"}, Optional: nil}, map[string]any{"id": "n1"}
+	card, key := lamassu.Views{Required: []string{"card"}, Optional: nil}, map[string]any{"id": "n1"}
 	first, cancel := context.WithCancel(t.Context())
 	firstDone := make(chan error, 1)
 
@@ -229,7 +229,7 @@ func TestACancelledCallerStopsWaitingOnFacts(t *testing.T) {
 		}()
 
 		_, err := gate.Filter(ctx, "item", []map[string]any{item("i1", 1)}, lamassu.Views{
-			Views: []string{view}, Optional: nil,
+			Required: []string{view}, Optional: nil,
 		})
 		if !errors.Is(err, context.Canceled) {
 			t.Errorf("%s: %v", view, err)

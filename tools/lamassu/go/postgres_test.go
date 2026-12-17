@@ -337,7 +337,7 @@ func newLabRun(ctx context.Context, t *testing.T, random *mathrand.Rand) (*lamas
 		t.Fatal(err)
 	}
 
-	filtered, err := gate.Filter(ctx, "item", rows, lamassu.Views{Views: run.views, Optional: nil})
+	filtered, err := gate.Filter(ctx, "item", rows, lamassu.Views{Required: run.views, Optional: nil})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -434,7 +434,7 @@ func checkLabRun(ctx context.Context, database labDB, transaction pgx.Tx, transl
 func checkPage(ctx context.Context, t *testing.T, run *labRun, page []map[string]any) {
 	t.Helper()
 
-	checked, err := run.gate.Filter(ctx, "item", page, lamassu.Views{Views: run.views, Optional: nil})
+	checked, err := run.gate.Filter(ctx, "item", page, lamassu.Views{Required: run.views, Optional: nil})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -651,7 +651,7 @@ func TestPostgresCompositeKeys(t *testing.T) {
 			t.Fatalf("an exact scope: %v, %v", scope, err)
 		}
 
-		filtered, err := gate.Filter(ctx, "doc", docs, lamassu.Views{Views: []string{"read"}, Optional: nil})
+		filtered, err := gate.Filter(ctx, "doc", docs, lamassu.Views{Required: []string{"read"}, Optional: nil})
 		if err != nil {
 			t.Fatal(err)
 		}

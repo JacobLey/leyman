@@ -91,11 +91,11 @@ func TestMemorySourcesLeaveOutWhatTheWorldDoes(t *testing.T) {
 
 	// A key the world leaves out is unanswered, which fails the gate closed
 	_, err = gate.Filter(t.Context(), "item", []map[string]any{{"id": int64(1), "kind": "b", "ownerId": nil}},
-		lamassu.Views{Views: []string{"facts"}, Optional: nil})
+		lamassu.Views{Required: []string{"facts"}, Optional: nil})
 	expectError(t, err, lamassu.ErrLoader)
 
 	read, err := gate.Read(t.Context(), "part", map[string]any{"ws": int64(1), "id": int64(1)},
-		lamassu.Views{Views: []string{"read"}, Optional: nil})
+		lamassu.Views{Required: []string{"read"}, Optional: nil})
 	if err != nil || read.Found {
 		t.Fatalf("unexpected %+v, %v", read, err)
 	}

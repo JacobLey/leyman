@@ -65,7 +65,7 @@ func sealing() lamassu.CursorMode {
 
 func pageOptions(fetch lamassu.Fetcher, cursor lamassu.CursorMode, after any) lamassu.PageOptions {
 	return lamassu.PageOptions{
-		Views: lamassu.Views{Views: []string{"main"}, Optional: nil}, Fetch: fetch, Cursor: cursor, Limit: 1,
+		Views: lamassu.Views{Required: []string{"main"}, Optional: nil}, Fetch: fetch, Cursor: cursor, Limit: 1,
 		After: after, BatchSize: 0, MaxFetches: 3,
 	}
 }
@@ -110,7 +110,7 @@ func TestPageArguments(t *testing.T) {
 		"after of no key":    pageOptions(fetch, plain, "i1"),
 		"after of a bad key": pageOptions(fetch, plain, map[string]any{"id": 1}),
 		"no view": {
-			Views: lamassu.Views{Views: nil, Optional: nil}, Fetch: fetch, Cursor: plain, Limit: 1, After: nil,
+			Views: lamassu.Views{Required: nil, Optional: nil}, Fetch: fetch, Cursor: plain, Limit: 1, After: nil,
 			BatchSize: 0, MaxFetches: 1,
 		},
 	} {

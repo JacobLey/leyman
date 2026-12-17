@@ -47,7 +47,7 @@ type Counting struct {
 }
 
 func (as *Projection[P, Row, Key]) on(gate *Gate) (string, Views, error) {
-	return as.table.resource.name, Views{Views: as.views, Optional: nil}, as.table.on(gate)
+	return as.table.resource.name, Views{Required: as.views, Optional: nil}, as.table.on(gate)
 }
 
 // Read is [Gate.Read] of a typed key, returning the row as P.
@@ -145,7 +145,7 @@ func (as *Projection[P, Row, Key]) CountVisible(ctx context.Context, gate *Gate,
 	}
 
 	return gate.CountVisible(ctx, resource, CountOptions{
-		Views: views.Views, Fetch: options.Fetch, Cursor: options.Cursor, After: options.After,
+		Views: views.Required, Fetch: options.Fetch, Cursor: options.Cursor, After: options.After,
 		BatchSize: options.BatchSize, MaxFetches: options.MaxFetches,
 	})
 }

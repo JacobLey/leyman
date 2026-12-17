@@ -293,7 +293,7 @@ func resultViews(resource *compiledResource, views, optional []string) ([]*compi
 		return []*compiledView{}, []*compiledView{}, nil
 	}
 
-	return viewRequest(resource, Views{Views: views, Optional: optional})
+	return viewRequest(resource, Views{Required: views, Optional: optional})
 }
 
 // newRow checks a new row: every column, each of its type, and nothing else.

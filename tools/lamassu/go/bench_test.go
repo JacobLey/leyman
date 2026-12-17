@@ -164,7 +164,7 @@ func indexByID(rows []map[string]any) map[any]map[string]any {
 
 func BenchmarkFilter(b *testing.B) {
 	policy := benchPolicy(b)
-	card := lamassu.Views{Views: []string{"card"}, Optional: nil}
+	card := lamassu.Views{Required: []string{"card"}, Optional: nil}
 
 	for _, size := range benchSizes() {
 		rows := benchDocs(size, false)

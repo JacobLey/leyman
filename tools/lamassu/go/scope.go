@@ -876,7 +876,7 @@ func (g *Gate) Scope(ctx context.Context, resource string, views []string) (Scop
 		return Scope{}, err
 	}
 
-	if _, _, err := viewRequest(compiled, Views{Views: views, Optional: nil}); err != nil {
+	if _, _, err := viewRequest(compiled, Views{Required: views, Optional: nil}); err != nil {
 		return Scope{}, err
 	}
 

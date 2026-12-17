@@ -7,10 +7,10 @@ import (
 
 // The read calls (SPEC.md sections 7.3 and 10).
 
-// Views are the views a call decides: every one of Views is required (a row is returned only when all are allowed),
+// Views are the views a call decides: every one of Required is required (a row is returned only when all are allowed),
 // and each of Optional is reported as granted or not.
 type Views struct {
-	Views    []string
+	Required []string
 	Optional []string
 }
 
@@ -75,12 +75,12 @@ func (p *Policy) resource(name string) (*compiledResource, error) {
 func viewRequest(resource *compiledResource, request Views) ([]*compiledView, []*compiledView, error) {
 	var required, optional []*compiledView
 
-	if len(request.Views) == 0 {
+	if len(request.Required) == 0 {
 		return nil, nil, usageError("views must name at least one required view: with none, every row would be " +
 			"returned")
 	}
 
-	names := slices.Concat(request.Views, request.Optional)
+	names := slices.Concat(request.Required, request.Optional)
 	for index, name := range names {
 		if slices.Index(names, name) != index {
 			return nil, nil, usageError("view %q is asked for twice", name)
@@ -91,7 +91,7 @@ func viewRequest(resource *compiledResource, request Views) ([]*compiledView, []
 			return nil, nil, usageError("%s has no view %q", resource.name, name)
 		}
 
-		if index < len(request.Views) {
+		if index < len(request.Required) {
 			required = append(required, view)
 		} else {
 			optional = append(optional, view)
