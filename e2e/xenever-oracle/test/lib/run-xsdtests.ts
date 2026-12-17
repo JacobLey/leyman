@@ -11,7 +11,7 @@ import { readXsdTests, scanInstance, scanSchema } from './xsdtests.js';
  */
 export interface TestResult {
     /**
-     * The test's id.
+     * `<testSet name>/<testGroup name>` for a schema test, followed by `/<instanceTest name>` for an instance test.
      */
     readonly id: string;
     /**
