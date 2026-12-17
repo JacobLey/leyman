@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 	"github.com/JacobLey/leyman/tools/lamassu/go/lamassutest"
@@ -125,6 +126,40 @@ func TestAccessReportFollowsTheGate(t *testing.T) {
 	}
 }
 
+// TestAccessReportKeysATimestampInMilliseconds writes a timestamp key as the gate reads it, however it is handed in.
+//
+//nolint:exhaustruct_v5 // The policy leaves out what it doesn't use
+func TestAccessReportKeysATimestampInMilliseconds(t *testing.T) {
+	t.Parallel()
+
+	anyone := lamassu.Rule{Name: "anyone", Condition: lamassu.Constant(true)}
+
+	policy, err := lamassu.DefinePolicy(lamassu.BuildPolicy(lamassu.PolicyInput{
+		Subject: lamassu.TypeInteger,
+		Resources: map[string]lamassu.ResourceInput{"event": {
+			Key: []string{"at"}, Columns: map[string]lamassu.ValueType{"at": lamassu.TypeTimestamp},
+			Views: map[string]lamassu.ViewInput{"all": {Columns: []string{"at"}, Allow: []lamassu.Rule{anyone}}},
+		}},
+	}), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	table, err := lamassutest.AccessReport(t.Context(), lamassutest.AccessReportOptions{
+		Policy: policy, GateOptions: gateOptions(), Resource: "event", Views: []string{"all"},
+		Rows:       []map[string]any{{"at": time.UnixMilli(5)}, {"at": int64(6)}},
+		Principals: []lamassutest.LabeledPrincipal{{Label: "user", Principal: lamassu.User{ID: int64(1)}}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	expected := "| key | user |\n| --- | --- |\n| {\"at\":5} | all |\n| {\"at\":6} | all |"
+	if table != expected {
+		t.Errorf("got\n%s\nwant\n%s", table, expected)
+	}
+}
+
 func TestAccessReportRefusesWhatItCantUse(t *testing.T) {
 	t.Parallel()
 
@@ -141,7 +176,9 @@ func TestAccessReportRefusesWhatItCantUse(t *testing.T) {
 		"an invalid principal": func(options *lamassutest.AccessReportOptions) {
 			options.Principals = []lamassutest.LabeledPrincipal{{Label: "x", Principal: lamassu.User{ID: "x"}}}
 		},
-		"no views": func(options *lamassutest.AccessReportOptions) { options.Views = nil },
+		"no views":            func(options *lamassutest.AccessReportOptions) { options.Views = nil },
+		"no policy":           func(options *lamassutest.AccessReportOptions) { options.Policy = nil },
+		"an unknown resource": func(options *lamassutest.AccessReportOptions) { options.Resource = "nope" },
 	} {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()

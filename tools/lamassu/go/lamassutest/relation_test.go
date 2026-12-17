@@ -27,11 +27,11 @@ func answering(values map[string]any) lamassu.BatchLoader {
 	}
 }
 
-func relationCheck(t *testing.T, fact string, relationType lamassutest.RelationType) lamassutest.RelationCheck {
+func relationCheck(t *testing.T, fact string) lamassutest.RelationCheck {
 	t.Helper()
 
 	return lamassutest.RelationCheck{
-		Policy: testPolicy(t), Resource: "item", Fact: fact, Type: relationType, Load: answering(nil), Relation: nil,
+		Policy: testPolicy(t), Resource: "item", Fact: fact, Load: answering(nil), Relation: nil,
 		Keys: nil, Subject: nil, Now: 0,
 	}
 }
@@ -67,7 +67,7 @@ func TestCheckRelationReadsASetFromItsRows(t *testing.T) {
 			values[strconv.Itoa(id)] = append(answer, answer...)
 		}
 
-		check := relationCheck(t, "labels", lamassutest.SetRelation)
+		check := relationCheck(t, "labels")
 		check.Load = answering(values)
 		check.Relation = relation
 		check.Keys = []map[string]any{{"id": int64(0)}, {"id": int64(1)}, {"id": int64(2)}, {"id": int64(3)}}
@@ -113,7 +113,7 @@ func TestCheckRelationAsksForTheKeysOfItsRows(t *testing.T) {
 	t.Parallel()
 
 	// The keys of the relation's rows, each once, in order, and the context given
-	check := relationCheck(t, "members", lamassutest.SetRelation)
+	check := relationCheck(t, "members")
 	check.Relation = []lamassutest.RelationRow{
 		{Key: map[string]any{"id": 2, "other": "cut"}, Subject: nil, Element: 10, Fields: nil},
 		{Key: map[string]any{"id": 1}, Subject: nil, Element: 2, Fields: nil},
@@ -151,7 +151,7 @@ func TestCheckRelationAsksForTheKeysOfItsRows(t *testing.T) {
 func TestCheckRelationReadsOneRecordOrBoolean(t *testing.T) {
 	t.Parallel()
 
-	grant := relationCheck(t, "grant", lamassutest.RecordRelation)
+	grant := relationCheck(t, "grant")
 	grant.Relation = []lamassutest.RelationRow{
 		{Key: map[string]any{"id": 1}, Subject: 7, Fields: map[string]any{"level": 1}, Element: nil},
 		{Key: map[string]any{"id": 2}, Subject: 8, Fields: map[string]any{"level": 2}, Element: nil},
@@ -178,7 +178,7 @@ func TestCheckRelationReadsOneRecordOrBoolean(t *testing.T) {
 	expectHolds(t, lamassutest.CheckRelation(t.Context(), grant))
 
 	// So does a boolean: the scope reads its relation as one row, as it reads a record's
-	pinned := relationCheck(t, "pinned", lamassutest.BooleanRelation)
+	pinned := relationCheck(t, "pinned")
 	pinned.Relation = []lamassutest.RelationRow{keyRow(map[string]any{"id": 1})}
 	pinned.Keys = []map[string]any{{"id": 1, "kind": "ignored"}, {"id": 2}}
 	pinned.Load = answering(map[string]any{"1": true, "2": false})
@@ -196,7 +196,7 @@ func TestCheckRelationJoinsTheColumnsOfACompositeKey(t *testing.T) {
 	for _, fact := range []string{"tagged", "flagged"} {
 		column := map[string]string{"tagged": "ownerId", "flagged": "id"}[fact]
 		check := lamassutest.RelationCheck{
-			Policy: testPolicy(t), Resource: "part", Fact: fact, Type: lamassutest.BooleanRelation,
+			Policy: testPolicy(t), Resource: "part", Fact: fact,
 			Load: func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
 				return []lamassu.Answer{lamassu.AnswerOf(false), lamassu.AnswerOf(false)}, nil
 			},
@@ -218,7 +218,6 @@ func TestCheckRelationRefusesWhatItCantUse(t *testing.T) {
 	for label, change := range map[string]func(*lamassutest.RelationCheck){
 		"no policy":           func(check *lamassutest.RelationCheck) { check.Policy = nil },
 		"no loader":           func(check *lamassutest.RelationCheck) { check.Load = nil },
-		"no type":             func(check *lamassutest.RelationCheck) { check.Type = "" },
 		"an unknown resource": func(check *lamassutest.RelationCheck) { check.Resource = "nope" },
 		"an unknown fact":     func(check *lamassutest.RelationCheck) { check.Fact = "nope" },
 		"an opaque fact":      func(check *lamassutest.RelationCheck) { check.Fact = "opaque" },
@@ -227,7 +226,7 @@ func TestCheckRelationRefusesWhatItCantUse(t *testing.T) {
 		t.Run(label, func(t *testing.T) {
 			t.Parallel()
 
-			check := relationCheck(t, "labels", lamassutest.SetRelation)
+			check := relationCheck(t, "labels")
 			change(&check)
 			expectError(t, lamassutest.CheckRelation(t.Context(), check), lamassu.ErrUsage)
 		})

@@ -11,20 +11,6 @@ import (
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
 
-// RelationType is the type of a relational fact (SPEC.md section 1), which says what the fact reads from its
-// relation's rows.
-type RelationType string
-
-// The types of a relational fact.
-const (
-	// SetRelation is a set: the elements of the matching rows.
-	SetRelation RelationType = "set"
-	// RecordRelation is a nullable record: the fields of the one matching row, or null for none.
-	RecordRelation RelationType = "record"
-	// BooleanRelation is a boolean: whether a row matches.
-	BooleanRelation RelationType = "boolean"
-)
-
 // RelationRow is a row of the table a relational fact is read from, in the policy's terms: the fact's key columns,
 // the subject for a keyAndSubject fact, and the element of a set or the fields of a record. A boolean's rows hold only
 // the key (and subject).
@@ -43,9 +29,6 @@ type RelationCheck struct {
 	Resource string
 	// Fact is the relational fact's name.
 	Fact string
-	// Type is the fact's type, as the policy declares it. [lamassu.Policy.Describe] doesn't say it, so the check is
-	// told.
-	Type RelationType
 	// Load is the fact's loader.
 	Load lamassu.BatchLoader
 	// Relation is every row of the fact's relation, as the test seeded it.
@@ -59,18 +42,36 @@ type RelationCheck struct {
 	Now int64
 }
 
-// relationFact is what the check reads of the fact from the policy: its key columns and relation.
+// relationKind is what a relational fact reads from its relation's rows (SPEC.md section 1).
+type relationKind int
+
+const (
+	// readsSet is a set: the elements of the matching rows.
+	readsSet relationKind = iota
+	// readsRecord is a nullable record: the fields of the one matching row, or null for none.
+	readsRecord
+	// readsBoolean is a boolean: whether a row matches.
+	readsBoolean
+)
+
+// kindNames name the kinds in failures.
+func kindNames() map[relationKind]string {
+	return map[relationKind]string{readsSet: "set", readsRecord: "record", readsBoolean: "boolean"}
+}
+
+// relationFact is what the check reads of the fact from the policy: its key columns, relation and kind.
 type relationFact struct {
 	key      []string
 	relation string
+	kind     relationKind
 }
 
 // CheckRelation checks a relational fact's loader against the rows of its relation: asked once for the distinct keys,
 // in order, it answers for each what SPEC.md reads from the rows matching it (section 1): a set's elements in any
 // order, the one record, or whether a row exists. A row matches on the fact's key columns, none of them null, and for
 // a keyAndSubject fact on Subject too. A record or boolean with two rows for one key is a failure too, since a scope
-// reads such a relation as one row (SPEC.md section 12). The fact must be one the policy's rules read, as
-// [lamassu.Policy.Describe] lists it.
+// reads such a relation as one row (SPEC.md section 12). The fact must be a row fact of the resource with a relation,
+// whose type, as [lamassu.Policy.RowFact] reads it, says what it reads.
 func CheckRelation(ctx context.Context, check RelationCheck) error {
 	fact, err := check.fact()
 	if err != nil {
@@ -100,7 +101,7 @@ func CheckRelation(ctx context.Context, check RelationCheck) error {
 	return report(heading, failures)
 }
 
-// fact finds the fact among the tiers of the resource and its writes, and checks the check's other arguments.
+// fact reads the fact's declaration from the policy, and checks the check's other arguments.
 func (c *RelationCheck) fact() (relationFact, error) {
 	if c.Policy == nil {
 		return relationFact{}, usage("CheckRelation needs a policy")
@@ -110,27 +111,24 @@ func (c *RelationCheck) fact() (relationFact, error) {
 		return relationFact{}, usage("CheckRelation needs a loader")
 	}
 
-	if !slices.Contains([]RelationType{SetRelation, RecordRelation, BooleanRelation}, c.Type) {
-		return relationFact{}, usage("Type must be SetRelation, RecordRelation or BooleanRelation, not %q", c.Type)
-	}
-
-	resource, ok := c.Policy.Describe().Resources[c.Resource]
-	if !ok {
+	if _, ok := c.Policy.KeyColumns(c.Resource); !ok {
 		return relationFact{}, usage("the policy has no resource %q", c.Resource)
 	}
 
-	tiers := resource.Tiers
-	if resource.Writes != nil {
-		tiers = slices.Concat(tiers, resource.Writes.Tiers)
+	declared, ok := c.Policy.RowFact(c.Resource, c.Fact)
+	if !ok || declared.Relation == "" {
+		return relationFact{}, usage("%s.%s isn't a relational fact", c.Resource, c.Fact)
 	}
 
-	for _, tier := range tiers {
-		if tier.Kind == "row" && tier.Name == c.Fact && tier.Relation != "" {
-			return relationFact{key: tier.Key, relation: tier.Relation}, nil
-		}
+	// The analyzer allows a relation only on a set that isn't nullable, a nullable record or a boolean
+	kind := readsSet
+	if _, isRecord := declared.Type.(lamassu.RecordType); isRecord {
+		kind = readsRecord
+	} else if declared.Type == lamassu.TypeBoolean {
+		kind = readsBoolean
 	}
 
-	return relationFact{}, usage("%s.%s isn't a relational fact the policy's rules read", c.Resource, c.Fact)
+	return relationFact{key: declared.Key, relation: declared.Relation, kind: kind}, nil
 }
 
 // keys are the distinct keys to ask for, cut to the fact's key columns, in first-seen order.
@@ -165,15 +163,15 @@ func (c *RelationCheck) keys(fact relationFact) []map[string]any {
 func (c *RelationCheck) compare(fact relationFact, key map[string]any, answer lamassu.Answer) string {
 	matching := c.matching(fact, key)
 
-	if c.Type != SetRelation && len(matching) > 1 {
-		return fmt.Sprintf("%d rows, where a %s fact reads at most one", len(matching), c.Type)
+	if fact.kind != readsSet && len(matching) > 1 {
+		return fmt.Sprintf("%d rows, where a %s fact reads at most one", len(matching), kindNames()[fact.kind])
 	}
 
 	if !answer.Answered {
 		return "the loader didn't answer it"
 	}
 
-	expected := c.expected(matching)
+	expected := expectedValue(fact.kind, matching)
 
 	answered, err := comparableText(answer.Value)
 	if err != nil {
@@ -189,8 +187,8 @@ func (c *RelationCheck) compare(fact relationFact, key map[string]any, answer la
 }
 
 // expected is the fact's value SPEC.md reads from the matching rows, of which a record or boolean has at most one.
-func (c *RelationCheck) expected(matching []RelationRow) any {
-	if c.Type == SetRelation {
+func expectedValue(kind relationKind, matching []RelationRow) any {
+	if kind == readsSet {
 		elements := make([]any, len(matching))
 		for index, row := range matching {
 			elements[index] = row.Element
@@ -199,7 +197,7 @@ func (c *RelationCheck) expected(matching []RelationRow) any {
 		return elements
 	}
 
-	if c.Type == BooleanRelation {
+	if kind == readsBoolean {
 		return len(matching) == 1
 	}
 

@@ -39,13 +39,18 @@ func AccessReport(ctx context.Context, options AccessReportOptions) (string, err
 		return "", err
 	}
 
+	key, err := keyColumns(options.Policy, "AccessReport", options.Resource)
+	if err != nil {
+		return "", err
+	}
+
 	labels := make([]string, len(options.Principals))
 	columns := make([][]decided, len(options.Principals))
 
 	for index, labeled := range options.Principals {
 		labels[index] = labeled.Label
 
-		rows, err := decideFor(ctx, options.Policy, options.GateOptions, labeled.Principal, options.Resource,
+		rows, err := decideFor(ctx, options.Policy, options.GateOptions, labeled.Principal, options.Resource, key,
 			options.Rows, options.Views)
 		if err != nil {
 			return "", err
@@ -116,7 +121,7 @@ func line(first string, cells []string) string {
 
 // decideFor creates a gate for a principal and decides the rows for the views with it.
 func decideFor(ctx context.Context, policy *lamassu.Policy, options lamassu.GateOptions, principal lamassu.Principal,
-	resource string, rows []map[string]any, views []string,
+	resource string, key []string, rows []map[string]any, views []string,
 ) ([]decided, error) {
 	options.Principal = principal
 
@@ -125,7 +130,7 @@ func decideFor(ctx context.Context, policy *lamassu.Policy, options lamassu.Gate
 		return nil, fmt.Errorf("lamassutest: creating a gate: %w", err)
 	}
 
-	return decide(ctx, gate, resource, rows, views)
+	return decide(ctx, gate, resource, key, rows, views)
 }
 
 // NearCheck is what [CheckNearCoversAllow] checks.
@@ -156,9 +161,14 @@ func CheckNearCoversAllow(ctx context.Context, check NearCheck) error {
 		return usage("GateOptions.Principal must be nil: the check creates the subject's gate and the service's")
 	}
 
+	key, err := keyColumns(check.Policy, "CheckNearCoversAllow", check.Resource)
+	if err != nil {
+		return err
+	}
+
 	views := []string{check.View}
 
-	own, err := decideFor(ctx, check.Policy, check.GateOptions, lamassu.User{ID: check.Subject}, check.Resource,
+	own, err := decideFor(ctx, check.Policy, check.GateOptions, lamassu.User{ID: check.Subject}, check.Resource, key,
 		check.Rows, views)
 	if err != nil {
 		return err
@@ -166,7 +176,7 @@ func CheckNearCoversAllow(ctx context.Context, check NearCheck) error {
 
 	service := lamassu.Service{Name: nearService, About: check.Subject, Scope: viewIDs(check.Policy)}
 
-	near, err := decideFor(ctx, check.Policy, check.GateOptions, service, check.Resource, check.Rows, views)
+	near, err := decideFor(ctx, check.Policy, check.GateOptions, service, check.Resource, key, check.Rows, views)
 	if err != nil {
 		return err
 	}

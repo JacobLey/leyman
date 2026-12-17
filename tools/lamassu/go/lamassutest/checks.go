@@ -13,6 +13,8 @@ const defaultBatchSize = 50
 
 // CandidatesCheck is what [CheckCandidates] checks.
 type CandidatesCheck struct {
+	// Policy is the gate's policy, for the resource's key.
+	Policy *lamassu.Policy
 	// Gate is a gate for the principal to check for.
 	Gate *lamassu.Gate
 	// Resource is the resource's name.
@@ -21,9 +23,8 @@ type CandidatesCheck struct {
 	Views []string
 	// Rows are every row of the resource, as the database the fetcher reads holds them.
 	Rows []map[string]any
-	// Fetch is the fetcher's query: the candidate rows it returns for a request, before they become
-	// [lamassu.RowCandidates].
-	Fetch func(ctx context.Context, request lamassu.CandidateRequest) ([]map[string]any, error)
+	// Fetch is the fetcher, returning rows or keys.
+	Fetch lamassu.Fetcher
 	// BatchSize is how many candidates to ask for at a time: zero for 50.
 	BatchSize int
 	// MayReturnMore is set for a fetcher that may return rows an exact scope rules out, such as one that ignores it.
@@ -34,10 +35,15 @@ type CandidatesCheck struct {
 // after the key of the last candidate before it as a page fetches, it must return every row of Rows the gate allows
 // for all the views, and, when the scope is exact and MayReturnMore isn't set, no other. It must also keep the
 // contract a page holds it to: no batch longer than asked for, no key twice, and an end (a batch shorter than asked
-// for) within the batches Rows fill. Candidate rows must have the columns [lamassu.Gate.Filter] reads, as a page's
-// do.
+// for) within the batches Rows fill. A candidate, a row or a key, is known by its key columns only: the rows the gate
+// decides are those of Rows, so a key fetcher's keys aren't loaded.
 func CheckCandidates(ctx context.Context, check CandidatesCheck) error {
 	batchSize, err := check.batchSize()
+	if err != nil {
+		return err
+	}
+
+	key, err := keyColumns(check.Policy, "CheckCandidates", check.Resource)
 	if err != nil {
 		return err
 	}
@@ -48,7 +54,9 @@ func CheckCandidates(ctx context.Context, check CandidatesCheck) error {
 	}
 
 	heading := "The candidate fetcher of " + check.Resource + " disagrees with the gate"
-	walk := &candidateWalk{check: &check, batchSize: batchSize, after: nil, failures: []string{}, fetched: []string{}}
+	walk := &candidateWalk{
+		check: &check, key: key, batchSize: batchSize, after: nil, failures: []string{}, fetched: []string{},
+	}
 
 	// No table holds more batches than its rows fill, so a fetcher still going after that never ends
 	for range len(check.Rows)/batchSize + 1 {
@@ -91,6 +99,7 @@ func (c *CandidatesCheck) batchSize() (int, error) {
 // candidateWalk is a fetcher walked to its end: the ids of the candidates it returned, in order, and what it broke.
 type candidateWalk struct {
 	check     *CandidatesCheck
+	key       []string
 	batchSize int
 	after     map[string]any
 	failures  []string
@@ -101,9 +110,14 @@ type candidateWalk struct {
 func (w *candidateWalk) next(ctx context.Context, scope lamassu.Scope) (bool, error) {
 	request := lamassu.CandidateRequest{After: w.after, Limit: w.batchSize, Scope: scope}
 
-	candidates, err := w.check.Fetch(ctx, request)
+	answer, err := w.check.Fetch(ctx, request)
 	if err != nil {
 		return false, fmt.Errorf("lamassutest: fetching candidates of %s: %w", w.check.Resource, err)
+	}
+
+	candidates, isRows := answer.Rows()
+	if !isRows {
+		candidates, _ = answer.Keys()
 	}
 
 	if len(candidates) > w.batchSize {
@@ -111,19 +125,16 @@ func (w *candidateWalk) next(ctx context.Context, scope lamassu.Scope) (bool, er
 			len(candidates), w.batchSize))
 	}
 
-	rows, err := decide(ctx, w.check.Gate, w.check.Resource, candidates, w.check.Views)
-	if err != nil {
-		return false, err
-	}
+	for _, candidate := range candidates {
+		key := keyOf(candidate, w.key)
 
-	for _, row := range rows {
-		if slices.Contains(w.fetched, row.id) {
-			w.failures = append(w.failures, "returned "+row.id+" again")
+		if id := textOf(key); slices.Contains(w.fetched, id) {
+			w.failures = append(w.failures, "returned "+id+" again")
 		} else {
-			w.fetched = append(w.fetched, row.id)
+			w.fetched = append(w.fetched, id)
 		}
 
-		w.after = row.key
+		w.after = key
 	}
 
 	return len(candidates) < w.batchSize, nil
@@ -132,7 +143,7 @@ func (w *candidateWalk) next(ctx context.Context, scope lamassu.Scope) (bool, er
 // compare reports the rows the gate allows that the walk missed, and, for an exact scope, those it returned that the
 // gate doesn't allow.
 func (w *candidateWalk) compare(ctx context.Context, heading string, exact bool) error {
-	rows, err := decide(ctx, w.check.Gate, w.check.Resource, w.check.Rows, w.check.Views)
+	rows, err := decide(ctx, w.check.Gate, w.check.Resource, w.key, w.check.Rows, w.check.Views)
 	if err != nil {
 		return err
 	}
@@ -186,7 +197,7 @@ func CheckExactCount(ctx context.Context, check ExactCountCheck) error {
 		return fmt.Errorf("lamassutest: counting %s: %w", check.Resource, err)
 	}
 
-	rows, err := decide(ctx, check.Gate, check.Resource, check.Rows, check.Views)
+	rows, err := decide(ctx, check.Gate, check.Resource, nil, check.Rows, check.Views)
 	if err != nil {
 		return err
 	}
@@ -209,6 +220,8 @@ func CheckExactCount(ctx context.Context, check ExactCountCheck) error {
 
 // ReferenceComparison is what [CompareWithReference] compares.
 type ReferenceComparison struct {
+	// Policy is the gate's policy, for the resource's key.
+	Policy *lamassu.Policy
 	// Gate is a gate for the principal the reference model judges for.
 	Gate *lamassu.Gate
 	// Resource is the resource's name.
@@ -233,7 +246,12 @@ func CompareWithReference(ctx context.Context, comparison ReferenceComparison) e
 		return usage("CompareWithReference needs a reference model")
 	}
 
-	rows, err := decide(ctx, comparison.Gate, comparison.Resource, comparison.Rows, comparison.Views)
+	key, err := keyColumns(comparison.Policy, "CompareWithReference", comparison.Resource)
+	if err != nil {
+		return err
+	}
+
+	rows, err := decide(ctx, comparison.Gate, comparison.Resource, key, comparison.Rows, comparison.Views)
 	if err != nil {
 		return err
 	}
@@ -262,6 +280,8 @@ func CompareWithReference(ctx context.Context, comparison ReferenceComparison) e
 
 // ImpliesCheck is what [CheckImplies] checks.
 type ImpliesCheck struct {
+	// Policy is the gate's policy, for the resource's key.
+	Policy *lamassu.Policy
 	// Gate is a gate for the principal to check for.
 	Gate *lamassu.Gate
 	// Resource is the resource's name.
@@ -281,13 +301,18 @@ func CheckImplies(ctx context.Context, check ImpliesCheck) error {
 		return err
 	}
 
+	key, err := keyColumns(check.Policy, "CheckImplies", check.Resource)
+	if err != nil {
+		return err
+	}
+
 	// A view implies itself, and the gate takes a view only once
 	views := []string{check.From}
 	if check.To != check.From {
 		views = append(views, check.To)
 	}
 
-	rows, err := decide(ctx, check.Gate, check.Resource, check.Rows, views)
+	rows, err := decide(ctx, check.Gate, check.Resource, key, check.Rows, views)
 	if err != nil {
 		return err
 	}

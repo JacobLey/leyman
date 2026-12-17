@@ -118,7 +118,7 @@ The builder's documents are the same plain data, so `json.Marshal(lamassu.BuildP
 
 ### Policies and gates
 
-`ParsePolicy` reads a policy document from JSON, and `DefinePolicy` takes one built or already decoded. Either checks the whole document and fails with a `*lamassu.Error` of kind `KindShape` or `KindMeaning` naming the JSON pointer at fault. Code rules are Go functions, passed by resource and name as `CodeRules`. A policy never changes, so share it.
+`ParsePolicy` reads a policy document from JSON, and `DefinePolicy` takes one built or already decoded. Either checks the whole document and fails with a `*lamassu.Error` of kind `KindShape` or `KindMeaning` naming the JSON pointer at fault. Code rules are Go functions, passed by resource and name as `CodeRules`. A policy never changes, so share it. `Describe` says what the analyzer derived from it, and `KeyColumns`, `ViewerFact` and `RowFact` read back what it declares, as copies.
 
 A gate is made per request with `NewGate`, for one principal (`User`, `Delegated` for an agent acting for a user within a scope, `Service` for a service acting about a user, or `UnboundedService`, which is audited), the time, the sources and an audit sink. A gate refuses to start without a source for any fact a deny rule reads. `Sources` holds a loader for each viewer fact (a fact about the principal, such as their teams), and for each resource a `Load` that finds rows by key and a loader for each row fact. A resource's loaders take a batch of keys, and every answer is checked against the policy's types.
 
@@ -156,14 +156,14 @@ Between a check and a write the world can change. An applier that writes only wh
 
 The `lamassutest` package checks the parts of a data layer the gate can't check for you. Each check takes a `context.Context` and returns nil when it holds, or a `*lamassutest.CheckError` listing every failure it found, so it works under `go test`, another runner or a plain program.
 
-| Check                  | Fails when                                                                                                                  |
-| ---------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `CheckCandidates`      | a fetcher of candidate rows, fetched to its end, misses a row the gate allows, or returns one an exact scope rules out      |
-| `CheckExactCount`      | a count query for an exact scope counts other than the rows the gate allows                                                 |
-| `CheckRelation`        | a relational fact's loader answers other than what its relation's rows hold, including two rows where a fact reads only one |
-| `CompareWithReference` | the gate and a reference model you write apart from the policy decide a row and view differently                            |
-| `CheckImplies`         | a row allowed one view (a document's body) isn't allowed another (its envelope)                                             |
-| `CheckNearCoversAllow` | a service acting about a subject sees less than the subject does                                                            |
+| Check                  | Fails when                                                                                                                       |
+| ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `CheckCandidates`      | a candidate fetcher (of rows or keys), fetched to its end, misses a row the gate allows, or returns one an exact scope rules out |
+| `CheckExactCount`      | a count query for an exact scope counts other than the rows the gate allows                                                      |
+| `CheckRelation`        | a relational fact's loader answers other than what its relation's rows hold, including two rows where a fact reads only one      |
+| `CompareWithReference` | the gate and a reference model you write apart from the policy decide a row and view differently                                 |
+| `CheckImplies`         | a row allowed one view (a document's body) isn't allowed another (its envelope)                                                  |
+| `CheckNearCoversAllow` | a service acting about a subject sees less than the subject does                                                                 |
 
 `AccessReport` writes who can see what as a Markdown table, a line per row and a column per principal: commit it, and every change of access shows in review. `NewMemorySources` gives loaders over a world held in memory, with a log of every call they answer.
 

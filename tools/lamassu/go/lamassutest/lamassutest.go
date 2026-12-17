@@ -7,9 +7,9 @@
 // can't use is an [*lamassu.Error] of kind [lamassu.KindUsage], as the gate reports its own, and an error of the code
 // under test (a fetcher's, a loader's) or of the gate comes back wrapped, for [errors.Is] and [errors.As].
 //
-// The checks identify a row by its key as the gate reads it, written as JSON with its columns in name order (so
-// `{"id":1}`), and take the gate's decisions from [lamassu.Gate.Explain], which decides each row and view as
-// [lamassu.Gate.Filter] does and also says each row's key.
+// The checks identify a row by its key, the columns [lamassu.Policy.KeyColumns] names, written as JSON with its
+// columns in name order (so `{"id":1}`), a time.Time as its milliseconds as the gate reads it. They take the gate's
+// decisions from [lamassu.Gate.Explain], which decides each row and view as [lamassu.Gate.Filter] does.
 package lamassutest
 
 import (
@@ -19,6 +19,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
@@ -73,10 +74,10 @@ func (d decided) all() bool {
 }
 
 // decide explains rows for the views (each decided on its own, as one required view of a filter) and returns each
-// row's key and decisions, in row order.
-func decide(ctx context.Context, gate *lamassu.Gate, resource string, rows []map[string]any, views []string) (
-	[]decided, error,
-) {
+// row's decisions, in row order, with its key cut to the key columns (none where a check reads no ids).
+func decide(ctx context.Context, gate *lamassu.Gate, resource string, key []string, rows []map[string]any,
+	views []string,
+) ([]decided, error) {
 	verdicts, err := gate.Explain(ctx, resource, rows, lamassu.Views{Views: views, Optional: nil})
 	if err != nil {
 		return nil, fmt.Errorf("lamassutest: deciding the rows of %s: %w", resource, err)
@@ -84,18 +85,49 @@ func decide(ctx context.Context, gate *lamassu.Gate, resource string, rows []map
 
 	out := make([]decided, len(rows))
 
-	for index := range rows {
-		mine := verdicts[index*len(views) : (index+1)*len(views)]
+	for index, row := range rows {
 		allowed := make([]bool, len(views))
 
-		for view, verdict := range mine {
+		for view, verdict := range verdicts[index*len(views) : (index+1)*len(views)] {
 			allowed[view] = verdict.Decision == decisionAllow
 		}
 
-		out[index] = decided{key: mine[0].Key, id: textOf(mine[0].Key), allowed: allowed}
+		cut := keyOf(row, key)
+		out[index] = decided{key: cut, id: textOf(cut), allowed: allowed}
 	}
 
 	return out, nil
+}
+
+// keyColumns are the key columns of a check's resource, which it identifies rows by.
+func keyColumns(policy *lamassu.Policy, check, resource string) ([]string, error) {
+	if policy == nil {
+		return nil, usage("%s needs a policy", check)
+	}
+
+	key, ok := policy.KeyColumns(resource)
+	if !ok {
+		return nil, usage("the policy has no resource %q", resource)
+	}
+
+	return key, nil
+}
+
+// keyOf cuts a row or key to the key columns, a time.Time written as its milliseconds since the Unix epoch, as the
+// gate reads a timestamp.
+func keyOf(row map[string]any, columns []string) map[string]any {
+	out := make(map[string]any, len(columns))
+
+	for _, column := range columns {
+		value := row[column]
+		if at, ok := value.(time.Time); ok {
+			value = at.UnixMilli()
+		}
+
+		out[column] = value
+	}
+
+	return out
 }
 
 // allowedIDs are the ids of the rows whose every view is allowed, each once, in row order.
