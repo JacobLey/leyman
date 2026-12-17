@@ -105,18 +105,20 @@ The test targets pass their `args` option, and any arguments after `--`, to the 
 
 `tsc`, `tsc-test`, the test targets, `coverage-report`, `biome` and `sync-injected` run the package's scripts, as its bins:
 
-| Bin                        | Usage                                                                                                                                                             |
-| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `leyman-clean-dist`        | Clears `dist/`, keeping `tsc`'s build info and declarations while they are exactly those of the current sources, so `tsc` stays fast.                             |
-| `leyman-swc-compile`       | `leyman-swc-compile <source> <output> <swcrc>`: compiles with SWC, to the ES year of the package's support floor.                                                 |
-| `leyman-coverage-report`   | `leyman-coverage-report <c8rc> [c8 options...]`                                                                                                                   |
-| `leyman-portable-coverage` | `leyman-portable-coverage store <dir>`, or `restore <dir>`: in the V8 coverage files in `<dir>`, replaces `$NX_WORKSPACE_ROOT` with a fixed placeholder, or back. |
-| `leyman-biome-format`      | Formats with Biome; only checks in CI.                                                                                                                            |
-| `leyman-sync-injected`     | Mirrors the package into its injected copies, and writes the fields of `package.json` that dependents hash.                                                       |
+| Bin                        | Usage                                                                                                                                                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `leyman-clean-dist`        | Clears `dist/`, keeping `tsc`'s build info and declarations while they are exactly those of the current sources, so `tsc` stays fast.                                                                                     |
+| `leyman-swc-compile`       | `leyman-swc-compile <source> <output> <swcrc>`: compiles with SWC, to the ES year of the package's support floor.                                                                                                         |
+| `leyman-coverage-report`   | `leyman-coverage-report <c8rc> [c8 options...]`                                                                                                                                                                           |
+| `leyman-portable-coverage` | `leyman-portable-coverage store <dir>`, or `restore <dir>`: in the V8 coverage files in `<dir>`, replaces `$NX_WORKSPACE_ROOT` with a fixed placeholder, or back. `store` deletes the files c8 could report nothing from. |
+| `leyman-biome-format`      | Formats with Biome; only checks in CI.                                                                                                                                                                                    |
+| `leyman-sync-injected`     | Mirrors the package into its injected copies, and writes the fields of `package.json` that dependents hash.                                                                                                               |
 
 Each prints its usage with `--help`, and fails without doing anything on an argument it doesn't take.
 
 V8 coverage records absolute paths, and Nx's task hash doesn't include the workspace's path, so a test result cached at another path (in CI, or another checkout) wouldn't match the files here. So the test targets store their coverage with a placeholder for the workspace root, and `leyman-coverage-report` puts the current root back before checking it.
+
+Storing also deletes the coverage files c8 could report nothing from: those covering only Node.js builtins and dependencies without a source map. A test that starts a worker thread per case writes one for each, and the thousands of them came to over 1 GB in one cached result.
 
 The targets also define the named inputs `dependency-files`, `package-files`, `eslint-input`, `ts-source`, `dependency-builds` and `test-source` on each project.
 

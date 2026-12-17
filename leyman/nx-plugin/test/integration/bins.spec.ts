@@ -170,5 +170,53 @@ suite('bins', () => {
                 },
             });
         });
+
+        withDir.test('stores only the files c8 could report a script from', async ({ dir }) => {
+            const coverage = Path.join(dir, 'coverage');
+            await mkdir(coverage);
+            const dependency = 'file:///a/b/node_modules/dep/index.js';
+            const kept = {
+                'source.json': {
+                    result: [{ url: 'node:fs' }, { url: 'file:///a/b/src/index.js' }],
+                },
+                'mapped.json': {
+                    result: [{ url: dependency }],
+                    'source-map-cache': {
+                        [dependency]: { data: { sources: ['/a/b/src/index.ts'] } },
+                    },
+                },
+                'unknown.json': { result: [{ url: 'evalmachine.<anonymous>' }] },
+            };
+            const dropped = {
+                'builtins.json': { result: [{ url: 'node:fs' }, { url: 'node:internal/main' }] },
+                'dependency.json': {
+                    result: [{ url: 'node:fs' }, { url: dependency }],
+                    'source-map-cache': {
+                        'file:///a/b/dist/index.js': { data: { sources: ['/a/b/src/index.ts'] } },
+                    },
+                },
+                'empty.json': { result: [] },
+            };
+            await Promise.all(
+                Object.entries({ ...kept, ...dropped }).map(async ([name, json]) =>
+                    writeFile(Path.join(coverage, name), JSON.stringify(json))
+                )
+            );
+
+            const restored = await run(file, ['restore', coverage], dir, {
+                NX_WORKSPACE_ROOT: '/a/b',
+            });
+            expect(restored).to.include({ code: 0 });
+            expect(await readdir(coverage)).to.have.members(Object.keys({ ...kept, ...dropped }));
+
+            const stored = await run(file, ['store', coverage], dir, {
+                NX_WORKSPACE_ROOT: '/a/b',
+            });
+            expect(stored).to.include({ code: 0 });
+            expect(await readdir(coverage)).to.have.members(Object.keys(kept));
+            expect(await readFile(Path.join(coverage, 'source.json'), 'utf8')).to.include(
+                `file://${placeholder}src/index.js`
+            );
+        });
     });
 });
