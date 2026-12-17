@@ -349,7 +349,72 @@ suite('buildPolicy', () => {
                     },
                 }),
             })
-        ).to.throw(LamassuPolicyError, '/resources/document/code: two code rules are named "same"');
+        )
+            .to.throw(
+                LamassuPolicyError,
+                '/resources/document/code: two code rules are named "same"'
+            )
+            .with.property('kind', 'meaning');
+    });
+
+    test('Declares code rules written inside and, or and not', () => {
+        const nested = buildPolicy(schema, {
+            folder: () => ({ views: { envelope: {} } }),
+            document: $ => ({
+                views: {
+                    envelope: {},
+                    body: {
+                        allow: [
+                            $.rule(
+                                'nested',
+                                $.or(
+                                    $.and(
+                                        $.constant(true),
+                                        $.unsafeCode(
+                                            'titled',
+                                            { columns: ['title'], facts: [] },
+                                            row => row.title !== ''
+                                        )
+                                    ),
+                                    $.not(
+                                        $.unsafeCode(
+                                            'never',
+                                            { columns: [], facts: [] },
+                                            () => true
+                                        )
+                                    )
+                                )
+                            ),
+                        ],
+                    },
+                },
+            }),
+        });
+        expect(nested.document.resources.document!.code).to.deep.equal([
+            { name: 'titled', columns: ['title'], facts: [] },
+            { name: 'never', columns: [], facts: [] },
+        ]);
+    });
+
+    test('Refuses a value of no policy type from untyped code as the shape error it writes', () => {
+        expect(() =>
+            buildPolicy(schema, {
+                folder: () => ({ views: { envelope: {} } }),
+                document: $ => ({
+                    views: {
+                        envelope: {
+                            // @ts-expect-error -- a literal is never null: isNull tests for null
+                            allow: [$.rule('untitled', $.eq($.col('title'), null))],
+                        },
+                    },
+                }),
+            })
+        )
+            .to.throw(
+                LamassuPolicyError,
+                '/resources/document/views/envelope/allow/0/condition/eq/1/literal: must be'
+            )
+            .with.property('kind', 'shape');
     });
 
     suite('Types', () => {
