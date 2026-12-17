@@ -239,7 +239,9 @@ const packageGenerator = async (
             : `catalog:${floorCatalog}`;
     const packageJson = {
         name,
-        version: '0.0.1',
+        // The version of the placeholder that reserves a published package's name on npm, so publishing skips it and
+        // the first release is the changeset's, with its changelog
+        version: '0.0.0',
         description: options.description,
         ...(published ? { engines: { node: `>=${floor}` } } : { private: true }),
         type: 'module',

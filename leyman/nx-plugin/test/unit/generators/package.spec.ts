@@ -60,7 +60,7 @@ suite('packageGenerator', () => {
         expect(install).to.be.a('function');
         expect(readWritten(tree, 'packages/my-lib/package.json')).to.deep.equal({
             name: 'my-lib',
-            version: '0.0.1',
+            version: '0.0.0',
             description: 'Does things.',
             private: true,
             type: 'module',
