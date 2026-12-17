@@ -263,8 +263,8 @@ catalogs:
       specifier: ^5.6.0
       version: 5.6.0
     ky:
-      specifier: ^2.2.0
-      version: 2.2.0
+      specifier: ^2.3.0
+      version: 2.3.0
     lru-cache:
       specifier: ^11.5.3
       version: 11.5.3
@@ -1819,7 +1819,7 @@ importers:
         version: 6.2.14
       ky:
         specifier: 'catalog:'
-        version: 2.2.0
+        version: 2.3.0
       p-queue:
         specifier: 'catalog:'
         version: 10.0.0
@@ -1974,7 +1974,7 @@ importers:
     dependencies:
       ky:
         specifier: 'catalog:'
-        version: 2.2.0
+        version: 2.3.0
     devDependencies:
       '@biomejs/biome':
         specifier: 'catalog:'
@@ -11940,8 +11940,8 @@ packages:
     resolution: {integrity: sha512-e7IpWJrnanNUroVK2taAgMxoEZvHLXdQiNjeExSu/DEIWm83jaKGBgb7tLmu2rMYpA027qFB3iLR/k3AVpFRnA==}
     engines: {node: '>= 18'}
 
-  ky@2.2.0:
-    resolution: {integrity: sha512-4+B63kyZt+Y8snQiUGydK1vgY9xYQJZEh9K/nIAIEts+gYJzy1EiAw3BbK8xpWRuWUpN70SNCMjqRGTm75xxIA==}
+  ky@2.3.0:
+    resolution: {integrity: sha512-xHHet508jUmMN2J7v50YZLirF6+exNSm9EfBWZ3mDyO3bEhV6c77AWKws51SX7VIElm8UHU5TvDZCQ3mTnScIw==}
     engines: {node: '>=22'}
 
   lamassu@file:tools/lamassu/ts:
@@ -16997,7 +16997,7 @@ snapshots:
       haywire: file:tools/haywire
       hono: 4.13.17
       jose: 6.2.14
-      ky: 2.2.0
+      ky: 2.3.0
       p-queue: 10.0.0
     transitivePeerDependencies:
       - eslint
@@ -17006,7 +17006,7 @@ snapshots:
 
   '@leyman/demo-fetch-middleware@file:demos/fetch-middleware':
     dependencies:
-      ky: 2.2.0
+      ky: 2.3.0
 
   '@leyman/demo-openapi-client@file:demos/openapi/client(eslint@10.14.0(supports-color@8.1.1))':
     dependencies:
@@ -21664,7 +21664,7 @@ snapshots:
       type-is: 2.1.0
       vary: 1.1.2
 
-  ky@2.2.0: {}
+  ky@2.3.0: {}
 
   lamassu@file:tools/lamassu/ts(fast-check@4.10.3):
     optionalDependencies:

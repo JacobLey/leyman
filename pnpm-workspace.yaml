@@ -252,7 +252,7 @@ catalog:
   # Held at 5, with @keyv/redis 5: cache-manager depends on keyv ^5, and @keyv/redis 6 needs keyv 6
   keyv: ^5.6.0
   '@keyv/redis': ^5.1.6
-  ky: ^2.2.0
+  ky: ^2.3.0
   lru-cache: ^11.5.3
   mdast-util-from-markdown: ^2.1.0
   mdast-util-gfm: ^3.1.0
