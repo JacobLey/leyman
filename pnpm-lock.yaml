@@ -230,8 +230,8 @@ catalogs:
       specifier: ^17.15.0
       version: 17.15.0
     hono:
-      specifier: ^4.13.17
-      version: 4.13.17
+      specifier: ^5.0.0
+      version: 5.0.0
     ignore:
       specifier: ^7.0.17
       version: 7.0.17
@@ -1729,7 +1729,7 @@ importers:
         version: 2.6.10
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.17)
+        version: 2.1.11(hono@5.0.0)
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -1813,7 +1813,7 @@ importers:
         version: file:tools/haywire
       hono:
         specifier: 'catalog:'
-        version: 4.13.17
+        version: 5.0.0
       jose:
         specifier: 'catalog:'
         version: 6.3.1
@@ -1829,7 +1829,7 @@ importers:
         version: 2.6.10
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.17)
+        version: 2.1.11(hono@5.0.0)
       '@leyman/configs':
         specifier: workspace:^
         version: file:leyman/configs
@@ -2264,7 +2264,7 @@ importers:
     dependencies:
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.17)
+        version: 2.1.11(hono@5.0.0)
       '@leyman/demo-openapi-database':
         specifier: workspace:^
         version: file:demos/openapi/database(@cloudflare/workers-types@5.20261207.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)
@@ -2288,7 +2288,7 @@ importers:
         version: file:tools/haywire
       hono:
         specifier: 'catalog:'
-        version: 4.13.17
+        version: 5.0.0
       idempotency-keys:
         specifier: workspace:^
         version: file:tools/idempotency-keys/ts
@@ -2723,7 +2723,7 @@ importers:
         version: 2.6.10
       '@hono/node-server':
         specifier: 'catalog:'
-        version: 2.1.11(hono@4.13.17)
+        version: 2.1.11(hono@5.0.0)
       '@leyman/demo-agents-mcp':
         specifier: workspace:^
         version: file:demos/agents/mcp(eslint@10.16.0(supports-color@8.1.1))
@@ -2819,7 +2819,7 @@ importers:
         version: file:tools/haywire-launcher(entry-script@file:tools/entry-script)(haywire@file:tools/haywire)
       hono:
         specifier: 'catalog:'
-        version: 4.13.17
+        version: 5.0.0
       idempotency-keys:
         specifier: workspace:^
         version: file:tools/idempotency-keys/ts
@@ -5407,7 +5407,7 @@ importers:
         version: 1.4.0
       hono:
         specifier: 'catalog:'
-        version: 4.13.17
+        version: 5.0.0
       ioredis:
         specifier: 'catalog:'
         version: 5.11.1(supports-color@10.2.2)
@@ -11608,9 +11608,9 @@ packages:
   hermes-parser@0.25.1:
     resolution: {integrity: sha512-6pEjquH3rqaI6cYAXYPcz9MS4rY6R4ngRgrgfDshRptUZIc3lw0MCIJIGDj9++mfySOuPTHB4nrSW99BCvOPIA==}
 
-  hono@4.13.17:
-    resolution: {integrity: sha512-vZIcbkvjOR5hHRWERbGkr8fGfF0GGM1ooYkuH448iO3b2AdVEr3AXZSw4Z3Kn+1L5z0CVoVeyV29VGYmFh05kQ==}
-    engines: {node: '>=16.9.0'}
+  hono@5.0.0:
+    resolution: {integrity: sha512-+EP4+PFiq78pifh+iQKBQFkavoP37i+ZAPaV1cVdU+fpBRe25Sp1M2pwZb01Ixt5d3GL5Hndtv9V9pGHgw7hxw==}
+    engines: {node: '>=22.12.0'}
 
   hookable@5.5.3:
     resolution: {integrity: sha512-Yc+BQe8SvoXH1643Qez1zqLRmbA5rCL+sSmk6TVos0LWVfNIB7PGncdlId77WzLGSIB5KaWgTaNTs2lNVEI6VQ==}
@@ -16770,9 +16770,9 @@ snapshots:
       - bufferutil
       - utf-8-validate
 
-  '@hono/node-server@2.1.11(hono@4.13.17)':
+  '@hono/node-server@2.1.11(hono@5.0.0)':
     dependencies:
-      hono: 4.13.17
+      hono: 5.0.0
 
   '@humanfs/core@0.19.2':
     dependencies:
@@ -17141,7 +17141,7 @@ snapshots:
       '@leyman/demo-openapi-spec': file:demos/openapi/spec(eslint@10.16.0(supports-color@8.1.1))
       '@modelcontextprotocol/server': 2.5.0
       haywire: file:tools/haywire
-      hono: 4.13.17
+      hono: 5.0.0
       jose: 6.3.1
       ky: 2.3.0
       p-queue: 10.0.0
@@ -17197,7 +17197,7 @@ snapshots:
 
   '@leyman/demo-openapi-server@file:demos/openapi/server(@cloudflare/workers-types@5.20261207.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(eslint@10.16.0(supports-color@8.1.1))':
     dependencies:
-      '@hono/node-server': 2.1.11(hono@4.13.17)
+      '@hono/node-server': 2.1.11(hono@5.0.0)
       '@leyman/demo-openapi-database': file:demos/openapi/database(@cloudflare/workers-types@5.20261207.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)
       '@leyman/demo-openapi-spec': file:demos/openapi/spec(eslint@10.16.0(supports-color@8.1.1))
       ajv: 8.20.0
@@ -17205,7 +17205,7 @@ snapshots:
       default-import: file:tools/default-import
       drizzle-orm: 0.45.4(@cloudflare/workers-types@5.20261207.1)(@opentelemetry/api@1.9.1)(@types/pg@8.23.1)(pg@8.23.1)
       haywire: file:tools/haywire
-      hono: 4.13.17
+      hono: 5.0.0
       idempotency-keys: file:tools/idempotency-keys/ts
       jose: 6.3.1
       pg: 8.23.1
@@ -21448,7 +21448,7 @@ snapshots:
     dependencies:
       hermes-estree: 0.25.1
 
-  hono@4.13.17: {}
+  hono@5.0.0: {}
 
   hookable@5.5.3: {}
 
