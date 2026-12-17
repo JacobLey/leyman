@@ -92,6 +92,12 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
         `${writes}/groups/status/transitions/0/from`,
     ],
     [
+        'a transition from a lone surrogate',
+        `${writes}/groups/status/transitions/0/from`,
+        '\u{DFFF}',
+        `${writes}/groups/status/transitions/0/from`,
+    ],
+    [
         'a transition to a float',
         `${writes}/groups/status/transitions/0/to`,
         1.5,
@@ -115,6 +121,12 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
         'a blank reason to lose visibility',
         `${writes}/ops/handOff/after/mayLoseVisibility`,
         ' ',
+        `${writes}/ops/handOff/after/mayLoseVisibility`,
+    ],
+    [
+        'a reason to lose visibility with a lone surrogate',
+        `${writes}/ops/handOff/after/mayLoseVisibility`,
+        'handed \u{D800} off',
         `${writes}/ops/handOff/after/mayLoseVisibility`,
     ],
     [

@@ -1,4 +1,5 @@
 import type { FactType, ScalarTypeName, ValueTypeName } from '#internal/lib/document.js';
+import { isWellFormed } from '#internal/lib/text.js';
 
 /**
  * A type, parsed from its name.
@@ -117,7 +118,8 @@ const scalarOf = (
     value: unknown
 ): boolean | number | string | undefined => {
     if (scalar === 'string') {
-        return typeof value === 'string' ? value : undefined;
+        // A lone surrogate has no UTF-8 encoding: languages would read it apart (SPEC.md section 4)
+        return typeof value === 'string' && isWellFormed(value) ? value : undefined;
     }
     if (scalar === 'boolean') {
         return typeof value === 'boolean' ? value : undefined;

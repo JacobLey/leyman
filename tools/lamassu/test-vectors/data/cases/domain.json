@@ -7355,6 +7355,200 @@
       ]
     },
     {
+      "name": "A subject with a lone surrogate is refused",
+      "policy": "domain",
+      "world": {
+        "facts": {
+          "memberWorkspaces": [
+            "w1"
+          ],
+          "adminOrgs": [],
+          "suspended": false
+        },
+        "resources": {
+          "folder": {
+            "rows": [
+              {
+                "id": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "name": "Plans"
+              },
+              {
+                "id": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "name": "Board"
+              }
+            ],
+            "facts": {
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "document": {
+            "rows": [
+              {
+                "id": "d1",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Roadmap",
+                "body": "Ship it",
+                "createdBy": "ada",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d2",
+                "folderId": "f2",
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Minutes",
+                "body": "Quiet quarter",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d3",
+                "folderId": null,
+                "workspaceId": "w2",
+                "orgId": "acme",
+                "title": "Pitch",
+                "body": "Numbers",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": null
+              },
+              {
+                "id": "d4",
+                "folderId": "f1",
+                "workspaceId": "w1",
+                "orgId": "acme",
+                "title": "Contract",
+                "body": "Terms",
+                "createdBy": "bob",
+                "createdAt": 1000,
+                "archivedAt": 1500
+              }
+            ],
+            "facts": {
+              "share": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": null
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": {
+                    "views": [
+                      "envelope",
+                      "body"
+                    ],
+                    "expiresAt": 2000
+                  }
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": null
+                }
+              ],
+              "legalHold": [
+                {
+                  "key": {
+                    "id": "d1"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d2"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d3"
+                  },
+                  "value": false
+                },
+                {
+                  "key": {
+                    "id": "d4"
+                  },
+                  "value": true
+                }
+              ],
+              "orgAncestors": [
+                {
+                  "key": {
+                    "orgId": "acme"
+                  },
+                  "value": [
+                    "acme",
+                    "holding"
+                  ]
+                }
+              ]
+            }
+          },
+          "attachment": {
+            "rows": [
+              {
+                "id": "a1",
+                "documentId": "d1",
+                "filename": "plan.pdf",
+                "malware": false
+              },
+              {
+                "id": "a2",
+                "documentId": "d4",
+                "filename": "terms.pdf",
+                "malware": false
+              },
+              {
+                "id": "a3",
+                "documentId": "d1",
+                "filename": "evil.exe",
+                "malware": true
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": "ada\udbff"
+      },
+      "now": 0,
+      "createError": "usage",
+      "calls": [],
+      "log": [],
+      "audit": []
+    },
+    {
       "name": "A memoized fact counts only from its own tier, so a second call decides at the same tiers",
       "policy": "domain",
       "world": {

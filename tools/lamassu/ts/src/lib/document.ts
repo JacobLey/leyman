@@ -1,5 +1,5 @@
 import { LamassuPolicyError } from '#internal/lib/errors.js';
-import { isBlank } from '#internal/lib/text.js';
+import { isBlank, isWellFormed } from '#internal/lib/text.js';
 
 /**
  * The policy document: the plain-data form of a policy (SPEC.md, "Policy documents"). The typed builder writes one,
@@ -400,15 +400,35 @@ const factType = (value: unknown, path: string): void => {
 
 const isSafeInteger = (value: unknown): boolean => Number.isSafeInteger(value);
 
+/**
+ * Checks a string of the policy is well-formed Unicode (SPEC.md section 2, "Strings").
+ *
+ * @param value - a string of the policy
+ * @param path - where it is
+ * @throws {LamassuPolicyError} a shape error when it holds a lone surrogate
+ */
+const wellFormed = (value: string, path: string): void => {
+    if (!isWellFormed(value)) {
+        fail(path, 'must be well-formed Unicode, with no lone surrogate');
+    }
+};
+
 const literal = (value: unknown, path: string): void => {
-    if (typeof value === 'string' || typeof value === 'boolean' || isSafeInteger(value)) {
+    if (typeof value === 'string') {
+        wellFormed(value, path);
+        return;
+    }
+    if (typeof value === 'boolean' || isSafeInteger(value)) {
         return;
     }
     if (Array.isArray(value)) {
-        if (
-            value.every(item => typeof item === 'string') ||
-            value.every(item => isSafeInteger(item))
-        ) {
+        if (value.every(item => typeof item === 'string')) {
+            for (const [index, item] of value.entries()) {
+                wellFormed(item, `${path}/${index}`);
+            }
+            return;
+        }
+        if (value.every(item => isSafeInteger(item))) {
             return;
         }
         fail(path, 'must be an array of strings or an array of safe integers');
@@ -518,9 +538,13 @@ const rule = (value: unknown, path: string): void => {
     const doc = object(value, path, ['name', 'condition'], ['reason']);
     identifier(doc.name, `${path}/name`);
     condition(doc.condition, `${path}/condition`);
-    if (Object.hasOwn(doc, 'reason') && (typeof doc.reason !== 'string' || isBlank(doc.reason))) {
+    if (!Object.hasOwn(doc, 'reason')) {
+        return;
+    }
+    if (typeof doc.reason !== 'string' || isBlank(doc.reason)) {
         fail(`${path}/reason`, 'must be a non-blank string');
     }
+    wellFormed(doc.reason as string, `${path}/reason`);
 };
 
 const rules = (value: unknown, path: string): void => {
@@ -544,6 +568,7 @@ const after = (value: unknown, path: string): void => {
                 'must be a non-blank string: why the writer may lose sight of the row'
             );
         }
+        wellFormed(mayLoseVisibility as string, `${path}/mayLoseVisibility`);
         return;
     }
     identifier(object(value, path, ['keepsVisible']).keepsVisible, `${path}/keepsVisible`);
@@ -552,6 +577,9 @@ const after = (value: unknown, path: string): void => {
 const scalarLiteral = (value: unknown, path: string): void => {
     if (typeof value !== 'string' && typeof value !== 'boolean' && !isSafeInteger(value)) {
         fail(path, 'must be a string, a safe integer or a boolean');
+    }
+    if (typeof value === 'string') {
+        wellFormed(value, path);
     }
 };
 

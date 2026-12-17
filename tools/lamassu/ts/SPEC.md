@@ -99,6 +99,13 @@ one), so implementations test against this list. A rule's `reason` is non-blank,
 and `reason` (section 7.1) and the reason of an `unsafeBypass` (section 7.3). No other string is checked for blankness:
 names and view ids follow their patterns, and a string subject is a value like a column's, so `""` is a subject.
 
+Every string, of a policy or handed to the gate, is **well-formed** Unicode: a sequence of scalar values, so in UTF-16 no
+lone surrogate (`"\ud800"` in JSON), and in UTF-8 no invalid byte. A string that isn't has no single reading: a language
+whose strings are UTF-8 can't hold it, and a JSON decoder there replaces it with U+FFFD, so two strings the gate holds
+apart could compare equal in another implementation. A policy string that isn't well-formed (a literal, a transition's
+value, a reason) is a `shape` error at its path; a value that isn't is not of type `string` (section 4), and a string
+subject that isn't is `usage`.
+
 ## 3. Checking a policy
 
 Checking has two stages, each reporting the first error it finds as `(kind, path, message)`: `path` is a JSON pointer
@@ -187,7 +194,7 @@ Both operands may be literals (`eq(1, 2)`); the same rules apply, and the compar
 
 | Type           | Value handed in or loaded                       | Notes                      |
 | -------------- | ----------------------------------------------- | -------------------------- |
-| `string`       | string                                          | compared by code units     |
+| `string`       | well-formed string (section 2)                  | compared by code units     |
 | `integer`      | safe integer                                    |                            |
 | `timestamp`    | safe integer: milliseconds since the Unix epoch | no date objects, no floats |
 | `boolean`      | boolean                                         |                            |
@@ -766,6 +773,11 @@ Fetch    = "rows" | "keys" | "repeat" | "overfull"
 CodeRules = { Name: { Name: "even" | "fact" | "throw" ... } ... }      (resource, then code rule)
 ErrorKind = section 9's kind | "thrown"
 ```
+
+Strings that aren't well-formed (section 2) appear in the vectors as JSON escapes of a lone surrogate (`"\ud800"`), where
+a policy, a row, a loaded value or a principal must be refused. A harness reads them as written: a JSON decoder that
+replaces a lone surrogate with U+FFFD reads another, valid string, so a harness whose language's strings are UTF-8 checks
+the escapes in the JSON text before decoding it, and treats a string holding one as not a string.
 
 A call's `views` and `optional` are its argument of section 7.3, held flat: the call gets `{views, optional}`, leaving
 `optional` out when the call has none, and a `fromKeys` call its `mode` too, when the vector has one (one without

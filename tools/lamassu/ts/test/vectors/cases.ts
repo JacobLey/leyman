@@ -2048,6 +2048,57 @@ export const cases: readonly VectorCase[] = [
         ],
     },
     {
+        name: 'A string with a lone surrogate is no string: in a row, from a loader, or as the subject',
+        policy: 'nulls',
+        world: {
+            resources: {
+                item: { rows: [{ id: 3, label: 'a\u{D800}', size: 1, tags: ['\u{1F600}'] }] },
+            },
+        },
+        principal: { kind: 'user', id: 1 },
+        now: 0,
+        calls: [
+            {
+                call: 'filter',
+                resource: 'item',
+                rows: [{ id: 1, label: '\u{DC00}', size: null, tags: null }],
+                views: ['main'],
+                expect: { error: 'row' },
+            },
+            {
+                call: 'filter',
+                resource: 'item',
+                rows: [{ id: 2, label: null, size: null, tags: ['x', 'y\u{D800}'] }],
+                views: ['main'],
+                expect: { error: 'row' },
+            },
+            // A surrogate pair is a character like any other
+            {
+                call: 'explain',
+                resource: 'item',
+                rows: [{ id: 2, label: '\u{1F600}', size: 1, tags: ['\u{1F600}'] }],
+                views: ['main'],
+                expect: ['2 main allow allow:neA 0'],
+            },
+            {
+                call: 'read',
+                resource: 'item',
+                key: { id: 3 },
+                views: ['main'],
+                expect: { error: 'loader' },
+            },
+        ],
+    },
+    {
+        name: 'A subject with a lone surrogate is refused',
+        policy: 'domain',
+        world: domainWorld,
+        principal: { kind: 'user', id: 'ada\u{DBFF}' },
+        now: 0,
+        calls: [],
+        createError: 'usage',
+    },
+    {
         name: 'Integer sets as columns, a viewer fact and a literal',
         policy: 'sets',
         world: { facts: { myLevels: [9, 7, 9] } },
@@ -2596,6 +2647,37 @@ export const invalidPolicies: readonly {
         ]),
         kind: 'shape',
         path: '/resources/folder/views/envelope/boundary/0/condition',
+    },
+    // A string with a lone surrogate isn't well-formed Unicode: it has no UTF-8 encoding
+    {
+        name: 'A literal with a lone surrogate',
+        policy: withChange(domainDocument, [
+            [
+                '/resources/folder/views/envelope/boundary/0/condition',
+                { eq: [{ column: 'name' }, { literal: 'Plans\u{D800}' }] },
+            ],
+        ]),
+        kind: 'shape',
+        path: '/resources/folder/views/envelope/boundary/0/condition/eq/1/literal',
+    },
+    {
+        name: 'A literal set holding a lone surrogate',
+        policy: withChange(domainDocument, [
+            [
+                '/resources/folder/views/envelope/boundary/0/condition',
+                { in: [{ column: 'name' }, { literal: ['Plans', '\u{DC00}'] }] },
+            ],
+        ]),
+        kind: 'shape',
+        path: '/resources/folder/views/envelope/boundary/0/condition/in/1/literal/1',
+    },
+    {
+        name: 'A reason with a lone surrogate',
+        policy: withChange(domainDocument, [
+            ['/resources/folder/views/envelope/allow/0/reason', 'not-a-\u{D83D}member'],
+        ]),
+        kind: 'shape',
+        path: '/resources/folder/views/envelope/allow/0/reason',
     },
     {
         name: 'A float literal',

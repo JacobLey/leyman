@@ -123,7 +123,12 @@
           "properties": {
             "mayLoseVisibility": {
               "type": "string",
-              "pattern": "[^\t\n\u000b\f\r                  　]"
+              "pattern": "[^\t\n\u000b\f\r                  　]",
+              "allOf": [
+                {
+                  "pattern": "^[^\\uD800-\\uDFFF]*$"
+                }
+              ]
             }
           },
           "required": [
@@ -500,7 +505,8 @@
             "literal": {
               "anyOf": [
                 {
-                  "type": "string"
+                  "type": "string",
+                  "pattern": "^[^\\uD800-\\uDFFF]*$"
                 },
                 {
                   "type": "integer",
@@ -513,7 +519,8 @@
                 {
                   "type": "array",
                   "items": {
-                    "type": "string"
+                    "type": "string",
+                    "pattern": "^[^\\uD800-\\uDFFF]*$"
                   }
                 },
                 {
@@ -811,7 +818,8 @@
                               "from": {
                                 "anyOf": [
                                   {
-                                    "type": "string"
+                                    "type": "string",
+                                    "pattern": "^[^\\uD800-\\uDFFF]*$"
                                   },
                                   {
                                     "type": "integer",
@@ -826,7 +834,8 @@
                               "to": {
                                 "anyOf": [
                                   {
-                                    "type": "string"
+                                    "type": "string",
+                                    "pattern": "^[^\\uD800-\\uDFFF]*$"
                                   },
                                   {
                                     "type": "integer",
@@ -979,7 +988,12 @@
         },
         "reason": {
           "type": "string",
-          "pattern": "[^\t\n\u000b\f\r                  　]"
+          "pattern": "[^\t\n\u000b\f\r                  　]",
+          "allOf": [
+            {
+              "pattern": "^[^\\uD800-\\uDFFF]*$"
+            }
+          ]
         },
         "condition": {
           "$ref": "#/$defs/Condition"

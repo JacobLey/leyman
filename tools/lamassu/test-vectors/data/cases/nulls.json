@@ -183,6 +183,172 @@
       "audit": []
     },
     {
+      "name": "A string with a lone surrogate is no string: in a row, from a loader, or as the subject",
+      "policy": "nulls",
+      "world": {
+        "resources": {
+          "item": {
+            "rows": [
+              {
+                "id": 3,
+                "label": "a\ud800",
+                "size": 1,
+                "tags": [
+                  "\ud83d\ude00"
+                ]
+              }
+            ]
+          }
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 1
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "filter",
+          "resource": "item",
+          "rows": [
+            {
+              "id": 1,
+              "label": "\udc00",
+              "size": null,
+              "tags": null
+            }
+          ],
+          "views": [
+            "main"
+          ],
+          "error": "row"
+        },
+        {
+          "call": "filter",
+          "resource": "item",
+          "rows": [
+            {
+              "id": 2,
+              "label": null,
+              "size": null,
+              "tags": [
+                "x",
+                "y\ud800"
+              ]
+            }
+          ],
+          "views": [
+            "main"
+          ],
+          "error": "row"
+        },
+        {
+          "call": "explain",
+          "resource": "item",
+          "rows": [
+            {
+              "id": 2,
+              "label": "\ud83d\ude00",
+              "size": 1,
+              "tags": [
+                "\ud83d\ude00"
+              ]
+            }
+          ],
+          "views": [
+            "main"
+          ],
+          "result": [
+            {
+              "resource": "item",
+              "key": {
+                "id": 2
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "neA"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "allow",
+                  "rule": "neA",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "notEqA",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "small",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "notSmall",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "tagged",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "noSize",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "mine",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "underLimit",
+                  "outcome": "unknown",
+                  "causes": [
+                    "missing-source"
+                  ],
+                  "missingFacts": [
+                    "limit"
+                  ]
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "call": "read",
+          "resource": "item",
+          "key": {
+            "id": 3
+          },
+          "views": [
+            "main"
+          ],
+          "error": "loader"
+        }
+      ],
+      "log": [
+        {
+          "resource": "item",
+          "keys": [
+            {
+              "id": 3
+            }
+          ]
+        }
+      ],
+      "audit": []
+    },
+    {
       "name": "Sources for a fact the policy does not declare are refused",
       "policy": "nulls",
       "world": {

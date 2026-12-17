@@ -197,12 +197,32 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
         `${condition}/in/1/literal`,
     ],
     ['an isNull of no operand', condition, { isNull: {} }, `${condition}/isNull`],
+    // Strings are well-formed Unicode: a lone surrogate, high or low, has no reading in UTF-8
+    [
+        'a literal with a lone surrogate',
+        condition,
+        { eq: [operand, { literal: 'a\u{D800}' }] },
+        `${condition}/eq/1/literal`,
+    ],
+    [
+        'a literal set with a lone surrogate',
+        condition,
+        { in: [operand, { literal: ['a', '\u{DC00}b'] }] },
+        `${condition}/in/1/literal/1`,
+    ],
+    [
+        'a reason with a lone surrogate',
+        `${resource}/views/body/allow/0/reason`,
+        'shared \u{D83D}',
+        `${resource}/views/body/allow/0/reason`,
+    ],
 ];
 
 // Each change keeps the shape valid
 const valid: readonly (readonly [string, string, unknown])[] = [
     ['a literal integer set', condition, { in: [operand, { literal: [1, 2] }] }],
     ['an empty literal set', condition, { in: [operand, { literal: [] }] }],
+    ['a literal with a surrogate pair', condition, { eq: [operand, { literal: 'a\u{1F600}' }] }],
     ['the integer subject', '/subject', 'integer'],
     [
         'a fact operand reading a field',

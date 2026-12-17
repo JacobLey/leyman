@@ -11,7 +11,7 @@ import {
     stringSchema,
     tupleSchema,
 } from 'juniper';
-import { nonBlankPattern } from '#internal/lib/text.js';
+import { nonBlankPattern, wellFormedPattern } from '#internal/lib/text.js';
 
 // The patterns are written out rather than with `\w`, so they read the same in every regular expression dialect
 const identifierPattern = '^[A-Za-z][A-Za-z0-9_]*$';
@@ -55,11 +55,14 @@ const safeInteger = numberSchema({
     maximum: Number.MAX_SAFE_INTEGER,
 });
 
+// Well-formed Unicode: a JSON Schema pattern is matched by code point, so a lone surrogate is one it excludes
+const wellFormedString = stringSchema({ pattern: wellFormedPattern });
+
 const literalValue = mergeSchema().anyOf([
-    stringSchema(),
+    wellFormedString,
     safeInteger,
     booleanSchema(),
-    arraySchema(stringSchema()),
+    arraySchema(wellFormedString),
     arraySchema(safeInteger),
 ]);
 
@@ -135,7 +138,11 @@ const condition = defineRecursive<unknown>('Condition', self => {
 });
 
 const rule = objectSchema({
-    properties: { name: identifier, reason: stringSchema({ pattern: nonBlankPattern }), condition },
+    properties: {
+        name: identifier,
+        reason: stringSchema({ pattern: [nonBlankPattern, wellFormedPattern] }),
+        condition,
+    },
     required: ['name', 'condition'],
     additionalProperties: false,
 }).define('Rule');
@@ -179,14 +186,16 @@ const after = mergeSchema()
             additionalProperties: false,
         }),
         objectSchema({
-            properties: { mayLoseVisibility: stringSchema({ pattern: nonBlankPattern }) },
+            properties: {
+                mayLoseVisibility: stringSchema({ pattern: [nonBlankPattern, wellFormedPattern] }),
+            },
             required: ['mayLoseVisibility'],
             additionalProperties: false,
         }),
     ])
     .define('After');
 
-const scalarLiteral = mergeSchema().anyOf([stringSchema(), safeInteger, booleanSchema()]);
+const scalarLiteral = mergeSchema().anyOf([wellFormedString, safeInteger, booleanSchema()]);
 
 const transition = objectSchema({
     properties: { from: scalarLiteral, to: scalarLiteral, rules: ruleSet },

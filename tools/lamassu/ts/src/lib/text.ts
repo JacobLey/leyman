@@ -9,6 +9,22 @@ const whitespace =
 export const nonBlankPattern = `[^${whitespace}]`;
 
 /**
+ * Whether a string is well-formed Unicode: no lone surrogate (SPEC.md section 2, "Strings"). Every language reads such a
+ * string as the same characters; a lone surrogate has no UTF-8 encoding, so a language whose strings are UTF-8 would
+ * read another string (Go's JSON decoder writes U+FFFD for it), and two values the gate holds apart could compare equal.
+ *
+ * @param value - a string
+ * @returns whether every surrogate in it is half of a pair
+ */
+export const isWellFormed = (value: string): boolean => value.isWellFormed();
+
+/**
+ * A regular expression that matches only a well-formed string, for the JSON Schema, whose patterns match by code point
+ * (ECMA-262 with the `u` flag): a surrogate pair is one code point outside the range, a lone surrogate one inside it.
+ */
+export const wellFormedPattern = String.raw`^[^\uD800-\uDFFF]*$`;
+
+/**
  * Whether a string is blank: empty, or only white space (SPEC.md section 2, "Strings").
  *
  * @param value - a reason or a name

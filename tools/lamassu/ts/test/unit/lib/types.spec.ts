@@ -16,6 +16,10 @@ suite('types', () => {
     });
 
     suite('checkValue', () => {
+        test('Keeps a string whose surrogates are paired', () => {
+            expect(convert('string', 'a\u{1F600}')).to.equal('a\u{1F600}');
+        });
+
         test('Keeps scalars', () => {
             expect(convert('string', 'a')).to.equal('a');
             expect(convert('boolean', false)).to.equal(false);
@@ -111,6 +115,13 @@ suite('types', () => {
             ],
             ['a bigint for a timestamp', 'timestamp', 5n, /must be timestamp, got bigint 5$/v],
             ['a bigint for a string', 'string', 5n, 'must be string, got bigint 5'],
+            ['a string with a lone surrogate', 'string', 'a\u{D800}', 'must be string, got string'],
+            [
+                'a set holding a string with a lone surrogate',
+                'set<string>',
+                ['a', '\u{DC00}'],
+                'must be an array of strings, got an array',
+            ],
             [
                 'a set with a bigint beyond the safe integers',
                 'set<integer>',

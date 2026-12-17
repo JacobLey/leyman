@@ -1,7 +1,7 @@
 import type { CompiledPolicy } from '#internal/lib/analyze.js';
 import type { Key } from '#internal/lib/verdict.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
-import { isBlank } from '#internal/lib/text.js';
+import { isBlank, isWellFormed } from '#internal/lib/text.js';
 
 /**
  * Who is asking (SPEC.md, "Principals"). `scope` lists the views (`resource.view`) and write ops (`resource.op`) a
@@ -141,10 +141,12 @@ export const checkPrincipal = (
 } => {
     const subjectOf = (value: unknown, field: string): number | string => {
         const isOk =
-            policy.subject === 'string' ? typeof value === 'string' : Number.isSafeInteger(value);
+            policy.subject === 'string'
+                ? typeof value === 'string' && isWellFormed(value)
+                : Number.isSafeInteger(value);
         if (!isOk) {
             throw new LamassuUsageError(
-                `principal.${field} must be ${policy.subject === 'string' ? 'a string' : 'a safe integer'}`
+                `principal.${field} must be ${policy.subject === 'string' ? 'a well-formed string' : 'a safe integer'}`
             );
         }
         return value as number | string;

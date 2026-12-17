@@ -295,6 +295,8 @@ The specification's values are JSON: an `integer` is a safe integer and a `times
 
 Rules decide on the number. Rows come back as they were handed in, from the gate's copy, so a row of `bigint` ids returns `bigint` ids, and `filter`, `require`, `fromCopies`, `unsafeBypass` and `page` type them that way (`page` by its fetcher's row type: `CandidateFetcher<Types, 'document', DocumentRow>`). Rows a resource's `load` returns are typed as any encoding the gate takes. Keys are the exception: the keys a loader gets, a fetcher's `after` and `nextCursor` hold the numbers, so a cursor is plain JSON.
 
+A string must be well-formed Unicode, as every database's text is: one holding a lone surrogate (half of a UTF-16 pair, which has no UTF-8 encoding) is refused like a value of the wrong type, in a policy, a row or the subject, since another language would read it as another string.
+
 What still needs mapping before the gate sees it:
 
 | Source  | Returns                                                                 | For the gate                                                                                                                                                                                                                |

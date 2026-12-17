@@ -96,14 +96,15 @@ suite('principal', () => {
                 { id: 'ada' },
                 'principal.kind must be user, delegated, service or unbounded-service, not undefined',
             ],
-            [{ kind: 'user', id: 7 }, 'principal.id must be a string'],
+            [{ kind: 'user', id: 7 }, 'principal.id must be a well-formed string'],
+            [{ kind: 'user', id: 'ada\u{D800}' }, 'principal.id must be a well-formed string'],
             [
                 { kind: 'delegated', user: 'ada', agent: '', scope: [] },
                 'principal.agent must be a non-blank string',
             ],
             [
                 { kind: 'delegated', user: 5, agent: 'assistant', scope: [] },
-                'principal.user must be a string',
+                'principal.user must be a well-formed string',
             ],
             [
                 { kind: 'service', name: ' \u{85}\u{3000}', about: 'ada', scope: [] },
@@ -111,7 +112,7 @@ suite('principal', () => {
             ],
             [
                 { kind: 'service', name: 'mailer', about: null, scope: [] },
-                'principal.about must be a string',
+                'principal.about must be a well-formed string',
             ],
             [
                 { kind: 'unbounded-service', name: 'indexer', reason: '', scope: [] },
