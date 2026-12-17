@@ -334,6 +334,7 @@ const cross = (left: readonly Branch[], right: readonly Branch[]): readonly Bran
 export const flatten = (
     index: SchemaIndex,
     node: SchemaNode,
+    // eslint-disable-next-line unicorn/prefer-options-parameter -- Its last parameter is a Set, not options
     inheritedBase: string = index.rootBase,
     activeRefs: ReadonlySet<string> = new Set()
 ): readonly Branch[] => {

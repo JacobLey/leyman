@@ -2385,6 +2385,7 @@ export class Container<Outputs extends [Extendable]> {
         path: RequestPath,
         requestCache: ScopeCache,
         supplierCache: ScopeCache,
+        // eslint-disable-next-line unicorn/prefer-options-parameter -- Its last parameter is a Set, not options
         deferredCache?: DeferredCache,
         creatingEager: ReadonlySet<GenericBinding> = new Set()
     ): Promise<unknown> {

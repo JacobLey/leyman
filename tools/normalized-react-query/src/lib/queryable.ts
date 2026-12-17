@@ -211,6 +211,7 @@ export abstract class Queryable<TParams, TQueryKey extends readonly unknown[], T
     public async invalidateQuery(
         queryClient: QueryClient,
         params: TParams,
+        // eslint-disable-next-line unicorn/prefer-options-parameter -- TanStack Query's own `(filters, options)`
         filters?: Omit<InvalidateQueryFilters<TQueryKey>, OverriddenQueryFilterFields>,
         options?: InvalidateOptions
     ): Promise<void> {
@@ -243,6 +244,7 @@ export abstract class Queryable<TParams, TQueryKey extends readonly unknown[], T
     public async refetchQuery(
         queryClient: QueryClient,
         params: TParams,
+        // eslint-disable-next-line unicorn/prefer-options-parameter -- TanStack Query's own `(filters, options)`
         filters?: Omit<RefetchQueryFilters<TQueryKey>, OverriddenQueryFilterFields>,
         options?: RefetchOptions
     ): Promise<void> {
@@ -275,6 +277,7 @@ export abstract class Queryable<TParams, TQueryKey extends readonly unknown[], T
     public async cancelQuery(
         queryClient: QueryClient,
         params: TParams,
+        // eslint-disable-next-line unicorn/prefer-options-parameter -- TanStack Query's own `(filters, options)`
         filters?: Omit<QueryFilters<TQueryKey>, OverriddenQueryFilterFields>,
         options?: CancelOptions
     ): Promise<void> {
@@ -333,6 +336,7 @@ export abstract class Queryable<TParams, TQueryKey extends readonly unknown[], T
     public async resetQuery(
         queryClient: QueryClient,
         params: TParams,
+        // eslint-disable-next-line unicorn/prefer-options-parameter -- TanStack Query's own `(filters, options)`
         filters?: Omit<QueryFilters<TQueryKey>, OverriddenQueryFilterFields>,
         options?: ResetOptions
     ): Promise<void> {

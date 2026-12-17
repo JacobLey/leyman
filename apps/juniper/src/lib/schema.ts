@@ -294,10 +294,12 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
         readonly types?: StandardJSONSchemaV1.Types<T['type']> | undefined;
         readonly jsonSchema: {
             readonly input: (
+                // eslint-disable-next-line unicorn/prefer-options-parameter -- Standard JSON Schema's own first parameter, then juniper's options
                 standard?: Partial<StandardJSONSchemaV1.Options>,
                 options?: Omit<ToJsonParams, 'openApi30'>
             ) => JsonSchema<T['type']>;
             readonly output: (
+                // eslint-disable-next-line unicorn/prefer-options-parameter -- Standard JSON Schema's own first parameter, then juniper's options
                 standard?: Partial<StandardJSONSchemaV1.Options>,
                 options?: Omit<ToJsonParams, 'openApi30'>
             ) => JsonSchema<T['type']>;
@@ -307,6 +309,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
         vendor: 'juniper',
         jsonSchema: {
             input: (
+                // eslint-disable-next-line unicorn/prefer-options-parameter -- Standard JSON Schema's own first parameter, then juniper's options
                 standard?: Partial<StandardJSONSchemaV1.Options>,
                 options?: Omit<ToJsonParams, 'openApi30'>
             ): JsonSchema<T['type']> => {
@@ -323,6 +326,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
                 throw new Error(`JSON Schema target: "${target}" not supported`);
             },
             output: (
+                // eslint-disable-next-line unicorn/prefer-options-parameter -- Standard JSON Schema's own first parameter, then juniper's options
                 standard?: Partial<StandardJSONSchemaV1.Options>,
                 options?: Omit<ToJsonParams, 'openApi30'>
             ): JsonSchema<T['type']> => this['~standard'].jsonSchema.input(standard, options),

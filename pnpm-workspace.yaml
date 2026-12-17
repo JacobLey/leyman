@@ -326,7 +326,7 @@ catalogs:
   eslint-rules:
     '@eslint-community/eslint-plugin-eslint-comments': ~4.8.1
     '@eslint/js': ~10.0.1
-    '@stylistic/eslint-plugin': ~5.10.0
+    '@stylistic/eslint-plugin': ~6.1.0
     '@typescript-eslint/eslint-plugin': ~8.75.0
     '@typescript-eslint/parser': ~8.75.0
     '@typescript-eslint/utils': ~8.75.0
@@ -339,7 +339,7 @@ catalogs:
     eslint-plugin-react-hooks: ~7.1.1
     eslint-plugin-regexp: ~3.3.3
     eslint-plugin-sonarjs: ~4.2.3
-    eslint-plugin-unicorn: ~79.0.0
+    eslint-plugin-unicorn: ~80.0.0
   # `@types/node` for published packages, one catalog per support floor: a package uses the one its `engines.node`
   # names (checked by `check-package`), so its source can't use an API newer than the oldest Node.js it supports.
   # The default `catalog:` follows the toolchain.

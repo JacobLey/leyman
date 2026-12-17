@@ -9,6 +9,7 @@
  */
 export class HookOrderError extends Error {
     public constructor(
+        // eslint-disable-next-line unicorn/prefer-options-parameter -- An Error's own signature: `(message, options)`
         message = 'Chained hook executed before the hook it is chained from. Ensure the test framework runs hooks in the order they are registered.',
         options?: ErrorOptions
     ) {

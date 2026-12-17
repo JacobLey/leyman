@@ -64,6 +64,7 @@ type EntryContainerFailures<C extends GenericContainer> =
         : 'notAContainer';
 type EntryLauncher = <C extends GenericContainer>(
     container: C & Invalid<EntryContainerFailures<C>>,
+    // eslint-disable-next-line unicorn/prefer-options-parameter -- The id to launch, as `container.getAsync(id)` takes it
     id?: undefined,
     options?: LaunchOptions
 ) => WrapperMain<EntryScript>;
@@ -126,6 +127,7 @@ const launchUntyped = (
     container: AsyncDisposable & {
         getAsync: (val: unknown) => Promise<Main>;
     },
+    // eslint-disable-next-line unicorn/prefer-options-parameter -- The id to launch, as `container.getAsync(id)` takes it
     id = EntryScript,
     { dispose = false }: LaunchOptions = {}
 ): WrapperMain =>
