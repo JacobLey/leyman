@@ -26,6 +26,8 @@ It follows a language-neutral [specification](https://github.com/JacobLey/leyman
 
 Don't use it for rules that need unbounded recursion or a graph search: hierarchies are facts your loaders compute.
 
+Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/lamassu/).
+
 ## Contents
 
 - [Install](#install)

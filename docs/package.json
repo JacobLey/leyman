@@ -59,6 +59,7 @@
     "juniper": "workspace:^",
     "juniper-arbitrary": "workspace:^",
     "juniper-validator": "workspace:^",
+    "lamassu": "workspace:^",
     "lease-cache": "workspace:^",
     "load-populate-files": "workspace:^",
     "mocha": "catalog:",

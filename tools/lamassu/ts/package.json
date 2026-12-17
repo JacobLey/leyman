@@ -13,7 +13,7 @@
     "url": "git+https://github.com/JacobLey/leyman.git",
     "directory": "tools/lamassu/ts"
   },
-  "homepage": "https://github.com/JacobLey/leyman/tree/main/tools/lamassu/ts#readme",
+  "homepage": "https://jacobley.github.io/leyman/packages/lamassu/",
   "bugs": {
     "url": "https://github.com/JacobLey/leyman/issues"
   },
