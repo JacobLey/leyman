@@ -1,5 +1,7 @@
 package lamassu
 
+import "reflect"
+
 // The rule builder writes a policy document (SPEC.md section 2, and section 14 for writes) from Go values, so rules
 // live in Go beside their code rules and a rule of the wrong shape doesn't compile. It mirrors the TypeScript builder's
 // vocabulary (tools/lamassu/ts/src/lib/builder.ts). It checks nothing itself: BuildPolicy writes the document as
@@ -473,9 +475,10 @@ func opNode(op OpInput) any {
 	return map[string]any{keyGroups: listOf(op.Groups, plain[string]), keyAfter: afterNode(op.After)}
 }
 
-// factTypeNode, groupNode and afterNode write null for a nil interface, which DefinePolicy rejects.
+// factTypeNode, groupNode and afterNode write null for a nil interface, or a nil pointer in one, which DefinePolicy
+// rejects.
 func factTypeNode(factType FactType) any {
-	if factType == nil {
+	if isNil(factType) {
 		return nil
 	}
 
@@ -483,7 +486,7 @@ func factTypeNode(factType FactType) any {
 }
 
 func groupNode(group Group) any {
-	if group == nil {
+	if isNil(group) {
 		return nil
 	}
 
@@ -491,11 +494,22 @@ func groupNode(group Group) any {
 }
 
 func afterNode(after AfterInput) any {
-	if after == nil {
+	if isNil(after) {
 		return nil
 	}
 
 	return after.afterNode()
+}
+
+// isNil is a nil interface, or one holding a nil pointer, whose value methods would panic.
+func isNil(value any) bool {
+	if value == nil {
+		return true
+	}
+
+	pointer := reflect.ValueOf(value)
+
+	return pointer.Kind() == reflect.Pointer && pointer.IsNil()
 }
 
 func valueTypeNode(valueType ValueType) any {

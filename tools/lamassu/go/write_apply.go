@@ -133,8 +133,17 @@ func spentError() error {
 	return usageError("the gate is spent: it applied a write, so create a new gate for whatever comes next")
 }
 
-// ready fails once the gate is spent.
+// nilGateError is a call on a nil *Gate, which is an error rather than a panic.
+func nilGateError() error {
+	return usageError("the gate is nil: create one with NewGate")
+}
+
+// ready fails for a nil gate, and once the gate is spent.
 func (g *Gate) ready() error {
+	if g == nil {
+		return nilGateError()
+	}
+
 	if g.spent.Load() {
 		return spentError()
 	}
@@ -147,6 +156,10 @@ func (g *Gate) ready() error {
 // approval holds (else [KindApply]). It is a usage error for an approval this gate didn't make, a nil applier, or a
 // spent gate, so an approval is applied at most once.
 func (g *Gate) Apply(ctx context.Context, approval *Approval, applier Applier) (Applied, error) {
+	if g == nil {
+		return Applied{}, nilGateError()
+	}
+
 	g.memo.mu.Lock()
 	held, ok := g.memo.approvals[approval]
 	g.memo.mu.Unlock()
@@ -246,6 +259,10 @@ func UnsafeRawWrite[T any](ctx context.Context, gate *Gate, resource, reason str
 	write func(ctx context.Context) (T, error),
 ) (T, error) {
 	var zero T
+
+	if gate == nil {
+		return zero, nilGateError()
+	}
 
 	compiled, err := gate.policy.resource(resource)
 	if err != nil {

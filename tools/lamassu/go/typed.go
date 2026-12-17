@@ -164,6 +164,10 @@ func (t *Table[Row, Key]) KeyCandidates(keys []Key) Candidates {
 
 // on fails unless the gate decides the policy the table is bound to: another policy's columns may differ.
 func (t *Table[Row, Key]) on(gate *Gate) error {
+	if gate == nil {
+		return nilGateError()
+	}
+
 	if gate.policy != t.policy {
 		return usageError("%s is bound to another policy than the gate's", t.resource.name)
 	}
@@ -276,7 +280,7 @@ func checkField(resource *compiledResource, goType reflect.Type, field reflect.S
 ) error {
 	fieldType := field.Type
 	if patch {
-		if !fieldType.Implements(reflect.TypeFor[patchField]()) {
+		if !isField(fieldType) {
 			return usageError("%s.%s must be a lamassu.Field, as a patch's fields are", goType, field.Name)
 		}
 
@@ -290,6 +294,12 @@ func checkField(resource *compiledResource, goType reflect.Type, field reflect.S
 	}
 
 	return nil
+}
+
+// isField is a [Field] of some type: not a pointer to one, nor a struct embedding one.
+func isField(goType reflect.Type) bool {
+	return goType.Kind() == reflect.Struct && goType.PkgPath() == reflect.TypeFor[Field[bool]]().PkgPath() &&
+		strings.HasPrefix(goType.Name(), "Field[") && goType.Implements(reflect.TypeFor[patchField]())
 }
 
 func fitsColumn(goType reflect.Type, typ *valueType) bool {

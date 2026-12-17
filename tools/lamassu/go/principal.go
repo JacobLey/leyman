@@ -133,12 +133,24 @@ type checkedPrincipal struct {
 	play    play
 }
 
+// isPrincipalValue is one of the four kinds of principal. A pointer to one, typed nil or not, isn't a principal: the
+// gate tells the kinds apart by their values.
+func isPrincipalValue(principal Principal) bool {
+	switch principal.(type) {
+	case User, Delegated, Service, UnboundedService:
+		return true
+	default:
+		return false
+	}
+}
+
 // checkPrincipal checks a principal (SPEC.md section 7.1): its subject has the policy's subject type, its names
 // aren't blank, and its scope names only views and write ops of the policy.
 func (p *Policy) checkPrincipal(principal Principal) (checkedPrincipal, error) {
 	out := checkedPrincipal{subject: nil, scope: nil, play: playAllow}
-	if principal == nil {
-		return out, usageError("principal is required: a User, Delegated, Service or UnboundedService")
+	if !isPrincipalValue(principal) {
+		return out, usageError("principal is required: a User, Delegated, Service or UnboundedService, not %T",
+			principal)
 	}
 
 	fields := principal.principal()
