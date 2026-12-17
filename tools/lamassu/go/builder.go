@@ -288,7 +288,8 @@ type WritesInput struct {
 	Upsert *UpsertInput
 }
 
-// RuleSetInput is a write's rules: it is allowed when an allow rule holds and no deny rule does.
+// RuleSetInput is a write's rules: it is allowed when an allow rule holds and no deny rule does. So the zero
+// RuleSetInput allows nothing: a resource that leaves Update or Delete out denies every update or every delete.
 type RuleSetInput struct {
 	Allow []Rule
 	Deny  []Rule
@@ -342,7 +343,8 @@ func (g TransitionGroup[T]) groupNode() map[string]any {
 	return map[string]any{keyColumns: listOf(g.Columns, plain[string]), keyTransitions: listOf(g.Transitions, transitionNode[T])}
 }
 
-// Transition is one change a TransitionGroup allows, and its rules.
+// Transition is one change a TransitionGroup allows, and its rules. From and To are both always written, so a field
+// left out is its zero value: Transition[bool]{To: true} is the change from false to true.
 type Transition[T Scalar] struct {
 	From  T
 	To    T

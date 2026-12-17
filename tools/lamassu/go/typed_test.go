@@ -408,7 +408,7 @@ func TestTypedUpdate(t *testing.T) {
 	gate = tables.ada(t)
 
 	archiving, err := lamassu.Update(t.Context(), gate, tables.edit, tables.nothing, documentKey{ID: "d1"},
-		editPatch{Title: lamassu.Field[string]{Value: "", Set: false}, ArchivedAt: lamassu.To(&archived)})
+		editPatch{Title: lamassu.Field[string]{}, ArchivedAt: lamassu.To(&archived)})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -495,7 +495,7 @@ func TestTypedApplyContract(t *testing.T) {
 // typedCalls are one of each typed call, on rows the gate never decides: each is refused first.
 func typedCalls(ctx context.Context, tables *writeTables) map[string]func(gate *lamassu.Gate) error {
 	key, row := documentKey{ID: "d1"}, firstDocument()
-	patch := editPatch{Title: lamassu.To("Plan"), ArchivedAt: lamassu.Field[*time.Time]{Value: nil, Set: false}}
+	patch := editPatch{Title: lamassu.To("Plan"), ArchivedAt: lamassu.Field[*time.Time]{}}
 	fetch := func(context.Context, lamassu.CandidateRequest) (lamassu.Candidates, error) {
 		return tables.documents.Candidates(nil), errApp
 	}
@@ -569,7 +569,7 @@ func TestTypedTablesMatch(t *testing.T) {
 
 	tables := newWriteTables(t)
 	ctx, key := t.Context(), documentKey{ID: "d1"}
-	patch := editPatch{Title: lamassu.To("Plan"), ArchivedAt: lamassu.Field[*time.Time]{Value: nil, Set: false}}
+	patch := editPatch{Title: lamassu.To("Plan"), ArchivedAt: lamassu.Field[*time.Time]{}}
 	shareRow := share{DocumentID: "d1", Grantee: "bob", Grants: nil, ExpiresAt: nil, GrantedBy: "ada"}
 	otherShares := lamassu.MustProject[share](lamassu.MustBind[share, shareKey](tables.lab.policy, "share"), "entry")
 	otherDocuments := lamassu.MustProject[struct{}](lamassu.MustBind[document, documentKey](tables.lab.policy,

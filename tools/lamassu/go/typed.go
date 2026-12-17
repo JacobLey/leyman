@@ -33,20 +33,26 @@ type Op[Patch, Row, Key any] struct {
 	codec *codec
 }
 
-// Field is a column of a patch: Set false leaves the column as it is, so a patch sets only what it names.
+// Field is a column of a patch. The zero Field leaves the column as it is, so a patch sets only what it names, and
+// only [To] makes one that sets it: there is no way to write a value that is then silently ignored.
 type Field[T any] struct {
-	Value T
-	Set   bool
+	value T
+	set   bool
 }
 
 // To is a patch field that sets the column to value.
 func To[T any](value T) Field[T] {
-	return Field[T]{Value: value, Set: true}
+	return Field[T]{value: value, set: true}
+}
+
+// Get is the value the field sets the column to, and whether it sets it at all.
+func (f Field[T]) Get() (T, bool) { //nolint:ireturn // T is the column's own type, not an interface
+	return f.value, f.set
 }
 
 // given is what a patch field sets, which the codec reads without knowing T.
 func (f Field[T]) given() (any, bool) {
-	return f.Value, f.Set
+	return f.Get()
 }
 
 type patchField interface {
