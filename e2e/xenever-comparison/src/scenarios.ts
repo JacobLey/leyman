@@ -126,14 +126,20 @@ const xsdNamespace = 'http://www.w3.org/2001/XMLSchema';
  * An XSD document.
  *
  * @param body - lines of the components it declares
- * @param targetNamespace - its target namespace, with elements qualified, or none
- * @param prefixes - other namespaces it refers to, by prefix
+ * @param options - what else it declares
+ * @param options.targetNamespace - its target namespace, with elements qualified, or none
+ * @param options.prefixes - other namespaces it refers to, by prefix
  * @returns the text of the XSD
  */
 const xsd = (
     body: readonly string[],
-    targetNamespace?: string,
-    prefixes: Readonly<Record<string, string>> = {}
+    {
+        targetNamespace,
+        prefixes = {},
+    }: {
+        readonly targetNamespace?: string;
+        readonly prefixes?: Readonly<Record<string, string>>;
+    } = {}
 ): string =>
     [
         [
@@ -255,7 +261,7 @@ const poSchema = {
                 '  </xs:restriction>',
                 '</xs:simpleType>',
             ],
-            poNamespace
+            { targetNamespace: poNamespace }
         ),
     },
     entry: poPath,
@@ -526,7 +532,7 @@ const namespaces: Scenario = {
                     '  </xs:complexType>',
                     '</xs:element>',
                 ],
-                invoiceNamespace
+                { targetNamespace: invoiceNamespace }
             ),
         },
         entry: '/schemas/invoice.xsd',
@@ -942,8 +948,7 @@ const includeImport: Scenario = {
                     '  </xs:complexType>',
                     '</xs:element>',
                 ],
-                shopNamespace,
-                { c: commonNamespace }
+                { targetNamespace: shopNamespace, prefixes: { c: commonNamespace } }
             ),
             '/schemas/shop/types.xsd': xsd(
                 [
@@ -954,7 +959,7 @@ const includeImport: Scenario = {
                     '  </xs:sequence>',
                     '</xs:complexType>',
                 ],
-                shopNamespace
+                { targetNamespace: shopNamespace }
             ),
             '/schemas/common/address.xsd': xsd(
                 [
@@ -973,7 +978,7 @@ const includeImport: Scenario = {
                     '  </xs:restriction>',
                     '</xs:simpleType>',
                 ],
-                commonNamespace
+                { targetNamespace: commonNamespace }
             ),
         },
         entry: '/schemas/shop/order.xsd',
@@ -1218,7 +1223,7 @@ const wildcard = (processContents: 'lax' | 'strict'): Scenario => ({
                     '  </xs:complexType>',
                     '</xs:element>',
                 ],
-                envelopeNamespace
+                { targetNamespace: envelopeNamespace }
             ),
             '/schemas/body.xsd': xsd(
                 [
@@ -1230,7 +1235,7 @@ const wildcard = (processContents: 'lax' | 'strict'): Scenario => ({
                     '  </xs:complexType>',
                     '</xs:element>',
                 ],
-                bodyNamespace
+                { targetNamespace: bodyNamespace }
             ),
         },
         entry: '/schemas/envelope.xsd',
