@@ -44,8 +44,8 @@ subject. They never read a clock or do I/O.
 
 ## 2. Policy documents
 
-A policy is plain data (JSON, or anything that parses to the same values). The TypeScript builder writes one, and an
-imported spec file is one; both are checked and evaluated the same way. Its JSON Schema is published as
+A policy is plain data (JSON, or anything that parses to the same values). The TypeScript and Go builders write one,
+and an imported spec file is one; all are checked and evaluated the same way. Its JSON Schema is published as
 `lamassu/policy.schema.json`. Ordered things are arrays, because order matters (tiers, the load log, rule order in
 verdicts) and some languages' maps have none. The order of an object's keys (`resources`, `columns`, `views`, a
 record's `fields`) means nothing: wherever this specification walks an object, in checking and in every derivation, it
