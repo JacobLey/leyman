@@ -32,13 +32,12 @@ const put = (hash: string, body: string, token?: string): Request =>
     });
 
 suite('nx-cache-worker', () => {
-    const withWorker = before(async () => {
-        const issuer = await startIssuer();
-        const { env, miniflare } = await startWorker(issuer.url);
-        return { env, issuer, miniflare };
-    });
-    withWorker.after(async ({ issuer, miniflare }) => {
+    const withIssuer = before(async () => ({ issuer: await startIssuer() }));
+    const withWorker = withIssuer.before(async ({ issuer }) => startWorker(issuer.url));
+    withWorker.after(async ({ miniflare }) => {
         await miniflare.dispose();
+    });
+    withIssuer.after(async ({ issuer }) => {
         await issuer.close();
     });
 
