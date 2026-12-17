@@ -126,10 +126,13 @@ jobs:
             timeout 10m tail --pid="$pid" -f /dev/null || echo "::warning::Nx cache server was still refreshing results after 10 minutes"
           fi
 
-      # A background process's output is lost once the step that started it ends
+      # A background process's output is lost once the step that started it ends. A result the hosted cache refused
+      # (one over its 100 MB request limit) is never read from it, so each refused upload is also a warning
       - name: Show Nx cache server log
         if: ${{ !cancelled() }}
-        run: cat "$RUNNER_TEMP/nx-cache-server.log"
+        run: |
+          cat "$RUNNER_TEMP/nx-cache-server.log"
+          sed -n 's/^\(Writing .* upstream failed.*\)$/::warning title=Nx cache upload failed::\1/p' "$RUNNER_TEMP/nx-cache-server.log"
 
   # The support floor and generated config checks, on their own runner: `floor-types` runs a `tsc` per CPU for
   # minutes, which on `test`'s runner slowed tests past their timeouts. Gates the same jobs `test` does
@@ -185,9 +188,12 @@ jobs:
             timeout 10m tail --pid="$pid" -f /dev/null || echo "::warning::Nx cache server was still refreshing results after 10 minutes"
           fi
 
+      # As in `test`
       - name: Show Nx cache server log
         if: ${{ !cancelled() }}
-        run: cat "$RUNNER_TEMP/nx-cache-server.log"
+        run: |
+          cat "$RUNNER_TEMP/nx-cache-server.log"
+          sed -n 's/^\(Writing .* upstream failed.*\)$/::warning title=Nx cache upload failed::\1/p' "$RUNNER_TEMP/nx-cache-server.log"
 
   # Opens (or updates) a "Version Packages" PR applying pending changesets
   version:

@@ -234,7 +234,11 @@ const writeUpstream = async (hash, file) => {
         // Read rather than canceled: it's short, and canceling breaks the connection mid-response
         const text = await response.text();
         if (response.status !== 200 && response.status !== 409) {
-            console.error(`Writing ${hash} upstream failed: HTTP ${response.status} ${text}`);
+            // On one line, which CI turns into a warning, so a body of HTML (Cloudflare's 413) doesn't split it
+            const body = text.replaceAll(/<[^>]*>/gv, ' ').replaceAll(/\s+/gv, ' ').trim();
+            console.error(
+                `Writing ${hash} (${(size / 1e6).toFixed(1)} MB) upstream failed: HTTP ${response.status} ${body}`
+            );
         }
         return response.status === 200;
     } catch (err) {

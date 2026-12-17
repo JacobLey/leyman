@@ -25,6 +25,7 @@ Nx never talks to the Worker. Each devcontainer, and CI's runner, already runs a
 - Writes go to the Worker only from CI on `main`, after the result is stored locally. The cache server requests its own GitHub OIDC token for each upload, because a token lasts only minutes, which is longer than a CI run's first upload but shorter than the whole run.
 - Results in use are uploaded again before they expire. Nx only uploads a task it ran, and not one it read from the cache, so a result `main` keeps reading would still expire 7 days after it was stored. To avoid that, in CI on `main` the cache server uploads a result it serves once it is 5 days old, and the Worker accepts a result that old being replaced. The upload happens in the background so tasks don't wait, and the job waits for those uploads before it ends. CI also runs nightly on `main` and writes like a push, so results stay warm through a week without pushes.
 - If the Worker fails, Nx sees a cache miss rather than an error, and runs the task itself.
+- Cloudflare refuses an upload over 100 MB, so a larger result stays in the runner's cache only. CI turns each refused upload in the cache server's log into a warning on the run.
 
 Dagger still talks only to the runner's cache server, so no credential ever enters Dagger.
 
