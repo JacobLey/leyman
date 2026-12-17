@@ -192,9 +192,7 @@ func (p *Policy) checkPrincipal(principal Principal) (checkedPrincipal, error) {
 
 func (p *Policy) subjectOf(value any) (any, bool) {
 	if p.doc.subject == scalarString {
-		text, ok := value.(string)
-
-		return text, ok
+		return stringOf(value)
 	}
 
 	return safeInteger(value)

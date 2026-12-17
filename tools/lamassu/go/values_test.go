@@ -1,0 +1,73 @@
+package lamassu_test
+
+import (
+	"reflect"
+	"testing"
+
+	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
+)
+
+// OwnerID is a named string type, as an app's ids often are.
+type OwnerID string
+
+// taggedGate is a gate for the subject over notes with tags, which their owner sees.
+//
+//nolint:exhaustruct_v5 // The policy leaves out what it doesn't use
+func taggedGate(t *testing.T, subject any) *lamassu.Gate {
+	t.Helper()
+
+	owner := lamassu.Rule{Name: "owner", Condition: lamassu.Eq(lamassu.Col("owner"), lamassu.Subject())}
+	policy := mustDefine(t, lamassu.BuildPolicy(lamassu.PolicyInput{
+		Subject: lamassu.TypeString,
+		Resources: map[string]lamassu.ResourceInput{"note": {
+			Key:     []string{"id"},
+			Columns: map[string]lamassu.ValueType{"id": "string", "owner": "string", "tags": "set<string>"},
+			Views: map[string]lamassu.ViewInput{
+				"card": {Columns: []string{"id", "tags"}, Allow: []lamassu.Rule{owner}},
+			},
+		}},
+	}))
+
+	gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
+		Principal: lamassu.User{ID: subject}, Now: notesNow(), Sources: lamassu.Sources{Facts: nil, Resources: nil},
+		Audit: noAudit,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return gate
+}
+
+// TestValuesKeepTheirTypes hands in sets of several Go types and named strings: the gate reads each as its value, and
+// hands back a copy of what it was given, of the same type.
+func TestValuesKeepTheirTypes(t *testing.T) {
+	t.Parallel()
+
+	card := lamassu.Views{Required: []string{"card"}, Optional: nil}
+
+	for _, subject := range []any{"ada", OwnerID("ada")} {
+		for _, tags := range []any{[]string{"a"}, [1]string{"a"}, []OwnerID{"a"}, []any{"a"}} {
+			given := map[string]any{"id": "n1", "owner": OwnerID("ada"), "tags": tags}
+
+			result, err := taggedGate(t, subject).Filter(t.Context(), "note", []map[string]any{given}, card)
+			if err != nil || len(result.Visible) != 1 {
+				t.Fatalf("%T, %T: %v, %v", subject, tags, result, err)
+			}
+
+			if got := result.Visible[0]["tags"]; !reflect.DeepEqual(got, tags) {
+				t.Errorf("%T came back as %T", tags, got)
+			}
+		}
+	}
+
+	given := []string{"a"}
+	result, _ := taggedGate(t, "ada").Filter(t.Context(), "note", []map[string]any{
+		{"id": "n1", "owner": "ada", "tags": given},
+	}, card)
+	result.Visible[0]["tags"].([]string)[0] = "changed" //nolint:forcetypeassert // A []string, as checked above
+
+	if given[0] != "a" {
+		t.Error("the set handed back is the caller's own slice")
+	}
+}

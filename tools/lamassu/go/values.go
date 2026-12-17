@@ -70,12 +70,9 @@ func checkSet(typ *valueType, value any) (checked, string) {
 	}
 
 	elements := make([]any, list.Len())
-	raw := make([]any, list.Len())
 
 	for index := range elements {
-		raw[index] = list.Index(index).Interface()
-
-		element, ok := scalarOf(typ.scalar, raw[index])
+		element, ok := scalarOf(typ.scalar, list.Index(index).Interface())
 		if !ok {
 			return checked{value: nil, raw: nil}, fmt.Sprintf("must be an array of %ss, got %s", typ.scalar,
 				describeValue(value))
@@ -84,7 +81,15 @@ func checkSet(typ *valueType, value any) (checked, string) {
 		elements[index] = element
 	}
 
-	return checked{value: newValueSet(elements), raw: raw}, ""
+	// A copy of the caller's set, of the caller's type: a []string stays a []string
+	raw := reflect.New(list.Type()).Elem()
+	if list.Kind() == reflect.Slice {
+		raw = reflect.MakeSlice(list.Type(), list.Len(), list.Len())
+	}
+
+	reflect.Copy(raw, list)
+
+	return checked{value: newValueSet(elements), raw: raw.Interface()}, ""
 }
 
 func checkRecord(typ *valueType, value any) (checked, string) {
@@ -115,9 +120,7 @@ func checkRecord(typ *valueType, value any) (checked, string) {
 func scalarOf(scalar string, value any) (any, bool) {
 	switch scalar {
 	case scalarString:
-		text, ok := value.(string)
-
-		return text, ok
+		return stringOf(value)
 	case scalarBoolean:
 		flag, ok := value.(bool)
 
@@ -129,6 +132,20 @@ func scalarOf(scalar string, value any) (any, bool) {
 	}
 
 	return safeInteger(value)
+}
+
+// stringOf is a string, or a value of a named string type (type ID string) as a plain string.
+func stringOf(value any) (string, bool) {
+	if text, ok := value.(string); ok {
+		return text, true
+	}
+
+	named := reflect.ValueOf(value)
+	if named.Kind() != reflect.String {
+		return "", false
+	}
+
+	return named.String(), true
 }
 
 func describeValue(value any) string {
