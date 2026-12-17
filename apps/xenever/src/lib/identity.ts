@@ -443,7 +443,7 @@ export class IdentityScope {
      * the constraint it refers to.
      *
      * @param node - the element declaring it
-     * @param constraint - the keyref
+     * @param constraint - the keyref, whose selector and fields pick the elements and values checked
      * @param refer - the constraint it refers to
      * @param refer.id - its id
      * @param refer.label - how errors name it

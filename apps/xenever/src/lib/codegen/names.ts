@@ -78,7 +78,7 @@ const reservedTypes: ReadonlySet<string> = new Set([
 /**
  * Characters that can't be in an identifier: XML names may also hold `-`, `.` and a few others.
  */
-const nonIdentifier = /[^\p{ID_Continue}$]+/gv;
+const nonIdentifier = /[^\p{ID_Continue}$]+/v;
 
 /**
  * Characters that may start an identifier.

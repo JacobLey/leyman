@@ -631,7 +631,7 @@ export class SimpleTypeBuilder {
      * @param at - the `xs:restriction` element
      * @param construct - it, read
      * @param inline - the anonymous type, if any
-     * @returns the base type
+     * @returns the simple type it restricts, built if it is the anonymous one
      */
     #base(at: Located, construct: Construct, inline: Located | null): SimpleType {
         const baseAttribute = construct.attributes.get('base');

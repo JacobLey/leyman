@@ -1485,7 +1485,7 @@ export class SchemaBuilder {
      * @param isComplete - whether a complex type must be filled in already, as a base type must
      * @param text - the QName, when the attribute holds a list of them
      * @param derivation - how the type is derived from, if it is
-     * @returns the type
+     * @returns the built-in, simple or complex type of that name, a complex one filled in when `isComplete`
      * @throws {XeneverInvalidSchemaError} when it names no type, or one final for the derivation
      */
     #typeByQName(
@@ -1559,7 +1559,7 @@ export class SchemaBuilder {
      *
      * @param at - its `xs:simpleType` element
      * @param isGlobal - whether it is named
-     * @returns the type
+     * @returns the same object for every use of `at`
      * @throws {XeneverInvalidSchemaError} when it is defined in terms of itself
      */
     #simpleType(at: Located, isGlobal: boolean): SimpleType {
@@ -1582,7 +1582,7 @@ export class SchemaBuilder {
      *
      * @param at - its `xs:complexType` element
      * @param isGlobal - whether it is named
-     * @returns the type
+     * @returns the same object for every use of `at`, filled in later unless it already is
      */
     #complexType(at: Located, isGlobal: boolean): ComplexType {
         let type = this.#complexTypes.get(at.node);
@@ -1630,7 +1630,7 @@ export class SchemaBuilder {
      *
      * @param at - the declaration
      * @param construct - it, read
-     * @returns the type
+     * @returns a simple or complex type, the substitution group head's when it has none of its own
      */
     #elementType(at: Located, construct: Construct): Type {
         const typeAttribute = construct.attributes.get('type');
@@ -1767,7 +1767,7 @@ export class SchemaBuilder {
      * @param construct - it, read
      * @param nameAttribute - its `name`
      * @param occurs - its occurrences
-     * @returns the declaration
+     * @returns the IR element, with its type, value constraint and identity constraints
      */
     #localDeclaration(
         at: Located,
@@ -1817,7 +1817,7 @@ export class SchemaBuilder {
      * prefixes they use from the scope of each `xs:selector` and `xs:field`.
      *
      * @param at - its `xs:key`, `xs:keyref` or `xs:unique` element
-     * @returns the constraint
+     * @returns the IR identity constraint, with its selector and field paths and the prefixes they use
      * @throws {XeneverInvalidSchemaError} when its name is taken, or a path is invalid or uses an unbound prefix
      * @throws {XeneverUnsupportedError} when its paths bind one prefix to different namespaces
      */
@@ -1940,7 +1940,7 @@ export class SchemaBuilder {
      *
      * @param at - the declaration
      * @param construct - it, read
-     * @returns the type
+     * @returns a simple type, `xs:anySimpleType` when it has none of its own
      */
     #attributeType(at: Located, construct: Construct): SimpleType {
         const typeAttribute = construct.attributes.get('type');
@@ -2379,7 +2379,7 @@ export class SchemaBuilder {
      * Builds the model group of a named group, once.
      *
      * @param at - its `xs:group` element
-     * @returns the model group
+     * @returns the same object for every reference to the group
      * @throws {XeneverInvalidSchemaError} when it refers to itself
      */
     #groupModel(at: Located): ModelGroup {
