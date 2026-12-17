@@ -53,7 +53,7 @@ type Format = KnownFormat | (string & {});
 
 interface StringParams<T extends string, N extends boolean> extends SchemaParams<Nullable<T, N>> {
     /**
-     * Content encoding.
+     * Encoding of binary data held in the string, such as `base64`, emitted as `contentEncoding`. `null` for none.
      */
     contentEncoding?: string | null;
     contentMediaType?: string | null;

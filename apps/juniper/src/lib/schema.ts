@@ -1287,8 +1287,8 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * Add a definition to `definitions`, serializing it the first time it is used.
      *
      * @param definitions - definitions collector
-     * @param name - definition name
-     * @param schema - definition schema
+     * @param name - key it is stored under, and referenced by after `definitions.path`
+     * @param schema - schema serialized as the definition's JSON
      * @param params - serialization params
      * @throws {Error} when a different schema is already defined with `name`
      */
@@ -1347,7 +1347,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      *
      * @param params - serialization params
      * @param [isPossible] - whether the schema may accept `null` (the default), or (`false`) surely does
-     * @returns nullable
+     * @returns whether `null` is added to the schema's `type` (or `nullable` for OpenAPI 3.0)
      */
     #getNullable(params: SerializationParams, isPossible = true): boolean {
         if (typeof params.composition?.type === 'string' && !params.composition.nullable) {
@@ -1434,7 +1434,8 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * Other types will be returned unchanged.
      *
      * @param params - serialization params
-     * @returns schema type
+     * @returns `type` to emit: `integer` in place of `number` when the conditions allow, else the schema's own (`null`
+     * for none)
      */
     #getSchemaType(params: SerializationParams): JsonSchemaType | null {
         const { schemaType } = this;
