@@ -73,16 +73,6 @@ const (
 	PostgresShapeAny PostgresShape = "any"
 )
 
-// PostgresOrder is the order of a page, by the resource's key.
-type PostgresOrder string
-
-const (
-	// PostgresAscending orders a page by ascending key.
-	PostgresAscending PostgresOrder = "asc"
-	// PostgresDescending orders a page by descending key.
-	PostgresDescending PostgresOrder = "desc"
-)
-
 // WhereOptions are a [PostgresTranslator.Where] fragment's.
 type WhereOptions struct {
 	// Alias is the table's alias in the query around the fragment, a lowercase identifier: "" is "t".
@@ -98,11 +88,12 @@ type WhereOptions struct {
 type PageQueryOptions struct {
 	// Limit is the most rows the page holds: a positive integer.
 	Limit int
-	// After holds the key of the last row of the page before (it may hold other columns, which aren't read), or is
-	// nil for the first page.
+	// After holds the position of the last row of the page before, the key's columns and then the order's (it may
+	// hold other columns, which aren't read, so the row itself serves), or is nil for the first page.
 	After map[string]any
-	// Order is the page's order by key: "" is [PostgresAscending].
-	Order PostgresOrder
+	// Order is the page's order, then the key ascending, checked as [Gate.Page] checks it against the scope's views;
+	// nil is key order. A descending key is []PageOrder{{Column: "id", Direction: Desc}}.
+	Order []PageOrder
 }
 
 // PostgresTranslator turns scopes of one policy into Postgres SQL. Each method selects the same rows: every row the
@@ -449,8 +440,10 @@ func isAlias(alias string) bool {
 	return true
 }
 
-// Page writes a page of candidate rows, every column under its policy name, in key order: one `SELECT` per branch of
-// the scope, merged by `UNION`, so each can use its own index.
+// Page writes a page of candidate rows, every column under its policy name, in the order and then by key ascending
+// (by key alone without one): one `SELECT` per branch of the scope, each ordered and limited, merged by `UNION` under
+// the same order, so each can use its own index. Each of After's position columns must hold a value of its type, as
+// the gate reads it (SPEC.md section 13, "Pages").
 func (t *PostgresTranslator) Page(scope Scope, options PageQueryOptions) (PostgresQuery, error) {
 	resource, binding, err := t.resourceOf(scope)
 	if err != nil {
@@ -461,25 +454,46 @@ func (t *PostgresTranslator) Page(scope Scope, options PageQueryOptions) (Postgr
 		return PostgresQuery{}, usageError("Limit must be a positive integer")
 	}
 
-	if options.Order != "" && options.Order != PostgresAscending && options.Order != PostgresDescending {
-		return PostgresQuery{}, usageError("Order must be %q or %q", PostgresAscending, PostgresDescending)
+	required := make([]*compiledView, len(scope.Views))
+
+	for index, name := range scope.Views {
+		view, isKnown := resource.views[name]
+		if !isKnown {
+			return PostgresQuery{}, usageError("the scope's view %s isn't a view of %s", jsonText(name), resource.name)
+		}
+
+		required[index] = view
+	}
+
+	order, err := checkOrder(resource, required, options.Order)
+	if err != nil {
+		return PostgresQuery{}, err
 	}
 
 	var after *prepared
 
 	if options.After != nil {
-		after, err = prepare(resource, options.After, resource.key, func(column, message string) error {
-			return usageError("After must hold the key: %s %s", column, message)
-		})
+		after, err = prepare(resource, options.After, positionColumns(resource, order),
+			func(column, message string) error {
+				return usageError("After must hold the position: %s %s", column, message)
+			})
 		if err != nil {
 			return PostgresQuery{}, err
 		}
 	}
 
+	// The order, then the key columns it doesn't hold, ascending, so no two rows tie
+	sorted := order
+
+	for _, column := range resource.key {
+		if !slices.ContainsFunc(order, func(entry PageOrder) bool { return entry.Column == column }) {
+			sorted = append(sorted, PageOrder{Column: column, Direction: Asc, Nulls: ""})
+		}
+	}
+
 	query := t.writer(scope, false)
 	paging := &pageWriter{
-		query: query, resource: resource, binding: binding, after: after, limit: options.Limit,
-		isDescending: options.Order == PostgresDescending,
+		query: query, resource: resource, binding: binding, after: after, limit: options.Limit, sorted: sorted,
 	}
 
 	return finish(paging.write(scope.Branches), query.values, 1), nil
@@ -487,48 +501,123 @@ func (t *PostgresTranslator) Page(scope Scope, options PageQueryOptions) (Postgr
 
 // pageWriter writes a page query.
 type pageWriter struct {
-	query        *queryWriter
-	resource     *compiledResource
-	binding      PostgresResource
-	after        *prepared
-	limit        int
-	isDescending bool
+	query    *queryWriter
+	resource *compiledResource
+	binding  PostgresResource
+	after    *prepared
+	limit    int
+	// sorted are the columns the page is ordered by: the order's, then the key's it doesn't hold.
+	sorted []PageOrder
 }
 
-func (p *pageWriter) orderBy(key []string) string {
-	direction := " ASC"
-	if p.isDescending {
-		direction = " DESC"
+// sortKey is what a column is ordered by, and compared with a position as: a `timestamptz` column as its millisecond,
+// the time a position holds, since ordered by its microseconds rows within one millisecond would come in another order
+// than their positions, and a page would skip or repeat them (SPEC.md section 13, "Pages"). The three-argument
+// `date_trunc` is immutable, so an expression index on it serves the order.
+func (p *pageWriter) sortKey(column, sql string) string {
+	if slices.Contains(p.binding.Timestamptz, column) {
+		return "date_trunc('milliseconds', " + sql + ", 'UTC')"
 	}
 
-	parts := make([]string, len(key))
-	for index, column := range key {
-		parts[index] = column + direction
+	return sql
+}
+
+// orderBy orders by each sorted column, as sqlOf reads it, saying where a nullable one's nulls go rather than leaning
+// on Postgres's default, which differs by direction.
+func (p *pageWriter) orderBy(sqlOf func(column string) string) string {
+	parts := make([]string, len(p.sorted))
+
+	for index, entry := range p.sorted {
+		part := p.sortKey(entry.Column, sqlOf(entry.Column)) + map[Direction]string{Asc: " ASC", Desc: " DESC"}[entry.Direction]
+		if entry.Nulls != "" {
+			part += map[Nulls]string{NullsFirst: " NULLS FIRST", NullsLast: " NULLS LAST"}[entry.Nulls]
+		}
+
+		parts[index] = part
 	}
 
 	return "ORDER BY " + strings.Join(parts, ", ")
 }
 
-func (p *pageWriter) selectBranches(branches []Filter) string {
-	conditions := []string{p.query.where("t", branches)}
-	ownKey := make([]string, len(p.resource.key))
-	last := make([]string, len(p.resource.key))
+// own is a column of the page's table as it is ordered.
+func (p *pageWriter) own(column string) string {
+	return p.sortKey(column, columnOf(p.binding, "t", column))
+}
 
-	for index, column := range p.resource.key {
-		ownKey[index] = columnOf(p.binding, "t", column)
+// position is a value of the position as its column is compared: a time as `to_timestamp`.
+func (p *pageWriter) position(column string) string {
+	parameter := p.query.parameter(p.after.values[column])
+	if slices.Contains(p.binding.Timestamptz, column) {
+		return "to_timestamp(" + parameter + " / 1000.0)"
 	}
 
+	return parameter
+}
+
+// afterSQL selects the rows strictly after the position: a row comparison when every column goes one way and none is
+// nullable, so an index range serves it, and otherwise column by column, `after(i) = beyond(i) OR (same(i) AND
+// after(i + 1))`, with nulls where the order puts them (SPEC.md section 13, "Pages").
+func (p *pageWriter) afterSQL() string {
+	direction := p.sorted[0].Direction
+	if !slices.ContainsFunc(p.sorted, func(entry PageOrder) bool {
+		return entry.Direction != direction || entry.Nulls != ""
+	}) {
+		own, values := make([]string, len(p.sorted)), make([]string, len(p.sorted))
+		for index, entry := range p.sorted {
+			own[index], values[index] = p.own(entry.Column), p.position(entry.Column)
+		}
+
+		return joinSQL(own, ", ") + map[Direction]string{Asc: " > ", Desc: " < "}[direction] + joinSQL(values, ", ")
+	}
+
+	// From the last column back: after this column's value, or equal to it and after it in the columns that follow
+	rest := ""
+
+	for _, entry := range slices.Backward(p.sorted) {
+		beyond, same := p.beyond(entry)
+		if rest == "" {
+			rest = beyond
+
+			continue
+		}
+
+		then := "(" + same + " AND " + rest + ")"
+		if beyond == sqlFalse {
+			rest = then
+		} else {
+			rest = "(" + beyond + " OR " + then + ")"
+		}
+	}
+
+	return rest
+}
+
+// beyond is when a row is beyond the position in one column, and same when it is level with it there. Nulls are
+// level with each other, and come before every value with nulls first, after with nulls last, whatever the direction.
+func (p *pageWriter) beyond(entry PageOrder) (string, string) {
+	own := p.own(entry.Column)
+
+	if p.after.values[entry.Column] == nil {
+		if entry.Nulls == NullsFirst {
+			return own + " IS NOT NULL", own + " IS NULL"
+		}
+
+		return sqlFalse, own + " IS NULL"
+	}
+
+	beyond := own + map[Direction]string{Asc: " > ", Desc: " < "}[entry.Direction] + p.position(entry.Column)
+	if entry.Nulls == NullsLast {
+		beyond = "(" + beyond + " OR " + own + " IS NULL)"
+	}
+
+	return beyond, own + " = " + p.position(entry.Column)
+}
+
+func (p *pageWriter) selectBranches(branches []Filter) string {
+	conditions := []string{p.query.where("t", branches)}
+
 	if p.after != nil {
-		for index, column := range p.resource.key {
-			last[index] = p.query.parameter(p.after.key[column])
-		}
-
-		operator := " > "
-		if p.isDescending {
-			operator = " < "
-		}
-
-		conditions = append(conditions, joinSQL(ownKey, ", ")+operator+joinSQL(last, ", "))
+		conditions = append(conditions, p.afterSQL())
 	}
 
 	columns := slices.SortedFunc(slices.Values(p.resource.columnNames), byCodeUnit)
@@ -540,7 +629,8 @@ func (p *pageWriter) selectBranches(branches []Filter) string {
 
 	return strings.Join([]string{
 		"SELECT", strings.Join(selected, ", "), "FROM", tableOf(p.binding.Schema, p.binding.Table), "t WHERE",
-		andSQL(conditions), p.orderBy(ownKey), "LIMIT", p.query.parameter(p.limit),
+		andSQL(conditions), p.orderBy(func(column string) string { return columnOf(p.binding, "t", column) }),
+		"LIMIT", p.query.parameter(p.limit),
 	}, " ")
 }
 
@@ -549,16 +639,11 @@ func (p *pageWriter) write(branches []Filter) string {
 		return p.selectBranches(branches)
 	}
 
-	// One query per branch, each able to use its own index, merged in key order
+	// One query per branch, each able to use its own index, merged in the same order, by the columns as selected
 	selects := make([]string, len(branches))
 
 	for index, branch := range branches {
 		selects[index] = "(" + p.selectBranches([]Filter{branch}) + ")"
-	}
-
-	key := make([]string, len(p.resource.key))
-	for index, column := range p.resource.key {
-		key[index] = quote(column)
 	}
 
 	columns := slices.SortedFunc(slices.Values(p.resource.columnNames), byCodeUnit)
@@ -568,7 +653,7 @@ func (p *pageWriter) write(branches []Filter) string {
 
 	return strings.Join([]string{
 		"SELECT", strings.Join(columns, ", "), "FROM (" + strings.Join(selects, " UNION ") + ") AS t",
-		p.orderBy(key), "LIMIT", p.query.parameter(p.limit),
+		p.orderBy(quote), "LIMIT", p.query.parameter(p.limit),
 	}, " ")
 }
 
@@ -805,9 +890,9 @@ func (q *queryWriter) timeOf(other side, isNext bool) string {
 
 		return "to_timestamp(" + q.parameter(value) + " / 1000.0)"
 	case other.isTime && isNext:
-		return "(date_trunc('milliseconds', " + other.sql + ") + INTERVAL '1 millisecond')"
+		return "(date_trunc('milliseconds', " + other.sql + ", 'UTC') + INTERVAL '1 millisecond')"
 	case other.isTime:
-		return "date_trunc('milliseconds', " + other.sql + ")"
+		return "date_trunc('milliseconds', " + other.sql + ", 'UTC')"
 	case isNext:
 		return "to_timestamp((" + other.sql + " + 1) / 1000.0)"
 	default:

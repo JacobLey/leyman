@@ -1,10 +1,12 @@
 package lamassu_test
 
 import (
+	"cmp"
 	"encoding/json"
 	"math/rand/v2"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
@@ -161,6 +163,12 @@ func labDocument(base, full map[string]any) map[string]any {
 	return document
 }
 
+// labViewColumns are the columns each of the lab's views shows: a string, a time, an integer and a boolean, each
+// nullable, so a page may be ordered by any of them.
+func labViewColumns() map[string][]string {
+	return map[string][]string{"base": {"id", "kind", "seenAt"}, "full": {"id", "level", "flag", "dueAt"}}
+}
+
 // randomLabPolicy is a random policy of the scope lab, with time leaves three times over, and delegations three times
 // over in `full`, so a fair share of policies compare times and delegate.
 func randomLabPolicy(t *testing.T, random *rand.Rand) (*lamassu.Policy, map[string]any) {
@@ -169,7 +177,7 @@ func randomLabPolicy(t *testing.T, random *rand.Rand) (*lamassu.Policy, map[stri
 	leaves := slices.Concat(labLeaves(), labTimeLeaves(), labTimeLeaves())
 	full := slices.Concat(leaves, labDelegations(), labDelegations(), labDelegations())
 	document := labDocument(
-		labView(random, []string{"id", "kind"}, leaves), labView(random, []string{"id", "level"}, full),
+		labView(random, labViewColumns()["base"], leaves), labView(random, labViewColumns()["full"], full),
 	)
 
 	policy, err := lamassu.ParsePolicy(mustMarshal(document), labRuleCode())
@@ -250,6 +258,90 @@ func labWorldTimes(random *rand.Rand) []int64 {
 	}
 
 	return times
+}
+
+// labOrder is a random order of a page requiring the views: any of the columns they show, in any order, each either
+// way, with nulls first or last.
+func labOrder(random *rand.Rand, views []string) []lamassu.PageOrder {
+	columns := []string{}
+
+	for _, view := range views {
+		for _, column := range labViewColumns()[view] {
+			if !slices.Contains(columns, column) {
+				columns = append(columns, column)
+			}
+		}
+	}
+
+	random.Shuffle(len(columns), func(i, j int) { columns[i], columns[j] = columns[j], columns[i] })
+	columns = columns[:random.IntN(len(columns)+1)]
+	order := make([]lamassu.PageOrder, 0, len(columns))
+
+	for _, column := range columns {
+		entry := lamassu.PageOrder{
+			Column: column, Direction: []lamassu.Direction{lamassu.Asc, lamassu.Desc}[random.IntN(2)], Nulls: "",
+		}
+		if column != "id" {
+			entry.Nulls = []lamassu.Nulls{lamassu.NullsFirst, lamassu.NullsLast}[random.IntN(2)]
+		}
+
+		order = append(order, entry)
+	}
+
+	return order
+}
+
+// compareInOrder compares two of the lab's rows as a page in the order puts them: by each order column (integers and
+// times by value, strings by code unit, false before true, nulls where it says), then by key ascending.
+func compareInOrder(order []lamassu.PageOrder, key []string) func(a, b map[string]any) int {
+	sorted := slices.Clone(order)
+
+	for _, column := range key {
+		if !slices.ContainsFunc(order, func(entry lamassu.PageOrder) bool { return entry.Column == column }) {
+			sorted = append(sorted, lamassu.PageOrder{Column: column, Direction: lamassu.Asc, Nulls: ""})
+		}
+	}
+
+	return func(a, b map[string]any) int {
+		for _, entry := range sorted {
+			if compared := compareValues(entry, a[entry.Column], b[entry.Column]); compared != 0 {
+				return compared
+			}
+		}
+
+		return 0
+	}
+}
+
+func compareValues(entry lamassu.PageOrder, left, right any) int {
+	switch {
+	case left == nil && right == nil:
+		return 0
+	case left == nil || right == nil:
+		if (left == nil) == (entry.Nulls == lamassu.NullsFirst) {
+			return -1
+		}
+
+		return 1
+	}
+
+	compared := 0
+	bit := map[bool]int{false: 0, true: 1}
+
+	switch value := left.(type) {
+	case int64:
+		compared = cmp.Compare(value, right.(int64)) //nolint:forcetypeassert // A column holds one type
+	case string:
+		compared = strings.Compare(value, right.(string)) //nolint:forcetypeassert // A column holds one type
+	case bool:
+		compared = cmp.Compare(bit[value], bit[right.(bool)]) //nolint:forcetypeassert // A column holds one type
+	}
+
+	if entry.Direction == lamassu.Desc {
+		return -compared
+	}
+
+	return compared
 }
 
 func labTime(random *rand.Rand, times []int64) func() any {

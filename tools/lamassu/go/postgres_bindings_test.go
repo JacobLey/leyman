@@ -119,9 +119,11 @@ func TestPostgresArguments(t *testing.T) {
 	}
 
 	for name, options := range map[string]lamassu.PageQueryOptions{
-		"no limit":         {Limit: 0, After: nil, Order: ""},
-		"an unknown order": {Limit: 1, After: nil, Order: "up"},
-		"after of no key":  {Limit: 1, After: map[string]any{"kind": "a"}, Order: ""},
+		"no limit":                 {Limit: 0, After: nil, Order: nil},
+		"an unknown direction":     {Limit: 1, After: nil, Order: []lamassu.PageOrder{{Column: "id", Direction: "up"}}},
+		"a column no view shows":   {Limit: 1, After: nil, Order: []lamassu.PageOrder{{Column: "kind", Direction: lamassu.Asc}}},
+		"after of no key":          {Limit: 1, After: map[string]any{"kind": "a"}, Order: nil},
+		"after of a key of a type": {Limit: 1, After: map[string]any{"id": "1"}, Order: nil},
 	} {
 		_, err := translator.Page(scope, options)
 		expectKind(t, name, err, lamassu.KindUsage)
@@ -140,7 +142,7 @@ func TestPostgresArguments(t *testing.T) {
 		_, err := translator.Where(scope, lamassu.WhereOptions{Alias: "", FirstParameter: 0, Shape: ""})
 		expectKind(t, "where of "+name, err, lamassu.KindUsage)
 
-		_, err = translator.Page(scope, lamassu.PageQueryOptions{Limit: 1, After: nil, Order: ""})
+		_, err = translator.Page(scope, lamassu.PageQueryOptions{Limit: 1, After: nil, Order: nil})
 		expectKind(t, "page of "+name, err, lamassu.KindUsage)
 
 		_, err = translator.Count(scope)

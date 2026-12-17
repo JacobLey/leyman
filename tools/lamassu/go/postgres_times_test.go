@@ -88,11 +88,11 @@ func timeSQLChecks() []timeSQLCheck {
 		// Another timestamptz column, read as its floor
 		{
 			related(compare("le", until, seen)),
-			exists + `t_1."expires_at" < (date_trunc('milliseconds', t."seen_at") + INTERVAL '1 millisecond')))`,
+			exists + `t_1."expires_at" < (date_trunc('milliseconds', t."seen_at", 'UTC') + INTERVAL '1 millisecond')))`,
 			[]any{int64(1)},
 		},
 		{
-			related(compare("ge", until, seen)), exists + `t_1."expires_at" >= date_trunc('milliseconds', t."seen_at")))`,
+			related(compare("ge", until, seen)), exists + `t_1."expires_at" >= date_trunc('milliseconds', t."seen_at", 'UTC')))`,
 			[]any{int64(1)},
 		},
 		// Null is null as it is, and a column of milliseconds is compared as it is

@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	mathrand "math/rand/v2"
 	"os"
 	"slices"
@@ -349,17 +350,19 @@ func idsOf(rows []map[string]any) []int64 {
 	return out
 }
 
-// labRun is one run of the property: a random request, and what the gate allows of the world, with which times are
-// bound as `timestamptz`.
+// labRun is one run of the property: a random request, the world's rows and what the gate allows of them, with which
+// times are bound as `timestamptz`, and the order its pages are in.
 type labRun struct {
 	gate    *lamassu.Gate
 	scope   lamassu.Scope
 	views   []string
+	rows    []map[string]any
 	allowed []int64
 	limit   int
 	shape   lamassu.PostgresShape
 	times   labTimeColumns
 	inserts []insert
+	order   []lamassu.PageOrder
 }
 
 // labMicros are 1 to 12 offsets of 0 to 999 microseconds, for a world's times in turn.
@@ -384,12 +387,13 @@ func newLabRun(ctx context.Context, t *testing.T, random *mathrand.Rand) (*lamas
 	times := labWorldTimes(random)
 	data, rows := labWorld(random, times)
 	principal, subject := labPrincipal(random)
+	views := [][]string{{"base"}, {"full"}, {"full", "base"}}[random.IntN(3)]
 	run := &labRun{
 		//nolint:exhaustruct_v5 // Set once the gate derives it
-		gate: nil, scope: lamassu.Scope{}, views: [][]string{{"base"}, {"full"}, {"full", "base"}}[random.IntN(3)],
-		allowed: nil, limit: 1 + random.IntN(3),
+		gate: nil, scope: lamassu.Scope{}, views: views, rows: rows, allowed: nil, limit: 1 + random.IntN(3),
 		shape: []lamassu.PostgresShape{lamassu.PostgresShapeIn, lamassu.PostgresShapeAny}[random.IntN(2)],
 		times: randomTimeColumns(random), inserts: worldInserts(data, rows, subject, labMicros(random)),
+		order: labOrder(random, views),
 	}
 	harness := &harness{log: nil, audit: nil}
 
@@ -487,19 +491,63 @@ func checkLabRun(ctx context.Context, database labDB, transaction pgx.Tx, transl
 		database.t.Fatalf("the count %v of %v\n%s", counted, inScope, count.Text)
 	}
 
-	for _, order := range []lamassu.PostgresOrder{lamassu.PostgresAscending, lamassu.PostgresDescending} {
-		options := lamassu.PageQueryOptions{Limit: run.limit, After: nil, Order: order}
-		paged := idsOf(database.pages(ctx, transaction, translator, run.scope, options, func(page []map[string]any) {
-			checkPage(ctx, database.t, run, page)
-		}))
+	// Pages read every row in scope once, in order, each one the gate can check
+	inOrder := slices.SortedFunc(slices.Values(slices.DeleteFunc(slices.Clone(run.rows), func(row map[string]any) bool {
+		id, _ := row["id"].(int64)
 
-		want := slices.Clone(inScope)
-		if order == lamassu.PostgresDescending {
-			slices.Reverse(want)
+		return !slices.Contains(inScope, id)
+	})), compareInOrder(run.order, []string{"id"}))
+	options := lamassu.PageQueryOptions{Limit: run.limit, After: nil, Order: run.order}
+
+	paged := idsOf(database.pages(ctx, transaction, translator, run.scope, options, func(page []map[string]any) {
+		checkPage(ctx, database.t, run, page)
+	}))
+	if want := idsOf(inOrder); !slices.Equal(paged, want) {
+		database.t.Fatalf("pages in %s of %s select %v, not %v", mustMarshal(run.order), mustMarshal(run.scope), paged,
+			want)
+	}
+
+	// The gate pages the rows it allows once, in order, over the translator's pages
+	visible := slices.DeleteFunc(idsOf(inOrder), func(id int64) bool { return !slices.Contains(run.allowed, id) })
+	if walked := walkGate(ctx, database, transaction, translator, run); !slices.Equal(walked, visible) {
+		database.t.Fatalf("the gate pages %v in %s, not %v", walked, mustMarshal(run.order), visible)
+	}
+}
+
+// walkGate is the ids of the rows the gate's pages hold, page by page to the end, over a fetcher running the
+// translator's pages.
+func walkGate(ctx context.Context, database labDB, transaction pgx.Tx, translator *lamassu.PostgresTranslator,
+	run *labRun,
+) []int64 {
+	database.t.Helper()
+
+	fetch := func(ctx context.Context, request lamassu.CandidateRequest) (lamassu.Candidates, error) {
+		query, err := translator.Page(request.Scope, lamassu.PageQueryOptions{
+			Limit: request.Limit, After: request.After, Order: request.Order,
+		})
+		if err != nil {
+			return lamassu.Candidates{}, fmt.Errorf("the translator's page: %w", err)
 		}
 
-		if !slices.Equal(paged, want) {
-			database.t.Fatalf("%s pages of %s select %v, not %v", order, mustMarshal(run.scope), paged, want)
+		return lamassu.RowCandidates(database.query(ctx, transaction, query.Text, query.Values)), nil
+	}
+	walked := []int64{}
+
+	var cursor any
+
+	for {
+		page, err := run.gate.Page(ctx, "item", lamassu.PageOptions{
+			Views: lamassu.Views{Required: run.views, Optional: nil}, Fetch: fetch, Cursor: lamassu.UnsafePlainCursors(),
+			Limit: run.limit, After: cursor, Order: run.order, BatchSize: 0, MaxFetches: 2,
+		})
+		if err != nil {
+			database.t.Fatal(err)
+		}
+
+		walked = append(walked, idsOf(page.Visible)...)
+
+		if cursor = page.NextCursor; cursor == nil {
+			return walked
 		}
 	}
 }
@@ -578,9 +626,9 @@ func TestPostgresUnionPages(t *testing.T) {
 	}
 
 	database.inTransaction(ctx, inserts, func(ctx context.Context, transaction pgx.Tx) {
-		for order, want := range map[lamassu.PostgresOrder]string{
-			lamassu.PostgresAscending:  "[[1,2],[3,4],[5,6],[7]]",
-			lamassu.PostgresDescending: "[[7,6],[5,4],[3,2],[1]]",
+		for want, order := range map[string][]lamassu.PageOrder{
+			"[[1,2],[3,4],[5,6],[7]]": nil,
+			"[[7,6],[5,4],[3,2],[1]]": {{Column: "id", Direction: lamassu.Desc, Nulls: ""}},
 		} {
 			pages := [][]int64{}
 			options := lamassu.PageQueryOptions{Limit: 2, After: nil, Order: order}
@@ -589,7 +637,7 @@ func TestPostgresUnionPages(t *testing.T) {
 			})
 
 			if got := string(mustMarshal(pages)); got != want {
-				t.Errorf("%s pages: want %s, got %s", order, want, got)
+				t.Errorf("pages in %s: want %s, got %s", mustMarshal(order), want, got)
 			}
 		}
 	})
@@ -676,6 +724,17 @@ func compositeWorld(random *mathrand.Rand) (world, []map[string]any, []insert) {
 	return data, docs, inserts
 }
 
+// compositeOrder is key order, or the key descending, at random.
+func compositeOrder(random *mathrand.Rand) []lamassu.PageOrder {
+	if random.IntN(2) == 0 {
+		return nil
+	}
+
+	return []lamassu.PageOrder{
+		{Column: "ws", Direction: lamassu.Desc, Nulls: ""}, {Column: "id", Direction: lamassu.Desc, Nulls: ""},
+	}
+}
+
 func keysOf(rows []map[string]any) string {
 	keys := make([][]any, len(rows))
 	for index, row := range rows {
@@ -708,10 +767,7 @@ func TestPostgresCompositeKeys(t *testing.T) {
 
 	for range 100 {
 		data, docs, inserts := compositeWorld(random)
-		options := lamassu.PageQueryOptions{
-			Limit: 1 + random.IntN(3), After: nil,
-			Order: []lamassu.PostgresOrder{lamassu.PostgresAscending, lamassu.PostgresDescending}[random.IntN(2)],
-		}
+		options := lamassu.PageQueryOptions{Limit: 1 + random.IntN(3), After: nil, Order: compositeOrder(random)}
 		harness := &harness{log: nil, audit: nil}
 
 		gate, err := lamassu.NewGate(ctx, policy, lamassu.GateOptions{
@@ -731,7 +787,7 @@ func TestPostgresCompositeKeys(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		if options.Order == lamassu.PostgresDescending {
+		if len(options.Order) > 0 {
 			slices.Reverse(filtered.Visible)
 		}
 
