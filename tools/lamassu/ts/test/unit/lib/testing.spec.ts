@@ -125,16 +125,26 @@ suite('Test kit', () => {
 
     test('Loads lamassu/testing where fast-check, an optional peer, is not installed', async () => {
         // A child process, so neither this process's module cache nor its fast-check can stand in
+        const hooks = `data:text/javascript,${encodeURIComponent(
+            [
+                'export const resolve = (specifier, context, next) => {',
+                "    if (specifier === 'fast-check' || specifier.startsWith('fast-check/')) {",
+                "        throw Object.assign(new Error('Not installed'), { code: 'ERR_MODULE_NOT_FOUND' });",
+                '    }',
+                '    return next(specifier, context);',
+                '};',
+            ].join('\n')
+        )}`;
         const script = [
-            "import { registerHooks } from 'node:module';",
-            'registerHooks({',
-            '    resolve: (specifier, context, next) => {',
-            "        if (specifier === 'fast-check' || specifier.startsWith('fast-check/')) {",
-            "            throw Object.assign(new Error('Not installed'), { code: 'ERR_MODULE_NOT_FOUND' });",
-            '        }',
-            '        return next(specifier, context);',
-            '    },',
-            '});',
+            // Node.js added registerHooks in 22.15.0, after the 22.12.0 floor, so the floor registers the same hook
+            // with register, which later versions deprecate (DEP0205):
+            // https://nodejs.org/api/module.html#moduleregisterhooksoptions
+            "import * as module from 'node:module';",
+            'if (module.registerHooks) {',
+            `    module.registerHooks(await import(${JSON.stringify(hooks)}));`,
+            '} else {',
+            `    module.register(${JSON.stringify(hooks)});`,
+            '}',
             "const kit = await import('lamassu/testing');",
             'console.log(JSON.stringify(Object.keys(kit).length));',
             "await import('lamassu/testing/arbitrary').catch(error => console.log(error.code));",
