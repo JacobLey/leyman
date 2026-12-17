@@ -16,6 +16,7 @@ Don't use it for rules that need unbounded recursion or a graph search: hierarch
 
 - [Example](#example)
 - [Usage](#usage)
+  - [Writing a policy](#writing-a-policy)
   - [Policies and gates](#policies-and-gates)
   - [Typed calls](#typed-calls)
   - [Scopes](#scopes)
@@ -27,10 +28,35 @@ Don't use it for rules that need unbounded recursion or a graph search: hierarch
 
 ## Example
 
-A policy is a JSON document. This one lets a note's owner see its card (its id and title) and retitle it:
+A policy is written in Go with the rule builder. This one lets a note's owner see its card (its id and title) and retitle it:
 
 ```go
-policy, err := lamassu.ParsePolicy(notesPolicyJSON, lamassu.CodeRules{})
+owner := lamassu.Rule{Name: "owner", Condition: lamassu.Eq(lamassu.Col("owner"), lamassu.Subject())}
+onlyOwner := lamassu.RuleSetInput{Allow: []lamassu.Rule{owner}}
+
+policy, err := lamassu.DefinePolicy(lamassu.BuildPolicy(lamassu.PolicyInput{
+	Subject: "string",
+	Resources: map[string]lamassu.ResourceInput{
+		"note": {
+			Key:       []string{"id"},
+			Columns:   map[string]lamassu.ValueType{"id": "string", "owner": "string", "title": "string", "body": "string?"},
+			Immutable: []string{"owner"},
+			Views: map[string]lamassu.ViewInput{
+				"card": {Columns: []string{"id", "title"}, Allow: []lamassu.Rule{owner}},
+			},
+			Writes: &lamassu.WritesInput{
+				Target: "card",
+				Groups: map[string]lamassu.Group{
+					"text": lamassu.RuleGroup{Columns: []string{"title", "body"}, Rules: onlyOwner},
+				},
+				Create: lamassu.CreateInput{Rules: onlyOwner, After: lamassu.MustRead("card")},
+				Update: lamassu.RuleSetInput{Allow: []lamassu.Rule{{Name: "anyone", Condition: lamassu.Constant(true)}}},
+				Delete: onlyOwner,
+				Ops:    map[string]lamassu.OpInput{"retitle": {Groups: []string{"text"}, After: lamassu.MustRead("card")}},
+			},
+		},
+	},
+}), lamassu.CodeRules{})
 
 type Note struct {
 	ID    string
@@ -73,9 +99,26 @@ The whole program, with its policy and loader, is [`Example_typed`](https://gith
 
 ## Usage
 
+### Writing a policy
+
+The rule builder writes a policy in Go, next to the code rules it names. `BuildPolicy` turns a `PolicyInput` into the plain policy document that `DefinePolicy` checks, and its parts follow the document one for one: a `ResourceInput` has the resource's key, columns, facts, code rule declarations, views and writes, and a `Rule` has a name, a `Condition` and an optional reason. Conditions (`Eq`, `In`, `Intersects`, `IsNull`, `And`, `Or`, `Not`, `Constant`, `Visible`, `UnsafeCode`) and operands (`Col`, `After`, `Fact`, `FactField`, `Now`, `Subject`, `Literal`) are different types, so `Eq(Col("owner"), Subject())` compiles and a column where a condition belongs doesn't. A field group is a `RuleGroup`, a `MoveGroup` (leave and enter rules) or a `TransitionGroup[T]` over a string, integer or boolean column, and what holds after a write is `MustRead("view")` or `MayLoseVisibility("why")`.
+
+The builder doesn't check names or types: `DefinePolicy` does, as it does for any document, and fails on a column that doesn't exist or a comparison of a string with a timestamp. A field left out writes an empty list, or null where something is required, so a forgotten condition fails there too rather than meaning something.
+
+A policy can also be a JSON document, shared with the TypeScript implementation or kept beside the code:
+
+```go
+//go:embed policy.json
+var policyJSON []byte
+
+policy, err := lamassu.ParsePolicy(policyJSON, codeRules)
+```
+
+The builder's documents are the same plain data, so `json.Marshal(lamassu.BuildPolicy(input))` writes one out.
+
 ### Policies and gates
 
-`ParsePolicy` reads a policy document from JSON, and `DefinePolicy` takes one already decoded. Either checks the whole document and fails with a `*lamassu.Error` of kind `KindShape` or `KindMeaning` naming the JSON pointer at fault. Code rules are Go functions, passed by resource and name as `CodeRules`. A policy never changes, so share it.
+`ParsePolicy` reads a policy document from JSON, and `DefinePolicy` takes one built or already decoded. Either checks the whole document and fails with a `*lamassu.Error` of kind `KindShape` or `KindMeaning` naming the JSON pointer at fault. Code rules are Go functions, passed by resource and name as `CodeRules`. A policy never changes, so share it.
 
 A gate is made per request with `NewGate`, for one principal (`User`, `Delegated` for an agent acting for a user within a scope, `Service` for a service acting about a user, or `UnboundedService`, which is audited), the time, the sources and an audit sink. A gate refuses to start without a source for any fact a deny rule reads. `Sources` holds a loader for each viewer fact (a fact about the principal, such as their teams), and for each resource a `Load` that finds rows by key and a loader for each row fact. A resource's loaders take a batch of keys, and every answer is checked against the policy's types.
 
@@ -130,6 +173,7 @@ The `lamassutest` package checks the parts of a data layer the gate can't check 
 - Integers are `int64`, and one beyond 2^53 fails the call that hands it in, as the gate holds integers to JSON's safe range.
 - Three test vectors give a principal a field its kind doesn't have (a user with a scope, for one), which Go's principal structs can't hold, so they are skipped. Every other vector runs.
 - Optional views have no typed form, so they use the untyped calls.
+- The rule builder writes a document, which `DefinePolicy` checks, where TypeScript's `buildPolicy` returns the policy. Its column and view names are strings it can't check, and a literal is wrapped in `Literal` where TypeScript takes the bare value. A record fact's field is `FactField`, as `Field` is the typed layer's patch field. `UnsafeCode` only names a code rule: the rule is declared in the resource's `Code` and its function passed to `DefinePolicy`, where TypeScript's `unsafeCode` takes all three.
 
 ## Development
 

@@ -8,38 +8,38 @@ import (
 )
 
 // notesPolicy is the README's example policy: notes their owner may see and retitle.
-const notesPolicy = `{
-	"lamassu": "0.1", "subject": "string", "facts": [],
-	"resources": {
-		"note": {
-			"key": ["id"],
-			"columns": {"id": "string", "owner": "string", "title": "string", "body": "string?"},
-			"immutable": ["owner"], "facts": [], "code": [],
-			"views": {
-				"card": {
-					"columns": ["id", "title"],
-					"allow": [{"name": "owner", "condition": {"eq": [{"column": "owner"}, {"context": "subject"}]}}],
-					"deny": [], "near": []
-				}
+//
+//nolint:exhaustruct_v5 // A policy leaves out what it doesn't use, as its document would
+func notesPolicy() map[string]any {
+	owner := lamassu.Rule{Name: "owner", Condition: lamassu.Eq(lamassu.Col("owner"), lamassu.Subject())}
+	onlyOwner := lamassu.RuleSetInput{Allow: []lamassu.Rule{owner}}
+
+	return lamassu.BuildPolicy(lamassu.PolicyInput{
+		Subject: "string",
+		Resources: map[string]lamassu.ResourceInput{
+			"note": {
+				Key:       []string{"id"},
+				Columns:   map[string]lamassu.ValueType{"id": "string", "owner": "string", "title": "string", "body": "string?"},
+				Immutable: []string{"owner"},
+				Views: map[string]lamassu.ViewInput{
+					"card": {Columns: []string{"id", "title"}, Allow: []lamassu.Rule{owner}},
+				},
+				Writes: &lamassu.WritesInput{
+					Target: "card",
+					Groups: map[string]lamassu.Group{
+						"text": lamassu.RuleGroup{Columns: []string{"title", "body"}, Rules: onlyOwner},
+					},
+					Create: lamassu.CreateInput{Rules: onlyOwner, After: lamassu.MustRead("card")},
+					Update: lamassu.RuleSetInput{Allow: []lamassu.Rule{{Name: "anyone", Condition: lamassu.Constant(true)}}},
+					Delete: onlyOwner,
+					Ops: map[string]lamassu.OpInput{
+						"retitle": {Groups: []string{"text"}, After: lamassu.MustRead("card")},
+					},
+				},
 			},
-			"writes": {
-				"target": "card", "references": {},
-				"groups": {"text": {"columns": ["title", "body"], "rules": {
-					"allow": [{"name": "owner", "condition": {"eq": [{"column": "owner"}, {"context": "subject"}]}}],
-					"deny": []
-				}}},
-				"create": {"rules": {
-					"allow": [{"name": "owner", "condition": {"eq": [{"column": "owner"}, {"context": "subject"}]}}],
-					"deny": []
-				}, "after": {"mustRead": "card"}},
-				"update": {"allow": [{"name": "anyone", "condition": {"const": true}}], "deny": []},
-				"delete": {"allow": [{"name": "owner", "condition": {"eq": [{"column": "owner"}, {"context": "subject"}]}}],
-					"deny": []},
-				"ops": {"retitle": {"groups": ["text"], "after": {"mustRead": "card"}}}
-			}
-		}
-	}
-}`
+		},
+	})
+}
 
 type Note struct {
 	ID    string
@@ -90,7 +90,7 @@ func notesSources(notes *lamassu.Table[Note, NoteKey], stored []Note) lamassu.So
 func Example_typed() {
 	ctx := context.Background()
 
-	policy, err := lamassu.ParsePolicy([]byte(notesPolicy), lamassu.CodeRules{})
+	policy, err := lamassu.DefinePolicy(notesPolicy(), lamassu.CodeRules{})
 	if err != nil {
 		panic(err)
 	}

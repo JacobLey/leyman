@@ -5,6 +5,15 @@
 //
 // It implements the [specification], and passes the test vectors every lamassu implementation shares.
 //
+// # Writing a policy
+//
+// A policy is written with the rule builder, in Go beside its code rules: [BuildPolicy] turns a [PolicyInput] into
+// the policy document [DefinePolicy] checks. Conditions ([Eq], [And], [Visible] and the rest) and operands ([Col],
+// [Fact], [Literal] and the rest) are distinct types, so a rule of the wrong shape doesn't compile; anything else
+// wrong (a column that doesn't exist, a comparison of mismatched types) fails in DefinePolicy, as for any document.
+// A policy can also be a JSON document, read with [ParsePolicy] (embedded with go:embed, say), or shared with the
+// TypeScript implementation: the builder's documents are the same plain data, and encoding/json writes them out.
+//
 // # Typed calls
 //
 // The [Gate]'s calls take rows as map[string]any. [Bind], [Project] and [OpOf] tie Go structs to a resource, to a set
