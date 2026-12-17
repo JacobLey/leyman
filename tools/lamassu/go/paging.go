@@ -33,6 +33,35 @@ func KeyCandidates(keys []map[string]any) Candidates {
 	return Candidates{list: keys, byKeys: true}
 }
 
+// Rows are the candidate rows, for tools that check a fetcher. It is false for key candidates. The rows are copies:
+// a change to one doesn't reach the candidates.
+func (c Candidates) Rows() ([]map[string]any, bool) {
+	if c.byKeys {
+		return nil, false
+	}
+
+	return cloneRows(c.list), true
+}
+
+// Keys are the candidate keys, for tools that check a fetcher. It is false for candidate rows. The keys are copies:
+// a change to one doesn't reach the candidates.
+func (c Candidates) Keys() ([]map[string]any, bool) {
+	if !c.byKeys {
+		return nil, false
+	}
+
+	return cloneRows(c.list), true
+}
+
+func cloneRows(rows []map[string]any) []map[string]any {
+	out := make([]map[string]any, len(rows))
+	for index, row := range rows {
+		out[index] = cloneRow(row)
+	}
+
+	return out
+}
+
 // Fetcher returns candidates of a resource for pages and counts. An error fails the call unchanged.
 type Fetcher func(ctx context.Context, request CandidateRequest) (Candidates, error)
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -278,5 +279,32 @@ func TestScopeMarshalling(t *testing.T) {
 	}
 	if _, err := json.Marshal(unwritable); err == nil {
 		t.Error("a filter of no JSON value can't be written")
+	}
+}
+
+func TestCandidatesRead(t *testing.T) {
+	t.Parallel()
+
+	rows := []map[string]any{{"id": "i1", "tags": []string{"a"}}}
+
+	read, isRows := lamassu.RowCandidates(rows).Rows()
+	if _, isKeys := lamassu.RowCandidates(rows).Keys(); !isRows || isKeys || !reflect.DeepEqual(read, rows) {
+		t.Errorf("row candidates read as %v, %v, %v", read, isRows, isKeys)
+	}
+
+	keys, isKeys := lamassu.KeyCandidates(rows).Keys()
+	if _, isRows := lamassu.KeyCandidates(rows).Rows(); !isKeys || isRows || !reflect.DeepEqual(keys, rows) {
+		t.Errorf("key candidates read as %v, %v, %v", keys, isKeys, isRows)
+	}
+
+	read[0]["id"] = "changed"
+	keys[0]["tags"].([]string)[0] = "changed" //nolint:forcetypeassert // The row above holds a []string
+
+	if !reflect.DeepEqual(rows, []map[string]any{{"id": "i1", "tags": []string{"a"}}}) {
+		t.Errorf("a change reached the candidates: %v", rows)
+	}
+
+	if empty, isRows := (lamassu.Candidates{}).Rows(); !isRows || len(empty) != 0 {
+		t.Errorf("no candidates read as %v, %v", empty, isRows)
 	}
 }
