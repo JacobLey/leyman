@@ -33,10 +33,10 @@ const (
 	// Outside the lockfile, so `minimumReleaseAge` can't check it: only bump to a release at least 7 days old.
 	pnpmVersion = "12.29.0"
 	// Keep in sync with `playwright` in `pnpm-workspace.yaml`: a client connects only to a server of its own version.
-	playwrightVersion = "1.64.1"
-	// mcr.microsoft.com/playwright:v1.64.1-noble, with every browser and its system libraries, for tests to connect to.
+	playwrightVersion = "1.65.2"
+	// mcr.microsoft.com/playwright:v1.65.2-noble, with every browser and its system libraries, for tests to connect to.
 	// Keep its version in sync with `playwrightVersion`.
-	playwrightImage = "mcr.microsoft.com/playwright:v1.64.1-noble@sha256:47b510dd9230bf0b9bfc9b20102241e577ea7a99334ab4c3ca19f19770e9b8ea"
+	playwrightImage = "mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5"
 	// golang:1.27.3-trixie.
 	// Only its Go toolchain is copied into the Node image, for projects written in Go.
 	// The same Go minor as the Dagger engine (`GolangVersion` in its `engine/distconsts/consts.go`), which builds this

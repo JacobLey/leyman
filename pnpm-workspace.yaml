@@ -273,7 +273,7 @@ catalog:
   pg: ^8.23.1
   # Pinned: browser builds are tied to this version, so keep `PLAYWRIGHT_VERSION` in `.devcontainer/Dockerfile` and
   # `dagger/main.go` in sync.
-  playwright: 1.64.1
+  playwright: 1.65.2
   pony-cause: ^2.1.11
   prettier: ^3.10.2
   publint: ^0.3.25
