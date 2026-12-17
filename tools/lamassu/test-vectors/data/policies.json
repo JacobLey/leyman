@@ -1159,6 +1159,86 @@
         }
       }
     },
+    "sets": {
+      "lamassu": "0.1",
+      "subject": "integer",
+      "facts": [
+        {
+          "name": "myLevels",
+          "type": "set<integer>"
+        }
+      ],
+      "resources": {
+        "item": {
+          "key": [
+            "id"
+          ],
+          "columns": {
+            "id": "integer",
+            "levels": "set<integer>",
+            "ranks": "set<integer>"
+          },
+          "immutable": [],
+          "facts": [],
+          "code": [],
+          "views": {
+            "main": {
+              "columns": [
+                "id",
+                "levels"
+              ],
+              "allow": [
+                {
+                  "name": "levelThree",
+                  "condition": {
+                    "in": [
+                      {
+                        "literal": 3
+                      },
+                      {
+                        "column": "levels"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "name": "sharedLevel",
+                  "condition": {
+                    "intersects": [
+                      {
+                        "column": "levels"
+                      },
+                      {
+                        "fact": "myLevels"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "deny": [
+                {
+                  "name": "topRank",
+                  "condition": {
+                    "intersects": [
+                      {
+                        "column": "ranks"
+                      },
+                      {
+                        "literal": [
+                          2,
+                          1
+                        ]
+                      }
+                    ]
+                  }
+                }
+              ],
+              "near": []
+            }
+          }
+        }
+      }
+    },
     "walls": {
       "lamassu": "0.1",
       "subject": "string",

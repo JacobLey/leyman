@@ -256,6 +256,46 @@ const nullsPolicy = {
     },
 };
 
+// Integer sets: a column, a viewer fact and a literal, each handed in unsorted and with a duplicate somewhere
+const setsPolicy = {
+    lamassu: '0.1',
+    subject: 'integer',
+    facts: [{ name: 'myLevels', type: 'set<integer>' }],
+    resources: {
+        item: {
+            key: ['id'],
+            columns: { id: 'integer', levels: 'set<integer>', ranks: 'set<integer>' },
+            immutable: [],
+            facts: [],
+            code: [],
+            views: {
+                main: {
+                    columns: ['id', 'levels'],
+                    allow: [
+                        {
+                            name: 'levelThree',
+                            condition: { in: [{ literal: 3 }, { column: 'levels' }] },
+                        },
+                        {
+                            name: 'sharedLevel',
+                            condition: {
+                                intersects: [{ column: 'levels' }, { fact: 'myLevels' }],
+                            },
+                        },
+                    ],
+                    deny: [
+                        {
+                            name: 'topRank',
+                            condition: { intersects: [{ column: 'ranks' }, { literal: [2, 1] }] },
+                        },
+                    ],
+                    near: [],
+                },
+            },
+        },
+    },
+};
+
 // An ethical wall: a memo's body is hidden from anyone who can see its matter, `clean` is allowed only to those who
 // can't, and `home` is denied outside the viewer's home org. Each is where an unknown must deny, never allow.
 const wallsPolicy = {
@@ -725,6 +765,7 @@ export const policies: Readonly<Record<string, unknown>> = {
         ],
     ]),
     nulls: nullsPolicy,
+    sets: setsPolicy,
     walls: wallsPolicy,
     calendar: calendarPolicy,
     settle: settlePolicy,
@@ -1041,6 +1082,42 @@ const pagingCases: readonly VectorCase[] = [
                 maxFetches: 2,
                 expect: { count: 1, nextCursor: { id: 'd2' } },
             },
+            // A count goes on past a candidate it doesn't count: one that starts on d2, one whose first batch ends on
+            // it, and one whose fetches run out on it
+            {
+                ...envelope,
+                call: 'countVisible',
+                fetch: 'rows',
+                after: { id: 'd1' },
+                batchSize: 3,
+                maxFetches: 5,
+                expect: { count: 2, nextCursor: null },
+            },
+            {
+                ...envelope,
+                call: 'countVisible',
+                fetch: 'rows',
+                batchSize: 2,
+                maxFetches: 5,
+                expect: { count: 3, nextCursor: null },
+            },
+            {
+                ...envelope,
+                call: 'countVisible',
+                fetch: 'rows',
+                batchSize: 2,
+                maxFetches: 1,
+                expect: { count: 1, nextCursor: { id: 'd2' } },
+            },
+            {
+                ...envelope,
+                call: 'countVisible',
+                fetch: 'keys',
+                after: { id: 'd1' },
+                batchSize: 1,
+                maxFetches: 3,
+                expect: { count: 2, nextCursor: { id: 'd4' } },
+            },
             // A fetcher that hands back a key again, or more than asked for, is a loader error
             {
                 ...envelope,
@@ -1099,6 +1176,68 @@ const pagingCases: readonly VectorCase[] = [
                 reason: ' ',
                 value: 42,
                 expect: { error: 'usage' },
+            },
+        ],
+    },
+    {
+        name: 'A count and a page over rows the principal sees none of',
+        policy: 'domain',
+        // Cy is a member of nothing, and d3's share has expired
+        world: { ...domainWorld, facts: { ...domainWorld.facts, memberWorkspaces: [] } },
+        principal: { kind: 'user', id: 'cy' },
+        now: 3000,
+        calls: [
+            {
+                ...envelope,
+                call: 'countVisible',
+                fetch: 'rows',
+                batchSize: 2,
+                maxFetches: 5,
+                expect: { count: 0, nextCursor: null },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                limit: 2,
+                maxFetches: 5,
+                expect: { visible: [], nextCursor: null },
+            },
+        ],
+    },
+    {
+        name: "A fetcher's row that isn't valid is a row error, and a loaded one a loader error",
+        policy: 'domain',
+        world: {
+            ...domainWorld,
+            resources: {
+                ...domainWorld.resources,
+                document: {
+                    ...domainWorld.resources.document,
+                    rows: domainWorld.resources.document.rows.map(row =>
+                        row.id === 'd2' ? { ...row, title: 5 } : row
+                    ),
+                },
+            },
+        },
+        principal: ada,
+        now: 1000,
+        calls: [
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                limit: 4,
+                maxFetches: 5,
+                expect: { error: 'row' },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'keys',
+                limit: 4,
+                maxFetches: 5,
+                expect: { error: 'loader' },
             },
         ],
     },
@@ -1905,6 +2044,46 @@ export const cases: readonly VectorCase[] = [
                 ],
                 views: ['main'],
                 expect: ['1 main allow allow:noSize 0', '2 main allow allow:notSmall 0'],
+            },
+        ],
+    },
+    {
+        name: 'Integer sets as columns, a viewer fact and a literal',
+        policy: 'sets',
+        world: { facts: { myLevels: [9, 7, 9] } },
+        principal: { kind: 'user', id: 1 },
+        now: 0,
+        calls: [
+            {
+                call: 'explain',
+                resource: 'item',
+                rows: [
+                    { id: 1, levels: [5, 3, 3], ranks: [] },
+                    { id: 2, levels: [7], ranks: [3] },
+                    { id: 3, levels: [], ranks: [] },
+                    { id: 4, levels: [3], ranks: [1] },
+                ],
+                views: ['main'],
+                expect: [
+                    '1 main allow allow:levelThree 0',
+                    // The viewer fact is loaded at tier 1
+                    '2 main allow allow:sharedLevel 1',
+                    '3 main deny no-allow 1',
+                    '4 main deny deny:topRank 0',
+                ],
+            },
+            {
+                call: 'filter',
+                resource: 'item',
+                rows: [{ id: 5, levels: ['3'], ranks: [] }],
+                views: ['main'],
+                expect: { error: 'row' },
+            },
+            {
+                call: 'scope',
+                resource: 'item',
+                views: ['main'],
+                expect: 'exact: 3 in levels | levels && [7,9]; not ranks && [1,2]',
             },
         ],
     },

@@ -1231,6 +1231,96 @@
       }
     },
     {
+      "policy": "sets",
+      "description": {
+        "required": {
+          "viewerFacts": [],
+          "rowFacts": {},
+          "loaders": []
+        },
+        "delegations": [],
+        "delegationDepth": 0,
+        "resources": {
+          "item": {
+            "tiers": [
+              {
+                "tier": 1,
+                "readByDeny": false,
+                "kind": "viewer",
+                "name": "myLevels"
+              }
+            ],
+            "views": {
+              "main": {
+                "columns": [
+                  "id",
+                  "levels"
+                ],
+                "allow": [
+                  {
+                    "name": "levelThree",
+                    "tier": 0,
+                    "columns": [
+                      "levels"
+                    ],
+                    "copySafe": false,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  },
+                  {
+                    "name": "sharedLevel",
+                    "tier": 1,
+                    "columns": [
+                      "levels"
+                    ],
+                    "copySafe": false,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  }
+                ],
+                "deny": [
+                  {
+                    "name": "topRank",
+                    "tier": 0,
+                    "columns": [
+                      "ranks"
+                    ],
+                    "copySafe": false,
+                    "code": false,
+                    "scope": {
+                      "exact": true,
+                      "widened": []
+                    }
+                  }
+                ],
+                "near": [],
+                "scope": {
+                  "user": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "service": {
+                    "exact": true,
+                    "widened": []
+                  },
+                  "unboundedService": {
+                    "exact": true,
+                    "widened": []
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
       "policy": "walls",
       "description": {
         "required": {

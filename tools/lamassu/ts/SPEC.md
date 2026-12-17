@@ -423,7 +423,7 @@ gate decides or returns: a returned row holds exactly the values it was decided 
 A call checks its arguments before reading any row, so a `usage` error wins over a `row` error: the resource, then the
 views (or, for `unsafeBypass` and `unsafeUncheckedAggregate`, the reason), then that `rows` is a list (for `read`, the
 key, then that the gate has a `load` for the resource; for `fromKeys`, that the keys are a list, then each key in order,
-then that the gate has a `load`), then each row in order.
+then, when there is one, that the gate has a `load`), then each row in order.
 
 - `filter(resource, rows, {views, optional?})` returns the visible rows, in order, and how many were dropped.
 - `require(resource, rows, {views, optional?})` returns every row, or fails (`denied`) carrying the verdict of every
@@ -438,8 +438,8 @@ then that the gate has a `load`), then each row in order.
   call is always the caller's explicit choice. With `filter` it returns as `filter` does, a key with no row counting
   as denied; with `require`, as `require` does, a key with no row denied for each required view with a verdict
   decided by `not-found` (definite, tier 0, every rule `not-evaluated`, no reasons), in key order among the others.
-  Each key must be an object with a valid key (else `usage`), and the gate must have the resource's `load` (else
-  `usage`). A key handed in twice gives its row twice.
+  Each key must be an object with a valid key (else `usage`), and when there is a key to load, the gate must have the
+  resource's `load` (else `usage`; an empty list needs none). A key handed in twice gives its row twice.
 - `explain(resource, rows, {views, optional?})` returns a verdict for every unit, in order (section 8).
 - `fromCopies(resource, copies, {views, optional?})` decides from copies (section 10).
 - `unsafeBypass(resource, rows, {reason})` audits a bypass and then returns the rows unchecked, as handed in. The
@@ -583,7 +583,9 @@ The sink may be asynchronous: every write to it is awaited, one at a time, in th
 
 - An unbounded-service entry is written when the gate is created: a sink that throws fails creation, and every call
   awaits the write before anything else, so a sink that rejects fails every call. (With a synchronous sink, creation
-  writes it, and there is nothing for calls to await.)
+  writes it, and there is nothing for calls to await.) Three calls check something first, so a `usage` error of theirs
+  comes before the sink's rejection: `page` its `limit`, and `apply` and `unsafeRawWrite` their arguments, up to
+  spending the gate (section 14.3). Every call refuses a spent gate first.
 - A bypass entry is written before `unsafeBypass` returns; if the sink rejects, the call rejects and the rows aren't
   returned.
 - An unchecked-aggregate entry is written before `unsafeUncheckedAggregate` calls `run`; if the sink rejects, the call
@@ -615,8 +617,9 @@ the app's that, given `{after, limit, scope}`, returns a list of at most `limit`
 the key `after` (from the start for `null`) in an order of its own, or `{keys}`, an object with that one field: a list
 of at most `limit` keys of such rows, for a query the gate has no say over (a join, whose other columns may come from
 another row). The gate loads keys as `fromKeys` does: it reads only each object's key columns (an invalid key is a
-`loader` error), loads the rows through `load` (memoized; without a `load`, `usage`), and gates them, a key with no row
-being a candidate that isn't visible. The fetcher may use the scope to select fewer rows or ignore it: the gate decides
+`loader` error), loads the rows through `load` (memoized; without a `load`, `usage`, once a batch holds a key), and gates
+them, a key with no row being a candidate that isn't visible. A row the fetcher returns is checked as `filter` checks
+one, so one that isn't valid (not an object, or a column missing or not of its type) is a `row` error. The fetcher may use the scope to select fewer rows or ignore it: the gate decides
 every row either way, and doesn't check the order. A fetcher that returns something other than a list or `{keys}`, or
 more rows or keys than asked for, is a `loader` error. So is one that doesn't advance: a walk (one `page` or
 `countVisible` call) remembers `after` and the key of every candidate it was handed, and a candidate with one of those
@@ -855,7 +858,7 @@ lt` is `ge`, `not gt` is `le`, and the reverse), and with the readings of the fa
   known null is false. Otherwise a comparison becomes `{op: [left, right]}` (`op` flipped when negated), with each known
   value as a `value` term. `in` and `intersects` against an empty set are false, or negated `and(not(isNull(t)) ...)`
   for each term `t` that isn't a value (true when there is none); otherwise negated they become `not` of the test, and
-  a negated `in` of two terms also `and(not(isNull(left)), not(in))`. `isNull` of a term is `isNull`, negated
+  a negated `in` whose sides are both terms (neither a known value) also `and(not(isNull(left)), not(in))`. `isNull` of a term is `isNull`, negated
   `not(isNull)`.
 - A leaf reading a relational **set** fact `S` once, with a known value or a term `x` on the other side: `in(x, S)` is
   `related(S, eq(element, x))` and `intersects(x, S)` (either order) is `related(S, in(element, x))`. Negated, each is
@@ -973,7 +976,9 @@ plain `rules`; each is then held to that form's keys.
   write never tells a writer about a row it can't see.
 - `references` holds a rule set per column that holds another row's key (a foreign key), decided on the row as the
   write leaves it, whenever a create sets the column or an update changes it, unless the new value is null (a null
-  points at no row).
+  points at no row). A reference is per column: one whose rules read other columns too (a composite foreign key) runs
+  only when its own column changes, so such a key is named by the column that changes whenever any of its columns
+  does, or each of its columns gets a reference of its own.
 - `groups` partition the columns that aren't immutable: each is in exactly one group, so no column can change without
   its group's rules. A group's rules run when an update changes any of its columns.
 - `create`, `update` and `delete` are the rule sets every write of that kind runs. `ops` are the named updates: each
@@ -1100,11 +1105,15 @@ required view); then the row or key; then, for an update, the patch. Each of the
 value that can't be written gives `invalid`, naming its column (its message isn't specified): a new row is checked
 whole, column by column in code-unit order (missing, or not of its type), then for a column it may not have (the first,
 in code-unit order); a patch is checked column by column in code-unit order (not a column, not one the op's groups
-hold, or not of its type). A key is checked as `read` checks one (section 7.3). An update or delete then needs the
-resource's `load` (else `usage`), and loads the row by key (memoized), checking every column of it (else `loader`).
+hold, or not of its type). A key is checked as `read` checks one (section 7.3). An update or delete with a key to load
+then needs the resource's `load` (else `usage`; `authorizeMany` with no keys needs none), and loads the row by key
+(memoized), checking every column of it (else `loader`).
 The row an update leaves is the row as it is with the patch's columns set.
 
-**Upsert.** `onConflict.op` must be an update. After the request is checked, the gate decides `reference:<scopedBy>`
+**Upsert.** `onConflict` is checked right after the request's fields, before the views: it must be an object with no
+field but `op` and `patch` (the first other, in code-unit order), and `onConflict.op` an op of the resource that is an
+update (else `usage`); then the views, the row, and `onConflict.patch` as an update's patch. After the request is
+checked, the gate decides `reference:<scopedBy>`
 on the new row, under `create`: if it denies, the upsert is forbidden with that verdict, and whether the row exists is
 never told. Then it loads the row by the new row's key. With no row, it decides the create; otherwise the update
 `onConflict` names, with its patch, except that a row its target denies is forbidden with the target's verdict, not
@@ -1116,7 +1125,8 @@ took.
 `mode` is required, checked after the request is an object: `all-or-nothing` gives not-found when any key has no row
 it can target, else forbidden with every denied check (rows in order), else an approval of every row;
 `permitted-only` approves the rows allowed, possibly none, with `deniedCount`, the rows not found or forbidden. A key
-or new row's key given twice is `usage`. Its `invalid` adds `index`, the row at fault in `rows`, or `null` for the
+or new row's key given twice is `usage`, checked once every row or key is, and before the patch, so it wins over an
+`invalid` patch, though not over an `invalid` row. Its `invalid` adds `index`, the row at fault in `rows`, or `null` for the
 patch.
 
 ```text

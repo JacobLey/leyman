@@ -591,6 +591,155 @@ export const writeCases: readonly VectorCase[] = [
         ],
         log: [],
     },
+    {
+        name: 'A move decides leaving on the row as it is, then entering on the row as it is left',
+        policy: 'writes',
+        // D2 is shared with ada, so she can target it
+        world: {
+            ...writesWorld,
+            resources: {
+                ...writesWorld.resources,
+                document: {
+                    ...writesWorld.resources.document,
+                    facts: {
+                        ...writesWorld.resources.document.facts,
+                        share: writesWorld.resources.document.facts.share.map(share =>
+                            share.key.id === 'd2'
+                                ? { ...share, value: { views: ['envelope'], expiresAt: null } }
+                                : share
+                        ),
+                    },
+                },
+            },
+        },
+        principal: ada,
+        now: 1000,
+        calls: [
+            // Out of a folder she sees, into none: no reference to check
+            {
+                call: 'authorize',
+                resource: 'document',
+                request: { op: 'move', key: { id: 'd1' }, patch: { folderId: null }, views: [] },
+                expect: 'approved move d1',
+            },
+            // D3 is in no folder, so she may take it out; it is in w2, so she may not put it anywhere
+            {
+                call: 'authorize',
+                resource: 'document',
+                request: { op: 'move', key: { id: 'd3' }, patch: { folderId: 'f1' }, views: [] },
+                expect: ['forbidden', 'update no-allow', 'enter:placement no-allow'],
+            },
+            // D2 is in f2, which she can't see, so she may not take it out either
+            {
+                call: 'authorize',
+                resource: 'document',
+                request: { op: 'move', key: { id: 'd2' }, patch: { folderId: 'f1' }, views: [] },
+                expect: [
+                    'forbidden',
+                    'update no-allow',
+                    'leave:placement no-allow',
+                    'enter:placement no-allow',
+                ],
+            },
+        ],
+    },
+    {
+        name: 'An update that changes nothing is approved, and its applier gets nothing to set',
+        policy: 'writes',
+        world: writesWorld,
+        principal: ada,
+        now: 1000,
+        calls: [
+            { ...edit('d1', { title: 'Roadmap' }), expect: 'approved edit d1' },
+            { call: 'apply', returns: [d1], expect: 'ok' },
+        ],
+    },
+    {
+        name: 'A set column changes by its elements, and an upsert can be denied on its update',
+        policy: 'writes',
+        world: writesWorld,
+        // Bob holds the share of d1 that ada granted him, so he can target it, but not change its grants
+        principal: { kind: 'user', id: 'bob' },
+        now: 1000,
+        calls: [
+            {
+                call: 'authorize',
+                resource: 'share',
+                request: {
+                    op: 'regrant',
+                    key: { documentId: 'd1', grantee: 'bob' },
+                    patch: { grants: ['body', 'envelope'] },
+                    views: [],
+                },
+                expect: ['forbidden', 'group:access no-allow'],
+            },
+            {
+                call: 'authorize',
+                resource: 'share',
+                request: {
+                    op: 'upsert',
+                    row: shareOf('d1', 'bob', ['envelope']),
+                    onConflict: { op: 'regrant', patch: { grants: ['envelope', 'body'] } },
+                    views: [],
+                },
+                expect: ['forbidden', 'group:access no-allow'],
+            },
+            // The same elements, once a duplicate is dropped: nothing changes, so the group isn't decided
+            {
+                call: 'authorize',
+                resource: 'share',
+                request: {
+                    op: 'regrant',
+                    key: { documentId: 'd1', grantee: 'bob' },
+                    patch: { grants: ['envelope', 'envelope'] },
+                    views: [],
+                },
+                expect: 'approved regrant d1/bob',
+            },
+            {
+                call: 'apply',
+                returns: [writesWorld.resources.share.rows[0]],
+                expect: 'ok',
+            },
+        ],
+    },
+    {
+        name: 'Creates of many rows approve only those permitted, when the caller asks',
+        policy: 'writes',
+        world: writesWorld,
+        principal: ada,
+        now: 1000,
+        calls: [
+            {
+                call: 'authorizeMany',
+                resource: 'document',
+                request: {
+                    op: 'create',
+                    rows: [newDocument('d8'), newDocument('d9', { createdBy: 'bob' })],
+                    views: ['envelope'],
+                    mode: 'permitted-only',
+                },
+                expect: 'approved create d8, denied 1',
+            },
+            { call: 'apply', returns: [newDocument('d8')], expect: 'ok' },
+        ],
+    },
+    {
+        name: 'A service writes what the user it writes about may, and gets back what it may read',
+        policy: 'writes',
+        world: writesWorld,
+        principal: {
+            kind: 'service',
+            name: 'importer',
+            about: 'ada',
+            scope: ['document.envelope', 'document.edit', 'folder.envelope'],
+        },
+        now: 1000,
+        calls: [
+            { ...edit('d1', { title: 'Plan' }, ['envelope']), expect: 'approved edit d1' },
+            { call: 'apply', returns: [{ ...d1, title: 'Plan' }], expect: 'ok' },
+        ],
+    },
 ];
 
 const writes = '/resources/document/writes';

@@ -1,0 +1,274 @@
+{
+  "specVersion": "0.1",
+  "cases": [
+    {
+      "name": "Integer sets as columns, a viewer fact and a literal",
+      "policy": "sets",
+      "world": {
+        "facts": {
+          "myLevels": [
+            9,
+            7,
+            9
+          ]
+        }
+      },
+      "principal": {
+        "kind": "user",
+        "id": 1
+      },
+      "now": 0,
+      "calls": [
+        {
+          "call": "explain",
+          "resource": "item",
+          "rows": [
+            {
+              "id": 1,
+              "levels": [
+                5,
+                3,
+                3
+              ],
+              "ranks": []
+            },
+            {
+              "id": 2,
+              "levels": [
+                7
+              ],
+              "ranks": [
+                3
+              ]
+            },
+            {
+              "id": 3,
+              "levels": [],
+              "ranks": []
+            },
+            {
+              "id": 4,
+              "levels": [
+                3
+              ],
+              "ranks": [
+                1
+              ]
+            }
+          ],
+          "views": [
+            "main"
+          ],
+          "result": [
+            {
+              "resource": "item",
+              "key": {
+                "id": 1
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "levelThree"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "topRank",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "levelThree",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "sharedLevel",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "item",
+              "key": {
+                "id": 2
+              },
+              "view": "main",
+              "decision": "allow",
+              "decidedBy": {
+                "kind": "allow",
+                "rule": "sharedLevel"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "topRank",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "levelThree",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "sharedLevel",
+                  "outcome": "allow"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "item",
+              "key": {
+                "id": 3
+              },
+              "view": "main",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "no-allow"
+              },
+              "definite": true,
+              "tier": 1,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "topRank",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "levelThree",
+                  "outcome": "no"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "sharedLevel",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            },
+            {
+              "resource": "item",
+              "key": {
+                "id": 4
+              },
+              "view": "main",
+              "decision": "deny",
+              "decidedBy": {
+                "kind": "deny",
+                "rule": "topRank"
+              },
+              "definite": true,
+              "tier": 0,
+              "rules": [
+                {
+                  "kind": "deny",
+                  "rule": "topRank",
+                  "outcome": "deny"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "levelThree",
+                  "outcome": "allow"
+                },
+                {
+                  "kind": "allow",
+                  "rule": "sharedLevel",
+                  "outcome": "no"
+                }
+              ],
+              "reasons": []
+            }
+          ]
+        },
+        {
+          "call": "filter",
+          "resource": "item",
+          "rows": [
+            {
+              "id": 5,
+              "levels": [
+                "3"
+              ],
+              "ranks": []
+            }
+          ],
+          "views": [
+            "main"
+          ],
+          "error": "row"
+        },
+        {
+          "call": "scope",
+          "resource": "item",
+          "views": [
+            "main"
+          ],
+          "result": {
+            "resource": "item",
+            "views": [
+              "main"
+            ],
+            "widened": [],
+            "subject": 1,
+            "exact": true,
+            "branches": [
+              {
+                "in": [
+                  {
+                    "value": 3
+                  },
+                  {
+                    "column": "levels"
+                  }
+                ]
+              },
+              {
+                "intersects": [
+                  {
+                    "column": "levels"
+                  },
+                  {
+                    "value": [
+                      7,
+                      9
+                    ]
+                  }
+                ]
+              }
+            ],
+            "filter": {
+              "not": {
+                "intersects": [
+                  {
+                    "column": "ranks"
+                  },
+                  {
+                    "value": [
+                      1,
+                      2
+                    ]
+                  }
+                ]
+              }
+            }
+          }
+        }
+      ],
+      "log": [
+        {
+          "fact": "myLevels"
+        }
+      ],
+      "audit": []
+    }
+  ]
+}
