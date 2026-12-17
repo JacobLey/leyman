@@ -246,9 +246,9 @@ const rowFactSource = (sources: RuntimeSources, resource: string, name: string):
  * Checks a callback argument is a function, before anything is audited or spent.
  *
  * @template F - the function's type
- * @param value - the argument
+ * @param value - the callback handed in
  * @param message - the usage error's message
- * @returns the function
+ * @returns the callback, known to be callable
  * @throws {LamassuUsageError} when it isn't one
  */
 const functionArgument = <F extends (...args: never[]) => unknown>(
@@ -1776,7 +1776,7 @@ export const createRuntimeGate = (
             const resource = resourceOf(policy, resourceName);
             const reason = unsafeReason('unsafeRawWrite', rawWrite);
             // Checked before the gate is spent and the write audited, as apply checks its applier
-            const run = functionArgument(
+            const callWrite = functionArgument(
                 write,
                 'unsafeRawWrite needs a write: a function that writes and returns what it returns'
             );
@@ -1789,13 +1789,13 @@ export const createRuntimeGate = (
                 principal,
                 now,
             });
-            return run();
+            return callWrite();
         },
         unsafeUncheckedAggregate: async (resourceName, aggregate, runAggregate) => {
             await ready();
             const resource = resourceOf(policy, resourceName);
             const reason = unsafeReason('unsafeUncheckedAggregate', aggregate);
-            const run = functionArgument(
+            const callAggregate = functionArgument(
                 runAggregate,
                 'unsafeUncheckedAggregate needs run: a function that computes the aggregate'
             );
@@ -1807,7 +1807,7 @@ export const createRuntimeGate = (
                 principal,
                 now,
             });
-            return run();
+            return callAggregate();
         },
     };
     return {
