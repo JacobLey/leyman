@@ -261,8 +261,15 @@ func labWorldTimes(random *rand.Rand) []int64 {
 }
 
 // labOrder is a random order of a page requiring the views: any of the columns they show, in any order, each either
-// way, with nulls first or last.
+// way, with nulls first or last. One in four is the key alone, either way: the only order of the lab's whose columns
+// are never null, which the translator writes as a row comparison (SPEC.md section 13, "Pages").
 func labOrder(random *rand.Rand, views []string) []lamassu.PageOrder {
+	if random.IntN(4) == 0 {
+		return []lamassu.PageOrder{{
+			Column: "id", Direction: []lamassu.Direction{lamassu.Asc, lamassu.Desc}[random.IntN(2)], Nulls: "",
+		}}
+	}
+
 	columns := []string{}
 
 	for _, view := range views {
