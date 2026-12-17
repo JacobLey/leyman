@@ -76,7 +76,7 @@ export interface Workspace {
      * Runs the turbo-lifecycle CLI.
      */
     readonly lifecycle: (
-        args?: readonly string[],
+        args: readonly string[],
         options?: {
             /**
              * Run as CI (default false)
@@ -178,7 +178,7 @@ export const createWorkspace = async (): Promise<Workspace> => {
             });
             return stdout;
         },
-        lifecycle: async (args = [], { ci = false, cwd = '.' } = {}) =>
+        lifecycle: async (args, { ci = false, cwd = '.' } = {}) =>
             execFileAsync(process.execPath, [Path.join(packageRoot, 'bin.mjs'), ...args], {
                 cwd: Path.join(root, cwd),
                 env: { ...env, CI: String(ci) },

@@ -61,7 +61,7 @@ suite('explain', () => {
             }),
             workspace.write('packages/c/package.json', { name: 'c' }),
         ]);
-        await workspace.lifecycle();
+        await workspace.lifecycle([]);
         return { workspace };
     });
 

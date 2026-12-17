@@ -36,7 +36,7 @@ suite('Turborepo workspace', () => {
         async function (this: Context, { workspace, dependencies }) {
             this.timeout(30_000);
 
-            await workspace.lifecycle();
+            await workspace.lifecycle([]);
 
             const dependsOn = await dependencies('verify');
             expect(dependsOn['b#build:_']).to.deep.equal(['a#build']);
@@ -55,7 +55,7 @@ suite('Turborepo workspace', () => {
         async function (this: Context, { workspace }) {
             this.timeout(30_000);
 
-            await workspace.lifecycle();
+            await workspace.lifecycle([]);
             await workspace.turbo(['run', 'verify']);
 
             const logText = await workspace.read('log.txt');
@@ -80,7 +80,7 @@ suite('Turborepo workspace', () => {
         async function (this: Context, { workspace }) {
             this.timeout(30_000);
 
-            await workspace.lifecycle();
+            await workspace.lifecycle([]);
             await workspace.turbo(['run', 'verify']);
             const second = await workspace.turbo(['run', 'verify']);
 
@@ -116,7 +116,7 @@ suite('Turborepo workspace', () => {
                 stages,
                 bindings: { ...bindings, lint: hook },
             });
-            await workspace.lifecycle();
+            await workspace.lifecycle([]);
             const before = await hash();
             await workspace.write('packages/a/src/index.ts', 'export const a = 2;\n');
             return [before, await hash()];
@@ -148,7 +148,7 @@ suite('Turborepo workspace', () => {
         async function (this: Context, { workspace }) {
             this.timeout(30_000);
 
-            await workspace.lifecycle();
+            await workspace.lifecycle([]);
             await workspace.lifecycle(['--check']);
 
             await workspace.write('lifecycle.json', {
@@ -164,7 +164,7 @@ suite('Turborepo workspace', () => {
                     'These files are out of date with lifecycle.json. Run turbo-lifecycle to update them:\n  turbo.json\n'
                 );
 
-            await workspace.lifecycle();
+            await workspace.lifecycle([]);
             await workspace.lifecycle(['--check']);
         }
     );
@@ -172,12 +172,12 @@ suite('Turborepo workspace', () => {
     withWorkspace.test('Removes a stale hook', async function (this: Context, { workspace }) {
         this.timeout(30_000);
 
-        await workspace.lifecycle();
+        await workspace.lifecycle([]);
         await workspace.write('lifecycle.json', {
             stages: { ...stages, build: { dependsOn: ['^build'], hooks: ['run'] } },
             bindings: { ...bindings, codegen: 'build:run' },
         });
-        await workspace.lifecycle();
+        await workspace.lifecycle([]);
 
         const turboJson = await workspace.read('turbo.json');
         expect(turboJson).to.not.contain('build:pre');
@@ -197,7 +197,7 @@ suite('Turborepo workspace', () => {
                     extends: ['//'],
                     tasks: { unit: { dependsOn: ['^compile'] } },
                 });
-                await workspace.lifecycle();
+                await workspace.lifecycle([]);
 
                 expect(JSON.parse(await workspace.read('packages/b/turbo.json'))).to.deep.equal({
                     extends: ['//'],
@@ -218,7 +218,7 @@ suite('Turborepo workspace', () => {
                     tasks: { unit: { dependsOn: ['$TURBO_EXTENDS$', '^compile'] } },
                 };
                 await workspace.write('packages/b/turbo.json', packageTurboJson);
-                await workspace.lifecycle();
+                await workspace.lifecycle([]);
 
                 expect(JSON.parse(await workspace.read('packages/b/turbo.json'))).to.deep.equal(
                     packageTurboJson
@@ -235,7 +235,7 @@ suite('Turborepo workspace', () => {
             this.timeout(30_000);
 
             await workspace.write('pnpm-workspace.yaml', "packages:\n  - packages/*\n  - '.'\n");
-            await workspace.lifecycle();
+            await workspace.lifecycle([]);
 
             // Up to date, so the run wrote what a run without the root package writes
             await workspace.lifecycle(['--check']);
@@ -247,7 +247,7 @@ suite('Turborepo workspace', () => {
     withWorkspace.test('Keeps comments', async function (this: Context, { workspace }) {
         this.timeout(30_000);
 
-        await workspace.lifecycle();
+        await workspace.lifecycle([]);
 
         expect(await workspace.read('turbo.json')).to.contain('// Runs the linters');
     });

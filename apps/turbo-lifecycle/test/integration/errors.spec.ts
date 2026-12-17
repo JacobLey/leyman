@@ -189,7 +189,7 @@ suite('Errors and modes', () => {
         });
 
         withWorkspace.test('A stage depends on a stale task', async ({ workspace }) => {
-            await workspace.lifecycle();
+            await workspace.lifecycle([]);
             await workspace.write('lifecycle.json', {
                 stages: { ...stages, check: {}, verify: { dependsOn: ['check:lint'] } },
                 bindings: { ...bindings, lint: 'check' },
@@ -318,7 +318,7 @@ suite('Errors and modes', () => {
             tasks: { compile: { dependsOn: ['^compile'] } },
         });
 
-        const { stdout } = await workspace.lifecycle();
+        const { stdout } = await workspace.lifecycle([]);
 
         expect(stdout).to.equal('Updating turbo.json\nUpdating packages/a/turbo.jsonc\n');
     });
@@ -342,7 +342,7 @@ suite('Errors and modes', () => {
         });
 
         withWorkspace.test('--check prints nothing when up to date', async ({ workspace }) => {
-            await workspace.lifecycle();
+            await workspace.lifecycle([]);
 
             expect(await workspace.lifecycle(['--ci'])).to.deep.equal({ stdout: '', stderr: '' });
         });
