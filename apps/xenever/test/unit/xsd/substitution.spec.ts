@@ -41,7 +41,9 @@ const loadDrawing = async (
     elements: string,
     attributes = ''
 ): Promise<{ readonly root: x.Element; readonly particle: x.Particle }> => {
-    const set = await loadSchema(`${types}${elements}${drawing()}`, `${tns} ${attributes}`);
+    const set = await loadSchema(`${types}${elements}${drawing()}`, {
+        attributes: `${tns} ${attributes}`,
+    });
     const root = set.elements.find(element => element.name === 'drawing')!;
     const [particle] = (root.type as x.ComplexType).content!.particles;
     return { root, particle: particle! };
@@ -112,7 +114,7 @@ suite('loadXsd substitution groups', () => {
         const set = await loadSchema(
             `${types}<xs:element name="shape" type="t:Shape"/>
             <xs:element name="circle" type="t:Circle" substitutionGroup="t:shape"/>${drawing()}`,
-            tns
+            { attributes: tns }
         );
         const [particle] = (set.elements[2]!.type as x.ComplexType).content!.particles as [
             x.Choice,
@@ -154,7 +156,7 @@ suite('loadXsd substitution groups', () => {
     test('Keeps an abstract head nothing stands for, which matches nothing', async () => {
         const set = await loadSchema(
             `${types}<xs:element name="shape" type="t:Shape" abstract="true"/>${drawing()}`,
-            tns
+            { attributes: tns }
         );
         const [head, root] = set.elements;
         expect(head).to.include({ abstract: true });
@@ -185,7 +187,7 @@ suite('loadXsd substitution groups', () => {
         const set = await loadSchema(
             `${types}<xs:element name="copy" substitutionGroup="t:shape"/>
             <xs:element name="shape" type="t:Shape"/>`,
-            tns
+            { attributes: tns }
         );
         expect(set.elements[0]!.type).to.equal(set.elements[1]!.type);
     });
@@ -223,7 +225,7 @@ suite('loadXsd substitution groups', () => {
             `${blocking}<xs:element name="shape" type="t:Shape"/>
             <xs:element name="circle" type="t:Circle" substitutionGroup="t:shape"/>
             <xs:element name="dot" type="t:Dot" substitutionGroup="t:shape"/>${drawing()}`,
-            tns
+            { attributes: tns }
         );
         const [particle] = (set.elements[3]!.type as x.ComplexType).content!.particles;
         expect(namesOf(particle!)).to.deep.equal(['shape', 'circle']);
@@ -245,7 +247,7 @@ suite('loadXsd substitution groups', () => {
             <xs:element name="anything"/>
             <xs:element name="all" type="xs:anySimpleType" substitutionGroup="t:anything"/>
             ${drawing('t:text')}`,
-            tns
+            { attributes: tns }
         );
         const [particle] = (set.elements.at(-1)!.type as x.ComplexType).content!.particles;
         expect(namesOf(particle!)).to.deep.equal(['text', 'code', 'tagged']);
@@ -260,7 +262,7 @@ suite('loadXsd substitution groups', () => {
             <xs:element name="count" type="xs:int" substitutionGroup="t:size"/>
             <xs:element name="short" type="t:Short" substitutionGroup="t:size"/>
             ${drawing('t:size')}`,
-            tns
+            { attributes: tns }
         );
         const [particle] = (set.elements.at(-1)!.type as x.ComplexType).content!.particles;
         expect(namesOf(particle!)).to.deep.equal(['size', 'count', 'short']);
@@ -284,7 +286,7 @@ suite('loadXsd substitution groups', () => {
                 `<xs:simpleType name="Codes"><xs:list itemType="xs:token"/></xs:simpleType>
                 <xs:element name="text" type="xs:string"/>
                 <xs:element name="codes" type="t:Codes" substitutionGroup="t:text"/>`,
-                tns
+                { attributes: tns }
             ),
             XeneverInvalidSchemaError,
             /^The type of an element must derive from the type of \{urn:t\}text/v,
@@ -318,7 +320,7 @@ suite('loadXsd substitution groups', () => {
             <xs:complexType name="Node"><xs:sequence>
                 <xs:element ref="t:node" minOccurs="0" maxOccurs="unbounded"/>
             </xs:sequence></xs:complexType>`,
-            tns
+            { attributes: tns }
         );
         expect(
             parse('<node xmlns="urn:t"><leaf><node/></leaf><node/></node>', set.elements[0]!)

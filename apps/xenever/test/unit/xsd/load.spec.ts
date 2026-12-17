@@ -145,7 +145,7 @@ suite('loadXsd files', () => {
             const { elements } = await loadSchema(
                 `<xs:import namespace="urn:x"/><xs:import/>
                 <xs:element name="e"><xs:complexType><xs:sequence><xs:any namespace="urn:x"/></xs:sequence></xs:complexType></xs:element>`,
-                'targetNamespace="urn:t"'
+                { attributes: 'targetNamespace="urn:t"' }
             );
             expect(elements).to.have.length(1);
         });
@@ -270,7 +270,9 @@ suite('loadXsd files', () => {
 
         test('Imports name another namespace than the target, and not an empty one', async () => {
             await expectSchemaError(
-                loadSchema('<xs:import namespace="urn:t"/>', 'targetNamespace="urn:t"'),
+                loadSchema('<xs:import namespace="urn:t"/>', {
+                    attributes: 'targetNamespace="urn:t"',
+                }),
                 XeneverInvalidSchemaError,
                 /can not import its own target namespace, `urn:t`/v
             );
@@ -323,29 +325,28 @@ suite('loadXsd files', () => {
 
         test('Check their attributes', async () => {
             await expectSchemaError(
-                loadSchema('', 'targetNamespace=""'),
+                loadSchema('', { attributes: 'targetNamespace=""' }),
                 XeneverInvalidSchemaError,
                 /A target namespace must not be empty/v
             );
             await expectSchemaError(
-                loadSchema('', 'elementFormDefault="yes"'),
+                loadSchema('', { attributes: 'elementFormDefault="yes"' }),
                 XeneverInvalidSchemaError,
                 /`elementFormDefault` must be `qualified` or `unqualified`/v
             );
             await expectSchemaError(
-                loadSchema('', 'blockDefault="list"'),
+                loadSchema('', { attributes: 'blockDefault="list"' }),
                 XeneverInvalidSchemaError,
                 /`blockDefault` must be `#all` or a list of `extension`, `restriction` and `substitution`/v
             );
             await expectSchemaError(
-                loadSchema('', 'finalDefault="substitution"'),
+                loadSchema('', { attributes: 'finalDefault="substitution"' }),
                 XeneverInvalidSchemaError,
                 /`finalDefault` must be/v
             );
-            const { elements } = await loadSchema(
-                '<xs:element name="a"/>',
-                'blockDefault="#all" finalDefault="" version="1" id="s"'
-            );
+            const { elements } = await loadSchema('<xs:element name="a"/>', {
+                attributes: 'blockDefault="#all" finalDefault="" version="1" id="s"',
+            });
             expect(elements).to.have.length(1);
         });
 
@@ -374,7 +375,7 @@ suite('loadXsd files', () => {
             const { elements } = await loadSchema(
                 `<xs:annotation><xs:documentation xml:lang="en-US"><p xml:lang="not a language"/></xs:documentation></xs:annotation>
                 <xs:element name="a" xml:lang=""><xs:annotation><xs:documentation xml:lang=" en "/></xs:annotation></xs:element>`,
-                'xml:lang="EN"'
+                { attributes: 'xml:lang="EN"' }
             );
             expect(elements).to.have.length(1);
             const based = await loadSchema(
@@ -382,7 +383,7 @@ suite('loadXsd files', () => {
             );
             expect(based.elements).to.have.length(1);
             await expectSchemaError(
-                loadSchema('', 'xml:lang="en_US"'),
+                loadSchema('', { attributes: 'xml:lang="en_US"' }),
                 XeneverInvalidSchemaError,
                 /"en_US" is not a valid `xml:lang`/v
             );
@@ -442,7 +443,7 @@ suite('loadXsd files', () => {
                 <xs:element name="untyped"/>
                 <xs:element name="n" type="xs:int"/>`,
                 // As the schema for schemas has, though the built-in xs:anyType blocks nothing.
-                `${xsdTns} blockDefault="#all"`
+                { attributes: `${xsdTns} blockDefault="#all"` }
             );
             const [e, untyped] = elements;
             expect(types).to.deep.equal([]);
@@ -461,7 +462,7 @@ suite('loadXsd files', () => {
             const { elements, types } = await loadSchema(
                 `<xs:simpleType name="code"><xs:restriction base="xs:token"><xs:length value="2"/></xs:restriction></xs:simpleType>
                 <xs:element name="e" type="xs:code"/>`,
-                xsdTns
+                { attributes: xsdTns }
             );
             expect(types.map(({ name, namespace }) => [namespace, name])).to.deep.equal([
                 [xsdNamespace, 'code'],
@@ -470,7 +471,7 @@ suite('loadXsd files', () => {
                 'ab'
             );
             await expectSchemaError(
-                loadSchema('<xs:element name="e" type="xs:other"/>', xsdTns),
+                loadSchema('<xs:element name="e" type="xs:other"/>', { attributes: xsdTns }),
                 XeneverInvalidSchemaError,
                 /^`xs:other` is not a built-in type/v
             );
@@ -529,22 +530,22 @@ suite('loadXsd files', () => {
                 <xs:element name="named" type="S"/>
                 <xs:complexType name="Empty"/>`;
             const thrown: unknown = await expect(
-                loadSchema(body, '', { ordered: ['missing'] })
+                loadSchema(body, { ordered: ['missing'] })
             ).to.be.rejectedWith(
                 XeneverOptionError,
                 '`ordered` names "missing", which is neither a type nor a global element. Names use Clark notation, {namespace}local, or local alone for no namespace'
             );
             expect(thrown).to.be.an.instanceOf(XeneverError);
             expect(thrown).to.have.property('name', 'XeneverOptionError');
-            await expect(loadSchema(body, '', { ordered: ['S'] })).to.be.rejectedWith(
+            await expect(loadSchema(body, { ordered: ['S'] })).to.be.rejectedWith(
                 XeneverOptionError,
                 '`ordered` names "S", a simple type; name a complex type instead'
             );
-            await expect(loadSchema(body, '', { ordered: ['named'] })).to.be.rejectedWith(
+            await expect(loadSchema(body, { ordered: ['named'] })).to.be.rejectedWith(
                 XeneverOptionError,
                 '`ordered` names the element "named", whose type is not an anonymous complex type; name its type instead'
             );
-            await expect(loadSchema(body, '', { ordered: ['Empty'] })).to.be.rejectedWith(
+            await expect(loadSchema(body, { ordered: ['Empty'] })).to.be.rejectedWith(
                 XeneverOptionError,
                 '`ordered` names "Empty", whose type has no child elements to order'
             );
@@ -554,14 +555,14 @@ suite('loadXsd files', () => {
             const body = `<xs:complexType name="Body"><xs:sequence><xs:element name="p" type="xs:int"/></xs:sequence></xs:complexType>
                 <xs:element name="Body" type="t:Body"/>`;
             const attributes = 'targetNamespace="urn:t" xmlns:t="urn:t"';
-            await expect(loadSchema(body, attributes, { ordered: ['Body'] })).to.be.rejectedWith(
+            await expect(loadSchema(body, { attributes, ordered: ['Body'] })).to.be.rejectedWith(
                 XeneverOptionError,
                 '`ordered` names "Body", which is neither a type nor a global element. Names use Clark notation, {namespace}local, or local alone for no namespace: did you mean "{urn:t}Body"?'
             );
             await expect(
-                loadSchema(body, attributes, { ordered: ['{urn:other}Body'] })
+                loadSchema(body, { attributes, ordered: ['{urn:other}Body'] })
             ).to.be.rejectedWith(XeneverOptionError, /did you mean "\{urn:t\}Body"\?$/v);
-            await expect(loadSchema(body, attributes, { ordered: ['Head'] })).to.be.rejectedWith(
+            await expect(loadSchema(body, { attributes, ordered: ['Head'] })).to.be.rejectedWith(
                 XeneverOptionError,
                 /or local alone for no namespace$/v
             );
@@ -593,7 +594,6 @@ suite('loadXsd files', () => {
         test('Names a global element whose anonymous complex type follows an annotation', async () => {
             const { elements } = await loadSchema(
                 '<xs:element name="e"><xs:annotation/><xs:complexType><xs:sequence><xs:element name="a" type="xs:int"/></xs:sequence></xs:complexType></xs:element>',
-                '',
                 { ordered: ['e'] }
             );
             expect(elements[0]!.type).to.include({ ordered: true });

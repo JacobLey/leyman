@@ -262,7 +262,7 @@ suite('generate', () => {
         const { text } = generate(await loadSchema(schema));
         expect(text).to.include('x.element("string", x.string({}))');
         expect(text).to.include('x.element("integer", x.integer({}))');
-        const { text: bigint } = generate(await loadSchema(schema, '', { bigint: true }));
+        const { text: bigint } = generate(await loadSchema(schema, { bigint: true }));
         expect(bigint).to.include(
             'x.element("integer", { ...x.integer({ bigint: true }), facets: {} })'
         );

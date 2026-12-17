@@ -25,7 +25,7 @@ suite('loadXsd types', () => {
                 <xs:simpleType name="Name"><xs:restriction base="xs:token"/></xs:simpleType>
                 <xs:element name="b" type="t:Point"/>
                 <xs:element name="c" type="t:Name"/>`,
-                tns
+                { attributes: tns }
             );
             expect(types.map(({ name, namespace }) => [name, namespace])).to.deep.equal([
                 ['Point', 'urn:t'],
@@ -53,7 +53,7 @@ suite('loadXsd types', () => {
             const { types } = await loadSchema(
                 `<xs:complexType name="A"><xs:sequence><xs:element name="b" type="t:B"/></xs:sequence></xs:complexType>
                 <xs:complexType name="B"><xs:attribute name="n" type="xs:int"/></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             expect((types[0]!.type as x.ComplexType).content!.particles[0]).to.deep.include({
                 type: types[1]!.type,
@@ -69,7 +69,7 @@ suite('loadXsd types', () => {
                     <xs:element name="label" type="xs:string"/>
                     <xs:element name="node" type="t:Node" minOccurs="0" maxOccurs="unbounded"/>
                 </xs:sequence></xs:complexType>`,
-                `${tns} elementFormDefault="qualified"`
+                { attributes: `${tns} elementFormDefault="qualified"` }
             );
             const [tree] = elements;
             const lazy = contentOf(tree!).particles[1] as x.Lazy;
@@ -108,7 +108,7 @@ suite('loadXsd types', () => {
                     <xs:element ref="t:section" minOccurs="0"/>
                     <xs:element ref="t:section"/>
                 </xs:sequence></xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [section] = elements;
             const [, many, optional, once] = contentOf(section!).particles as x.Lazy[];
@@ -127,7 +127,7 @@ suite('loadXsd types', () => {
                 </xs:choice></xs:group>
                 <xs:element name="root"><xs:complexType><xs:group ref="t:items"/></xs:complexType></xs:element>
                 <xs:complexType name="Wrapper"><xs:sequence><xs:element name="w" type="t:Wrapper" minOccurs="0"/></xs:sequence></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             const value = parse(
                 '<t:root xmlns:t="urn:t"><list><leaf>1</leaf><list><leaf>2</leaf></list></list></t:root>',
@@ -158,7 +158,7 @@ suite('loadXsd types', () => {
                 </xs:choice></xs:sequence></xs:group>
                 <xs:complexType name="A"><xs:group ref="t:G"/></xs:complexType>
                 <xs:complexType name="B"><xs:group ref="t:G"/></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             const [a, b] = types.map(({ type }) => type as x.ComplexType);
             expect(b!.content).to.equal(a!.content);
@@ -180,7 +180,7 @@ suite('loadXsd types', () => {
                 </xs:sequence></xs:complexType></xs:element>
                 <xs:element name="u"><xs:complexType><xs:group ref="t:unordered"/></xs:complexType></xs:element>
                 <xs:element name="v"><xs:complexType><xs:all minOccurs="0"><xs:element name="z" type="xs:int"/></xs:all></xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [s, u, v] = elements;
             const [twice, once, choice] = contentOf(s!).particles;
@@ -234,7 +234,7 @@ suite('loadXsd types', () => {
                     </xs:extension>
                 </xs:complexContent></xs:complexType>
                 <xs:element name="e" type="t:Derived"/>`,
-                tns
+                { attributes: tns }
             );
             const [base, derived] = types.map(({ type }) => type as x.ComplexType);
             const [inherited, own] = derived!.content!.particles;
@@ -268,7 +268,7 @@ suite('loadXsd types', () => {
                 <xs:complexType name="AnyExtended"><xs:complexContent><xs:extension base="xs:anyType"/></xs:complexContent></xs:complexType>
                 <xs:complexType name="Bare"><xs:sequence><xs:element name="c"/></xs:sequence></xs:complexType>
                 <xs:complexType name="BareExtended"><xs:complexContent><xs:extension base="t:Bare"/></xs:complexContent></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             const [mixed, same, empty, filled, stillEmpty, anyExtended, bare, bareExtended] =
                 types.map(({ type }) => type as x.ComplexType);
@@ -291,7 +291,7 @@ suite('loadXsd types', () => {
                 <xs:complexType name="StillMixed"><xs:complexContent mixed="true"><xs:extension base="t:Mixed"/></xs:complexContent></xs:complexType>
                 <xs:complexType name="Empty"><xs:attribute name="id" type="xs:ID"/></xs:complexType>
                 <xs:complexType name="Text" mixed="true"><xs:complexContent><xs:extension base="t:Empty"/></xs:complexContent></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             const [mixed, stillMixed, empty, text] = types.map(({ type }) => type as x.ComplexType);
             expect(stillMixed).to.deep.equal({ ...mixed, name: 'StillMixed' });
@@ -325,7 +325,7 @@ suite('loadXsd types', () => {
                 <xs:complexType name="MixedRestricted"><xs:complexContent mixed="true"><xs:restriction base="t:Base">
                     <xs:anyAttribute namespace="##other"/>
                 </xs:restriction></xs:complexContent></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             const [, restricted, mixedRestricted] = types.map(({ type }) => type as x.ComplexType);
             expect(restricted).to.deep.equal({
@@ -367,7 +367,7 @@ suite('loadXsd types', () => {
                     <xs:attribute name="tag" type="xs:string"/>
                 </xs:extension></xs:simpleContent></xs:complexType>
                 <xs:element name="price" type="t:Tagged"/>`,
-                tns
+                { attributes: tns }
             );
             expect(types[0]!.type).to.deep.equal({
                 kind: 'complex',
@@ -405,7 +405,7 @@ suite('loadXsd types', () => {
                     <xs:totalDigits value="3"/>
                 </xs:restriction></xs:simpleContent></xs:complexType>
                 <xs:complexType name="Same"><xs:simpleContent><xs:restriction base="t:Money"/></xs:simpleContent></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             const [money, small, whole, same] = types.map(({ type }) => type as x.ComplexType);
             expect(small).to.deep.equal({
@@ -438,7 +438,7 @@ suite('loadXsd types', () => {
                     <xs:simpleType><xs:restriction base="xs:string"/></xs:simpleType>
                     <xs:maxLength value="3"/>
                 </xs:restriction></xs:simpleContent></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             const [any, same, short] = types.map(({ type }) => type as x.ComplexType);
             expect(same).to.deep.equal({
@@ -455,7 +455,6 @@ suite('loadXsd types', () => {
         test('`bigint` makes big integer types bigint', async () => {
             const { elements } = await loadSchema(
                 '<xs:element name="n" type="xs:long"/><xs:element name="m" type="xs:int"/>',
-                '',
                 { bigint: true }
             );
             expect(elements.map(({ type }) => type)).to.deep.equal([
@@ -470,8 +469,7 @@ suite('loadXsd types', () => {
                 `<xs:complexType name="Body"><xs:choice maxOccurs="unbounded"><xs:element name="p" type="xs:string"/><xs:element name="h" type="xs:string"/></xs:choice></xs:complexType>
                 <xs:element name="doc"><xs:complexType><xs:sequence><xs:element name="body" type="t:Body"/></xs:sequence></xs:complexType></xs:element>
                 <xs:element name="Body" type="t:Body"/>`,
-                tns,
-                { ordered: ['{urn:t}Body', '{urn:t}doc'] }
+                { attributes: tns, ordered: ['{urn:t}Body', '{urn:t}doc'] }
             );
             expect(types[0]!.type).to.include({ ordered: true });
             expect(elements[0]!.type).to.include({ ordered: true });

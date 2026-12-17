@@ -37,7 +37,7 @@ suite('loadXsd polymorphism', () => {
         test('Names each global complex type, with its target namespace', async () => {
             const { types, elements } = await loadSchema(
                 `${type('Base')}<xs:element name="e"><xs:complexType/></xs:element>`,
-                tns
+                { attributes: tns }
             );
             expect(types[0]!.type).to.deep.equal({
                 kind: 'complex',
@@ -58,7 +58,7 @@ suite('loadXsd polymorphism', () => {
                 <xs:complexType name="Text" abstract="1"><xs:simpleContent><xs:extension base="xs:string"/></xs:simpleContent></xs:complexType>
                 ${type('Derived', 'extension:Base', 'abstract="true"')}
                 ${type('Concrete', 'extension:Base', 'abstract="false"')}`,
-                tns
+                { attributes: tns }
             );
             expect(types.map(named => (named.type as x.ComplexType).abstract)).to.deep.equal([
                 true,
@@ -91,7 +91,7 @@ suite('loadXsd polymorphism', () => {
             const { types } = await loadSchema(
                 `${family}<xs:simpleType name="Same"><xs:restriction base="t:Code"/></xs:simpleType>
                 <xs:element name="e"><xs:simpleType><xs:restriction base="t:Code"/></xs:simpleType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             expect(types.map(named => [named.type.name, named.type.namespace])).to.deep.equal([
                 ['Code', 'urn:t'],
@@ -115,7 +115,7 @@ suite('loadXsd polymorphism', () => {
                 <xs:element name="code" type="t:Code"/>
                 <xs:element name="int" type="xs:int"/>
                 <xs:element name="date" type="xs:date"/>`,
-                tns
+                { attributes: tns }
             );
             expect(elements.map(element => typesOf(element))).to.deep.equal([
                 ['Code', 'Short', 'Tagged'],
@@ -131,7 +131,7 @@ suite('loadXsd polymorphism', () => {
                 <xs:element name="b" type="xs:date" block="#all"/>
                 <xs:element name="c" type="xs:token" block="extension"/>
                 <xs:complexType name="Extended"><xs:simpleContent><xs:extension base="xs:token"/></xs:simpleContent></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             // `Tagged` extends a restriction of `xs:token`, so it derives by both.
             expect(
@@ -159,7 +159,7 @@ suite('loadXsd polymorphism', () => {
         test('Validates an element as a named simple type, reading it as its own', async () => {
             const { elements } = await loadSchema(
                 `${family}<xs:element name="e" type="xs:token"/>`,
-                tns
+                { attributes: tns }
             );
             const document = (text: string): string =>
                 `<t:e xmlns:t="urn:t" ${xsi} xsi:type="t:Short">${text}</t:e>`;
@@ -180,7 +180,7 @@ suite('loadXsd polymorphism', () => {
                 <xs:element name="n" type="t:Named"/>
                 <xs:simpleType name="Ints"><xs:list itemType="xs:int"/></xs:simpleType>
                 <xs:element name="l"><xs:simpleType><xs:restriction base="t:Ints"/></xs:simpleType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [e, u, n, l] = elements;
             expect(e!.type).to.deep.equal({ kind: 'string', facets: {} });
@@ -226,7 +226,7 @@ suite('loadXsd polymorphism', () => {
         test('Lists the types derived from the type of an element, in document order, but abstract ones', async () => {
             const { elements } = await loadSchema(
                 `<xs:element name="e" type="t:Base"/>${family}<xs:element name="d" type="t:Derived"/>`,
-                tns
+                { attributes: tns }
             );
             expect(typesOf(elements[0]!)).to.deep.equal(['Later', 'Derived', 'Narrow', 'Shown']);
             expect(typesOf(elements[1]!)).to.deep.equal(['Later', 'Narrow']);
@@ -239,7 +239,7 @@ suite('loadXsd polymorphism', () => {
                 <xs:element name="later" type="t:Later"/>
                 <xs:element name="text" type="xs:string"/>
                 <xs:element name="anonymous"><xs:complexType/></xs:element>`,
-                tns
+                { attributes: tns }
             );
             expect(elements.map(element => typesOf(element))).to.deep.equal([
                 null,
@@ -255,7 +255,7 @@ suite('loadXsd polymorphism', () => {
                 <xs:complexType name="Extended"><xs:complexContent><xs:extension base="xs:anyType"/></xs:complexContent></xs:complexType>
                 <xs:element name="anything"/>
                 <xs:element name="blocked" type="xs:anyType" block="restriction"/>`,
-                tns
+                { attributes: tns }
             );
             expect(
                 elements.map(element => [typesOf(element), element.blockBuiltins])
@@ -272,8 +272,7 @@ suite('loadXsd polymorphism', () => {
             const ignoring = async (): Promise<x.Element> => {
                 const { elements } = await loadSchema(
                     `<xs:element name="e" type="t:Base"/>${family}`,
-                    tns,
-                    { unsafeIgnoreDerivedTypes: true }
+                    { attributes: tns, unsafeIgnoreDerivedTypes: true }
                 );
                 return elements[0]!;
             };
@@ -296,7 +295,8 @@ suite('loadXsd polymorphism', () => {
             });
 
             test('Keeps the names of types', async () => {
-                const { types } = await loadSchema(type('Base'), tns, {
+                const { types } = await loadSchema(type('Base'), {
+                    attributes: tns,
                     unsafeIgnoreDerivedTypes: true,
                 });
                 expect(types[0]!.type).to.deep.equal({
@@ -314,7 +314,7 @@ suite('loadXsd polymorphism', () => {
                 <xs:element name="b" type="t:Base" block="extension"/>
                 <xs:element name="c" type="t:Base" block="#all"/>
                 <xs:element name="d" type="t:Derived" block="extension substitution"/>`,
-                tns
+                { attributes: tns }
             );
             expect(elements.map(element => typesOf(element))).to.deep.equal([
                 ['Later', 'Derived'],
@@ -330,7 +330,7 @@ suite('loadXsd polymorphism', () => {
                 .replace('name="Derived" ', 'name="Derived" block="extension"');
             const { elements } = await loadSchema(
                 `${blocking}<xs:element name="e" type="t:Base"/><xs:element name="d" type="t:Derived"/>`,
-                tns
+                { attributes: tns }
             );
             expect(typesOf(elements[0]!)).to.deep.equal(['Later', 'Derived']);
             expect(typesOf(elements[1]!)).to.deep.equal(['Narrow']);
@@ -339,7 +339,7 @@ suite('loadXsd polymorphism', () => {
         test('Takes the block of elements and types from blockDefault', async () => {
             const { elements } = await loadSchema(
                 `${family}<xs:element name="e" type="t:Base"/><xs:element name="open" type="t:Base" block=""/>`,
-                `${tns} blockDefault="extension substitution"`
+                { attributes: `${tns} blockDefault="extension substitution"` }
             );
             expect(typesOf(elements[0]!)).to.equal(null);
             // The type's own block still comes from the default.
@@ -355,7 +355,7 @@ suite('loadXsd polymorphism', () => {
                     <xs:element name="closed" type="t:Derived" block="restriction"/>
                     <xs:element ref="t:global" minOccurs="0"/>
                 </xs:sequence></xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [open, closed, reference] = (elements[1]!.type as x.ComplexType).content!
                 .particles as x.Element[];
@@ -374,7 +374,7 @@ suite('loadXsd polymorphism', () => {
                     <xs:element name="item" type="t:Base"/>
                     <xs:element ref="t:global"/>
                 </xs:sequence></xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [first, copy, second, global] = (elements[1]!.type as x.ComplexType).content!
                 .particles as x.Element[];
@@ -410,7 +410,7 @@ suite('loadXsd polymorphism', () => {
                     <xs:maxInclusive value="10"/>
                 </xs:restriction></xs:simpleContent></xs:complexType>
                 <xs:element name="price" type="t:Money" default="1.50"/>`,
-                tns
+                { attributes: tns }
             );
             const [price] = elements;
             expect(typesOf(price!)).to.deep.equal(['Small']);
@@ -432,7 +432,7 @@ suite('loadXsd polymorphism', () => {
                     <xs:simpleType><xs:restriction base="xs:integer"/></xs:simpleType>
                 </xs:restriction></xs:simpleContent></xs:complexType>
                 <xs:element name="v" type="t:T1" fixed="1"/>`,
-                tns
+                { attributes: tns }
             );
             const [v] = elements;
             const document = (text: string): string =>
@@ -456,7 +456,7 @@ suite('loadXsd polymorphism', () => {
                 <xs:complexType name="Tree"><xs:complexContent><xs:extension base="t:Node">
                     <xs:sequence><xs:element name="child" type="t:Node" minOccurs="0" maxOccurs="unbounded"/></xs:sequence>
                 </xs:extension></xs:complexContent></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             expect(
                 parse(
@@ -483,7 +483,7 @@ suite('loadXsd polymorphism', () => {
                 `${type('Base', undefined, 'abstract="true"')}${type('Derived', 'extension:Base')}
                 <xs:element name="e" type="t:Base"/>
                 ${type('Alone', undefined, 'abstract="true"')}<xs:element name="never" type="t:Alone"/>`,
-                tns
+                { attributes: tns }
             );
             const [element, never] = elements;
             expect(

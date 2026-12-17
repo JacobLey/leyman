@@ -17,7 +17,7 @@ const loadTypes = async (
     body: string,
     options: { readonly bigint?: boolean } = {}
 ): Promise<readonly unknown[]> => {
-    const { types } = await loadSchema(body, tns, options);
+    const { types } = await loadSchema(body, { attributes: tns, ...options });
     return types.map(({ type: { name: _name, namespace: _namespace, ...type } }) => type);
 };
 
@@ -65,7 +65,7 @@ suite('loadXsd simple types', () => {
                 <xs:length value="1"/>
             </xs:restriction></xs:simpleType>
             <xs:element name="e" type="t:Shorter"/>`,
-            tns
+            { attributes: tns }
         );
         expect(elements[0]!.type).to.deep.equal({
             name: 'Shorter',
@@ -285,7 +285,7 @@ suite('loadXsd simple types', () => {
         const { types: named } = await loadSchema(
             `<xs:simpleType name="IntOrAuto"><xs:union memberTypes="xs:int t:Auto"/></xs:simpleType>
             <xs:simpleType name="Auto"><xs:restriction base="xs:token"/></xs:simpleType>`,
-            tns
+            { attributes: tns }
         );
         expect((named[0]!.type as { readonly members: readonly unknown[] }).members[1]).to.equal(
             named[1]!.type

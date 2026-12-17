@@ -1662,7 +1662,7 @@ const cases: readonly (readonly [string, string, ErrorClass, RegExp, string?])[]
 suite('loadXsd errors', () => {
     for (const [name, body, errorClass, reason, attributes = tns] of cases) {
         test(`Rejects ${name}`, async () => {
-            await expectSchemaError(loadSchema(body, attributes), errorClass, reason, {
+            await expectSchemaError(loadSchema(body, { attributes }), errorClass, reason, {
                 filePath: mainPath,
             });
         });
@@ -1688,7 +1688,7 @@ suite('loadXsd errors', () => {
 
     test('Locates an error at the attribute that is wrong', async () => {
         const error = await expectSchemaError(
-            loadSchema('\n<xs:element name="a"\n    nillable="no"/>', tns),
+            loadSchema('\n<xs:element name="a"\n    nillable="no"/>', { attributes: tns }),
             XeneverInvalidSchemaError,
             /^`nillable` must be/v,
             {
@@ -1705,7 +1705,9 @@ suite('loadXsd errors', () => {
 
     test('Locates a declaration with both default and fixed at its fixed', async () => {
         await expectSchemaError(
-            loadSchema('<xs:element name="a" type="xs:string" default="a" fixed="a"/>', tns),
+            loadSchema('<xs:element name="a" type="xs:string" default="a" fixed="a"/>', {
+                attributes: tns,
+            }),
             XeneverInvalidSchemaError,
             /^A declaration has either `default` or `fixed`, not both/v,
             { path: '/xs:schema/xs:element/@fixed' }
@@ -1720,7 +1722,7 @@ suite('loadXsd errors', () => {
                     <xs:element name="node" type="t:Node" minOccurs="0" nillable="true"/>
                     <xs:element name="pattern"><xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[a"/></xs:restriction></xs:simpleType></xs:element>
                 </xs:sequence></xs:complexType>`,
-                tns
+                { attributes: tns }
             ),
             XeneverSchemaError,
             /./v,
@@ -1740,7 +1742,7 @@ suite('loadXsd errors', () => {
                 <xs:simpleType name="B">
                     <xs:restriction base="t:A"><xs:minExclusive value="5"/></xs:restriction>
                 </xs:simpleType>`,
-                tns
+                { attributes: tns }
             ),
             XeneverInvalidSchemaError,
             /^`minExclusive` 5 must be less than `maxInclusive` 5/v,
@@ -1759,7 +1761,7 @@ suite('loadXsd errors', () => {
                 <xs:complexType name="Node"><xs:sequence>
                     <xs:element name="node" type="t:Node" minOccurs="0" default="x"/>
                 </xs:sequence></xs:complexType>`,
-                tns
+                { attributes: tns }
             ),
             XeneverInvalidSchemaError,
             /./v,
@@ -1807,7 +1809,7 @@ suite('loadXsd errors', () => {
         await expectSchemaError(
             loadSchema(
                 '<xs:complexType name="C"><xs:sequence><xs:element name="a" type="xs:int"/><xs:element name="a" type="xs:string"/></xs:sequence></xs:complexType>',
-                tns
+                { attributes: tns }
             ),
             XeneverInvalidSchemaError,
             /./v,
@@ -1819,7 +1821,7 @@ suite('loadXsd errors', () => {
         await expectSchemaError(
             loadSchema(
                 '<xs:simpleType name="Id"><xs:restriction base="xs:ID"/></xs:simpleType><xs:attribute name="a" type="t:Id" default="i"/>',
-                tns
+                { attributes: tns }
             ),
             XeneverInvalidSchemaError,
             /^An `ID` can not have a `default`/v,

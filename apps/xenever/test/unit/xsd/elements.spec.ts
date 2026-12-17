@@ -17,7 +17,7 @@ suite('loadXsd elements and attributes', () => {
             const { elements } = await loadSchema(
                 `<xs:element name="price" type="t:Price" nillable="true" default="1.5"/>
                 <xs:simpleType name="Price"><xs:restriction base="xs:decimal"/></xs:simpleType>`,
-                tns
+                { attributes: tns }
             );
             expect(elements).to.have.length(1);
             expect(elements[0]).to.deep.include({
@@ -119,7 +119,7 @@ suite('loadXsd elements and attributes', () => {
                 <xs:complexType name="Text"><xs:simpleContent><xs:extension base="S"/></xs:simpleContent></xs:complexType>
                 <xs:complexType name="Open" final=""/>
                 <xs:complexType name="Wider"><xs:complexContent><xs:extension base="Open"/></xs:complexContent></xs:complexType>`,
-                'finalDefault="#all"'
+                { attributes: 'finalDefault="#all"' }
             );
             expect(types.map(({ name }) => name)).to.deep.equal([
                 'S',
@@ -176,7 +176,7 @@ suite('loadXsd elements and attributes', () => {
                 <xs:element name="list"><xs:complexType><xs:sequence>
                     <xs:element ref="t:names" minOccurs="0"/>
                 </xs:sequence></xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [names, plain, text, list] = elements;
             const namespaces = { t: 'urn:t', '': 'urn:d', p: 'urn:p' };
@@ -216,7 +216,7 @@ suite('loadXsd elements and attributes', () => {
                         <xs:attribute name="local" type="xs:QName" fixed="w" xmlns="urn:t"/>
                     </xs:restriction>
                 </xs:complexContent></xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const { attributes } = elements[0]!.type as x.ComplexType;
             expect(attributes).to.deep.equal([
@@ -250,7 +250,7 @@ suite('loadXsd elements and attributes', () => {
                 <xs:element name="e"><xs:complexType>
                     <xs:attribute ref="t:n" fixed="01"/>
                 </xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             expect(parse('<e xmlns="urn:t"/>', elements[0]!)).to.deep.equal({
                 attributes: { n: 1 },
@@ -321,7 +321,7 @@ suite('loadXsd elements and attributes', () => {
                 <xs:element name="other"><xs:complexType><xs:sequence>
                     <xs:element name="c" type="xs:string" form="unqualified" nillable="1" fixed="c"/>
                 </xs:sequence></xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             expect(
                 parse('<t:root xmlns:t="urn:t"><a>1</a><t:b>2</t:b></t:root>', elements[0]!)
@@ -331,7 +331,7 @@ suite('loadXsd elements and attributes', () => {
                     <xs:element name="a" type="xs:string"/>
                     <xs:element name="b" type="xs:string" form="unqualified"/>
                 </xs:sequence></xs:complexType></xs:element>`,
-                `${tns} elementFormDefault="qualified"`
+                { attributes: `${tns} elementFormDefault="qualified"` }
             );
             expect(
                 parse(
@@ -363,7 +363,7 @@ suite('loadXsd elements and attributes', () => {
                     <xs:element ref="t:item"/>
                     <xs:element ref="t:item" minOccurs="0" maxOccurs="unbounded"/>
                 </xs:sequence></xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [item, list] = elements;
             const particles = (
@@ -435,7 +435,7 @@ suite('loadXsd elements and attributes', () => {
                     </xs:attribute>
                     <xs:attribute name="gone" type="xs:string" use="prohibited"/>
                 </xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             expect(elements[0]!.type).to.deep.equal({
                 kind: 'complex',
@@ -458,7 +458,7 @@ suite('loadXsd elements and attributes', () => {
             });
             const qualified = await loadSchema(
                 '<xs:element name="e"><xs:complexType><xs:attribute name="a"/></xs:complexType></xs:element>',
-                `${tns} attributeFormDefault="qualified"`
+                { attributes: `${tns} attributeFormDefault="qualified"` }
             );
             expect(qualified.elements[0]!.type).to.deep.equal({
                 kind: 'complex',
@@ -480,7 +480,7 @@ suite('loadXsd elements and attributes', () => {
                     <xs:attribute ref="t:lang" default="en"/>
                     <xs:attribute ref="t:v"/>
                 </xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [e, f] = elements.map(
                 element => (element.type as { readonly attributes: readonly unknown[] }).attributes
@@ -544,7 +544,7 @@ suite('loadXsd elements and attributes', () => {
                     <xs:attributeGroup ref="t:common"/>
                     <xs:anyAttribute namespace="urn:a urn:b ##local"/>
                 </xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             expect(withoutDeclarations(elements[0]!.type)).to.deep.equal({
                 kind: 'complex',
@@ -575,7 +575,7 @@ suite('loadXsd elements and attributes', () => {
                 `<xs:element name="a"><xs:complexType><xs:anyAttribute processContents="lax"/></xs:complexType></xs:element>
                 <xs:element name="b"><xs:complexType><xs:anyAttribute namespace="##other" processContents="skip"/></xs:complexType></xs:element>
                 <xs:element name="c"><xs:complexType><xs:anyAttribute namespace="##targetNamespace ##local" processContents="strict"/></xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             expect(
                 elements.map(element =>
@@ -600,7 +600,7 @@ suite('loadXsd elements and attributes', () => {
                 <xs:element name="b"><xs:complexType>
                     <xs:attributeGroup ref="t:a"/><xs:anyAttribute namespace="urn:b"/>
                 </xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             expect(withoutDeclarations(elements.map(element => element.type))).to.deep.equal([
                 {
@@ -646,7 +646,7 @@ suite('loadXsd elements and attributes', () => {
                 <xs:complexType name="AOrOther"><xs:complexContent><xs:extension base="t:AThenAny">
                     <xs:anyAttribute namespace="##other"/>
                 </xs:extension></xs:complexContent></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             expect(
                 types.map(({ type }) =>
@@ -693,7 +693,7 @@ suite('loadXsd elements and attributes', () => {
                 <xs:element name="closed"><xs:complexType>
                     <xs:sequence><xs:any namespace="##other"/></xs:sequence>
                 </xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [note, open, closed] = elements;
             const openType = open!.type as x.ComplexType;
@@ -723,7 +723,7 @@ suite('loadXsd elements and attributes', () => {
                 <xs:element name="open"><xs:complexType>
                     <xs:sequence><xs:any namespace="##other" processContents="lax" maxOccurs="unbounded"/></xs:sequence>
                 </xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [, open] = elements;
             const any = (open!.type as x.ComplexType).content!.particles[0] as x.Any;
@@ -754,7 +754,7 @@ suite('loadXsd elements and attributes', () => {
                     <xs:sequence><xs:any processContents="skip" maxOccurs="unbounded"/></xs:sequence>
                     <xs:anyAttribute processContents="skip"/>
                 </xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [, skipped] = elements;
             const type = skipped!.type as x.ComplexType;
@@ -786,7 +786,7 @@ suite('loadXsd elements and attributes', () => {
                 <xs:complexType name="Extended"><xs:complexContent><xs:extension base="t:First">
                     <xs:anyAttribute processContents="lax"/>
                 </xs:extension></xs:complexContent></xs:complexType>`,
-                tns
+                { attributes: tns }
             );
             expect(
                 types.map(
@@ -875,7 +875,7 @@ suite('loadXsd elements and attributes', () => {
                 `<xs:import namespace="http://www.w3.org/XML/1998/namespace"/>
                 <xs:attribute name="g" type="xs:int"/>
                 <xs:element name="e"><xs:complexType><xs:anyAttribute namespace="##other"/></xs:complexType></xs:element>`,
-                tns
+                { attributes: tns }
             );
             const [wildcard] = (elements[0]!.type as x.ComplexType).attributes as [x.AnyAttribute];
             expect(wildcard.declarations!().map(({ name }) => name)).to.deep.equal([

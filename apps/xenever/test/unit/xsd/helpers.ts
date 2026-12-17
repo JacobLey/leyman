@@ -48,14 +48,16 @@ export const loadFiles = async (
  * Loads one XSD from memory.
  *
  * @param body - the children of `xs:schema`
- * @param attributes - more attributes of `xs:schema`
- * @param options - more options
+ * @param options - more options of `loadXsd`
+ * @param options.attributes - more attributes of `xs:schema`
  * @returns the schema set
  */
 export const loadSchema = async (
     body: string,
-    attributes = '',
-    options: Omit<LoadXsdOptions, 'readFile'> = {}
+    {
+        attributes = '',
+        ...options
+    }: Omit<LoadXsdOptions, 'readFile'> & { readonly attributes?: string } = {}
 ): Promise<XsdSchemaSet> => loadFiles({ [mainPath]: schema(body, attributes) }, options);
 
 /**

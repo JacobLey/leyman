@@ -31,7 +31,7 @@ suite('loadXsd identity constraints', () => {
                 </xs:keyref>
             </xs:element>
             ${items}`,
-            tns
+            { attributes: tns }
         );
         expect(elements[0]!.identity).to.deep.equal([
             {
@@ -83,7 +83,7 @@ suite('loadXsd identity constraints', () => {
                 </xs:keyref>
             </xs:element>
             ${items}`,
-            tns
+            { attributes: tns }
         );
         const order = elements[0]!;
         expect(() =>
