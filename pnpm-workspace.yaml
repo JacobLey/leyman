@@ -233,8 +233,7 @@ catalog:
   hono: ^5.0.0
   ignore: ^7.0.17
   inversify: ^8.3.1
-  # bentocache's peer dependency allows ^5 only
-  ioredis: ^5.11.1
+  ioredis: ^6.1.1
   iovalkey: ^0.4.0
   jose: ^6.3.1
   jsonc-parser: ^3.3.1
@@ -335,6 +334,11 @@ catalogs:
     '@types/node': ^22.20.5
   node-24:
     '@types/node': ^24.19.2
+  # For BentoCache, whose peer dependency allows ioredis ^5 only: lease-cache's comparison, the read-through-cache demo,
+  # and the docs site, whose demo page passes ioredis connections to it. Delete once a bentocache release allows 6,
+  # moving them to `catalog:`.
+  ioredis-5:
+    ioredis: ^5.11.1
 # Each patch fixes a bug that a release doesn't yet. Delete it once a release with the fix is at least 7 days old.
 patchedDependencies:
   # Mocha 12 ships its CLI as `.cjs` files, and the runner `require`s `lib/cli/run-helpers`, `options` and

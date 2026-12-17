@@ -239,8 +239,8 @@ catalogs:
       specifier: ^8.3.1
       version: 8.3.1
     ioredis:
-      specifier: ^5.11.1
-      version: 5.11.1
+      specifier: ^6.1.1
+      version: 6.1.1
     iovalkey:
       specifier: ^0.4.0
       version: 0.4.0
@@ -467,6 +467,10 @@ catalogs:
     eslint-plugin-unicorn:
       specifier: ~80.0.0
       version: 80.0.0
+  ioredis-5:
+    ioredis:
+      specifier: ^5.11.1
+      version: 5.11.1
   node-22:
     '@types/node':
       specifier: ^22.20.5
@@ -2512,7 +2516,7 @@ importers:
         specifier: workspace:^
         version: file:tools/haywire
       ioredis:
-        specifier: 'catalog:'
+        specifier: catalog:ioredis-5
         version: 5.11.1(supports-color@8.1.1)
       lease-cache:
         specifier: workspace:^
@@ -2824,7 +2828,7 @@ importers:
         specifier: 'catalog:'
         version: 8.3.1(reflect-metadata@0.2.2)
       ioredis:
-        specifier: 'catalog:'
+        specifier: catalog:ioredis-5
         version: 5.11.1(supports-color@8.1.1)
       iovalkey:
         specifier: 'catalog:'
@@ -3216,7 +3220,7 @@ importers:
         version: file:tools/idempotency-keys/ts
       ioredis:
         specifier: 'catalog:'
-        version: 5.11.1(supports-color@10.2.2)
+        version: 6.1.1(supports-color@10.2.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -3528,7 +3532,7 @@ importers:
         specifier: 'catalog:'
         version: 2.0.2(@epic-web/cachified@5.7.3)
       ioredis:
-        specifier: 'catalog:'
+        specifier: catalog:ioredis-5
         version: 5.11.1(supports-color@10.2.2)
       keyv:
         specifier: 'catalog:'
@@ -5407,7 +5411,7 @@ importers:
         version: 5.0.0
       ioredis:
         specifier: 'catalog:'
-        version: 5.11.1(supports-color@10.2.2)
+        version: 6.1.1(supports-color@10.2.2)
       mocha:
         specifier: 'catalog:'
         version: 12.0.3
@@ -5611,7 +5615,7 @@ importers:
         version: 1.4.0
       ioredis:
         specifier: 'catalog:'
-        version: 5.11.1(supports-color@8.1.1)
+        version: 6.1.1(supports-color@8.1.1)
       iovalkey:
         specifier: 'catalog:'
         version: 0.4.0(supports-color@8.1.1)
@@ -8140,6 +8144,9 @@ packages:
 
   '@ioredis/commands@1.10.0':
     resolution: {integrity: sha512-UmeW7z4LfctwoQ5wkhVzgq8tXkreED2xZGpX+Bg+zA+WJFZCT6c062AfCK/Dfk81xZnnwdhJCUMkitihRaoC2Q==}
+
+  '@ioredis/commands@2.4.0':
+    resolution: {integrity: sha512-fyu7ZM5RvtsYZ3pz4DFlPqSGB3aoVD9ir0vL6/TLtRo8EMuC7f0Z+qGBskDkUL/gJs5fzelxityZAfNNUCrVrQ==}
 
   '@iovalkey/commands@0.1.0':
     resolution: {integrity: sha512-/B9W4qKSSITDii5nkBCHyPkIkAi+ealUtr1oqBJsLxjSRLka4pxun2VvMNSmcwgAMxgXtQfl0qRv7TE+udPJzg==}
@@ -11697,6 +11704,10 @@ packages:
   ioredis@5.11.1:
     resolution: {integrity: sha512-ehuGcf94bQXhfagULNXrJdfnWO38v070jxSx/qE87Kjzmu2fU7ro5EFAb+OPituLqgfyuQaym5DlrNydW2sJ9A==}
     engines: {node: '>=12.22.0'}
+
+  ioredis@6.1.1:
+    resolution: {integrity: sha512-aLLXoW/hhTysX3B2DFhVRZSaJ2J58xWDh7Z96Eyvph8sYQI7TBTzQ2emR7dqdHO+2+JpfVJut5zaXHYFJQRhVQ==}
+    engines: {node: '>=20.0.0'}
 
   iovalkey@0.4.0:
     resolution: {integrity: sha512-OSUKxJ+s44CLdUTaicX4+pVrBN/zHKIYwr2oKhRDuczr19FwcSCXEZHzcMUYWZNh1mNSCV9bNJHW/T6cHVm9Aw==}
@@ -17010,6 +17021,8 @@ snapshots:
 
   '@ioredis/commands@1.10.0': {}
 
+  '@ioredis/commands@2.4.0': {}
+
   '@iovalkey/commands@0.1.0': {}
 
   '@isaacs/nonrecursive-glob-match@1.1.0': {}
@@ -21536,6 +21549,26 @@ snapshots:
       denque: 2.1.0
       redis-errors: 1.2.0
       redis-parser: 3.0.0
+      standard-as-callback: 2.1.0
+    transitivePeerDependencies:
+      - supports-color
+
+  ioredis@6.1.1(supports-color@10.2.2):
+    dependencies:
+      '@ioredis/commands': 2.4.0
+      debug: 4.4.3(supports-color@10.2.2)
+      denque: 2.1.0
+      redis-errors: 1.2.0
+      standard-as-callback: 2.1.0
+    transitivePeerDependencies:
+      - supports-color
+
+  ioredis@6.1.1(supports-color@8.1.1):
+    dependencies:
+      '@ioredis/commands': 2.4.0
+      debug: 4.4.3(supports-color@8.1.1)
+      denque: 2.1.0
+      redis-errors: 1.2.0
       standard-as-callback: 2.1.0
     transitivePeerDependencies:
       - supports-color

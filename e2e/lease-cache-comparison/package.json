@@ -32,7 +32,7 @@
     "bentocache": "catalog:",
     "cache-manager": "catalog:",
     "cachified-redis-adapter": "catalog:",
-    "ioredis": "catalog:",
+    "ioredis": "catalog:ioredis-5",
     "keyv": "catalog:",
     "lease-cache": "workspace:^",
     "redis": "catalog:"

@@ -26,7 +26,7 @@
   "dependencies": {
     "bentocache": "catalog:",
     "haywire": "workspace:^",
-    "ioredis": "catalog:",
+    "ioredis": "catalog:ioredis-5",
     "lease-cache": "workspace:^",
     "lru-cache": "catalog:",
     "weighted-rendezvous-hash": "workspace:^"

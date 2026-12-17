@@ -54,7 +54,7 @@
     "hono": "catalog:",
     "idempotency-keys": "workspace:^",
     "inversify": "catalog:",
-    "ioredis": "catalog:",
+    "ioredis": "catalog:ioredis-5",
     "iovalkey": "catalog:",
     "juniper": "workspace:^",
     "juniper-arbitrary": "workspace:^",

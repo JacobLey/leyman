@@ -38,6 +38,8 @@ const dependencyFields = [
 const namedCatalogs = [
     // The rules `@leyman/eslint-config` turns on, with ranges that take patches only
     /^eslint-rules$/v,
+    // For BentoCache's peer range: ioredis 5, while the rest of the workspace is on 6
+    /^ioredis-5$/v,
     // `@types/node` for a published package's support floor (see Support floors in the TypeScript skill)
     /^node-\d+$/v,
     // TypeScript's next release, for the packages trying it ahead of the stable `catalog:`
