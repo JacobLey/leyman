@@ -1309,7 +1309,13 @@ Breaking, so a 0.1 document must be rewritten for 0.2:
 - A time stored finer than milliseconds is read as the floor of its epoch milliseconds (section 4), and a translator
   may bind a `timestamp` column or field to a time column, compared as that floor (section 13).
 
-Added: `describePolicy` gives an op's `mayLoseVisibility` reason (section 14.1).
+- A walk's cursor, `after` and a fetcher's `after` are positions: a key, and in an ordered page the order's columns
+  (section 7.7). A fetcher is asked with `order` too, `[]` for its own order.
+
+Added: `describePolicy` gives an op's `mayLoseVisibility` reason (section 14.1). A page may be ordered by key columns and
+columns of its required views, each with a direction and, when nullable, where its nulls go, then by key; a `{keys}`
+fetcher names positions, and the walk goes on from a position whose row is gone (section 7.7). A translator writes
+ordered pages, ordering a time column by its millisecond (section 13), and the test vectors page in order (section 11).
 
 Stated since 0.1's release, each as 0.1 implementations already behaved except the first: `unsafeRawWrite` and
 `unsafeUncheckedAggregate` refuse a callback that isn't a function before spending the gate or auditing (section 14.3,
