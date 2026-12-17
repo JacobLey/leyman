@@ -1,19 +1,35 @@
 import type { Scope, Widened } from '#internal/lib/scope.js';
+import type { TypeInfo } from '#internal/lib/types.js';
 import type { Key } from '#internal/lib/verdict.js';
 import { LamassuLoaderError, LamassuUsageError } from '#internal/lib/errors.js';
 
 type Row = Readonly<Record<string, unknown>>;
 
 /**
- * What a fetcher is asked for: at most `limit` candidate rows that come after the key `after` (from the start for
- * `null`), in the fetcher's own order. It may use the scope to select fewer.
+ * One column a page is ordered by (SPEC.md section 7.7): a key column or a column of a required view, never a set.
+ * `nulls` says where a nullable column's nulls go, and is given exactly when the column is nullable.
  *
- * @template K - the resource's key
+ * @template C - the column's name
+ */
+export interface PageOrder<C extends string = string> {
+    readonly column: C;
+    readonly direction: 'asc' | 'desc';
+    readonly nulls?: 'first' | 'last';
+}
+
+/**
+ * What a fetcher is asked for: at most `limit` candidate rows that come strictly after the position `after` (from the
+ * start for `null`). With an `order`, the rows come in that order, then by key ascending, and a position is the key and
+ * the order columns' values; without one (`[]`), the order is the fetcher's own and a position is the key. It may use
+ * the scope to select fewer.
+ *
+ * @template K - a position: the resource's key, and the order columns
  */
 export interface CandidateRequest<K = Key> {
     readonly after: K | null;
     readonly limit: number;
     readonly scope: Scope;
+    readonly order: readonly PageOrder[];
 }
 
 /**
@@ -25,21 +41,22 @@ export interface CandidateRequest<K = Key> {
  */
 export interface CursorSeal<K = Key> {
     /**
-     * Seals the key of the last candidate looked at into the cursor the call returns.
+     * Seals the position of the last candidate looked at into the cursor the call returns.
      */
     readonly seal: (key: K) => string | Promise<string>;
     /**
-     * Opens a cursor `seal` made, back into its key. It throws when the cursor isn't one it sealed: the call then fails
-     * with `LamassuUsageError`, and a key it returns is checked as `read` checks its key.
+     * Opens a cursor `seal` made, back into its position. It throws when the cursor isn't one it sealed: the call then
+     * fails with `LamassuUsageError`, and a position it returns is checked as `after` is.
      */
     readonly open: (cursor: string) => unknown;
 }
 
 /**
- * How a walk's cursors cross to the caller: sealed by the app, or as plain keys. `'unsafePlain'` hands out the key of a
- * row the principal may not see, and takes any key back: only for a caller that is the app itself, such as a job.
+ * How a walk's cursors cross to the caller: sealed by the app, or as plain positions. `'unsafePlain'` hands out the key
+ * of a row the principal may not see, and in an ordered page its order columns' values, and takes any position back:
+ * only for a caller that is the app itself, such as a job.
  *
- * @template K - the resource's key
+ * @template K - a position: the resource's key, and the order columns
  */
 export type CursorMode<K = Key> = 'unsafePlain' | CursorSeal<K>;
 
@@ -51,9 +68,10 @@ export type RuntimeFetcher = (
 ) => CandidateAnswer | Promise<CandidateAnswer>;
 
 /**
- * What a fetcher returns: the candidate rows, or only their keys, `{ keys }`, which the gate loads through the
- * resource's `load`, as `fromKeys` does. Keys suit a query the gate has no say over (a join), whose other columns may
- * come from another row.
+ * What a fetcher returns: the candidate rows, or only their positions, `{ keys }`, whose rows the gate loads by key
+ * through the resource's `load`, as `fromKeys` does. Keys suit a query the gate has no say over (a join), whose other
+ * columns may come from another row. In an ordered page each holds the order columns too, which the walk goes on from
+ * whether or not the row is still there.
  *
  * @template Candidate - a row
  * @template K - a key
@@ -71,32 +89,46 @@ export interface PagingGate {
         request: { readonly views: readonly string[] }
     ) => Promise<Scope>;
     /**
-     * Checks the views asked for, and returns the resource's key columns.
+     * Checks the views asked for, and returns the resource's key columns and the columns a page may be ordered by: the
+     * key columns and those of the required views, with their types.
      */
-    readonly keyColumns: (resource: string, request: PageViews) => Promise<readonly string[]>;
+    readonly columnsOf: (
+        resource: string,
+        request: PageViews
+    ) => Promise<{
+        readonly key: readonly string[];
+        readonly orderable: ReadonlyMap<string, TypeInfo>;
+    }>;
     /**
-     * Checks the values of a key that names exactly the key columns, as `read` checks its key.
+     * Checks the values of a position that names exactly `columns`, each of its type, and returns them as rules read
+     * them.
      *
      * @throws {LamassuUsageError} naming the column whose value isn't of its type
      */
-    readonly checkKey: (resource: string, key: Key, label: string) => Key;
+    readonly checkPosition: (
+        resource: string,
+        position: Key,
+        columns: readonly string[],
+        label: string
+    ) => Key;
     /**
      * Where the policy alone widens the scope of some views for this principal's kind (`describePolicy`'s scope
      * exactness), whatever its viewer facts: each leaf once.
      */
     readonly staticWidening: (resource: string, views: readonly string[]) => readonly Widened[];
     /**
-     * Gates rows as `filter` does, returning each row's key and result in order: the row as returned, or `null` when
-     * denied. The key is read from the gate's snapshot of the row.
+     * Gates rows as `filter` does, returning each row's values and result in order: the row as returned, or `null`
+     * when denied. The values are read once, as rules read them, and hold at least the key and the required views'
+     * columns.
      */
     readonly decide: (
         resource: string,
         rows: readonly unknown[],
         request: PageViews
-    ) => Promise<readonly { readonly key: Key; readonly result: Row | null }[]>;
+    ) => Promise<readonly { readonly values: Row; readonly result: Row | null }[]>;
     /**
-     * Loads rows by key through the resource's `load`, reading nothing else of each object, and gates them as
-     * `decide` does; a key with no row is denied.
+     * Reads `columns` (the key's and the order's) of each object, and nothing else; loads the rows by key through the
+     * resource's `load`, and gates them as `decide` does. A key with no row is denied. The values are those read.
      *
      * @throws {LamassuLoaderError} for a key that isn't valid
      * @throws {LamassuUsageError} when the gate has no `load` for the resource
@@ -104,8 +136,9 @@ export interface PagingGate {
     readonly decideKeys: (
         resource: string,
         keys: readonly unknown[],
-        request: PageViews
-    ) => Promise<readonly { readonly key: Key; readonly result: Row | null }[]>;
+        request: PageViews,
+        columns: readonly string[]
+    ) => Promise<readonly { readonly values: Row; readonly result: Row | null }[]>;
 }
 
 interface PageViews {
@@ -115,6 +148,7 @@ interface PageViews {
 
 interface Walk extends PageViews {
     readonly fetch: RuntimeFetcher;
+    readonly order?: unknown;
     readonly cursor: CursorMode;
     readonly after?: unknown;
     readonly batchSize?: number;
@@ -146,6 +180,79 @@ export interface Paging {
 
 const isPositiveInteger = (value: unknown): value is number =>
     Number.isSafeInteger(value) && (value as number) > 0;
+
+const orderFields = new Set(['column', 'direction', 'nulls']);
+
+/**
+ * Checks a page's `order` (SPEC.md section 7.7).
+ *
+ * @param order - the `order` option
+ * @param orderable - the columns that may be ordered by, with their types
+ * @returns the order, frozen, `[]` for none
+ * @throws {LamassuUsageError} for an entry that isn't `{ column, direction, nulls? }`, a column that isn't a key
+ * column or a required view's, a set column, a column twice, or `nulls` given for a column that is never null or
+ * missing for one that may be
+ */
+const checkOrder = (
+    order: unknown,
+    orderable: ReadonlyMap<string, TypeInfo>
+): readonly PageOrder[] => {
+    if (order === undefined) {
+        return [];
+    }
+    if (!Array.isArray(order)) {
+        throw new LamassuUsageError('order must be an array of { column, direction, nulls? }');
+    }
+    const seen = new Set<unknown>();
+    return Object.freeze(
+        order.map((entry: unknown, index): PageOrder => {
+            const at = `order[${index}]`;
+            if (
+                typeof entry !== 'object' ||
+                entry === null ||
+                Array.isArray(entry) ||
+                Object.keys(entry).some(field => !orderFields.has(field))
+            ) {
+                throw new LamassuUsageError(`${at} must be { column, direction, nulls? }`);
+            }
+            const { column, direction, nulls } = entry as Partial<Record<string, unknown>>;
+            const type = typeof column === 'string' ? orderable.get(column) : undefined;
+            // A column the caller can't read would show its values through the order of the rows it can
+            if (type === undefined) {
+                throw new LamassuUsageError(
+                    `${at}.column must be a key column or a column of a required view`
+                );
+            }
+            if (type.kind !== 'scalar') {
+                throw new LamassuUsageError(
+                    `${at}.column ${String(column)} is a set, which has no order`
+                );
+            }
+            if (seen.has(column)) {
+                throw new LamassuUsageError(`${at}.column ${String(column)} is ordered by twice`);
+            }
+            seen.add(column);
+            if (direction !== 'asc' && direction !== 'desc') {
+                throw new LamassuUsageError(`${at}.direction must be 'asc' or 'desc'`);
+            }
+            if (!type.nullable) {
+                if (Object.hasOwn(entry, 'nulls')) {
+                    throw new LamassuUsageError(
+                        `${at} may not have nulls: ${String(column)} is never null`
+                    );
+                }
+                return Object.freeze({ column: column as string, direction });
+            }
+            // Postgres puts nulls last ascending and first descending: the choice is always the caller's
+            if (nulls !== 'first' && nulls !== 'last') {
+                throw new LamassuUsageError(
+                    `${at}.nulls must be 'first' or 'last': ${String(column)} may be null`
+                );
+            }
+            return Object.freeze({ column: column as string, direction, nulls });
+        })
+    );
+};
 
 /**
  * Reads a fetcher's answer of keys alone.
@@ -238,7 +345,13 @@ export const createPaging = (gate: PagingGate): Paging => {
         limit: number | null,
         onVisible: (row: Row) => void
     ): Promise<{ readonly count: number; readonly nextCursor: Cursor | null }> => {
-        const keyColumns = await gate.keyColumns(resource, options);
+        const { key: keyColumns, orderable } = await gate.columnsOf(resource, options);
+        const order = checkOrder(options.order, orderable);
+        // A position: the key, then the order columns the key doesn't hold
+        const columns = [
+            ...keyColumns,
+            ...order.map(entry => entry.column).filter(column => !keyColumns.includes(column)),
+        ];
         const { fetch, after: given = null, batchSize = limit, maxFetches } = options;
         if (!isPositiveInteger(batchSize)) {
             throw new LamassuUsageError('batchSize must be a positive integer');
@@ -253,16 +366,22 @@ export const createPaging = (gate: PagingGate): Paging => {
             after !== null &&
             (typeof after !== 'object' ||
                 Array.isArray(after) ||
-                Object.keys(after).length !== keyColumns.length ||
-                keyColumns.some(column => !Object.hasOwn(after, column)))
+                Object.keys(after).length !== columns.length ||
+                columns.some(column => !Object.hasOwn(after, column)))
         ) {
             throw new LamassuUsageError(
-                `after must be a key of ${resource}: { ${keyColumns.join(', ')} }`
+                `after must be a ${order.length === 0 ? 'key' : 'position'} of ${resource}: { ${columns.join(', ')} }`
             );
         }
         // A cursor comes from the client: a value of another type would reach the fetcher's query
-        const start = after === null ? null : gate.checkKey(resource, after as Key, 'after');
-        const idOf = (key: Key): string => JSON.stringify(keyColumns.map(column => key[column]));
+        const start =
+            after === null ? null : gate.checkPosition(resource, after as Key, columns, 'after');
+        const idOf = (values: Row): string =>
+            JSON.stringify(keyColumns.map(column => values[column]));
+        const keyOf = (values: Row): Key =>
+            Object.fromEntries(keyColumns.map(column => [column, values[column]]));
+        const positionOf = (values: Row): Key =>
+            Object.freeze(Object.fromEntries(columns.map(column => [column, values[column]])));
         // Every key the walk has passed, `after` included: a fetcher returning one again doesn't advance, and would
         // loop forever or count a row twice
         const passed = new Set(start === null ? [] : [idOf(start)]);
@@ -283,7 +402,7 @@ export const createPaging = (gate: PagingGate): Paging => {
         };
         for (let fetches = 0; fetches < maxFetches; fetches++) {
             const answer: unknown = await fetch(
-                Object.freeze({ after: cursor, limit: batchSize, scope })
+                Object.freeze({ after: cursor, limit: batchSize, scope, order })
             );
             const keys = keysOf(answer);
             const candidates = keys ?? answer;
@@ -296,20 +415,20 @@ export const createPaging = (gate: PagingGate): Paging => {
             const results =
                 keys === null
                     ? await gate.decide(resource, candidates, options)
-                    : await gate.decideKeys(resource, candidates, options);
-            for (const { key } of results) {
-                const id = idOf(key);
+                    : await gate.decideKeys(resource, candidates, options, columns);
+            for (const { values } of results) {
+                const id = idOf(values);
                 if (passed.has(id)) {
                     throw new LamassuLoaderError(
                         `${resource} fetch`,
-                        `returned the key ${JSON.stringify(key)} again: each batch must come after every key before it`
+                        `returned the key ${JSON.stringify(keyOf(values))} again: each batch must come after every key before it`
                     );
                 }
                 passed.add(id);
             }
             const isLast = candidates.length < batchSize;
-            for (const [index, { key, result }] of results.entries()) {
-                cursor = key;
+            for (const [index, { values, result }] of results.entries()) {
+                cursor = positionOf(values);
                 if (result !== null) {
                     count += 1;
                     onVisible(result);
@@ -344,6 +463,10 @@ export const createPaging = (gate: PagingGate): Paging => {
             resource: string,
             options: Walk & { readonly batchSize: number }
         ): Promise<{ readonly count: number; readonly nextCursor: Cursor | null }> => {
+            // A count has no order: a cursor of an ordered page would not continue it
+            if (options.order !== undefined) {
+                throw new LamassuUsageError('countVisible takes no order');
+            }
             // Counted, not kept
             const { count, nextCursor } = await walk(resource, options, null, () => {});
             return Object.freeze({ count, nextCursor });
@@ -355,7 +478,7 @@ export const createPaging = (gate: PagingGate): Paging => {
                 readonly count: (scope: Scope) => number | Promise<number>;
             }
         ): Promise<number> => {
-            await gate.keyColumns(resource, options);
+            await gate.columnsOf(resource, options);
             // Judged from the policy, never from this request's facts: an endpoint that counts either works for every
             // principal of a kind or for none. A scope exact by the policy is exact at run time.
             const widened = gate.staticWidening(resource, options.views);

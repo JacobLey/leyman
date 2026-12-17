@@ -117,7 +117,12 @@ export const checkCandidates = async <T extends PolicyTypes, R extends ResourceN
     let after: Key | null = null;
     // No table holds more batches than rows fill, so a fetcher still going after that never ends
     for (let batch = 0; batch <= rows.length / batchSize; batch++) {
-        const candidates = (await fetch({ limit: batchSize, after, scope })) as readonly Row[];
+        const candidates = (await fetch({
+            after,
+            scope,
+            limit: batchSize,
+            order: [],
+        })) as readonly Row[];
         for (const candidate of candidates) {
             fetched.add(idOf(key, candidate));
             after = Object.fromEntries(key.map(column => [column, own(candidate, column)]));

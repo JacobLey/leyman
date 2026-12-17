@@ -4,7 +4,12 @@ import type { PolicyDescription } from '#internal/lib/describe.js';
 import type { PolicyDocument } from '#internal/lib/document.js';
 import type { LoaderContext, RuntimeGate } from '#internal/lib/gate.js';
 import type { LoadLogEntry, MemoryWorld } from '#internal/lib/memory.js';
-import type { CandidateAnswer, CandidateRequest, CursorMode } from '#internal/lib/paging.js';
+import type {
+    CandidateAnswer,
+    CandidateRequest,
+    CursorMode,
+    PageOrder,
+} from '#internal/lib/paging.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
 import type { Scope } from '#internal/lib/scope.js';
 import type { Unchecked } from '#internal/lib/unchecked.js';
@@ -479,24 +484,106 @@ export type ResourceLoader<T extends PolicyTypes, R extends ResourceName<T>> = B
     RowInput<T, R> | null
 >;
 
+type KeyColumn<T extends PolicyTypes, R extends ResourceName<T>> = Resources<T>[R]['key'];
+
 /**
- * Fetches candidate rows for `page` and `countVisible` (SPEC.md section 7.7): at most `limit` rows after the key
- * `after`, in key order, or `{ keys }` of as many for the gate to load through the resource's `load`. It may use the
- * scope to select fewer; the gate decides each row either way.
+ * A column a page of `R` through the required views `Req` may be ordered by: a key column or a column of one of them,
+ * never a set. A column the caller can't read would show its values through the order of the rows it can.
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ * @template Req - the required views
+ */
+type OrderableColumn<
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    Req extends ViewName<T, R>,
+> = {
+    [C in KeyColumn<T, R> | Resources<T>[R]['views'][Req]]: NonNullable<
+        RowOf<T, R>[C]
+    > extends readonly unknown[]
+        ? never
+        : C;
+}[KeyColumn<T, R> | Resources<T>[R]['views'][Req]];
+
+/**
+ * One column of a page's `order`: `nulls` is required for a nullable column, and refused for one that is never null.
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ * @template Req - the required views
+ */
+export type OrderOf<
+    T extends PolicyTypes,
+    R extends ResourceName<T>,
+    Req extends ViewName<T, R>,
+> = {
+    [C in OrderableColumn<T, R, Req>]: unknown extends RowOf<T, R>[C]
+        ? PageOrder<C>
+        : null extends RowOf<T, R>[C]
+          ? PageOrder<C> & { readonly nulls: 'first' | 'last' }
+          : Omit<PageOrder<C>, 'nulls'> & { readonly nulls?: never };
+}[OrderableColumn<T, R, Req>];
+
+type ColumnOf<E> = E extends { readonly column: infer C } ? C : never;
+
+type OrderColumns<T extends PolicyTypes, R extends ResourceName<T>, O> =
+    | KeyColumn<T, R>
+    | (ColumnOf<O extends readonly unknown[] ? O[number] : never> & keyof RowOf<T, R>);
+
+/**
+ * A position in a walk: the key, and in an ordered page the order columns' values, as rules read them.
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ * @template O - the page's order, `readonly []` for none
+ */
+export type PositionOf<T extends PolicyTypes, R extends ResourceName<T>, O = readonly []> = Pick<
+    RowOf<T, R>,
+    OrderColumns<T, R, O>
+>;
+
+/**
+ * A position as a fetcher hands it back in `{ keys }`: its columns as a row holds them (a `bigint` or a `Date` too).
+ *
+ * @template T - the policy's types
+ * @template R - the name of the resource
+ * @template O - the page's order
+ */
+type PositionInput<T extends PolicyTypes, R extends ResourceName<T>, O> = Pick<
+    InputOf<T, R>,
+    OrderColumns<T, R, O> & keyof InputOf<T, R>
+>;
+
+/**
+ * Fetches candidate rows for `page` and `countVisible` (SPEC.md section 7.7): at most `limit` rows strictly after the
+ * position `after`, in the request's `order` then by key (in an order of its own when there is none), or `{ keys }` of
+ * as many positions for the gate to load by key through the resource's `load`. It may use the scope to select fewer;
+ * the gate decides each row either way.
  *
  * @template T - the policy's types
  * @template R - the name of the resource
  * @template In - the rows' own type, which `page` returns them as
+ * @template O - the page's order, `readonly []` for none
  */
 export type CandidateFetcher<
     T extends PolicyTypes,
     R extends ResourceName<T>,
     In extends InputOf<T, R> = InputOf<T, R>,
+    O = readonly [],
 > = (
-    request: CandidateRequest<KeyOf<T, R>>
+    request: CandidateRequest<PositionOf<T, R, O>>
 ) =>
-    | CandidateAnswer<In | Unchecked<In>, KeyInput<T, R> | Unchecked<KeyInput<T, R>>>
-    | Promise<CandidateAnswer<In | Unchecked<In>, KeyInput<T, R> | Unchecked<KeyInput<T, R>>>>;
+    | CandidateAnswer<
+          In | Unchecked<In>,
+          PositionInput<T, R, O> | Unchecked<PositionInput<T, R, O>>
+      >
+    | Promise<
+          CandidateAnswer<
+              In | Unchecked<In>,
+              PositionInput<T, R, O> | Unchecked<PositionInput<T, R, O>>
+          >
+      >;
 
 /**
  * How `page` and `countVisible` fetch: the fetcher, how cursors cross to the caller, the cursor to start after (`null`
@@ -505,33 +592,37 @@ export type CandidateFetcher<
  * @template T - the policy's types
  * @template R - the name of the resource
  * @template In - the rows' own type, as the fetcher returns them
- * @template C - how cursors cross: the app's seal, or `'unsafePlain'` for plain keys
+ * @template C - how cursors cross: the app's seal, or `'unsafePlain'` for plain positions
+ * @template O - the page's order, `readonly []` for none
  */
 export interface Fetching<
     T extends PolicyTypes,
     R extends ResourceName<T>,
     In extends InputOf<T, R> = InputOf<T, R>,
-    C extends CursorMode<KeyOf<T, R>> = CursorMode<KeyOf<T, R>>,
+    C extends CursorMode<PositionOf<T, R, O>> = CursorMode<KeyOf<T, R>>,
+    O = readonly [],
 > {
-    readonly fetch: CandidateFetcher<T, R, In>;
+    readonly fetch: CandidateFetcher<T, R, In, O>;
     readonly cursor: C;
-    readonly after?: CursorOf<T, R, C> | null;
+    readonly after?: CursorOf<T, R, C, O> | null;
     readonly batchSize?: number;
     readonly maxFetches: number;
 }
 
 /**
- * A cursor as a walk returns it and takes it back: a string the app's seal made, or a plain key.
+ * A cursor as a walk returns it and takes it back: a string the app's seal made, or a plain position.
  *
  * @template T - the policy's types
  * @template R - the name of the resource
  * @template C - how cursors cross
+ * @template O - the page's order, `readonly []` for none
  */
 export type CursorOf<
     T extends PolicyTypes,
     R extends ResourceName<T>,
-    C extends CursorMode<KeyOf<T, R>>,
-> = C extends 'unsafePlain' ? KeyOf<T, R> : string;
+    C extends CursorMode<PositionOf<T, R, O>>,
+    O = readonly [],
+> = C extends 'unsafePlain' ? PositionOf<T, R, O> : string;
 
 type RowFactLoaders<T extends PolicyTypes, R extends ResourceName<T>> = {
     readonly [N in Exclude<
@@ -744,20 +835,25 @@ export interface Gate<T extends PolicyTypes> {
      * Returns a page of at most `limit` visible rows, from candidates the fetcher returns `batchSize` at a time (by
      * default `limit`), fetching at most `maxFetches` times. A page can be short, even empty, and still have a
      * `nextCursor`: pass it as `after` for the next page. `nextCursor` is `null` at the end. Cursors are sealed with the
-     * app's `cursor: { seal, open }`, or plain keys with `cursor: 'unsafePlain'`.
+     * app's `cursor: { seal, open }`, or plain positions with `cursor: 'unsafePlain'`.
+     *
+     * `order` lists columns (key columns, or columns of the required views) the fetcher orders by, then by key
+     * ascending; a position is then the key and those columns' values. Without it, the order is the fetcher's own.
      */
     page: <
         R extends ResourceName<T>,
         const Req extends ViewName<T, R>,
         const Opt extends ViewName<T, R> = never,
         In extends InputOf<T, R> = InputOf<T, R>,
-        const C extends CursorMode<KeyOf<T, R>> = CursorMode<KeyOf<T, R>>,
+        const O extends readonly OrderOf<T, R, Req>[] = readonly [],
+        const C extends CursorMode<PositionOf<T, R, O>> = CursorMode<PositionOf<T, R, O>>,
     >(
         resource: R,
-        options: Fetching<T, R, In, C> & Views<Req, Opt> & { readonly limit: number }
+        options: Fetching<T, R, In, C, O> &
+            Views<Req, Opt> & { readonly limit: number; readonly order?: O }
     ) => Promise<{
         readonly visible: readonly Viewed<T, R, Req, Opt, In>[];
-        readonly nextCursor: CursorOf<T, R, C> | null;
+        readonly nextCursor: CursorOf<T, R, C, O> | null;
     }>;
     /**
      * Counts the visible rows among the candidates of at most `maxFetches` fetches of `batchSize` rows. A

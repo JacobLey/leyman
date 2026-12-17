@@ -632,30 +632,48 @@ The sink receives:
 ### 7.7 Pages and counts
 
 Listing and counting build on `scope` and the gate's decisions, over candidate rows from a **fetcher**: a function of
-the app's that, given `{after, limit, scope}`, returns a list of at most `limit` rows of the resource that come after
-the key `after` (from the start for `null`) in an order of its own, or `{keys}`, an object with that one field: a list
-of at most `limit` keys of such rows, for a query the gate has no say over (a join, whose other columns may come from
-another row). The gate loads keys as `fromKeys` does: it reads only each object's key columns (an invalid key is a
-`loader` error), loads the rows through `load` (memoized; without a `load`, `usage`, once a batch holds a key), and gates
-them, a key with no row being a candidate that isn't visible. A row the fetcher returns is checked as `filter` checks
+the app's that, given `{after, limit, scope, order}`, returns a list of at most `limit` rows of the resource that come
+strictly after the position `after` (from the start for `null`), or `{keys}`, an object with that one field: a list of
+at most `limit` positions of such rows, for a query the gate has no say over (a join, whose other columns may come from
+another row). Without an order (`order` is `[]`) the rows come in an order of the fetcher's own, and a **position** is a
+key; with one, they come in that order (below), and a position is the key's columns and the order's columns. The gate
+loads positions as `fromKeys` loads keys: it reads only each object's position columns (an invalid position is a
+`loader` error), loads the rows by key through `load` (memoized; without a `load`, `usage`, once a batch holds a key),
+and gates them, a key with no row being a candidate that isn't visible. A candidate's position is read from the row
+the fetcher returned, or from the position it named, never from a row loaded, so the walk goes on from a key whose row
+is gone. A row the fetcher returns is checked as `filter` checks
 one, so one that isn't valid (not an object, or a column missing or not of its type) is a `row` error. The fetcher may use the scope to select fewer rows or ignore it: the gate decides
-every row either way, and doesn't check the order. A fetcher that returns something other than a list or `{keys}`, or
+every row either way, and doesn't check the order (a row updated between fetches could make a correct fetcher look
+wrong). A fetcher that returns something other than a list or `{keys}`, or
 more rows or keys than asked for, is a `loader` error. So is one that doesn't advance: a walk (one `page` or
-`countVisible` call) remembers `after` and the key of every candidate it was handed, and a candidate with one of those
-keys fails the call (`loader`), before anything of its batch is counted or returned. Without this, a fetcher that
-returns the same batch again would loop until `maxFetches`, counting its rows each time. (Whether a key comes before the
-cursor isn't checked, since the order is the fetcher's.) Each takes `{views}` as `scope` does (a page also `optional`),
+`countVisible` call) remembers `after`'s key and the key of every candidate it was handed, and a candidate with one of those
+keys fails the call (`loader`), before anything of its batch is counted or returned. Only the key counts here: a key
+seen again with other order values is still seen again. Without this, a fetcher that
+returns the same batch again would loop until `maxFetches`, counting its rows each time. (Whether a position comes
+before the cursor isn't checked, for the reason above.) Each takes `{views}` as `scope` does (a page also `optional`),
 and the views must be valid before anything is fetched.
 
-- `page(resource, {views, optional?, fetch, cursor, limit, after?, batchSize?, maxFetches})` derives the scope once,
-  then fetches up to `maxFetches` batches of `batchSize` candidates (default `limit`), each after the key of the last
-  candidate before it (starting after `after`, default `null`), and gates each batch as `filter` does. It stops at the
-  `limit`-th visible row, at a batch shorter than `batchSize` (the end), or after `maxFetches` batches. It returns
-  `{visible, nextCursor}`: the visible rows in order, and the key of the last candidate it looked at, or `null` when it
-  reached the end. A page may hold fewer than `limit` rows, or none, and still have a `nextCursor`: the fetches ran out
-  first. `nextCursor` may be the key of a row the principal can't see.
+- `page(resource, {views, optional?, fetch, cursor, limit, after?, batchSize?, maxFetches, order?})` derives the scope
+  once, then fetches up to `maxFetches` batches of `batchSize` candidates (default `limit`), each after the position of
+  the last candidate before it (starting after `after`, default `null`), and gates each batch as `filter` does. It
+  stops at the `limit`-th visible row, at a batch shorter than `batchSize` (the end), or after `maxFetches` batches. It
+  returns `{visible, nextCursor}`: the visible rows in order, and the position of the last candidate it looked at, or
+  `null` when it reached the end. A page may hold fewer than `limit` rows, or none, and still have a `nextCursor`: the
+  fetches ran out first. `nextCursor` may be the position of a row the principal can't see.
 - `countVisible(resource, {views, fetch, cursor, batchSize, maxFetches, after?})` does the same without a limit and
-  returns `{count, nextCursor}`, so a count over more than `maxFetches` batches continues from `nextCursor`.
+  returns `{count, nextCursor}`, so a count over more than `maxFetches` batches continues from `nextCursor`. A count has
+  no order: one given is `usage`, and its fetcher is asked with `order` `[]`.
+
+**Order.** A page's `order` is a list of `{column, direction, nulls?}`, `direction` `asc` or `desc`; without one, the
+order is the fetcher's own. Rows come in the order of the first column, then the next for rows equal in it, and so on,
+then by the key's columns ascending, so no two rows tie. `asc` is ascending (integers and timestamps by value, strings
+by code unit, `false` before `true`); a null comes before every value when `nulls` is `first` and after every value
+when it is `last`, whatever the direction. Each column must be a key column or a column of one of the page's required
+views (`usage` otherwise), since ordering by a column the principal can't read would show its values through the order
+of the rows it can; it must be scalar, not a set, and named once. `nulls` is required for a nullable column and refused
+for one that is never null (`usage`). An entry with another field, or a `direction` other than the two, is `usage`.
+The order is checked after the views, before anything else of the call. A position's columns are the key's, in key
+order, then the order's that aren't key columns, in order. The fetcher gets the order as checked.
 - `countExact(resource, {views, count})` is a `usage` error unless the policy makes the scope of every view asked for
   exact for the principal's kind, as `describePolicy` reports it (`user` for users and delegated principals, `service`,
   `unboundedService`), before loading anything; then it derives the scope, calls `count` with it, and returns its
@@ -664,18 +682,21 @@ and the views must be valid before anything is fetched.
   counts works for every principal of a kind or for none.
 
 `limit`, `batchSize` and `maxFetches` are positive integers (an infinite `maxFetches` is a `usage` error: a fetcher that
-never ends would run forever), and `after` is `null` or a key of the resource: exactly its key columns, each value of
-its column's type, so never null (else `usage`, checked as `read` checks its key). A cursor usually comes back from a
-client, and a value of another type would otherwise reach the fetcher's query. Nothing here depends on time: the number
-of fetches is the caller's.
+never ends would run forever), and `after` is `null` or a position: exactly its columns, each value of its column's
+type, so null only in a nullable order column (else `usage`, checked as `read` checks its key). A cursor usually comes
+back from a client, and a value of another type would otherwise reach the fetcher's query. Nothing here depends on
+time: the number of fetches is the caller's. A position, `after` and `nextCursor` hold values as rules read them
+(section 4): a time as its epoch milliseconds.
 
-**Cursors.** A cursor names a row the principal may not see, and comes back from a client that may have changed it.
-So `cursor` is required, and says how cursors cross to the caller: a **seal**, two functions of the app's, `seal(key)`
-returning a string and `open(string)` returning a key, which seal with a secret of the app's own (the gate holds
-none); or the explicit `unsafePlain`, for plain keys. With a seal, `nextCursor` is `seal` of the key (a `seal` that
-returns no string is `usage`), and `after`, when not `null`, must be a string that `open` turns back into a key: `after`
-that isn't a string, or that `open` throws on, is `usage`, and what `open` returns is checked as `after` is above. The
-fetcher always gets the key. A seal is a function of the binding, so the test vectors page with `unsafePlain`.
+**Cursors.** A cursor names a row the principal may not see, and in an ordered page holds its order columns' values,
+and comes back from a client that may have changed it. So `cursor` is required, and says how cursors cross to the
+caller: a **seal**, two functions of the app's, `seal(position)` returning a string and `open(string)` returning a
+position, which seal with a secret of the app's own (the gate holds none); or the explicit `unsafePlain`, for plain
+positions, which show the last candidate's order values to whoever holds the cursor. With a seal, `nextCursor` is
+`seal` of the position (a `seal` that returns no string is `usage`), and `after`, when not `null`, must be a string that
+`open` turns back into a position: `after` that isn't a string, or that `open` throws on, is `usage`, and what `open`
+returns is checked as `after` is above. The fetcher always gets the position. A seal is a function of the binding, so
+the test vectors page with `unsafePlain`.
 
 ## 8. Verdicts and explain mode
 

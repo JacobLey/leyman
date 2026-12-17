@@ -11,6 +11,7 @@ import { LamassuDeniedError, LamassuLoaderError, LamassuUsageError } from '#inte
 import { createGate, definePolicy, describePolicy, memorySources } from '#internal/lib/policy.js';
 import { unchecked } from '#internal/lib/unchecked.js';
 import { domainDocument } from '#test/helpers/domain.js';
+import { compareBy, rowsAfter } from '#test/helpers/order.js';
 import { subjectOf } from '#test/helpers/reference.js';
 import {
     scopeLabCode,
@@ -39,9 +40,9 @@ const kindOf = (principal: { readonly kind: string }): 'service' | 'unboundedSer
 };
 
 /**
- * A fetcher over rows in memory, in id order, keeping each request it was asked.
+ * A fetcher over rows in memory, in the order asked for then by id, keeping each request it was asked.
  *
- * @param rows - every row, in id order
+ * @param rows - every row
  * @returns the fetcher, and the requests
  */
 const fetcherOf = (
@@ -55,10 +56,7 @@ const fetcherOf = (
         requests,
         fetch: request => {
             requests.push(request);
-            const { after } = request;
-            return rows
-                .filter(row => after === null || (row.id as number) > (after.id as number))
-                .slice(0, request.limit);
+            return rowsAfter(rows, request.order, ['id'], request.after).slice(0, request.limit);
         },
     };
 };
@@ -94,7 +92,20 @@ suite('Paging', () => {
                 fc.integer({ min: 1, max: 3 }),
                 fc.option(fc.integer({ min: 1, max: 4 }), { nil: undefined }),
                 fc.constantFrom(1, 2, 100),
-                async (document, { world, rows }, principal, limit, batchSize, maxFetches) => {
+                fc.gen(),
+                async (document, { world, rows }, principal, limit, batchSize, maxFetches, g) => {
+                    // Any order of the columns the page may order by: the key and the view's scalar columns
+                    const item = document.resources.item!;
+                    const orderable = [...new Set(['id', ...item.views.full!.columns])].filter(
+                        column => !item.columns[column]!.startsWith('set')
+                    );
+                    const order = g(fc.shuffledSubarray, orderable).map(column => ({
+                        column,
+                        direction: g(() => fc.constantFrom('asc' as const, 'desc' as const)),
+                        ...(item.columns[column]!.endsWith('?') && {
+                            nulls: g(() => fc.constantFrom('first' as const, 'last' as const)),
+                        }),
+                    }));
                     const policy = definePolicy(document, { code: scopeLabCode });
                     const { sources } = memorySources(policy, world);
                     let gate: Gate<UntypedPolicy> | null = null;
@@ -115,6 +126,10 @@ suite('Paging', () => {
                     const views = ['full'] as const;
                     const { visible } = await gate.filter('item', rows, { views });
                     const { fetch, requests } = fetcherOf(rows);
+                    const position = [
+                        'id',
+                        ...order.map(entry => entry.column).filter(column => column !== 'id'),
+                    ];
                     const paged: unknown[] = [];
                     let after: Row | null = null;
                     let pages = 0;
@@ -129,9 +144,14 @@ suite('Paging', () => {
                             maxFetches,
                             after,
                             ...(batchSize !== undefined && { batchSize }),
+                            ...(order.length > 0 && { order }),
                             cursor: 'unsafePlain',
                         });
                         expect(page.visible.length).to.be.at.most(limit);
+                        if (page.nextCursor !== null) {
+                            // A position: the key, then the order's columns
+                            expect(Object.keys(page.nextCursor)).to.deep.equal(position);
+                        }
                         if (maxFetches === 100 && page.nextCursor !== null) {
                             // Only running out of fetches makes a page short
                             expect(page.visible).to.have.length(limit);
@@ -140,15 +160,17 @@ suite('Paging', () => {
                         ({ nextCursor: after } = page);
                         pages += 1;
                     } while (after !== null && pages < 10);
+                    const pagedFetches = requests.length;
                     expect(after).to.equal(null);
-                    expect(paged).to.deep.equal(idsOf(visible));
+                    expect(paged).to.deep.equal(idsOf(visible.toSorted(compareBy(order, ['id']))));
                     // Every fetch asks for a batch and hands over the scope
                     const scope = await gate.scope('item', { views });
                     for (const request of requests) {
                         expect(request).to.deep.equal({
+                            scope,
                             after: request.after,
                             limit: batchSize ?? limit,
-                            scope,
+                            order: requests.indexOf(request) < pagedFetches ? order : [],
                         });
                     }
                     const counted = await gate.countVisible('item', {
@@ -451,6 +473,212 @@ suite('Paging', () => {
                 cursor: 'unsafePlain',
             })
         ).to.deep.equal({ visible: [], nextCursor: null });
+    });
+
+    test('Pages in an order, from positions read of the rows or of the keys the fetcher names', async () => {
+        const gate = domainGate();
+        const views = ['envelope'] as const;
+        const order = [
+            { column: 'createdAt', direction: 'desc' },
+            { column: 'folderId', direction: 'asc', nulls: 'first' },
+        ] as const;
+        const asked: CandidateRequest[] = [];
+        const rows = domainWorld.resources.document.rows;
+        const fetch = (request: CandidateRequest) => {
+            asked.push(request);
+            return rowsAfter(rows, request.order, ['id'], request.after).slice(0, request.limit);
+        };
+        const paged = await gate.page('document', {
+            views,
+            fetch,
+            order,
+            limit: 1,
+            batchSize: 2,
+            maxFetches: 1,
+            cursor: 'unsafePlain',
+        });
+        // D3 has no folder, so it comes first, and the page ends at it
+        expect(idsOf(paged.visible)).to.deep.equal(['d3']);
+        expect(paged.nextCursor).to.deep.equal({ id: 'd3', createdAt: 1000, folderId: null });
+        expect(asked).to.deep.equal([
+            { after: null, limit: 2, scope: await gate.scope('document', { views }), order },
+        ]);
+        // The position comes from what the fetcher named, not the row loaded: a key whose row is gone has one too
+        const named = await gate.page('document', {
+            views,
+            order,
+            fetch: () => ({
+                keys: [
+                    { id: 'd3', createdAt: 1000, folderId: null, title: 'Ignored' },
+                    { id: 'd2', createdAt: 1000, folderId: 'f2' },
+                    { id: 'd0', createdAt: 900, folderId: null },
+                ],
+            }),
+            limit: 5,
+            batchSize: 3,
+            maxFetches: 1,
+            cursor: 'unsafePlain',
+        });
+        expect(idsOf(named.visible)).to.deep.equal(['d3']);
+        expect(named.nextCursor).to.deep.equal({ id: 'd0', createdAt: 900, folderId: null });
+        await expect(
+            gate.page('document', {
+                views,
+                order,
+                fetch: () => ({ keys: [{ id: 'd2', createdAt: 1000 }] }),
+                limit: 1,
+                maxFetches: 1,
+                cursor: 'unsafePlain',
+            })
+        ).to.be.rejectedWith(
+            LamassuLoaderError,
+            'Loader document fetch: key folderId must be string?, got missing'
+        );
+        // A sealed cursor seals the position, and opens back into one checked as `after` is
+        const sealed: unknown[] = [];
+        const cursor = {
+            seal: (position: unknown) => {
+                sealed.push(position);
+                return 'sealed';
+            },
+            open: () => ({ id: 'd3', createdAt: 1000, folderId: 7 }),
+        };
+        await gate.page('document', {
+            views,
+            fetch,
+            order,
+            cursor,
+            limit: 1,
+            maxFetches: 1,
+        });
+        expect(sealed).to.deep.equal([{ id: 'd3', createdAt: 1000, folderId: null }]);
+        await expect(
+            gate.page('document', {
+                views,
+                fetch,
+                order,
+                cursor,
+                limit: 1,
+                maxFetches: 1,
+                after: 'x',
+            })
+        ).to.be.rejectedWith(LamassuUsageError, 'after.folderId must be string?, got number 7');
+        const refused: readonly (readonly [unknown, unknown, string])[] = [
+            [{}, null, 'order must be an array of { column, direction, nulls? }'],
+            [[null], null, 'order[0] must be { column, direction, nulls? }'],
+            [[[]], null, 'order[0] must be { column, direction, nulls? }'],
+            [
+                [{ column: 'title', direction: 'asc', nullsFirst: true }],
+                null,
+                'order[0] must be { column, direction, nulls? }',
+            ],
+            // Body is the body view's, and archivedAt no view's but the policy's
+            ...['body', 'archivedAt', 'missing', 1].map(
+                column =>
+                    [
+                        [{ column, direction: 'asc' }],
+                        null,
+                        'order[0].column must be a key column or a column of a required view',
+                    ] as const
+            ),
+            [
+                [
+                    { column: 'id', direction: 'asc' },
+                    { column: 'id', direction: 'desc' },
+                ],
+                null,
+                'order[1].column id is ordered by twice',
+            ],
+            [
+                [{ column: 'title', direction: 'up' }],
+                null,
+                "order[0].direction must be 'asc' or 'desc'",
+            ],
+            [
+                [{ column: 'title', direction: 'asc', nulls: 'first' }],
+                null,
+                'order[0] may not have nulls: title is never null',
+            ],
+            [
+                [{ column: 'title', direction: 'asc', nulls: undefined }],
+                null,
+                'order[0] may not have nulls: title is never null',
+            ],
+            [
+                [{ column: 'folderId', direction: 'asc' }],
+                null,
+                "order[0].nulls must be 'first' or 'last': folderId may be null",
+            ],
+            [
+                order,
+                { id: 'd1' },
+                'after must be a position of document: { id, createdAt, folderId }',
+            ],
+            [
+                order,
+                { id: 'd1', createdAt: 1000, folderId: null, title: 'x' },
+                'after must be a position of document: { id, createdAt, folderId }',
+            ],
+            [
+                order,
+                { id: 'd1', createdAt: null, folderId: null },
+                "after.createdAt is null, but timestamp isn't nullable",
+            ],
+        ];
+        for (const [given, after, message] of refused) {
+            await expect(
+                gate.page('document', {
+                    views,
+                    fetch: () => {
+                        throw new Error('fetched');
+                    },
+                    order: given as never,
+                    after: after as never,
+                    limit: 1,
+                    maxFetches: 1,
+                    cursor: 'unsafePlain',
+                })
+            ).to.be.rejectedWith(LamassuUsageError, message);
+        }
+        await expect(
+            gate.countVisible('document', {
+                views,
+                fetch,
+                order,
+                batchSize: 1,
+                maxFetches: 1,
+                cursor: 'unsafePlain',
+            } as never)
+        ).to.be.rejectedWith(LamassuUsageError, 'countVisible takes no order');
+    });
+
+    test('Orders only by a scalar column', async () => {
+        const policy = definePolicy(
+            scopeLabDocument({
+                base: { columns: ['id', 'tags'], allow: [], deny: [], boundary: [] },
+                full: { columns: ['id'], allow: [], deny: [], boundary: [] },
+            }),
+            { code: scopeLabCode }
+        );
+        const gate = createGate(policy, {
+            principal: { kind: 'user', id: 1 },
+            now: 0,
+            audit: () => {},
+            sources: memorySources(policy, { resources: { item: { rows: [] } } }).sources,
+        });
+        await expect(
+            gate.page('item', {
+                views: ['base'],
+                order: [{ column: 'tags', direction: 'asc', nulls: 'first' }],
+                fetch: () => [],
+                limit: 1,
+                maxFetches: 1,
+                cursor: 'unsafePlain',
+            })
+        ).to.be.rejectedWith(
+            LamassuUsageError,
+            'order[0].column tags is a set, which has no order'
+        );
     });
 
     test('Rejects options it cannot page with, before fetching', async () => {

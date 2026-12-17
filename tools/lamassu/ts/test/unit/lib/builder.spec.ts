@@ -730,6 +730,129 @@ suite('buildPolicy', () => {
             ).to.be.rejectedWith(LamassuRowError);
         });
 
+        test('Types an ordered page by the columns its required views show', async () => {
+            const events = buildPolicy(
+                defineSchema({
+                    subject: 'string',
+                    facts: {},
+                    resources: {
+                        event: {
+                            key: 'id',
+                            columns: {
+                                id: 'integer',
+                                at: 'timestamp',
+                                title: 'string?',
+                                tags: 'set<string>',
+                                secret: 'string',
+                            },
+                            immutable: [],
+                            views: {
+                                main: ['id', 'at', 'title', 'tags'],
+                                hidden: ['id', 'secret'],
+                            },
+                        },
+                    },
+                }),
+                {
+                    event: $ => ({
+                        views: {
+                            main: { allow: [$.rule('all', $.constant(true))] },
+                            hidden: { allow: [$.rule('all', $.constant(true))] },
+                        },
+                    }),
+                }
+            );
+            const rows = [
+                { id: 1, at: 5, title: null, tags: [], secret: 's' },
+                { id: 2, at: 5, title: 'b', tags: [], secret: 's' },
+            ];
+            const gate = createGate(events, {
+                principal: { kind: 'user', id: 'ada' },
+                now: 0,
+                audit: () => {},
+                sources: { facts: {}, resources: { event: {} } },
+            });
+            interface Position {
+                readonly id: number;
+                readonly at: number;
+                readonly title: string | null;
+            }
+            const paged = await gate.page('event', {
+                views: ['main'],
+                cursor: 'unsafePlain',
+                limit: 2,
+                maxFetches: 1,
+                order: [
+                    { column: 'at', direction: 'desc' },
+                    { column: 'title', direction: 'asc', nulls: 'last' },
+                ],
+                fetch: request => {
+                    expectTypeOf(request.after).toEqualTypeOf<Position | null>();
+                    return [rows[1]!, rows[0]!];
+                },
+            });
+            // A position holds the key and the order's columns
+            expectTypeOf(paged.nextCursor).toEqualTypeOf<Position | null>();
+            expect(paged.nextCursor).to.deep.equal({ id: 1, at: 5, title: null });
+            const page = async (order: unknown): Promise<unknown> =>
+                gate.page('event', {
+                    views: ['main'],
+                    cursor: 'unsafePlain',
+                    limit: 1,
+                    maxFetches: 1,
+                    order: order as never,
+                    fetch: () => [],
+                });
+            await expect(
+                gate.page('event', {
+                    views: ['main'],
+                    cursor: 'unsafePlain',
+                    limit: 1,
+                    maxFetches: 1,
+                    // @ts-expect-error -- a column of a view not asked for would show its values through the order
+                    order: [{ column: 'secret', direction: 'asc' }],
+                    fetch: () => [],
+                })
+            ).to.be.rejectedWith(LamassuUsageError);
+            await expect(
+                gate.page('event', {
+                    views: ['main'],
+                    cursor: 'unsafePlain',
+                    limit: 1,
+                    maxFetches: 1,
+                    // @ts-expect-error -- a set has no order
+                    order: [{ column: 'tags', direction: 'asc' }],
+                    fetch: () => [],
+                })
+            ).to.be.rejectedWith(LamassuUsageError);
+            await expect(
+                gate.page('event', {
+                    views: ['main'],
+                    cursor: 'unsafePlain',
+                    limit: 1,
+                    maxFetches: 1,
+                    // @ts-expect-error -- a nullable column says where its nulls go
+                    order: [{ column: 'title', direction: 'asc' }],
+                    fetch: () => [],
+                })
+            ).to.be.rejectedWith(LamassuUsageError);
+            await expect(
+                gate.page('event', {
+                    views: ['main'],
+                    cursor: 'unsafePlain',
+                    limit: 1,
+                    maxFetches: 1,
+                    // @ts-expect-error -- a column that is never null has no nulls to place
+                    order: [{ column: 'at', direction: 'asc', nulls: 'first' }],
+                    fetch: () => [],
+                })
+            ).to.be.rejectedWith(LamassuUsageError);
+            await expect(page([{ column: 'secret', direction: 'asc' }])).to.be.rejectedWith(
+                LamassuUsageError,
+                'order[0].column must be a key column or a column of a required view'
+            );
+        });
+
         test('Checks names and types where rules are written', () => {
             // The checks run again when the policy is built, so the first mistake throws
             const build = (): unknown =>

@@ -63,6 +63,7 @@ export type {
     CandidateRequest,
     CursorMode,
     CursorSeal,
+    PageOrder,
 } from '#internal/lib/paging.js';
 export {
     type CandidateFetcher,
@@ -75,8 +76,10 @@ export {
     type GateOptions,
     type KeyOf,
     type Fetching,
+    type OrderOf,
     type FromKeysMode,
     type Policy,
+    type PositionOf,
     type ResourceLoader,
     type RowFactLoader,
     type Sources,
