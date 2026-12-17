@@ -63,6 +63,15 @@ export interface Approval<After = unknown, Written extends Row = Row> {
  * What an applier is asked to write, one entry per row, in order. `row` is a new row with every column; `set` holds
  * only the columns an update changes; `before` is the row as the gate decided on it, for a write conditioned on it.
  *
+ * The applier's contract (SPEC.md section 14.3), which the gate can't check:
+ *
+ * - a create only inserts, and returns `null` for a key that is taken, never updating that row: a create is decided on
+ *   the new row alone, so the key may hold a row the writer can't see;
+ * - an update's `set` may be empty (a patch of the values the row holds): write nothing, and return the row as it is,
+ *   or `null` when it is no longer as `before`;
+ * - a `null` leaves the rows before it written: on `conflict`, roll back the transaction, so an all-or-nothing approval
+ *   writes all or none.
+ *
  * @template Written - a row of the resource
  */
 export type ApplierInput<Written extends Row = Row> =

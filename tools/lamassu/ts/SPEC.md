@@ -1150,6 +1150,16 @@ the views asked for, or null when none was asked for (and for a delete); for one
 The rows returned come from what the gate decided on, never from the applier. An applier that throws fails `apply`
 with its error, unchanged; the gate is spent either way.
 
+**What an applier must do.** The gate checks what an applier returns, not what it wrote, so these are the applier's to
+keep; the gate's behaviour doesn't depend on them:
+
+- A create only inserts. A create is decided on the new row alone (its key isn't loaded), so its key may hold a row
+  the writer can't see; the applier returns null for a key that is taken and never updates that row (no upsert).
+- An update's `set` may be empty: a patch of values the row already holds changes nothing, and is approved. The
+  applier writes nothing for it, and returns the row as it is, or null when it is no longer as decided.
+- A null means the rows before it may be written already. On `conflict` the app rolls back what the applier wrote (the
+  transaction it runs in), so an `all-or-nothing` approval writes every row or none; a retry takes a new gate.
+
 `unsafeRawWrite(resource, {reason}, write)` is for a write the gate doesn't decide, such as a migration. The resource
 must be one of the policy's, the reason non-blank and `write` a function of the host language with no arguments (else
 `usage`, in that order); then the gate is spent, a raw-write entry audited (section 7.6), and `write` called, its result
