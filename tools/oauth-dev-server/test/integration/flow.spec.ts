@@ -805,10 +805,9 @@ suite('Dev authorization server', () => {
                 service
             );
 
-            // Where RFC 6749 says `unauthorized_client`, oidc-provider says `invalid_request`
             expect(status).to.equal(400);
             expect(body).to.include({
-                error: 'invalid_request',
+                error: 'unauthorized_client',
                 error_description: 'requested grant type is not allowed for this client',
             });
         });
@@ -1172,7 +1171,7 @@ suite('Dev authorization server', () => {
             const { status, body } = await authorizeDevice(metadata, clientId);
 
             expect(status).to.equal(400);
-            // RFC 6749 would say `unauthorized_client`; oidc-provider says this, as for every grant
+            // RFC 6749 would say `unauthorized_client`; oidc-provider's device authorization endpoint says this
             expect(body).to.include({ error: 'invalid_request' });
         });
 

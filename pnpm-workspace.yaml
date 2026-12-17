@@ -163,56 +163,56 @@ overrides:
   # fork-manifest:end
 
 catalog:
-  '@abapify/ts-xsd': ^0.4.34
+  '@abapify/ts-xsd': ^0.4.94
   '@apidevtools/swagger-parser': ^13.1.0
   '@arethetypeswrong/core': ^0.18.5
-  '@aws-sdk/client-dynamodb': ^3.1164.0
-  '@aws-sdk/client-eventbridge': ^3.1164.0
-  '@aws-sdk/client-sqs': ^3.1164.0
+  '@aws-sdk/client-dynamodb': ^3.1188.0
+  '@aws-sdk/client-eventbridge': ^3.1188.0
+  '@aws-sdk/client-sqs': ^3.1188.0
   '@biomejs/biome': ^2.6.4
-  '@changesets/cli': ^3.0.3
+  '@changesets/cli': ^3.1.0
   '@happy-dom/global-registrator': ^21.0.4
-  '@hono/node-server': ^2.1.6
+  '@hono/node-server': ^2.1.11
   json-schema-to-ts: ^3.1.1
   json-schema-to-typescript: ^16.0.0
   json-schema-to-zod: ^2.8.1
-  '@modelcontextprotocol/client': ^2.4.0
-  '@modelcontextprotocol/server': ^2.4.0
-  '@naxodev/gonx': ^5.0.0
-  '@noble/hashes': ^2.4.0
+  '@modelcontextprotocol/client': ^2.5.0
+  '@modelcontextprotocol/server': ^2.5.0
+  '@naxodev/gonx': ^5.0.2
+  '@noble/hashes': ^2.5.0
   '@nx/devkit': ^24.0.5
   '@nx/js': ^24.0.5
   openapi-typescript: ^7.13.0
   quicktype-core: ^26.0.0
-  semver: ^7.8.5
+  semver: ^7.8.6
   '@shikijs/vitepress-twoslash': ^4.5.0
   '@standard-schema/spec': ^1.1.0
   '@stryker-mutator/core': ^10.1.1
   '@stryker-mutator/mocha-runner': ^10.1.1
   '@swc/cli': ^0.8.2
-  '@swc/core': ^1.16.20
-  '@tanstack/react-query': ^5.105.0
+  '@swc/core': ^1.16.30
+  '@tanstack/react-query': ^5.108.7
   '@testing-library/dom': ^10.4.2
   '@testing-library/react': ^16.3.3
-  typebox: ^1.4.3
+  typebox: ^1.4.8
   '@types/chai': ^5.2.3
   '@types/chai-as-promised': ^8.0.2
   '@types/eslint': ^9.6.1
   '@types/express': ^5.0.6
   '@types/mocha': ^10.0.10
-  '@types/node': ^26.6.6
-  '@types/oidc-provider': ^9.13.1
+  '@types/node': ^26.6.11
+  '@types/oidc-provider': ^9.16.0
   '@types/pg': ^8.23.1
-  '@types/react': ^19.3.0
+  '@types/react': ^19.3.3
   '@types/react-dom': ^19.3.0
   '@types/semver': ^7.8.0
   '@types/sinon': ^22.0.2
   '@types/tmp': ^0.2.6
-  '@types/vscode': ^1.137.0
+  '@types/vscode': ^1.146.0
   '@types/whatwg-url': ^13.0.0
   '@types/yargs': ^17.0.35
   '@typescript/native': npm:typescript@^7.0.2
-  '@valkey/valkey-glide': ^2.5.3
+  '@valkey/valkey-glide': ^2.6.0
   ajv: ^8.20.0
   ajv-draft-04: ^1.0.0
   ajv-formats: ^3.0.1
@@ -222,12 +222,12 @@ catalog:
   cachified-redis-adapter: ^2.0.2
   chai: ^6.2.2
   chai-as-promised: ^8.0.2
-  ci-info: ^4.4.0
+  ci-info: ^4.5.0
   comlink: ^4.4.2
   drizzle-kit: ^0.31.11
   drizzle-orm: ^0.45.4
   ensure-error: ^5.0.0
-  '@epic-web/cachified': ^5.7.2
+  '@epic-web/cachified': ^5.7.3
   esbuild: ^0.28.2
   escape-string-regexp: ^5.0.0
   express: ^5.3.0
@@ -236,24 +236,24 @@ catalog:
   expect-type: ^1.4.0
   fast-xml-parser: ^5.12.1
   fast-check: ^4.10.3
-  fast-equals: ^6.2.1
-  fastify: ^5.12.6
+  fast-equals: ^6.4.3
+  fastify: ^5.12.8
   find-up: ^8.0.0
   github-slugger: ^2.0.0
   globals: ^17.13.0
   hono: ^4.13.17
-  ignore: ^7.0.14
-  inversify: ^8.2.3
+  ignore: ^7.0.17
+  inversify: ^8.3.1
   # bentocache's peer dependency allows ^5 only
   ioredis: ^5.11.1
   iovalkey: ^0.4.0
-  jose: ^6.2.14
+  jose: ^6.3.1
   jsonc-parser: ^3.3.1
   # Held at 5, with @keyv/redis 5: cache-manager depends on keyv ^5, and @keyv/redis 6 needs keyv 6
   keyv: ^5.6.0
   '@keyv/redis': ^5.1.6
   ky: ^2.3.0
-  lru-cache: ^11.5.3
+  lru-cache: ^11.6.0
   mdast-util-from-markdown: ^2.1.0
   mdast-util-gfm: ^3.1.0
   mdast-util-to-string: ^4.0.0
@@ -263,10 +263,10 @@ catalog:
   mocha: ^12.0.3
   normalize-exception: ^4.0.1
   nx: ^24.0.5
-  oauth4webapi: ^3.8.8
-  oidc-provider: ^9.13.3
+  oauth4webapi: ^3.8.9
+  oidc-provider: ^9.16.1
   openapi-types: ^12.1.3
-  openapi3-ts: ^4.6.2
+  openapi3-ts: ^4.6.3
   p-defer: ^4.0.1
   p-queue: ^10.0.0
   '@rgrove/parse-xml': ^5.2.0
@@ -281,15 +281,15 @@ catalog:
   punycode.js: 2.3.1
   react: ^19.3.1
   react-dom: ^19.3.1
-  redis: ^6.3.1
+  redis: ^6.4.0
   reflect-metadata: ^0.2.2
-  serialize-error: ^13.0.2
+  serialize-error: ^13.1.0
   sinon: ^22.1.0
   tinyglobby: ^0.2.17
   tmp-promise: ^3.0.3
   ts-dedent: ^2.3.0
   tsyringe: ^4.10.0
-  turbo: ^2.11.13
+  turbo: ^2.11.14
   # TypeScript 7 ships no compiler API (expected in 7.1), so `typescript` stays TypeScript 6 for tools that
   # load it as a library (Nx's `@nx/js:typescript-sync` generator, typescript-eslint), while `@typescript/native`
   # provides TypeScript 7's `tsc`. Packages that compile TypeScript depend on both.
@@ -298,21 +298,21 @@ catalog:
   # declarations and type tests with it. Pinned exactly; only bump it when the floor is raised.
   typescript-floor: npm:typescript@6.0.2
   uint8array-extras: ^1.6.0
-  valibot: ^1.5.0
-  '@valibot/to-json-schema': ^1.8.0
-  vite: ^8.3.5
+  valibot: ^1.6.0
+  '@valibot/to-json-schema': ^1.8.1
+  vite: ^8.4.2
   # Pinned: VitePress 2 is in alpha, where any release may change its config. The docs build (which
   # type-checks every example) catches breakage, so bump it deliberately and run `nx run @leyman/docs:build`.
   vitepress: 2.0.0-alpha.20
-  vitest: ^5.0.3
+  vitest: ^5.1.2
   # The docs theme's components import it; the version VitePress itself depends on.
   vue: ^3.5.43
-  whatwg-url: ^17.3.0
-  wrangler: ^4.156.0
+  whatwg-url: ^17.3.1
+  wrangler: ^4.172.1
   xml-xsd-engine: ^1.7.3
   xmllint-wasm: ^5.3.0
   yaml: ^2.9.1
-  yargs: ^18.2.0
+  yargs: ^18.2.1
 
   zod: ^4.6.7
 catalogs:
