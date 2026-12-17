@@ -1,4 +1,4 @@
-import type { CandidateFetcher, Scope, Sources, TypesOfPolicy } from 'lamassu';
+import type { Applier, CandidateFetcher, Gate, Scope, Sources, TypesOfPolicy } from 'lamassu';
 import { buildPolicy, defineSchema } from 'lamassu';
 
 /**
@@ -223,4 +223,33 @@ export interface DocumentsData {
      * The number of documents in a scope, for `gate.countExact`.
      */
     readonly countDocuments: (scope: Scope) => Promise<number>;
+}
+
+/**
+ * What a write's transaction gives the app: sources that lock, an applier, and the one way to write around the gate.
+ * Each data module runs a write in a transaction of its own and gives the callback one of these.
+ *
+ * @template Statement - the arguments of a raw write, in the module's own form of a statement
+ */
+export interface DocumentsWrite<Statement extends readonly unknown[]> {
+    /**
+     * The loaders, locking what they read. Make the write's gate from these: a gate keeps each row and fact it loads
+     * and never loads it again, so a gate made earlier, on the pool's sources, would decide on what it read unlocked.
+     */
+    readonly sources: Sources<DocumentsPolicy>;
+    /**
+     * Writes an approval's rows on the transaction, each only if the row is still as the gate decided on it.
+     */
+    readonly applier: Applier<DocumentInput>;
+    /**
+     * Runs a statement that no approval covers, such as a backfill, through `gate.unsafeRawWrite`, so the gate's audit
+     * sink records it with its reason. The tripwire lets it through with the reason as the plan.
+     *
+     * @returns the number of rows the statement changed, as the driver reports it
+     */
+    readonly unsafeRawWrite: (
+        gate: Gate<DocumentsPolicy>,
+        options: { readonly reason: string },
+        ...statement: Statement
+    ) => Promise<number | null>;
 }

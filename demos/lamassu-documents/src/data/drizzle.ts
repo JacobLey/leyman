@@ -1,8 +1,14 @@
 import type { SQL } from 'drizzle-orm';
-import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
-import type { LoaderContext, Unchecked } from 'lamassu';
+import type { NodePgDatabase, NodePgQueryResultHKT } from 'drizzle-orm/node-postgres';
+import type { LockStrength, PgDatabase, PgSelect } from 'drizzle-orm/pg-core';
+import type { LoaderContext, Sources, Unchecked } from 'lamassu';
 import type { PostgresQuery } from 'lamassu/postgres';
-import type { DocumentRow, DocumentsData, FolderRow } from '#internal/lib/policy.js';
+import type {
+    DocumentRow,
+    DocumentsData,
+    DocumentsPolicy,
+    FolderRow,
+} from '#internal/lib/policy.js';
 import { and, asc, count, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 import { unchecked } from 'lamassu';
 import { answerEach } from '#internal/data/answer.js';
@@ -84,53 +90,86 @@ const inScope = (...args: Parameters<typeof documentsTranslator.where>): SQL => 
 };
 
 /**
- * The documents data module on Drizzle: loaders written with the query builder, and candidates selected by the
- * translator's `where` fragment inside a builder query. Rows are returned unchecked, so only the gate reads them.
- *
- * `sharedWithMe` is a query the gate has no say over, a join, so it returns only keys, for `gate.fromKeys`.
- *
- * @param db - the app's Drizzle database on node-postgres, whose pool this never ends
- * @returns the sources, fetcher and count for the documents policy, and `sharedWithMe`
+ * The lock each loader takes on the rows it reads: none for a read. A write locks the rows its decision rests on
+ * (`writeLocks` in `drizzle-writes.ts`).
  */
-export const createDrizzleDocuments = (
-    db: NodePgDatabase
-): DocumentsData & {
+export interface DrizzleLocks {
     /**
-     * The documents shared with a subject, newest first, as unchecked keys for `gate.fromKeys`, which loads and checks
-     * each one. Expired shares, and shares of other views, are the gate's to judge.
+     * For the documents themselves, the rows a write changes.
      */
-    readonly sharedWithMe: (
-        subject: number,
-        options: { readonly limit: number }
-    ) => Promise<readonly Unchecked<{ readonly id: number }>[]>;
-} => {
+    readonly target?: LockStrength;
+    /**
+     * For the rows of the facts that allow: a membership, an admin, a share, the user's own row.
+     */
+    readonly fact?: LockStrength;
+}
+
+/**
+ * The database a module queries: the app's, or a transaction of it.
+ */
+export type DrizzleQueries = PgDatabase<NodePgQueryResultHKT>;
+
+/**
+ * Ends a builder query in a lock clause, when there is one.
+ *
+ * @template Query - the query, made dynamic so `for` keeps its type
+ * @param query - a select
+ * @param strength - the lock to take on the rows it reads, if any
+ * @returns the query, locking
+ */
+const lockedBy = <Query extends PgSelect>(
+    query: Query,
+    strength: LockStrength | undefined
+): Query => (strength === undefined ? query : query.for(strength));
+
+/**
+ * The gate's sources on Drizzle: every loader a builder query, one per batch of keys, taking the lock given. Closures
+ * and folders are never locked: they change rarely, and a write reads them as they were when it loaded them. A legal
+ * hold's absence can't be locked either; placing a hold locks the document instead.
+ *
+ * @param db - the app's database, or a transaction's
+ * @param locks - the locks to take
+ * @returns the sources for the documents policy
+ */
+export const drizzleSources = (
+    db: DrizzleQueries,
+    locks: DrizzleLocks
+): Sources<DocumentsPolicy> => {
     const workspacesOf = async (subject: number): Promise<number[]> => {
-        const rows = await db
+        const query = db
             .select({ id: memberships.workspaceId })
             .from(memberships)
-            .where(eq(memberships.userId, subject));
+            .where(eq(memberships.userId, subject))
+            .$dynamic();
+        const rows = await lockedBy(query, locks.fact);
         return rows.map(row => row.id);
     };
     const orgsAdministeredBy = async (subject: number): Promise<number[]> => {
-        const rows = await db
+        const query = db
             .select({ id: orgAdmins.orgId })
             .from(orgAdmins)
-            .where(eq(orgAdmins.userId, subject));
+            .where(eq(orgAdmins.userId, subject))
+            .$dynamic();
+        const rows = await lockedBy(query, locks.fact);
         return rows.map(row => row.id);
     };
     const foldersSharedWith = async (subject: number, now: number): Promise<number[]> => {
         const unexpired = or(isNull(folderShares.expiresAt), gt(folderShares.expiresAt, now));
-        const rows = await db
+        const query = db
             .select({ id: folderShares.folderId })
             .from(folderShares)
-            .where(and(eq(folderShares.userId, subject), unexpired));
+            .where(and(eq(folderShares.userId, subject), unexpired))
+            .$dynamic();
+        const rows = await lockedBy(query, locks.fact);
         return rows.map(row => row.id);
     };
     const isSuspended = async (subject: number): Promise<boolean> => {
-        const rows = await db
+        const query = db
             .select({ suspended: users.suspended })
             .from(users)
-            .where(eq(users.id, subject));
+            .where(eq(users.id, subject))
+            .$dynamic();
+        const rows = await lockedBy(query, locks.fact);
         return rows.some(row => row.suspended);
     };
     const orgAncestors = async (
@@ -155,14 +194,16 @@ export const createDrizzleDocuments = (
     ): Promise<
         ({ readonly views: readonly string[]; readonly expiresAt: number | null } | null)[]
     > => {
-        const rows = await db
+        const query = db
             .select({
                 id: docShares.documentId,
                 views: docShares.views,
                 expiresAt: docShares.expiresAt,
             })
             .from(docShares)
-            .where(and(eq(docShares.userId, subject), inArray(docShares.documentId, keys)));
+            .where(and(eq(docShares.userId, subject), inArray(docShares.documentId, keys)))
+            .$dynamic();
+        const rows = await lockedBy(query, locks.fact);
         return answerEach(
             keys,
             rows.map(({ id, views, expiresAt }) => [id, { views, expiresAt }]),
@@ -195,7 +236,14 @@ export const createDrizzleDocuments = (
     const documentsById = async (
         keys: readonly number[]
     ): Promise<readonly (Unchecked<DocumentRow> | null)[]> => {
-        const rows = await db.select().from(documents).where(inArray(documents.id, keys));
+        // In key order, so two writes of several documents lock them in the same order
+        const query = db
+            .select()
+            .from(documents)
+            .where(inArray(documents.id, keys))
+            .orderBy(asc(documents.id))
+            .$dynamic();
+        const rows = await lockedBy(query, locks.target);
         return unchecked(
             answerEach(
                 keys,
@@ -206,72 +254,94 @@ export const createDrizzleDocuments = (
     };
 
     return {
-        sources: {
-            facts: {
-                memberWorkspaces: async ({ subject }) => forSubject(subject, [], workspacesOf),
-                adminOrgs: async ({ subject }) => forSubject(subject, [], orgsAdministeredBy),
-                sharedFolders: async ({ subject, now }) =>
-                    forSubject(subject, [], async id => foldersSharedWith(id, now)),
-                suspended: async ({ subject }) => forSubject(subject, false, isSuspended),
-            },
-            resources: {
-                folder: {
-                    load: async keys => foldersById(keys.map(key => key.id)),
-                    facts: {
-                        folderAncestors: async keys => folderAncestors(keys.map(key => key.id)),
-                    },
-                },
-                document: {
-                    load: async keys => documentsById(keys.map(key => key.id)),
-                    facts: {
-                        orgAncestors: async keys => orgAncestors(keys.map(key => key.orgId)),
-                        recipientAncestors: async keys =>
-                            orgAncestors(keys.map(key => key.recipientOrgId)),
-                        // Every share of the subject's, expired or not: time is the rule's to judge, where the
-                        // translator sees it too
-                        share: async (keys, { subject }) =>
-                            forSubject(
-                                subject,
-                                keys.map(() => null),
-                                async id =>
-                                    sharesOf(
-                                        id,
-                                        keys.map(key => key.id)
-                                    )
-                            ),
-                        legalHold: async keys => legalHoldsOf(keys.map(key => key.id)),
-                    },
+        facts: {
+            memberWorkspaces: async ({ subject }) => forSubject(subject, [], workspacesOf),
+            adminOrgs: async ({ subject }) => forSubject(subject, [], orgsAdministeredBy),
+            sharedFolders: async ({ subject, now }) =>
+                forSubject(subject, [], async id => foldersSharedWith(id, now)),
+            suspended: async ({ subject }) => forSubject(subject, false, isSuspended),
+        },
+        resources: {
+            folder: {
+                load: async keys => foldersById(keys.map(key => key.id)),
+                facts: {
+                    folderAncestors: async keys => folderAncestors(keys.map(key => key.id)),
                 },
             },
-        },
-        fetchDocuments: async ({ scope, after, limit }) => {
-            const where =
-                after === null ? inScope(scope) : and(inScope(scope), gt(documents.id, after.id));
-            const rows = await db
-                .select()
-                .from(documents)
-                .where(where)
-                .orderBy(asc(documents.id))
-                .limit(limit);
-            return unchecked(rows);
-        },
-        countDocuments: async scope => {
-            const rows = await db
-                .select({ count: count() })
-                .from(documents)
-                .where(inScope(scope, { shape: 'any' }));
-            return rows[0]!.count;
-        },
-        sharedWithMe: async (subject, { limit }) => {
-            // A join, whose columns could come from either table: only the document's key leaves this function
-            const rows = await db
-                .select({ id: documents.id })
-                .from(docShares)
-                .innerJoin(documents, eq(documents.id, docShares.documentId))
-                .where(eq(docShares.userId, subject))
-                .orderBy(desc(documents.createdAt), desc(documents.id))
-                .limit(limit);
-            return unchecked(rows);
+            document: {
+                load: async keys => documentsById(keys.map(key => key.id)),
+                facts: {
+                    orgAncestors: async keys => orgAncestors(keys.map(key => key.orgId)),
+                    recipientAncestors: async keys =>
+                        orgAncestors(keys.map(key => key.recipientOrgId)),
+                    // Every share of the subject's, expired or not: time is the rule's to judge, where the
+                    // translator sees it too
+                    share: async (keys, { subject }) =>
+                        forSubject(
+                            subject,
+                            keys.map(() => null),
+                            async id =>
+                                sharesOf(
+                                    id,
+                                    keys.map(key => key.id)
+                                )
+                        ),
+                    legalHold: async keys => legalHoldsOf(keys.map(key => key.id)),
+                },
+            },
         },
     };
 };
+
+/**
+ * The documents data module on Drizzle: loaders written with the query builder, and candidates selected by the
+ * translator's `where` fragment inside a builder query. Rows are returned unchecked, so only the gate reads them.
+ *
+ * `sharedWithMe` is a query the gate has no say over, a join, so it returns only keys, for `gate.fromKeys`.
+ *
+ * @param db - the app's Drizzle database on node-postgres, whose pool this never ends
+ * @returns the sources, fetcher and count for the documents policy, and `sharedWithMe`
+ */
+export const createDrizzleDocuments = (
+    db: NodePgDatabase
+): DocumentsData & {
+    /**
+     * The documents shared with a subject, newest first, as unchecked keys for `gate.fromKeys`, which loads and checks
+     * each one. Expired shares, and shares of other views, are the gate's to judge.
+     */
+    readonly sharedWithMe: (
+        subject: number,
+        options: { readonly limit: number }
+    ) => Promise<readonly Unchecked<{ readonly id: number }>[]>;
+} => ({
+    sources: drizzleSources(db, {}),
+    fetchDocuments: async ({ scope, after, limit }) => {
+        const where =
+            after === null ? inScope(scope) : and(inScope(scope), gt(documents.id, after.id));
+        const rows = await db
+            .select()
+            .from(documents)
+            .where(where)
+            .orderBy(asc(documents.id))
+            .limit(limit);
+        return unchecked(rows);
+    },
+    countDocuments: async scope => {
+        const rows = await db
+            .select({ count: count() })
+            .from(documents)
+            .where(inScope(scope, { shape: 'any' }));
+        return rows[0]!.count;
+    },
+    sharedWithMe: async (subject, { limit }) => {
+        // A join, whose columns could come from either table: only the document's key leaves this function
+        const rows = await db
+            .select({ id: documents.id })
+            .from(docShares)
+            .innerJoin(documents, eq(documents.id, docShares.documentId))
+            .where(eq(docShares.userId, subject))
+            .orderBy(desc(documents.createdAt), desc(documents.id))
+            .limit(limit);
+        return unchecked(rows);
+    },
+});

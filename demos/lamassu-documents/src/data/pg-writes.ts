@@ -1,35 +1,13 @@
 import type { Pool, PoolClient } from 'pg';
-import type { Applier, ApplierInput, Gate, Sources } from 'lamassu';
+import type { ApplierInput } from 'lamassu';
 import type { Locks, Query } from '#internal/data/pg.js';
-import type { DocumentInput, DocumentRow, DocumentsPolicy } from '#internal/lib/policy.js';
+import type { DocumentInput, DocumentRow, DocumentsWrite } from '#internal/lib/policy.js';
 import { documentColumns, pgSources, queryOn } from '#internal/data/pg.js';
 
 /**
- * What a write's transaction gives the app: sources that lock, an applier, and the one way to write around the gate.
+ * A raw write on the pg driver: SQL and its parameters.
  */
-export interface DocumentsWrite {
-    /**
-     * The loaders, locking what they read. Make the write's gate from these: a gate keeps each row and fact it loads
-     * and never loads it again, so a gate made earlier, on the pool's sources, would decide on what it read unlocked.
-     */
-    readonly sources: Sources<DocumentsPolicy>;
-    /**
-     * Writes an approval's rows on the transaction, each only if the row is still as the gate decided on it.
-     */
-    readonly applier: Applier<DocumentInput>;
-    /**
-     * Runs SQL that no approval covers, such as a backfill, through `gate.unsafeRawWrite`, so the gate's audit sink
-     * records it with its reason. The tripwire lets it through with the reason as the plan.
-     *
-     * @returns the number of rows the statement changed, as pg reports it
-     */
-    readonly unsafeRawWrite: (
-        gate: Gate<DocumentsPolicy>,
-        options: { readonly reason: string },
-        text: string,
-        values: readonly unknown[]
-    ) => Promise<number | null>;
-}
+export type PgStatement = [text: string, values: readonly unknown[]];
 
 /**
  * The lock clauses of a write. `FOR UPDATE` on the documents written: a second write of one waits, then decides on the
@@ -149,7 +127,7 @@ const applyDocuments = async (
  */
 export const writePgDocuments = async <T>(
     pool: Pool,
-    run: (write: DocumentsWrite) => Promise<T>
+    run: (write: DocumentsWrite<PgStatement>) => Promise<T>
 ): Promise<T> => {
     const client: PoolClient = await pool.connect();
     const query = queryOn(client);

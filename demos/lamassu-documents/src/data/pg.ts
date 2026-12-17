@@ -63,7 +63,7 @@ export const queryOn =
 
 /**
  * The lock clause each loader ends its query with: none for a read. A write locks the rows its decision rests on
- * (`writeLocks` in `writes.ts`).
+ * (`writeLocks` in `pg-writes.ts`).
  */
 export interface Locks {
     /**

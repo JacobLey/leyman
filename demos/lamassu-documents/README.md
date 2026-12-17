@@ -121,13 +121,14 @@ Committed, a table like this shows every change of access in review: a policy ch
 
 Both modules return a `DocumentsData`: the gate's `sources` (viewer facts, row facts, and folders and documents by key), a candidate fetcher, and a count. Nothing in them holds a principal: each loader gets the subject and `now` from the gate calling it. They are kept small and parallel, so they read best side by side:
 
-|                      | [`pg`](./src/data/pg.ts)                               | [Drizzle](./src/data/drizzle.ts)                                               |
-| -------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------ |
-| Loaders              | parameterized SQL strings, one query per batch of keys | the query builder over [table definitions](./src/data/tables.ts)               |
-| Candidates           | the translator's `page` query, run as it is            | the translator's `where`, inside a builder query with its own cursor and order |
-| Count                | the translator's `count` query                         | `count()` in a builder query, with `where` in its `any` shape                  |
-| `bigint` columns     | read as numbers by a type parser set on each query     | read as numbers by the table definitions (`mode: 'number'`)                    |
-| An unbounded service | its null subject matches no row in SQL                 | skipped before querying (`eq` takes no `null`)                                 |
+|                      | [`pg`](./src/data/pg.ts)                               | [Drizzle](./src/data/drizzle.ts)                                                        |
+| -------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| Loaders              | parameterized SQL strings, one query per batch of keys | the query builder over [table definitions](./src/data/tables.ts)                        |
+| Candidates           | the translator's `page` query, run as it is            | the translator's `where`, inside a builder query with its own cursor and order          |
+| Count                | the translator's `count` query                         | `count()` in a builder query, with `where` in its `any` shape                           |
+| `bigint` columns     | read as numbers by a type parser set on each query     | read as numbers by the table definitions (`mode: 'number'`)                             |
+| An unbounded service | its null subject matches no row in SQL                 | skipped before querying (`eq` takes no `null`)                                          |
+| Writes               | [`writePgDocuments`](./src/data/pg-writes.ts)          | [`writeDrizzleDocuments`](./src/data/drizzle-writes.ts) (see [On Drizzle](#on-drizzle)) |
 
 The `page` query writes one `SELECT` per allow rule, merged by `UNION`, so each can use its own index. The Drizzle module uses `where` instead, which shows how the translator's SQL goes into a query of your own, but it is one `WHERE` with an `OR` of every rule, and Postgres plans it differently. Drizzle could run the `page` query just as well, through `db.execute`, if the rows were then mapped by hand.
 
@@ -196,7 +197,7 @@ A read is checked after the query: the gate sees each row before the app does. A
 
 The policy's write rules sit next to its view rules. Only those who see a document can write it (anyone else gets `not-found`), and of those only its author, members of its workspace and admins of its org update it: a sharee only reads. The author and members may rename it, though not to a blank title; members may file it in a folder they see, which the `folderId` reference checks against the folder's own view; admins may archive it, which hides it from everyone, so the op says it may lose visibility, and delete it. A member creates documents of their own in their workspace.
 
-[`src/data/pg-writes.ts`](./src/data/pg-writes.ts) runs one write in a transaction on the pg driver. The app makes the gate inside it, from the transaction's sources, decides, and applies:
+[`src/data/pg-writes.ts`](./src/data/pg-writes.ts) runs one write in a transaction on the pg driver, and [`src/data/drizzle-writes.ts`](./src/data/drizzle-writes.ts) on Drizzle. The app makes the gate inside it, from the transaction's sources, decides, and applies:
 
 <!-- twoslash
 import type { AuditEntry } from 'lamassu';
@@ -270,9 +271,46 @@ ERROR: write to documents outside an approved write: use the gate, or unsafeRawW
 
 It catches mistakes, not hostile code: anything holding a connection can set `authz.plan` itself. The seeds set it for their session (`SET authz.plan = 'unsafe:seed'`).
 
-### Not with Drizzle
+### On Drizzle
 
-Writes are written for the pg driver only. With Drizzle the recipe is the same: `db.transaction(...)`, `.for('update')` on the documents and `.for('share')` on the fact rows in the loaders, and the applier's conditional update in the query builder.
+`writeDrizzleDocuments(db, run)` is the same write on Drizzle, with the same locks, applier and tripwire, and every write test runs on both. A raw write is one `sql` statement, whose values Drizzle binds as parameters:
+
+<!-- twoslash
+import type { AuditEntry } from 'lamassu';
+declare const databaseUrl: string;
+declare const userId: number;
+declare const audit: (entry: AuditEntry<number>) => void;
+-->
+```ts
+import { documentsPolicy, writeDrizzleDocuments } from '@leyman/demo-lamassu-documents';
+import { sql } from 'drizzle-orm';
+import { drizzle } from 'drizzle-orm/node-postgres';
+import { createGate } from 'lamassu';
+import pg from 'pg';
+
+const db = drizzle({ client: new pg.Pool({ connectionString: databaseUrl }) });
+
+const trimmed: number | null = await writeDrizzleDocuments(db, async write => {
+    const gate = createGate(documentsPolicy, {
+        principal: { kind: 'user', id: userId },
+        now: Date.now(),
+        audit,
+        sources: write.sources,
+    });
+    return write.unsafeRawWrite(
+        gate,
+        { reason: 'trim titles' },
+        sql`UPDATE documents SET title = trim(title) WHERE workspace_id = ${6}`
+    );
+});
+```
+
+Where it differs from the pg module, Drizzle has its own way to say the same thing:
+
+- The transaction is `db.transaction(...)`, which commits when the callback returns and rolls back when it throws.
+- The write's loaders are the read module's builder queries (`drizzleSources`), each made dynamic (`$dynamic()`) so the same query can end in `.for('update')` or `.for('share')`, or in nothing for a read. The documents are loaded in key order in both modules, so two writes of several documents lock them in the same order.
+- The applier's update and delete hold each column to the value the gate decided on with `eq`, or `isNull` for a null: Drizzle has no `IS NOT DISTINCT FROM`, and for a known value the two mean the same. A create uses `onConflictDoNothing({ target: documents.id })`, and each statement returns the row with `.returning()`, under the table definition's names, which are the policy's.
+- The table definitions' columns are numbers, so the applier stores a `Date` as its milliseconds and a `bigint` as a number, which loses nothing, since the gate has checked it is a safe integer. The pg applier hands a `bigint` to the driver as it is.
 
 ## Testing
 
@@ -285,7 +323,7 @@ The tests run against a Postgres database of their own per test, from [pg-dolly]
 
 A walk through `gate.page`, two documents a page, returns the same pages from both modules, and the documents the reference model allows. Another test reads `sharedWithMe` through `fromKeys`.
 
-[The write tests](./test/integration/writes.spec.ts) apply each kind of write, check the tripwire, and run the races, each on two connections, waiting until Postgres reports one blocked on a lock before going on:
+[The write tests](./test/integration/writes.spec.ts) apply each kind of write, check the tripwire, and run the races, for each data module, each race on two connections, waiting until Postgres reports one blocked on a lock before going on:
 
 - bob decides to archive document 1 as an admin of org 1, then his admin role is revoked: the revoke waits for the archive to commit.
 - The revoke is made but not committed, then bob decides: his write waits, and once the revoke commits it decides without the role, and finds nothing to archive.
@@ -338,7 +376,6 @@ Run on 2026-12-13, in the devcontainer: an OrbStack Linux VM on Apple silicon wi
 ## Not covered
 
 - Writing orgs and folders. Keeping `org_closure` and `folder_closure` up to date when an org or folder moves is the app's job, in the same transaction as the move.
-- Writes through Drizzle (see [Not with Drizzle](#not-with-drizzle)).
 - Shares to groups. A `keyAndSubject` relation matches the subject alone; a share to a group the user belongs to would need a view joining shares to group membership, as the relation the binding names.
 - Migrations. `schema.sql` is the source of the schema, and the Drizzle tables describe only the columns the module reads, with nothing to check them against it but the tests.
 - Signed cursors. `nextCursor` is the key of the last candidate looked at, which may be a document the user can't see. Ids here are not secret; sign or encrypt the cursor where they are.
