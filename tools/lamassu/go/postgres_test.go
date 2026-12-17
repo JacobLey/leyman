@@ -24,13 +24,18 @@ import (
 // page, and counted) hold every row the gate allows, and only those when the scope is exact (SPEC.md section 13).
 
 // labTables are the scope lab's tables, under names unlike the policy's, so the bindings are what connects them: a
-// table whose name needs quoting, and columns renamed. Then folders and documents, each keyed by workspace and id.
+// table whose name needs quoting, and columns renamed. Each time is stored twice, as epoch milliseconds and as a
+// `timestamptz` within the same millisecond, for bindings to choose between. Then folders and documents, each keyed by
+// workspace and id.
 const labTables = `
 CREATE TABLE "Item" (
-	item_id bigint PRIMARY KEY, kind text, tags text[], lvl bigint, flag boolean, owner_id bigint, parent_id bigint
+	item_id bigint PRIMARY KEY, kind text, tags text[], lvl bigint, flag boolean, owner_id bigint, parent_id bigint,
+	seen_ms bigint, seen_tz timestamptz, due_ms bigint, due_tz timestamptz
 );
 CREATE TABLE label (item_id bigint NOT NULL, label text NOT NULL);
-CREATE TABLE access_grant (item_id bigint NOT NULL, subject_id bigint NOT NULL, until bigint, lvl bigint);
+CREATE TABLE access_grant (
+	item_id bigint NOT NULL, subject_id bigint NOT NULL, until bigint, lvl bigint, until_tz timestamptz
+);
 CREATE TABLE pinned (item_id bigint NOT NULL);
 CREATE TABLE by_owner (owner_id bigint NOT NULL);
 CREATE TABLE note (owner_id bigint NOT NULL, subject_id bigint NOT NULL, note text NOT NULL);
@@ -156,13 +161,44 @@ type insert struct {
 	values []any
 }
 
+// labTimeColumns are which of the lab's times the bindings read from their `timestamptz` column, the rest from their
+// milliseconds.
+type labTimeColumns struct {
+	seenAt, dueAt, until bool
+}
+
 func labBindings(schema string) lamassu.PostgresBindings {
+	return labBindingsWith(schema, labTimeColumns{seenAt: false, dueAt: false, until: false})
+}
+
+func labBindingsWith(schema string, times labTimeColumns) lamassu.PostgresBindings {
 	relation := func(table string, key map[string]string) lamassu.PostgresRelation {
-		return lamassu.PostgresRelation{Schema: schema, Table: table, Key: key, Subject: "", Element: "", Fields: nil}
+		return lamassu.PostgresRelation{
+			Schema: schema, Table: table, Key: key, Subject: "", Element: "", Fields: nil, Timestamptz: nil,
+		}
 	}
+	columns := map[string]string{
+		"id": "item_id", "level": "lvl", "ownerId": "owner_id", "parentId": "parent_id", "seenAt": "seen_ms",
+		"dueAt": "due_ms",
+	}
+	timestamptz := []string{}
+
+	if times.seenAt {
+		columns["seenAt"], timestamptz = "seen_tz", append(timestamptz, "seenAt")
+	}
+
+	if times.dueAt {
+		columns["dueAt"], timestamptz = "due_tz", append(timestamptz, "dueAt")
+	}
+
 	byID := map[string]string{"id": "item_id"}
 	grant := relation("access_grant", byID)
 	grant.Subject, grant.Fields = "subject_id", map[string]string{"level": "lvl"}
+
+	if times.until {
+		grant.Fields["until"], grant.Timestamptz = "until_tz", []string{"until"}
+	}
+
 	labels := relation("label", byID)
 	labels.Element = "label"
 	notes := relation("note", map[string]string{"ownerId": "owner_id"})
@@ -171,8 +207,7 @@ func labBindings(schema string) lamassu.PostgresBindings {
 	members.Element = "member"
 
 	return lamassu.PostgresBindings{"item": {
-		Schema: schema, Table: "Item",
-		Columns: map[string]string{"id": "item_id", "level": "lvl", "ownerId": "owner_id", "parentId": "parent_id"},
+		Schema: schema, Table: "Item", Columns: columns, Timestamptz: timestamptz,
 		Facts: map[string]lamassu.PostgresRelation{
 			"labels": labels, "grant": grant, "notes": notes, "members": members,
 			"pinned":  relation("pinned", byID),
@@ -185,8 +220,9 @@ func labBindings(schema string) lamassu.PostgresBindings {
 const stranger = 999
 
 // relationRows are, by fact, its relation's table and the rows of one entry of the fact's value: for each subject
-// where the relation is matched on it, and other rows for a stranger.
-func relationRows(subjects []any) map[string]func(entry worldFact) (string, [][]any) {
+// where the relation is matched on it, and other rows for a stranger. asTimestamptz writes a time as the `timestamptz`
+// a relation stores beside its milliseconds.
+func relationRows(subjects []any, asTimestamptz func(milliseconds any) any) map[string]func(entry worldFact) (string, [][]any) {
 	elements := func(table, column string) func(entry worldFact) (string, [][]any) {
 		return func(entry worldFact) (string, [][]any) {
 			elements := anySlice(entry.Value)
@@ -213,11 +249,13 @@ func relationRows(subjects []any) map[string]func(entry worldFact) (string, [][]
 		"labels": elements("label", "id"), "members": elements("member", "id"),
 		"pinned": flag("pinned", "id"), "byOwner": flag("by_owner", "ownerId"),
 		"grant": func(entry worldFact) (string, [][]any) {
-			out := [][]any{{entry.Key["id"], stranger, 4, 2}}
+			out := [][]any{{entry.Key["id"], stranger, 4, 2, asTimestamptz(int64(4))}}
 
 			if grant, ok := entry.Value.(map[string]any); ok {
 				for _, subject := range subjects {
-					out = append(out, []any{entry.Key["id"], subject, grant["until"], grant["level"]})
+					out = append(out, []any{
+						entry.Key["id"], subject, grant["until"], grant["level"], asTimestamptz(grant["until"]),
+					})
 				}
 			}
 
@@ -255,13 +293,31 @@ func anySlice(value any) []any {
 	return out
 }
 
-// worldInserts are a world's rows, and each row fact's value as the rows of its relation.
-func worldInserts(data world, rows []map[string]any, subject any) []insert {
+// timestamptz is a time `micros` microseconds past its millisecond, so the gate's floor of it is the time, or nil.
+func timestamptz(milliseconds any, micros int) any {
+	at, ok := milliseconds.(int64)
+	if !ok {
+		return nil
+	}
+
+	return time.UnixMilli(at).Add(time.Duration(micros) * time.Microsecond)
+}
+
+// worldInserts are a world's rows, and each row fact's value as the rows of its relation. Each time is written as its
+// milliseconds and as a `timestamptz` some microseconds past them, taken in turn from micros.
+func worldInserts(data world, rows []map[string]any, subject any, micros []int) []insert {
 	out := []insert{}
+	turn := 0
+	asTimestamptz := func(milliseconds any) any {
+		turn++
+
+		return timestamptz(milliseconds, micros[turn%len(micros)])
+	}
 
 	for _, row := range rows {
 		out = append(out, insert{table: "Item", values: []any{
 			row["id"], row["kind"], row["tags"], row["level"], row["flag"], row["ownerId"], row["parentId"],
+			row["seenAt"], asTimestamptz(row["seenAt"]), row["dueAt"], asTimestamptz(row["dueAt"]),
 		}})
 	}
 
@@ -270,7 +326,7 @@ func worldInserts(data world, rows []map[string]any, subject any) []insert {
 		subjects = append(subjects, subject)
 	}
 
-	relations := relationRows(subjects)
+	relations := relationRows(subjects, asTimestamptz)
 
 	for _, fact := range []string{"labels", "members", "pinned", "byOwner", "grant", "notes"} {
 		for _, entry := range data.Resources["item"].Facts[fact] {
@@ -293,7 +349,8 @@ func idsOf(rows []map[string]any) []int64 {
 	return out
 }
 
-// labRun is one run of the property: a random request, and what the gate allows of the world.
+// labRun is one run of the property: a random request, and what the gate allows of the world, with which times are
+// bound as `timestamptz`.
 type labRun struct {
 	gate    *lamassu.Gate
 	scope   lamassu.Scope
@@ -301,7 +358,22 @@ type labRun struct {
 	allowed []int64
 	limit   int
 	shape   lamassu.PostgresShape
+	times   labTimeColumns
 	inserts []insert
+}
+
+// labMicros are 1 to 12 offsets of 0 to 999 microseconds, for a world's times in turn.
+func labMicros(random *mathrand.Rand) []int {
+	micros := make([]int, 1+random.IntN(12))
+	for index := range micros {
+		micros[index] = random.IntN(1000)
+	}
+
+	return micros
+}
+
+func randomTimeColumns(random *mathrand.Rand) labTimeColumns {
+	return labTimeColumns{seenAt: random.IntN(2) == 0, dueAt: random.IntN(2) == 0, until: random.IntN(2) == 0}
 }
 
 // newLabRun draws a run, or nil when the gate refuses the principal: a deny rule reads a fact the world leaves out.
@@ -309,19 +381,21 @@ func newLabRun(ctx context.Context, t *testing.T, random *mathrand.Rand) (*lamas
 	t.Helper()
 
 	policy, document := randomLabPolicy(t, random)
-	data, rows := labWorld(random)
+	times := labWorldTimes(random)
+	data, rows := labWorld(random, times)
 	principal, subject := labPrincipal(random)
 	run := &labRun{
 		//nolint:exhaustruct_v5 // Set once the gate derives it
 		gate: nil, scope: lamassu.Scope{}, views: [][]string{{"base"}, {"full"}, {"full", "base"}}[random.IntN(3)],
 		allowed: nil, limit: 1 + random.IntN(3),
-		shape:   []lamassu.PostgresShape{lamassu.PostgresShapeIn, lamassu.PostgresShapeAny}[random.IntN(2)],
-		inserts: worldInserts(data, rows, subject),
+		shape: []lamassu.PostgresShape{lamassu.PostgresShapeIn, lamassu.PostgresShapeAny}[random.IntN(2)],
+		times: randomTimeColumns(random), inserts: worldInserts(data, rows, subject, labMicros(random)),
 	}
 	harness := &harness{log: nil, audit: nil}
 
 	gate, err := lamassu.NewGate(ctx, policy, lamassu.GateOptions{
-		Principal: principal, Now: time.UnixMilli(int64(random.IntN(5))), Sources: harness.sources(document, data), Audit: harness.sink,
+		Principal: principal, Now: time.UnixMilli(times[random.IntN(len(times))]), Sources: harness.sources(document, data),
+		Audit: harness.sink,
 	})
 	if errors.Is(err, lamassu.ErrUsage) {
 		return policy, nil
@@ -355,7 +429,7 @@ func TestPostgresTranslator(t *testing.T) {
 	random := mathrand.New(mathrand.NewPCG(20261312, 4)) //nolint:gosec // Seeded, so every run draws the same
 	runs, exact, skipped := 0, 0, 0
 
-	for range 300 {
+	for range 600 {
 		policy, run := newLabRun(ctx, t, random)
 		if run == nil {
 			skipped++
@@ -363,7 +437,7 @@ func TestPostgresTranslator(t *testing.T) {
 			continue
 		}
 
-		translator, err := lamassu.NewPostgresTranslator(policy, labBindings(database.schema))
+		translator, err := lamassu.NewPostgresTranslator(policy, labBindingsWith(database.schema, run.times))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -499,7 +573,7 @@ func TestPostgresUnionPages(t *testing.T) {
 
 	for id := range int64(8) {
 		inserts = append(inserts, insert{table: "Item", values: []any{
-			id + 1, nil, nil, nil, id < 5, map[bool]int{true: 1, false: 2}[id >= 4 && id < 7], nil,
+			id + 1, nil, nil, nil, id < 5, map[bool]int{true: 1, false: 2}[id >= 4 && id < 7], nil, nil, nil, nil, nil,
 		}})
 	}
 
@@ -553,12 +627,13 @@ const compositePolicy = `{
 
 func compositeBindings(schema string) lamassu.PostgresBindings {
 	return lamassu.PostgresBindings{
-		"folder": {Schema: schema, Table: "folder", Columns: nil, Facts: nil},
+		"folder": {Schema: schema, Table: "folder", Columns: nil, Timestamptz: nil, Facts: nil},
 		"doc": {
 			Schema: schema, Table: "doc", Columns: map[string]string{"folderWs": "folder_ws", "folderId": "folder_id"},
+			Timestamptz: nil,
 			Facts: map[string]lamassu.PostgresRelation{"tags": {
 				Schema: schema, Table: "doc_tag", Key: map[string]string{"ws": "ws", "id": "id"}, Subject: "",
-				Element: "tag", Fields: nil,
+				Element: "tag", Fields: nil, Timestamptz: nil,
 			}},
 		},
 	}

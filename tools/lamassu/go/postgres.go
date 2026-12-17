@@ -24,6 +24,9 @@ type PostgresRelation struct {
 	Element string
 	// Fields is, for a record fact, the column of each field. A field not listed is the column of the same name.
 	Fields map[string]string
+	// Timestamptz names the record fact's `timestamp` fields whose columns store a time, as
+	// [PostgresResource.Timestamptz] does a resource's columns.
+	Timestamptz []string
 }
 
 // PostgresResource is where a resource's rows are: its table, the column holding each of its columns (a column not
@@ -33,7 +36,13 @@ type PostgresResource struct {
 	Schema  string
 	Table   string
 	Columns map[string]string
-	Facts   map[string]PostgresRelation
+	// Timestamptz names the resource's `timestamp` columns stored as a Postgres time (`timestamptz`, or `timestamp`)
+	// rather than as epoch milliseconds. The gate reads such a time as the floor of its epoch milliseconds, and the
+	// translator compares it so, rewriting the other side of each comparison rather than the column, so an index on the
+	// column still serves it (SPEC.md section 13, "Time columns"). A key column can't be one, since a key is matched
+	// with `=`, which would compare the microseconds the gate doesn't read.
+	Timestamptz []string
+	Facts       map[string]PostgresRelation
 }
 
 // PostgresBindings are where each resource of a policy is, by name. Only the resources a translated scope reads need
@@ -98,7 +107,8 @@ type PageQueryOptions struct {
 
 // PostgresTranslator turns scopes of one policy into Postgres SQL. Each method selects the same rows: every row the
 // gate allows, and exactly those when the scope is exact. Columns are compared as Postgres compares them, so compared
-// string columns need a deterministic collation (SPEC.md section 13).
+// string columns need a deterministic collation (SPEC.md section 13). A `timestamp` column holds epoch milliseconds as
+// a `bigint`, or is bound as `timestamptz` and compared as the floor of its epoch milliseconds.
 //
 // It expects a scope from [Gate.Scope] for the same policy. It checks the scope's resource, relations and delegations
 // against the bindings, but writes the rest as given. Selecting from a scope built by hand is safe for what callers
@@ -144,10 +154,12 @@ func copyResourceBinding(binding PostgresResource) PostgresResource {
 
 	for name, relation := range binding.Facts {
 		relation.Key, relation.Fields = copyMap(relation.Key), copyMap(relation.Fields)
+		relation.Timestamptz = slices.Clone(relation.Timestamptz)
 		facts[name] = relation
 	}
 
 	binding.Columns, binding.Facts = copyMap(binding.Columns), facts
+	binding.Timestamptz = slices.Clone(binding.Timestamptz)
 
 	return binding
 }
@@ -197,6 +209,36 @@ func checkColumns(path string, names map[string]string, allowed []string, isComp
 	return nil
 }
 
+// timestamps are the names of a resource's columns or a record's fields that hold a `timestamp`, except those matched
+// by key.
+func timestamps(types map[string]*valueType, key []string) []string {
+	out := []string{}
+
+	for _, name := range sortedKeys(types) {
+		if typ := types[name]; typ.kind == scalarType && typ.scalar == scalarTimestamp && !slices.Contains(key, name) {
+			out = append(out, name)
+		}
+	}
+
+	return out
+}
+
+// checkTimes checks the names bound as `timestamptz`: each one the binding can map, and a `timestamp` not matched by
+// key.
+func checkTimes(path string, names, allowed, times []string) error {
+	for _, name := range names {
+		if !slices.Contains(allowed, name) {
+			return usageError("%s names %s, which it can't map", path, jsonText(name))
+		}
+
+		if !slices.Contains(times, name) {
+			return usageError("%s names %s, which isn't a timestamp, or is a key column", path, jsonText(name))
+		}
+	}
+
+	return nil
+}
+
 func checkResourceBinding(policy *Policy, name string, binding PostgresResource) error {
 	path := "bindings." + name
 
@@ -210,6 +252,11 @@ func checkResourceBinding(policy *Policy, name string, binding PostgresResource)
 	}
 
 	if err := checkColumns(path+".Columns", binding.Columns, resource.columnNames, false); err != nil {
+		return err
+	}
+
+	times := timestamps(resource.columns, resource.key)
+	if err := checkTimes(path+".Timestamptz", binding.Timestamptz, resource.columnNames, times); err != nil {
 		return err
 	}
 
@@ -246,15 +293,19 @@ func checkRelation(path string, fact *factDoc, relation PostgresRelation) error 
 		return err
 	}
 
-	if fact.typ.kind != recordType {
-		if len(relation.Fields) > 0 {
-			return usageError("%s.Fields isn't read for this fact", path)
-		}
+	fields, times := []string{}, []string{}
 
-		return nil
+	if fact.typ.kind == recordType {
+		fields, times = sortedKeys(fact.typ.fields), timestamps(fact.typ.fields, nil)
+	} else if len(relation.Fields) > 0 {
+		return usageError("%s.Fields isn't read for this fact", path)
 	}
 
-	return checkColumns(path+".Fields", relation.Fields, sortedKeys(fact.typ.fields), false)
+	if err := checkColumns(path+".Fields", relation.Fields, fields, false); err != nil {
+		return err
+	}
+
+	return checkTimes(path+".Timestamptz", relation.Timestamptz, fields, times)
 }
 
 // checkReadColumns checks a relation names its subject and element columns exactly when the fact reads them.
@@ -589,6 +640,18 @@ func columnOf(binding PostgresResource, alias, column string) string {
 	return alias + "." + quote(column)
 }
 
+// matchedColumnOf is a column to match with `=` against another table's key column: a `timestamptz` column as the
+// epoch milliseconds the gate reads (their floor), since `=` on the time would compare microseconds (SPEC.md section
+// 13, "Time columns").
+func matchedColumnOf(binding PostgresResource, alias, column string) string {
+	sql := columnOf(binding, alias, column)
+	if slices.Contains(binding.Timestamptz, column) {
+		return "floor(extract(epoch FROM " + sql + ") * 1000)"
+	}
+
+	return sql
+}
+
 // queryWriter writes one query: it marks each placeholder for finish, and numbers the aliases of its subqueries in
 // order.
 type queryWriter struct {
@@ -646,23 +709,110 @@ func (q *queryWriter) where(alias string, branches []Filter) string {
 	return andSQL([]string{union, q.filter(row, q.scope.Filter, nil)})
 }
 
-func (q *queryWriter) term(row rowRef, value Term, related *relatedRef) string {
+// side is one side of a comparison: a value, written as a parameter only once it is known which (a time's bound or
+// the one after it), or SQL, a column that may store a time as `timestamptz`.
+type side struct {
+	sql     string
+	value   any
+	isValue bool
+	isTime  bool
+}
+
+func (q *queryWriter) side(row rowRef, value Term, related *relatedRef) side {
 	switch value.Kind {
 	case TermColumn:
-		return columnOf(q.translator.bindings[row.resource], row.alias, value.Name)
+		binding := q.translator.bindings[row.resource]
+
+		return side{
+			sql: columnOf(binding, row.alias, value.Name), value: nil, isValue: false,
+			isTime: slices.Contains(binding.Timestamptz, value.Name),
+		}
 	case TermValue:
-		return q.parameter(value.Value)
+		return side{sql: "", value: value.Value, isValue: true, isTime: false}
 	case TermField:
 		column := value.Name
 		if bound, ok := related.relation.Fields[column]; ok {
 			column = bound
 		}
 
-		return related.alias + "." + quote(column)
+		return side{
+			sql: related.alias + "." + quote(column), value: nil, isValue: false,
+			isTime: slices.Contains(related.relation.Timestamptz, value.Name),
+		}
 	case TermElement:
 	}
 
-	return related.alias + "." + quote(related.relation.Element)
+	return side{sql: related.alias + "." + quote(related.relation.Element), value: nil, isValue: false, isTime: false}
+}
+
+func (q *queryWriter) sqlOf(operand side) string {
+	if operand.isValue {
+		return q.parameter(operand.value)
+	}
+
+	return operand.sql
+}
+
+func (q *queryWriter) term(row rowRef, value Term, related *relatedRef) string {
+	return q.sqlOf(q.side(row, value, related))
+}
+
+// swapped is a comparison with its sides swapped.
+func swapped(operator FilterOp) FilterOp {
+	return map[FilterOp]FilterOp{
+		FilterEq: FilterEq, FilterNe: FilterNe, FilterLt: FilterGt, FilterLe: FilterGe, FilterGt: FilterLt, FilterGe: FilterLe,
+	}[operator]
+}
+
+// timeComparison writes a comparison of a `timestamptz` column with a time in epoch milliseconds (a value, a column of
+// them, or another `timestamptz` column, read as its floor) as the gate compares the column's floor, but with the
+// other side rewritten to a time, so the column stays bare and its index serves (SPEC.md section 13, "Time columns").
+// `floor(t) > m` is `t >= m + 1ms`, `floor(t) <= m` is `t < m + 1ms`, `floor(t) >= m` is `t >= m`, `floor(t) < m` is
+// `t < m`, and `=` and `<>` are inside or outside the half-open millisecond `[m, m + 1ms)`. Each keeps SQL's three
+// values: a null on either side gives null.
+func (q *queryWriter) timeComparison(column string, operator FilterOp, other side) string {
+	from := func(isNext bool) string { return column + " >= " + q.timeOf(other, isNext) }
+	before := func(isNext bool) string { return column + " < " + q.timeOf(other, isNext) }
+
+	switch operator {
+	case FilterGt:
+		return from(true)
+	case FilterGe:
+		return from(false)
+	case FilterLt:
+		return before(false)
+	case FilterLe:
+		return before(true)
+	case FilterEq:
+		return "(" + from(false) + " AND " + before(true) + ")"
+	case FilterNe, FilterIn, FilterIntersects, FilterConst, FilterAnd, FilterOr, FilterNot, FilterIsNull, FilterRelated,
+		FilterUnrelated, FilterVisible:
+	}
+
+	return "(" + before(false) + " OR " + from(true) + ")"
+}
+
+// timeOf is the other side of a time comparison as a time: the millisecond it holds, or when isNext the one after it.
+func (q *queryWriter) timeOf(other side, isNext bool) string {
+	switch {
+	case other.isValue:
+		value := other.value
+		// m + 1 is computed before it is sent: in an int64, so exact past the safe range too. A value that isn't an
+		// integer (only in a scope built by hand: the gate's timestamps are) is sent as given
+		if milliseconds, ok := safeInteger(value); ok && isNext {
+			value = milliseconds + 1
+		}
+
+		return "to_timestamp(" + q.parameter(value) + " / 1000.0)"
+	case other.isTime && isNext:
+		return "(date_trunc('milliseconds', " + other.sql + ") + INTERVAL '1 millisecond')"
+	case other.isTime:
+		return "date_trunc('milliseconds', " + other.sql + ")"
+	case isNext:
+		return "to_timestamp((" + other.sql + " + 1) / 1000.0)"
+	default:
+		return "to_timestamp(" + other.sql + " / 1000.0)"
+	}
 }
 
 func (q *queryWriter) filter(row rowRef, filter Filter, related *relatedRef) string {
@@ -686,12 +836,26 @@ func (q *queryWriter) filter(row rowRef, filter Filter, related *relatedRef) str
 	case FilterEq, FilterNe, FilterLt, FilterLe, FilterGt, FilterGe, FilterIn, FilterIntersects:
 	}
 
-	left, right := q.term(row, filter.Terms[0], related), q.term(row, filter.Terms[1], related)
+	return q.comparison(row, filter, related)
+}
+
+// comparison writes a comparison of two terms, or `in` or `intersects`.
+func (q *queryWriter) comparison(row rowRef, filter Filter, related *relatedRef) string {
+	left, right := q.side(row, filter.Terms[0], related), q.side(row, filter.Terms[1], related)
 	if filter.Op == keyIn {
-		return left + " = ANY(" + right + ")"
+		return q.sqlOf(left) + " = ANY(" + q.sqlOf(right) + ")"
 	}
 
-	return left + " " + sqlComparison(filter.Op) + " " + right
+	// Only `eq` ... `ge` compare times: no set holds them
+	if filter.Op != FilterIntersects && left.isTime {
+		return q.timeComparison(left.sql, filter.Op, right)
+	}
+
+	if filter.Op != FilterIntersects && right.isTime {
+		return q.timeComparison(right.sql, swapped(filter.Op), left)
+	}
+
+	return q.sqlOf(left) + " " + sqlComparison(filter.Op) + " " + q.sqlOf(right)
 }
 
 func (q *queryWriter) junction(row rowRef, filter Filter, related *relatedRef) string {
@@ -731,12 +895,12 @@ func (q *queryWriter) relation(row rowRef, fact string, where Filter, isRelated 
 		// Uncorrelated, so it can run once: the row's key column is among the related rows'
 		query := "SELECT " + relationColumn(key[0]) + " FROM " + from + " WHERE " + andSQL(conditions)
 
-		return q.inSubquery(columnOf(binding, row.alias, key[0]), query)
+		return q.inSubquery(matchedColumnOf(binding, row.alias, key[0]), query)
 	}
 
 	match := make([]string, 0, len(key)+len(conditions))
 	for _, column := range key {
-		match = append(match, relationColumn(column)+" = "+columnOf(binding, row.alias, column))
+		match = append(match, relationColumn(column)+" = "+matchedColumnOf(binding, row.alias, column))
 	}
 
 	query := "SELECT 1 FROM " + from + " WHERE " + andSQL(append(match, conditions...))
@@ -767,7 +931,7 @@ func (q *queryWriter) visible(row rowRef, filter Filter) string {
 	via := make([]string, len(filter.Via))
 
 	for index, column := range filter.Via {
-		via[index] = columnOf(q.translator.bindings[row.resource], row.alias, column)
+		via[index] = matchedColumnOf(q.translator.bindings[row.resource], row.alias, column)
 	}
 
 	if len(via) == 1 {

@@ -42,6 +42,10 @@ func TestPostgresBindings(t *testing.T) {
 		"an element it doesn't read": func(item *lamassu.PostgresResource) { setRelation(item, "pinned", "Element", "e") },
 		"fields it doesn't read":     func(item *lamassu.PostgresResource) { setRelation(item, "pinned", "Fields", "f") },
 		"an unknown field":           func(item *lamassu.PostgresResource) { setRelation(item, "grant", "Fields", "nope") },
+		"an unknown time column":     func(item *lamassu.PostgresResource) { item.Timestamptz = []string{"nope"} },
+		"a time field it doesn't read": func(item *lamassu.PostgresResource) {
+			setRelation(item, "pinned", "Timestamptz", "until")
+		},
 	} {
 		bindings := labBindings("lab")
 		item := bindings["item"]
@@ -62,7 +66,8 @@ func TestPostgresBindings(t *testing.T) {
 	expectKind(t, "no policy", err, lamassu.KindUsage)
 }
 
-// setRelation changes one part of a fact's relation: "Key" drops its key, and "Fields" maps the named field.
+// setRelation changes one part of a fact's relation: "Key" drops its key, "Timestamptz" binds the named field as a
+// time, and "Fields" maps the named field.
 func setRelation(item *lamassu.PostgresResource, fact, part, value string) {
 	relation := item.Facts[fact]
 
@@ -75,6 +80,8 @@ func setRelation(item *lamassu.PostgresResource, fact, part, value string) {
 		relation.Subject = value
 	case "Element":
 		relation.Element = value
+	case "Timestamptz":
+		relation.Timestamptz = []string{value}
 	default:
 		relation.Fields = map[string]string{value: "column"}
 	}

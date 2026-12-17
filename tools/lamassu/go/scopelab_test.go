@@ -12,12 +12,28 @@ import (
 
 // The scope lab: random policies, worlds and principals for scopes, seeded so every run is the same, over a schema with
 // set columns, a nullable fact key, correlated record and boolean facts, a relational set compared with columns, an
-// opaque fact, a code rule, and delegations to the same resource (by key, and by a parent column). The TypeScript
-// tests' scope lab, ported.
+// opaque fact, a code rule, time columns, and delegations to the same resource (by key, and by a parent column). The
+// TypeScript tests' scope lab, ported.
+
+// labTimeLeaves compare times: a column against a value, now, a viewer fact, a row fact's field and another column,
+// either way round.
+func labTimeLeaves() []string {
+	return []string{
+		`{"gt": [{"column": "seenAt"}, {"context": "now"}]}`,
+		`{"le": [{"column": "seenAt"}, {"literal": 1800000000000}]}`,
+		`{"eq": [{"column": "dueAt"}, {"literal": 1}]}`,
+		`{"ne": [{"column": "dueAt"}, {"context": "now"}]}`,
+		`{"lt": [{"context": "now"}, {"column": "dueAt"}]}`,
+		`{"ge": [{"column": "dueAt"}, {"fact": "since"}]}`,
+		`{"lt": [{"column": "seenAt"}, {"column": "dueAt"}]}`,
+		`{"eq": [{"column": "seenAt"}, {"column": "dueAt"}]}`,
+		`{"le": [{"fact": "grant", "field": "until"}, {"column": "seenAt"}]}`,
+	}
+}
 
 // labLeaves are the conditions random rules are built of.
 func labLeaves() []string {
-	return []string{
+	return append([]string{
 		`{"in": [{"column": "kind"}, {"fact": "kinds"}]}`,
 		`{"in": [{"literal": "a"}, {"column": "tags"}]}`,
 		`{"in": [{"column": "kind"}, {"column": "tags"}]}`,
@@ -52,7 +68,7 @@ func labLeaves() []string {
 		`{"in": [{"context": "subject"}, {"fact": "members"}]}`,
 		`{"eq": [{"fact": "pinned"}, {"fact": "byOwner"}]}`,
 		`{"isNull": {"fact": "maxLevel"}}`,
-	}
+	}, labTimeLeaves()...)
 }
 
 func labDelegations() []string {
@@ -111,13 +127,14 @@ func labDocument(base, full map[string]any) map[string]any {
 			{"name": "kinds", "type": "set<string>"},
 			{"name": "maxLevel", "type": "integer?"},
 			{"name": "clearance", "type": "boolean"},
-			{"name": "profile", "type": {"fields": {"level": "integer?"}, "nullable": true}}
+			{"name": "profile", "type": {"fields": {"level": "integer?"}, "nullable": true}},
+			{"name": "since", "type": "timestamp?"}
 		],
 		"resources": {"item": {
 			"key": ["id"],
 			"columns": {
 				"id": "integer", "kind": "string?", "tags": "set<string>?", "level": "integer?", "flag": "boolean?",
-				"ownerId": "integer?", "parentId": "integer?"
+				"ownerId": "integer?", "parentId": "integer?", "seenAt": "timestamp?", "dueAt": "timestamp?"
 			},
 			"immutable": [],
 			"facts": [
@@ -144,14 +161,15 @@ func labDocument(base, full map[string]any) map[string]any {
 	return document
 }
 
-// randomLabPolicy is a random policy of the scope lab, with delegations three times over in `full`, so a fair share of
-// policies delegate.
+// randomLabPolicy is a random policy of the scope lab, with time leaves three times over, and delegations three times
+// over in `full`, so a fair share of policies compare times and delegate.
 func randomLabPolicy(t *testing.T, random *rand.Rand) (*lamassu.Policy, map[string]any) {
 	t.Helper()
 
-	full := slices.Concat(labLeaves(), labDelegations(), labDelegations(), labDelegations())
+	leaves := slices.Concat(labLeaves(), labTimeLeaves(), labTimeLeaves())
+	full := slices.Concat(leaves, labDelegations(), labDelegations(), labDelegations())
 	document := labDocument(
-		labView(random, []string{"id", "kind"}, labLeaves()), labView(random, []string{"id", "level"}, full),
+		labView(random, []string{"id", "kind"}, leaves), labView(random, []string{"id", "level"}, full),
 	)
 
 	policy, err := lamassu.ParsePolicy(mustMarshal(document), labRuleCode())
@@ -217,11 +235,32 @@ func labInt(random *rand.Rand, low, high int) func() any {
 	return func() any { return int64(low + random.IntN(high-low+1)) }
 }
 
+// labTimes are the scope lab's times, in epoch milliseconds: around the epoch, on either side, and in 2027, where a
+// time's milliseconds as seconds (`m / 1000.0`) are no longer exact in floating point.
+func labTimes() []int64 {
+	return []int64{-2, -1, 0, 1, 2, 3, 4, 1_800_000_000_000, 1_800_000_000_001}
+}
+
+// labWorldTimes are the two of the lab's times a world draws its times (and now) from, so its times often meet, and a
+// comparison's boundary is tested.
+func labWorldTimes(random *rand.Rand) []int64 {
+	times := make([]int64, 2)
+	for index := range times {
+		times[index] = labTimes()[random.IntN(len(labTimes()))]
+	}
+
+	return times
+}
+
+func labTime(random *rand.Rand, times []int64) func() any {
+	return func() any { return times[random.IntN(len(times))] }
+}
+
 func labIDs() []int64 {
 	return []int64{1, 2, 3, 4}
 }
 
-func labRow(random *rand.Rand, id int64) map[string]any {
+func labRow(random *rand.Rand, id int64, times []int64) map[string]any {
 	return map[string]any{
 		"id":       id,
 		"kind":     maybe(random, func() any { return []string{"a", "b", "x"}[random.IntN(3)] }),
@@ -230,15 +269,17 @@ func labRow(random *rand.Rand, id int64) map[string]any {
 		"flag":     maybe(random, func() any { return random.IntN(2) == 0 }),
 		"ownerId":  maybe(random, labInt(random, 1, 2)),
 		"parentId": maybe(random, labInt(random, 1, 5)),
+		"seenAt":   maybe(random, labTime(random, times)),
+		"dueAt":    maybe(random, labTime(random, times)),
 	}
 }
 
 // labWorld is a random world of the scope lab: its rows, each fact's value per key (each fact with no source one time
-// in eight), and whether the rows have a loader.
-func labWorld(random *rand.Rand) (world, []map[string]any) {
+// in eight), and whether the rows have a loader. Its times are of the given times.
+func labWorld(random *rand.Rand, times []int64) (world, []map[string]any) {
 	rows := make([]map[string]any, len(labIDs()))
 	for index, id := range labIDs() {
-		rows[index] = labRow(random, id)
+		rows[index] = labRow(random, id, times)
 	}
 
 	out := world{Facts: map[string]any{}, Resources: map[string]worldResource{}}
@@ -249,15 +290,16 @@ func labWorld(random *rand.Rand) (world, []map[string]any) {
 		"profile": func() any {
 			return maybe(random, func() any { return map[string]any{"level": maybe(random, labInt(random, 0, 2))} })
 		},
+		"since": func() any { return maybe(random, labTime(random, times)) },
 	}
 
-	for _, name := range []string{"kinds", "maxLevel", "clearance", "profile"} {
+	for _, name := range []string{"kinds", "maxLevel", "clearance", "profile", "since"} {
 		if value, ok := sourced(random, viewer[name]); ok {
 			out.Facts[name] = value
 		}
 	}
 
-	item := worldResource{Rows: nil, Facts: labRowFacts(random)}
+	item := worldResource{Rows: nil, Facts: labRowFacts(random, times)}
 	if random.IntN(2) == 0 {
 		item.Rows = rows
 	}
@@ -267,12 +309,12 @@ func labWorld(random *rand.Rand) (world, []map[string]any) {
 	return out, rows
 }
 
-func labRowFacts(random *rand.Rand) map[string][]worldFact {
+func labRowFacts(random *rand.Rand, times []int64) map[string][]worldFact {
 	byID := map[string]func() any{
 		"labels": func() any { return labStrings(random) },
 		"grant": func() any {
 			return maybe(random, func() any {
-				return map[string]any{"until": maybe(random, labInt(random, 0, 4)), "level": maybe(random, labInt(random, 0, 2))}
+				return map[string]any{"until": maybe(random, labTime(random, times)), "level": maybe(random, labInt(random, 0, 2))}
 			})
 		},
 		"pinned": func() any { return random.IntN(2) == 0 },
