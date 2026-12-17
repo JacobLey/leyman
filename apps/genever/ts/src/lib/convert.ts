@@ -1073,7 +1073,7 @@ export class Converter {
      * Dialect of a schema: its OpenAPI file's, or else the document's.
      *
      * @param pointer - JSON Pointer to the schema
-     * @returns dialect
+     * @returns the keywords' meaning to convert it by: JSON Schema 2020-12, or OpenAPI 3.0 or 3.1
      */
     #dialectOf(pointer: string): Dialect {
         const file = pointer.startsWith('#')

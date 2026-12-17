@@ -261,7 +261,7 @@ class OperationBuilder {
      * Type of a parameter or header: its `schema`, or the schema of its first `content` entry.
      *
      * @param located - parameter or header
-     * @returns value type
+     * @returns TypeScript type of its value, `unknown` with neither `schema` nor `content`
      */
     #valueType({ value, pointer }: Located): TsType {
         if (value.schema !== undefined) {
