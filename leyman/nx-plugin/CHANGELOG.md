@@ -1,5 +1,15 @@
 # @leyman/nx-plugin
 
+## 0.6.5
+
+### Patch Changes
+
+- 9be6faf: `check-package` hashes `pnpm-workspace.yaml` and `pnpm-lock.yaml`: the catalog ranges `pnpm pack` writes, pnpm's peer exceptions, and the installed versions of the dependencies whose peer ranges it checks. A catalog bump or a moved peer exception reran nothing before, so a cached pass could hide a new problem.
+- b5f6a89: The package generator starts a new package at `0.0.0`, the version of the placeholder that reserves its name on npm, so the first release is its changeset's rather than `0.0.1` published on the next push.
+- 00d90e1: Update dependencies: @nx/devkit@24.1.1, nx@24.1.1
+- 492312f: Update dependencies: ci-info@4.5.0, fast-equals@6.4.3, ignore@7.0.17, semver@7.8.6, yargs@18.2.1
+- b15130a: `leyman-portable-coverage store` deletes the V8 coverage files c8 could report nothing from: those covering only Node.js builtins, and dependencies in `node_modules` without a source map. A test that starts a worker thread per case writes one file for each, which kept cached test results far larger than their coverage.
+
 ## 0.6.4
 
 ### Patch Changes

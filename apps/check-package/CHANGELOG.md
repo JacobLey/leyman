@@ -1,5 +1,15 @@
 # @leyman/check-package
 
+## 0.5.0
+
+### Minor Changes
+
+- b591583: The peer ranges check reads pnpm's `:peer` overrides (`"<dependency>><peer>:peer": "<range>"` in `overrides`), which pnpm 12.28 recommends over `peerDependencyRules`: a range one puts in place of the dependency's declared range, or a peer it removes with `-`, counts as declared, and is printed as a note like the allowed versions are.
+
+### Patch Changes
+
+- 492312f: Update dependencies: ci-info@4.5.0, fast-equals@6.4.3, ignore@7.0.17, semver@7.8.6, yargs@18.2.1
+
 ## 0.4.1
 
 ### Patch Changes

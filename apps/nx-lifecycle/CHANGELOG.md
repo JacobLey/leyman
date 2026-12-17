@@ -1,5 +1,12 @@
 # nx-lifecycle
 
+## 1.5.4
+
+### Patch Changes
+
+- 00d90e1: Update dependencies: @nx/devkit@24.1.1, nx@24.1.1
+- 492312f: Update dependencies: ci-info@4.5.0, fast-equals@6.4.3, ignore@7.0.17, semver@7.8.6, yargs@18.2.1
+
 ## 1.5.3
 
 ### Patch Changes
