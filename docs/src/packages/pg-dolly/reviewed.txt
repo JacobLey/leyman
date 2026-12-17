@@ -6,5 +6,5 @@
 d353ca2efa3a0c595abb7a24b810ee205cea5f60c8adc34be5b63bb503c8a58a  tools/pg-dolly/WHY-PG-DOLLY.md
 21dcc4a196ba4ebe9d0cc68922e0ec5177b91fc6848e10bec6d40e8c8345fdde  tools/pg-dolly/dist/lib/dump-schema.d.ts
 59ce2bf250e34977b816da812d7dd2f644e45226f81ddd9041fc5803755c86a6  tools/pg-dolly/dist/lib/errors.d.ts
-06141119e373539f267cad2e54f0d1fb749dab3ed44f817eccf97c726307e6c7  tools/pg-dolly/dist/lib/pg-dolly.d.ts
+1de28c93866b5f8ce9969b019423b25101b35131b94f6c25a573d53455b27d93  tools/pg-dolly/dist/lib/pg-dolly.d.ts
 5d6c9bc640263f58c5fb8340019cd988518a1c09c50a5ffc9e41b4583408b86e  tools/pg-dolly/dist/pg-dolly.d.ts

@@ -96,7 +96,7 @@ export interface DollyTemplate {
  */
 export interface DollyDatabase {
     /**
-     * Database name.
+     * Name on the server, to look it up after `keep()`: the prefix, a random id for this run, and a count.
      */
     readonly name: string;
     /**
