@@ -494,7 +494,7 @@ export const writeCases: readonly VectorCase[] = [
         ],
     },
     {
-        name: "A service writing about a user plays the user's allow rules, not the near rules its reads play",
+        name: "A service writing about a user plays the user's allow rules, not the boundary rules its reads play",
         policy: 'writes',
         // Cy is a member of no workspace, but an admin of the org; d3's share with cy has expired
         world: {
@@ -509,7 +509,7 @@ export const writeCases: readonly VectorCase[] = [
         },
         now: 3000,
         calls: [
-            // A near rule (an org member) lets the service read d3 about cy
+            // A boundary rule (an org member) lets the service read d3 about cy
             {
                 call: 'filter',
                 resource: 'document',
@@ -852,7 +852,7 @@ export const invalidWritePolicies: readonly {
     {
         name: 'An op named create',
         policy: changed(writesDocument, [
-            [`${writes}/ops/create`, { groups: ['content'], after: { mustRead: 'envelope' } }],
+            [`${writes}/ops/create`, { groups: ['content'], after: { keepsVisible: 'envelope' } }],
         ]),
         kind: 'meaning',
         path: `${writes}/ops/create`,
@@ -860,7 +860,7 @@ export const invalidWritePolicies: readonly {
     {
         name: 'An op named like a view',
         policy: changed(writesDocument, [
-            [`${writes}/ops/body`, { groups: ['content'], after: { mustRead: 'envelope' } }],
+            [`${writes}/ops/body`, { groups: ['content'], after: { keepsVisible: 'envelope' } }],
         ]),
         kind: 'meaning',
         path: `${writes}/ops/body`,
@@ -873,16 +873,16 @@ export const invalidWritePolicies: readonly {
     },
     {
         name: 'An op that must read a view that is not declared',
-        policy: changed(writesDocument, [[`${writes}/ops/edit/after/mustRead`, 'cover']]),
+        policy: changed(writesDocument, [[`${writes}/ops/edit/after/keepsVisible`, 'cover']]),
         kind: 'meaning',
-        path: `${writes}/ops/edit/after/mustRead`,
+        path: `${writes}/ops/edit/after/keepsVisible`,
     },
     {
         name: 'A view named delete on a written resource',
         policy: changed(writesDocument, [
             [
                 '/resources/document/views/delete',
-                { columns: ['id'], allow: [], deny: [], near: [] },
+                { columns: ['id'], allow: [], deny: [], boundary: [] },
             ],
         ]),
         kind: 'meaning',

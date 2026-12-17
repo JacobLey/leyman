@@ -170,13 +170,13 @@ export const documentsPolicy = buildPolicy(documentsSchema, {
                     rules: {
                         allow: [$.rule('ownInWorkspace', inOwnWorkspace)],
                     },
-                    after: { mustRead: 'envelope' },
+                    after: { keepsVisible: 'envelope' },
                 },
                 update: { allow: [author, member, orgAdmin] },
                 delete: { allow: [orgAdmin] },
                 ops: {
-                    rename: { groups: ['content'], after: { mustRead: 'envelope' } },
-                    file: { groups: ['filing'], after: { mustRead: 'envelope' } },
+                    rename: { groups: ['content'], after: { keepsVisible: 'envelope' } },
+                    file: { groups: ['filing'], after: { keepsVisible: 'envelope' } },
                     archive: { groups: ['archive'], after: { mayLoseVisibility: 'archived' } },
                 },
             },

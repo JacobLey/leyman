@@ -9,15 +9,15 @@ export type Key = Readonly<Record<string, unknown>>;
 /**
  * What decided a row and view.
  *
- * - `allow`, `deny`, `near`: that rule.
- * - `no-allow`: no deny rule held, and no allow (or near) rule did either.
+ * - `allow`, `deny`, `boundary`: that rule.
+ * - `no-allow`: no deny rule held, and no allow (or boundary) rule did either.
  * - `outside-scope`: the view isn't in the delegated or service principal's scope.
  * - `unbounded-service`: an unbounded service, for which every view in scope is allowed unless a deny rule holds.
  * - `needs-fresh-row`: only from copies, when the copy can't decide and the row must be checked by key.
  * - `not-found`: only from `fromKeys` in `require` mode, a key with no row.
  */
 export type DecidedBy =
-    | { readonly kind: 'allow' | 'deny' | 'near'; readonly rule: string }
+    | { readonly kind: 'allow' | 'boundary' | 'deny'; readonly rule: string }
     | {
           readonly kind:
               | 'needs-fresh-row'
@@ -35,7 +35,7 @@ export type DecidedBy =
  * - `unknown`: its condition is unknown, for the `causes` listed: a null operand (`null`), a fact the gate has no
  *   source for (`missing-source`, naming the rule's own such facts in `missingFacts`), or a delegation to a view
  *   outside the principal's scope (`outside-scope`). A delegation decided on unknowns passes its causes on. An unknown
- *   allow or near rule doesn't hold; an unknown deny rule does.
+ *   allow or boundary rule doesn't hold; an unknown deny rule does.
  * - `not-evaluated`: the row and view were decided without it (normal mode stops at the first decision).
  * - `needs-fresh-row`: only from copies, a rule that isn't copy-safe.
  * - `outside-scope`: the view isn't in the principal's scope, so no rule ran.
@@ -84,12 +84,12 @@ export interface Verdict {
      */
     readonly tier: number;
     /**
-     * Every deny rule, then every allow (or near) rule, each in the order the policy declares them.
+     * Every deny rule, then every allow (or boundary) rule, each in the order the policy declares them.
      */
     readonly rules: readonly RuleOutcome[];
     /**
      * Codes safe to show the user: the deciding deny rule's `reason`, or for `no-allow`, the `reason` of each allow
-     * (or near) rule that has one, in order. Empty when allowed.
+     * (or boundary) rule that has one, in order. Empty when allowed.
      */
     readonly reasons: readonly string[];
 }
@@ -164,7 +164,7 @@ const reasonsOf = (
  * @param target.view - the view decided
  * @param decided - the decision, what decided it and the tier
  * @param denies - the view's deny rules, in declaration order
- * @param allows - the allow (or near) rules in play, in declaration order
+ * @param allows - the allow (or boundary) rules in play, in declaration order
  * @returns the verdict, frozen
  */
 export const buildVerdict = (

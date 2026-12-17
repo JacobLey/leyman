@@ -149,25 +149,30 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
     ],
     [
         'an op named create',
-        [[`${writes}/ops/create`, { groups: ['content'], after: { mustRead: 'body' } }]],
+        [[`${writes}/ops/create`, { groups: ['content'], after: { keepsVisible: 'body' } }]],
         `${writes}/ops/create`,
         '"create" is reserved: create, delete and upsert aren\'t named updates',
     ],
     [
         'an op named delete',
-        [[`${writes}/ops/delete`, { groups: ['content'], after: { mustRead: 'body' } }]],
+        [[`${writes}/ops/delete`, { groups: ['content'], after: { keepsVisible: 'body' } }]],
         `${writes}/ops/delete`,
         '"delete" is reserved: create, delete and upsert aren\'t named updates',
     ],
     [
         'an op named upsert',
-        [[`${writes}/ops/upsert`, { groups: ['content'], after: { mustRead: 'body' } }]],
+        [[`${writes}/ops/upsert`, { groups: ['content'], after: { keepsVisible: 'body' } }]],
         `${writes}/ops/upsert`,
         '"upsert" is reserved: create, delete and upsert aren\'t named updates',
     ],
     [
         'a view named create',
-        [['/resources/document/views/create', { columns: ['id'], allow: [], deny: [], near: [] }]],
+        [
+            [
+                '/resources/document/views/create',
+                { columns: ['id'], allow: [], deny: [], boundary: [] },
+            ],
+        ],
         writes,
         'document has a view named "create", and ops share the scope\'s names',
     ],
@@ -208,7 +213,7 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
     ],
     [
         'an op named like a view',
-        [[`${writes}/ops/body`, { groups: ['content'], after: { mustRead: 'body' } }]],
+        [[`${writes}/ops/body`, { groups: ['content'], after: { keepsVisible: 'body' } }]],
         `${writes}/ops/body`,
         'document has a view named "body", and ops share the scope\'s names',
     ],
@@ -220,19 +225,24 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
     ],
     [
         'an op that must read a missing view',
-        [[`${writes}/ops/edit/after`, { mustRead: 'summary' }]],
-        `${writes}/ops/edit/after/mustRead`,
+        [[`${writes}/ops/edit/after`, { keepsVisible: 'summary' }]],
+        `${writes}/ops/edit/after/keepsVisible`,
         'document has no view "summary"',
     ],
     [
         'a create that must read a missing view',
-        [[`${writes}/create/after`, { mustRead: 'summary' }]],
-        `${writes}/create/after/mustRead`,
+        [[`${writes}/create/after`, { keepsVisible: 'summary' }]],
+        `${writes}/create/after/keepsVisible`,
         'document has no view "summary"',
     ],
     [
         'a view named delete',
-        [['/resources/document/views/delete', { columns: ['id'], allow: [], deny: [], near: [] }]],
+        [
+            [
+                '/resources/document/views/delete',
+                { columns: ['id'], allow: [], deny: [], boundary: [] },
+            ],
+        ],
         writes,
         'document has a view named "delete", and ops share the scope\'s names',
     ],
@@ -396,7 +406,9 @@ suite('analyze writes', () => {
             after: ops.get('edit')!.after,
         });
         const editAfter = ops.get('edit')!.after!;
-        expect('mustRead' in editAfter && editAfter.mustRead.id).to.equal('document.envelope');
+        expect('keepsVisible' in editAfter && editAfter.keepsVisible.id).to.equal(
+            'document.envelope'
+        );
         expect(summary.move!.views).to.deep.equal(['document.envelope', 'folder.envelope']);
         expect(summary.handOff!.views).to.deep.equal(['document.envelope', 'folder.envelope']);
         expect(summary.handOff!.after).to.deep.equal({
@@ -504,7 +516,11 @@ suite('writes in descriptions and scopes', () => {
                 create: { columns: [], views: ['document.envelope', 'folder.envelope'] },
                 delete: { columns: [], views: ['document.envelope'] },
                 edit: { columns: ['title', 'body', 'archivedAt'], views: ['document.envelope'] },
-                handOff: { columns: ['folderId'], views: ['document.envelope', 'folder.envelope'] },
+                handOff: {
+                    columns: ['folderId'],
+                    views: ['document.envelope', 'folder.envelope'],
+                    mayLoseVisibility: 'filing it where the writer may not see it',
+                },
                 move: { columns: ['folderId'], views: ['document.envelope', 'folder.envelope'] },
                 publish: { columns: ['status'], views: ['document.envelope'] },
             },

@@ -240,9 +240,9 @@ suite('createPostgresTranslator', () => {
                         },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
-                full: { columns: ['id'], allow: [], deny: [], near: [] },
+                full: { columns: ['id'], allow: [], deny: [], boundary: [] },
             });
             const policy = definePolicy(document, { code: scopeLabCode });
             const gate = createGate(policy, {
@@ -309,7 +309,7 @@ const compositeDocument: PolicyDocument = {
                         },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -340,7 +340,7 @@ const compositeDocument: PolicyDocument = {
                             condition: { in: [{ literal: 'secret' }, { fact: 'tags' }] },
                         },
                     ],
-                    near: [],
+                    boundary: [],
                 },
             },
         },

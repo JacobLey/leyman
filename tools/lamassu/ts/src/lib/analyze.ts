@@ -17,10 +17,10 @@ import { own } from '#internal/lib/own.js';
 import { parseFactType, parseValueType, typeName } from '#internal/lib/types.js';
 
 /**
- * What a rule does when it holds: an allow rule grants, a deny rule overrides every grant, and a near rule grants a
+ * What a rule does when it holds: an allow rule grants, a deny rule overrides every grant, and a boundary rule grants a
  * service acting on behalf of the subject instead of the allow rules.
  */
-export type RuleKind = 'allow' | 'deny' | 'near';
+export type RuleKind = 'allow' | 'boundary' | 'deny';
 
 /**
  * A code rule's implementation: a pure, synchronous function of the columns and facts it declares.
@@ -148,7 +148,7 @@ export interface CompiledView {
     readonly columns: readonly string[];
     readonly allow: readonly CompiledRule[];
     readonly deny: readonly CompiledRule[];
-    readonly near: readonly CompiledRule[];
+    readonly boundary: readonly CompiledRule[];
 }
 
 /**
@@ -236,8 +236,8 @@ export type CompiledGroup =
  * What must hold after a write: a view the writer can still read, or the reason it may lose sight of the row.
  */
 export type CompiledAfter =
-    | { readonly mayLoseVisibility: string }
-    | { readonly mustRead: CompiledView };
+    | { readonly keepsVisible: CompiledView }
+    | { readonly mayLoseVisibility: string };
 
 /**
  * A write operation: `create`, `delete`, or a named update.
@@ -847,7 +847,7 @@ const draftResource = (
         // Deny rules first, as every walk over a view's rules goes
         checkNames(view.deny, `${at}/deny`, 'Deny rule');
         checkNames(view.allow, `${at}/allow`, 'Allow rule');
-        checkNames(view.near, `${at}/near`, 'Near rule');
+        checkNames(view.boundary, `${at}/boundary`, 'Boundary rule');
     }
     return {
         name,
@@ -882,10 +882,10 @@ const ruleSites = (name: string, doc: ResourceDocument): RuleSite[] =>
             kind: 'allow' as const,
             path: `/resources/${name}/views/${viewName}/allow/${index}`,
         })),
-        ...view.near.map((rule, index) => ({
+        ...view.boundary.map((rule, index) => ({
             rule,
-            kind: 'near' as const,
-            path: `/resources/${name}/views/${viewName}/near/${index}`,
+            kind: 'boundary' as const,
+            path: `/resources/${name}/views/${viewName}/boundary/${index}`,
         })),
     ]);
 
@@ -991,7 +991,7 @@ const buildTiers = (
     referenced: ReadonlyMap<string, string | Condition>,
     denyReferenced: ReadonlyMap<string, string | Condition>
 ): TierEntry[] => {
-    // Within each kind, what only allow and near rules read loads first: deny rules rarely hold, so a row no rule in
+    // Within each kind, what only allow and boundary rules read loads first: deny rules rarely hold, so a row no rule in
     // play can allow is settled `no-allow` before any deny lookup (SPEC.md, "Tiers").
     const allowFirst = <T extends { readonly name: string }>(
         entries: readonly T[]
@@ -1320,8 +1320,8 @@ const compileWrites = (input: {
         }
     }
     const afterView = (after: AfterDocument, at: string): CompiledAfter =>
-        'mustRead' in after
-            ? { mustRead: viewAt(after.mustRead, `${at}/mustRead`) }
+        'keepsVisible' in after
+            ? { keepsVisible: viewAt(after.keepsVisible, `${at}/keepsVisible`) }
             : { mayLoseVisibility: after.mayLoseVisibility };
     const opAfters = new Map<string, CompiledAfter>();
     for (const [opName, op] of sortedEntries(writes.ops)) {
@@ -1460,8 +1460,8 @@ const compileWrites = (input: {
         }
         return [...new Set(ids)];
     };
-    const mustRead = (after: CompiledAfter): CompiledView | null =>
-        'mustRead' in after ? after.mustRead : null;
+    const keepsVisible = (after: CompiledAfter): CompiledView | null =>
+        'keepsVisible' in after ? after.keepsVisible : null;
     const ops = new Map<string, CompiledOp>([
         [
             'create',
@@ -1471,7 +1471,7 @@ const compileWrites = (input: {
                 groups: [],
                 columns: new Set(),
                 after: afterCreating,
-                views: reached([mustRead(afterCreating)], [create, ...references.values()]),
+                views: reached([keepsVisible(afterCreating)], [create, ...references.values()]),
             },
         ],
         [
@@ -1499,7 +1499,7 @@ const compileWrites = (input: {
             id: `${name}.${opName}`,
             groups: opGroups,
             views: reached(
-                [target, mustRead(after)],
+                [target, keepsVisible(after)],
                 [
                     update,
                     ...opGroups.flatMap(group => setsOf(group)),
@@ -1595,7 +1595,9 @@ export const analyze = (
             const allow = ofView
                 .filter(({ site }) => site.kind === 'allow')
                 .map(({ rule }) => rule);
-            const near = ofView.filter(({ site }) => site.kind === 'near').map(({ rule }) => rule);
+            const boundary = ofView
+                .filter(({ site }) => site.kind === 'boundary')
+                .map(({ rule }) => rule);
             views.set(viewName, {
                 resource: name,
                 name: viewName,
@@ -1603,11 +1605,11 @@ export const analyze = (
                 id,
                 allow,
                 deny,
-                near,
+                boundary,
             });
             edges.set(
                 id,
-                new Set([...deny, ...allow, ...near].flatMap(rule => targetsOf(rule, tiers)))
+                new Set([...deny, ...allow, ...boundary].flatMap(rule => targetsOf(rule, tiers)))
             );
             for (const rule of deny) {
                 requireSources(rule, tiers);

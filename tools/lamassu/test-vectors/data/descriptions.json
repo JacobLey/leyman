@@ -78,7 +78,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "documentBody",
                     "tier": 1,
@@ -258,7 +258,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "author",
                     "tier": 0,
@@ -378,7 +378,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "author",
                     "tier": 0,
@@ -516,7 +516,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "member",
                     "tier": 1,
@@ -632,7 +632,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "documentBody",
                     "tier": 1,
@@ -784,7 +784,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "author",
                     "tier": 0,
@@ -904,7 +904,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "author",
                     "tier": 0,
@@ -1042,7 +1042,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "member",
                     "tier": 1,
@@ -1209,7 +1209,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -1299,7 +1299,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -1375,7 +1375,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -1452,7 +1452,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -1508,7 +1508,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -1561,7 +1561,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -1640,7 +1640,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -1730,7 +1730,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -1852,7 +1852,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -1995,7 +1995,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -2090,7 +2090,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -2169,7 +2169,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -2249,7 +2249,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -2307,7 +2307,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -2458,7 +2458,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -2509,7 +2509,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
                     "name": "nearP",
                     "tier": 2,
@@ -2562,7 +2562,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -2596,7 +2596,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -2649,7 +2649,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -2838,7 +2838,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "owner",
                     "tier": 0,
@@ -2864,7 +2864,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/doc/views/main/near/1/condition",
+                          "path": "/resources/doc/views/main/boundary/1/condition",
                           "reason": "opaque-fact"
                         }
                       ]
@@ -2880,7 +2880,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/doc/views/main/near/1/condition",
+                        "path": "/resources/doc/views/main/boundary/1/condition",
                         "reason": "opaque-fact"
                       }
                     ]
@@ -2916,7 +2916,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -3016,7 +3016,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "documentBody",
                     "tier": 1,
@@ -3143,7 +3143,8 @@
                   "views": [
                     "document.envelope",
                     "folder.envelope"
-                  ]
+                  ],
+                  "mayLoseVisibility": "filing it where the writer may not see it"
                 },
                 "move": {
                   "columns": [
@@ -3250,7 +3251,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "author",
                     "tier": 0,
@@ -3370,7 +3371,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "author",
                     "tier": 0,
@@ -3508,7 +3509,7 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
                     "name": "member",
                     "tier": 1,
@@ -3573,7 +3574,8 @@
                   "views": [
                     "document.body",
                     "document.envelope"
-                  ]
+                  ],
+                  "mayLoseVisibility": "a granter needn't see the share they make"
                 },
                 "delete": {
                   "columns": [],
@@ -3632,7 +3634,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -3770,7 +3772,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -3916,9 +3918,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 4,
                     "columns": [
                       "archivedAt",
@@ -4001,9 +4003,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 5,
                     "columns": [
                       "archivedAt",
@@ -4095,7 +4097,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -4161,9 +4163,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
@@ -4295,7 +4297,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -4352,7 +4354,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -4429,7 +4431,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -4489,9 +4491,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
@@ -4502,7 +4504,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
@@ -4616,7 +4618,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -4684,7 +4686,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -4744,7 +4746,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -4845,9 +4847,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
@@ -4858,7 +4860,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 2,
                     "columns": [
                       "filename",
@@ -4870,7 +4872,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/attachment/views/content/near/1/condition/or/1/not/or/1",
+                          "path": "/resources/attachment/views/content/boundary/1/condition/or/1/not/or/1",
                           "reason": "negated-visible"
                         }
                       ]
@@ -4886,7 +4888,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/attachment/views/content/near/1/condition/or/1/not/or/1",
+                        "path": "/resources/attachment/views/content/boundary/1/condition/or/1/not/or/1",
                         "reason": "negated-visible"
                       }
                     ]
@@ -4936,9 +4938,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 2,
                     "columns": [
                       "id"
@@ -5022,7 +5024,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -5119,9 +5121,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [
                       "orgId"
@@ -5293,9 +5295,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 2,
                     "columns": [
                       "documentId"
@@ -5308,7 +5310,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 0,
                     "columns": [],
                     "copySafe": true,
@@ -5419,9 +5421,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 2,
                     "columns": [
                       "id"
@@ -5434,7 +5436,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 3,
                     "columns": [
                       "id"
@@ -5493,7 +5495,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -5571,7 +5573,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -5695,7 +5697,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -5846,9 +5848,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 7,
                     "columns": [
                       "id"
@@ -5861,7 +5863,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 8,
                     "columns": [
                       "folderId"
@@ -5996,7 +5998,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -6091,9 +6093,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 1,
                     "columns": [],
                     "copySafe": true,
@@ -6285,7 +6287,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -6347,7 +6349,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -6533,9 +6535,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 5,
                     "columns": [
                       "flag",
@@ -6550,7 +6552,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 6,
                     "columns": [
                       "kind",
@@ -6621,7 +6623,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -6710,9 +6712,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 2,
                     "columns": [
                       "level",
@@ -6787,7 +6789,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -6916,9 +6918,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 7,
                     "columns": [
                       "id"
@@ -7018,7 +7020,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -7180,9 +7182,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 5,
                     "columns": [
                       "level",
@@ -7234,9 +7236,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 4,
                     "columns": [
                       "id"
@@ -7249,7 +7251,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 6,
                     "columns": [
                       "kind",
@@ -7262,7 +7264,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/full/near/1/condition/and/0",
+                          "path": "/resources/item/views/full/boundary/1/condition/and/0",
                           "reason": "code"
                         }
                       ]
@@ -7278,7 +7280,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/full/near/1/condition/and/0",
+                        "path": "/resources/item/views/full/boundary/1/condition/and/0",
                         "reason": "code"
                       }
                     ]
@@ -7417,7 +7419,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -7473,9 +7475,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [
                       "kind"
@@ -7678,9 +7680,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 5,
                     "columns": [
                       "level",
@@ -7695,7 +7697,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 6,
                     "columns": [
                       "kind",
@@ -7791,9 +7793,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [
                       "ownerId"
@@ -7806,7 +7808,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 0,
                     "columns": [
                       "level"
@@ -7968,7 +7970,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -8019,7 +8021,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -8096,9 +8098,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 2,
                     "columns": [
                       "id"
@@ -8176,7 +8178,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -8305,7 +8307,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -8398,7 +8400,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -8547,9 +8549,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 5,
                     "columns": [
                       "id"
@@ -8560,7 +8562,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/base/near/0/condition",
+                          "path": "/resources/item/views/base/boundary/0/condition",
                           "reason": "two-row-facts"
                         }
                       ]
@@ -8576,7 +8578,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/0/condition",
+                        "path": "/resources/item/views/base/boundary/0/condition",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -8643,9 +8645,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 7,
                     "columns": [
                       "level",
@@ -8659,7 +8661,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 1,
                     "columns": [
                       "kind"
@@ -8686,7 +8688,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/0/condition",
+                        "path": "/resources/item/views/base/boundary/0/condition",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -8774,9 +8776,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 2,
                     "columns": [
                       "ownerId"
@@ -8811,9 +8813,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 3,
                     "columns": [
                       "id"
@@ -8938,7 +8940,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -8961,9 +8963,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 5,
                     "columns": [
                       "id"
@@ -8974,14 +8976,14 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/full/near/0/condition",
+                          "path": "/resources/item/views/full/boundary/0/condition",
                           "reason": "code"
                         }
                       ]
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 4,
                     "columns": [
                       "tags",
@@ -9004,7 +9006,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/full/near/0/condition",
+                        "path": "/resources/item/views/full/boundary/0/condition",
                         "reason": "code"
                       }
                     ]
@@ -9192,9 +9194,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 6,
                     "columns": [
                       "ownerId",
@@ -9206,14 +9208,14 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/base/near/0/condition/and/0/or/2",
+                          "path": "/resources/item/views/base/boundary/0/condition/and/0/or/2",
                           "reason": "opaque-fact"
                         }
                       ]
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 3,
                     "columns": [
                       "tags",
@@ -9236,7 +9238,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/0/condition/and/0/or/2",
+                        "path": "/resources/item/views/base/boundary/0/condition/and/0/or/2",
                         "reason": "opaque-fact"
                       }
                     ]
@@ -9254,9 +9256,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 9,
                     "columns": [
                       "id",
@@ -9270,7 +9272,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 7,
                     "columns": [
                       "id"
@@ -9292,7 +9294,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/0/condition/and/0/or/2",
+                        "path": "/resources/item/views/base/boundary/0/condition/and/0/or/2",
                         "reason": "opaque-fact"
                       }
                     ]
@@ -9409,9 +9411,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 5,
                     "columns": [
                       "ownerId"
@@ -9424,7 +9426,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 4,
                     "columns": [
                       "flag",
@@ -9438,15 +9440,15 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/base/near/1/condition/and/0/or/1",
+                          "path": "/resources/item/views/base/boundary/1/condition/and/0/or/1",
                           "reason": "two-row-facts"
                         },
                         {
-                          "path": "/resources/item/views/base/near/1/condition/and/1",
+                          "path": "/resources/item/views/base/boundary/1/condition/and/1",
                           "reason": "two-row-facts"
                         },
                         {
-                          "path": "/resources/item/views/base/near/1/condition/and/2",
+                          "path": "/resources/item/views/base/boundary/1/condition/and/2",
                           "reason": "two-row-facts"
                         }
                       ]
@@ -9462,15 +9464,15 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/1/condition/and/0/or/1",
+                        "path": "/resources/item/views/base/boundary/1/condition/and/0/or/1",
                         "reason": "two-row-facts"
                       },
                       {
-                        "path": "/resources/item/views/base/near/1/condition/and/1",
+                        "path": "/resources/item/views/base/boundary/1/condition/and/1",
                         "reason": "two-row-facts"
                       },
                       {
-                        "path": "/resources/item/views/base/near/1/condition/and/2",
+                        "path": "/resources/item/views/base/boundary/1/condition/and/2",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -9488,9 +9490,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 2,
                     "columns": [
                       "id"
@@ -9605,9 +9607,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [
                       "level"
@@ -9690,7 +9692,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -9781,9 +9783,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 6,
                     "columns": [
                       "id"
@@ -9794,7 +9796,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/base/near/0/condition",
+                          "path": "/resources/item/views/base/boundary/0/condition",
                           "reason": "code"
                         }
                       ]
@@ -9810,7 +9812,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/0/condition",
+                        "path": "/resources/item/views/base/boundary/0/condition",
                         "reason": "code"
                       }
                     ]
@@ -9869,7 +9871,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -10043,7 +10045,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -10124,9 +10126,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 1,
                     "columns": [
                       "tags"
@@ -10139,7 +10141,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 7,
                     "columns": [
                       "kind",
@@ -10151,7 +10153,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/full/near/1/condition/and/0",
+                          "path": "/resources/item/views/full/boundary/1/condition/and/0",
                           "reason": "two-row-facts"
                         }
                       ]
@@ -10176,7 +10178,7 @@
                         "reason": "negated-visible"
                       },
                       {
-                        "path": "/resources/item/views/full/near/1/condition/and/0",
+                        "path": "/resources/item/views/full/boundary/1/condition/and/0",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -10331,7 +10333,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -10425,9 +10427,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 4,
                     "columns": [
                       "id"
@@ -10438,14 +10440,14 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/full/near/0/condition",
+                          "path": "/resources/item/views/full/boundary/0/condition",
                           "reason": "two-row-facts"
                         }
                       ]
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 4,
                     "columns": [
                       "id"
@@ -10467,7 +10469,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/full/near/0/condition",
+                        "path": "/resources/item/views/full/boundary/0/condition",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -10504,7 +10506,7 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -10541,7 +10543,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -10636,9 +10638,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 6,
                     "columns": [
                       "ownerId"
@@ -10673,9 +10675,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 5,
                     "columns": [
                       "level",
@@ -10689,7 +10691,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 4,
                     "columns": [
                       "id",
@@ -10701,7 +10703,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/full/near/1/condition",
+                          "path": "/resources/item/views/full/boundary/1/condition",
                           "reason": "two-row-facts"
                         }
                       ]
@@ -10717,7 +10719,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/full/near/1/condition",
+                        "path": "/resources/item/views/full/boundary/1/condition",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -10875,9 +10877,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 6,
                     "columns": [
                       "kind",
@@ -10894,7 +10896,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 7,
                     "columns": [
                       "level",
@@ -10908,7 +10910,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/base/near/1/condition/or/1",
+                          "path": "/resources/item/views/base/boundary/1/condition/or/1",
                           "reason": "two-row-facts"
                         }
                       ]
@@ -10924,7 +10926,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/1/condition/or/1",
+                        "path": "/resources/item/views/base/boundary/1/condition/or/1",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -10972,9 +10974,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 9,
                     "columns": [
                       "id"
@@ -10987,7 +10989,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 3,
                     "columns": [],
                     "copySafe": true,
@@ -11007,7 +11009,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/1/condition/or/1",
+                        "path": "/resources/item/views/base/boundary/1/condition/or/1",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -11177,9 +11179,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 6,
                     "columns": [
                       "ownerId"
@@ -11192,7 +11194,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 0,
                     "columns": [
                       "ownerId"
@@ -11254,9 +11256,9 @@
                 ],
                 "allow": [],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 4,
                     "columns": [
                       "id"
@@ -11269,7 +11271,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 0,
                     "columns": [
                       "id"
@@ -11280,7 +11282,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/full/near/1/condition/not",
+                          "path": "/resources/item/views/full/boundary/1/condition/not",
                           "reason": "code"
                         }
                       ]
@@ -11296,7 +11298,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/full/near/1/condition/not",
+                        "path": "/resources/item/views/full/boundary/1/condition/not",
                         "reason": "code"
                       }
                     ]
@@ -11417,9 +11419,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 5,
                     "columns": [
                       "ownerId"
@@ -11432,7 +11434,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 4,
                     "columns": [
                       "kind",
@@ -11483,9 +11485,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 3,
                     "columns": [
                       "tags",
@@ -11629,9 +11631,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 5,
                     "columns": [
                       "id"
@@ -11706,9 +11708,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 6,
                     "columns": [
                       "id"
@@ -11721,7 +11723,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 7,
                     "columns": [
                       "ownerId"
@@ -11891,9 +11893,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 4,
                     "columns": [
                       "id"
@@ -11906,7 +11908,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 6,
                     "columns": [
                       "id",
@@ -11918,7 +11920,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/base/near/1/condition",
+                          "path": "/resources/item/views/base/boundary/1/condition",
                           "reason": "two-row-facts"
                         }
                       ]
@@ -11943,7 +11945,7 @@
                         "reason": "two-row-facts"
                       },
                       {
-                        "path": "/resources/item/views/base/near/1/condition",
+                        "path": "/resources/item/views/base/boundary/1/condition",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -12000,9 +12002,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 4,
                     "columns": [
                       "level",
@@ -12017,7 +12019,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 0,
                     "columns": [
                       "tags"
@@ -12210,9 +12212,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 6,
                     "columns": [
                       "id"
@@ -12223,14 +12225,14 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/base/near/0/condition",
+                          "path": "/resources/item/views/base/boundary/0/condition",
                           "reason": "two-row-facts"
                         }
                       ]
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 1,
                     "columns": [
                       "kind"
@@ -12257,7 +12259,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/0/condition",
+                        "path": "/resources/item/views/base/boundary/0/condition",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -12326,9 +12328,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 1,
                     "columns": [
                       "tags"
@@ -12341,7 +12343,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 9,
                     "columns": [
                       "id",
@@ -12373,7 +12375,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/0/condition",
+                        "path": "/resources/item/views/base/boundary/0/condition",
                         "reason": "two-row-facts"
                       }
                     ]
@@ -12521,9 +12523,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 6,
                     "columns": [
                       "tags",
@@ -12628,9 +12630,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 8,
                     "columns": [
                       "parentId"
@@ -12643,7 +12645,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 1,
                     "columns": [
                       "tags",
@@ -12806,9 +12808,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 1,
                     "columns": [
                       "tags"
@@ -12821,7 +12823,7 @@
                     }
                   },
                   {
-                    "name": "near1",
+                    "name": "boundary1",
                     "tier": 0,
                     "columns": [
                       "kind"
@@ -12899,7 +12901,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -13069,9 +13071,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 4,
                     "columns": [
                       "kind",
@@ -13083,7 +13085,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/base/near/0/condition/and/0/and/0",
+                          "path": "/resources/item/views/base/boundary/0/condition/and/0/and/0",
                           "reason": "opaque-fact"
                         }
                       ]
@@ -13104,7 +13106,7 @@
                     "exact": false,
                     "widened": [
                       {
-                        "path": "/resources/item/views/base/near/0/condition/and/0/and/0",
+                        "path": "/resources/item/views/base/boundary/0/condition/and/0/and/0",
                         "reason": "opaque-fact"
                       }
                     ]
@@ -13141,9 +13143,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [
                       "ownerId"
@@ -13261,7 +13263,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -13326,7 +13328,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -13459,7 +13461,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -13515,7 +13517,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -13682,7 +13684,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -13778,9 +13780,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 9,
                     "columns": [
                       "kind",
@@ -13793,7 +13795,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/full/near/0/condition/and/0/not",
+                          "path": "/resources/item/views/full/boundary/0/condition/and/0/not",
                           "reason": "negated-visible"
                         }
                       ]
@@ -13830,7 +13832,7 @@
                         "reason": "negated-visible"
                       },
                       {
-                        "path": "/resources/item/views/full/near/0/condition/and/0/not",
+                        "path": "/resources/item/views/full/boundary/0/condition/and/0/not",
                         "reason": "negated-visible"
                       }
                     ]
@@ -13945,9 +13947,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 3,
                     "columns": [
                       "id"
@@ -14042,9 +14044,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 4,
                     "columns": [
                       "id"
@@ -14055,7 +14057,7 @@
                       "exact": false,
                       "widened": [
                         {
-                          "path": "/resources/item/views/full/near/0/condition",
+                          "path": "/resources/item/views/full/boundary/0/condition",
                           "reason": "code"
                         }
                       ]
@@ -14080,7 +14082,7 @@
                         "reason": "code"
                       },
                       {
-                        "path": "/resources/item/views/full/near/0/condition",
+                        "path": "/resources/item/views/full/boundary/0/condition",
                         "reason": "code"
                       }
                     ]
@@ -14268,9 +14270,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 2,
                     "columns": [
                       "flag",
@@ -14392,7 +14394,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -14550,9 +14552,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [
                       "kind"
@@ -14650,7 +14652,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -14818,7 +14820,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -14890,7 +14892,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -15102,9 +15104,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [
                       "ownerId"
@@ -15182,7 +15184,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,
@@ -15303,7 +15305,7 @@
                   }
                 ],
                 "deny": [],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": true,
@@ -15340,9 +15342,9 @@
                   }
                 ],
                 "deny": [],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 3,
                     "columns": [
                       "id"
@@ -15522,9 +15524,9 @@
                     }
                   }
                 ],
-                "near": [
+                "boundary": [
                   {
-                    "name": "near0",
+                    "name": "boundary0",
                     "tier": 0,
                     "columns": [
                       "level"
@@ -15589,7 +15591,7 @@
                     }
                   }
                 ],
-                "near": [],
+                "boundary": [],
                 "scope": {
                   "user": {
                     "exact": false,

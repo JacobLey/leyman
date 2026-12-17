@@ -14,10 +14,10 @@ import { LamassuUsageError } from '#internal/lib/errors.js';
 import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
 import {
     accessReport,
+    checkBoundaryCoversAllow,
     checkCandidates,
     checkExactCount,
     checkImplies,
-    checkNearCoversAllow,
     checkRelation,
     compareWithReference,
     LamassuCheckError,
@@ -29,17 +29,17 @@ type Row = Readonly<Record<string, unknown>>;
 const viewOf = (
     columns: readonly string[],
     allow: readonly Condition[],
-    near: readonly Condition[] = []
+    boundary: readonly Condition[] = []
 ): ViewDocument => ({
     columns,
     allow: allow.map((condition, index) => ({ name: `allow${index}`, condition })),
     deny: [],
-    near: near.map((condition, index) => ({ name: `near${index}`, condition })),
+    boundary: boundary.map((condition, index) => ({ name: `boundary${index}`, condition })),
 });
 const kindA: Condition = { eq: [{ column: 'kind' }, { literal: 'a' }] };
 const owned: Condition = { eq: [{ column: 'ownerId' }, { context: 'subject' }] };
 
-// Base: rows of kind a, and near the subject also when owned. Full: even rows (a code rule, so its scope isn't exact)
+// Base: rows of kind a, and boundary the subject also when owned. Full: even rows (a code rule, so its scope isn't exact)
 const policy = definePolicy(
     scopeLabDocument({
         base: viewOf(['id', 'kind'], [kindA], [kindA, owned]),
@@ -110,10 +110,10 @@ suite('Test kit', () => {
         expect(entry.memorySources).to.equal(memorySources);
         expect(Object.keys(entry).toSorted((a, b) => a.localeCompare(b, 'en'))).to.deep.equal([
             'accessReport',
+            'checkBoundaryCoversAllow',
             'checkCandidates',
             'checkExactCount',
             'checkImplies',
-            'checkNearCoversAllow',
             'checkRelation',
             'compareWithReference',
             'LamassuCheckError',
@@ -436,7 +436,7 @@ suite('Test kit', () => {
                                 },
                             ],
                             deny: [],
-                            near: [],
+                            boundary: [],
                         },
                     },
                 },
@@ -474,7 +474,7 @@ suite('Test kit', () => {
         );
     });
 
-    test('Checks that one view implies another, and that near rules cover allow rules', async () => {
+    test('Checks that one view implies another, and that boundary rules cover allow rules', async () => {
         const base = { policy, rows, gate: gateFor(), resource: 'item' } as const;
         await checkImplies({ ...base, from: 'base', to: 'base' });
         await expectFailures(
@@ -482,12 +482,12 @@ suite('Test kit', () => {
             "item.base doesn't imply item.full",
             ['1 is allowed base but not full']
         );
-        const near = { policy, gateOptions, rows, resource: 'item' } as const;
-        await checkNearCoversAllow({ ...near, subject: 1, view: 'base' });
+        const boundary = { policy, gateOptions, rows, resource: 'item' } as const;
+        await checkBoundaryCoversAllow({ ...boundary, subject: 1, view: 'base' });
         await expectFailures(
-            checkNearCoversAllow({ ...near, subject: 1, view: 'full' }),
-            "The near rules of item.full don't cover its allow rules for 1",
-            ['2 is allowed, and not near', '4 is allowed, and not near']
+            checkBoundaryCoversAllow({ ...boundary, subject: 1, view: 'full' }),
+            "The boundary rules of item.full don't cover its allow rules for 1",
+            ['2 is allowed, and not boundary', '4 is allowed, and not boundary']
         );
     });
 

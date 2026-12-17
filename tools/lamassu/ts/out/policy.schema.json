@@ -108,13 +108,13 @@
           "type": "object",
           "additionalProperties": false,
           "properties": {
-            "mustRead": {
+            "keepsVisible": {
               "type": "string",
               "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
             }
           },
           "required": [
-            "mustRead"
+            "keepsVisible"
           ]
         },
         {
@@ -727,7 +727,7 @@
                     "$ref": "#/$defs/Rule"
                   }
                 },
-                "near": {
+                "boundary": {
                   "type": "array",
                   "items": {
                     "$ref": "#/$defs/Rule"
@@ -738,7 +738,7 @@
                 "columns",
                 "allow",
                 "deny",
-                "near"
+                "boundary"
               ]
             }
           }

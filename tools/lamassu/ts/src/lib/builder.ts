@@ -235,7 +235,7 @@ export interface Cond<
 }
 
 /**
- * A rule: a name, a condition and an optional reason code, placed in a view's `allow`, `deny` or `near` list.
+ * A rule: a name, a condition and an optional reason code, placed in a view's `allow`, `deny` or `boundary` list.
  *
  * @template V - names of the viewer facts the rule reads
  * @template F - names of the row facts the rule reads
@@ -581,8 +581,8 @@ export interface RuleSetInput {
  * @template Views - the names of the resource's views
  */
 export type AfterInput<Views extends string> =
-    | { readonly mayLoseVisibility: string }
-    | { readonly mustRead: Views };
+    | { readonly keepsVisible: Views }
+    | { readonly mayLoseVisibility: string };
 
 /**
  * A field group: columns an update changes together, and the rules a change to them needs. Plain `rules`, `leave` and
@@ -641,8 +641,8 @@ export interface WritesInput<Res, Views extends string> {
 }
 
 /**
- * The rules of one resource: each view's allow and deny rules, and the near rules a service acting about a subject
- * uses in place of that view's allow rules (a view without near rules allows such a service nothing); and how its rows
+ * The rules of one resource: each view's allow and deny rules, and the boundary rules a service acting about a subject
+ * uses in place of that view's allow rules (a view without boundary rules allows such a service nothing); and how its rows
  * are written, if they are.
  *
  * @template Views - the names of the resource's views
@@ -657,7 +657,7 @@ export interface ResourceRules<Views extends string, Res = ResourceInput> {
                 {
                     readonly allow?: readonly Rule[];
                     readonly deny?: readonly Rule[];
-                    readonly near?: readonly Rule[];
+                    readonly boundary?: readonly Rule[];
                 }
             >
         >
@@ -1027,7 +1027,7 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
                     | {
                           allow?: readonly Rule[];
                           deny?: readonly Rule[];
-                          near?: readonly Rule[];
+                          boundary?: readonly Rule[];
                       }
                     | undefined;
                 return [
@@ -1036,7 +1036,7 @@ export const buildPolicy = <const S extends SchemaInput, const Rs extends RulesI
                         columns,
                         allow: collectCode(viewRules?.allow),
                         deny: collectCode(viewRules?.deny),
-                        near: collectCode(viewRules?.near),
+                        boundary: collectCode(viewRules?.boundary),
                     },
                 ];
             })

@@ -35,7 +35,7 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
     ['a target that is not a name', `${writes}/target`, 'a.b', `${writes}/target`],
     ['a reference on a bad name', `${writes}/references/1x`, ruleSet, `${writes}/references/1x`],
     ['a rule set without deny', `${writes}/update/deny`, undefined, `${writes}/update`],
-    ['a rule set with near rules', `${writes}/update/near`, [], `${writes}/update`],
+    ['a rule set with boundary rules', `${writes}/update/boundary`, [], `${writes}/update`],
     ['rule set rules that are not a list', `${writes}/delete/allow`, {}, `${writes}/delete/allow`],
     [
         'a group without columns',
@@ -108,7 +108,7 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
     [
         'an after of both forms',
         `${writes}/create/after`,
-        { mustRead: 'body', mayLoseVisibility: 'x' },
+        { keepsVisible: 'body', mayLoseVisibility: 'x' },
         `${writes}/create/after`,
     ],
     [
@@ -119,9 +119,9 @@ const invalid: readonly (readonly [string, string, unknown, string])[] = [
     ],
     [
         'a must-read that is not a name',
-        `${writes}/ops/edit/after/mustRead`,
+        `${writes}/ops/edit/after/keepsVisible`,
         1,
-        `${writes}/ops/edit/after/mustRead`,
+        `${writes}/ops/edit/after/keepsVisible`,
     ],
     ['an op with no groups', `${writes}/ops/edit/groups`, [], `${writes}/ops/edit/groups`],
     [
@@ -276,7 +276,7 @@ suite('checkShape of writes', () => {
             'scopedBy',
             'allow',
             'deny',
-            'near',
+            'boundary',
             'columns',
             'rules',
             'transitions',
@@ -285,7 +285,7 @@ suite('checkShape of writes', () => {
             'leave',
             'enter',
             'after',
-            'mustRead',
+            'keepsVisible',
             'mayLoseVisibility',
             'name',
             'condition',

@@ -989,7 +989,7 @@ suite('unsafeRawWrite', () => {
 suite('writes by each principal', () => {
     const editD3 = { op: 'edit', key: { id: 'd3' }, patch: { title: 'x' }, views: [] };
 
-    test("A service about a user plays the user's allow rules in a write, not its near rules", async () => {
+    test("A service about a user plays the user's allow rules in a write, not its boundary rules", async () => {
         const service: Principal<string, `${string}.${string}`> = {
             kind: 'service',
             name: 'sync',
@@ -997,7 +997,7 @@ suite('writes by each principal', () => {
             scope: ['document.edit', 'document.envelope', 'folder.envelope'],
         };
         const { gate } = gateOf(service);
-        // Reading d3, the service plays near rules, which don't share
+        // Reading d3, the service plays boundary rules, which don't share
         const read = await gate.filter('document', [writesWorld.resources.document.rows[2]!], {
             views: ['envelope'],
         });

@@ -5034,7 +5034,7 @@
       "audit": []
     },
     {
-      "name": "A service writing about a user plays the user's allow rules, not the near rules its reads play",
+      "name": "A service writing about a user plays the user's allow rules, not the boundary rules its reads play",
       "policy": "writes",
       "world": {
         "facts": {

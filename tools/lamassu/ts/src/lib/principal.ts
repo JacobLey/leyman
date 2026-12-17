@@ -9,7 +9,7 @@ import { isBlank } from '#internal/lib/text.js';
  *
  * - `user`: a signed-in user, with their own rights.
  * - `delegated`: an agent or API key acting for `user`: the user's rights, intersected with `scope`.
- * - `service`: a service acting about `about`: each view's allow rules are replaced by that view's near rules for
+ * - `service`: a service acting about `about`: each view's allow rules are replaced by that view's boundary rules for
  *   that subject (a view with none allows it nothing). Deny rules still apply.
  * - `unbounded-service`: a service with no subject (an indexer, a retention job): every view in scope is allowed unless
  *   a deny rule holds. It needs a `reason`, and the gate reports it to the audit sink when created.

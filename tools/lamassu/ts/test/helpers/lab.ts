@@ -33,7 +33,7 @@ export const labDocument = {
                         },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -75,7 +75,7 @@ export const labDocument = {
                             reason: 'banned',
                         },
                     ],
-                    near: [
+                    boundary: [
                         {
                             name: 'owner',
                             condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
@@ -103,7 +103,7 @@ export const labDocument = {
                             },
                         },
                     ],
-                    near: [
+                    boundary: [
                         {
                             name: 'owner',
                             condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
@@ -129,7 +129,7 @@ export const labDocument = {
                         },
                     ],
                     deny: [],
-                    near: [
+                    boundary: [
                         {
                             name: 'owner',
                             condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },

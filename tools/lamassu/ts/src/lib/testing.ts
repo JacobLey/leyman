@@ -453,13 +453,13 @@ export const viewIdsOf = (policy: Policy<PolicyTypes>): `${string}.${string}`[] 
     );
 
 /**
- * Checks that a view's `near` rules cover its allow rules for a subject: a service acting about the subject sees every
+ * Checks that a view's `boundary` rules cover its allow rules for a subject: a service acting about the subject sees every
  * row the subject sees.
  *
  * @template T - the policy's types
  * @template R - the resource
  * @param options - what to check
- * @param options.policy - the policy whose near and allow rules are compared
+ * @param options.policy - the policy whose boundary and allow rules are compared
  * @param options.gateOptions - everything a gate needs but the principal
  * @param options.subject - the subject the service acts about, whose own rights are the baseline
  * @param options.resource - the resource's name
@@ -467,7 +467,7 @@ export const viewIdsOf = (policy: Policy<PolicyTypes>): `${string}.${string}`[] 
  * @param options.rows - the rows to check on
  * @rejects {LamassuCheckError} for each row the subject sees and the service doesn't
  */
-export const checkNearCoversAllow = async <
+export const checkBoundaryCoversAllow = async <
     T extends PolicyTypes,
     R extends ResourceName<T>,
 >(options: {
@@ -490,7 +490,7 @@ export const checkNearCoversAllow = async <
         return new Set(visible.map(row => idOf(key, row as Row)));
     };
     const ownRights = await seen({ kind: 'user', id: subject });
-    const near = await seen({
+    const boundary = await seen({
         kind: 'service',
         name: 'lamassu-check',
         about: subject,
@@ -498,7 +498,9 @@ export const checkNearCoversAllow = async <
         scope: viewIdsOf(policy),
     });
     report(
-        `The near rules of ${resource}.${view} don't cover its allow rules for ${JSON.stringify(subject)}`,
-        [...ownRights].filter(id => !near.has(id)).map(id => `${id} is allowed, and not near`)
+        `The boundary rules of ${resource}.${view} don't cover its allow rules for ${JSON.stringify(subject)}`,
+        [...ownRights]
+            .filter(id => !boundary.has(id))
+            .map(id => `${id} is allowed, and not boundary`)
     );
 };

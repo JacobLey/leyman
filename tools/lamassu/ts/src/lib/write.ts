@@ -285,7 +285,7 @@ const ruleStep = (
         columns: [],
         allow: set.allow,
         deny: set.deny,
-        near: [],
+        boundary: [],
     },
 });
 
@@ -493,8 +493,14 @@ const checkPatch = (resource: CompiledResource, op: CompiledOp, patch: unknown):
  * @returns the checks, in order
  */
 const afterSteps = (op: CompiledOp, after: Prepared, required: readonly CompiledView[]): Step[] => [
-    ...(op.after !== null && 'mustRead' in op.after
-        ? [{ check: `after:${op.after.mustRead.name}`, row: after, view: op.after.mustRead }]
+    ...(op.after !== null && 'keepsVisible' in op.after
+        ? [
+              {
+                  check: `after:${op.after.keepsVisible.name}`,
+                  row: after,
+                  view: op.after.keepsVisible,
+              },
+          ]
         : []),
     ...required.map(view => ({ view, check: `view:${view.name}`, row: after })),
 ];

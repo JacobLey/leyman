@@ -119,7 +119,7 @@ suite('policy', () => {
             columns: ['id'],
             allow: [],
             deny: [],
-            near: [],
+            boundary: [],
             ...rules,
         });
         const resource = (columns: object, views: object) => ({

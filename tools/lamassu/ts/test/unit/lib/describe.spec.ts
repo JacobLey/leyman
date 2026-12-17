@@ -71,7 +71,7 @@ suite('describeCompiled', () => {
                     scope: { exact: true, widened: [] },
                 },
             ],
-            near: [
+            boundary: [
                 {
                     name: 'documentBody',
                     tier: 1,
@@ -88,10 +88,10 @@ suite('describeCompiled', () => {
             },
         });
         expect(
-            description.resources.document?.views.envelope?.near.map(rule => rule.name)
+            description.resources.document?.views.envelope?.boundary.map(rule => rule.name)
         ).to.deep.equal(['author', 'member', 'orgMember']);
         expect(
-            description.resources.document?.views.body?.near.map(rule => rule.name)
+            description.resources.document?.views.body?.boundary.map(rule => rule.name)
         ).to.deep.equal(['author', 'member']);
     });
 

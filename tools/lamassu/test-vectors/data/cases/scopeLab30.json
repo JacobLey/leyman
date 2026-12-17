@@ -887,7 +887,7 @@
             ],
             "widened": [
               {
-                "path": "/resources/item/views/base/near/0/condition/and/0/and/0",
+                "path": "/resources/item/views/base/boundary/0/condition/and/0/and/0",
                 "reason": "opaque-fact"
               }
             ],

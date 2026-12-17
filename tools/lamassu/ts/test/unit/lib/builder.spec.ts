@@ -90,7 +90,7 @@ const built = buildPolicy(schema, {
                     ),
                 ],
                 deny: [$.rule('suspended', $.is($.fact('suspended')))],
-                near: [
+                boundary: [
                     $.rule('author', $.eq($.col('createdBy'), $.subject())),
                     $.rule('old', $.lt($.col('createdAt'), 1000)),
                     $.rule('tagged', $.intersects($.col('tags'), ['a'])),
@@ -115,7 +115,7 @@ const built = buildPolicy(schema, {
                     $.rule('legalHold', $.is($.fact('legalHold')), { reason: 'legal-hold' }),
                     $.rule('archived', $.not($.isNull($.col('archivedAt')))),
                 ],
-                near: [
+                boundary: [
                     $.rule('author', $.eq($.col('createdBy'), $.subject())),
                     $.rule('never', $.constant(false)),
                 ],
@@ -155,7 +155,7 @@ suite('buildPolicy', () => {
                             reason: 'suspended',
                         },
                     ],
-                    near: [],
+                    boundary: [],
                 },
             },
         });
@@ -175,7 +175,7 @@ suite('buildPolicy', () => {
                 },
             ],
         });
-        expect(built.document.resources.document?.views.body?.near).to.deep.equal([
+        expect(built.document.resources.document?.views.body?.boundary).to.deep.equal([
             {
                 name: 'author',
                 condition: { eq: [{ column: 'createdBy' }, { context: 'subject' }] },
@@ -191,7 +191,9 @@ suite('buildPolicy', () => {
             code: { document: { titled: isTitled as unknown as CodeImplementation } },
         });
         expect(describePolicy(imported)).to.deep.equal(describePolicy(built));
-        expect(Object.isFrozen(built.document.resources.document?.views.body?.near)).to.equal(true);
+        expect(Object.isFrozen(built.document.resources.document?.views.body?.boundary)).to.equal(
+            true
+        );
     });
 
     test('Defaults a schema without viewer facts, and a resource without immutable columns or facts', () => {
@@ -217,13 +219,13 @@ suite('buildPolicy', () => {
             columns: ['id', 'body'],
             allow: [],
             deny: [],
-            near: [],
+            boundary: [],
         });
         expect(empty.document.resources.folder?.views.envelope).to.deep.equal({
             columns: ['id', 'workspaceId'],
             allow: [],
             deny: [],
-            near: [],
+            boundary: [],
         });
     });
 
@@ -246,7 +248,7 @@ suite('buildPolicy', () => {
         const resources = new Map(Object.entries(prototypePolicy.document.resources));
         const viewsOf = (resource: string): ReadonlyMap<string, unknown> =>
             new Map(Object.entries(resources.get(resource)!.views));
-        const empty = { columns: ['id'], allow: [], deny: [], near: [] };
+        const empty = { columns: ['id'], allow: [], deny: [], boundary: [] };
         expect(viewsOf('toString')).to.deep.equal(new Map([['constructor', empty]]));
         expect(viewsOf('valueOf')).to.deep.equal(new Map([['hasOwnProperty', empty]]));
     });

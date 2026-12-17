@@ -41,7 +41,7 @@ export interface RuleDescription {
 
 /**
  * One tier of a resource: the fact that loads in it. Within each kind (viewer facts, row facts, delegations), the
- * entries only allow and near rules read come before those a deny rule reads.
+ * entries only allow and boundary rules read come before those a deny rule reads.
  */
 export type TierDescription = {
     /**
@@ -107,6 +107,10 @@ export interface PolicyDescription {
                             {
                                 readonly columns: readonly string[];
                                 readonly views: readonly string[];
+                                /**
+                                 * Only for an op that may leave the writer unable to see the row: the policy's reason.
+                                 */
+                                readonly mayLoseVisibility?: string;
                             }
                         >
                     >;
@@ -118,7 +122,7 @@ export interface PolicyDescription {
                             readonly columns: readonly string[];
                             readonly allow: readonly RuleDescription[];
                             readonly deny: readonly RuleDescription[];
-                            readonly near: readonly RuleDescription[];
+                            readonly boundary: readonly RuleDescription[];
                             /**
                              * Whether the view's scope is exact for each kind of principal (SPEC.md, "Scope"):
                              * `user` for users and delegated principals, `service` for a service about a subject,
@@ -223,7 +227,14 @@ export const describeCompiled = (policy: CompiledPolicy): PolicyDescription => (
                         ops: Object.fromEntries(
                             [...resource.writes.ops].map(([opName, op]) => [
                                 opName,
-                                { columns: [...op.columns], views: op.views },
+                                {
+                                    columns: [...op.columns],
+                                    views: op.views,
+                                    ...(op.after !== null &&
+                                        'mayLoseVisibility' in op.after && {
+                                            mayLoseVisibility: op.after.mayLoseVisibility,
+                                        }),
+                                },
                             ])
                         ),
                     },
@@ -239,12 +250,12 @@ export const describeCompiled = (policy: CompiledPolicy): PolicyDescription => (
                             deny: view.deny.map((rule, index) =>
                                 describeRule(policy, name, viewName, rule, index)
                             ),
-                            near: view.near.map((rule, index) =>
+                            boundary: view.boundary.map((rule, index) =>
                                 describeRule(policy, name, viewName, rule, index)
                             ),
                             scope: {
                                 user: scopeOf(staticViewWidening(policy, view.id, 'allow')),
-                                service: scopeOf(staticViewWidening(policy, view.id, 'near')),
+                                service: scopeOf(staticViewWidening(policy, view.id, 'boundary')),
                                 unboundedService: scopeOf(
                                     staticViewWidening(policy, view.id, 'unbounded')
                                 ),

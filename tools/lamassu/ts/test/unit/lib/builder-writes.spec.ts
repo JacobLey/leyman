@@ -79,12 +79,12 @@ const built = buildPolicy(schema, {
                         ],
                     },
                 },
-                create: { rules: { allow: [member] }, after: { mustRead: 'envelope' } },
+                create: { rules: { allow: [member] }, after: { keepsVisible: 'envelope' } },
                 update: { allow: [member], deny: [$.rule('legalHold', $.is($.fact('legalHold')))] },
                 delete: { allow: [author] },
                 ops: {
-                    edit: { groups: ['content'], after: { mustRead: 'envelope' } },
-                    publish: { groups: ['status'], after: { mustRead: 'envelope' } },
+                    edit: { groups: ['content'], after: { keepsVisible: 'envelope' } },
+                    publish: { groups: ['status'], after: { keepsVisible: 'envelope' } },
                     move: {
                         groups: ['placement', 'content'],
                         after: { mayLoseVisibility: 'filed elsewhere' },
@@ -189,7 +189,7 @@ suite('buildPolicy writes', () => {
                     ],
                     deny: [],
                 },
-                after: { mustRead: 'envelope' },
+                after: { keepsVisible: 'envelope' },
             },
             update: {
                 allow: [
@@ -217,8 +217,8 @@ suite('buildPolicy writes', () => {
                 deny: [],
             },
             ops: {
-                edit: { groups: ['content'], after: { mustRead: 'envelope' } },
-                publish: { groups: ['status'], after: { mustRead: 'envelope' } },
+                edit: { groups: ['content'], after: { keepsVisible: 'envelope' } },
+                publish: { groups: ['status'], after: { keepsVisible: 'envelope' } },
                 move: {
                     groups: ['placement', 'content'],
                     after: { mayLoseVisibility: 'filed elsewhere' },
@@ -246,7 +246,7 @@ suite('buildPolicy writes', () => {
                                         rules: {},
                                     },
                                 },
-                                create: { rules: {}, after: { mustRead: 'envelope' } },
+                                create: { rules: {}, after: { keepsVisible: 'envelope' } },
                                 update: {},
                                 delete: {},
                                 ops: {},
@@ -304,10 +304,13 @@ suite('buildPolicy writes', () => {
                                 },
                             },
                             groups: { note: { columns: ['note'], rules: { allow: [grantee] } } },
-                            create: { rules: { allow: [grantee] }, after: { mustRead: 'entry' } },
+                            create: {
+                                rules: { allow: [grantee] },
+                                after: { keepsVisible: 'entry' },
+                            },
                             update: { allow: [grantee] },
                             delete: { allow: [grantee] },
-                            ops: { renote: { groups: ['note'], after: { mustRead: 'entry' } } },
+                            ops: { renote: { groups: ['note'], after: { keepsVisible: 'entry' } } },
                             upsert: { scopedBy: 'documentId' },
                         },
                     };
@@ -338,7 +341,7 @@ suite('buildPolicy writes', () => {
         const writes = {
             target: 'envelope',
             references: { folderId: {} },
-            create: { rules: {}, after: { mustRead: 'envelope' } },
+            create: { rules: {}, after: { keepsVisible: 'envelope' } },
             update: {},
             delete: {},
             ops: {},
@@ -380,7 +383,7 @@ suite('buildPolicy writes', () => {
                     writes: {
                         ...writes,
                         groups: { ...groups, content: { columns: ['title', 'body'], rules: {} } },
-                        ops: { edit: { groups: ['text'], after: { mustRead: 'envelope' } } },
+                        ops: { edit: { groups: ['text'], after: { keepsVisible: 'envelope' } } },
                     },
                 }),
             })
@@ -443,7 +446,7 @@ suite('buildPolicy writes', () => {
                         ...writes,
                         groups: { ...groups, content },
                         // @ts-expect-error -- a write returns views the resource has
-                        create: { rules: {}, after: { mustRead: 'entry' } },
+                        create: { rules: {}, after: { keepsVisible: 'entry' } },
                     },
                 }),
             })
@@ -686,10 +689,13 @@ suite('buildPolicy writes', () => {
                                     rules: { allow: [draft] },
                                 },
                             },
-                            create: { rules: { allow: [draft] }, after: { mustRead: 'envelope' } },
+                            create: {
+                                rules: { allow: [draft] },
+                                after: { keepsVisible: 'envelope' },
+                            },
                             update: { allow: [draft] },
                             delete: { allow: [draft] },
-                            ops: { edit: { groups: ['all'], after: { mustRead: 'envelope' } } },
+                            ops: { edit: { groups: ['all'], after: { keepsVisible: 'envelope' } } },
                         },
                     };
                 },

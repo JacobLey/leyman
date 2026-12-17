@@ -607,7 +607,7 @@ suite('Paging', () => {
                     immutable: [],
                     facts: [],
                     code: [],
-                    views: { read: { columns: ['ws', 'id'], allow: [], deny: [], near: [] } },
+                    views: { read: { columns: ['ws', 'id'], allow: [], deny: [], boundary: [] } },
                 },
             },
         });
@@ -720,9 +720,9 @@ suite('Paging', () => {
                         { name: 'alsoEven', condition: { code: 'even' } },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
-                full: { columns: ['id', 'level'], allow: [], deny: [], near: [] },
+                full: { columns: ['id', 'level'], allow: [], deny: [], boundary: [] },
             }),
             { code: scopeLabCode }
         );

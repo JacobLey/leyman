@@ -97,7 +97,7 @@ const view = (columns: readonly string[], pool: readonly Condition[]) =>
         columns: fc.constant(columns),
         allow: rules('allow', pool, 3),
         deny: rules('deny', pool, 2),
-        near: rules('near', pool, 2),
+        boundary: rules('boundary', pool, 2),
     });
 
 /**

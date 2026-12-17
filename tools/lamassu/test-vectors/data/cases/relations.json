@@ -889,7 +889,7 @@
       "audit": []
     },
     {
-      "name": "A service's scope reads its near rules, and widens at a fact with no relation",
+      "name": "A service's scope reads its boundary rules, and widens at a fact with no relation",
       "policy": "relations",
       "world": {
         "facts": {
@@ -1033,7 +1033,7 @@
             ],
             "widened": [
               {
-                "path": "/resources/doc/views/main/near/1/condition",
+                "path": "/resources/doc/views/main/boundary/1/condition",
                 "reason": "opaque-fact"
               }
             ],

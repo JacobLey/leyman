@@ -161,10 +161,10 @@ const meaningless: readonly (readonly [string, Changes, string, string])[] = [
         'Deny rule "legalHold" is declared twice',
     ],
     [
-        'a near rule declared twice',
-        [[`${doc}/views/body/near/1/name`, 'author']],
-        `${doc}/views/body/near/1/name`,
-        'Near rule "author" is declared twice',
+        'a boundary rule declared twice',
+        [[`${doc}/views/body/boundary/1/name`, 'author']],
+        `${doc}/views/body/boundary/1/name`,
+        'Boundary rule "author" is declared twice',
     ],
     [
         'a code rule without an implementation',
@@ -732,7 +732,7 @@ suite('analyze', () => {
                     views: {
                         main: {
                             columns: ['roomId', 'day'],
-                            near: [],
+                            boundary: [],
                             allow: [
                                 {
                                     name: 'open',
@@ -754,7 +754,7 @@ suite('analyze', () => {
                                 },
                             ],
                         },
-                        peek: { columns: ['roomId', 'day'], allow: [], deny: [], near: [] },
+                        peek: { columns: ['roomId', 'day'], allow: [], deny: [], boundary: [] },
                     },
                 },
             ],
@@ -827,7 +827,7 @@ suite('analyze', () => {
                 {
                     columns: ['id'],
                     allow: [],
-                    near: [],
+                    boundary: [],
                     deny: [
                         {
                             name: 'self',
@@ -843,7 +843,7 @@ suite('analyze', () => {
         expect(policy.required.loaders).to.deep.equal(['document']);
     });
 
-    test('Lists delegations, including those of near rules, and their depth', () => {
+    test('Lists delegations, including those of boundary rules, and their depth', () => {
         const policy = compile([]);
         // Resources in code-unit order, whatever order the document lists them in
         expect(policy.delegations).to.deep.equal([

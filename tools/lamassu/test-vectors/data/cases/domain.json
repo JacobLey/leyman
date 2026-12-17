@@ -5249,7 +5249,7 @@
       "audit": []
     },
     {
-      "name": "A service acting about a subject uses near rules, and deny rules still apply",
+      "name": "A service acting about a subject uses boundary rules, and deny rules still apply",
       "policy": "domain",
       "world": {
         "facts": {
@@ -5504,7 +5504,7 @@
               "view": "body",
               "decision": "allow",
               "decidedBy": {
-                "kind": "near",
+                "kind": "boundary",
                 "rule": "member"
               },
               "definite": true,
@@ -5521,12 +5521,12 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 }
@@ -5541,7 +5541,7 @@
               "view": "body",
               "decision": "allow",
               "decidedBy": {
-                "kind": "near",
+                "kind": "boundary",
                 "rule": "author"
               },
               "definite": true,
@@ -5558,12 +5558,12 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "no"
                 }
@@ -5578,7 +5578,7 @@
               "view": "body",
               "decision": "allow",
               "decidedBy": {
-                "kind": "near",
+                "kind": "boundary",
                 "rule": "author"
               },
               "definite": true,
@@ -5595,12 +5595,12 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "no"
                 }
@@ -5632,12 +5632,12 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 }
@@ -10896,7 +10896,7 @@
               "view": "envelope",
               "decision": "allow",
               "decidedBy": {
-                "kind": "near",
+                "kind": "boundary",
                 "rule": "orgMember"
               },
               "definite": true,
@@ -10908,17 +10908,17 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "allow"
                 }
@@ -10949,12 +10949,12 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 }
@@ -10969,7 +10969,7 @@
               "view": "envelope",
               "decision": "allow",
               "decidedBy": {
-                "kind": "near",
+                "kind": "boundary",
                 "rule": "author"
               },
               "definite": true,
@@ -10981,17 +10981,17 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "allow"
                 }
@@ -11022,12 +11022,12 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 }
@@ -11042,7 +11042,7 @@
               "view": "envelope",
               "decision": "allow",
               "decidedBy": {
-                "kind": "near",
+                "kind": "boundary",
                 "rule": "author"
               },
               "definite": true,
@@ -11054,17 +11054,17 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "allow"
                 }
@@ -11095,12 +11095,12 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 }
@@ -11115,7 +11115,7 @@
               "view": "envelope",
               "decision": "allow",
               "decidedBy": {
-                "kind": "near",
+                "kind": "boundary",
                 "rule": "author"
               },
               "definite": true,
@@ -11127,17 +11127,17 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "allow"
                 }
@@ -11168,12 +11168,12 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 }
@@ -11345,7 +11345,7 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "documentBody",
                   "outcome": "unknown",
                   "causes": [
@@ -11374,7 +11374,7 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "documentBody",
                   "outcome": "unknown",
                   "causes": [
@@ -11404,7 +11404,7 @@
                   "outcome": "deny"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "documentBody",
                   "outcome": "unknown",
                   "causes": [
@@ -13800,17 +13800,17 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "outside-scope"
                 }
@@ -13841,12 +13841,12 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 }
@@ -13872,17 +13872,17 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "outside-scope"
                 }
@@ -13913,12 +13913,12 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 }
@@ -13944,17 +13944,17 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "outside-scope"
                 }
@@ -13985,12 +13985,12 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 }
@@ -14016,17 +14016,17 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "outside-scope"
                 }
@@ -14057,12 +14057,12 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "outside-scope"
                 }
@@ -14177,7 +14177,7 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "documentBody",
                   "outcome": "outside-scope"
                 }
@@ -14203,7 +14203,7 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "documentBody",
                   "outcome": "outside-scope"
                 }
@@ -14229,7 +14229,7 @@
                   "outcome": "outside-scope"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "documentBody",
                   "outcome": "outside-scope"
                 }
@@ -15473,17 +15473,17 @@
                   "outcome": "deny"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "no"
                 }
@@ -15517,12 +15517,12 @@
                   "outcome": "deny"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 }
@@ -15551,17 +15551,17 @@
                   "outcome": "deny"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "no"
                 }
@@ -15595,12 +15595,12 @@
                   "outcome": "deny"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 }
@@ -15629,17 +15629,17 @@
                   "outcome": "deny"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "no"
                 }
@@ -15673,12 +15673,12 @@
                   "outcome": "deny"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 }
@@ -15707,17 +15707,17 @@
                   "outcome": "deny"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "orgMember",
                   "outcome": "no"
                 }
@@ -15751,12 +15751,12 @@
                   "outcome": "deny"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "author",
                   "outcome": "allow"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "member",
                   "outcome": "allow"
                 }
@@ -15873,7 +15873,7 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "documentBody",
                   "outcome": "no"
                 }
@@ -15899,7 +15899,7 @@
                   "outcome": "no"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "documentBody",
                   "outcome": "no"
                 }
@@ -15926,7 +15926,7 @@
                   "outcome": "deny"
                 },
                 {
-                  "kind": "near",
+                  "kind": "boundary",
                   "rule": "documentBody",
                   "outcome": "no"
                 }

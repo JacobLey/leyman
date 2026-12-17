@@ -223,10 +223,10 @@ const keyIdOf = (
 };
 
 /**
- * Which rules decide a view besides its deny rules: its allow rules, the resource's near rules (a service), or none (an
+ * Which rules decide a view besides its deny rules: its allow rules, the resource's boundary rules (a service), or none (an
  * unbounded service).
  */
-type Play = 'allow' | 'near' | 'unbounded';
+type Play = 'allow' | 'boundary' | 'unbounded';
 
 // Checks that don't narrow, for arguments that are typed but may not match their types at run time
 const isObject = (value: unknown): boolean =>
@@ -263,7 +263,7 @@ const functionArgument = <F extends (...args: never[]) => unknown>(
 
 const playOf = (principal: Principal): Play => {
     if (principal.kind === 'service') {
-        return 'near';
+        return 'boundary';
     }
     return principal.kind === 'unbounded-service' ? 'unbounded' : 'allow';
 };
@@ -496,7 +496,7 @@ const unsafeReason = (call: string, options: unknown): string => {
 type Mode = 'copy' | 'explain' | 'normal';
 
 /**
- * The columns deciding some views reads from a row: the key, and the columns of every deny, allow and near rule of the
+ * The columns deciding some views reads from a row: the key, and the columns of every deny, allow and boundary rule of the
  * views (whoever asks, so a row that works for one principal works for every one), including those of other views of
  * the same row they delegate to.
  *
@@ -513,7 +513,7 @@ const columnsFor = (
     const columns = new Set(resource.key);
     for (const view of views) {
         // Every rule of the view, whoever asks: the rows a call needs never depend on the principal or its scope
-        for (const rule of [...view.deny, ...view.allow, ...view.near]) {
+        for (const rule of [...view.deny, ...view.allow, ...view.boundary]) {
             if (evaluation === 'copy' && !rule.copySafe) {
                 continue;
             }
@@ -637,7 +637,7 @@ export const createRuntimeGate = (
     }
     const play = playOf(principal);
     // A service writing about its subject writes no more than the subject may: it plays the subject's allow rules
-    const writePlay: Play = play === 'near' ? 'allow' : play;
+    const writePlay: Play = play === 'boundary' ? 'allow' : play;
     const context: LoaderContext = { subject, now };
     // A sink that throws fails creation; one that rejects fails every call, each of which awaits it first. The
     // rejection is caught here and rethrown by each call, so a gate never called leaves none unhandled
@@ -719,7 +719,7 @@ export const createRuntimeGate = (
         if (rules === 'allow') {
             return view.allow;
         }
-        return rules === 'near' ? view.near : [];
+        return rules === 'boundary' ? view.boundary : [];
     };
     /**
      * The verdict for a key with no row: denied, by nothing but its absence, with no rule evaluated.
@@ -1210,7 +1210,7 @@ export const createRuntimeGate = (
                 decidedBy:
                     held === null
                         ? { kind: 'unbounded-service' }
-                        : { kind: held.rule.kind as 'allow' | 'near', rule: held.rule.name },
+                        : { kind: held.rule.kind as 'allow' | 'boundary', rule: held.rule.name },
                 definite: true,
                 tier,
             };

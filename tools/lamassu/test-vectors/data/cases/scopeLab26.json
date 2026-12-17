@@ -931,7 +931,7 @@
             ],
             "widened": [
               {
-                "path": "/resources/item/views/base/near/1/condition",
+                "path": "/resources/item/views/base/boundary/1/condition",
                 "reason": "two-row-facts"
               },
               {

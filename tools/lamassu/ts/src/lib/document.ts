@@ -73,7 +73,7 @@ export type Condition =
     | { readonly visible: { readonly view: string; readonly via: readonly string[] } };
 
 /**
- * One allow, deny or near rule.
+ * One allow, deny or boundary rule.
  */
 export interface RuleDocument {
     readonly name: string;
@@ -85,14 +85,14 @@ export interface RuleDocument {
 }
 
 /**
- * A view: a group of columns (always including the key), with the rules that decide who sees it. `near` rules replace
+ * A view: a group of columns (always including the key), with the rules that decide who sees it. `boundary` rules replace
  * the allow rules for a service acting about a subject; a view with none allows such a service nothing.
  */
 export interface ViewDocument {
     readonly columns: readonly string[];
     readonly allow: readonly RuleDocument[];
     readonly deny: readonly RuleDocument[];
-    readonly near: readonly RuleDocument[];
+    readonly boundary: readonly RuleDocument[];
 }
 
 /**
@@ -139,9 +139,11 @@ export interface RuleSetDocument {
 
 /**
  * What must hold for the writer once a write is made, decided on the row it makes, before anything is written: it can
- * still read a view (`mustRead`), or it may lose sight of the row, for the reason given (a hand-off).
+ * still read a view (`keepsVisible`), or it may lose sight of the row, for the reason given (a hand-off).
  */
-export type AfterDocument = { readonly mayLoseVisibility: string } | { readonly mustRead: string };
+export type AfterDocument =
+    | { readonly keepsVisible: string }
+    | { readonly mayLoseVisibility: string };
 
 /**
  * One allowed change of a transition table: from one value of the group's column to another.
@@ -544,7 +546,7 @@ const after = (value: unknown, path: string): void => {
         }
         return;
     }
-    identifier(object(value, path, ['mustRead']).mustRead, `${path}/mustRead`);
+    identifier(object(value, path, ['keepsVisible']).keepsVisible, `${path}/keepsVisible`);
 };
 
 const scalarLiteral = (value: unknown, path: string): void => {
@@ -658,11 +660,11 @@ const resource = (value: unknown, path: string): void => {
     const views = nameMap(doc.views, `${path}/views`);
     for (const [name, view] of sortedEntries(views)) {
         const at = `${path}/views/${name}`;
-        const viewDoc = object(view, at, ['columns', 'allow', 'deny', 'near']);
+        const viewDoc = object(view, at, ['columns', 'allow', 'deny', 'boundary']);
         names(viewDoc.columns, `${at}/columns`, true);
         rules(viewDoc.allow, `${at}/allow`);
         rules(viewDoc.deny, `${at}/deny`);
-        rules(viewDoc.near, `${at}/near`);
+        rules(viewDoc.boundary, `${at}/boundary`);
     }
     if (Object.hasOwn(doc, 'writes')) {
         writes(doc.writes, `${path}/writes`);

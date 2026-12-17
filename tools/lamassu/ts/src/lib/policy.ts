@@ -130,7 +130,7 @@ export const definePolicy = (
 ): Policy => compilePolicy(policy, options.code ?? {});
 
 /**
- * Closes a scope over delegation: the views and write ops listed, then every view their rules (deny, allow and near)
+ * Closes a scope over delegation: the views and write ops listed, then every view their rules (deny, allow and boundary)
  * reach through `visible`, directly or through others, each once, in the order first reached. A write op reaches its
  * target, its after view and the views its rules delegate to. A delegated or service principal sees a
  * view only if every view it delegates to is in its scope too, since a delegation outside the scope is unknown (which

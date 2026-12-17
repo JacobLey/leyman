@@ -30,8 +30,8 @@ A **policy** says who may see which parts of which rows, and who may write them 
   with a null column matches no row, and neither does any key of a `keyAndSubject` fact when there is no subject: the
   fact then has its **absent value** (an empty set, null, false), and the gate doesn't ask the loader (section 7.5).
   A relation is what lets the gate's decision be written as a query (section 12).
-- A **rule** is a named condition. Each view has **allow** rules, **deny** rules and **near** rules; near rules
-  replace the view's allow rules for a service acting about a subject, so a view without near rules allows such a
+- A **rule** is a named condition. Each view has **allow** rules, **deny** rules and **boundary** rules; boundary rules
+  replace the view's allow rules for a service acting about a subject, so a view without boundary rules allows such a
   service nothing.
 - A **delegation** `visible(view, via)` is a condition that holds when the principal may see `view` of the row whose
   key is the values of the `via` columns (an attachment is visible when its document's body is). It is false only when
@@ -60,7 +60,7 @@ Resource    = { "key": [Name ...1+], "columns": { Name: ValueType ... }, "immuta
                              "relation"?: "key" | "keyAndSubject" } ... ],
                 "code": [ { "name": Name, "columns": [Name ...], "facts": [Name ...] } ... ],
                 "views": { Name: { "columns": [Name ...1+], "allow": [Rule ...], "deny": [Rule ...],
-                                   "near": [Rule ...] } ... },
+                                   "boundary": [Rule ...] } ... },
                 "writes"?: Writes }                                                      (section 14)
 Rule        = { "name": Name, "condition": Condition, "reason"?: non-blank string }
 ValueType   = "string" | "integer" | "boolean" | "timestamp" | "set<string>" | "set<integer>", each optionally
@@ -121,20 +121,20 @@ Checking has two stages, each reporting the first error it finds as `(kind, path
      5. code rule names are distinct; then each code rule, in order: each of its columns exists, then each of its
         facts is a viewer fact or one of the resource's row facts;
      6. each view, in name order: each of its columns exists, then it includes each key column (in key order), then
-        rule names are distinct within its deny rules, then within its allow rules, then within its near rules.
+        rule names are distinct within its deny rules, then within its allow rules, then within its boundary rules.
    - Code rule implementations, by resource then name, each in name order: none is given for a code rule the resource
      doesn't declare, including for a resource the policy doesn't have.
    - Then for each resource, in name order:
-     - every rule, in order (views in name order, each view's deny rules, then allow rules, then near rules), its
+     - every rule, in order (views in name order, each view's deny rules, then allow rules, then boundary rules), its
        condition walked depth first and operands left to right: each column, fact and code rule it names exists, and
        each delegation names an existing resource, then an existing view of it, via existing columns (each in
        order), as many as the target's key, each a scalar of the type of the matching key column (each in order);
      - each declared code rule has an implementation;
      - every rule, in the same order, type-checks (below);
      - its writes, when it has them, mean something (section 14).
-   - The delegation graph is acyclic: view A delegates to view B when a deny, allow or near rule of A contains
+   - The delegation graph is acyclic: view A delegates to view B when a deny, allow or boundary rule of A contains
      `visible(B, ...)`. The graph is walked depth first from each view in turn (resources in name order, views in name
-     order), following each view's delegation targets in order of first appearance (its deny, then allow, then near
+     order), following each view's delegation targets in order of first appearance (its deny, then allow, then boundary
      rules, each rule's delegations in tier order); a cycle is reported at the view where the walk first meets it
      again.
 
@@ -217,7 +217,7 @@ delegation to a view outside the principal's scope or decided on unknowns. Each 
 `null`, `missing-source` and `outside-scope`: a comparison's are its operands', an `and` or `or`'s those of its unknown
 parts, a `not`'s its part's.
 
-**Unknown always resolves against access.** An allow or near rule that is unknown doesn't hold; a deny rule that is
+**Unknown always resolves against access.** An allow or boundary rule that is unknown doesn't hold; a deny rule that is
 unknown holds. So a missing fact, a null where a value was expected, or a narrower scope can only remove rows, never add
 them. Write `and(not(isNull(x)), ...)` where null should simply mean false.
 
@@ -227,12 +227,12 @@ These are computed from the policy alone, and are part of conformance (`describe
 
 **Tiers.** Each resource has a tier list: the facts its rules read, each loaded in its own tier.
 
-1. Viewer facts read by any of the resource's rules (deny, allow or near, any view), in the policy's `facts` order.
+1. Viewer facts read by any of the resource's rules (deny, allow or boundary, any view), in the policy's `facts` order.
 2. Then row facts read by any of its rules, in the resource's `facts` order.
 3. Then delegations its rules contain, one entry per distinct `(view, via)`, named
    `visible(<resource>.<view>, via <col>, <col>)` (via columns joined by `", "`), sorted by name in code-unit order.
 
-Within each of the three, the entries read only by allow and near rules come first, then those read by any deny rule
+Within each of the three, the entries read only by allow and boundary rules come first, then those read by any deny rule
 (of any view), each group keeping the order above. Deny rules rarely hold, so a row that no rule in play can allow is
 decided `no-allow` (section 7.4) before anything only a deny rule needs is loaded for it.
 
@@ -258,7 +258,7 @@ in a deny rule.
 
 **Delegations** lists every edge of the delegation graph (section 3) as `{from, to}` view ids, grouped by the view
 they leave (resources in name order, each resource's views in name order), each view's edges in the order the cycle
-check follows them: its targets in order of first appearance in its deny, then allow, then near rules, each rule's
+check follows them: its targets in order of first appearance in its deny, then allow, then boundary rules, each rule's
 delegations in tier order. It is a list of edges by source, not the order a walk meets them. **Delegation depth** is
 the longest chain of edges (0 with none).
 
@@ -268,7 +268,7 @@ section 12 widens: a code rule (`code`), a delegation under an odd number of `no
 reading row facts, judged in this order: two different row facts (`two-row-facts`), a row fact that declares no relation
 (`opaque-fact`), one set fact twice (`two-row-facts`); each `{path, reason}` with the leaf's JSON pointer, in walk order
 (depth first, parts in order). Delegations count as exact here. A view's has one entry per kind of principal (`user`,
-for users and delegated principals, whose allow rules are in play; `service`, near rules; `unboundedService`, none): the
+for users and delegated principals, whose allow rules are in play; `service`, boundary rules; `unboundedService`, none): the
 widened leaves of its deny rules and rules in play, in declaration order (deny rules first), each followed by those of
 the views it delegates to (not under a `not`), each view walked once, and each leaf listed once. `exact` is true when
 the list is empty. A scope derived at run time is exact wherever its views' entries for its principal are, and may be
@@ -283,7 +283,7 @@ Description = { "required": { "viewerFacts": [Name ...], "rowFacts": { Name: [Na
                 "resources": { Name: { "tiers": [Tier ...], "writes"?: WritesInfo,      (section 14)
                                        "views": { Name: { "columns": [Name ...],
                                                           "allow": [RuleInfo ...], "deny": [RuleInfo ...],
-                                                          "near": [RuleInfo ...],
+                                                          "boundary": [RuleInfo ...],
                                                           "scope": { "user": Exactness, "service": Exactness,
                                                                      "unboundedService": Exactness } } ... } } ... } }
 Tier        = { "tier": integer, "readByDeny": boolean } and one of
@@ -355,7 +355,7 @@ then audits an unbounded-service principal.
 | ------------------- | ------------------------- | ------- | --------------------------- |
 | `user`              | `id`                      | `id`    | the view's allow rules      |
 | `delegated`         | `user`, `agent`, `scope`  | `user`  | the view's allow rules      |
-| `service`           | `name`, `about`, `scope`  | `about` | the view's near rules       |
+| `service`           | `name`, `about`, `scope`  | `about` | the view's boundary rules   |
 | `unbounded-service` | `name`, `reason`, `scope` | null    | none: allowed unless denied |
 
 Deny rules always apply. `scope` is a list of view ids (`resource.view`) and write op ids (`resource.create`,
@@ -363,14 +363,14 @@ Deny rules always apply. `scope` is a list of view ids (`resource.view`) and wri
 hop is unknown (section 6), so a delegated principal never exceeds the intersection of its scope and the user's rights,
 in a deny rule or under a `not` too. A write op outside it denies every check of that op's rule sets. Every id in a
 scope names a view or write op of the policy (else `usage`); an id listed twice counts once. In a write's decision, a
-service plays its subject's allow rules, not its near rules (section 14). The subject has the policy's subject type, and
+service plays its subject's allow rules, not its boundary rules (section 14). The subject has the policy's subject type, and
 `name`, `agent` and `reason` are non-blank strings (section 2). A principal has exactly the fields of its kind: any
 other field is a `usage` error, as for sources, since a `user` carrying a `scope` would otherwise keep the user's full
 rights. A field holding the language's absent value is not given.
 
 A scope is used as given, never widened: a view in it whose rules delegate to a view outside it sees less than the view
 alone would suggest. An implementation offers **closing** a scope, an explicit call that returns the ids listed followed
-by every view their deny, allow and near rules reach through `visible`, directly or through others, each once in the
+by every view their deny, allow and boundary rules reach through `visible`, directly or through others, each once in the
 order first reached (a write op reaches the views `describePolicy` lists for it, section 14, and on from them), so the
 app can grant a view in full and still see in its own code exactly what it granted.
 
@@ -409,7 +409,7 @@ required views, then its optional views, each in the order given. Naming no requ
 twice is a `usage` error.
 
 Rows handed in must have, valid for their types, the key, the columns of the requested views, and the columns of every
-deny, allow and near rule of those views (section 5), and likewise of every view they reach by self-delegation;
+deny, allow and boundary rule of those views (section 5), and likewise of every view they reach by self-delegation;
 otherwise it's a `row` error. The columns needed depend only on the views, never on the principal or its scope, so a
 view outside the scope needs its columns too. `fromCopies` needs only the key, the views' columns, and the columns of
 their copy-safe rules (section 10).
@@ -516,7 +516,7 @@ A **step**:
    held.
 4. If still undecided:
    - if a rule held, or the principal is an unbounded service, and no deny rule is without an outcome: `allow`,
-     decidedBy that rule (`allow`, or `near` for a service), or `unbounded-service`; always definite;
+     decidedBy that rule (`allow`, or `boundary` for a service), or `unbounded-service`; always definite;
    - otherwise, unless the principal is an unbounded service (which has no rules in play, and waits for its deny
      rules), if every rule in play has an outcome and none held: `deny`, decidedBy `no-allow` (even with deny rules
      still pending: nothing could allow it), definite when every rule in play is `no`.
@@ -558,7 +558,7 @@ load-log entry. A fact that declares no relation is asked for every key, null co
 
 A gate memoizes, for its lifetime: viewer facts; row facts by (resource, fact, key); rows by (resource, key); and the
 standings of delegations that aren't self-delegations, by (rules in play, view, key): a service's standings in a read
-(near rules) and in a write (its subject's allow rules, section 14) are kept apart. A self-delegation's target is the
+(boundary rules) and in a write (its subject's allow rules, section 14) are kept apart. A self-delegation's target is the
 row at hand, whose contents can differ between calls, so its standing is never memoized; nor are verdicts. A memoized
 value counts as loaded for every row with that key, from its tier on (section 6), so memoized values never change a
 decision: results don't depend on what was asked before.
@@ -668,16 +668,16 @@ fetcher always gets the key. A seal is a function of the binding, so the test ve
 
 ```text
 Verdict   = { "resource", "key", "view", "decision": "allow" | "deny" | "recheck",
-              "decidedBy": { "kind": "allow" | "deny" | "near", "rule": Name }
+              "decidedBy": { "kind": "allow" | "deny" | "boundary", "rule": Name }
                          | { "kind": "no-allow" | "outside-scope" | "unbounded-service" | "needs-fresh-row"
                                      | "not-found" },
               "definite": boolean,
               "tier": integer,
               "rules": [ RuleOutcome ...],
               "reasons": [string ...] }
-RuleOutcome = { "kind": "deny" | "allow" | "near", "rule": Name,
+RuleOutcome = { "kind": "deny" | "allow" | "boundary", "rule": Name,
                 "outcome": "allow" | "deny" | "no" | "not-evaluated" | "needs-fresh-row" | "outside-scope" }
-            | { "kind": "deny" | "allow" | "near", "rule": Name, "outcome": "unknown",
+            | { "kind": "deny" | "allow" | "boundary", "rule": Name, "outcome": "unknown",
                 "causes": [Cause ...1+], "missingFacts"?: [Name ...1+] }
 Cause     = "missing-source" | "null" | "outside-scope"
 ```
@@ -996,7 +996,7 @@ RuleSet     = { "allow": [Rule ...], "deny": [Rule ...] }
 Group       = { "columns": [Name ...1+], "rules": RuleSet }
             | { "columns": [Name ...1+], "transitions": [ { "from": Scalar, "to": Scalar, "rules": RuleSet } ...1+ ] }
             | { "columns": [Name ...1+], "leave": RuleSet, "enter": RuleSet }
-After       = { "mustRead": Name } | { "mayLoseVisibility": non-blank string }
+After       = { "keepsVisible": Name } | { "mayLoseVisibility": non-blank string }
 Scalar      = string | safe integer | boolean
 ```
 
@@ -1016,7 +1016,7 @@ plain `rules`; each is then held to that form's keys.
   lists the groups it may change, and an update request names one. Op ids, `resource.create`, `resource.delete` and
   `resource.<op>`, are what a scope lists (section 7.1).
 - `after` says what holds for the writer once the write is made, decided on the row it leaves before anything is
-  written: it can still read the view `mustRead`, or it **may lose visibility** of the row, for the reason given (a
+  written: it can still read the view `keepsVisible`, or it **may lose visibility** of the row, for the reason given (a
   hand-off: moving a document to a folder the writer can't see).
 - `upsert` allows upserts, scoped by `scopedBy`: a key column with reference rules, checked before the gate looks for
   the row (below).
@@ -1040,8 +1040,8 @@ After a resource's views (section 3), its writes are checked, each error at the 
    (`.../transitions/<i>`).
 4. Every column that isn't immutable is in a group, in code-unit order (`/writes/groups`).
 5. Each op, by name: its name isn't `create`, `delete` or `upsert`, then isn't a view's (`/writes/ops/<o>`); each of
-   its groups, in order, exists (`.../groups/<i>`); its `mustRead`, if any, is a view (`.../after/mustRead`).
-6. `create`'s `mustRead`, if any, is a view (`/writes/create/after/mustRead`); then no view is named `create` or
+   its groups, in order, exists (`.../groups/<i>`); its `keepsVisible`, if any, is a view (`.../after/keepsVisible`).
+6. `create`'s `keepsVisible`, if any, is a view (`/writes/create/after/keepsVisible`); then no view is named `create` or
    `delete` (`/writes`).
 7. `scopedBy` is a key column, then has reference rules (`/writes/upsert/scopedBy`).
 8. The rule sets, walked in this order: references by column; groups by name (a group's `rules`, its transitions'
@@ -1057,23 +1057,26 @@ numbers, so a write decides a view exactly as a read does.
 **Description.** `describePolicy` gives a resource with writes:
 
 ```text
-WritesInfo = { "tiers": [Tier ...], "ops": { Name: { "columns": [Name ...], "views": [ViewId ...] } ... } }
+WritesInfo = { "tiers": [Tier ...],
+               "ops": { Name: { "columns": [Name ...], "views": [ViewId ...], "mayLoseVisibility"?: string } ... } }
 ```
 
-`tiers` are only the tiers writes add. `ops` lists `create`, `delete`, then the named ops by name. An op's `columns` are
+`tiers` are only the tiers writes add. `ops` lists `create`, `delete`, then the named ops by name. An op whose `after`
+is `mayLoseVisibility` has its reason there, so a reader of the description sees which writes may lose sight of a row and
+why; the others have no such field. An op's `columns` are
 those of its groups (by group name, each group's in order; none for `create` and `delete`), and its `views` the views
-its decision may read: for `create`, its `mustRead`, then the views its rules and every reference's delegate to; for
-`delete`, the target, then those of its rules; for a named op, the target and its `mustRead`, then those of `update`, of
+its decision may read: for `create`, its `keepsVisible`, then the views its rules and every reference's delegate to; for
+`delete`, the target, then those of its rules; for a named op, the target and its `keepsVisible`, then those of `update`, of
 its groups' rule sets and of the references of its columns. Delegations are listed per rule, deny rules first, in tier
 order, each view once where it first appears.
 
 ### 14.2 Deciding a write
 
 A write is decided as a read is (section 7.4), in normal mode, with each **check** a unit: a row, and a view or a rule
-set. A rule set is decided as a view would be with its allow rules as allow rules and no near rules, and is in the
+set. A rule set is decided as a view would be with its allow rules as allow rules and no boundary rules, and is in the
 principal's scope when the write's op is. So an unknown rule resolves against the write as it does against a read: an
 unknown allow rule doesn't hold and an unknown deny rule does. In a write, a `service` principal plays its subject's
-allow rules wherever a read would play its near rules: in the rule sets, the target and `after` views, the views asked
+allow rules wherever a read would play its boundary rules: in the rule sets, the target and `after` views, the views asked
 for, and every delegation decided inside them. A service writing about a user so writes no more than that user may,
 within its scope. An `unbounded-service` is allowed unless a deny rule holds, as in a read.
 
@@ -1089,7 +1092,7 @@ The checks of one row, in order:
    value differs from its value as it is (sets by their elements); setting a column to its value changes nothing.
 4. `reference:<c>`, for each reference column, by name, that a create sets or an update changes, on the row as it is
    left, unless the new value is null.
-5. `after:<v>`, the op's `mustRead` view, on the row as it is left (create and update).
+5. `after:<v>`, the op's `keepsVisible` view, on the row as it is left (create and update).
 6. `view:<v>`, each view asked for (below), in order, on the row as it is left.
 
 Every check of a row is decided, so a forbidden write lists every check that denied it. The checks of a request are

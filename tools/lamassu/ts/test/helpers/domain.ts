@@ -47,7 +47,7 @@ export const domainDocument = {
                             reason: 'suspended',
                         },
                     ],
-                    near: [
+                    boundary: [
                         {
                             name: 'member',
                             condition: {
@@ -146,7 +146,7 @@ export const domainDocument = {
                             reason: 'suspended',
                         },
                     ],
-                    near: [
+                    boundary: [
                         {
                             name: 'author',
                             condition: { eq: [{ column: 'createdBy' }, { context: 'subject' }] },
@@ -222,7 +222,7 @@ export const domainDocument = {
                             reason: 'suspended',
                         },
                     ],
-                    near: [
+                    boundary: [
                         {
                             name: 'author',
                             condition: { eq: [{ column: 'createdBy' }, { context: 'subject' }] },
@@ -259,7 +259,7 @@ export const domainDocument = {
                             reason: 'malware',
                         },
                     ],
-                    near: [
+                    boundary: [
                         {
                             name: 'documentBody',
                             condition: { visible: { view: 'document.body', via: ['documentId'] } },

@@ -100,10 +100,10 @@ export interface Scope {
 }
 
 /**
- * Whose rules are in play: allow rules (users and delegated principals), near rules (a service about a subject), or
+ * Whose rules are in play: allow rules (users and delegated principals), boundary rules (a service about a subject), or
  * none (an unbounded service, allowed unless denied).
  */
-export type ScopePlay = 'allow' | 'near' | 'unbounded';
+export type ScopePlay = 'allow' | 'boundary' | 'unbounded';
 
 /**
  * What a derivation knows about the request.
@@ -691,7 +691,7 @@ export const createScopeDeriver = (context: ScopeContext): ScopeDeriver => {
         if (context.play === 'unbounded') {
             return { branches: [exactly(TRUE)], denies };
         }
-        const kind = context.play === 'allow' ? 'allow' : 'near';
+        const kind = context.play === 'allow' ? 'allow' : 'boundary';
         return {
             branches: doc[kind].map((rule, index) =>
                 derive(resource, rule.condition, false, `${at}/${kind}/${index}/condition`)
@@ -837,7 +837,7 @@ export const scopeViewerFacts = (
         seen.add(viewId);
         const [target, view] = viewIdParts(viewId);
         const doc = policy.document.resources[target]!.views[view]!;
-        const plays = { allow: doc.allow, near: doc.near, unbounded: [] };
+        const plays = { allow: doc.allow, boundary: doc.boundary, unbounded: [] };
         for (const rule of [...doc.deny, ...plays[play]]) {
             walk(rule.condition);
         }

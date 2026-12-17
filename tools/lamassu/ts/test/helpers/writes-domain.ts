@@ -145,7 +145,7 @@ export const writesDocument = {
                             },
                         ],
                     },
-                    after: { mustRead: 'envelope' },
+                    after: { keepsVisible: 'envelope' },
                 },
                 update: {
                     allow: [author(), member(), orgAdmin()],
@@ -153,9 +153,9 @@ export const writesDocument = {
                 },
                 delete: { allow: [author()], deny: [legalHold()] },
                 ops: {
-                    edit: { groups: ['content'], after: { mustRead: 'envelope' } },
-                    publish: { groups: ['status'], after: { mustRead: 'envelope' } },
-                    move: { groups: ['placement'], after: { mustRead: 'envelope' } },
+                    edit: { groups: ['content'], after: { keepsVisible: 'envelope' } },
+                    publish: { groups: ['status'], after: { keepsVisible: 'envelope' } },
+                    move: { groups: ['placement'], after: { keepsVisible: 'envelope' } },
                     handOff: {
                         groups: ['placement'],
                         after: { mayLoseVisibility: 'filing it where the writer may not see it' },
@@ -189,7 +189,7 @@ export const writesDocument = {
                         },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
             },
             writes: {
@@ -245,7 +245,7 @@ export const writesDocument = {
                     ],
                     deny: [],
                 },
-                ops: { regrant: { groups: ['access'], after: { mustRead: 'entry' } } },
+                ops: { regrant: { groups: ['access'], after: { keepsVisible: 'entry' } } },
                 upsert: { scopedBy: 'documentId' },
             },
         },

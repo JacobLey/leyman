@@ -229,7 +229,7 @@ suite('Scope', () => {
             columns,
             allow: ruleList('allow', rules.allow),
             deny: ruleList('deny', rules.deny),
-            near: [],
+            boundary: [],
         });
         const labScope = async (
             rules: {
@@ -535,7 +535,7 @@ suite('Scope', () => {
                                     },
                                 ],
                                 deny: [],
-                                near: [],
+                                boundary: [],
                             },
                         },
                     },
@@ -555,7 +555,7 @@ suite('Scope', () => {
                                     },
                                 ],
                                 deny: [],
-                                near: [],
+                                boundary: [],
                             },
                         },
                     },
@@ -575,7 +575,7 @@ suite('Scope', () => {
                                     },
                                 ],
                                 deny: [],
-                                near: [],
+                                boundary: [],
                             },
                             other: {
                                 columns: ['id', 'part'],
@@ -588,7 +588,7 @@ suite('Scope', () => {
                                     },
                                 ],
                                 deny: [],
-                                near: [],
+                                boundary: [],
                             },
                         },
                     },

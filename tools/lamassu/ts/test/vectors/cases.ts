@@ -249,7 +249,7 @@ const nullsPolicy = {
                         },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -289,7 +289,7 @@ const setsPolicy = {
                             condition: { intersects: [{ column: 'ranks' }, { literal: [2, 1] }] },
                         },
                     ],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -322,7 +322,7 @@ const wallsPolicy = {
                         },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -343,7 +343,7 @@ const wallsPolicy = {
                             reason: 'ethical-wall',
                         },
                     ],
-                    near: [],
+                    boundary: [],
                 },
                 clean: {
                     columns: ['id'],
@@ -356,7 +356,7 @@ const wallsPolicy = {
                         },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
                 home: {
                     columns: ['id'],
@@ -367,7 +367,7 @@ const wallsPolicy = {
                             condition: { ne: [{ column: 'orgId' }, { fact: 'homeOrg' }] },
                         },
                     ],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -420,7 +420,7 @@ const calendarPolicy = {
                             reason: 'frozen',
                         },
                     ],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -440,7 +440,7 @@ const calendarPolicy = {
                         },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -490,7 +490,7 @@ const settlePolicy = {
                             reason: 'locked',
                         },
                     ],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -510,7 +510,7 @@ const settlePolicy = {
                             condition: { visible: { view: 'secret.read', via: ['secretId'] } },
                         },
                     ],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -545,19 +545,19 @@ const codePolicy = {
                     columns: ['id', 'size'],
                     allow: [{ name: 'evenTicket', condition: { code: 'numberEven' } }],
                     deny: [{ name: 'oddSize', condition: { not: { code: 'sizeEven' } } }],
-                    near: [],
+                    boundary: [],
                 },
                 risky: {
                     columns: ['id'],
                     allow: [{ name: 'explodes', condition: { code: 'boom' } }],
                     deny: [{ name: 'oddSize', condition: { not: { code: 'sizeEven' } } }],
-                    near: [],
+                    boundary: [],
                 },
                 vipOnly: {
                     columns: ['id'],
                     allow: [{ name: 'forVip', condition: { code: 'isVip' } }],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -577,7 +577,7 @@ const codePolicy = {
                         },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -589,12 +589,12 @@ const via = (view: string) => ({ visible: { view, via: ['id'] } });
 const plainView = (
     allow: readonly unknown[],
     deny: readonly unknown[] = [],
-    near: readonly unknown[] = []
+    boundary: readonly unknown[] = []
 ) => ({
     columns: ['id'],
     allow,
     deny,
-    near,
+    boundary,
 });
 const plainResource = (views: Readonly<Record<string, unknown>>) => ({
     key: ['id'],
@@ -606,7 +606,7 @@ const plainResource = (views: Readonly<Record<string, unknown>>) => ({
 });
 
 // Only for its description: delegation edges are listed by source view, each view's targets in order of first
-// appearance (deny, allow, near rules; each rule's delegations in tier order), not in the order a walk meets them
+// appearance (deny, allow, boundary rules; each rule's delegations in tier order), not in the order a walk meets them
 const edgesPolicy = {
     lamassu: '0.1',
     subject: 'string',
@@ -674,7 +674,7 @@ const relationsPolicy = {
                         },
                     ],
                     deny: [],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -737,7 +737,7 @@ const relationsPolicy = {
                     deny: [
                         { name: 'held', condition: { eq: [{ fact: 'held' }, { literal: true }] } },
                     ],
-                    near: [
+                    boundary: [
                         {
                             name: 'owner',
                             condition: { eq: [{ column: 'ownerId' }, { context: 'subject' }] },
@@ -986,7 +986,7 @@ const relationCases: readonly VectorCase[] = [
         log: [{ fact: 'kinds' }],
     },
     {
-        name: "A service's scope reads its near rules, and widens at a fact with no relation",
+        name: "A service's scope reads its boundary rules, and widens at a fact with no relation",
         policy: 'relations',
         world: relationsWorld,
         principal: { kind: 'service', name: 'mailer', about: 8, scope: ['doc.main'] },
@@ -1686,7 +1686,7 @@ export const cases: readonly VectorCase[] = [
         ],
     },
     {
-        name: 'A service acting about a subject uses near rules, and deny rules still apply',
+        name: 'A service acting about a subject uses boundary rules, and deny rules still apply',
         policy: 'domain',
         world: domainWorld,
         principal: {
@@ -1703,9 +1703,9 @@ export const cases: readonly VectorCase[] = [
                 rows: documents,
                 views: ['body'],
                 expect: [
-                    'd1 body allow near:member 6',
-                    'd2 body allow near:author 6',
-                    'd3 body allow near:author 6',
+                    'd1 body allow boundary:member 6',
+                    'd2 body allow boundary:author 6',
+                    'd3 body allow boundary:author 6',
                     'd4 body deny deny:legalHold 6',
                 ],
             },
@@ -2566,7 +2566,7 @@ const tinyPolicy = {
                         },
                     ],
                     deny: [{ name: 'unnamed', condition: { const: false }, reason: 'hidden' }],
-                    near: [],
+                    boundary: [],
                 },
             },
         },
@@ -2592,21 +2592,21 @@ export const invalidPolicies: readonly {
     {
         name: 'A rule with two operators',
         policy: withChange(domainDocument, [
-            ['/resources/folder/views/envelope/near/0/condition/const', true],
+            ['/resources/folder/views/envelope/boundary/0/condition/const', true],
         ]),
         kind: 'shape',
-        path: '/resources/folder/views/envelope/near/0/condition',
+        path: '/resources/folder/views/envelope/boundary/0/condition',
     },
     {
         name: 'A float literal',
         policy: withChange(domainDocument, [
             [
-                '/resources/folder/views/envelope/near/0/condition',
+                '/resources/folder/views/envelope/boundary/0/condition',
                 { eq: [{ column: 'id' }, { literal: 1.5 }] },
             ],
         ]),
         kind: 'shape',
-        path: '/resources/folder/views/envelope/near/0/condition/eq/1/literal',
+        path: '/resources/folder/views/envelope/boundary/0/condition/eq/1/literal',
     },
     {
         name: 'A member name that is not a name, reported before any member value',
@@ -2711,31 +2711,31 @@ export const invalidPolicies: readonly {
         name: 'An unknown column',
         policy: withChange(domainDocument, [
             [
-                '/resources/folder/views/envelope/near/0/condition',
+                '/resources/folder/views/envelope/boundary/0/condition',
                 { isNull: { column: 'parentId' } },
             ],
         ]),
         kind: 'meaning',
-        path: '/resources/folder/views/envelope/near/0/condition/isNull/column',
+        path: '/resources/folder/views/envelope/boundary/0/condition/isNull/column',
     },
     {
         name: 'Ordering strings',
         policy: withChange(domainDocument, [
             [
-                '/resources/folder/views/envelope/near/0/condition',
+                '/resources/folder/views/envelope/boundary/0/condition',
                 { lt: [{ column: 'id' }, { column: 'name' }] },
             ],
         ]),
         kind: 'meaning',
-        path: '/resources/folder/views/envelope/near/0/condition/lt',
+        path: '/resources/folder/views/envelope/boundary/0/condition/lt',
     },
     {
         name: 'isNull of a value that is never null',
         policy: withChange(domainDocument, [
-            ['/resources/folder/views/envelope/near/0/condition', { isNull: { column: 'id' } }],
+            ['/resources/folder/views/envelope/boundary/0/condition', { isNull: { column: 'id' } }],
         ]),
         kind: 'meaning',
-        path: '/resources/folder/views/envelope/near/0/condition/isNull',
+        path: '/resources/folder/views/envelope/boundary/0/condition/isNull',
     },
     {
         name: 'A view without the key',
@@ -2749,7 +2749,7 @@ export const invalidPolicies: readonly {
         name: 'A delegation cycle',
         policy: withChange(domainDocument, [
             [
-                '/resources/folder/views/envelope/near/0/condition',
+                '/resources/folder/views/envelope/boundary/0/condition',
                 { visible: { view: 'document.envelope', via: ['id'] } },
             ],
         ]),

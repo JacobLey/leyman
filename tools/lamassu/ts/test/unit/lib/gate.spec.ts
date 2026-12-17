@@ -656,7 +656,7 @@ suite('gate', () => {
                                         condition: { eq: [{ fact: 'opaque' }, { literal: true }] },
                                     },
                                 ],
-                                near: [],
+                                boundary: [],
                             },
                         },
                     },
@@ -882,7 +882,7 @@ suite('gate', () => {
                                         condition: { eq: [{ fact: 'blocked' }, { literal: true }] },
                                     },
                                 ],
-                                near: [],
+                                boundary: [],
                             },
                             // Allowed exactly when the same row's `v` is definitely denied
                             w: {
@@ -896,7 +896,7 @@ suite('gate', () => {
                                     },
                                 ],
                                 deny: [],
-                                near: [],
+                                boundary: [],
                             },
                         },
                     },
@@ -920,7 +920,7 @@ suite('gate', () => {
                                     },
                                 ],
                                 deny: [],
-                                near: [],
+                                boundary: [],
                             },
                             p: {
                                 columns: ['id'],
@@ -933,7 +933,7 @@ suite('gate', () => {
                                         },
                                     },
                                 ],
-                                near: [],
+                                boundary: [],
                             },
                         },
                     },
@@ -1131,7 +1131,7 @@ suite('gate', () => {
                                     },
                                 ],
                                 deny: [],
-                                near: [],
+                                boundary: [],
                             },
                         },
                     },
@@ -1146,7 +1146,7 @@ suite('gate', () => {
                                 columns: ['id'],
                                 allow: [{ name: 'isOpen', condition: { code: 'open' } }],
                                 deny: [],
-                                near: [],
+                                boundary: [],
                             },
                         },
                     },
@@ -1237,7 +1237,7 @@ suite('gate', () => {
             ]);
         });
 
-        test('Replaces allow rules with near rules for a service, keeping deny rules', async () => {
+        test('Replaces allow rules with boundary rules for a service, keeping deny rules', async () => {
             const principal: Principal = {
                 kind: 'service',
                 name: 'mailer',
@@ -1248,12 +1248,12 @@ suite('gate', () => {
             const verdicts = await gate.explain('document', [d1, d4], { views: ['body'] });
             expect(verdicts.map(verdict => [verdict.decidedBy, outcomes(verdict)])).to.deep.equal([
                 [
-                    { kind: 'near', rule: 'author' },
+                    { kind: 'boundary', rule: 'author' },
                     [
                         'deny legalHold: no',
                         'deny suspended: no',
-                        'near author: allow',
-                        'near member: allow',
+                        'boundary author: allow',
+                        'boundary member: allow',
                     ],
                 ],
                 [
@@ -1261,8 +1261,8 @@ suite('gate', () => {
                     [
                         'deny legalHold: deny',
                         'deny suspended: no',
-                        'near author: no',
-                        'near member: allow',
+                        'boundary author: no',
+                        'boundary member: allow',
                     ],
                 ],
             ]);
@@ -1270,9 +1270,9 @@ suite('gate', () => {
             expect(envelope.map(verdict => outcomes(verdict))).to.deep.equal([
                 [
                     'deny suspended: no',
-                    'near author: allow',
-                    'near member: allow',
-                    'near orgMember: no',
+                    'boundary author: allow',
+                    'boundary member: allow',
+                    'boundary orgMember: no',
                 ],
             ]);
         });
@@ -1319,7 +1319,7 @@ suite('gate', () => {
                             ...domainDocument.resources.document.views,
                             body: {
                                 ...domainDocument.resources.document.views.body,
-                                near: [
+                                boundary: [
                                     {
                                         name: 'titled',
                                         condition: { eq: [{ column: 'title' }, { literal: 'x' }] },
@@ -1331,7 +1331,7 @@ suite('gate', () => {
                 },
             });
             const row = without(d1, 'title');
-            // Only a service's near rule reads title, yet a user, and a principal outside scope, must hand it in too
+            // Only a service's boundary rule reads title, yet a user, and a principal outside scope, must hand it in too
             for (const principal of [
                 ada,
                 { kind: 'delegated', user: 'ada', agent: 'bot', scope: ['folder.envelope'] },
@@ -1344,7 +1344,7 @@ suite('gate', () => {
             }
         });
 
-        test('Allows a service nothing on a view without near rules', async () => {
+        test('Allows a service nothing on a view without boundary rules', async () => {
             const { gate } = gateOf({
                 policy: definePolicy({
                     ...domainDocument,
@@ -1354,7 +1354,10 @@ suite('gate', () => {
                             ...domainDocument.resources.document,
                             views: {
                                 ...domainDocument.resources.document.views,
-                                body: { ...domainDocument.resources.document.views.body, near: [] },
+                                body: {
+                                    ...domainDocument.resources.document.views.body,
+                                    boundary: [],
+                                },
                             },
                         },
                     },
@@ -2281,7 +2284,7 @@ suite('gate', () => {
                     immutable: [],
                     facts: [],
                     code: [],
-                    views: { envelope: { columns: ['id'], allow: [], deny: [], near: [] } },
+                    views: { envelope: { columns: ['id'], allow: [], deny: [], boundary: [] } },
                 },
                 doc: {
                     key: ['id'],
@@ -2321,7 +2324,7 @@ suite('gate', () => {
                                     condition: { eq: [{ fact: 'frozen' }, { literal: true }] },
                                 },
                             ],
-                            near: [],
+                            boundary: [],
                         },
                     },
                 },
@@ -2342,7 +2345,7 @@ suite('gate', () => {
                                     columns: ['id'],
                                     allow: [{ name: 'open', condition: { const: true } }],
                                     deny: [],
-                                    near: [],
+                                    boundary: [],
                                 },
                             },
                         },
@@ -2437,7 +2440,7 @@ suite('gate', () => {
                                         condition: { eq: [{ fact: 'flagged' }, { literal: true }] },
                                     },
                                 ],
-                                near: [],
+                                boundary: [],
                             },
                         },
                     },

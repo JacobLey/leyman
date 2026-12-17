@@ -9,7 +9,7 @@ import { definePolicy } from '#internal/lib/policy.js';
 import { createPostgresTranslator } from '#internal/lib/postgres.js';
 import { scopeLabCode, scopeLabDocument } from '#test/helpers/scope-lab.js';
 
-const emptyView: ViewDocument = { columns: ['id'], allow: [], deny: [], near: [] };
+const emptyView: ViewDocument = { columns: ['id'], allow: [], deny: [], boundary: [] };
 const policy = definePolicy(scopeLabDocument({ base: emptyView, full: emptyView }), {
     code: scopeLabCode,
 });
@@ -241,7 +241,7 @@ suite('createPostgresTranslator', () => {
                         },
                     ],
                     code: [],
-                    views: { main: { columns: ['id'], allow: [], deny: [], near: [] } },
+                    views: { main: { columns: ['id'], allow: [], deny: [], boundary: [] } },
                 },
             },
         });
@@ -525,7 +525,7 @@ suite('createPostgresTranslator', () => {
                     immutable: [],
                     facts: [],
                     code: [],
-                    views: { read: { columns: ['ws', 'id'], allow: [], deny: [], near: [] } },
+                    views: { read: { columns: ['ws', 'id'], allow: [], deny: [], boundary: [] } },
                 },
             },
         });

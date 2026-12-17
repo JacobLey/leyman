@@ -199,7 +199,7 @@ const views = (resource: PoolResource) => {
                         columns: fc.constant(view.columns),
                         allow: rules(resource, viewId, 'allow', 3),
                         deny: rules(resource, viewId, 'deny', 2),
-                        near: rules(resource, viewId, 'near', 2),
+                        boundary: rules(resource, viewId, 'boundary', 2),
                     }),
                 ];
             })
@@ -208,7 +208,7 @@ const views = (resource: PoolResource) => {
 };
 
 /**
- * Random policies over the example domain's schema: its facts, resources and views, with random allow, deny and near
+ * Random policies over the example domain's schema: its facts, resources and views, with random allow, deny and boundary
  * rules that type-check and delegate without cycles.
  */
 export const randomPolicy: fc.Arbitrary<PolicyDocument> = fc
@@ -492,10 +492,10 @@ const standingOf = (
     if (isUnbounded) {
         inPlay = [];
     } else if (kind === 'service') {
-        inPlay = view.near;
+        inPlay = view.boundary;
     }
     const allows = inPlay.map(rule => truthOf(setting, resource, row, rule.condition));
-    // An unknown deny rule holds, and an unknown allow or near rule doesn't
+    // An unknown deny rule holds, and an unknown allow or boundary rule doesn't
     const isDenied = denies.some(truth => truth !== false);
     if (!isDenied && (isUnbounded || allows.includes(true))) {
         return { decision: 'allow', definite: true };

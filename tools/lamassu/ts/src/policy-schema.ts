@@ -160,8 +160,8 @@ const codeRule = objectSchema({
 });
 
 const view = objectSchema({
-    properties: { columns: someNames, allow: rules, deny: rules, near: rules },
-    required: ['columns', 'allow', 'deny', 'near'],
+    properties: { columns: someNames, allow: rules, deny: rules, boundary: rules },
+    required: ['columns', 'allow', 'deny', 'boundary'],
     additionalProperties: false,
 });
 
@@ -174,8 +174,8 @@ const ruleSet = objectSchema({
 const after = mergeSchema()
     .anyOf([
         objectSchema({
-            properties: { mustRead: identifier },
-            required: ['mustRead'],
+            properties: { keepsVisible: identifier },
+            required: ['keepsVisible'],
             additionalProperties: false,
         }),
         objectSchema({
