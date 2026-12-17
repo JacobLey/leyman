@@ -16,7 +16,7 @@ import {
 } from '#internal/lib/errors.js';
 import { createGate, definePolicy, memorySources } from '#internal/lib/policy.js';
 import { domainDocument } from '#test/helpers/domain.js';
-import { labDocument, labItems, labPolicy, labWorld } from '#test/helpers/lab.js';
+import { isOpen, labDocument, labItems, labPolicy, labWorld } from '#test/helpers/lab.js';
 import {
     domainWorld,
     pickRows,
@@ -259,6 +259,10 @@ suite('gate', () => {
                 [{ resources: null }, 'sources.resources must be an object'],
                 [{ resources: { doc: {} } }, 'sources.resources names "doc"'],
                 [{ resources: { document: [] } }, 'sources.resources.document must be an object'],
+                [
+                    { resources: { document: { facts: [] } } },
+                    'sources.resources.document.facts must be an object',
+                ],
                 [
                     { resources: { document: { loader } } },
                     'sources.resources.document may have only load and facts, not "loader"',
@@ -1800,6 +1804,57 @@ suite('gate', () => {
                 allowed: [],
                 denied: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
                 recheck: [],
+            });
+        });
+
+        test('Never evaluates a rule that is not copy-safe on a copy, even one that would hold', async () => {
+            // A rule on the title, which can change: on every copy it would hold, deny or allow
+            const titled = {
+                name: 'titled',
+                condition: { ne: [{ column: 'title' }, { literal: 'x' }] },
+            } as const;
+            const { summary } = labDocument.resources.item.views;
+            const withSummary = (view: object) =>
+                definePolicy(
+                    {
+                        ...labDocument,
+                        resources: {
+                            ...labDocument.resources,
+                            item: {
+                                ...labDocument.resources.item,
+                                views: {
+                                    ...labDocument.resources.item.views,
+                                    summary: { ...summary, ...view },
+                                },
+                            },
+                        },
+                    },
+                    { code: { item: { isOpen } } }
+                );
+            const fromCopies = async (gatePolicy: ReturnType<typeof definePolicy>) =>
+                gateOf({
+                    policy: gatePolicy,
+                    world: labWorld,
+                    principal: { kind: 'user', id: 7 },
+                }).gate.fromCopies('item', labItems, { views: ['summary'] });
+            // As an allow rule, it can't allow a copy no copy-safe rule allows
+            expect(
+                await fromCopies(withSummary({ allow: [...summary.allow, titled] }))
+            ).to.deep.equal({
+                allowed: [
+                    { id: 1, title: 'One', views: {} },
+                    { id: 3, title: 'Three', views: {} },
+                ],
+                denied: [],
+                recheck: [{ id: 2 }, { id: 4 }],
+            });
+            // As a deny rule, it can't deny one: every copy is rechecked
+            expect(
+                await fromCopies(withSummary({ deny: [...summary.deny, titled] }))
+            ).to.deep.equal({
+                allowed: [],
+                denied: [],
+                recheck: [{ id: 1 }, { id: 2 }, { id: 3 }, { id: 4 }],
             });
         });
 

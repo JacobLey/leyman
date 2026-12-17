@@ -918,6 +918,36 @@ suite('unsafeRawWrite', () => {
         expect(isRun).to.equal(false);
     });
 
+    test("Fails on the gate's rejected audit even when the sink accepts the raw write's", async () => {
+        const { sources } = memorySources(policy, writesWorld);
+        const entries: string[] = [];
+        const gate = createGate(policy, {
+            sources,
+            principal: {
+                kind: 'unbounded-service',
+                name: 'importer',
+                reason: 'imports documents',
+                scope: [],
+            },
+            now: 1000,
+            // Down for the gate's own entry only
+            audit: async entry => {
+                entries.push(entry.kind);
+                if (entry.kind === 'unbounded-service') {
+                    throw new Error('sink down');
+                }
+            },
+        });
+        let isRun = false;
+        await expect(
+            gate.unsafeRawWrite('document', { reason: 'backfill' }, () => {
+                isRun = true;
+            })
+        ).to.be.rejectedWith(Error, 'sink down');
+        expect(isRun).to.equal(false);
+        expect(entries).to.deep.equal(['unbounded-service']);
+    });
+
     test('Needs a reason and a resource of the policy', async () => {
         const { gate } = gateOf();
         await expect(gate.unsafeRawWrite('document', { reason: ' ' }, () => 1)).to.be.rejectedWith(
