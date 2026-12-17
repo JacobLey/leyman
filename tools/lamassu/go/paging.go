@@ -2,7 +2,6 @@ package lamassu
 
 import (
 	"context"
-	"slices"
 	"strings"
 )
 
@@ -282,11 +281,11 @@ func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error
 		return nil, err
 	}
 
-	passed := []string{}
+	passed := map[string]bool{}
 	cursor := start.key
 
 	if start.keyID != "" {
-		passed = append(passed, start.keyID)
+		passed[start.keyID] = true
 	}
 
 	scope, err := g.deriveScope(ctx, run.resource, run.views.Views)
@@ -296,7 +295,7 @@ func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error
 
 	for range run.maxFetches {
 		results, isLast, err := g.batch(ctx, run, CandidateRequest{After: cursor, Limit: run.batchSize, Scope: scope},
-			&passed)
+			passed)
 		if err != nil {
 			return nil, err
 		}
@@ -322,10 +321,15 @@ func (w *walk) take(results []candidate, isLast bool) (map[string]any, bool) {
 
 		if result.output != nil {
 			w.count++
-			w.visible = append(w.visible, result.output)
+
+			// A count keeps no rows
+			if w.limit > 0 {
+				w.visible = append(w.visible, result.output)
+			}
 		}
 
-		if w.count == w.limit {
+		// A count has no limit: it walks to the end, or until the fetches run out
+		if w.limit > 0 && w.count == w.limit {
 			if isLast && index == len(results)-1 {
 				return nil, true
 			}
@@ -343,7 +347,7 @@ func (w *walk) take(results []candidate, isLast bool) (map[string]any, bool) {
 
 // batch fetches and gates one batch of candidates, failing when one was handed before: a fetcher that doesn't advance
 // would otherwise count its rows again on every fetch. isLast is a batch shorter than asked for, the end.
-func (g *Gate) batch(ctx context.Context, run *walk, request CandidateRequest, passed *[]string) (
+func (g *Gate) batch(ctx context.Context, run *walk, request CandidateRequest, passed map[string]bool) (
 	[]candidate, bool, error,
 ) {
 	answer, err := run.fetch(ctx, request)
@@ -362,12 +366,12 @@ func (g *Gate) batch(ctx context.Context, run *walk, request CandidateRequest, p
 	}
 
 	for _, result := range results {
-		if slices.Contains(*passed, result.row.keyID) {
+		if passed[result.row.keyID] {
 			return nil, false, loaderError(run.resource.name+" fetch", "returned the key %s again: each batch "+
 				"must come after every key before it", jsonText(result.row.key))
 		}
 
-		*passed = append(*passed, result.row.keyID)
+		passed[result.row.keyID] = true
 	}
 
 	return results, len(answer.list) < run.batchSize, nil

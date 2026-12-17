@@ -309,3 +309,41 @@ func TestCandidatesRead(t *testing.T) {
 		t.Errorf("no candidates read as %v, %v", empty, isRows)
 	}
 }
+
+// TestCountVisibleWalksPastDeniedRows counts with denied rows first, between batches and throughout: a count has no
+// limit, so it walks to the end or until its fetches run out, whatever it has counted.
+func TestCountVisibleWalksPastDeniedRows(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+	gate := labGate(ctx, t, labSources(), noAudit)
+	denied := func(id string) map[string]any {
+		row := item(id, 1)
+		row["tags"] = []any{"b"}
+
+		return row
+	}
+	rows := []map[string]any{denied("d0"), item("i1", 1), item("i2", 1), item("i3", 1), denied("d4"), item("i5", 1)}
+
+	for name, test := range map[string]struct {
+		rows       []map[string]any
+		batchSize  int
+		maxFetches int
+		count      int
+		next       any
+	}{
+		"to the end":                 {rows: rows, batchSize: 2, maxFetches: 10, count: 4, next: nil},
+		"every row denied":           {rows: rows[4:5], batchSize: 2, maxFetches: 10, count: 0, next: nil},
+		"out of fetches":             {rows: rows, batchSize: 2, maxFetches: 2, count: 3, next: map[string]any{"id": "i3"}},
+		"out of fetches, all denied": {rows: rows, batchSize: 1, maxFetches: 1, count: 0, next: map[string]any{"id": "d0"}},
+	} {
+		result, err := gate.CountVisible(ctx, "item", lamassu.CountOptions{
+			Views: []string{"main"}, Fetch: itemFetcher(false, test.rows...), Cursor: lamassu.UnsafePlainCursors(),
+			After: nil, BatchSize: test.batchSize, MaxFetches: test.maxFetches,
+		})
+		if err != nil || result.Count != test.count || !reflect.DeepEqual(result.NextCursor, test.next) {
+			t.Errorf("%s: counted %d, next %v (%v), not %d, %v", name, result.Count, result.NextCursor, err, test.count,
+				test.next)
+		}
+	}
+}
