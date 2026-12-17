@@ -336,12 +336,14 @@ func (e *evaluation) stepAll(units []*unit) error {
 // needing are the rows of units with a relevant rule waiting on this tier, each once, in order.
 func (e *evaluation) needing(open []*unit) []*prepared {
 	needing := []*prepared{}
+	seen := map[*prepared]bool{}
 
 	for _, current := range open {
 		waits := slices.ContainsFunc(e.relevant(current), func(rule *ruleState) bool {
 			return rule.evaluated && rule.value.waitsOn(e.tier)
 		})
-		if waits && !slices.Contains(needing, current.row) {
+		if waits && !seen[current.row] {
+			seen[current.row] = true
 			needing = append(needing, current.row)
 		}
 	}
@@ -761,6 +763,7 @@ func (e *evaluation) load(ctx context.Context, entry *tierEntry, rows []*prepare
 // earlier call recorded isn't decided again, so its code rules don't run again (SPEC.md section 7.6).
 func (e *evaluation) undecidedTargets(entry *tierEntry, view *compiledView, rows []*prepared) []keyRef {
 	keys := []keyRef{}
+	seen := map[string]bool{}
 
 	e.gate.memo.mu.Lock()
 	defer e.gate.memo.mu.Unlock()
@@ -769,7 +772,8 @@ func (e *evaluation) undecidedTargets(entry *tierEntry, view *compiledView, rows
 		key, _ := e.targetKey(entry, row)
 		_, known := e.gate.memo.visible[e.visibleID(view.id, key.id)]
 
-		if !known && !slices.ContainsFunc(keys, func(other keyRef) bool { return other.id == key.id }) {
+		if !known && !seen[key.id] {
+			seen[key.id] = true
 			keys = append(keys, key)
 		}
 	}

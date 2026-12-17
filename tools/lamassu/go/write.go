@@ -653,10 +653,14 @@ func (p *parsedWrite) checkTargets(resource *compiledResource, request writeFiel
 		}
 	}
 
-	for index, target := range targets {
-		if slices.IndexFunc(targets, func(other *prepared) bool { return other.keyID == target.keyID }) != index {
+	seen := make(map[string]bool, len(targets))
+
+	for _, target := range targets {
+		if seen[target.keyID] {
 			return nil, usageError("the key %s is written twice", jsonText(target.key))
 		}
+
+		seen[target.keyID] = true
 	}
 
 	return targets, nil
