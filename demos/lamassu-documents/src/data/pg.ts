@@ -218,6 +218,10 @@ export const createPgDocuments = (pool: Pool): DocumentsData => {
             const page = documentsTranslator.page(scope, { after, limit });
             return unchecked(await query<DocumentRow>(page.text, page.values));
         },
+        fetchNewest: async ({ scope, after, limit, order }) => {
+            const page = documentsTranslator.page(scope, { after, limit, order });
+            return unchecked(await query<DocumentRow>(page.text, page.values));
+        },
         countDocuments: async scope => {
             const count = documentsTranslator.count(scope);
             const rows = await query<{ count: number }>(count.text, count.values);

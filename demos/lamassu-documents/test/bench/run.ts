@@ -66,11 +66,21 @@ const measurements = await measure({
 });
 await pool.end();
 
-// Both data modules list the same documents, page by page: anything else is a bug, not a timing
+// Both data modules list the same documents, page by page, in each order: anything else is a bug, not a timing
 for (const persona of Object.keys(personas)) {
-    const [pg, orm] = measurements.filter(measurement => measurement.persona === persona);
-    if (JSON.stringify(pg!.ids) !== JSON.stringify(orm!.ids)) {
-        throw new Error(`The data modules listed different documents for ${persona}`);
+    const ids = (lister: string): string =>
+        JSON.stringify(
+            measurements.find(
+                measurement => measurement.persona === persona && measurement.lister === lister
+            )!.ids
+        );
+    for (const [pg, orm] of [
+        ['pg (translator page)', 'Drizzle (translator where)'],
+        ['pg, newest first', 'Drizzle, newest first'],
+    ] as const) {
+        if (ids(pg) !== ids(orm)) {
+            throw new Error(`${pg} and ${orm} listed different documents for ${persona}`);
+        }
     }
 }
 

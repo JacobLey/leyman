@@ -2,10 +2,11 @@ import type { CursorSeal } from 'lamassu';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 
 /**
- * A document's key, as a cursor names it.
+ * A document's position, as a cursor names it: its key, and in a newest-first page its `createdAt`.
  */
-export interface DocumentKey {
+export interface DocumentPosition {
     readonly id: number;
+    readonly createdAt?: number;
 }
 
 const secretLength = 32;
@@ -14,14 +15,14 @@ const tagLength = 16;
 
 /**
  * Seals page cursors with AES-256-GCM under the app's secret. A cursor names the last document a page looked at, which
- * may be one the user can't see, and comes back from the client: sealed, the client can neither read it nor forge one,
- * since a changed cursor fails GCM's tag and `open` throws.
+ * may be one the user can't see, and in a newest-first page holds when it was created; it comes back from the client:
+ * sealed, the client can neither read it nor forge one, since a changed cursor fails GCM's tag and `open` throws.
  *
  * @param secret - 32 bytes the app keeps to itself, the same for every request that may get a cursor back
  * @returns the seal to hand `gate.page` and `gate.countVisible` as `cursor`
  * @throws {RangeError} when the secret isn't 32 bytes
  */
-export const createCursorSeal = (secret: Uint8Array): CursorSeal<DocumentKey> => {
+export const createCursorSeal = (secret: Uint8Array): CursorSeal<DocumentPosition> => {
     if (secret.byteLength !== secretLength) {
         throw new RangeError('The cursor secret must be 32 bytes');
     }
@@ -49,7 +50,7 @@ export const createCursorSeal = (secret: Uint8Array): CursorSeal<DocumentKey> =>
                 decipher.update(bytes.subarray(ivLength, -tagLength)),
                 decipher.final(),
             ]);
-            // Sealed by this app, so it is the JSON of a key; the gate checks the key's values anyway
+            // Sealed by this app, so it is the JSON of a position; the gate checks its values anyway
             return JSON.parse(opened.toString('utf8')) as unknown;
         },
     };

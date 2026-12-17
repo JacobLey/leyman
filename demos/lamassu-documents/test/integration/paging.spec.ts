@@ -1,5 +1,5 @@
 import type { DocumentsData } from '@leyman/demo-lamassu-documents';
-import { createCursorSeal, documentsPolicy } from '@leyman/demo-lamassu-documents';
+import { createCursorSeal, documentsPolicy, newestFirst } from '@leyman/demo-lamassu-documents';
 import { expect } from '@leyman/expect';
 import { createGate } from 'lamassu';
 import { suite } from 'mocha-chain';
@@ -17,9 +17,14 @@ const cursor = createCursorSeal(Uint8Array.from({ length: 32 }, () => 1));
  *
  * @param data - the data module
  * @param principal - who is listing
+ * @param isNewestFirst - lists newest first, rather than in key order
  * @returns each page's document ids
  */
-const walk = async (data: DocumentsData, principal: Principal): Promise<number[][]> => {
+const walk = async (
+    data: DocumentsData,
+    principal: Principal,
+    isNewestFirst = false
+): Promise<number[][]> => {
     const gate = createGate(documentsPolicy, {
         principal,
         now: NOW,
@@ -36,14 +41,24 @@ const walk = async (data: DocumentsData, principal: Principal): Promise<number[]
         }: {
             readonly visible: readonly { readonly id: number }[];
             readonly nextCursor: string | null;
-        } = await gate.page('document', {
-            after,
-            cursor,
-            views: ['envelope'],
-            fetch: data.fetchDocuments,
-            limit: 2,
-            maxFetches: 1,
-        });
+        } = await (isNewestFirst
+            ? gate.page('document', {
+                  after,
+                  cursor,
+                  views: ['envelope'],
+                  order: newestFirst,
+                  fetch: data.fetchNewest,
+                  limit: 2,
+                  maxFetches: 1,
+              })
+            : gate.page('document', {
+                  after,
+                  cursor,
+                  views: ['envelope'],
+                  fetch: data.fetchDocuments,
+                  limit: 2,
+                  maxFetches: 1,
+              }));
         pages.push(visible.map(row => row.id));
         after = nextCursor;
     } while (after !== null);
@@ -61,6 +76,17 @@ suite('Paging', () => {
                 expect(await walk(modules.drizzle, principal)).to.deep.equal(pages);
                 // An exact scope fetches only visible rows, so every page but the last is full
                 expect(pages.flat()).to.deep.equal(visibleIds);
+                expect(pages.slice(0, -1).every(page => page.length === 2)).to.equal(true);
+            }
+        );
+
+        withData.test(
+            `Lists the same pages of documents for ${label} newest first from both data modules`,
+            async ({ modules }) => {
+                const pages = await walk(modules.pg, principal, true);
+                expect(await walk(modules.drizzle, principal, true)).to.deep.equal(pages);
+                // Later ids are newer
+                expect(pages.flat()).to.deep.equal(visibleIds.toReversed());
                 expect(pages.slice(0, -1).every(page => page.length === 2)).to.equal(true);
             }
         );

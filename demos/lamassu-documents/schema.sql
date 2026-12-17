@@ -57,6 +57,15 @@ CREATE INDEX documents_org ON documents (org_id, id);
 CREATE INDEX documents_recipient ON documents (recipient_org_id, id) WHERE recipient_org_id IS NOT NULL;
 CREATE INDEX documents_folder ON documents (folder_id, id) WHERE folder_id IS NOT NULL;
 CREATE INDEX documents_creator ON documents (created_by, id);
+-- The same, newest first, for pages ordered by created_at descending and then by id: each rule's SELECT reads its
+-- newest rows first, and stops at the page's limit.
+CREATE INDEX documents_newest ON documents (created_at DESC, id);
+CREATE INDEX documents_workspace_newest ON documents (workspace_id, created_at DESC, id);
+CREATE INDEX documents_org_newest ON documents (org_id, created_at DESC, id);
+CREATE INDEX documents_recipient_newest ON documents (recipient_org_id, created_at DESC, id)
+    WHERE recipient_org_id IS NOT NULL;
+CREATE INDEX documents_folder_newest ON documents (folder_id, created_at DESC, id) WHERE folder_id IS NOT NULL;
+CREATE INDEX documents_creator_newest ON documents (created_by, created_at DESC, id);
 CREATE TABLE doc_shares (
     document_id int NOT NULL REFERENCES documents (id) ON DELETE CASCADE,
     user_id int NOT NULL REFERENCES users (id),

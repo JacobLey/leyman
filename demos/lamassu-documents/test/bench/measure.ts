@@ -9,17 +9,31 @@ import {
     createDrizzleDocuments,
     createPgDocuments,
     documentsPolicy,
+    newestFirst,
 } from '@leyman/demo-lamassu-documents';
 import { createGate, unchecked } from 'lamassu';
 
 /**
- * A way to list documents: the sources the gate reads, and the fetcher it pages with.
+ * A way to list documents: the sources the gate reads, and the fetcher it pages with, in key order or newest first.
  */
-export interface Lister {
+export type Lister = {
     readonly name: string;
     readonly sources: Sources<DocumentsPolicy>;
-    readonly fetch: CandidateFetcher<DocumentsPolicy, 'document', DocumentRow>;
-}
+} & (
+    | {
+          readonly order: null;
+          readonly fetch: CandidateFetcher<DocumentsPolicy, 'document', DocumentRow>;
+      }
+    | {
+          readonly order: typeof newestFirst;
+          readonly fetch: CandidateFetcher<
+              DocumentsPolicy,
+              'document',
+              DocumentRow,
+              typeof newestFirst
+          >;
+      }
+);
 
 /**
  * What one lister did for one persona, over every measured walk.
@@ -66,21 +80,32 @@ const readBigintAsNumber: CustomTypesConfig = {
 };
 
 /**
- * The three listers the bench compares, on one pool: each data module's fetcher, and a baseline that ignores the scope
- * and reads every document in key order, with the pg module's sources.
+ * The listers the bench compares, on one pool: each data module's fetcher, a baseline that ignores the scope and reads
+ * every document in key order, with the pg module's sources, and each data module's newest-first fetcher.
  *
  * @param pool - a pool on the database to list from, counted
- * @returns a name, sources and fetcher for each
+ * @returns a name, sources, order and fetcher for each
  */
 export const listers = (pool: Pool): readonly Lister[] => {
     const pg = createPgDocuments(pool);
     const orm = createDrizzleDocuments(drizzle({ client: pool }));
     return [
-        { name: 'pg (translator page)', sources: pg.sources, fetch: pg.fetchDocuments },
-        { name: 'Drizzle (translator where)', sources: orm.sources, fetch: orm.fetchDocuments },
+        {
+            name: 'pg (translator page)',
+            sources: pg.sources,
+            order: null,
+            fetch: pg.fetchDocuments,
+        },
+        {
+            name: 'Drizzle (translator where)',
+            sources: orm.sources,
+            order: null,
+            fetch: orm.fetchDocuments,
+        },
         {
             name: 'baseline (no scope)',
             sources: pg.sources,
+            order: null,
             fetch: async ({ after, limit }) => {
                 const { rows } = await pool.query<DocumentRow>({
                     text: `SELECT id, workspace_id AS "workspaceId", org_id AS "orgId", recipient_org_id AS "recipientOrgId",
@@ -92,6 +117,18 @@ export const listers = (pool: Pool): readonly Lister[] => {
                 });
                 return unchecked(rows);
             },
+        },
+        {
+            name: 'pg, newest first',
+            sources: pg.sources,
+            order: newestFirst,
+            fetch: pg.fetchNewest,
+        },
+        {
+            name: 'Drizzle, newest first',
+            sources: orm.sources,
+            order: newestFirst,
+            fetch: orm.fetchNewest,
         },
     ];
 };
@@ -157,14 +194,24 @@ const walk = async ({
         }: {
             readonly visible: readonly { readonly id: number }[];
             readonly nextCursor: string | null;
-        } = await gate.page('document', {
-            views: ['envelope'],
-            fetch: lister.fetch,
-            cursor,
-            after,
-            limit,
-            maxFetches,
-        });
+        } = await (lister.order === null
+            ? gate.page('document', {
+                  views: ['envelope'],
+                  fetch: lister.fetch,
+                  cursor,
+                  after,
+                  limit,
+                  maxFetches,
+              })
+            : gate.page('document', {
+                  views: ['envelope'],
+                  order: lister.order,
+                  fetch: lister.fetch,
+                  cursor,
+                  after,
+                  limit,
+                  maxFetches,
+              }));
         pages.push({
             ms: performance.now() - start,
             queries: queries() - sent,

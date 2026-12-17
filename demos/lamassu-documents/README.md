@@ -12,6 +12,7 @@ This demo is the data layer for that: the policy, and the loaders and candidate 
 request ─► createGate(documentsPolicy, { principal, now, sources })
               │
               ├─ gate.page ─► fetchDocuments(scope) ─► translator SQL ─► documents
+              │               fetchNewest(scope, order)
               ├─ viewer facts, once per request ─────────────────────► memberships, org_admins,
               │                                                         folder_shares, users
               ├─ row facts, one query per batch of rows ─────────────► org_closure, folder_closure,
@@ -32,7 +33,7 @@ declare const userId: number;
 declare const request: { readonly cursor?: string };
 -->
 ```ts
-import { createCursorSeal, createPgDocuments, documentsPolicy } from '@leyman/demo-lamassu-documents';
+import { createCursorSeal, createPgDocuments, documentsPolicy, newestFirst } from '@leyman/demo-lamassu-documents';
 import { createGate } from 'lamassu';
 import pg from 'pg';
 
@@ -58,6 +59,16 @@ const { visible, nextCursor } = await gate.page('document', {
     limit: 50,
     maxFetches: 2,
 });
+// The same list, newest first
+const newest = await gate.page('document', {
+    views: ['envelope'],
+    order: newestFirst,
+    fetch: data.fetchNewest,
+    cursor,
+    after: request.cursor ?? null,
+    limit: 50,
+    maxFetches: 2,
+});
 const total: number = await gate.countExact('document', {
     views: ['envelope'],
     count: data.countDocuments,
@@ -65,6 +76,8 @@ const total: number = await gate.countExact('document', {
 ```
 
 A page's `nextCursor` names the last document it looked at, which the user may not be allowed to see, and the client hands it back as the next `after`. `createCursorSeal` seals it with AES-256-GCM under the app's secret, so the client can neither read it nor send one of its own making; a cursor that doesn't open fails the call with `LamassuUsageError`.
+
+`newestFirst` is `[{ column: 'createdAt', direction: 'desc' }]`: the page comes newest first, then by id where two documents were created in the same millisecond. Its cursor holds the last document's `createdAt` beside its id, so the next page starts after it without looking it up again, even if it has been deleted since. That is one more reason to seal it: the last document looked at may be one the user can't see, and a plain cursor would tell them when it was created.
 
 `createDrizzleDocuments(drizzle({ client: pool }))` returns the same `sources`, `fetchDocuments` and `countDocuments`, written with Drizzle, plus `sharedWithMe` (see [A join through `fromKeys`](#a-join-through-fromkeys)). Neither module ever ends the pool or database it was given.
 
@@ -125,6 +138,7 @@ Both modules return a `DocumentsData`: the gate's `sources` (viewer facts, row f
 | -------------------- | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
 | Loaders              | parameterized SQL strings, one query per batch of keys | the query builder over [table definitions](./src/data/tables.ts)                        |
 | Candidates           | the translator's `page` query, run as it is            | the translator's `where`, inside a builder query with its own cursor and order          |
+| Newest first         | the translator's `page` query, given the page's order  | the translator's `where`, inside a builder query ordered by `createdAt` and then `id`   |
 | Count                | the translator's `count` query                         | `count()` in a builder query, with `where` in its `any` shape                           |
 | `bigint` columns     | read as numbers by a type parser set on each query     | read as numbers by the table definitions (`mode: 'number'`)                             |
 | An unbounded service | its null subject matches no row in SQL                 | skipped before querying (`eq` takes no `null`)                                          |
@@ -324,7 +338,7 @@ The tests run against a Postgres database of their own per test, from [pg-dolly]
 - `compareWithReference` compares the gate with a reference model in [`test/helpers/principals.ts`](./test/helpers/principals.ts), written from the policy's description rather than its rules.
 - `checkRelation` compares each relational loader with the seeded rows of its relation, including keys with no rows, a null key, and each user's shares.
 
-A walk through `gate.page`, two documents a page, returns the same pages from both modules, and the documents the reference model allows. Another test reads `sharedWithMe` through `fromKeys`.
+A walk through `gate.page`, two documents a page, returns the same pages from both modules, and the documents the reference model allows, in key order and newest first. Another test reads `sharedWithMe` through `fromKeys`.
 
 [The write tests](./test/integration/writes.spec.ts) apply each kind of write (a create over a taken key, an update that changes nothing, and an all-or-nothing approval that conflicts on one row and writes none among them), check that statements go one at a time and match the key by its index, check the tripwire, and run the races, for each data module, each race on two connections, waiting until Postgres reports one blocked on a lock before going on:
 
@@ -337,44 +351,59 @@ A walk through `gate.page`, two documents a page, returns the same pages from bo
 
 ## Benchmark
 
-The bench lists documents for the seven personas of the [spike this demo grew out of](./test/bench/seed.sql), on 250,000 documents in 10,251 orgs, where org 1 has 5,250 orgs below it. It creates its own database, `lamassu_bench`, on the server in `DATABASE_URL` (dropping it first if it exists), loads `schema.sql` and [`test/bench/seed.sql`](./test/bench/seed.sql), and pages each persona's documents through `gate.page` in pages of 50, at most 20 fetches a page and 10 pages a persona, a new gate per page as a request would make. It compares three fetchers: the pg module's, the Drizzle module's, and a baseline that ignores the scope and fetches every document in key order, with the pg module's loaders. Every query sent through the pool is counted: fetches, fact loads and row loads.
+The bench lists documents for the seven personas of the [spike this demo grew out of](./test/bench/seed.sql), on 250,000 documents in 10,251 orgs, where org 1 has 5,250 orgs below it. It creates its own database, `lamassu_bench`, on the server in `DATABASE_URL` (dropping it first if it exists), loads `schema.sql` and [`test/bench/seed.sql`](./test/bench/seed.sql), and pages each persona's documents through `gate.page` in pages of 50, at most 20 fetches a page and 10 pages a persona, a new gate per page as a request would make. It compares five fetchers: the pg module's, the Drizzle module's, a baseline that ignores the scope and fetches every document in key order, with the pg module's loaders, and each module's newest-first fetcher, paging with `order: newestFirst`. Every query sent through the pool is counted: fetches, fact loads and row loads.
 
 ```sh
 nx run @leyman/demo-lamassu-documents:bench -- 10   # iterations per persona and fetcher, after one to warm up; 10 by default
 ```
 
-It takes under a minute, most of it the baseline. It isn't part of `verify`, and isn't cached. [A test](./test/integration/bench.spec.ts) runs the same code on the small seed, and the script fails if the two data modules list different documents for a persona.
+It takes under a minute, most of it the baseline. It isn't part of `verify`, and isn't cached. [A test](./test/integration/bench.spec.ts) runs the same code on the small seed, and the script fails if the two data modules list different documents for a persona, in either order.
 
-Run on 2026-12-13, in the devcontainer: an OrbStack Linux VM on Apple silicon with 14 cores (`node -p os.cpus()[0].model` prints `unknown` there), and Postgres 18.6 in its sidecar. Latencies are per page, over the pages of the 10 measured walks.
+Run on 2026-12-17, in the devcontainer: an OrbStack Linux VM on Apple silicon with 14 cores (`node -p os.cpus()[0].model` prints `unknown` there), and Postgres 18.6 in its sidecar. Latencies are per page, over the pages of the 10 measured walks.
 
 | Persona                           | Fetcher                    | Pages | Rows | Queries per page | p50 ms | p95 ms |
 | --------------------------------- | -------------------------- | ----- | ---- | ---------------- | ------ | ------ |
-| 20001 admin of the big parent     | pg (translator page)       | 10    | 500  | 8.0              | 2.5    | 3.4    |
-| 20001 admin of the big parent     | Drizzle (translator where) | 10    | 500  | 8.0              | 4.3    | 5.1    |
-| 20001 admin of the big parent     | baseline (no scope)        | 10    | 500  | 28.5             | 6.4    | 10.0   |
-| 20002 admin of a sub-org          | pg (translator page)       | 10    | 500  | 8.0              | 10.1   | 14.4   |
-| 20002 admin of a sub-org          | Drizzle (translator where) | 10    | 500  | 8.0              | 3.0    | 3.8    |
-| 20002 admin of a sub-org          | baseline (no scope)        | 10    | 76   | 144.0            | 31.7   | 37.7   |
-| 20003 member of a large workspace | pg (translator page)       | 10    | 500  | 6.0              | 7.6    | 10.2   |
-| 20003 member of a large workspace | Drizzle (translator where) | 10    | 500  | 6.0              | 1.6    | 2.2    |
-| 20003 member of a large workspace | baseline (no scope)        | 10    | 396  | 144.0            | 31.9   | 35.8   |
-| 20004 holder of 60 shares         | pg (translator page)       | 2     | 56   | 8.5              | 1.2    | 2.5    |
-| 20004 holder of 60 shares         | Drizzle (translator where) | 2     | 56   | 8.5              | 5.5    | 26.2   |
-| 20004 holder of 60 shares         | baseline (no scope)        | 10    | 4    | 144.0            | 32.3   | 36.9   |
-| 20005 admin of a recipient org    | pg (translator page)       | 8     | 393  | 8.0              | 2.1    | 2.7    |
-| 20005 admin of a recipient org    | Drizzle (translator where) | 8     | 393  | 8.0              | 6.3    | 7.5    |
-| 20005 admin of a recipient org    | baseline (no scope)        | 10    | 13   | 144.0            | 34.6   | 39.6   |
-| 20006 holder of 5 folder shares   | pg (translator page)       | 10    | 500  | 11.0             | 7.4    | 9.5    |
-| 20006 holder of 5 folder shares   | Drizzle (translator where) | 10    | 500  | 11.0             | 3.0    | 4.3    |
-| 20006 holder of 5 folder shares   | baseline (no scope)        | 10    | 241  | 144.0            | 32.2   | 37.2   |
-| 20007 member, sharee and admin    | pg (translator page)       | 9     | 421  | 9.0              | 2.2    | 3.4    |
-| 20007 member, sharee and admin    | Drizzle (translator where) | 9     | 421  | 9.0              | 7.7    | 9.6    |
-| 20007 member, sharee and admin    | baseline (no scope)        | 10    | 14   | 144.0            | 31.3   | 37.4   |
+| 20001 admin of the big parent     | pg (translator page)       | 10    | 500  | 8.0              | 2.5    | 3.2    |
+| 20001 admin of the big parent     | Drizzle (translator where) | 10    | 500  | 8.0              | 4.2    | 5.5    |
+| 20001 admin of the big parent     | baseline (no scope)        | 10    | 500  | 28.5             | 6.2    | 8.1    |
+| 20001 admin of the big parent     | pg, newest first           | 10    | 500  | 8.0              | 2.7    | 4.2    |
+| 20001 admin of the big parent     | Drizzle, newest first      | 10    | 500  | 8.0              | 4.3    | 5.4    |
+| 20002 admin of a sub-org          | pg (translator page)       | 10    | 500  | 8.0              | 12.6   | 18.3   |
+| 20002 admin of a sub-org          | Drizzle (translator where) | 10    | 500  | 8.0              | 3.3    | 4.4    |
+| 20002 admin of a sub-org          | baseline (no scope)        | 10    | 76   | 144.0            | 38.3   | 44.8   |
+| 20002 admin of a sub-org          | pg, newest first           | 10    | 500  | 8.0              | 15.4   | 19.7   |
+| 20002 admin of a sub-org          | Drizzle, newest first      | 10    | 500  | 8.0              | 5.6    | 8.0    |
+| 20003 member of a large workspace | pg (translator page)       | 10    | 500  | 6.0              | 8.6    | 11.5   |
+| 20003 member of a large workspace | Drizzle (translator where) | 10    | 500  | 6.0              | 1.7    | 2.2    |
+| 20003 member of a large workspace | baseline (no scope)        | 10    | 396  | 144.0            | 35.5   | 42.6   |
+| 20003 member of a large workspace | pg, newest first           | 10    | 500  | 6.0              | 9.5    | 11.3   |
+| 20003 member of a large workspace | Drizzle, newest first      | 10    | 500  | 6.0              | 2.2    | 2.9    |
+| 20004 holder of 60 shares         | pg (translator page)       | 2     | 56   | 8.5              | 1.4    | 3.0    |
+| 20004 holder of 60 shares         | Drizzle (translator where) | 2     | 56   | 8.5              | 6.4    | 27.9   |
+| 20004 holder of 60 shares         | baseline (no scope)        | 10    | 4    | 144.0            | 36.9   | 43.7   |
+| 20004 holder of 60 shares         | pg, newest first           | 2     | 56   | 9.0              | 1.7    | 2.7    |
+| 20004 holder of 60 shares         | Drizzle, newest first      | 2     | 56   | 9.0              | 29.7   | 32.5   |
+| 20005 admin of a recipient org    | pg (translator page)       | 8     | 393  | 8.0              | 2.3    | 4.0    |
+| 20005 admin of a recipient org    | Drizzle (translator where) | 8     | 393  | 8.0              | 6.6    | 8.0    |
+| 20005 admin of a recipient org    | baseline (no scope)        | 10    | 13   | 144.0            | 39.1   | 45.6   |
+| 20005 admin of a recipient org    | pg, newest first           | 8     | 393  | 8.0              | 2.4    | 3.7    |
+| 20005 admin of a recipient org    | Drizzle, newest first      | 8     | 393  | 8.0              | 16.1   | 25.4   |
+| 20006 holder of 5 folder shares   | pg (translator page)       | 10    | 500  | 11.0             | 7.5    | 8.9    |
+| 20006 holder of 5 folder shares   | Drizzle (translator where) | 10    | 500  | 11.0             | 3.1    | 4.0    |
+| 20006 holder of 5 folder shares   | baseline (no scope)        | 10    | 241  | 144.0            | 36.8   | 42.0   |
+| 20006 holder of 5 folder shares   | pg, newest first           | 10    | 500  | 11.0             | 7.7    | 10.2   |
+| 20006 holder of 5 folder shares   | Drizzle, newest first      | 10    | 500  | 11.0             | 4.5    | 6.0    |
+| 20007 member, sharee and admin    | pg (translator page)       | 9     | 421  | 9.0              | 2.6    | 3.7    |
+| 20007 member, sharee and admin    | Drizzle (translator where) | 9     | 421  | 9.0              | 8.4    | 9.9    |
+| 20007 member, sharee and admin    | baseline (no scope)        | 10    | 14   | 144.0            | 36.6   | 43.3   |
+| 20007 member, sharee and admin    | pg, newest first           | 9     | 421  | 8.9              | 2.9    | 4.2    |
+| 20007 member, sharee and admin    | Drizzle, newest first      | 9     | 421  | 8.9              | 18.7   | 25.6   |
 
 - Both data modules send the same queries, 6 to 11 a page: one fetch, the four viewer facts, and the row facts and folders the gate still needs. Every candidate they fetch is visible, so a page is full after one fetch, and the walk ends when the visible documents do (2 pages for the holder of 60 shares, some of which are archived or held).
 - The baseline sends 144 queries a page, since a page takes its 20 fetches of 50 candidates and loads row facts for each. Even so it lists 4 documents in 10 pages for the holder of 60 shares, where the others list all 56 in 2. Only for the admin of the big parent, who may see a third of all documents, does it keep up.
-- The query shape matters more than pg or Drizzle. The translator's `page` query (the pg module) is fastest when the visible documents are few and scattered: for the holder of 60 shares, each rule's `SELECT` finds its few rows by index, where the single `WHERE` of the Drizzle module walks the documents in key order until it has found 50, which takes 26 ms at the 95th percentile. For a member of a large workspace it is the other way round. The single `WHERE` stops after the first 50 documents in that workspace, but the union is as slow as its slowest `SELECT`. Each `SELECT` holds the cursor and the limit itself, so it stops after 50 rows when Postgres reads it in key order. Postgres picks that plan from its row estimates, though, and this seed is skewed: it expects a few dozen documents in the workspace's folders, so it fetches all 7,783 by folder and sorts them to keep 50 (for the admin of a sub-org, the `SELECT` for documents sent to their orgs reads 17,617).
+- The query shape matters more than pg or Drizzle. The translator's `page` query (the pg module) is fastest when the visible documents are few and scattered: for the holder of 60 shares, each rule's `SELECT` finds its few rows by index, where the single `WHERE` of the Drizzle module walks the documents in key order until it has found 50, which takes 28 ms at the 95th percentile. For a member of a large workspace it is the other way round. The single `WHERE` stops after the first 50 documents in that workspace, but the union is as slow as its slowest `SELECT`. Each `SELECT` holds the cursor and the limit itself, so it stops after 50 rows when Postgres reads it in key order. Postgres picks that plan from its row estimates, though, and this seed is skewed: it expects a few dozen documents in the workspace's folders, so it fetches all 7,783 by folder and sorts them to keep 50 (for the admin of a sub-org, the `SELECT` for documents sent to their orgs reads 17,617).
 - Both shapes select the same rows, and neither is faster for every persona: the union is slower for the admin of a sub-org, the member and the holder of folder shares, and the single `WHERE` for the other four. Which one wins depends on the user, so a choice of shape per list would only pick which users wait. `page` is always the union; `where` is there for a query of your own.
+- Newest first costs about what key order does, given an index on `(created_at DESC, id)` beside each index on `id`, all in `schema.sql`: each rule's `SELECT` reads its newest rows from its index and stops at the page's limit, and the Drizzle module's single `WHERE` walks the documents newest first as it walks them by key otherwise, so it is as slow for the scattered personas, and slower (the holder of 60 shares and the admin of a recipient org) where it finds fewer of them early. Without those indexes, a newest-first page took 20 to 33 ms at the median for both modules for the two admins of large orgs, since each `SELECT` read every row it matched and sorted them.
 
 ## Not covered
 

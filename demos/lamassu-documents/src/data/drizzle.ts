@@ -9,7 +9,7 @@ import type {
     DocumentsPolicy,
     FolderRow,
 } from '#internal/lib/policy.js';
-import { and, asc, count, desc, eq, gt, inArray, isNull, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gt, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 import { unchecked } from 'lamassu';
 import { answerEach } from '#internal/data/answer.js';
 import {
@@ -323,6 +323,24 @@ export const createDrizzleDocuments = (
             .from(documents)
             .where(where)
             .orderBy(asc(documents.id))
+            .limit(limit);
+        return unchecked(rows);
+    },
+    fetchNewest: async ({ scope, after, limit }) => {
+        // After the last document looked at: older, or as old and after it by id
+        const older =
+            after === null
+                ? undefined
+                : or(
+                      lt(documents.createdAt, after.createdAt),
+                      and(eq(documents.createdAt, after.createdAt), gt(documents.id, after.id))
+                  );
+        const where = and(inScope(scope), older);
+        const rows = await db
+            .select()
+            .from(documents)
+            .where(where)
+            .orderBy(desc(documents.createdAt), asc(documents.id))
             .limit(limit);
         return unchecked(rows);
     },

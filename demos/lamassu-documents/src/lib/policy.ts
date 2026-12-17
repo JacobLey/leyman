@@ -206,6 +206,12 @@ export type DocumentRow = DocumentsPolicy['resources']['document']['row'];
 export type DocumentInput = DocumentsPolicy['resources']['document']['input'];
 
 /**
+ * Newest first, as a page's `order`: by `createdAt` descending, then by id. A cursor of such a page holds the last
+ * document's id and `createdAt`.
+ */
+export const newestFirst = [{ column: 'createdAt', direction: 'desc' }] as const;
+
+/**
  * What a data module gives the app for the documents policy. Nothing in it holds a principal: each loader gets the
  * subject and `now` from the gate that calls it, so one module serves every request, and each request makes its own
  * gate from `sources`.
@@ -219,6 +225,15 @@ export interface DocumentsData {
      * Candidate documents for `gate.page` and `gate.countVisible`, selected by the scope, in key order.
      */
     readonly fetchDocuments: CandidateFetcher<DocumentsPolicy, 'document', DocumentRow>;
+    /**
+     * Candidate documents for `gate.page` with `order: newestFirst`, selected by the scope, newest first.
+     */
+    readonly fetchNewest: CandidateFetcher<
+        DocumentsPolicy,
+        'document',
+        DocumentRow,
+        typeof newestFirst
+    >;
     /**
      * The number of documents in a scope, for `gate.countExact`.
      */
