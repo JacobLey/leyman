@@ -717,8 +717,8 @@ export interface Views<Req extends string, Opt extends string> {
 }
 
 /**
- * Checks every row before the app sees it (SPEC.md, "The gate"). One per request: it memoizes facts, rows and
- * verdicts for one principal at one `now`.
+ * Checks every row before the app sees it (SPEC.md, "The gate"). One per request: it memoizes facts and rows for one
+ * principal at one `now`, and decides a row afresh each time it is handed one (SPEC.md section 7.5).
  *
  * @template T - the policy's types
  */

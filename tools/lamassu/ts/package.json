@@ -39,7 +39,8 @@
     "!dist/policy-schema.*",
     "out",
     "!out/.generated.json",
-    "SPEC.md"
+    "SPEC.md",
+    "WHY-LAMASSU.md"
   ],
   "exports": {
     ".": "./dist/lamassu.js",
