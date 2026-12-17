@@ -37,6 +37,12 @@ func AnswerOf(value any) Answer {
 }
 
 // Sources are what a gate loads facts and rows through (SPEC.md section 7). A nil loader is not given.
+//
+// A load is shared: calls that need a fact or row another call is loading await that load. So a loader runs under
+// [context.WithoutCancel] of the context of the call that started it, keeping its values but not its cancellation or
+// deadline: a call that gives up stops waiting, and the load goes on for the calls still awaiting it. Bound a loader's
+// work yourself (a statement timeout, say). Its keys are copies, so changing one changes nothing the gate holds; a
+// row answered as a nil map is no row, as nil is.
 type Sources struct {
 	// Facts are the viewer facts' loaders, by name.
 	Facts map[string]FactLoader
