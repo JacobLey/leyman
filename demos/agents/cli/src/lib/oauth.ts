@@ -23,7 +23,7 @@ export const maxSequentialRequests = 3;
  * or authorization server). Anywhere else must be HTTPS.
  *
  * @param url - Where the request goes
- * @returns The options
+ * @returns A timeout signal, and whether plain HTTP is allowed
  */
 /* eslint-disable @typescript-eslint/no-deprecated, sonarjs/deprecation -- Deprecated to stand out: only for here */
 const requestOptions = (
