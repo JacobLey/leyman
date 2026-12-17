@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 	"github.com/JacobLey/leyman/tools/lamassu/go/lamassutest"
@@ -137,7 +138,7 @@ func noAudit(context.Context, lamassu.AuditEntry) error {
 // gateOptions are a gate's options without a principal, over a memory world with nothing in it.
 func gateOptions() lamassu.GateOptions {
 	return lamassu.GateOptions{
-		Principal: nil, Now: 0, Sources: lamassutest.NewMemorySources(lamassutest.MemoryWorld{Facts: nil, Resources: nil}).Sources,
+		Principal: nil, Now: time.UnixMilli(0), Sources: lamassutest.NewMemorySources(lamassutest.MemoryWorld{Facts: nil, Resources: nil}).Sources,
 		Audit: noAudit,
 	}
 }

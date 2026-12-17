@@ -74,7 +74,7 @@ cards := lamassu.MustProject[NoteCard](notes, "card")
 retitle := lamassu.MustOp[Retitle](notes, "retitle")
 
 gate, err := lamassu.NewGate(ctx, policy, lamassu.GateOptions{
-	Principal: lamassu.User{ID: "ada"}, Now: time.Now().UnixMilli(), Sources: sources, Audit: audit,
+	Principal: lamassu.User{ID: "ada"}, Now: time.Now(), Sources: sources, Audit: audit,
 })
 visible, err := cards.Filter(ctx, gate, []Note{
 	{ID: "n1", Owner: "ada", Title: "Groceries"},
@@ -120,7 +120,7 @@ The builder's documents are the same plain data, so `json.Marshal(lamassu.BuildP
 
 `ParsePolicy` reads a policy document from JSON, and `DefinePolicy` takes one built or already decoded. Either checks the whole document and fails with a `*lamassu.Error` of kind `KindShape` or `KindMeaning` naming the JSON pointer at fault. Code rules are Go functions, passed by resource and name as `CodeRules`. A policy never changes, so share it. `Describe` says what the analyzer derived from it, and `KeyColumns`, `ViewerFact` and `RowFact` read back what it declares, as copies.
 
-A gate is made per request with `NewGate`, for one principal (`User`, `Delegated` for an agent acting for a user within a scope, `Service` for a service acting about a user, or `UnboundedService`, which is audited), the time, the sources and an audit sink. A gate refuses to start without a source for any fact a deny rule reads. `Sources` holds a loader for each viewer fact (a fact about the principal, such as their teams), and for each resource a `Load` that finds rows by key and a loader for each row fact. A resource's loaders take a batch of keys, and every answer is checked against the policy's types.
+A gate is made per request with `NewGate`, for one principal (`User`, `Delegated` for an agent acting for a user within a scope, `Service` for a service acting about a user, or `UnboundedService`, which is audited), the time (a `time.Time`, required: a zero `Now` is refused rather than read as 1970), the sources and an audit sink. A gate refuses to start without a source for any fact a deny rule reads. `Sources` holds a loader for each viewer fact (a fact about the principal, such as their teams), and for each resource a `Load` that finds rows by key and a loader for each row fact. A resource's loaders take a batch of keys, and every answer is checked against the policy's types.
 
 The gate's calls take rows as `map[string]any`, with the values of JSON's data model, any Go integer, a `time.Time` for a timestamp and any slice for a set. Every error is a `*lamassu.Error`, matched with `errors.Is` against `ErrShape`, `ErrMeaning`, `ErrUsage`, `ErrRow`, `ErrLoader`, `ErrDenied` and `ErrApply`; a denied `Require` carries the verdict of each row it denied.
 

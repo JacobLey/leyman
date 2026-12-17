@@ -195,7 +195,7 @@ func labGate(ctx context.Context, t *testing.T, sources lamassu.Sources, audit l
 	t.Helper()
 
 	gate, err := lamassu.NewGate(ctx, labPolicyOf(t), lamassu.GateOptions{
-		Principal: lamassu.User{ID: "ada"}, Now: 100, Sources: sources, Audit: audit,
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(100), Sources: sources, Audit: audit,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -217,7 +217,7 @@ func TestNewGate(t *testing.T) {
 	t.Parallel()
 
 	policy := labPolicyOf(t)
-	valid := lamassu.GateOptions{Principal: lamassu.User{ID: "ada"}, Now: 0, Sources: labSources(), Audit: noAudit}
+	valid := lamassu.GateOptions{Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(0), Sources: labSources(), Audit: noAudit}
 	withSources := func(edit func(sources *lamassu.Sources)) lamassu.GateOptions {
 		options := valid
 		options.Sources = labSources()
@@ -233,8 +233,9 @@ func TestNewGate(t *testing.T) {
 	}
 
 	for name, options := range map[string]lamassu.GateOptions{
-		"unsafe now":     {Principal: valid.Principal, Now: 1 << 60, Sources: valid.Sources, Audit: noAudit},
-		"no audit":       {Principal: valid.Principal, Now: 0, Sources: valid.Sources, Audit: nil},
+		"unsafe now":     {Principal: valid.Principal, Now: time.UnixMilli(1 << 60), Sources: valid.Sources, Audit: noAudit},
+		"no now":         {Principal: valid.Principal, Now: time.Time{}, Sources: valid.Sources, Audit: noAudit},
+		"no audit":       {Principal: valid.Principal, Now: time.UnixMilli(0), Sources: valid.Sources, Audit: nil},
 		"no principal":   withPrincipal(nil),
 		"subject type":   withPrincipal(lamassu.User{ID: 1}),
 		"blank name":     withPrincipal(lamassu.Service{Name: " ", About: "ada", Scope: []string{}}),
@@ -292,7 +293,7 @@ func TestSubjects(t *testing.T) {
 
 	gate := func(principal lamassu.Principal) error {
 		_, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
-			Principal: principal, Now: 0, Audit: noAudit, Sources: lamassu.Sources{
+			Principal: principal, Now: time.UnixMilli(0), Audit: noAudit, Sources: lamassu.Sources{
 				Facts: map[string]lamassu.FactLoader{"teams": fact([]any{})}, Resources: nil,
 			},
 		})

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jackc/pgx/v5"
 
@@ -320,7 +321,7 @@ func newLabRun(ctx context.Context, t *testing.T, random *mathrand.Rand) (*lamas
 	harness := &harness{log: nil, audit: nil}
 
 	gate, err := lamassu.NewGate(ctx, policy, lamassu.GateOptions{
-		Principal: principal, Now: int64(random.IntN(5)), Sources: harness.sources(document, data), Audit: harness.sink,
+		Principal: principal, Now: time.UnixMilli(int64(random.IntN(5))), Sources: harness.sources(document, data), Audit: harness.sink,
 	})
 	if errors.Is(err, lamassu.ErrUsage) {
 		return policy, nil
@@ -476,7 +477,7 @@ func TestPostgresUnionPages(t *testing.T) {
 	policy := unionPolicy(t)
 
 	gate, err := lamassu.NewGate(ctx, policy, lamassu.GateOptions{
-		Principal: lamassu.User{ID: 1}, Now: 0, Audit: noAudit, Sources: lamassu.Sources{Facts: nil, Resources: nil},
+		Principal: lamassu.User{ID: 1}, Now: time.UnixMilli(0), Audit: noAudit, Sources: lamassu.Sources{Facts: nil, Resources: nil},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -639,7 +640,7 @@ func TestPostgresCompositeKeys(t *testing.T) {
 		harness := &harness{log: nil, audit: nil}
 
 		gate, err := lamassu.NewGate(ctx, policy, lamassu.GateOptions{
-			Principal: lamassu.User{ID: 1}, Now: 0, Audit: noAudit, Sources: harness.sources(document, data),
+			Principal: lamassu.User{ID: 1}, Now: time.UnixMilli(0), Audit: noAudit, Sources: harness.sources(document, data),
 		})
 		if err != nil {
 			t.Fatal(err)

@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
@@ -516,7 +517,7 @@ func runCase(t *testing.T, policies map[string]*lamassu.Policy, documents map[st
 	principal, _ := principalOf(test.Principal)
 
 	gate, err := lamassu.NewGate(ctx, policies[test.Policy], lamassu.GateOptions{
-		Principal: principal, Now: test.Now, Sources: run.sources(documents[test.Policy], test.World),
+		Principal: principal, Now: time.UnixMilli(test.Now), Sources: run.sources(documents[test.Policy], test.World),
 		Audit: run.sink,
 	})
 

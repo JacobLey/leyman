@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
@@ -70,7 +71,7 @@ func (l *writeLab) gate(t *testing.T, principal lamassu.Principal, data world) *
 	run := &harness{log: []any{}, audit: []lamassu.AuditEntry{}}
 
 	gate, err := lamassu.NewGate(t.Context(), l.policy, lamassu.GateOptions{
-		Principal: principal, Now: 1000, Sources: run.sources(l.document, data), Audit: noAudit,
+		Principal: principal, Now: time.UnixMilli(1000), Sources: run.sources(l.document, data), Audit: noAudit,
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -80,7 +80,7 @@ func typedGate(t *testing.T, policy *lamassu.Policy) *lamassu.Gate {
 	t.Helper()
 
 	gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
-		Principal: lamassu.User{ID: "ada"}, Now: 1000, Sources: lamassu.Sources{Facts: nil, Resources: nil},
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(1000), Sources: lamassu.Sources{Facts: nil, Resources: nil},
 		Audit: noAudit,
 	})
 	if err != nil {
@@ -544,7 +544,7 @@ func TestTypedCallsCheckTheirGate(t *testing.T) {
 	run := &harness{log: []any{}, audit: []lamassu.AuditEntry{}}
 
 	foreign, err := lamassu.NewGate(t.Context(), other, lamassu.GateOptions{
-		Principal: lamassu.User{ID: "ada"}, Now: 1000, Sources: run.sources(tables.lab.document, tables.lab.world),
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(1000), Sources: run.sources(tables.lab.document, tables.lab.world),
 		Audit: noAudit,
 	})
 	if err != nil {

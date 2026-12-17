@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
@@ -212,7 +213,7 @@ func TestWriteLoadFailures(t *testing.T) {
 		"an upsert's update rule set": {"document", "document", "legalHold", "share", upsertRequest(shareRow(), regrant)},
 	} {
 		gate, err := lamassu.NewGate(t.Context(), lab.policy, lamassu.GateOptions{
-			Principal: lamassu.User{ID: "ada"}, Now: 1000, Sources: failingSources(lab, test.failing, test.fact),
+			Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(1000), Sources: failingSources(lab, test.failing, test.fact),
 			Audit: noAudit,
 		})
 		if err != nil {
@@ -225,7 +226,7 @@ func TestWriteLoadFailures(t *testing.T) {
 	}
 
 	gate, err := lamassu.NewGate(t.Context(), lab.policy, lamassu.GateOptions{
-		Principal: lamassu.User{ID: "ada"}, Now: 1000, Sources: failingSources(lab, "", "memberWorkspaces"),
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(1000), Sources: failingSources(lab, "", "memberWorkspaces"),
 		Audit: noAudit,
 	})
 	if err != nil {
@@ -249,7 +250,7 @@ func TestWriteLoadedRows(t *testing.T) {
 	sources.Resources["document"] = source
 
 	gate, err := lamassu.NewGate(t.Context(), lab.policy, lamassu.GateOptions{
-		Principal: lamassu.User{ID: "ada"}, Now: 1000, Sources: sources, Audit: noAudit,
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(1000), Sources: sources, Audit: noAudit,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -293,7 +294,7 @@ func TestWriteCodeAudit(t *testing.T) {
 	}
 
 	gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
-		Principal: lamassu.User{ID: "ada"}, Now: 1000, Sources: lamassu.Sources{Facts: nil, Resources: nil},
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(1000), Sources: lamassu.Sources{Facts: nil, Resources: nil},
 		Audit: func(context.Context, lamassu.AuditEntry) error { return errApp },
 	})
 	if err != nil {
@@ -354,7 +355,7 @@ func TestUnsafeRawWrite(t *testing.T) {
 	run := &harness{log: []any{}, audit: []lamassu.AuditEntry{}}
 
 	gate, err := lamassu.NewGate(t.Context(), lab.policy, lamassu.GateOptions{
-		Principal: lamassu.User{ID: "ada"}, Now: 1000, Sources: run.sources(lab.document, lab.world),
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(1000), Sources: run.sources(lab.document, lab.world),
 		Audit: func(context.Context, lamassu.AuditEntry) error { return errApp },
 	})
 	if err != nil {

@@ -7,13 +7,15 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 )
 
 // GateOptions are what a gate is created with (SPEC.md section 7).
 type GateOptions struct {
 	Principal Principal
-	// Now is the gate's time, in milliseconds since the Unix epoch: a safe integer.
-	Now     int64
+	// Now is the gate's time, which rules compare timestamps with: time.Now(), say. It is required, so a zero Now is a
+	// usage error rather than 1970, when every expiry is still to come. The gate reads it in milliseconds.
+	Now     time.Time
 	Sources Sources
 	// Audit receives audit entries, and is required.
 	Audit AuditSink
@@ -42,8 +44,13 @@ func NewGate(ctx context.Context, policy *Policy, options GateOptions) (*Gate, e
 		return nil, usageError("a gate needs a policy")
 	}
 
-	if _, ok := safeInt64(options.Now); !ok {
-		return nil, usageError("now must be a safe integer: milliseconds since the epoch")
+	if options.Now.IsZero() {
+		return nil, usageError("now must be set: the gate's time, which rules compare timestamps with")
+	}
+
+	now, ok := safeInt64(options.Now.UnixMilli())
+	if !ok {
+		return nil, usageError("now must be within 2^53 milliseconds of the epoch")
 	}
 
 	if options.Audit == nil {
@@ -65,7 +72,7 @@ func NewGate(ctx context.Context, policy *Policy, options GateOptions) (*Gate, e
 	}
 
 	gate := &Gate{
-		policy: policy, principal: options.Principal, checked: checked, now: options.Now, sources: options.Sources,
+		policy: policy, principal: options.Principal, checked: checked, now: now, sources: options.Sources,
 		audit: options.Audit, memo: newMemo(), spent: atomic.Bool{},
 	}
 

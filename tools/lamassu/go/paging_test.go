@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"strings"
 	"testing"
+	"time"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
@@ -203,7 +204,7 @@ func exactGate(t *testing.T, teams lamassu.FactLoader) *lamassu.Gate {
 	}
 
 	gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
-		Principal: lamassu.User{ID: "ada"}, Now: 0, Audit: noAudit, Sources: lamassu.Sources{
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(0), Audit: noAudit, Sources: lamassu.Sources{
 			Facts: map[string]lamassu.FactLoader{"teams": teams}, Resources: nil,
 		},
 	})

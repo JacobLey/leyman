@@ -3,6 +3,7 @@ package lamassu_test
 import (
 	"context"
 	"fmt"
+	"time"
 
 	lamassu "github.com/JacobLey/leyman/tools/lamassu/go"
 )
@@ -103,7 +104,7 @@ func Example_typed() {
 	stored := []Note{{ID: "n1", Owner: "ada", Title: "Groceries", Body: nil}, {ID: "n2", Owner: "bob", Title: "Taxes", Body: nil}}
 	newGate := func() *lamassu.Gate {
 		gate, err := lamassu.NewGate(ctx, policy, lamassu.GateOptions{
-			Principal: lamassu.User{ID: "ada"}, Now: 1_700_000_000_000, Sources: notesSources(notes, stored),
+			Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(1_700_000_000_000), Sources: notesSources(notes, stored),
 			Audit: func(context.Context, lamassu.AuditEntry) error { return nil },
 		})
 		if err != nil {
