@@ -96,7 +96,7 @@ export interface NxPluginOptions {
         readonly statements?: number;
     };
     /**
-     * Options of `check-package`.
+     * How the `check-package` target runs: the flags it passes, and the inputs it is cached by.
      */
     readonly checkPackage?: {
         /**
