@@ -566,6 +566,7 @@ suite('Paging', () => {
         const refused: readonly (readonly [unknown, unknown, string])[] = [
             [{}, null, 'order must be an array of { column, direction, nulls? }'],
             [[null], null, 'order[0] must be { column, direction, nulls? }'],
+            [['title'], null, 'order[0] must be { column, direction, nulls? }'],
             [[[]], null, 'order[0] must be { column, direction, nulls? }'],
             [
                 [{ column: 'title', direction: 'asc', nullsFirst: true }],

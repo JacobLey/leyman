@@ -216,7 +216,7 @@ export const checkOrder = (
                 throw new LamassuUsageError(`${at} must be { column, direction, nulls? }`);
             }
             const { column, direction, nulls } = entry as Partial<Record<string, unknown>>;
-            const type = typeof column === 'string' ? orderable.get(column) : undefined;
+            const type = orderable.get(column as string);
             // A column the caller can't read would show its values through the order of the rows it can
             if (type === undefined) {
                 throw new LamassuUsageError(

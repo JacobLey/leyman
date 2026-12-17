@@ -753,6 +753,25 @@ suite('createPostgresTranslator', () => {
                 ` ORDER BY t."level" ASC NULLS LAST, ${seen} DESC NULLS LAST, t."id" ASC LIMIT $4`,
             values: [7, 7, 3, 5],
         });
+        // One way, but nullable: column by column, as a row comparison has no place for nulls
+        expect(
+            translator.page(full, {
+                limit: 5,
+                order: [{ column: 'level', direction: 'asc', nulls: 'first' }],
+                after: { id: 3, level: 2 },
+            }).text
+        ).to.equal(
+            `SELECT ${columns} FROM "items" t WHERE (t."level" > $1 OR (t."level" = $2 AND t."id" > $3))` +
+                ' ORDER BY t."level" ASC NULLS FIRST, t."id" ASC LIMIT $4'
+        );
+        // A key column ordered is in the position once
+        expect(() =>
+            translator.page(full, {
+                limit: 5,
+                order: [{ column: 'id', direction: 'desc' }],
+                after: 3 as never,
+            })
+        ).to.throw(LamassuUsageError, /^after must hold the position: id$/v);
         // Each branch is ordered and limited, and the union again by the columns as selected
         expect(
             translator.page(
