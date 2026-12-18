@@ -41,6 +41,8 @@ permissions:
     skills: false
   '@leyman/framework@file:leyman/framework':
     skills: false
+  lamassu@file:tools/lamassu/ts:
+    skills: false
   mocha-chain@file:tools/test-chain/mocha-chain:
     skills: false
   nx-lifecycle@file:apps/nx-lifecycle:
