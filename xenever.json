@@ -1,6 +1,6 @@
 {
-  "commit": "235551bc604d53e4ca3865c5bb9a52f72721d942",
-  "generatedAt": "2026-12-17T16:53:52.486Z",
+  "commit": "33261c152b5bbe84834aa247efc9933ffdcff234",
+  "generatedAt": "2026-12-18T16:31:43.239Z",
   "probes": [
     {
       "feature": "One or many, from maxOccurs",
@@ -482,7 +482,7 @@
     {
       "name": "xenever",
       "packageName": "xenever",
-      "version": "0.6.0",
+      "version": "0.6.1",
       "errors": [],
       "probes": [
         {
@@ -774,13 +774,13 @@
         "nodeBuiltins": []
       },
       "parse": {
-        "ms": 22.337395000000015
+        "ms": 20.116122000000132
       }
     },
     {
       "name": "@abapify/ts-xsd",
       "packageName": "@abapify/ts-xsd",
-      "version": "0.4.34",
+      "version": "0.4.94",
       "errors": [
         {
           "feature": "Attributes and children",
@@ -812,7 +812,7 @@
         },
         {
           "outcome": "fail",
-          "detail": "Type 'string[]' is not assignable to type 'string'.; Type 'string' is not assignable to type 'number'.; Type 'string' is not assignable to type 'number'.; Type 'string' is not assignable to type 'number'."
+          "detail": "Type 'string' is not assignable to type 'number'.; Type 'string' is not assignable to type 'number'.; Type 'string' is not assignable to type 'number'."
         },
         {
           "outcome": "pass"
@@ -974,7 +974,7 @@
         },
         {
           "outcome": "fail",
-          "detail": "Type 'string[]' is not assignable to type 'string'.; Type 'string' is not assignable to type 'number'.; Type 'string' is not assignable to type 'number'.; Type 'string' is not assignable to type 'number'."
+          "detail": "Type 'string' is not assignable to type 'number'.; Type 'string' is not assignable to type 'number'.; Type 'string' is not assignable to type 'number'."
         },
         {
           "outcome": "pass"
@@ -1125,8 +1125,8 @@
         }
       ],
       "bundle": {
-        "minified": 7172922,
-        "gzip": 1645057,
+        "minified": 7172598,
+        "gzip": 1645150,
         "nodeBuiltins": [
           "crypto",
           "fs",
@@ -1140,7 +1140,7 @@
         ]
       },
       "parse": {
-        "ms": 26.844770000000153
+        "ms": 28.155815000000075
       }
     },
     {
@@ -1496,7 +1496,7 @@
         ]
       },
       "parse": {
-        "ms": 19.852830000000267
+        "ms": 19.87450200000012
       }
     },
     {
@@ -1818,7 +1818,7 @@
         "nodeBuiltins": []
       },
       "parse": {
-        "ms": 16.674488999999994
+        "ms": 16.948863999999958
       }
     }
   ]

@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-17T16:53:49.236Z",
-  "commit": "235551bc604d53e4ca3865c5bb9a52f72721d942",
+  "generatedAt": "2026-12-18T16:31:40.015Z",
+  "commit": "33261c152b5bbe84834aa247efc9933ffdcff234",
   "settings": {
     "instances": 5,
     "readsPerInstance": 4,
@@ -68,7 +68,7 @@
           "text": "The new row"
         },
         {
-          "text": "Loads 508 ms after the crashed read began, and caches"
+          "text": "Loads 502 ms after the crashed read began, and caches"
         },
         {
           "text": "Loads, and returns the value"
@@ -94,7 +94,7 @@
           "nextRead": "new"
         },
         "crash": {
-          "loadDelayMs": 508,
+          "loadDelayMs": 502,
           "cached": true
         },
         "unavailable": {
@@ -249,7 +249,7 @@
     {
       "name": "cachified",
       "packageName": "@epic-web/cachified",
-      "version": "5.7.2",
+      "version": "5.7.3",
       "with": [
         {
           "packageName": "cachified-redis-adapter",
@@ -257,7 +257,7 @@
         },
         {
           "packageName": "redis",
-          "version": "6.3.1"
+          "version": "6.4.0"
         }
       ],
       "unavailableOption": null,
@@ -272,7 +272,7 @@
           "text": "Loads 0 ms after the crashed read began, and caches"
         },
         {
-          "text": "Rejects (The client is offline)"
+          "text": "Loads, and returns the value"
         },
         {
           "text": "Rejects (The client is offline)"
@@ -300,10 +300,10 @@
         },
         "unavailable": {
           "read": {
-            "outcome": "rejected",
-            "error": "The client is offline"
+            "outcome": "resolved",
+            "value": "loaded"
           },
-          "loads": 0,
+          "loads": 1,
           "invalidate": {
             "outcome": "rejected",
             "error": "The client is offline"

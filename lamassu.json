@@ -1,0 +1,974 @@
+{
+  "generatedAt": "2026-12-18T16:31:48.198Z",
+  "commit": "33261c152b5bbe84834aa247efc9933ffdcff234",
+  "settings": {
+    "smallDocuments": 1542,
+    "scaledDocuments": 250000,
+    "searchPersonas": [
+      20003,
+      20004,
+      20007
+    ],
+    "searchWords": 15,
+    "searchLimit": 20
+  },
+  "rows": [
+    {
+      "id": "raw-join",
+      "title": "A raw join hands over a hidden row’s columns",
+      "description": "A raw SQL join returns a document ada sees (its key and every column) with the title of one she can’t see. What reaches the caller.",
+      "tested": "The row comes back as stored, without the hidden title."
+    },
+    {
+      "id": "deny-fact",
+      "title": "A deny rule’s fact isn’t loaded",
+      "description": "Ada is a member of the document’s workspace, and it is under a legal hold that can’t be loaded. For lamassu: the hold’s loader throws, leaves the key unanswered, or isn’t given. For the others: the app copies no hold onto what it hands over (CASL, Cedar, Cerbos), wrote no hold tuple (OpenFGA), or can’t read the holds table (RLS, ZenStack).",
+      "tested": "Each of the three is refused, with the error named."
+    },
+    {
+      "id": "beyond-one-answer",
+      "title": "More visible rows than one answer",
+      "description": "Ada sees 1,500 documents. How the library lists them all.",
+      "tested": "Every one of the 1,500 comes back once, newest first, in pages of at most 100."
+    },
+    {
+      "id": "search",
+      "title": "Full-text search under the policy",
+      "description": "Three personas each search 250,000 documents for words, newest 20 matches first. Median times, which no test bounds.",
+      "tested": "Each page holds the newest matches the gate allows: the same as the gate filtering every match."
+    },
+    {
+      "id": "write-hides",
+      "title": "A write that would hide the row from its writer",
+      "description": "Dee sees a document through a share of its folder, and files it in the folder above, which isn’t shared with her.",
+      "tested": "Forbidden by the op’s `keepsVisible` before anything is written; the document stays in its folder."
+    },
+    {
+      "id": "queries-per-page",
+      "title": "Queries per page",
+      "description": "Queries sent to Postgres for one page of 50 documents, newest first, on 250,000 documents. Where lamassu loses: it loads each row fact in a query of its own.",
+      "tested": null
+    },
+    {
+      "id": "decide-50",
+      "title": "Time to decide 50 rows",
+      "description": "One request deciding 50 rows with every fact at hand, by a small policy (author or member, unless held or suspended). Median time: in the process for lamassu, CASL and Cedar, and one call to a server in Docker on the same host for Cerbos and OpenFGA. Where lamassu loses to CASL.",
+      "tested": null
+    }
+  ],
+  "libraries": [
+    {
+      "name": "lamassu",
+      "packageName": "lamassu",
+      "version": "0.2.0",
+      "with": [
+        {
+          "packageName": "pg",
+          "version": "8.23.1"
+        }
+      ],
+      "setup": "The demo's documents policy, with its data module on the pg driver (`demos/lamassu-documents`), and a gate per request.",
+      "server": null,
+      "ran": true,
+      "cells": [
+        {
+          "text": "Returns the row as stored (\"Workspace note 1\"): `fromKeys` reads only the key",
+          "ran": true
+        },
+        {
+          "text": "Rejects in all three: the loader’s error, `LamassuLoaderError` for a key it left unanswered, and `LamassuUsageError` at `createGate` when a deny rule’s fact has no source",
+          "ran": true
+        },
+        {
+          "text": "Reaches all 1,500, newest first, in 16 pages of at most 100, each with a cursor to the next",
+          "ran": true
+        },
+        {
+          "text": "2.6 ms median for the page, of which 1.1 ms is the search query with the scope's WHERE; every page matches the gate filtering every match",
+          "ran": true
+        },
+        {
+          "text": "Refuses before writing: forbidden by `after:envelope`, the op's `keepsVisible`",
+          "ran": true
+        },
+        {
+          "text": "6 to 9 queries per page of 50: viewer facts, candidates, then each row fact",
+          "ran": true
+        },
+        {
+          "text": "286 µs: a new gate, then `filter`",
+          "ran": true
+        }
+      ],
+      "results": {
+        "raw-join": {
+          "returned": [
+            "Workspace note 1"
+          ]
+        },
+        "deny-fact": {
+          "loaderThrows": "Error: legal_holds timed out",
+          "keyUnanswered": "LamassuLoaderError: Loader document.legalHold: didn't answer key {\"id\":101501} (null is an answer; a missing one fails closed)",
+          "noSource": "LamassuUsageError: Missing sources for facts that deny rules read: resources.document.facts.legalHold. Without them the gate couldn't deny, so it refuses to start"
+        },
+        "beyond-one-answer": {
+          "reached": 1500,
+          "isComplete": true,
+          "isInOrder": true,
+          "pageSizes": [
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            100,
+            0
+          ]
+        },
+        "search": {
+          "searches": 45,
+          "medianPageMs": 2.61,
+          "medianQueryMs": 1.1,
+          "mismatches": 0,
+          "pages": [
+            {
+              "persona": 20003,
+              "word": "w1",
+              "ids": [
+                248025,
+                213487,
+                155955,
+                24655,
+                23271,
+                1704
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w7920",
+              "ids": [
+                223228,
+                218797,
+                158622,
+                142938,
+                113088,
+                96533,
+                92757,
+                89257,
+                70603,
+                32095,
+                5990
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w15839",
+              "ids": [
+                229594,
+                226318,
+                219326,
+                217242,
+                138028,
+                125036,
+                97216,
+                70899,
+                57299,
+                37471,
+                19202
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w3758",
+              "ids": [
+                238042,
+                212072,
+                111042,
+                103526,
+                66331,
+                51165,
+                40251,
+                38881
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w11677",
+              "ids": [
+                242627,
+                186664,
+                184863,
+                171241,
+                164494,
+                159193,
+                123017,
+                83580,
+                70478,
+                40678,
+                13628
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w19596",
+              "ids": [
+                203935,
+                199025,
+                198642,
+                193979,
+                134269,
+                100628,
+                67490,
+                10176
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w7515",
+              "ids": [
+                209768,
+                203309,
+                139040,
+                117128,
+                94640,
+                85595,
+                35147,
+                29761
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w15434",
+              "ids": [
+                240340,
+                215749,
+                211740,
+                204795,
+                195650,
+                183633,
+                182219,
+                169802,
+                167834,
+                156094,
+                155315,
+                149831,
+                141649,
+                105875,
+                93821,
+                71336,
+                27708,
+                11633
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w3353",
+              "ids": [
+                224198,
+                216686,
+                171074,
+                167008,
+                141332,
+                57821,
+                50809,
+                14880
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w11272",
+              "ids": [
+                231715,
+                202267,
+                181132,
+                86231,
+                82070,
+                67544,
+                35002
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w19191",
+              "ids": [
+                231496,
+                213551,
+                172530,
+                123607,
+                111573,
+                49062,
+                2286,
+                1576
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w7110",
+              "ids": [
+                246279,
+                214387,
+                195692,
+                195251,
+                187211,
+                176352,
+                176259,
+                162884,
+                99166,
+                88865,
+                75925,
+                54071,
+                26350,
+                14317,
+                12472
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w15029",
+              "ids": [
+                238458,
+                220480,
+                205970,
+                173691,
+                142890,
+                107586,
+                87170,
+                82612,
+                42935
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w2948",
+              "ids": [
+                83762,
+                74953,
+                69809,
+                43068,
+                32565
+              ]
+            },
+            {
+              "persona": 20003,
+              "word": "w10867",
+              "ids": [
+                238738,
+                193252,
+                184514,
+                173084,
+                154886,
+                152416,
+                125079,
+                122473,
+                116020,
+                84244,
+                19749,
+                9366
+              ]
+            },
+            {
+              "persona": 20004,
+              "word": "w1",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w7920",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w15839",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w3758",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w11677",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w19596",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w7515",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w15434",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w3353",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w11272",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w19191",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w7110",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w15029",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w2948",
+              "ids": []
+            },
+            {
+              "persona": 20004,
+              "word": "w10867",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w1",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w7920",
+              "ids": [
+                153166
+              ]
+            },
+            {
+              "persona": 20007,
+              "word": "w15839",
+              "ids": [
+                174415
+              ]
+            },
+            {
+              "persona": 20007,
+              "word": "w3758",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w11677",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w19596",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w7515",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w15434",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w3353",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w11272",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w19191",
+              "ids": [
+                123510
+              ]
+            },
+            {
+              "persona": 20007,
+              "word": "w7110",
+              "ids": [
+                217271
+              ]
+            },
+            {
+              "persona": 20007,
+              "word": "w15029",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w2948",
+              "ids": []
+            },
+            {
+              "persona": 20007,
+              "word": "w10867",
+              "ids": []
+            }
+          ]
+        },
+        "write-hides": {
+          "outcome": "forbidden",
+          "checks": [
+            "after:envelope"
+          ],
+          "folderAfter": 22
+        },
+        "queries-per-page": {
+          "personas": [
+            {
+              "persona": 20003,
+              "pages": 10,
+              "queriesPerPage": 6
+            },
+            {
+              "persona": 20004,
+              "pages": 2,
+              "queriesPerPage": 9
+            },
+            {
+              "persona": 20007,
+              "pages": 9,
+              "queriesPerPage": 8.9
+            }
+          ]
+        },
+        "decide-50": {
+          "visible": 25,
+          "microseconds": 286.3
+        }
+      }
+    },
+    {
+      "name": "CASL",
+      "packageName": "@casl/ability",
+      "version": "7.1.4",
+      "with": [],
+      "setup": "`createMongoAbility` per request, from the reader’s facts; each row carries the facts its conditions read, as the app copies them on.",
+      "server": null,
+      "ran": true,
+      "cells": [
+        {
+          "text": "Leaks: returns the hidden document's title (\"Board minutes 1\"): it decides on the row it is handed",
+          "ran": true
+        },
+        {
+          "text": "Allows: a missing `legalHold` doesn’t match `cannot(…, { legalHold: true })`",
+          "ran": true
+        },
+        {
+          "text": "No listing of its own: `rulesToQuery` turns the rules into the app’s query, which the app pages",
+          "ran": false
+        },
+        {
+          "text": "Decides on rows already loaded: the app filters the results, or writes the rules into its search query",
+          "ran": false
+        },
+        {
+          "text": "Allows: it checks the row as it is. Whether the writer can read it after (no) is a second call the app makes, or doesn’t",
+          "ran": true
+        },
+        {
+          "text": "Loads nothing: every query is the app’s",
+          "ran": false
+        },
+        {
+          "text": "45 µs: build the ability, then `can` per row",
+          "ran": true
+        }
+      ],
+      "results": {
+        "raw-join": {
+          "returned": [
+            "Board minutes 1"
+          ]
+        },
+        "deny-fact": {
+          "holdLoaded": false,
+          "holdMissing": true
+        },
+        "write-hides": {
+          "fileAllowed": true,
+          "readAfter": false
+        },
+        "decide-50": {
+          "visible": 25,
+          "microseconds": 45.2
+        }
+      }
+    },
+    {
+      "name": "ZenStack",
+      "packageName": "@zenstackhq/orm",
+      "version": "3.10.5",
+      "with": [
+        {
+          "packageName": "@zenstackhq/plugin-policy",
+          "version": "3.10.5"
+        },
+        {
+          "packageName": "kysely",
+          "version": "0.29.9"
+        },
+        {
+          "packageName": "pg",
+          "version": "8.23.1"
+        }
+      ],
+      "setup": "The policy plugin, with `$setAuth` per request, on a model of the demo's tables whose `@@allow` and `@@deny` rules hold the demo policy's rules that the cases reach, connected as a role that doesn't own the tables (lamassu_comparison_app).",
+      "server": null,
+      "ran": true,
+      "cells": [
+        {
+          "text": "Refuses raw SQL through its policy client (“non-CRUD queries are not allowed”). The same join in its query builder: returns no row, as the policy holds for both tables",
+          "ran": true
+        },
+        {
+          "text": "Fails closed: the hold is part of the query, which errors when it can’t be read. There is no separate load to go missing",
+          "ran": true
+        },
+        {
+          "text": "Reaches all 1,500, newest first, with `findMany`’s cursor: the policy is in each page’s query",
+          "ran": true
+        },
+        {
+          "text": "Not measured: its policy is a WHERE clause in the query, as lamassu’s scope is",
+          "ran": false
+        },
+        {
+          "text": "`update()` throws (“result is not allowed to be read back”), and the document moved; `updateMany()` succeeds, and the document moved",
+          "ran": true
+        },
+        {
+          "text": "1: the policy is part of `findMany`’s query",
+          "ran": true
+        },
+        {
+          "text": "Decided in the database, as part of each query",
+          "ran": false
+        }
+      ],
+      "results": {
+        "raw-join": {
+          "queryRaw": {
+            "error": "non-CRUD queries are not allowed"
+          },
+          "queryBuilder": []
+        },
+        "deny-fact": {
+          "error": "Failed to execute query: error: permission denied for table legal_holds"
+        },
+        "beyond-one-answer": {
+          "reached": 1500,
+          "isComplete": true,
+          "isInOrder": true
+        },
+        "write-hides": {
+          "update": {
+            "error": "result is not allowed to be read back",
+            "folderAfter": 21
+          },
+          "updateMany": {
+            "value": {
+              "count": 1
+            },
+            "folderAfter": 21
+          }
+        },
+        "queries-per-page": {
+          "queriesPerPage": 1
+        }
+      }
+    },
+    {
+      "name": "Postgres RLS",
+      "packageName": null,
+      "version": "18.6 (Debian 18.6-1.pgdg13+2)",
+      "with": [
+        {
+          "packageName": "pg",
+          "version": "8.23.1"
+        }
+      ],
+      "setup": "A policy per persona holding lamassu's scope for it, written by the demo's translator with the persona's facts as literals (RLS's best case), for a role without `BYPASSRLS` that doesn't own the tables (lamassu_comparison_app).",
+      "server": null,
+      "ran": true,
+      "cells": [
+        {
+          "text": "Returns no row: the policy holds for both sides of the join (the table's owner, which skips it, gets the hidden title)",
+          "ran": true
+        },
+        {
+          "text": "Fails closed: the hold is a subquery of the policy, so the whole statement errors when it can’t be read. There is no separate load to go missing",
+          "ran": true
+        },
+        {
+          "text": "Reaches all 1,500, newest first: the app pages its own query, and the policy holds in each",
+          "ran": true
+        },
+        {
+          "text": "157.9 ms median (1.6 ms with the same predicate in the query instead); the same rows",
+          "ran": true
+        },
+        {
+          "text": "Refuses the write: without a `WITH CHECK`, the `UPDATE` policy’s `USING` checks the new row too, so the statement errors (“new row violates row-level security policy for table \"documents\"”) and nothing is written",
+          "ran": true
+        },
+        {
+          "text": "1: the policy is part of the page’s query",
+          "ran": true
+        },
+        {
+          "text": "Decided in the database, as part of each query: see the search row",
+          "ran": false
+        }
+      ],
+      "results": {
+        "raw-join": {
+          "returned": [],
+          "asOwner": [
+            "Board minutes 1"
+          ]
+        },
+        "deny-fact": {
+          "error": "permission denied for table legal_holds"
+        },
+        "beyond-one-answer": {
+          "reached": 1500,
+          "isComplete": true,
+          "isInOrder": true
+        },
+        "search": {
+          "searches": 45,
+          "medianMs": 157.89,
+          "medianInQueryMs": 1.6,
+          "mismatches": 0
+        },
+        "write-hides": {
+          "error": "new row violates row-level security policy for table \"documents\"",
+          "folderAfter": 22
+        },
+        "queries-per-page": {
+          "queriesPerPage": 1
+        }
+      }
+    },
+    {
+      "name": "Cedar",
+      "packageName": "@cedar-policy/cedar-wasm",
+      "version": "4.15.0",
+      "with": [],
+      "setup": "Every request validated against a schema (`validateRequest: true`), with the entities the app builds from its rows and facts.",
+      "server": null,
+      "ran": true,
+      "cells": [
+        {
+          "text": "Leaks: returns the hidden document's title (\"Board minutes 1\"): it decides on the entity it is handed",
+          "ran": true
+        },
+        {
+          "text": "Fails closed when the `legalHold` attribute is missing: the schema requires it. A hold modeled as a parent entity whose edge wasn’t loaded: allow, since a schema can’t require an edge",
+          "ran": true
+        },
+        {
+          "text": "No listing of its own: `isAuthorizedPartial` leaves the resource unknown and returns residual policies, which the app turns into its query and pages",
+          "ran": false
+        },
+        {
+          "text": "Decides on entities the app builds from rows it already loaded: the app filters the results, or turns residual policies into its search query",
+          "ran": false
+        },
+        {
+          "text": "Allows: it decides on the entity as it is. Whether the writer can read it after (deny) is a second request the app makes, or doesn’t",
+          "ran": true
+        },
+        {
+          "text": "Loads nothing: every query is the app’s",
+          "ran": false
+        },
+        {
+          "text": "4641 µs: a request per row, on policies and a schema parsed once",
+          "ran": true
+        }
+      ],
+      "results": {
+        "raw-join": {
+          "returned": [
+            "Board minutes 1"
+          ]
+        },
+        "deny-fact": {
+          "holdLoaded": "deny",
+          "attributeMissing": "failure: entity does not conform to the schema: expected entity `Document::\"101501\"` to have attribute `legalHold`, but it does not",
+          "edgeMissing": "allow"
+        },
+        "write-hides": {
+          "file": "allow",
+          "readAfter": "deny"
+        },
+        "decide-50": {
+          "visible": 25,
+          "microseconds": 4641.4
+        }
+      }
+    },
+    {
+      "name": "Cerbos",
+      "packageName": "@cerbos/http",
+      "version": "0.30.3",
+      "with": [],
+      "setup": "A PDP in Docker with `schema.enforcement: reject`, loading its policies and a JSON schema that requires every attribute the document policy reads from `cerbos/` at startup; resources built by the app from its rows and facts.",
+      "server": "ghcr.io/cerbos/cerbos:0.58.0@sha256:ef8fcc8b7a1b67fab17023113947b8f549a6225abca6cd693725242ad09322b4",
+      "ran": true,
+      "cells": [
+        {
+          "text": "Leaks: returns the hidden document's title (\"Board minutes 1\"): it decides on the attributes it is handed",
+          "ran": true
+        },
+        {
+          "text": "Denies: the schema requires `legalHold`, and enforcement rejects a resource without it",
+          "ran": true
+        },
+        {
+          "text": "Returns a plan (`KIND_CONDITIONAL`): a condition on the resource's attributes, which the app turns into its query and pages",
+          "ran": true
+        },
+        {
+          "text": "Decides on resources the app builds from rows it already loaded: the app filters the results, or turns a plan into its search query",
+          "ran": false
+        },
+        {
+          "text": "Allows: it decides on the resource as it is. Whether the writer can read it after (no) is a second check the app makes, or doesn’t",
+          "ran": true
+        },
+        {
+          "text": "Loads nothing: every query is the app’s, and each page adds a call to the PDP",
+          "ran": false
+        },
+        {
+          "text": "4226 µs: one `CheckResources` call with the 50 rows, to a PDP on the same host",
+          "ran": true
+        }
+      ],
+      "results": {
+        "raw-join": {
+          "returned": [
+            "Board minutes 1"
+          ]
+        },
+        "deny-fact": {
+          "holdLoaded": false,
+          "holdMissing": false,
+          "validationErrors": [
+            "missing properties: 'legalHold'"
+          ]
+        },
+        "beyond-one-answer": {
+          "kind": "KIND_CONDITIONAL"
+        },
+        "write-hides": {
+          "file": true,
+          "readAfter": false
+        },
+        "decide-50": {
+          "visible": 25,
+          "microseconds": 4225.7
+        }
+      }
+    },
+    {
+      "name": "OpenFGA",
+      "packageName": "@openfga/sdk",
+      "version": "0.9.8",
+      "with": [],
+      "setup": "The server in Docker with an in-memory datastore and its default limits (`ListObjects` returns at most 1,000 objects), a store per run, and the app writing a tuple for each relation the cases read.",
+      "server": "openfga/openfga:v1.23.1@sha256:f13741663ffebe9ad606fe9f6ed8b38120f55555cf91cdc6e7f322f642517f54",
+      "ran": true,
+      "cells": [
+        {
+          "text": "Leaks: returns the hidden document's title (\"Board minutes 1\"): it checks the key, so the row's other columns are never looked at",
+          "ran": true
+        },
+        {
+          "text": "Allows: a hold whose tuple wasn’t written reads as no hold",
+          "ran": true
+        },
+        {
+          "text": "`ListObjects` returns 1,000 of 1,500, in no order the app chose, and nothing in the response says it stopped short (its only key is `objects`). `StreamedListObjects` returns 1,500, unordered and unpaged",
+          "ran": true
+        },
+        {
+          "text": "Checks keys, not rows: the app searches, then checks each result (`BatchCheck`), or lists every object the user may view and passes them to the query",
+          "ran": false
+        },
+        {
+          "text": "Allows: it decides on the tuples as they are. The move is the app’s to write to both the database and the tuples, and whether the writer still views it is a second check",
+          "ran": true
+        },
+        {
+          "text": "Loads nothing from the app’s database: every query is the app’s, and each page adds a call to OpenFGA",
+          "ran": false
+        },
+        {
+          "text": "12106 µs: one `BatchCheck` call with the 50 rows, to a server on the same host",
+          "ran": true
+        }
+      ],
+      "results": {
+        "raw-join": {
+          "returned": [
+            "Board minutes 1"
+          ]
+        },
+        "deny-fact": {
+          "holdMissing": true,
+          "holdWritten": false
+        },
+        "beyond-one-answer": {
+          "visible": 1500,
+          "returned": 1000,
+          "responseKeys": [
+            "objects"
+          ],
+          "isNewestFirst": false,
+          "streamed": 1500
+        },
+        "write-hides": {
+          "file": true
+        },
+        "decide-50": {
+          "visible": 25,
+          "microseconds": 12106.3
+        }
+      }
+    }
+  ]
+}

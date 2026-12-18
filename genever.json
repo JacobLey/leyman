@@ -1,6 +1,6 @@
 {
-  "commit": "235551bc604d53e4ca3865c5bb9a52f72721d942",
-  "generatedAt": "2026-12-17T16:53:06.066Z",
+  "commit": "33261c152b5bbe84834aa247efc9933ffdcff234",
+  "generatedAt": "2026-12-18T16:30:57.924Z",
   "suites": {
     "jsonSchema": [
       {
@@ -147,7 +147,7 @@
     {
       "name": "genever",
       "packageName": "genever",
-      "version": "0.12.2",
+      "version": "0.12.3",
       "results": {
         "jsonSchema": {
           "typeErrors": [],
@@ -176,7 +176,7 @@
             true,
             true
           ],
-          "generateMs": 101.29900999999995
+          "generateMs": 101.27374699999996
         },
         "openApi": {
           "typeErrors": [],
@@ -192,7 +192,7 @@
             true,
             true
           ],
-          "generateMs": 132.55676700000004
+          "generateMs": 122.16404000000011
         }
       }
     },
@@ -228,7 +228,7 @@
             true,
             false
           ],
-          "generateMs": 258.2773830000001
+          "generateMs": 241.9731139999999
         }
       }
     },
@@ -264,7 +264,7 @@
             true,
             false
           ],
-          "generateMs": 550.6950239999996
+          "generateMs": 498.0352210000001
         }
       }
     },
@@ -343,7 +343,7 @@
     {
       "name": "TypeBox",
       "packageName": "typebox",
-      "version": "1.4.3",
+      "version": "1.4.8",
       "results": {
         "jsonSchema": {
           "typeErrors": [],
@@ -394,7 +394,7 @@
             true,
             true
           ],
-          "generateMs": 299.5071519999992
+          "generateMs": 270.36816200000067
         }
       }
     }

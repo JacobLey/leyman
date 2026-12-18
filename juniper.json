@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-17T16:53:45.747Z",
-  "commit": "235551bc604d53e4ca3865c5bb9a52f72721d942",
+  "generatedAt": "2026-12-18T16:31:36.723Z",
+  "commit": "33261c152b5bbe84834aa247efc9933ffdcff234",
   "samples": [
     {
       "schema": "user",
@@ -411,13 +411,13 @@
         },
         "openApi30": null,
         "bundle": {
-          "minified": 77565,
-          "gzip": 19822
+          "minified": 77741,
+          "gzip": 19879
         }
       },
       "name": "TypeBox",
       "packageName": "typebox",
-      "version": "1.4.3",
+      "version": "1.4.8",
       "with": [],
       "probes": {
         "wrongTypeKeyword": {
@@ -467,7 +467,7 @@
           "text": "Can't be written: `required` comes from which properties are optional"
         },
         {
-          "text": "19.8 kB (77.6 kB minified)"
+          "text": "19.9 kB (77.7 kB minified)"
         }
       ]
     },
@@ -715,17 +715,17 @@
           }
         },
         "bundle": {
-          "minified": 22581,
-          "gzip": 6005
+          "minified": 22629,
+          "gzip": 6012
         }
       },
       "name": "Valibot",
       "packageName": "valibot",
-      "version": "1.5.0",
+      "version": "1.6.0",
       "with": [
         {
           "packageName": "@valibot/to-json-schema",
-          "version": "1.8.0"
+          "version": "1.8.1"
         }
       ],
       "probes": {
