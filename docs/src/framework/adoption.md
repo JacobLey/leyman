@@ -82,7 +82,7 @@ node leyman/main/scripts/fork-manifest.mjs apply --to <your repository> --with c
 
 **What it buys**
 
-- The same toolchain everywhere: the devcontainer image is what Dagger runs CI in, and each worktree gets its own container and sidecars, sharing one Nx cache.
+- The same toolchain everywhere: one Dockerfile builds the devcontainer and the image Dagger runs CI in (its `ci` stage), from the same pinned tools, and each worktree gets its own container and sidecars, sharing one Nx cache.
 - CI you can run locally (`dagger call`), and releases from a merged version PR, published with provenance.
 - Skills and an `AGENTS.md` that let a coding agent work in the repository from its first session, with the [principles](/framework/principles) behind every choice.
 

@@ -14,7 +14,7 @@ Nx decides what to build and test; Dagger only provides the environment. Keep pi
 
 ## Pipeline (`dagger/main.go`)
 
-1. `node` image (pinned by digest) + pnpm, plus the Go toolchain copied from the `golang` image (pinned by digest, with the prebuilt `golangci-lint` release, checked against a pinned checksum), for Go projects, the Rust toolchain from the `rust` image (pinned by digest, with the prebuilt `cargo-llvm-cov` and `wasm-bindgen` releases, checked against pinned checksums), for Rust projects, and the Postgres client tools (`psql`, `pg_dump`) from the PostgreSQL apt repository. Versions must match the devcontainer, see the [devcontainer skill](../devcontainer/SKILL.md)
+1. The toolchain: the `ci` stage of [`.devcontainer/Dockerfile`](../../../.devcontainer/Dockerfile), built with `DockerBuild`, which takes every tool from the same stages as the devcontainer (Node and pnpm, Go and `golangci-lint`, Rust with `cargo-llvm-cov` and `wasm-bindgen`, OpenTofu, AWS Emulator, and the Postgres client tools), so each version is pinned once (see the [devcontainer skill](../devcontainer/SKILL.md#dockerfile-layout)). `base` adds the pipeline's own settings: `CI`, Cargo and Go offline, the caches and the workdir
 2. `cargo fetch --locked`, `go mod download` and `pnpm fetch` from the lockfiles alone, then copy the source (filtered by `.gitignore`) and `pnpm install --offline`, carrying over the store and the metadata cache (the install checks the lockfile against the supply-chain policies). Source-only changes reuse the cached fetch.
 3. `nx run-many -t build`, with Postgres bound already (`DATABASE_URL`): `prepare`, which the build runs, snapshots schemas from migrations (`schema-snapshot`)
 4. `Test`: `test-ci`, with the services some tests run against (Valkey, and Postgres), bound under the same hostnames and with the same settings as the devcontainer's sidecars. With `--floor-suites` (passed by the nightly `schedule` only), `floor-suites` in [`e2e/published-entrypoints`](../../../e2e/published-entrypoints) runs after it, reusing its compiled tests and services: each published package's own suites on its floor, without coverage and never cached. With `--lowest-suites` (also nightly only), `lowest-suites` in the same package runs next: the same suites with the lowest version of each third-party dependency and peer the package's ranges allow, installed from the registry, never cached.
@@ -32,6 +32,10 @@ dagger-test
 
 # Regenerate Dagger Go SDK bindings for editors (run on container creation, and by `prepare` for `@leyman/dagger-ci`)
 dagger-develop
+
+# CI's environment before any source is added (the Dockerfile's `ci` stage and the pipeline's settings), to look around
+dagger call --mod ./dagger toolchain terminal
+dagger call --mod ./dagger toolchain with-exec --args=node,--version stdout
 ```
 
 Run `test-ci` first; it is much faster. Use Dagger to confirm before pushing. Dagger needs Docker (available in the devcontainer via docker-outside-of-docker). The first run is slow while layers are cached.
@@ -62,7 +66,7 @@ Then reproduce with that task alone (`nx run <project>:<target> --skipNxCache`).
 
 Measured during the 2026-11-01 CI audit (60 runs; `test` on a `main` push had a median of about 12 min). Reopen one only with new numbers:
 
-- **A prebuilt toolchain image on GHCR:** setup takes about 70–80 s since the prebuilt Rust CLIs, and the image cost 36 s to fetch plus a 535 MB download. Revisit only if setup grows well past that.
+- **A prebuilt toolchain image on GHCR:** setup takes about 70–80 s since the prebuilt Rust CLIs, and the image cost 36 s to fetch plus a 535 MB download. Revisit only if setup grows well past that; the image would be the Dockerfile's `ci` stage, pushed as is.
 - **`actions/cache`** (dropped 2026-11-06): the hosted cache already holds `main`'s results, so all a PR lost is reuse of its own previous push.
 - **Streaming an upstream hit to Nx while it downloads:** once headers are sent, a failed upstream body can't become a miss, and Nx's `HttpRemoteCache` then aborts the whole run (`Failed to read remote cache response body`). Downloading first keeps an upstream blip a miss. Worth revisiting only if the hosted cache supports `Range`.
 - **Fewer connections to the cache server:** `connection: close` costs about 1.8k TCP connections per run through the Dagger tunnel; the comment in `nx-cache-server.mjs` says why it stays.
@@ -155,6 +159,8 @@ dagger/
 └── go.mod
 ```
 
+The toolchain isn't defined here: `New` takes `.devcontainer/Dockerfile` as an argument of its own (the source leaves `.devcontainer` out), and `base` builds its `ci` stage with a build context of only that file. So a tool's version, checksum or install changes in the Dockerfile, for both images at once, and an edit anywhere in the Dockerfile reruns every function. `publishTarballs` builds the `node` stage too, for npm. `main.go` pins only what the devcontainer has no stage for: the services, the Playwright server and the support floors' images. Dagger's `DockerBuild` keeps an `ARG` a `RUN` of the stage saw in the container's environment, where `docker build` doesn't, so the toolchain has `POSTGRES_MAJOR` set.
+
 `verify` catches a mistake in `main.go` before the next CI run. It has no tests or coverage gate, since unit tests of pipeline wiring would test the Dagger SDK and every CI run exercises it. The code `dagger develop` generates is gitignored: the `dagger-develop` target writes it locally, and `New` overlays the engine's copy on the source in CI, since nothing inside Dagger can reach the engine. Its modules come from `go mod download` in a layer of their own, and `GOPROXY=off` keeps everything after it from reaching the network.
 
-If Dagger fails but `test-ci` passes locally, suspect an environment difference: a file that is gitignored or untracked, a file in a directory `New` excludes from the source (`.claude`, `.devcontainer`, `.github`, `.vscode`), or a version mismatch between the devcontainer and Dagger. Changing that exclude list means updating `ciExcluded` in `docs/.vitepress/config.ts` and `docs/scripts/populate-docs.mjs` too, and the `generated` argument of `Floors`. What can't run inside Dagger runs from the checkout first, in the `test` job: `check-parity`, `populate-versions.mjs` (which only checks with `CI` set), `check-fork-manifest` and `link-skills.mjs --check`.
+If Dagger fails but `test-ci` passes locally, suspect an environment difference: a file that is gitignored or untracked, a file in a directory `New` excludes from the source (`.claude`, `.devcontainer`, `.github`, `.vscode`), or a service setting that differs from the devcontainer's sidecar. Changing that exclude list means updating `ciExcluded` in `docs/.vitepress/config.ts` and `docs/scripts/populate-docs.mjs` too, and the `generated` argument of `Floors`. What can't run inside Dagger runs from the checkout first, in the `test` job: `check-parity`, `populate-versions.mjs` (which only checks with `CI` set), `check-fork-manifest` and `link-skills.mjs --check`.
