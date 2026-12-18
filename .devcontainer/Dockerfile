@@ -165,7 +165,8 @@ RUN apt-get update \
 RUN apt-get install --yes --no-install-recommends gcc libc6-dev
 # fork-manifest:end
 # fork-manifest:when postgres
-# Client tools (`psql`, `pg_dump`) from the PostgreSQL apt repository
+# Client tools (`psql`, `pg_dump`) from the PostgreSQL apt repository. Dagger's `DockerBuild` keeps each `ARG` that a
+# `RUN` of the stage (or of a stage it starts from) sees in the container's environment, so CI has `POSTGRES_MAJOR` set
 ARG POSTGRES_MAJOR
 RUN apt-get install --yes --no-install-recommends postgresql-common \
     && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \

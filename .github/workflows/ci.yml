@@ -30,7 +30,7 @@ env:
   # `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
   DAGGER_VERSION: 0.21.11
   # For the scripts jobs run from the checkout around Dagger (some need Node.js 22 or later), rather than whichever
-  # Node.js the runner image has. The version of `nodeImage` in `dagger/main.go`, which `check-parity` checks
+  # Node.js the runner image has. The version of `NODE_IMAGE` in `.devcontainer/Dockerfile`, which `check-parity` checks
   NODE_VERSION: 26.13.0
   # The cache server's local directory, empty at the start of every run: earlier results come from the hosted cache.
   # Outside the checkout, so it is never part of the source Dagger tests

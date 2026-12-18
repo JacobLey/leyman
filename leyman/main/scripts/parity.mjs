@@ -1,5 +1,7 @@
 // The values the devcontainer and CI pin separately, which must match: each with where it is pinned, and how to read
-// it there. `check-parity.mjs` compares them, and `docs/scripts/populate-docs.mjs` writes the table of them in the
+// it there. CI's toolchain is the `ci` stage of the devcontainer's Dockerfile, so each tool has one pin, and is only
+// here when something outside the Dockerfile must agree with it (the workflows' Node version, Cargo's `rust-version`,
+// the `wasm-bindgen` crate). `check-parity.mjs` compares them, and `docs/scripts/populate-docs.mjs` writes the table of them in the
 // devcontainer skill, where each file is a relative link: a fork without the file gets it as a link to this repository.
 //
 // Each value stays where it is used, and is read with a pattern anchored on its name. A version with one source, such
@@ -179,7 +181,6 @@ export const parityChecks = [
         name: 'Node image',
         sources: [
             dockerArg('NODE_IMAGE'),
-            daggerConst('nodeImage'),
             composeImage('nx-cache'),
             composeImage('dagger-nx-cache'),
             pinned('demos/local-ingress/run', '`image`', /^image='(?<value>.+)'$/mv),
@@ -188,41 +189,23 @@ export const parityChecks = [
     {
         name: 'Node version',
         sources: [
-            imageVersion(daggerConst('nodeImage')),
+            imageVersion(dockerArg('NODE_IMAGE')),
             workflowEnv('NODE_VERSION'),
             workflowEnv('NODE_VERSION', reportWorkflow),
         ],
         note: 'For the scripts the jobs run on the runner (`actions/setup-node`)',
     },
-    { name: 'pnpm', sources: [dockerArg('PNPM_VERSION'), daggerConst('pnpmVersion')] },
-    {
-        name: 'Go image',
-        sources: [dockerArg('GO_IMAGE'), daggerConst('goImage')],
-        note: 'At the Go minor of the pinned Dagger engine (`GolangVersion` in its `engine/distconsts/consts.go`), which no check compares: check it when bumping Dagger',
-    },
-    {
-        name: 'golangci-lint',
-        sources: [dockerArg('GOLANGCI_LINT_VERSION'), daggerConst('golangciLintVersion')],
-        note: "Dagger's has checksums below it. The release must be built with a Go at least the `go` directive of every `go.mod`",
-    },
-    { name: 'Rust image', sources: [dockerArg('RUST_IMAGE'), daggerConst('rustImage')] },
     {
         name: 'Rust minor',
         sources: [
-            majorMinor(imageVersion(daggerConst('rustImage'))),
+            majorMinor(imageVersion(dockerArg('RUST_IMAGE'))),
             pinned('Cargo.toml', '`rust-version`', /^rust-version = "(?<value>.+)"$/mv),
         ],
-    },
-    {
-        name: 'cargo-llvm-cov',
-        sources: [dockerArg('CARGO_LLVM_COV_VERSION'), daggerConst('cargoLlvmCovVersion')],
-        note: 'Dagger downloads the prebuilt binary, with checksums below it, where the devcontainer compiles it',
     },
     {
         name: 'wasm-bindgen',
         sources: [
             dockerArg('WASM_BINDGEN_VERSION'),
-            daggerConst('wasmBindgenVersion'),
             pinned(
                 'Cargo.lock',
                 'the `wasm-bindgen` crate',
@@ -230,12 +213,7 @@ export const parityChecks = [
                 '\nname = "wasm-bindgen"\n'
             ),
         ],
-        note: 'Dagger downloads the prebuilt binary, with checksums below it, where the devcontainer compiles it. A CLI that differs from the crate fails the build',
-    },
-    {
-        name: 'OpenTofu image',
-        sources: [dockerArg('TOFU_IMAGE'), daggerConst('tofuImage')],
-        note: 'Only its `tofu` binary is copied in',
+        note: 'A CLI that differs from the crate fails the build',
     },
     {
         name: 'Debian',
@@ -249,13 +227,13 @@ export const parityChecks = [
                     )
             ),
             derived(
-                daggerConst('debianImage'),
+                dockerArg('DEBIAN_IMAGE'),
                 what => `the codename in ${what}`,
                 image => imageTag(image).split('-', 1)[0]
             ),
-            imageVariant(daggerConst('nodeImage')),
-            imageVariant(daggerConst('goImage')),
-            imageVariant(daggerConst('rustImage')),
+            imageVariant(dockerArg('NODE_IMAGE')),
+            imageVariant(dockerArg('GO_IMAGE')),
+            imageVariant(dockerArg('RUST_IMAGE')),
         ],
     },
     {
@@ -309,28 +287,8 @@ export const parityChecks = [
     },
     {
         name: 'Postgres major',
-        sources: [
-            dockerArg('POSTGRES_MAJOR'),
-            daggerConst('postgresMajor'),
-            major(imageVersion(daggerConst('postgresImage'))),
-        ],
+        sources: [dockerArg('POSTGRES_MAJOR'), major(imageVersion(daggerConst('postgresImage')))],
         note: "The client tools' (`psql`, `pg_dump`), which must be at least the server's",
-    },
-    {
-        name: 'AWS Emulator',
-        sources: [dockerArg('AWS_EMULATOR_VERSION'), daggerConst('awsEmulatorVersion')],
-        note: 'Both download the Debian package and check its signature, with `EMULATOR_TELEMETRY=off`',
-    },
-    {
-        name: 'AWS Emulator signing key',
-        sources: [
-            pinned(
-                dockerfile,
-                'the fingerprint `gpg` checks',
-                /VALIDSIG \.\* (?<value>[\dA-F]{40})\$/v
-            ),
-            daggerConst('awsEmulatorKeyFingerprint'),
-        ],
     },
     {
         name: 'Cache max age',

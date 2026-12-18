@@ -23,44 +23,15 @@ import (
 	"golang.org/x/sync/errgroup"
 )
 
-// Keep in sync with `.devcontainer/Dockerfile` (see the devcontainer skill).
+// Services and images outside CI's toolchain. The toolchain itself is the `ci` stage of `.devcontainer/Dockerfile`, so
+// the devcontainer and CI take every tool version from one place. `check-parity` compares what is left here with the
+// devcontainer's sidecars (see the devcontainer skill).
 const (
-	// debian:trixie-slim, the Debian release the Node and Go images are built on. The CI image starts from it and copies
-	// in Node, pnpm and Go last, so bumping one doesn't rerun the apt installs.
-	debianImage = "debian:trixie-slim@sha256:62bd423aeee912639ca8ee681c2b762cb3e25137e0a92b20be455898a9f034ad"
-	// node:26.13.0-trixie-slim.
-	nodeImage = "node:26.13.0-trixie-slim@sha256:e4db4c914bf8ad241bd24804fc25d272d89bad97e68cdc8a1414862790a02c39"
-	// Outside the lockfile, so `minimumReleaseAge` can't check it: only bump to a release at least 7 days old.
-	pnpmVersion = "12.29.0"
 	// Keep in sync with `playwright` in `pnpm-workspace.yaml`: a client connects only to a server of its own version.
 	playwrightVersion = "1.65.2"
 	// mcr.microsoft.com/playwright:v1.65.2-noble, with every browser and its system libraries, for tests to connect to.
 	// Keep its version in sync with `playwrightVersion`.
 	playwrightImage = "mcr.microsoft.com/playwright:v1.65.2-noble@sha256:d25b33f3d4d72b7cdc149823ebe8ced8df5d9cd2ceb543cfc92e1bfac071d2e5"
-	// golang:1.27.3-trixie.
-	// Only its Go toolchain is copied into the Node image, for projects written in Go.
-	// The same Go minor as the Dagger engine (`GolangVersion` in its `engine/distconsts/consts.go`), which builds this
-	// module. Keep in sync with `GO_IMAGE` in `.devcontainer/Dockerfile`.
-	goImage = "golang:1.27.3-trixie@sha256:fbb7ae40b62ff8afe31662df570d39b4f5052ac32b90dae8e60d7657a20a74f4"
-	// Downloaded with the Go toolchain, at a release at least 7 days old. Checksums are of each release's
-	// `linux-*.tar.gz`: amd64 for CI, arm64 for `dagger-test` on a Mac.
-	golangciLintVersion     = "2.15.0"
-	golangciLintAmd64Sha256 = "9b7fe6a6bf6334b98decf8d86b11415ea7889afdabdd1959fdce23af2a9ebcea"
-	golangciLintArm64Sha256 = "b4d8f17068b35ee6060cc2f69a16fb48740d706fbba81661c318649c114a6998"
-	// rust:1.99.1-trixie.
-	// Only its toolchain is copied into the Node image, for projects written in Rust.
-	rustImage = "rust:1.99.1-trixie@sha256:09027f873d45b8ecd1dc86f1fa13b7a62b875c961f017a0e331267b350430137"
-	// Downloaded with the toolchain, at a release at least 7 days old. Compiling these two takes over 2 minutes of every CI
-	// job. Checksums are of each release's `*-unknown-linux-musl.tar.gz`: amd64 for CI, arm64 for `dagger-test` on a Mac.
-	cargoLlvmCovVersion     = "0.9.1"
-	cargoLlvmCovAmd64Sha256 = "3fca950394a3c49457657c158b1619cec8dfd2647ae5b48746734c0ab969a522"
-	cargoLlvmCovArm64Sha256 = "49c0085628392a8d727c4464d91ec417c613c5015f5197cd16d5c05aa3fb5ad1"
-	// Must match the `wasm-bindgen` crate in `Cargo.lock`.
-	wasmBindgenVersion     = "0.2.129"
-	wasmBindgenAmd64Sha256 = "82d12bb940e2d4e72e0d5605387fc1b8ca179044e012b620f0ce4e7440e8320e"
-	wasmBindgenArm64Sha256 = "2ed4351c35dd9440308bbb02767d47ea278efe851a52465300f3c94f5b6c2a87"
-	// ghcr.io/opentofu/opentofu:1.13.2-minimal, for `infra/`. Keep in sync with `TOFU_IMAGE` in `.devcontainer/Dockerfile`.
-	tofuImage = "ghcr.io/opentofu/opentofu:1.13.2-minimal@sha256:622dc6bb98b105c18f53cf419ab64a4f3b88bd9f8c16cc978cf89e4202f4613f"
 	// valkey/valkey:9.1.2-trixie. The `valkey` service in `.devcontainer/docker-compose.yml` pins the same, which
 	// `check-parity` checks.
 	valkeyImage = "valkey/valkey:9.1.2-trixie@sha256:418652cfb58ef879d4978c33553735d7147016032d5aefaa14c828e611eb9dfd"
@@ -71,17 +42,6 @@ const (
 	// `ComparisonReport` and nowhere else, with no devcontainer sidecar. Only bump to a release at least 7 days old.
 	openfgaImage = "openfga/openfga:v1.23.1@sha256:f13741663ffebe9ad606fe9f6ed8b38120f55555cf91cdc6e7f322f642517f54"
 	cerbosImage  = "ghcr.io/cerbos/cerbos:0.58.0@sha256:ef8fcc8b7a1b67fab17023113947b8f549a6225abca6cd693725242ad09322b4"
-	// Client tools (`psql`, `pg_dump`) from the PostgreSQL apt repository: `pg_dump` must be at least the server's
-	// major version. Keep in sync with `POSTGRES_MAJOR` in `.devcontainer/Dockerfile`.
-	postgresMajor = "18"
-	// AWS Emulator, a local server for AWS APIs (DynamoDB...), for tests to spawn. Only bump to a release at least 7 days
-	// old, from https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS/versions.json (`1.0.290.1` there is
-	// `1.0.290` here). Keep in sync with `AWS_EMULATOR_VERSION` in `.devcontainer/Dockerfile`.
-	awsEmulatorVersion = "1.0.290"
-	// The fingerprint of the key AWS signs the emulator's packages with, from
-	// https://docs.aws.amazon.com/emulator/latest/userguide/getting-started-linux.html. Keep in sync with
-	// `.devcontainer/Dockerfile`.
-	awsEmulatorKeyFingerprint = "98BCF336A3BE53B734E967C52E5BF49BD940F624"
 )
 
 // One image per support floor: the exact oldest Node.js a published package's `engines.node` allows (`>=24` is
@@ -115,13 +75,10 @@ const (
 	goModCache = "/go-mod-cache"
 	cacheDir   = "/pnpm-cache"
 	tarballDir = "/tarballs"
-	goRoot     = "/usr/local/go"
-	rustupHome = "/usr/local/rustup"
-	cargoHome  = "/usr/local/cargo"
-	pnpmDir    = "/usr/local/pnpm"
-	// Where the devcontainer installs AWS Emulator too.
-	awsEmulatorDir = "/opt/aws-emulator"
-	npmRegistry    = "https://registry.npmjs.org"
+	// Where the Go images and the `ci` stage of `.devcontainer/Dockerfile` have Go, and the `ci` stage has Cargo.
+	goRoot      = "/usr/local/go"
+	cargoHome   = "/usr/local/cargo"
+	npmRegistry = "https://registry.npmjs.org"
 	// Same as the devcontainer's. A fixed password: the service only lives as long as the test run.
 	//nolint:gosec // Not a secret, as above
 	databaseURL = "postgres://postgres:postgres@postgres:5432/postgres"
@@ -130,6 +87,8 @@ const (
 type Ci struct {
 	// Repository source, filtered by .gitignore
 	Source *dagger.Directory
+	// The devcontainer's Dockerfile, whose `ci` stage is CI's toolchain
+	Dockerfile *dagger.File
 }
 
 func New(
@@ -138,8 +97,13 @@ func New(
 	// Skip uploading the largest ignored paths; .gitignore is applied in full below
 	// +ignore=["/.git", "/.claude-config", "**/node_modules", "/.pnpm-store", "/.nx/*", "!/.nx/installation", "/.coverage", "/.package-surface", "**/dist", "**/dist-test", "**/coverage"]
 	source *dagger.Directory,
+	// The devcontainer's Dockerfile, for its `ci` stage (CI's toolchain) and its `node` stage. Passed apart from the
+	// source, which leaves `.devcontainer` out, so editing the rest of that directory never invalidates the cache.
+	// +defaultPath="/.devcontainer/Dockerfile"
+	dockerfile *dagger.File,
 ) *Ci {
 	return &Ci{
+		Dockerfile: dockerfile,
 		Source: source.Filter(dagger.DirectoryFilterOpts{
 			Gitignore: true,
 			// Version controlled, but irrelevant to CI. Excluding them keeps unrelated edits from invalidating the cache.
@@ -163,6 +127,13 @@ func New(
 			// With the code `dagger develop` generates, which is gitignored, so `verify` can compile this module
 			WithDirectory("dagger", dag.CurrentModule().Source()),
 	}
+}
+
+// CI's environment, to inspect it: the toolchain (the `ci` stage of `.devcontainer/Dockerfile`) with this pipeline's
+// settings, before any source is added. For example `dagger call --mod ./dagger toolchain terminal`, or
+// `dagger call --mod ./dagger toolchain with-exec --args=node,--version stdout`.
+func (m *Ci) Toolchain() *dagger.Container {
+	return m.base()
 }
 
 // Prove the fork manifest by using it: `leyman/main/scripts/audit-fork-manifest.mjs`, from the source `New` leaves
@@ -664,19 +635,20 @@ func (m *Ci) Publish(
 			WithExec([]string{"pnpm", "pack", "--pack-destination", tarballPath(i)})
 	}
 
-	return publishTarballs(ctx, unpublished, packer.Directory(tarballDir), dryRun, githubEnv), nil
+	return publishTarballs(ctx, m.Dockerfile, unpublished, packer.Directory(tarballDir), dryRun, githubEnv), nil
 }
 
 // Publishes the tarballs with npm, which handles trusted publishing (OIDC) with provenance, up to the first failure.
 func publishTarballs(
 	ctx context.Context,
+	dockerfile *dagger.File,
 	pkgs []workspacePackage,
 	tarballs *dagger.Directory,
 	dryRun bool,
 	githubEnv *dagger.Secret,
 ) string {
-	publisher := dag.Container().
-		From(nodeImage).
+	// The Node image of the toolchain, with npm
+	publisher := dockerStage(dockerfile, "node").
 		WithDirectory(tarballDir, tarballs)
 
 	publishCmd := `npm publish "$1"/*.tgz --access public ${2:+--tag "$2"}`
@@ -1077,97 +1049,17 @@ func withNxCache(ctr *dagger.Container, nxCache *dagger.Service) *dagger.Contain
 		WithEnvVariable("NX_SELF_HOSTED_REMOTE_CACHE_SERVER", "http://nx-cache:3000")
 }
 
-// Postgres client tools on Debian, with nothing else installed yet.
-func system() *dagger.Container {
-	return dag.Container().
-		From(debianImage).
+// A stage of the devcontainer's Dockerfile, built with nothing else in its context: the stages download what they need.
+func dockerStage(dockerfile *dagger.File, target string) *dagger.Container {
+	return dag.Directory().
+		WithFile("Dockerfile", dockerfile).
+		DockerBuild(dagger.DirectoryDockerBuildOpts{Target: target})
+}
+
+// The toolchain, with the settings that are this pipeline's rather than the toolchain's.
+func (m *Ci) base() *dagger.Container {
+	return dockerStage(m.Dockerfile, "ci").
 		WithEnvVariable("CI", "1").
-		WithExec([]string{"sh", "-c", "apt-get update" +
-			" && apt-get install --yes --no-install-recommends ca-certificates postgresql-common" +
-			" && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y" +
-			" && apt-get install --yes --no-install-recommends postgresql-client-" + postgresMajor +
-			// `cargo test` links with `cc`. Building WASM doesn't need it, with its own bundled linker
-			" && apt-get install --yes --no-install-recommends gcc libc6-dev"})
-}
-
-// The Go toolchain, with the same golangci-lint release as the devcontainer's.
-func goToolchain() *dagger.Container {
-	return dag.Container().
-		From(goImage).
-		WithExec([]string{"sh", "-c", `set -e
-case "$(uname -m)" in
-	x86_64) arch=amd64 sha256=` + golangciLintAmd64Sha256 + ` ;;
-	aarch64) arch=arm64 sha256=` + golangciLintArm64Sha256 + ` ;;
-	*) echo "No pinned golangci-lint for $(uname -m)" >&2; exit 1 ;;
-esac
-release="golangci-lint-` + golangciLintVersion + `-linux-$arch"
-curl --fail --silent --show-error --location --retry 3 --output /tmp/golangci-lint.tar.gz \
-	"https://github.com/golangci/golangci-lint/releases/download/v` + golangciLintVersion + `/$release.tar.gz"
-echo "$sha256  /tmp/golangci-lint.tar.gz" | sha256sum --check --quiet
-tar --extract --gzip --file /tmp/golangci-lint.tar.gz --directory ` + goRoot + `/bin --strip-components=1 "$release/golangci-lint"
-rm /tmp/golangci-lint.tar.gz`})
-}
-
-// The Rust toolchain, with the same components and tools as the devcontainer's, and no crates downloaded. The tools are
-// the releases' prebuilt binaries, where the devcontainer compiles the same versions once per image.
-func rustToolchain() *dagger.Container {
-	return dag.Container().
-		From(rustImage).
-		WithExec([]string{"sh", "-c", "rustup component add rustfmt clippy llvm-tools-preview" +
-			" && rustup target add wasm32-unknown-unknown"}).
-		WithExec([]string{"sh", "-c", `set -e
-case "$(uname -m)" in
-	x86_64) target=x86_64-unknown-linux-musl llvm_cov_sha256=` + cargoLlvmCovAmd64Sha256 + ` wasm_bindgen_sha256=` + wasmBindgenAmd64Sha256 + ` ;;
-	aarch64) target=aarch64-unknown-linux-musl llvm_cov_sha256=` + cargoLlvmCovArm64Sha256 + ` wasm_bindgen_sha256=` + wasmBindgenArm64Sha256 + ` ;;
-	*) echo "No pinned Rust tools for $(uname -m)" >&2; exit 1 ;;
-esac
-curl --fail --silent --show-error --location --retry 3 --output /tmp/llvm-cov.tar.gz \
-	"https://github.com/taiki-e/cargo-llvm-cov/releases/download/v` + cargoLlvmCovVersion + `/cargo-llvm-cov-$target.tar.gz"
-echo "$llvm_cov_sha256  /tmp/llvm-cov.tar.gz" | sha256sum --check --quiet
-tar --extract --gzip --file /tmp/llvm-cov.tar.gz --directory ` + cargoHome + `/bin cargo-llvm-cov
-curl --fail --silent --show-error --location --retry 3 --output /tmp/wasm-bindgen.tar.gz \
-	"https://github.com/wasm-bindgen/wasm-bindgen/releases/download/` + wasmBindgenVersion + `/wasm-bindgen-` + wasmBindgenVersion + `-$target.tar.gz"
-echo "$wasm_bindgen_sha256  /tmp/wasm-bindgen.tar.gz" | sha256sum --check --quiet
-tar --extract --gzip --file /tmp/wasm-bindgen.tar.gz --directory ` + cargoHome + `/bin --strip-components=1 --wildcards '*/wasm-bindgen' '*/wasm-bindgen-test-runner' '*/wasm2es6js'
-rm /tmp/llvm-cov.tar.gz /tmp/wasm-bindgen.tar.gz`})
-}
-
-// AWS Emulator's `/opt/aws-emulator`, from its Debian package, once its signature is checked. Only its binary and license
-// are kept: the package's only dependency is libc.
-func awsEmulator() *dagger.Directory {
-	return dag.Container().
-		From(debianImage).
-		// gpg-agent too: gpg starts it even to import a public key, and the slim image leaves it out
-		WithExec([]string{"sh", "-c", "apt-get update && apt-get install --yes --no-install-recommends ca-certificates curl gpg gpg-agent"}).
-		WithExec([]string{"sh", "-c", `set -e
-cd /tmp
-package="aws-emulator_` + awsEmulatorVersion + `-1_$(dpkg --print-architecture).deb"
-base_url="https://downloads.aws.com/aws-emulator/packages/aws-emulator/LTS"
-curl --fail --silent --show-error --location --retry 3 --remote-name "$base_url/$package" --remote-name "$base_url/$package.sig"
-export GNUPGHOME="$(mktemp -d)"
-curl --fail --silent --show-error --location --retry 3 https://downloads.aws.com/keys/gpg/current.asc | gpg --batch --quiet --import
-gpg --batch --status-fd 1 --verify "$package.sig" "$package" 2>/dev/null \
-	| grep --quiet '^\[GNUPG:\] VALIDSIG .* ` + awsEmulatorKeyFingerprint + `$'
-dpkg-deb --extract "$package" /tmp/aws-emulator`}).
-		Directory("/tmp/aws-emulator/opt/aws-emulator")
-}
-
-// Adds Go, Rust, pnpm, Node, OpenTofu and AWS Emulator, matching the devcontainer: last, so bumping one reruns only
-// these copies. No npm (as in the devcontainer), so nothing silently depends on it.
-func withTools(ctr *dagger.Container) *dagger.Container {
-	// pnpm is a native binary, installed with npm and copied in with its package
-	pnpm := dag.Container().
-		From(nodeImage).
-		WithExec([]string{"npm", "install", "--global", "pnpm@" + pnpmVersion}).
-		Directory("/usr/local/lib/node_modules/pnpm")
-	rust := rustToolchain()
-
-	return ctr.
-		WithDirectory(goRoot, goToolchain().Directory(goRoot)).
-		WithDirectory(rustupHome, rust.Directory(rustupHome)).
-		WithDirectory(cargoHome, rust.Directory(cargoHome)).
-		WithEnvVariable("RUSTUP_HOME", rustupHome).
-		WithEnvVariable("CARGO_HOME", cargoHome).
 		// Crates come from `cargo fetch` alone, see `installed`
 		WithEnvVariable("CARGO_NET_OFFLINE", "true").
 		// Use the pinned toolchain, never one downloaded for a newer `go` directive in a go.mod
@@ -1175,21 +1067,9 @@ func withTools(ctr *dagger.Container) *dagger.Container {
 		WithEnvVariable("GOMODCACHE", goModCache).
 		// Modules come from `go mod download` alone, see `installed`
 		WithEnvVariable("GOPROXY", "off").
-		WithDirectory(pnpmDir, pnpm).
-		WithFile("/usr/local/bin/node", dag.Container().From(nodeImage).File("/usr/local/bin/node")).
-		WithFile("/usr/local/bin/tofu", dag.Container().From(tofuImage).File("/usr/local/bin/tofu")).
-		WithDirectory(awsEmulatorDir, awsEmulator()).
-		// Never report usage from tests
-		WithEnvVariable("EMULATOR_TELEMETRY", "off").
-		WithEnvVariable("PATH", "${PATH}:"+goRoot+"/bin:"+cargoHome+"/bin:"+pnpmDir+":"+awsEmulatorDir+"/bin", dagger.ContainerWithEnvVariableOpts{Expand: true}).
 		WithEnvVariable("pnpm_config_store_dir", storeDir).
 		WithEnvVariable("pnpm_config_cache_dir", cacheDir).
 		WithWorkdir(workdir)
-}
-
-// Node + pnpm + Go + Rust + AWS Emulator + Postgres client tools, matching the devcontainer.
-func (m *Ci) base() *dagger.Container {
-	return withTools(system())
 }
 
 // Workspace with dependencies installed.
