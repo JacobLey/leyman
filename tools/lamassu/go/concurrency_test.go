@@ -3,6 +3,7 @@ package lamassu_test
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"math/rand/v2"
 	"sync"
@@ -212,8 +213,32 @@ func (s *countingSink) write(_ context.Context, entry lamassu.AuditEntry) error 
 	return nil
 }
 
+// count is how many times an entry arrived.
+func (s *countingSink) count(t *testing.T, entry map[string]any) int {
+	t.Helper()
+
+	s.lock.Lock()
+	defer s.lock.Unlock()
+
+	return s.received[entryText(t, entry)]
+}
+
 // take checks an entry arrived exactly once, and forgets it.
 func (s *countingSink) take(t *testing.T, entry map[string]any) {
+	t.Helper()
+
+	s.lock.Lock()
+	defer s.lock.Unlock()
+
+	text := entryText(t, entry)
+	if count := s.received[text]; count != 1 {
+		t.Errorf("%s arrived %d times", text, count)
+	}
+
+	delete(s.received, text)
+}
+
+func entryText(t *testing.T, entry map[string]any) string {
 	t.Helper()
 
 	data, err := json.Marshal(entry)
@@ -221,11 +246,7 @@ func (s *countingSink) take(t *testing.T, entry map[string]any) {
 		t.Fatal(err)
 	}
 
-	if count := s.received[string(data)]; count != 1 {
-		t.Errorf("%s arrived %d times", data, count)
-	}
-
-	delete(s.received, string(data))
+	return string(data)
 }
 
 // TestConcurrentCallsShareTheSink runs calls on one gate at the same time through a sink that is safe for concurrent
@@ -274,5 +295,276 @@ func TestConcurrentCallsShareTheSink(t *testing.T) {
 
 	if len(sink.received) > 0 {
 		t.Errorf("unexpected entries: %v", sink.received)
+	}
+}
+
+// watchedContext signals waiting the first time a call asks for its Done channel, which a call does when it starts
+// waiting on another call.
+type watchedContext struct {
+	context.Context //nolint:containedctx // It wraps the call's context, to see when the call waits on it
+
+	once    sync.Once
+	waiting chan struct{}
+}
+
+func watched(ctx context.Context) *watchedContext {
+	return &watchedContext{Context: ctx, once: sync.Once{}, waiting: make(chan struct{})}
+}
+
+func (c *watchedContext) Done() <-chan struct{} {
+	c.once.Do(func() { close(c.waiting) })
+
+	return c.Context.Done()
+}
+
+// delegating is a gate on labPolicy whose folder.main code rule and folder loader are the test's, for item.inFolder
+// to delegate to, with a sink counting what it receives.
+func delegating(t *testing.T, audited lamassu.CodeRule, load lamassu.BatchLoader) (*lamassu.Gate, *countingSink) {
+	t.Helper()
+
+	code := labCode()
+	code["folder"]["audited"] = audited
+
+	policy, err := lamassu.ParsePolicy([]byte(labPolicy), code)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sources := labSources()
+	sources.Resources["folder"] = lamassu.ResourceSources{Load: load, Facts: nil}
+	sink := &countingSink{lock: sync.Mutex{}, received: map[string]int{}}
+
+	gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(100), Sources: sources, Audit: sink.write,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return gate, sink
+}
+
+// inFolder filters item i1, in folder f1, by item.inFolder, which delegates to folder.main.
+func inFolder(ctx context.Context, gate *lamassu.Gate) (lamassu.FilterResult, error) {
+	//nolint:wrapcheck // The tests check the gate's own errors
+	return gate.Filter(ctx, "item", []map[string]any{item("i1", 1)}, lamassu.Views{
+		Required: []string{"inFolder"}, Optional: nil,
+	})
+}
+
+var errNotVisible = errors.New("item i1 isn't visible")
+
+// visibleInFolder is inFolder's error, or errNotVisible when it doesn't find i1 visible.
+func visibleInFolder(ctx context.Context, gate *lamassu.Gate) error {
+	result, err := inFolder(ctx, gate)
+	if err == nil && len(result.Visible) != 1 {
+		return errNotVisible
+	}
+
+	return err
+}
+
+// auditedEntry is the entry of folder.main's code rule run for f1.
+func auditedEntry() map[string]any {
+	return map[string]any{
+		"kind": "code-rule", "principal": map[string]any{"kind": "user", "id": "ada"}, "resource": "folder",
+		"rule": "audited", "keys": []any{map[string]any{"id": "f1"}}, "now": 100,
+	}
+}
+
+// blockingRule is a code rule whose first run waits for release, then answers with err; later runs answer at once.
+func blockingRule(started, release chan struct{}, runs *atomic.Int64, err error) lamassu.CodeRule {
+	return func(map[string]any, map[string]any, lamassu.RuleContext) (bool, error) {
+		if runs.Add(1) == 1 {
+			close(started)
+			<-release
+		}
+
+		return false, err
+	}
+}
+
+// TestADelegationIsDecidedOnce has a call wait for the standing another call is deciding: the code rule runs once,
+// audited once, by the call that ran it, and both calls read the standing.
+func TestADelegationIsDecidedOnce(t *testing.T) {
+	t.Parallel()
+
+	started, release := make(chan struct{}), make(chan struct{})
+
+	var runs atomic.Int64
+
+	gate, sink := delegating(t, blockingRule(started, release, &runs, nil), rowsOf(map[string]any{
+		"id": "f1", "ownerId": "ada",
+	}))
+
+	var group sync.WaitGroup
+
+	for range 2 {
+		ctx := watched(t.Context())
+
+		group.Go(func() {
+			if err := visibleInFolder(ctx, gate); err != nil {
+				t.Errorf("a call: %v", err)
+			}
+		})
+
+		// The first call is deciding the standing; the second starts waiting on it
+		select {
+		case <-started:
+		case <-ctx.waiting:
+		}
+	}
+
+	close(release)
+	group.Wait()
+
+	if runs.Load() != 1 {
+		t.Errorf("the code rule ran %d times", runs.Load())
+	}
+
+	sink.take(t, auditedEntry())
+
+	if len(sink.received) > 0 {
+		t.Errorf("unexpected entries: %v", sink.received)
+	}
+
+	// A later call reads the memoized standing
+	if err := visibleInFolder(t.Context(), gate); err != nil || runs.Load() != 1 {
+		t.Errorf("a later call: %v, %d runs", err, runs.Load())
+	}
+}
+
+// TestACallStopsWaitingOnAStanding cancels a call waiting on a standing another call is deciding.
+func TestACallStopsWaitingOnAStanding(t *testing.T) {
+	t.Parallel()
+
+	started, release := make(chan struct{}), make(chan struct{})
+
+	var runs atomic.Int64
+
+	gate, _ := delegating(t, blockingRule(started, release, &runs, nil), rowsOf(map[string]any{
+		"id": "f1", "ownerId": "ada",
+	}))
+	first := make(chan error, 1)
+
+	go func() {
+		_, err := inFolder(t.Context(), gate)
+		first <- err
+	}()
+
+	<-started
+
+	cancelled, cancel := context.WithCancel(t.Context())
+	ctx := watched(cancelled)
+
+	go func() {
+		<-ctx.waiting
+		cancel()
+	}()
+
+	if _, err := inFolder(ctx, gate); !errors.Is(err, context.Canceled) {
+		t.Errorf("the waiting call: %v", err)
+	}
+
+	close(release)
+
+	if err := <-first; err != nil || runs.Load() != 1 {
+		t.Errorf("the deciding call: %v, %d runs", err, runs.Load())
+	}
+}
+
+// TestACancelledStandingIsDecidedAgain cancels the call deciding a standing, while it loads the target row and
+// another call waits on it: the waiting call doesn't inherit the cancellation, but decides the standing itself, and
+// audits the run.
+func TestACancelledStandingIsDecidedAgain(t *testing.T) {
+	t.Parallel()
+
+	loading, loaded := make(chan struct{}), make(chan struct{})
+
+	var runs atomic.Int64
+
+	released := make(chan struct{})
+	close(released)
+
+	gate, sink := delegating(t, blockingRule(make(chan struct{}), released, &runs, nil), func(
+		ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any,
+	) ([]lamassu.Answer, error) {
+		close(loading)
+		<-loaded
+
+		return rowsOf(map[string]any{"id": "f1", "ownerId": "ada"})(ctx, loader, keys)
+	})
+	cancelled, cancel := context.WithCancel(t.Context())
+	first := make(chan error, 1)
+
+	go func() {
+		_, err := inFolder(cancelled, gate)
+		first <- err
+	}()
+
+	<-loading
+
+	ctx := watched(t.Context())
+	second := make(chan error, 1)
+
+	go func() {
+		second <- visibleInFolder(ctx, gate)
+	}()
+
+	<-ctx.waiting
+	cancel()
+
+	if err := <-first; !errors.Is(err, context.Canceled) {
+		t.Errorf("the cancelled call: %v", err)
+	}
+
+	close(loaded)
+
+	if err := <-second; err != nil || runs.Load() != 1 {
+		t.Errorf("the waiting call: %v, %d runs", err, runs.Load())
+	}
+
+	sink.take(t, auditedEntry())
+}
+
+// TestAFailedStandingIsDecidedAgain fails the call deciding a standing, with its code rule's error, while another
+// call waits on it: a failure memoizes nothing, so the waiting call decides the standing itself, as a call made after
+// the failure would, and runs and audits the code rule too.
+func TestAFailedStandingIsDecidedAgain(t *testing.T) {
+	t.Parallel()
+
+	started, release := make(chan struct{}), make(chan struct{})
+
+	var runs atomic.Int64
+
+	gate, sink := delegating(t, blockingRule(started, release, &runs, errApp), rowsOf(map[string]any{
+		"id": "f1", "ownerId": "ada",
+	}))
+	first := make(chan error, 1)
+
+	go func() {
+		_, err := inFolder(t.Context(), gate)
+		first <- err
+	}()
+
+	<-started
+
+	ctx := watched(t.Context())
+	second := make(chan error, 1)
+
+	go func() {
+		_, err := inFolder(ctx, gate)
+		second <- err
+	}()
+
+	<-ctx.waiting
+	close(release)
+
+	if err1, err2 := <-first, <-second; !errors.Is(err1, errApp) || !errors.Is(err2, errApp) {
+		t.Errorf("the calls: %v, %v", err1, err2)
+	}
+
+	if runs.Load() != 2 || sink.count(t, auditedEntry()) != 2 {
+		t.Errorf("each call runs and audits the code rule: %d runs, %v", runs.Load(), sink.received)
 	}
 }

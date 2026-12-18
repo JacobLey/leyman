@@ -24,8 +24,10 @@ type GateOptions struct {
 
 // Gate decides rows for one principal at one time, for one request (SPEC.md section 7). Facts, loaded rows and the
 // standings of delegations are memoized for its lifetime, and never shared with another gate. Its calls may run at
-// the same time: a load in flight is shared, never asked twice, and the audit sink may be called by several calls at
-// once (see [AuditSink]).
+// the same time: a load in flight is shared, never asked twice, and so is a delegation's standing being decided, so
+// the code rules it runs run once, audited by the call deciding it. A call that fails deciding a standing memoizes
+// nothing, and a call awaiting it decides it itself. The audit sink may be called by several calls at once (see
+// [AuditSink]).
 type Gate struct {
 	policy    *Policy
 	principal Principal
@@ -179,14 +181,36 @@ func waitAll(ctx context.Context, slots []*slot) error {
 	return nil
 }
 
+// deciding is a call's claim on a delegation standing it is deciding: done closes once the call has memoized it, or
+// failed and memoized nothing.
+type deciding struct {
+	id   string
+	done chan struct{}
+}
+
+// awaitStandings waits for the claims of standings other calls are deciding, or until the context ends.
+func awaitStandings(ctx context.Context, claims []*deciding) error {
+	for _, claim := range claims {
+		select {
+		case <-claim.done:
+		case <-ctx.Done():
+			return fmt.Errorf("lamassu: awaiting a delegation's standing: %w", ctx.Err())
+		}
+	}
+
+	return nil
+}
+
 // memo holds a gate's loads (SPEC.md section 7.5): viewer facts by name, row facts by `resource.fact` then key id,
-// rows by resource then key id, and delegation standings by rules in play, view and key id.
+// rows by resource then key id, and delegation standings by rules in play, view and key id, with the claims of those
+// a call is deciding.
 type memo struct {
-	mu      sync.Mutex
-	viewer  map[string]*slot
-	facts   map[string]map[string]*slot
-	rows    map[string]map[string]*slot
-	visible map[string]partial
+	mu       sync.Mutex
+	viewer   map[string]*slot
+	facts    map[string]map[string]*slot
+	rows     map[string]map[string]*slot
+	visible  map[string]partial
+	deciding map[string]*deciding
 	// approvals are what the gate approved, each with the rows it decided on.
 	approvals map[*Approval]*heldWrite
 }
@@ -194,7 +218,21 @@ type memo struct {
 func newMemo() memo {
 	return memo{
 		mu: sync.Mutex{}, viewer: map[string]*slot{}, facts: map[string]map[string]*slot{},
-		rows: map[string]map[string]*slot{}, visible: map[string]partial{}, approvals: map[*Approval]*heldWrite{},
+		rows: map[string]map[string]*slot{}, visible: map[string]partial{}, deciding: map[string]*deciding{},
+		approvals: map[*Approval]*heldWrite{},
+	}
+}
+
+// release memoizes the standings a call decided, nil when it failed, and releases its claims.
+func (m *memo) release(claims []*deciding, standings map[string]partial) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	maps.Copy(m.visible, standings)
+
+	for _, claim := range claims {
+		delete(m.deciding, claim.id)
+		close(claim.done)
 	}
 }
 

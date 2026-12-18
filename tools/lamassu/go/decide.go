@@ -727,19 +727,39 @@ func (e *evaluation) load(ctx context.Context, entry *tierEntry, rows []*prepare
 		return e.loadSelf(ctx, target, view, columns, rows)
 	}
 
-	keys := e.undecidedTargets(entry, view, rows)
-	if len(keys) == 0 {
-		return nil
-	}
+	for {
+		targets := e.claimTargets(entry, view, rows)
 
-	return e.loadDelegation(ctx, target, view, columns, keys)
+		if len(targets.keys) > 0 {
+			if err := e.loadDelegation(ctx, target, view, columns, targets); err != nil {
+				return err
+			}
+		}
+
+		if len(targets.awaiting) == 0 {
+			return nil
+		}
+
+		// A standing another call was deciding is memoized now, unless that call failed: then this one decides it
+		if err := awaitStandings(ctx, targets.awaiting); err != nil {
+			return err
+		}
+	}
 }
 
-// undecidedTargets are the distinct keys some rows delegate to whose standing isn't memoized, in the order first
-// needed. Only rows waiting on the delegation are here, so their via values aren't null. A target whose standing an
-// earlier call recorded isn't decided again, so its code rules don't run again (SPEC.md section 7.6).
-func (e *evaluation) undecidedTargets(entry *tierEntry, view *compiledView, rows []*prepared) []keyRef {
-	keys := []keyRef{}
+// targets are the keys a delegation needs standings for that aren't memoized: those this call claimed and decides,
+// each once, in the order first needed, and the claims of those another call is deciding, which this one awaits.
+type targets struct {
+	keys     []keyRef
+	claims   []*deciding
+	awaiting []*deciding
+}
+
+// claimTargets claims the keys some rows delegate to whose standing isn't memoized or being decided. Only rows
+// waiting on the delegation are here, so their via values aren't null. A target whose standing another call recorded,
+// or is deciding, isn't decided again, so its code rules don't run again (SPEC.md section 7.6).
+func (e *evaluation) claimTargets(entry *tierEntry, view *compiledView, rows []*prepared) targets {
+	out := targets{keys: []keyRef{}, claims: []*deciding{}, awaiting: []*deciding{}}
 	seen := map[string]bool{}
 
 	e.gate.memo.mu.Lock()
@@ -747,23 +767,41 @@ func (e *evaluation) undecidedTargets(entry *tierEntry, view *compiledView, rows
 
 	for _, row := range rows {
 		key, _ := e.targetKey(entry, row)
-		_, known := e.gate.memo.visible[e.visibleID(view.id, key.id)]
+		standingID := e.visibleID(view.id, key.id)
 
-		if !known && !seen[key.id] {
-			seen[key.id] = true
-			keys = append(keys, key)
+		if _, known := e.gate.memo.visible[standingID]; known || seen[standingID] {
+			continue
 		}
+
+		seen[standingID] = true
+
+		if claim, ok := e.gate.memo.deciding[standingID]; ok {
+			out.awaiting = append(out.awaiting, claim)
+
+			continue
+		}
+
+		claim := &deciding{id: standingID, done: make(chan struct{})}
+		e.gate.memo.deciding[standingID] = claim
+
+		out.keys = append(out.keys, key)
+		out.claims = append(out.claims, claim)
 	}
 
-	return keys
+	return out
 }
 
 // loadDelegation loads the target rows by key, decides the view for those found in one nested evaluation, settling,
-// and records each key's standing (false for a key with no row).
+// and records each key's standing (false for a key with no row). It releases its claims however it ends, recording
+// nothing when it fails, so a call awaiting one decides it itself, as a call made after the failure would.
 func (e *evaluation) loadDelegation(ctx context.Context, target *compiledResource, view *compiledView,
-	columns []string, keys []keyRef,
+	columns []string, claimed targets,
 ) error {
-	loaded, err := e.gate.loadRows(ctx, target, keys)
+	var standings map[string]partial
+
+	defer func() { e.gate.memo.release(claimed.claims, standings) }()
+
+	loaded, err := e.gate.loadRows(ctx, target, claimed.keys)
 	if err != nil {
 		return err
 	}
@@ -771,7 +809,7 @@ func (e *evaluation) loadDelegation(ctx context.Context, target *compiledResourc
 	pairs := []pair{}
 	found := []string{}
 
-	for _, key := range keys {
+	for _, key := range claimed.keys {
 		if row := loaded[key.id]; row != nil {
 			targetRow, err := prepare(target, row, columns, loaderFailure(target.name))
 			if err != nil {
@@ -788,16 +826,16 @@ func (e *evaluation) loadDelegation(ctx context.Context, target *compiledResourc
 		return err
 	}
 
-	e.gate.memo.mu.Lock()
-	defer e.gate.memo.mu.Unlock()
-
-	for _, key := range keys {
-		e.gate.memo.visible[e.visibleID(view.id, key.id)] = boolean(false)
+	decided := make(map[string]partial, len(claimed.keys))
+	for _, key := range claimed.keys {
+		decided[e.visibleID(view.id, key.id)] = boolean(false)
 	}
 
 	for index, keyID := range found {
-		e.gate.memo.visible[e.visibleID(view.id, keyID)] = standingOf(units[index])
+		decided[e.visibleID(view.id, keyID)] = standingOf(units[index])
 	}
+
+	standings = decided
 
 	return nil
 }
