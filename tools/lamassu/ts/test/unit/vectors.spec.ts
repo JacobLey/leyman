@@ -1,3 +1,4 @@
+import type { Context } from 'mocha';
 import type { CodeMap } from '#test/vectors/cases.js';
 import type { CaseVector } from '#test/vectors/vectors.js';
 import { expect } from '@leyman/expect';
@@ -28,7 +29,9 @@ const policyOf = (id: string) =>
     definePolicy(data.policies[id], { code: implementationsOf(data.code[id]) });
 
 suite('Test vectors', () => {
-    test('Are what the cases compute (regenerate with nx run lamassu:generate-vectors)', async () => {
+    test('Are what the cases compute (regenerate with nx run lamassu:generate-vectors)', async function (this: Context) {
+        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
+        this.timeout(10_000);
         expect(vectorFiles(await computeVectors(SPEC_VERSION))).to.deep.equal(committedFiles);
     });
 

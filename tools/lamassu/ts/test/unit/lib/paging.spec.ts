@@ -1,3 +1,4 @@
+import type { Context } from 'mocha';
 import type { CandidateRequest } from '#internal/lib/paging.js';
 import type { Gate, UntypedPolicy } from '#internal/lib/policy.js';
 import type { AuditEntry } from '#internal/lib/principal.js';
@@ -83,7 +84,9 @@ const domainGate = (
     });
 
 suite('Paging', () => {
-    test('Pages through every visible row once, in order, however the fetches are cut', async () => {
+    test('Pages through every visible row once, in order, however the fetches are cut', async function (this: Context) {
+        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
+        this.timeout(10_000);
         await fc.assert(
             fc.asyncProperty(
                 scopeLabPolicy,

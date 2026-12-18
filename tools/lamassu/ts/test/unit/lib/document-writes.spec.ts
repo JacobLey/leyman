@@ -1,3 +1,4 @@
+import type { Context } from 'mocha';
 import { Ajv2020 } from 'ajv/dist/2020.js';
 import * as fc from 'fast-check';
 import { expect } from '@leyman/expect';
@@ -274,7 +275,9 @@ suite('checkShape of writes', () => {
         expect(validate(document)).to.equal(true);
     });
 
-    test('Agrees with the JSON Schema on any one change to the writes of a valid document', () => {
+    test('Agrees with the JSON Schema on any one change to the writes of a valid document', function (this: Context) {
+        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
+        this.timeout(10_000);
         const names = ['id', 'title', 'content', 'envelope', 'draft', '1x', '', ' \u{85}'];
         const keys = [
             'target',

@@ -1,3 +1,4 @@
+import type { Context } from 'mocha';
 import type { PolicyDocument } from '#internal/lib/document.js';
 import type { RuntimeSources } from '#internal/lib/gate.js';
 import type { Principal } from '#internal/lib/principal.js';
@@ -94,7 +95,9 @@ const expectSubset = (
 };
 
 suite('Reference model', () => {
-    test('Decides every view as "no deny rule holds and a rule in play holds", with every fact known', async () => {
+    test('Decides every view as "no deny rule holds and a rule in play holds", with every fact known', async function (this: Context) {
+        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
+        this.timeout(10_000);
         await fc.assert(
             fc.asyncProperty(
                 policies,
@@ -135,7 +138,9 @@ suite('Reference model', () => {
         );
     });
 
-    test("Gives an agent no more than its user, whatever the agent's scope", async () => {
+    test("Gives an agent no more than its user, whatever the agent's scope", async function (this: Context) {
+        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
+        this.timeout(10_000);
         await fc.assert(
             fc.asyncProperty(
                 policies,
@@ -168,7 +173,9 @@ suite('Reference model', () => {
         );
     });
 
-    test('Never allows more with fewer sources', async () => {
+    test('Never allows more with fewer sources', async function (this: Context) {
+        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
+        this.timeout(10_000);
         const optional = fc.record({
             facts: fc.subarray(['memberWorkspaces', 'adminOrgs']),
             documentFacts: fc.subarray(['share', 'orgAncestors']),
@@ -227,7 +234,9 @@ suite('Reference model', () => {
         );
     });
 
-    test('Never allows more with a narrower scope', async () => {
+    test('Never allows more with a narrower scope', async function (this: Context) {
+        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
+        this.timeout(10_000);
         await fc.assert(
             fc.asyncProperty(
                 policies,

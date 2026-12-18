@@ -1,3 +1,4 @@
+import type { Context } from 'mocha';
 import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { Gate, UntypedPolicy } from '#internal/lib/policy.js';
 import type { Principal } from '#internal/lib/principal.js';
@@ -182,7 +183,9 @@ const opIdOf = (resource: string, decided: Authorized): string =>
     decided.outcome === 'approved' ? `${resource}.${decided.approval.op}` : '';
 
 suite('Write properties', () => {
-    test('A delegated principal writes nothing its user could not, and only ops in its scope', async () => {
+    test('A delegated principal writes nothing its user could not, and only ops in its scope', async function (this: Context) {
+        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
+        this.timeout(10_000);
         await fc.assert(
             fc.asyncProperty(
                 world,

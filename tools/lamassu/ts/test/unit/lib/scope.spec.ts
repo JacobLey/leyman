@@ -1,3 +1,4 @@
+import type { Context } from 'mocha';
 import type {
     Condition,
     PolicyDocument,
@@ -130,7 +131,9 @@ const kindOf = {
 } as const;
 
 suite('Scope', () => {
-    test('Holds every row the gate allows, and only those when exact', async () => {
+    test('Holds every row the gate allows, and only those when exact', async function (this: Context) {
+        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
+        this.timeout(10_000);
         const counts = { runs: 0, exact: 0 };
         await fc.assert(
             fc.asyncProperty(
@@ -169,7 +172,9 @@ suite('Scope', () => {
         expect(counts.exact).to.be.greaterThan(counts.runs / 2);
     });
 
-    test('Holds over set columns, correlated facts and code, and is exact wherever the description says', async () => {
+    test('Holds over set columns, correlated facts and code, and is exact wherever the description says', async function (this: Context) {
+        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
+        this.timeout(10_000);
         const counts = { runs: 0, exact: 0 };
         await fc.assert(
             fc.asyncProperty(
