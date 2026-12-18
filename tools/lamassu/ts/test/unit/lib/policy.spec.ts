@@ -1,3 +1,4 @@
+import type * as PolicyModule from '#internal/lib/policy.js';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { LamassuPolicyError, LamassuUsageError } from '#internal/lib/errors.js';
@@ -212,12 +213,10 @@ suite('policy', () => {
     });
 
     test('Refuses anything but a policy from definePolicy', () => {
-        // An object that only looks like a policy isn't one
-        const fake = { document: domainDocument };
-        for (const policy of [{}, null, fake]) {
+        for (const policy of [{}, null, 'policy', { document: null }, { document: {} }]) {
             expect(() => describePolicy(policy as never)).to.throw(
                 LamassuUsageError,
-                'Expected a policy from buildPolicy or definePolicy'
+                /^Expected a policy from buildPolicy or definePolicy$/v
             );
             expect(() => memorySources(policy as never, {})).to.throw(LamassuUsageError);
             expect(() =>
@@ -227,7 +226,29 @@ suite('policy', () => {
                     audit: () => {},
                     now: 0,
                 })
-            ).to.throw(LamassuUsageError, 'Expected a policy from buildPolicy or definePolicy');
+            ).to.throw(LamassuUsageError, /^Expected a policy from buildPolicy or definePolicy$/v);
         }
+    });
+
+    test('Says a policy from another copy of lamassu comes from one, and refuses it', async () => {
+        // The same module at another URL is a second copy, as two installed versions are
+        const copy = (await import(
+            `${import.meta.resolve('#internal/lib/policy.js')}?copy`
+        )) as typeof PolicyModule;
+        const otherCopy = copy.definePolicy(domainDocument);
+        const message =
+            'Expected a policy from buildPolicy or definePolicy, and this one looks like it comes from another copy ' +
+            'of lamassu: two copies are loaded. Rebuild it for this copy with definePolicy(policy.document, { code }), ' +
+            'or load a single copy';
+        expect(() => describePolicy(otherCopy)).to.throw(LamassuUsageError, message);
+        expect(() =>
+            createGate(otherCopy, {
+                principal: { kind: 'user', id: 'ada' },
+                sources: { facts: {}, resources: {} },
+                audit: () => {},
+                now: 0,
+            })
+        ).to.throw(LamassuUsageError, message);
+        expect(() => describePolicy(definePolicy(otherCopy.document))).not.to.throw();
     });
 });

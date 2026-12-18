@@ -3,7 +3,7 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- lamassu`, never by hand.
 17949c5be85d8d722e9c9889e92760cc36d83c9cd210de962b8537dc60c0e4fc  tools/lamassu/go/README.md
-9fb9c983b1f3c8e47b85ae4345c0a948cb570a734c030f5de29fd084acb478de  tools/lamassu/ts/README.md
+6ca941dfae6a1a72fefade4c23258f0a5beae19dfcdcbfb66417e8d121fc4299  tools/lamassu/ts/README.md
 cf5ccfc5ecdb8dc665a3c78b009667015c7eb0283f12c464d3084c7aa3bf077c  tools/lamassu/ts/SPEC.md
 5b2f6391227ceb1a6178d02e8c65df82bca27847f6b423a775d6bfeee810f8ec  tools/lamassu/ts/WHY-LAMASSU.md
 bb2bb24d4ef698f7907502145b07e3c17d36cbc28fdd4d918ab0defdfd7d3795  tools/lamassu/ts/dist/lamassu.d.ts
@@ -14,10 +14,10 @@ bb2bb24d4ef698f7907502145b07e3c17d36cbc28fdd4d918ab0defdfd7d3795  tools/lamassu/
 7c1895e1b7a3517f1a2ba2ce4f27c39f9e16659659c31ae6ce54400aac6238dd  tools/lamassu/ts/dist/lib/document.d.ts
 ece9eec1d96550dff5d0ca40e5dd50d98cd7aa6f35ba9db53cfcf023c4936de7  tools/lamassu/ts/dist/lib/errors.d.ts
 2fbf9427811dcac377deb00ef8af4bb4a389281fd74edefda31a35e1dda0b8c9  tools/lamassu/ts/dist/lib/evaluate.d.ts
-f8ef3527659ebbff44d7ba47de8d9a8e8fe6d3876a52aae5b818abb08bc2abc4  tools/lamassu/ts/dist/lib/gate.d.ts
+d566e68a4b4f271152e0f932592cd4d73d4db790beebaba012edb7d36606eb20  tools/lamassu/ts/dist/lib/gate.d.ts
 d5c4000d6abe726ff75a86e110523eef0ffbb46be17cd287aa50473574143956  tools/lamassu/ts/dist/lib/memory.d.ts
 882f47ba676bb576e009cda0775c12c8a76f871cbdb7a244b1879038b6821ab1  tools/lamassu/ts/dist/lib/paging.d.ts
-5f26605a7b517c39ced5128ca06c58fc51957f73a5ef0816a8abaf00b6aab213  tools/lamassu/ts/dist/lib/policy.d.ts
+a3c0a21c6fbf5cc6e02b5bbb4af0f7d305960c65925a0de5ab27cf619947b8c1  tools/lamassu/ts/dist/lib/policy.d.ts
 9ab0e2e36b32191186a4fadccd6f02b860269f061d7be58f0eae7472817f2c7a  tools/lamassu/ts/dist/lib/postgres.d.ts
 5ffd1d94a76fd15f56f370f56ca2f708d9ded46f698c4bdac43d3927685a7cd5  tools/lamassu/ts/dist/lib/prepared.d.ts
 2ec568ff6fc4aa40b5ea1773beb879f1cb1bd534ad7f0f6a9bb8c6f3ea1401d8  tools/lamassu/ts/dist/lib/principal.d.ts

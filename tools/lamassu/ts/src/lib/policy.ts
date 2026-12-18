@@ -47,14 +47,27 @@ export interface Policy<T extends PolicyTypes = UntypedPolicy> {
 
 // Each policy's compiled form, kept out of the public surface. A brand check too: an object that only looks like a
 // policy has none
-const compiledPolicies = new WeakMap<Policy<PolicyTypes>, CompiledPolicy>();
+const compiledPolicies = new WeakMap<object, CompiledPolicy>();
+
+const isObject = (value: unknown): value is Readonly<Record<string, unknown>> =>
+    typeof value === 'object' && value !== null;
 
 const compiledOf = (policy: unknown): CompiledPolicy => {
-    const compiled =
-        typeof policy === 'object' && policy !== null
-            ? compiledPolicies.get(policy as Policy<PolicyTypes>)
-            : undefined;
+    const compiled = isObject(policy) ? compiledPolicies.get(policy) : undefined;
     if (compiled === undefined) {
+        // A policy holds its document, which names its SPEC version. One with no compiled form here is most likely
+        // another copy of lamassu's (two versions installed, or one bundled twice), whose brand this copy can't read
+        if (
+            isObject(policy) &&
+            isObject(policy.document) &&
+            typeof policy.document.lamassu === 'string'
+        ) {
+            throw new LamassuUsageError(
+                'Expected a policy from buildPolicy or definePolicy, and this one looks like it comes from another ' +
+                    'copy of lamassu: two copies are loaded. Rebuild it for this copy with ' +
+                    'definePolicy(policy.document, { code }), or load a single copy'
+            );
+        }
         throw new LamassuUsageError('Expected a policy from buildPolicy or definePolicy');
     }
     return compiled;
