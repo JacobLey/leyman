@@ -171,6 +171,24 @@ Most lists have an order of their own, newest first or by title. Pass `order: [{
 
 `nextCursor` names the last candidate looked at, which may be a row the principal can't see, and comes back from a client as the next `after`. So every walk says how its cursors cross, with a required `cursor` option: `{ seal, open }`, two functions of yours that seal a key into a string with your own secret (an authenticated cipher such as AES-GCM) and open it again, or `'unsafePlain'` for plain positions, only where the caller is your own code. A plain cursor of an ordered page shows the last candidate's order values, from a row the caller may not see, to whoever holds it. With a seal, `nextCursor` and `after` are strings. A cursor `open` throws on, or that opens to something other than a position of the resource with values of its types, fails the call with `LamassuUsageError` before anything is fetched; the gate holds no secret of its own.
 
+A cursor belongs to the listing that made it: the same resource, order and fetcher. The gate checks a cursor's columns and types, not where it came from, so a cursor from a newest-first page handed to an oldest-first page of the same columns is accepted and continues from the wrong place. Every row is still gated, so nothing leaks, but the page is wrong. Where clients choose the order, bind the seal to the listing, such as by sealing with the order as an AES-GCM cipher's associated data, so a cursor from another listing fails to open:
+
+<!-- twoslash
+// AES-GCM under a secret only the server holds, from your crypto library: opening fails when the associated data differs
+declare const encrypt: (plain: string, associated: string) => Promise<string>;
+declare const decrypt: (sealed: string, associated: string) => Promise<string>;
+-->
+```ts
+import type { CursorSeal } from 'lamassu';
+
+const cursorFor = (listing: string): CursorSeal => ({
+    seal: async position => encrypt(JSON.stringify(position), listing),
+    open: async sealed => JSON.parse(await decrypt(sealed, listing)) as unknown,
+});
+
+const newestFirst = cursorFor('documents by createdAt desc');
+```
+
 `gate.countVisible(resource, { views, fetch, cursor, batchSize, maxFetches })` counts the same way. `gate.countExact(resource, { views, count })` hands an exact scope to your `count` (a translator's `count` query) and returns its answer without gating any row; it throws `LamassuUsageError` unless `describePolicy` reports each view's scope exact for the principal's kind, so whether an endpoint can count never depends on who is asking. `gate.unsafeUncheckedAggregate(resource, { reason }, run)` is for a fixed query the gate can't check row by row, such as a total across everyone: it reports the reason to the audit sink, then runs it.
 
 ### Unchecked rows and raw queries

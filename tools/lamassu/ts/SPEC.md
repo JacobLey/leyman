@@ -699,7 +699,12 @@ positions, which show the last candidate's order values to whoever holds the cur
 `seal` of the position (a `seal` that returns no string is `usage`), and `after`, when not `null`, must be a string that
 `open` turns back into a position: `after` that isn't a string, or that `open` throws on, is `usage`, and what `open`
 returns is checked as `after` is above. The fetcher always gets the position. A seal is a function of the binding, so
-the test vectors page with `unsafePlain`.
+the test vectors page with `unsafePlain`. A position is checked for its columns and types, not for where it came from,
+and a cursor is only meaningful for the resource, order and fetcher of the walk that made it: one from a page of the
+same columns in another order (`asc` for `desc`) or by another fetcher is accepted and continues from the wrong place.
+Every candidate is still gated, so nothing leaks, but the gate can't tell. An app whose clients choose the order binds
+its seal to the listing (for example, sealing with the order as associated data), so a cursor from another listing
+fails to open.
 
 ## 8. Verdicts and explain mode
 

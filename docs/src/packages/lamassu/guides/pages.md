@@ -81,6 +81,23 @@ const cursor: CursorSeal = {
 
 The gate holds no secret of its own. Use one secret for every server that may get a cursor back, since a cursor sealed by one request is opened by the next. The [documents demo](https://github.com/JacobLey/leyman/blob/main/demos/lamassu-documents/src/lib/cursor.ts) seals with AES-256-GCM from `node:crypto`.
 
+A cursor belongs to the listing that made it: the same resource, order and fetcher. The gate checks a cursor's columns and types, not where it came from, so a cursor from a newest-first page handed to an oldest-first page of the same columns is accepted and continues from the wrong place. Every row is still gated, so nothing leaks, but the page is wrong. Where clients choose the order, bind the seal to the listing, such as by sealing with the order as the cipher's associated data, so a cursor from another listing fails to open:
+
+```ts
+import type { CursorSeal } from 'lamassu';
+
+// AES-GCM under a secret only the server holds: opening fails when the associated data differs
+declare const encrypt: (plain: string, associated: string) => Promise<string>;
+declare const decrypt: (sealed: string, associated: string) => Promise<string>;
+// ---cut---
+const cursorFor = (listing: string): CursorSeal => ({
+    seal: async position => encrypt(JSON.stringify(position), listing),
+    open: async sealed => JSON.parse(await decrypt(sealed, listing)) as unknown,
+});
+
+const newestFirst = cursorFor('documents by createdAt desc');
+```
+
 ## Ordered pages
 
 Most lists have an order of their own, newest first or by title. Pass `order`, and the fetcher is asked for rows in that order, then by key ascending, so no two rows tie:
