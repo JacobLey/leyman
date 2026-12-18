@@ -117,18 +117,20 @@ export interface PagingGate {
      */
     readonly staticWidening: (resource: string, views: readonly string[]) => readonly Widened[];
     /**
-     * Gates rows as `filter` does, returning each row's values and result in order: the row as returned, or `null`
-     * when denied. The values are read once, as rules read them, and hold at least the key and the required views'
-     * columns.
+     * Checks every row as `filter` does, reading its values once, as rules read them (at least the key and the
+     * required views' columns); then hands each row's values to `isAdmitted`, in order, and gates the rows it admits as
+     * `filter` does. Returns the result of each row admitted, in order: the row as returned, or `null` when denied.
      */
     readonly decide: (
         resource: string,
         rows: readonly unknown[],
-        request: PageViews
-    ) => Promise<readonly { readonly values: Row; readonly result: Row | null }[]>;
+        request: PageViews,
+        isAdmitted: (values: Row) => boolean
+    ) => Promise<readonly (Row | null)[]>;
     /**
-     * Reads `columns` (the key's and the order's) of each object, and nothing else; loads the rows by key through the
-     * resource's `load`, and gates them as `decide` does. A key with no row is denied. The values are those read.
+     * Reads `columns` (the key's and the order's) of each object, and nothing else, checking every one; then hands
+     * each one's values to `isAdmitted`, in order, loads the rows of those it admits by key through the resource's `load`,
+     * and gates them as `decide` does. A key with no row is denied.
      *
      * @throws {LamassuLoaderError} for a key that isn't valid
      * @throws {LamassuUsageError} when the gate has no `load` for the resource
@@ -137,8 +139,9 @@ export interface PagingGate {
         resource: string,
         keys: readonly unknown[],
         request: PageViews,
-        columns: readonly string[]
-    ) => Promise<readonly { readonly values: Row; readonly result: Row | null }[]>;
+        columns: readonly string[],
+        isAdmitted: (values: Row) => boolean
+    ) => Promise<readonly (Row | null)[]>;
 }
 
 interface PageViews {
@@ -337,7 +340,7 @@ export const createPaging = (gate: PagingGate): Paging => {
      * @returns how many rows were visible, and the cursor to continue from
      * @rejects {LamassuUsageError} when an option isn't valid
      * @rejects {LamassuLoaderError} when the fetcher returns something other than a list of at most `batchSize` rows,
-     * or a row whose key it returned before in this walk or was asked to come after
+     * or a row whose key it returned before in this walk, or was asked to come after, at a position it had then
      */
     const walk = async (
         resource: string,
@@ -382,9 +385,33 @@ export const createPaging = (gate: PagingGate): Paging => {
             Object.fromEntries(keyColumns.map(column => [column, values[column]]));
         const positionOf = (values: Row): Key =>
             Object.freeze(Object.fromEntries(columns.map(column => [column, values[column]])));
-        // Every key the walk has passed, `after` included: a fetcher returning one again doesn't advance, and would
-        // loop forever or count a row twice
-        const passed = new Set(start === null ? [] : [idOf(start)]);
+        const positionIdOf = (values: Row): string =>
+            JSON.stringify(columns.map(column => values[column]));
+        // Every key the walk was handed, `after`'s included, with every position it was handed at. A key again at a
+        // position it had is a fetcher that didn't advance, which would loop or count a row twice. A key at another
+        // position is a row whose order values changed between fetches (only an ordered walk has any): it was already
+        // gated where first seen, so it is skipped
+        const seen = new Map<string, Set<string>>();
+        if (start !== null) {
+            seen.set(idOf(start), new Set([positionIdOf(start)]));
+        }
+        const isNew = (values: Row): boolean => {
+            const id = idOf(values);
+            const at = positionIdOf(values);
+            const positions = seen.get(id);
+            if (positions === undefined) {
+                seen.set(id, new Set([at]));
+                return true;
+            }
+            if (positions.has(at)) {
+                throw new LamassuLoaderError(
+                    `${resource} fetch`,
+                    `returned the key ${JSON.stringify(keyOf(values))} again at a position it had: each batch must come after every position before it`
+                );
+            }
+            positions.add(at);
+            return false;
+        };
         const scope = await gate.scope(resource, { views: options.views });
         let count = 0;
         let cursor = start;
@@ -412,23 +439,27 @@ export const createPaging = (gate: PagingGate): Paging => {
                     `must return a list of at most the ${batchSize} rows asked for, or { keys } of as many`
                 );
             }
+            // Each candidate's values, and whether it is gated, in order
+            const read: { readonly values: Row; readonly isAdmitted: boolean }[] = [];
+            const isAdmitted = (values: Row): boolean => {
+                const isFirst = isNew(values);
+                read.push({ values, isAdmitted: isFirst });
+                return isFirst;
+            };
             const results =
                 keys === null
-                    ? await gate.decide(resource, candidates, options)
-                    : await gate.decideKeys(resource, candidates, options, columns);
-            for (const { values } of results) {
-                const id = idOf(values);
-                if (passed.has(id)) {
-                    throw new LamassuLoaderError(
-                        `${resource} fetch`,
-                        `returned the key ${JSON.stringify(keyOf(values))} again: each batch must come after every key before it`
-                    );
-                }
-                passed.add(id);
-            }
+                    ? await gate.decide(resource, candidates, options, isAdmitted)
+                    : await gate.decideKeys(resource, candidates, options, columns, isAdmitted);
             const isLast = candidates.length < batchSize;
-            for (const [index, { values, result }] of results.entries()) {
-                cursor = positionOf(values);
+            let decided = 0;
+            for (const [index, candidate] of read.entries()) {
+                // A skipped candidate still moves the walk on: the next fetch comes after its position
+                cursor = positionOf(candidate.values);
+                let result: Row | null = null;
+                if (candidate.isAdmitted) {
+                    result = results[decided]!;
+                    decided += 1;
+                }
                 if (result !== null) {
                     count += 1;
                     onVisible(result);

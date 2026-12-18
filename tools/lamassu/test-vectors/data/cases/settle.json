@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.2",
+  "specVersion": "0.3",
   "cases": [
     {
       "name": "A delegation keeps deciding a view denied on unknowns until it is definite or nothing is left",

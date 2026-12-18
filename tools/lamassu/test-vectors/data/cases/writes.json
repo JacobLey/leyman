@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.2",
+  "specVersion": "0.3",
   "cases": [
     {
       "name": "A member creates a draft in a folder they see, gets it back, and the gate is spent",

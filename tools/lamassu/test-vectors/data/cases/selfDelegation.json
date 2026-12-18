@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.2",
+  "specVersion": "0.3",
   "cases": [
     {
       "name": "A delegation to another view of the same row uses the row at hand",

@@ -532,7 +532,7 @@ suite('createPostgresTranslator', () => {
 });
 
 const compositeDocument: PolicyDocument = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'integer',
     facts: [],
     resources: {

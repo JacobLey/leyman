@@ -8,7 +8,7 @@ Ideally every row would pass the same check on its way into the app, whether it 
 
 `lamassu` is a library to do that. A policy names your resources, the views (groups of columns) a caller can ask for, and each view's allow and deny rules, in a small closed language that is plain data. A gate is created per request for one caller. It loads the facts the rules read in batches, in a fixed order, decides each row and view, and can explain why. The same rules give a Postgres `WHERE` fragment for finding candidates, and decide writes before they happen.
 
-Every implementation follows one [specification](./ts/SPEC.md) (version 0.2) and passes the same [test vectors](./test-vectors/), so a policy decides the same way, and calls its loaders in the same order, in any language. Implementations agree when they share a specification version. Until 1.0, a minor version of the specification may change anything.
+Every implementation follows one [specification](./ts/SPEC.md) (version 0.3) and passes the same [test vectors](./test-vectors/), so a policy decides the same way, and calls its loaders in the same order, in any language. Implementations agree when they share a specification version. Until 1.0, a minor version of the specification may change anything.
 
 Guides and the full reference are on the [docs site](https://jacobley.github.io/leyman/packages/lamassu/). For the problem in detail, each design decision and its reason, the leaks it can't close, and how it compares to other approaches, see [WHY-LAMASSU.md](./ts/WHY-LAMASSU.md).
 

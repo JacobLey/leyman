@@ -5,7 +5,7 @@
   "additionalProperties": false,
   "properties": {
     "lamassu": {
-      "const": "0.2"
+      "const": "0.3"
     },
     "subject": {
       "enum": [

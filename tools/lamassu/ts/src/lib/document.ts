@@ -10,7 +10,7 @@ import { isBlank, isWellFormed } from '#internal/lib/text.js';
 /**
  * The version of SPEC.md a document follows, in its `lamassu` field.
  */
-export type DocumentVersion = '0.2';
+export type DocumentVersion = '0.3';
 
 /**
  * A scalar type: strings, safe integers, booleans, and timestamps as integer milliseconds since the epoch.
@@ -710,8 +710,8 @@ const resource = (value: unknown, path: string): void => {
  */
 export const checkShape = (value: unknown): PolicyDocument => {
     const doc = object(value, '', ['lamassu', 'subject', 'facts', 'resources']);
-    if (doc.lamassu !== '0.2') {
-        fail('/lamassu', 'must be "0.2", the version of SPEC.md this implementation follows');
+    if (doc.lamassu !== '0.3') {
+        fail('/lamassu', 'must be "0.3", the version of SPEC.md this implementation follows');
     }
     if (doc.subject !== 'string' && doc.subject !== 'integer') {
         fail('/subject', 'must be "string" or "integer"');

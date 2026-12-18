@@ -132,7 +132,7 @@ suite('policy', () => {
             views,
         });
         const chain = definePolicy({
-            lamassu: '0.2',
+            lamassu: '0.3',
             subject: 'string',
             facts: [],
             resources: {

@@ -129,7 +129,7 @@ export const scopeLabDocument = (views: {
     readonly base: ViewDocument;
     readonly full: ViewDocument;
 }): PolicyDocument => ({
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'integer',
     facts: [
         { name: 'kinds', type: 'set<string>' },

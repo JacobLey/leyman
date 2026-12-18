@@ -271,6 +271,6 @@ const policy = definePolicy(document, {
 });
 ```
 
-A policy defined this way is typed loosely (any resource, view or column) and checked the same way at run time. A document names the specification version it is written for (`"lamassu": "0.2"`), and is read only by an implementation of that version. `JSON.parse` keeps the last of two equal keys without a warning, so check text from a source you don't trust for duplicate keys before parsing it.
+A policy defined this way is typed loosely (any resource, view or column) and checked the same way at run time. A document names the specification version it is written for (`"lamassu": "0.3"`), and is read only by an implementation of that version. `JSON.parse` keeps the last of two equal keys without a warning, so check text from a source you don't trust for duplicate keys before parsing it.
 
 The Go implementation reads the same documents, so one policy can be shared between services in both languages. See [Go](/packages/lamassu/guides/go).

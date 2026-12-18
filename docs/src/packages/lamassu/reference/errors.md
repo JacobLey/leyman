@@ -74,7 +74,7 @@ A row you handed to `filter`, `require`, `explain`, `fromCopies` or `unsafeBypas
 
 ## `LamassuLoaderError`
 
-A loader that broke its contract: it returned something other than a list, fewer or more answers than keys, a value or row column of the wrong type, or a row whose key isn't the one asked for. Also a fetcher that returned more than `limit` candidates, something other than rows or `{ keys }`, an invalid position, or a key it returned before in the walk, and a `countExact` `count` that returned something other than a non-negative integer. `loader` names the one at fault: `memberWorkspaces`, `document.share`, or `document` for a resource's `load`. The gate fails closed: the call rejects.
+A loader that broke its contract: it returned something other than a list, fewer or more answers than keys, a value or row column of the wrong type, or a row whose key isn't the one asked for. Also a fetcher that returned more than `limit` candidates, something other than rows or `{ keys }`, an invalid position, or a key again at a position it had before in the walk, and a `countExact` `count` that returned something other than a non-negative integer. `loader` names the one at fault: `memberWorkspaces`, `document.share`, or `document` for a resource's `load`. The gate fails closed: the call rejects.
 
 ## `LamassuCodeRuleError`
 

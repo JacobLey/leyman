@@ -8,7 +8,7 @@ import type { PolicyDocument } from '#internal/lib/document.js';
  * without a share is definitely not shared rather than unknown.
  */
 export const domainDocument = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'string',
     facts: [
         { name: 'memberWorkspaces', type: 'set<string>' },

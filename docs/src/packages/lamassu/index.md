@@ -75,7 +75,7 @@ const { visible, deniedCount } = await gate.filter(
 - `explain` returns a verdict for every row and view: the deciding rule, the tier it was decided in, each rule's outcome, and reason codes safe to show the user. See [Explain and audit](/packages/lamassu/guides/explain-and-audit).
 - `lamassu/testing` checks a data layer against the policy: candidate queries, counts, relational loaders, a reference model, and a who-can-see-what report to commit. See [Testing policies](/packages/lamassu/guides/testing).
 
-It follows a language-neutral [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.2, with shared test vectors. A [Go implementation](/packages/lamassu/guides/go) passes the same vectors, and isn't released yet. lamassu is ESM only, for Node.js 22.12 or later, with no dependencies.
+It follows a language-neutral [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.3, with shared test vectors. A [Go implementation](/packages/lamassu/guides/go) passes the same vectors, and isn't released yet. lamassu is ESM only, for Node.js 22.12 or later, with no dependencies.
 
 Don't use it for rules that need unbounded recursion or a graph search. A hierarchy (an org's parent orgs, a folder's parent folders) is a fact your loader computes, from a closure table or one recursive query.
 

@@ -1,8 +1,8 @@
 {
-  "specVersion": "0.2",
+  "specVersion": "0.3",
   "policies": {
     "domain": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -548,7 +548,7 @@
       }
     },
     "selfDelegation": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -1020,7 +1020,7 @@
       }
     },
     "nulls": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -1160,7 +1160,7 @@
       }
     },
     "sets": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -1240,7 +1240,7 @@
       }
     },
     "walls": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -1391,7 +1391,7 @@
       }
     },
     "calendar": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [],
       "resources": {
@@ -1533,7 +1533,7 @@
       }
     },
     "settle": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [],
       "resources": {
@@ -1685,7 +1685,7 @@
       }
     },
     "code": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -1840,7 +1840,7 @@
       }
     },
     "edges": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [],
       "resources": {
@@ -2012,7 +2012,7 @@
       }
     },
     "relations": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -2249,7 +2249,7 @@
       }
     },
     "writes": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -3471,7 +3471,7 @@
       }
     },
     "random1": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -4100,7 +4100,7 @@
       }
     },
     "random2": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -4527,7 +4527,7 @@
       }
     },
     "random3": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -4948,7 +4948,7 @@
       }
     },
     "random4": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -5432,7 +5432,7 @@
       }
     },
     "random5": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -5928,7 +5928,7 @@
       }
     },
     "random6": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "string",
       "facts": [
         {
@@ -6543,7 +6543,7 @@
       }
     },
     "scopeLab1": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -6835,7 +6835,7 @@
       }
     },
     "scopeLab2": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -7183,7 +7183,7 @@
       }
     },
     "scopeLab3": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -7440,7 +7440,7 @@
       }
     },
     "scopeLab4": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -7734,7 +7734,7 @@
       }
     },
     "scopeLab5": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -8064,7 +8064,7 @@
       }
     },
     "scopeLab6": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -8335,7 +8335,7 @@
       }
     },
     "scopeLab7": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -8712,7 +8712,7 @@
       }
     },
     "scopeLab8": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -8959,7 +8959,7 @@
       }
     },
     "scopeLab9": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -9192,7 +9192,7 @@
       }
     },
     "scopeLab10": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -9454,7 +9454,7 @@
       }
     },
     "scopeLab11": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -9838,7 +9838,7 @@
       }
     },
     "scopeLab12": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -10036,7 +10036,7 @@
       }
     },
     "scopeLab13": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -10248,7 +10248,7 @@
       }
     },
     "scopeLab14": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -10561,7 +10561,7 @@
       }
     },
     "scopeLab15": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -10826,7 +10826,7 @@
       }
     },
     "scopeLab16": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -11062,7 +11062,7 @@
       }
     },
     "scopeLab17": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -11299,7 +11299,7 @@
       }
     },
     "scopeLab18": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -11683,7 +11683,7 @@
       }
     },
     "scopeLab19": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -12001,7 +12001,7 @@
       }
     },
     "scopeLab20": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -12170,7 +12170,7 @@
       }
     },
     "scopeLab21": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -12390,7 +12390,7 @@
       }
     },
     "scopeLab22": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -12769,7 +12769,7 @@
       }
     },
     "scopeLab23": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -13076,7 +13076,7 @@
       }
     },
     "scopeLab24": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -13383,7 +13383,7 @@
       }
     },
     "scopeLab25": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -13628,7 +13628,7 @@
       }
     },
     "scopeLab26": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -13952,7 +13952,7 @@
       }
     },
     "scopeLab27": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -14301,7 +14301,7 @@
       }
     },
     "scopeLab28": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -14670,7 +14670,7 @@
       }
     },
     "scopeLab29": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -14934,7 +14934,7 @@
       }
     },
     "scopeLab30": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -15226,7 +15226,7 @@
       }
     },
     "scopeLab31": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -15455,7 +15455,7 @@
       }
     },
     "scopeLab32": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -15677,7 +15677,7 @@
       }
     },
     "scopeLab33": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -16015,7 +16015,7 @@
       }
     },
     "scopeLab34": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -16268,7 +16268,7 @@
       }
     },
     "scopeLab35": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -16617,7 +16617,7 @@
       }
     },
     "scopeLab36": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -16906,7 +16906,7 @@
       }
     },
     "scopeLab37": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -17207,7 +17207,7 @@
       }
     },
     "scopeLab38": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -17545,7 +17545,7 @@
       }
     },
     "scopeLab39": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {
@@ -17744,7 +17744,7 @@
       }
     },
     "scopeLab40": {
-      "lamassu": "0.2",
+      "lamassu": "0.3",
       "subject": "integer",
       "facts": [
         {

@@ -11,6 +11,7 @@ import type {
     CodeBehavior,
     CodeMap,
     FetchBehavior,
+    FetchMove,
     VectorCall,
     VectorCase,
 } from '#test/vectors/cases.js';
@@ -203,17 +204,25 @@ const batches: Readonly<
  * A paging call's fetcher, as SPEC.md section 11 gives it. Without an order, the world's rows of the resource are its
  * order, and a batch starts after the row whose key is `after` (none when no row has it). With one, its order is the
  * world's rows sorted by the order then by key, and a batch starts at the first row after the position `after`, so a
- * position whose row is gone still has a place.
+ * position whose row is gone still has a place. From the call each move names on, its row holds the move's values and
+ * comes last in the world's order.
  *
  * @param world - the case's world, whose rows of the resource the fetcher hands out
  * @param resource - the resource paged
  * @param behavior - what the fetcher does
  * @param key - the resource's key columns
+ * @param moves - the rows that change between fetches
  * @returns a function of `{after, limit, order}` returning the batch
  */
-const fetcherOf =
-    (world: MemoryWorld, resource: string, behavior: FetchBehavior, key: readonly string[]) =>
-    ({
+const fetcherOf = (
+    world: MemoryWorld,
+    resource: string,
+    behavior: FetchBehavior,
+    key: readonly string[],
+    moves: readonly FetchMove[] = []
+) => {
+    let calls = 0;
+    return ({
         after,
         limit,
         order,
@@ -222,7 +231,17 @@ const fetcherOf =
         readonly limit: number;
         readonly order: readonly PageOrder[];
     }): unknown => {
-        const given = world.resources?.[resource]?.rows ?? [];
+        calls += 1;
+        let given = world.resources?.[resource]?.rows ?? [];
+        for (const move of moves) {
+            if (move.fetch > calls) {
+                continue;
+            }
+            const isMoved = (row: Row): boolean =>
+                key.every(column => row[column] === move.key[column]);
+            const moved = given.find(row => isMoved(row))!;
+            given = [...given.filter(row => !isMoved(row)), { ...moved, ...move.set }];
+        }
         if (order.length > 0) {
             const compare = compareBy(order, key);
             const sorted = given.toSorted(compare);
@@ -238,6 +257,7 @@ const fetcherOf =
         }
         return batches[behavior](given, start, limit);
     };
+};
 
 /**
  * The options a vector's call gives a gate call as they are, leaving out the ones it doesn't have.
@@ -322,7 +342,13 @@ const callGate = async (
             return gate.page(call.resource, {
                 ...(viewOptions(call) as object),
                 ...given(call, ['limit', 'after', 'batchSize', 'maxFetches', 'order']),
-                fetch: fetcherOf(world, call.resource, call.fetch, keyOf(call.resource)),
+                fetch: fetcherOf(
+                    world,
+                    call.resource,
+                    call.fetch,
+                    keyOf(call.resource),
+                    call.moves
+                ),
                 cursor: 'unsafePlain',
             } as never);
         }
@@ -330,7 +356,13 @@ const callGate = async (
             return gate.countVisible(call.resource, {
                 ...(viewOptions(call) as object),
                 ...given(call, ['after', 'batchSize', 'maxFetches', 'order']),
-                fetch: fetcherOf(world, call.resource, call.fetch, keyOf(call.resource)),
+                fetch: fetcherOf(
+                    world,
+                    call.resource,
+                    call.fetch,
+                    keyOf(call.resource),
+                    call.moves
+                ),
                 cursor: 'unsafePlain',
             } as never);
         }

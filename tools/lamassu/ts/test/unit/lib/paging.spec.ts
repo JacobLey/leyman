@@ -207,6 +207,82 @@ suite('Paging', () => {
         );
     });
 
+    test('Pages through rows that move between fetches, returning each at most once, without failing', async function (this: Context) {
+        // Hundreds of random cases, as above
+        this.timeout(10_000);
+        // Every row visible, so what is checked is the walk alone
+        const policy = definePolicy(
+            scopeLabDocument({
+                base: { columns: ['id'], allow: [], deny: [], boundary: [] },
+                full: {
+                    columns: ['id', 'level', 'flag', 'dueAt'],
+                    allow: [{ name: 'all', condition: { const: true } }],
+                    deny: [],
+                    boundary: [],
+                },
+            }),
+            { code: scopeLabCode }
+        );
+        const gate = createGate(policy, {
+            sources: memorySources(policy, {}).sources,
+            now: 0,
+            principal: { kind: 'user', id: 1 },
+            audit: () => {},
+        });
+        await fc.assert(
+            fc.asyncProperty(
+                scopeLabWorld,
+                fc.integer({ min: 1, max: 4 }),
+                fc.shuffledSubarray(['level', 'flag', 'dueAt'], { minLength: 1 }),
+                fc.array(fc.tuple(fc.boolean(), fc.boolean()), { minLength: 3, maxLength: 3 }),
+                // Before each fetch but the first, rows trade an order column's values, as updates would: by fetch,
+                // each trade's column and two rows, as indexes taken modulo how many there are
+                fc.array(fc.array(fc.tuple(fc.nat(), fc.nat(), fc.nat()), { maxLength: 3 }), {
+                    maxLength: 8,
+                }),
+                async ({ rows }, batchSize, columns, directions, trades) => {
+                    const order = columns.map((column, index) => ({
+                        column,
+                        direction: directions[index]![0] ? ('asc' as const) : ('desc' as const),
+                        nulls: directions[index]![1] ? ('first' as const) : ('last' as const),
+                    }));
+                    let state: readonly Row[] = rows;
+                    let fetches = 0;
+                    const fetch = (request: CandidateRequest): readonly Row[] => {
+                        const traded = fetches === 0 ? [] : (trades[fetches - 1] ?? []);
+                        for (const [at, a, b] of traded) {
+                            const column = columns[at % columns.length]!;
+                            const [x, y] = [state[a % state.length]!, state[b % state.length]!];
+                            state = state.map(row => {
+                                if (row === x) {
+                                    return { ...row, [column]: y[column] };
+                                }
+                                return row === y ? { ...row, [column]: x[column] } : row;
+                            });
+                        }
+                        fetches += 1;
+                        return rowsAfter(state, request.order, ['id'], request.after).slice(
+                            0,
+                            request.limit
+                        );
+                    };
+                    const { visible } = await gate.page('item', {
+                        fetch,
+                        order,
+                        batchSize,
+                        views: ['full'],
+                        limit: rows.length + 1,
+                        maxFetches: 100,
+                        cursor: 'unsafePlain',
+                    });
+                    const ids = idsOf(visible);
+                    expect(ids).to.deep.equal([...new Set(ids)]);
+                }
+            ),
+            { numRuns: 500, seed: 20_261_218 }
+        );
+    });
+
     test('Ends a page at its limit, or where the fetches run out, with the key of the last row looked at', async () => {
         const gate = domainGate();
         const rows = domainWorld.resources.document.rows;
@@ -829,7 +905,7 @@ suite('Paging', () => {
             })
         ).to.be.rejectedWith(LamassuUsageError, 'views must name at least one required view');
         const composite = definePolicy({
-            lamassu: '0.2',
+            lamassu: '0.3',
             subject: 'integer',
             facts: [],
             resources: {
@@ -863,7 +939,7 @@ suite('Paging', () => {
         }
     });
 
-    test('Fails a fetcher that returns a key it returned before, or the key it was asked to come after', async () => {
+    test('Fails a fetcher that returns a key again at a position it had, the key it was asked to come after included', async () => {
         const gate = domainGate();
         const rows = domainWorld.resources.document.rows;
         const views = ['envelope'] as const;

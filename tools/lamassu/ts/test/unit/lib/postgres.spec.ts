@@ -251,7 +251,7 @@ suite('createPostgresTranslator', () => {
 
     test('Reads only names the bindings and the policy hold, never Object.prototype members', () => {
         const prototypePolicy = definePolicy({
-            lamassu: '0.2',
+            lamassu: '0.3',
             subject: 'string',
             facts: [],
             resources: {
@@ -607,7 +607,7 @@ suite('createPostgresTranslator', () => {
 
     test('Matches a timestamptz column with a key of milliseconds as its floor', () => {
         const timed = definePolicy({
-            lamassu: '0.2',
+            lamassu: '0.3',
             subject: 'integer',
             facts: [],
             resources: {
@@ -806,7 +806,7 @@ suite('createPostgresTranslator', () => {
 
     test('Pages after every column of a composite key, checked and read as rules read it', () => {
         const composite = definePolicy({
-            lamassu: '0.2',
+            lamassu: '0.3',
             subject: 'integer',
             facts: [],
             resources: {

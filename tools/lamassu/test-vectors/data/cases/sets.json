@@ -1,5 +1,5 @@
 {
-  "specVersion": "0.2",
+  "specVersion": "0.3",
   "cases": [
     {
       "name": "Integer sets as columns, a viewer fact and a literal",

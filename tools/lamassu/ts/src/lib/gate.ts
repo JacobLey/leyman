@@ -1456,7 +1456,8 @@ export const createRuntimeGate = (
      * @param views - views to decide
      * @param evaluation - normal, explain or copy
      * @param fail - builds the error for a bad column, a row error by default
-     * @returns the prepared rows, and the units row by row, view by view
+     * @param isAdmitted - which rows to decide, given each row's values once every row is prepared: every row by default
+     * @returns the rows decided, prepared, and their units row by row, view by view
      * @rejects {LamassuUsageError} when rows isn't an array
      * @rejects {LamassuRowError} for a bad row
      */
@@ -1465,7 +1466,8 @@ export const createRuntimeGate = (
         rows: readonly unknown[],
         views: readonly CompiledView[],
         evaluation: Mode,
-        fail?: (column: string, message: string) => Error
+        fail?: (column: string, message: string) => Error,
+        isAdmitted: (values: Row) => boolean = () => true
     ): Promise<{ readonly prepared: readonly Prepared[]; readonly units: readonly Unit[] }> => {
         rowList(rows);
         const columns = columnsFor(resource, views, evaluation);
@@ -1474,7 +1476,10 @@ export const createRuntimeGate = (
                 columns.add(column);
             }
         }
-        const prepared = rows.map(row => prepare(resource, row, columns, fail));
+        // Every row is checked before any is admitted, so a bad row fails the call whatever `isAdmitted` says
+        const prepared = rows
+            .map(row => prepare(resource, row, columns, fail))
+            .filter(row => isAdmitted(row.values));
         const call: Call = { play, code: new Map() };
         try {
             return {
@@ -1519,7 +1524,8 @@ export const createRuntimeGate = (
         resourceName: string,
         rows: readonly Row[],
         request: ViewRequest,
-        fail?: (column: string, message: string) => Error
+        fail?: (column: string, message: string) => Error,
+        isAdmitted?: (values: Row) => boolean
     ): Promise<{
         readonly keys: readonly Key[];
         readonly values: readonly Row[];
@@ -1531,7 +1537,7 @@ export const createRuntimeGate = (
         const resource = resourceOf(policy, resourceName);
         const { required, optional } = viewRequest(resource, request);
         const views = [...required, ...optional];
-        const { prepared, units } = await decide(resource, rows, views, 'normal', fail);
+        const { prepared, units } = await decide(resource, rows, views, 'normal', fail, isAdmitted);
         return {
             keys: prepared.map(row => row.key),
             values: prepared.map(row => row.values),
@@ -1557,15 +1563,18 @@ export const createRuntimeGate = (
      * @param request - the views asked for
      * @param fail - the error for a key that isn't valid
      * @param columns - the columns read of each object, the key's among them
-     * @returns each key, checked, with the values read, its row (or `null` when it has none), and the gated rows of
-     * those found
+     * @param isAdmitted - which keys to load and decide, given each key's values once every key is checked: every key by
+     * default
+     * @returns each key admitted, checked, with the values read, its row (or `null` when it has none), and the gated
+     * rows of those found
      */
     const gatedByKeys = async (
         resource: CompiledResource,
         keys: readonly unknown[],
         request: ViewRequest,
         fail: (column: string, message: string) => Error,
-        columns: readonly string[] = resource.key
+        columns: readonly string[] = resource.key,
+        isAdmitted: (values: Row) => boolean = () => true
     ): Promise<{
         readonly keys: readonly Key[];
         readonly values: readonly Row[];
@@ -1573,7 +1582,9 @@ export const createRuntimeGate = (
         readonly gated: Awaited<ReturnType<typeof gated>>;
     }> => {
         // Only these are read: anything else a query returned may belong to another row
-        const prepared = keys.map(key => prepare(resource, key, new Set(columns), fail));
+        const prepared = keys
+            .map(key => prepare(resource, key, new Set(columns), fail))
+            .filter(key => isAdmitted(key.values));
         const loaded = await loadRows(resource, new Map(prepared.map(key => [key.keyId, key.key])));
         const found = prepared.map(key => loaded.get(key.keyId) as Row | null);
         return {
@@ -1867,21 +1878,19 @@ export const createRuntimeGate = (
                 }
                 return widened.values().toArray();
             },
-            decide: async (resourceName, rows, request) => {
-                const { values, results } = await gated(
+            decide: async (resourceName, rows, request, isAdmitted) => {
+                const { results } = await gated(
                     resourceName,
                     rows as readonly Row[],
-                    request
+                    request,
+                    undefined,
+                    isAdmitted
                 );
-                return values.map((read, index) => ({ values: read, result: results[index]! }));
+                return results;
             },
-            decideKeys: async (resourceName, keys, request, columns) => {
+            decideKeys: async (resourceName, keys, request, columns, isAdmitted) => {
                 const resource = resourceOf(policy, resourceName);
-                const {
-                    values,
-                    found,
-                    gated: decided,
-                } = await gatedByKeys(
+                const { found, gated: decided } = await gatedByKeys(
                     resource,
                     keys,
                     request,
@@ -1890,15 +1899,16 @@ export const createRuntimeGate = (
                             `${resource.name} fetch`,
                             `key ${column} ${message}`
                         ),
-                    columns
+                    columns,
+                    isAdmitted
                 );
                 let index = 0;
-                return values.map((read, at) => {
-                    if (found[at] === null) {
-                        return { values: read, result: null };
+                return found.map(row => {
+                    if (row === null) {
+                        return null;
                     }
                     index += 1;
-                    return { values: read, result: decided.results[index - 1]! };
+                    return decided.results[index - 1]!;
                 });
             },
         }),

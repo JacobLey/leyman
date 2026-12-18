@@ -249,8 +249,8 @@ suite('checkShape', () => {
     }
 
     test('Says why a version or a string is refused', () => {
-        expect(shapeError(setAt(copyDocument(), '/lamassu', '0.1'))?.message).to.equal(
-            '/lamassu: must be "0.2", the version of SPEC.md this implementation follows'
+        expect(shapeError(setAt(copyDocument(), '/lamassu', '0.2'))?.message).to.equal(
+            '/lamassu: must be "0.3", the version of SPEC.md this implementation follows'
         );
         expect(
             shapeError(setAt(copyDocument(), condition, { eq: [operand, { literal: '\u{DFFF}' }] }))

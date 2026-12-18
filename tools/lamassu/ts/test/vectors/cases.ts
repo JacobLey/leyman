@@ -12,6 +12,17 @@ import { invalidWritePolicies, writeCases, writesDocument } from '#test/vectors/
 export type FetchBehavior = 'keys' | 'overfull' | 'repeat' | 'rows';
 
 /**
+ * A row that changes between a walk's fetches, as a concurrent update would change it: from the fetcher's `fetch`-th
+ * call on (counting from 1), the row whose key columns equal `key` holds `set`'s values and comes last in the world's
+ * order (SPEC.md section 11).
+ */
+export interface FetchMove {
+    readonly fetch: number;
+    readonly key: Readonly<Record<string, unknown>>;
+    readonly set: Readonly<Record<string, unknown>>;
+}
+
+/**
  * One call of a vector case, with what a person checked by hand about its result. The generator computes the full
  * result and fails when it disagrees with `expect`.
  */
@@ -56,6 +67,7 @@ export type VectorCall =
           readonly resource: string;
           readonly views: readonly string[];
           readonly fetch: FetchBehavior;
+          readonly moves?: readonly FetchMove[];
           readonly after?: unknown;
           /**
            * Given only to test that a count refuses one.
@@ -120,6 +132,7 @@ export type VectorCall =
           readonly views: readonly string[];
           readonly optional?: readonly string[];
           readonly fetch: FetchBehavior;
+          readonly moves?: readonly FetchMove[];
           readonly limit: unknown;
           readonly after?: unknown;
           readonly order?: unknown;
@@ -214,7 +227,7 @@ const withChange = (
 };
 
 const nullsPolicy = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'integer',
     // No case gives limit a source, so a comparison with it is unknown, and with a null too
     facts: [{ name: 'limit', type: 'integer' }],
@@ -263,7 +276,7 @@ const nullsPolicy = {
 
 // Integer sets: a column, a viewer fact and a literal, each handed in unsorted and with a duplicate somewhere
 const setsPolicy = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'integer',
     facts: [{ name: 'myLevels', type: 'set<integer>' }],
     resources: {
@@ -304,7 +317,7 @@ const setsPolicy = {
 // An ethical wall: a memo's body is hidden from anyone who can see its matter, `clean` is allowed only to those who
 // can't, and `home` is denied outside the viewer's home org. Each is where an unknown must deny, never allow.
 const wallsPolicy = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'string',
     facts: [
         { name: 'memberOrgs', type: 'set<string>' },
@@ -384,7 +397,7 @@ const wallsPolicy = {
 // Boundaries are inclusive at the opening (`le`) and exclusive at the closing (`gt`); a freeze holds from its instant
 // on (`ge`), and a null freeze is no freeze because the deny rule tests isNull first.
 const calendarPolicy = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'string',
     facts: [],
     resources: {
@@ -456,7 +469,7 @@ const calendarPolicy = {
 // denied on unknowns, and then settles: s1 becomes definite through a deny rule, s2 because every allow rule is
 // false, and S3 and s4 stay unknown. `title` is read by no rule.
 const settlePolicy = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'string',
     facts: [],
     resources: {
@@ -530,7 +543,7 @@ const codeRule = (name: string, columns: readonly string[], facts: readonly stri
 
 // Tickets decided by code rules with the fixed meanings of SPEC.md section 11, and comments that delegate to them
 const codePolicy = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'string',
     facts: [{ name: 'vip', type: 'boolean' }],
     resources: {
@@ -613,7 +626,7 @@ const plainResource = (views: Readonly<Record<string, unknown>>) => ({
 // Only for its description: delegation edges are listed by source view, each view's targets in order of first
 // appearance (deny, allow, boundary rules; each rule's delegations in tier order), not in the order a walk meets them
 const edgesPolicy = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'string',
     facts: [],
     resources: {
@@ -659,7 +672,7 @@ export const codeRules: Readonly<Record<string, CodeMap>> = {
  * one that declares no relation, so its rule widens the scope.
  */
 const relationsPolicy = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'integer',
     facts: [{ name: 'kinds', type: 'set<string>' }],
     resources: {
@@ -1496,6 +1509,84 @@ const orderedCases: readonly VectorCase[] = [
                 batchSize: 2,
                 maxFetches: 5,
                 expect: { error: 'usage' },
+            },
+        ],
+    },
+    {
+        name: 'A row whose order values change between fetches is skipped where it comes again',
+        policy: 'domain',
+        world: orderedWorld,
+        principal: ada,
+        now: 1000,
+        calls: [
+            // D2, d4, d1, then d4 moves behind d1: d3, d4. The page completes, d4 counted once
+            ...(['rows', 'keys'] as const).map(fetch => ({
+                ...envelope,
+                call: 'page' as const,
+                fetch,
+                order: newestFirst,
+                moves: [{ fetch: 2, key: { id: 'd4' }, set: { createdAt: 800 } }],
+                limit: 5,
+                batchSize: 3,
+                maxFetches: 5,
+                expect: { visible: ['d4', 'd1', 'd3'], nextCursor: null },
+            })),
+            // D2, d4, then d4 moves behind d1: d1, d4 ends the second batch, and the walk goes on from where d4 is now
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: newestFirst,
+                moves: [{ fetch: 2, key: { id: 'd4' }, set: { createdAt: 950 } }],
+                limit: 5,
+                batchSize: 2,
+                maxFetches: 2,
+                expect: { visible: ['d4', 'd1'], nextCursor: { id: 'd4', createdAt: 950 } },
+            },
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: newestFirst,
+                moves: [{ fetch: 2, key: { id: 'd4' }, set: { createdAt: 950 } }],
+                limit: 5,
+                batchSize: 2,
+                maxFetches: 5,
+                expect: { visible: ['d4', 'd1', 'd3'], nextCursor: null },
+            },
+            // The row after names moved behind the cursor before the first fetch: d1, d4, d3, d4 skipped
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'rows',
+                order: newestFirst,
+                moves: [{ fetch: 1, key: { id: 'd4' }, set: { createdAt: 950 } }],
+                after: { id: 'd4', createdAt: 1300 },
+                limit: 5,
+                maxFetches: 5,
+                expect: { visible: ['d1', 'd3'], nextCursor: null },
+            },
+            // A key again at a position it had is a fetcher that didn't advance, ordered or not
+            {
+                ...envelope,
+                call: 'page',
+                fetch: 'repeat',
+                order: newestFirst,
+                moves: [{ fetch: 2, key: { id: 'd4' }, set: { title: 'Renamed' } }],
+                limit: 5,
+                batchSize: 2,
+                maxFetches: 5,
+                expect: { error: 'loader' },
+            },
+            // A count is unordered, so a position is the key: d1 coming again last is an error, whatever changed
+            {
+                ...envelope,
+                call: 'countVisible',
+                fetch: 'rows',
+                moves: [{ fetch: 2, key: { id: 'd1' }, set: { createdAt: 800 } }],
+                batchSize: 2,
+                maxFetches: 5,
+                expect: { error: 'loader' },
             },
         ],
     },
@@ -2831,7 +2922,7 @@ export const cases: readonly VectorCase[] = [
 
 // A small valid policy, to change into invalid ones
 const tinyPolicy = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'string',
     facts: [],
     resources: {

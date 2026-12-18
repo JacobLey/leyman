@@ -9,7 +9,7 @@ A policy is plain data. `defineSchema` and `buildPolicy` write one with types ch
 ## The document
 
 ```text
-Policy   = { "lamassu": "0.2", "subject": "string" | "integer",
+Policy   = { "lamassu": "0.3", "subject": "string" | "integer",
              "facts": [ { "name", "type" } ... ],
              "resources": { Name: Resource ... } }
 Resource = { "key": [Name ...1+], "columns": { Name: ValueType ... }, "immutable": [Name ...],
@@ -23,7 +23,7 @@ Rule     = { "name", "condition": Condition, "reason"?: non-blank string }
 
 | Part                  | Builder                                                                                        | Document                                                                                           | Notes                                                                                                     |
 | --------------------- | ---------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| Specification version | set by the package                                                                             | `"lamassu": "0.2"`                                                                                 | A document names the exact version it is written for, and this package reads only `0.2` (`SPEC_VERSION`). |
+| Specification version | set by the package                                                                             | `"lamassu": "0.3"`                                                                                 | A document names the exact version it is written for, and this package reads only `0.3` (`SPEC_VERSION`). |
 | Subject type          | `subject: 'string'`                                                                            | `"subject": "string"`                                                                              | `'string'` or `'integer'`: the type of a user's id.                                                       |
 | Viewer facts          | `facts: { memberWorkspaces: 'set<string>' }`                                                   | `"facts": [{ "name": ..., "type": ... }]`                                                          | Facts about the request, loaded once per gate.                                                            |
 | Key                   | `key: 'id'` or `key: ['orgId', 'id']`                                                          | `"key": ["id"]`                                                                                    | One or more columns, scalar and never null. Key columns count as immutable.                               |

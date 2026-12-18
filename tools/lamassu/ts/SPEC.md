@@ -1,6 +1,6 @@
 # lamassu specification
 
-Version 0.2
+Version 0.3
 
 This document defines what every implementation of lamassu does, so one written from it alone (in any language) makes
 the same decisions, calls loaders in the same order and writes the same verdicts as every other. The
@@ -53,7 +53,7 @@ record's `fields`) means nothing: wherever this specification walks an object, i
 goes by name in **code-unit order** (comparing UTF-16 code units; names are ASCII, so this is byte order).
 
 ```text
-Policy      = { "lamassu": "0.2", "subject": "string" | "integer",
+Policy      = { "lamassu": "0.3", "subject": "string" | "integer",
                 "facts": [ { "name": Name, "type": FactType } ... ],
                 "resources": { Name: Resource ... } }
 Resource    = { "key": [Name ...1+], "columns": { Name: ValueType ... }, "immutable": [Name ...],
@@ -647,13 +647,20 @@ is gone. A row the fetcher returns is checked as `filter` checks
 one, so one that isn't valid (not an object, or a column missing or not of its type) is a `row` error. The fetcher may use the scope to select fewer rows or ignore it: the gate decides
 every row either way, and doesn't check the order (a row updated between fetches could make a correct fetcher look
 wrong). A fetcher that returns something other than a list or `{keys}`, or
-more rows or keys than asked for, is a `loader` error. So is one that doesn't advance: a walk (one `page` or
-`countVisible` call) remembers `after`'s key and the key of every candidate it was handed, and a candidate with one of those
-keys fails the call (`loader`), before anything of its batch is counted or returned. Only the key counts here: a key
-seen again with other order values is still seen again. Without this, a fetcher that
-returns the same batch again would loop until `maxFetches`, counting its rows each time. (Whether a position comes
-before the cursor isn't checked, for the reason above.) Each takes `{views}` as `scope` does (a page also `optional`),
-and the views must be valid before anything is fetched.
+more rows or keys than asked for, is a `loader` error. So is one that doesn't advance. A walk (one `page` or
+`countVisible` call) remembers each key it was handed, `after`'s included, with every position it was handed at
+(positions equal when each column's value is, as rules read them). A batch's candidates are all checked (rows as
+`filter` checks them, positions as above) before any is gated; then each, in order, is matched against what the walk
+remembers. A candidate whose key was handed before at the same position fails the call (`loader`), before anything of
+its batch is gated, counted or returned. A candidate whose key was handed before only at other positions is a row whose
+order values changed between fetches (only an ordered walk can meet one; without an order a position is the key): it
+is **skipped**, so it isn't loaded, gated, counted or returned again, and its first sighting stands. A skipped
+candidate is still a candidate: it counts toward its batch's length (so a batch shorter than `batchSize` is still the
+end), and its position is the one the walk goes on from, and may be `nextCursor`. Without this, a fetcher that returns
+the same batch again would loop until `maxFetches`, counting its rows each time; with it, a fetcher that returns the
+same keys with ever-changing order values runs to `maxFetches` without counting any row twice. (Whether a position
+comes before the cursor isn't checked, for the reason above.) Each takes `{views}` as `scope` does (a page also
+`optional`), and the views must be valid before anything is fetched.
 
 - `page(resource, {views, optional?, fetch, cursor, limit, after?, batchSize?, maxFetches, order?})` derives the scope
   once, then fetches up to `maxFetches` batches of `batchSize` candidates (default `limit`), each after the position of
@@ -773,7 +780,7 @@ key may grant it.
 
 ## 11. Test vectors
 
-The vectors are JSON files under `test-vectors/data/`, each an object whose first key is `"specVersion": "0.2"`, so
+The vectors are JSON files under `test-vectors/data/`, each an object whose first key is `"specVersion": "0.3"`, so
 none nears the size some tools stop formatting at. A case names its policy by id, from `policies.json`:
 
 ```text
@@ -793,8 +800,8 @@ Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies" | 
              "result"?: any, "error"?: ErrorKind }
          | { "call": "scope", "resource": Name, "views": [Name ...], "result"?: Scope, "error"?: ErrorKind }
          | { "call": "page" | "countVisible", "resource": Name, "views": [Name ...], "optional"?: [Name ...],
-             "fetch": Fetch, "limit"?: any, "after"?: any, "order"?: any, "batchSize"?: any, "maxFetches": any,
-             "result"?: any, "error"?: ErrorKind }
+             "fetch": Fetch, "moves"?: [Move ...], "limit"?: any, "after"?: any, "order"?: any, "batchSize"?: any,
+             "maxFetches": any, "result"?: any, "error"?: ErrorKind }
          | { "call": "countExact", "resource": Name, "views": [Name ...], "count": any,
              "result"?: any, "error"?: ErrorKind }
          | { "call": "unsafeUncheckedAggregate", "resource": Name, "reason": any, "value": any,
@@ -805,6 +812,7 @@ Call     = { "call": "filter" | "require" | "read" | "explain" | "fromCopies" | 
          | { "call": "unsafeRawWrite", "resource": Name, "reason": any, "value": any,
              "result"?: any, "error"?: ErrorKind }
 Fetch    = "rows" | "keys" | "repeat" | "overfull"
+Move     = { "fetch": integer, "key": { Name: any ... }, "set": { Name: any ... } }
 CodeRules = { Name: { Name: "even" | "fact" | "throw" ... } ... }      (resource, then code rule)
 ErrorKind = section 9's kind | "thrown"
 ```
@@ -826,7 +834,10 @@ that key). With an order, its rows are the world's rows sorted by that order and
 batch starts at the first row after the position `after`, whether or not a row has that position. It returns, by `fetch`:
 `rows`, the next `limit` rows; `keys`, `{keys}` of those rows (a whole row serves as a key, since only its key columns
 are read); `repeat`, the first `limit` rows whatever `after` is, so it never advances; `overfull`, the next `limit` + 1
-rows. A `countExact` call's `count` function returns the vector's `count`, and an `unsafeUncheckedAggregate` call gets
+rows. `moves` stand for rows a concurrent update changes during the walk: from the fetcher's `fetch`-th call in the
+call on (counting from 1), the world's row whose key columns equal `key` holds `set`'s values over its own and comes
+last in the world's order, before the fetcher sorts or slices. Moves apply in the order listed, to the fetcher's rows
+alone: `load` and the row facts read the world as it is. A `countExact` call's `count` function returns the vector's `count`, and an `unsafeUncheckedAggregate` call gets
 `{reason}` and a `run` that returns its `value`.
 
 A write call (section 14) gets its `request` as given. An `apply` call applies the approval of the case's last call
@@ -1303,6 +1314,22 @@ before it commits. A gate memoizes rows (section 7.5), so a write decides on a r
 gate that will lock does its write's loads first, inside the transaction.
 
 ## Changelog
+
+### 0.3
+
+Breaking, so a 0.2 document must name 0.3:
+
+- A walk remembers each key it was handed with every position it was handed at (section 7.7). A candidate whose key
+  was handed before at the same position is still a `loader` error; one whose key was handed before only at other
+  positions (a row whose order values changed between fetches) is skipped rather than failing the call. Unordered
+  walks are unchanged, since their positions are keys. A batch's candidates are all checked before any is gated, and
+  a repeated key fails the call before its batch is gated.
+
+Added: the test vectors' paging calls may move rows between fetches (`moves`, section 11).
+
+Stated since 0.2's release: within one call the audit sink's entries are written one at a time, and calls running at
+the same time may write at the same time (section 7.6); a cursor is only meaningful for the resource, order and fetcher
+of the walk that made it (section 7.7).
 
 ### 0.2
 

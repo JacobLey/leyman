@@ -13,7 +13,7 @@ import { definePolicy } from '#internal/lib/policy.js';
  * `visible(team.main, via teamId)` (5).
  */
 export const labDocument = {
-    lamassu: '0.2',
+    lamassu: '0.3',
     subject: 'integer',
     facts: [{ name: 'banned', type: 'boolean' }],
     resources: {

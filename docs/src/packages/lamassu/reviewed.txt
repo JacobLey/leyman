@@ -3,26 +3,26 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- lamassu`, never by hand.
 17949c5be85d8d722e9c9889e92760cc36d83c9cd210de962b8537dc60c0e4fc  tools/lamassu/go/README.md
-395154e3bba013f1d43a38be584bf8cc798e89a08876c27e7f498f7522691b5f  tools/lamassu/ts/README.md
-02b9cc06d834b82cc03a7ee3a54e825fea49d2516a9a0d8d204c68a746082d23  tools/lamassu/ts/SPEC.md
+9aaa0d7b728e3406718050b42c76630429572da662d5462b5aeedb14e0a7937d  tools/lamassu/ts/README.md
+e86b10ce713c7beb506a60224d09a47e02f4f1bd44591f2ed8f5d88e9527240f  tools/lamassu/ts/SPEC.md
 5b2f6391227ceb1a6178d02e8c65df82bca27847f6b423a775d6bfeee810f8ec  tools/lamassu/ts/WHY-LAMASSU.md
 bb2bb24d4ef698f7907502145b07e3c17d36cbc28fdd4d918ab0defdfd7d3795  tools/lamassu/ts/dist/lamassu.d.ts
 810ddd6f0960b28c8bca0475d4eefea575c0f9dd79cb36342b924af8df82bf0d  tools/lamassu/ts/dist/lib/analyze.d.ts
 18c6b6a66520202391fb88ce157970a7602c7eec592a8054efd29ddc04c95787  tools/lamassu/ts/dist/lib/arbitrary.d.ts
 6bff8b8837738a243a76d623e0f983e4066ad5b59115688d56bd994bff51b143  tools/lamassu/ts/dist/lib/builder.d.ts
 4c87e6b5b50e4d649174d1442e7eaf0c44e79f9e1426ecd9ddfb0e86be918f71  tools/lamassu/ts/dist/lib/describe.d.ts
-7c1895e1b7a3517f1a2ba2ce4f27c39f9e16659659c31ae6ce54400aac6238dd  tools/lamassu/ts/dist/lib/document.d.ts
+dad4f3d5bb18df2949cc4b1478e1582f4399e08de427c16194fd85829b614bc0  tools/lamassu/ts/dist/lib/document.d.ts
 ece9eec1d96550dff5d0ca40e5dd50d98cd7aa6f35ba9db53cfcf023c4936de7  tools/lamassu/ts/dist/lib/errors.d.ts
 2fbf9427811dcac377deb00ef8af4bb4a389281fd74edefda31a35e1dda0b8c9  tools/lamassu/ts/dist/lib/evaluate.d.ts
 d566e68a4b4f271152e0f932592cd4d73d4db790beebaba012edb7d36606eb20  tools/lamassu/ts/dist/lib/gate.d.ts
 d5c4000d6abe726ff75a86e110523eef0ffbb46be17cd287aa50473574143956  tools/lamassu/ts/dist/lib/memory.d.ts
-882f47ba676bb576e009cda0775c12c8a76f871cbdb7a244b1879038b6821ab1  tools/lamassu/ts/dist/lib/paging.d.ts
+aa22a9b89bc4afaa3f20a8c77faf55ec00bac4460e286bab2906bdd33835fbaf  tools/lamassu/ts/dist/lib/paging.d.ts
 a3c0a21c6fbf5cc6e02b5bbb4af0f7d305960c65925a0de5ab27cf619947b8c1  tools/lamassu/ts/dist/lib/policy.d.ts
 9ab0e2e36b32191186a4fadccd6f02b860269f061d7be58f0eae7472817f2c7a  tools/lamassu/ts/dist/lib/postgres.d.ts
 5ffd1d94a76fd15f56f370f56ca2f708d9ded46f698c4bdac43d3927685a7cd5  tools/lamassu/ts/dist/lib/prepared.d.ts
 2ec568ff6fc4aa40b5ea1773beb879f1cb1bd534ad7f0f6a9bb8c6f3ea1401d8  tools/lamassu/ts/dist/lib/principal.d.ts
 b399308ac8666713caffb1a593723c27b2e4d0ec2fd231674f24d1d367c295af  tools/lamassu/ts/dist/lib/scope.d.ts
-03f929b7fb135f781f2aaf152344ea4bbe9826d4e4eae5273e7cc4cf73bb871e  tools/lamassu/ts/dist/lib/spec-version.d.ts
+dd4fe085086bbd85868fd18362f99d9bc2d145163f1c91363bd488b91f5bc0c9  tools/lamassu/ts/dist/lib/spec-version.d.ts
 7f546da66e0c327015bc61cbf75c99f07566f883df6e790d25748b54e88fafaf  tools/lamassu/ts/dist/lib/testing.d.ts
 53a6ef26d049aa8452f8a3db8acef016276d863141b776b2fd3c0c1ab6519ad4  tools/lamassu/ts/dist/lib/types.d.ts
 754f0ae9240cec39651a865f47d420676ca01a745551e88d4c80280d28c45b9b  tools/lamassu/ts/dist/lib/unchecked.d.ts
@@ -31,4 +31,4 @@ b1b76243495a47900dfce28f4bef7e50c9cafbc42f34f4d2335264ac43dc9f96  tools/lamassu/
 cb30223a4d24dfe570bf789587c86e0b659fcdfd90255b21173e582417c064b3  tools/lamassu/ts/dist/postgres.d.ts
 f5c5a858ad540310cffd43d90986a7ea4af87c5381f1cebd16b75fcba029f602  tools/lamassu/ts/dist/testing-arbitrary.d.ts
 94e3670042348cfcaaa2277f5d563b2c4f07b69f2957b6d827484b0d0361fab8  tools/lamassu/ts/dist/testing.d.ts
-25b983302a4de24c5f58f7b1b6adce90d3259059f47b732e469a503bd484bcf0  tools/lamassu/ts/out/policy.schema.json
+348c6eb95b389f56c7a4d9a1a26f4bc2f655eb768951fd28d41a13c39cc03ef9  tools/lamassu/ts/out/policy.schema.json

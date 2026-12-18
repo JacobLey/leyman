@@ -56,7 +56,7 @@ The fetcher gets `{ after, limit, scope, order }` and returns at most `limit` ro
 
 There is no time budget: `maxFetches` is how much a page may cost, and it is required. So a page can come back short, or empty, with a `nextCursor` to go on from, when the candidates it fetched were mostly hidden. An exact scope's query returns only rows the gate allows, so its pages are full after one fetch. A widened scope, or a fetcher that ignores the scope, may need several.
 
-The gate doesn't check the fetcher's order, since a row updated between two fetches could make a correct fetcher look wrong. It does check that the walk advances: a fetcher that returns a key it returned before in the same walk, or the key it was asked to come after, fails the call with `LamassuLoaderError` rather than count a row twice. A fetcher that returns more than `limit` rows fails the same way.
+The gate doesn't check the fetcher's order, since a row updated between two fetches could make a correct fetcher look wrong. It does check that the walk advances: a fetcher that returns a key again at a position it had before in the same walk (the key it was asked to come after included) fails the call with `LamassuLoaderError` rather than count a row twice. In an ordered page, a row updated between two fetches can come again at a new position, after the cursor; it was already decided where it first came, so it is skipped: not loaded, decided, counted or returned again. It still counts toward its batch's length, and the walk goes on from its new position, which may be `nextCursor`. Without an order a position is the key, so any key returned again fails. A fetcher that returns more than `limit` rows fails the same way.
 
 ## Cursors
 
