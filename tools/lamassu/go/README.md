@@ -185,6 +185,7 @@ The `lamassutest` package checks the parts of a data layer the gate can't check 
 - Integers are `int64`, and one beyond 2^53 fails the call that hands it in, as the gate holds integers to JSON's safe range.
 - Three test vectors give a principal a field its kind doesn't have (a user with a scope, for one), which Go's principal structs can't hold, so they are skipped. Every other vector runs.
 - Optional views have no typed form, so they use the untyped calls.
+- The specification refuses a request field a call doesn't take (section 7.3). Go's requests are types (`Views`, `PageOptions`, `CountOptions`, a reason string), so such a field can't be written and the rule holds by construction; `CountOptions` has no order or optional views. A vector that gives a count either one runs as the usage error it expects.
 - The rule builder writes a document, which `DefinePolicy` checks, where TypeScript's `buildPolicy` returns the policy. Its column and view names are strings it can't check, and a literal is wrapped in `Literal` where TypeScript takes the bare value. A record fact's field is `FactField`, as `Field` is the typed layer's patch field. `UnsafeCode` only names a code rule: the rule is declared in the resource's `Code` and its function passed to `DefinePolicy`, where TypeScript's `unsafeCode` takes all three.
 
 ## Development

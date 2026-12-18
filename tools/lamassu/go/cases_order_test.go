@@ -12,15 +12,20 @@ import (
 
 // Ordered pages in the case vectors (SPEC.md sections 7.7 and 11).
 
-// errRefusedByType stands for the usage error a vector expects of an order Go's types can't hold, which no Go caller
-// can write: an order that isn't a list, an entry with a field PageOrder doesn't have, or a count's order, since
-// CountOptions has no Order.
+// errRefusedByType stands for the usage error a vector expects of a request Go's types can't hold, which no Go caller
+// can write: an order that isn't a list, an entry with a field PageOrder doesn't have, or a count's order or optional
+// views, since CountOptions has neither (SPEC.md sections 7.3 and 7.7).
 var errRefusedByType = &lamassu.Error{ //nolint:exhaustruct_v5 // A usage error, as the gate's are
-	Kind: lamassu.KindUsage, Message: "Go's types rule out this order",
+	Kind: lamassu.KindUsage, Message: "Go's types rule out this request",
 }
 
-// orderOf is a page's order in Go, nil for none, or false when Go's types can't hold the vector's.
-func orderOf(call string, raw json.RawMessage) ([]lamassu.PageOrder, bool) {
+// orderOf is a page's order in Go, nil for none, or false when Go's types can't hold the vector's request: its order,
+// or a count's optional views.
+func orderOf(call string, raw json.RawMessage, optional []string) ([]lamassu.PageOrder, bool) {
+	if call == "countVisible" && optional != nil {
+		return nil, false
+	}
+
 	if raw == nil {
 		return nil, true
 	}

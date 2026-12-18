@@ -5,7 +5,9 @@ import (
 	"slices"
 )
 
-// The read calls (SPEC.md sections 7.3 and 10).
+// The read calls (SPEC.md sections 7.3 and 10). SPEC.md section 7.3 refuses a request field a call doesn't take; each
+// call's request here is a Go type ([Views], [PageOptions], [CountOptions], a reason string), so no such field can
+// be written, and the rule holds by construction.
 
 // Views are the views a call decides: every one of Required is required (a row is returned only when all are allowed),
 // and each of Optional is reported as granted or not.

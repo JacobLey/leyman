@@ -291,7 +291,7 @@ func (r *caseRun) other(ctx context.Context, call vectorCall) (any, error) {
 		return r.write(ctx, call)
 	}
 
-	order, expressible := orderOf(call.Call, call.Order)
+	order, expressible := orderOf(call.Call, call.Order, call.Optional)
 	if !expressible {
 		return nil, errRefusedByType
 	}
@@ -548,7 +548,7 @@ func checkGiven(t *testing.T, label string, given any, want json.RawMessage) {
 	sameJSON(t, label+" given", given, want)
 }
 
-// supported counts a case's calls whose order Go's types rule out, which run as usage errors (see orderOf), and
+// supported counts a case's calls whose request Go's types rule out, which run as usage errors (see orderOf), and
 // reports whether Go can hold the case's principal. A call the harness doesn't know fails the test.
 func supported(t *testing.T, test vectorCase) (int, bool) {
 	t.Helper()
@@ -557,8 +557,9 @@ func supported(t *testing.T, test vectorCase) (int, bool) {
 
 	for _, raw := range test.Calls {
 		var call struct {
-			Call  string          `json:"call"`
-			Order json.RawMessage `json:"order"`
+			Call     string          `json:"call"`
+			Order    json.RawMessage `json:"order"`
+			Optional []string        `json:"optional"`
 		}
 
 		_ = json.Unmarshal(raw, &call) // Read again, and checked, when the call runs
@@ -572,7 +573,7 @@ func supported(t *testing.T, test vectorCase) (int, bool) {
 		}
 
 		if call.Call == "page" || call.Call == "countVisible" {
-			if _, ok := orderOf(call.Call, call.Order); !ok {
+			if _, ok := orderOf(call.Call, call.Order, call.Optional); !ok {
 				refused++
 			}
 		}
@@ -680,7 +681,7 @@ func TestCases(t *testing.T) {
 			}
 		}
 
-		t.Logf("%s: %d cases (%d calls, %d of them an order Go's types rule out) run; skipped %d cases with a "+
+		t.Logf("%s: %d cases (%d calls, %d of them a request Go's types rule out) run; skipped %d cases with a "+
 			"principal Go can't hold (%d calls)", name, ran, calls, refused, inexpressible, skippedCalls)
 	}
 }
