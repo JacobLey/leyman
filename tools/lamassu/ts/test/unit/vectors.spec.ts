@@ -1,14 +1,11 @@
-import type { Context } from 'mocha';
 import type { CodeMap } from '#test/vectors/cases.js';
 import type { CaseVector } from '#test/vectors/vectors.js';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { LamassuPolicyError } from '#internal/lib/errors.js';
 import { definePolicy, describePolicy } from '#internal/lib/policy.js';
-import { SPEC_VERSION } from '#internal/lib/spec-version.js';
-import { vectorFiles as committedFiles, vectors } from '#test/helpers/vectors.js';
-import { vectorFiles } from '#test/vectors/files.js';
-import { computeVectors, implementationsOf, runCase } from '#test/vectors/vectors.js';
+import { vectors } from '#test/helpers/vectors.js';
+import { implementationsOf, runCase } from '#test/vectors/vectors.js';
 
 interface Vectors {
     readonly policies: Readonly<Record<string, unknown>>;
@@ -29,12 +26,6 @@ const policyOf = (id: string) =>
     definePolicy(data.policies[id], { code: implementationsOf(data.code[id]) });
 
 suite('Test vectors', () => {
-    test('Are what the cases compute (regenerate with nx run lamassu:generate-vectors)', async function (this: Context) {
-        // Hundreds of random cases: about 1.5s in CI, where the 2s default left no margin
-        this.timeout(10_000);
-        expect(vectorFiles(await computeVectors(SPEC_VERSION))).to.deep.equal(committedFiles);
-    });
-
     suite('Invalid policies', () => {
         for (const { name, policy, code, error } of data.invalidPolicies) {
             test(name, () => {

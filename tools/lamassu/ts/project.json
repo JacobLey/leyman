@@ -10,6 +10,7 @@
     "tsc": {},
     "tsc-test": {},
     "mocha-unit-test": {},
+    "vectors-test": {},
     "mocha-integration-test": {
       "inputs": [
         "...",

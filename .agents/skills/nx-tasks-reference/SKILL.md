@@ -522,6 +522,14 @@ Clears its coverage directory, then runs Mocha integration tests from `./dist-te
 
 ---
 
+### `vectors-test`
+
+Runs `./dist-test/vectors/check.js`, which fails unless the committed test vectors are what the project's generator computes (`nx run lamassu:generate-vectors` rewrites them). Runs in `test:run`. It is not a unit test because the generator samples cases with fast-check, whose values change between versions: the check holds only with the lockfile's version, while `lowest-suites` runs the unit suites on the lowest version a peer range allows.
+
+**Add when:** The project generates its test vectors from randomly sampled cases, e.g. `lamassu`.
+
+---
+
 <!-- fork-manifest:when vitest -->
 
 ### `vitest-unit-test`

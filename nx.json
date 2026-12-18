@@ -1012,6 +1012,25 @@
         "test:compile"
       ]
     },
+    "vectors-test": {
+      "executor": "nx:run-commands",
+      "options": {
+        "commands": [
+          "node --enable-source-maps ./dist-test/vectors/check.js"
+        ],
+        "color": true,
+        "cwd": "{projectRoot}"
+      },
+      "cache": true,
+      "inputs": [
+        "test-source",
+        "^dependency-files"
+      ],
+      "outputs": [],
+      "dependsOn": [
+        "test:compile"
+      ]
+    },
     "vitest-unit-test": {
       "executor": "nx:run-commands",
       "options": {
@@ -1398,6 +1417,7 @@
         "test:compile",
         "mocha-unit-test",
         "mocha-integration-test",
+        "vectors-test",
         "vitest-unit-test",
         "go-test",
         "rust-test"
