@@ -222,6 +222,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `.agents/skills/framework-audit` | a link to @leyman/framework's source; a fork has pnpm link its installed copy (approved in pnpm-workspace.yaml by `apply`, as by nx-plugin init) |
 | `.agents/skills/eslint-config` | a link to @leyman/eslint-config's source; a fork has pnpm link its installed copy (approved in pnpm-workspace.yaml by `apply`, as by nx-plugin init) |
 | `.agents/skills/principles` | a link to @leyman/configs' source; a fork has pnpm link its installed copy (approved in pnpm-workspace.yaml by `apply`, as by nx-plugin init) |
+| `.agents/skills/lamassu` | a link to lamassu's source; a fork that installs lamassu has pnpm link its installed copy once it approves it in pnpm-workspace.yaml |
 | `.agents/skills/mocha-chain` | a link to mocha-chain's source; a fork has pnpm link its installed copy (approved in pnpm-workspace.yaml by `apply`, as by nx-plugin init) |
 | `.agents/skills/nx-lifecycle` | a link to nx-lifecycle's source; a fork has pnpm link its installed copy (approved in pnpm-workspace.yaml by `apply`, as by nx-plugin init) |
 | `.agents/skills/fork-manifest` | how this repo's classification works; a fork keeps the list of what it took |

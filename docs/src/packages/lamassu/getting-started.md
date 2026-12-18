@@ -26,6 +26,8 @@ yarn add lamassu
 lamassu is ESM only, for Node.js 22.12 or later, and has no dependencies. The Postgres translator is imported from `lamassu/postgres` and the test kit from `lamassu/testing`. `fast-check` is an optional peer dependency, needed only for `lamassu/testing/arbitrary`.
 :::
 
+The package ships a skill for coding agents, `skills/lamassu/SKILL.md`: which gate call takes rows from where, what a loader, fetcher and applier must get right, and how tests hold a data layer to the policy. pnpm (12.11 or later) links it into your agent's skills once you approve it: `pnpm approve`, or `lamassu: { skills: true }` under `permissions` in `pnpm-workspace.yaml`.
+
 ## Declare the schema
 
 A schema says what the rules can read. Here the subject (the user whose rights apply) is a string id, there is one viewer fact (a fact about the request: the workspaces the user belongs to), and one resource, a document, with its key, its typed columns, the columns that never change once a row exists, and one view:

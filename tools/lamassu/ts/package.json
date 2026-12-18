@@ -39,6 +39,7 @@
     "!dist/policy-schema.*",
     "out",
     "!out/.generated.json",
+    "skills",
     "SPEC.md",
     "WHY-LAMASSU.md"
   ],

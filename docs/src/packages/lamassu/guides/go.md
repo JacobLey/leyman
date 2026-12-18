@@ -77,6 +77,8 @@ visible, err := envelopes.Filter(ctx, gate, []Document{
 ## Where Go differs
 
 - Every call takes a `context.Context`. Loaders run under `context.WithoutCancel` of the call that started them, so one call cancelled stops waiting without failing the others that share the load. Give a loader's query its own bound, such as a statement timeout.
+- A gate's calls may run in several goroutines at once. A load another call started is awaited rather than repeated, and so is a delegation's standing another call is deciding. The audit sink gets one call's entries in order, but two calls may call it at the same time, so it must be safe for concurrent use.
+- An error from your own code inside a gate error stays reachable: when a cursor's `open` fails, the usage error wraps what it returned, so `errors.Is(err, context.Canceled)` and `errors.As` see it.
 - Rows are `map[string]any`, or your structs through the typed layer: `Bind` ties a row struct and a key struct to a resource, `Project` a struct to a set of required views, and `OpOf` a patch struct to an update op. Optional views have no typed form, so they use the untyped calls.
 - Go can't type a string literal, so a resource, view, op or column name that doesn't fit fails when it is bound, at startup with the `Must` variants, rather than at compile time.
 - The rule builder writes a document, which `DefinePolicy` checks. A literal is wrapped in `Literal`, and a code rule is declared in the resource and implemented separately, where TypeScript's `unsafeCode` takes all three.
