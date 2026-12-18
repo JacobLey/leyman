@@ -3,6 +3,7 @@ package lamassu_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"math/rand/v2"
 	"sync"
 	"sync/atomic"
@@ -187,5 +188,91 @@ func TestAnApprovalAppliesOnce(t *testing.T) {
 		if applied.Load() != 1 || refused.Load() != 7 {
 			t.Fatalf("applied %d times and refused %d", applied.Load(), refused.Load())
 		}
+	}
+}
+
+// countingSink is a sink safe for concurrent use, as AuditSink requires: it counts each entry it receives, by its
+// JSON.
+type countingSink struct {
+	lock     sync.Mutex
+	received map[string]int
+}
+
+func (s *countingSink) write(_ context.Context, entry lamassu.AuditEntry) error {
+	data, err := json.Marshal(entry)
+	if err != nil {
+		return fmt.Errorf("writing an entry: %w", err)
+	}
+
+	s.lock.Lock()
+	defer s.lock.Unlock()
+
+	s.received[string(data)]++
+
+	return nil
+}
+
+// take checks an entry arrived exactly once, and forgets it.
+func (s *countingSink) take(t *testing.T, entry map[string]any) {
+	t.Helper()
+
+	data, err := json.Marshal(entry)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if count := s.received[string(data)]; count != 1 {
+		t.Errorf("%s arrived %d times", data, count)
+	}
+
+	delete(s.received, string(data))
+}
+
+// TestConcurrentCallsShareTheSink runs calls on one gate at the same time through a sink that is safe for concurrent
+// use: every entry arrives exactly once.
+func TestConcurrentCallsShareTheSink(t *testing.T) {
+	t.Parallel()
+
+	sink := &countingSink{lock: sync.Mutex{}, received: map[string]int{}}
+	gate := labGate(t.Context(), t, labSources(), sink.write)
+	quick := lamassu.Views{Required: []string{"quick"}, Optional: nil}
+	calls := 16
+
+	var group sync.WaitGroup
+
+	for call := range calls {
+		reason := fmt.Sprintf("i%d", call)
+		rows := []map[string]any{item(reason, 1)}
+
+		group.Go(func() {
+			if _, err := gate.Filter(t.Context(), "item", rows, quick); err != nil {
+				t.Error(err)
+			}
+		})
+		group.Go(func() {
+			if _, err := gate.UnsafeBypass(t.Context(), "item", rows, reason); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+
+	group.Wait()
+
+	principal := map[string]any{"kind": "user", "id": "ada"}
+
+	for call := range calls {
+		reason := fmt.Sprintf("i%d", call)
+		keys := []any{map[string]any{"id": reason}}
+
+		sink.take(t, map[string]any{
+			"kind": "code-rule", "principal": principal, "resource": "item", "rule": "quick", "keys": keys, "now": 100,
+		})
+		sink.take(t, map[string]any{
+			"kind": "bypass", "principal": principal, "resource": "item", "keys": keys, "reason": reason, "now": 100,
+		})
+	}
+
+	if len(sink.received) > 0 {
+		t.Errorf("unexpected entries: %v", sink.received)
 	}
 }

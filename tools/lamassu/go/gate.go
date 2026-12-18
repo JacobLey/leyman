@@ -17,13 +17,15 @@ type GateOptions struct {
 	// usage error rather than 1970, when every expiry is still to come. The gate reads it in milliseconds.
 	Now     time.Time
 	Sources Sources
-	// Audit receives audit entries, and is required.
+	// Audit receives audit entries, and is required. Calls running at the same time may call it at the same time, so
+	// it must be safe for concurrent use (see [AuditSink]).
 	Audit AuditSink
 }
 
 // Gate decides rows for one principal at one time, for one request (SPEC.md section 7). Facts, loaded rows and the
 // standings of delegations are memoized for its lifetime, and never shared with another gate. Its calls may run at
-// the same time: a load in flight is shared, never asked twice.
+// the same time: a load in flight is shared, never asked twice, and the audit sink may be called by several calls at
+// once (see [AuditSink]).
 type Gate struct {
 	policy    *Policy
 	principal Principal

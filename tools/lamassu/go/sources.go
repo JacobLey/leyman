@@ -167,8 +167,11 @@ type AuditEntry struct {
 	Now    int64
 }
 
-// AuditSink receives audit entries, one at a time. An error fails the call that wrote the entry, unchanged (or, for
-// an unbounded service, creating the gate).
+// AuditSink receives audit entries. One call's entries arrive one at a time, each awaited before the next, in SPEC.md
+// section 7.6's order. Calls running at the same time, on one gate or on several, may call the sink at the same time,
+// so it must be safe for concurrent use, as an [net/http.Handler] must: an app shares one sink across its requests
+// and gates. An error fails the call that wrote the entry, unchanged (or, for an unbounded service, creating the
+// gate).
 type AuditSink func(ctx context.Context, entry AuditEntry) error
 
 // MarshalJSON writes the entry as SPEC.md section 7.6 does: only its kind's fields.
