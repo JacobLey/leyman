@@ -25,7 +25,7 @@ import { analyze } from '#internal/lib/analyze.js';
 import { describeCompiled } from '#internal/lib/describe.js';
 import { checkShape } from '#internal/lib/document.js';
 import { LamassuUsageError } from '#internal/lib/errors.js';
-import { createRuntimeGate } from '#internal/lib/gate.js';
+import { columnsIdOf, createRuntimeGate } from '#internal/lib/gate.js';
 import { createMemorySources } from '#internal/lib/memory.js';
 import { scopeIds } from '#internal/lib/principal.js';
 
@@ -59,6 +59,22 @@ const compiledOf = (policy: unknown): CompiledPolicy => {
     }
     return compiled;
 };
+
+/**
+ * The id the gate tells some columns of a resource's rows apart by (a `bigint` as its number), for the test kit.
+ *
+ * @param policy - from `buildPolicy` or `definePolicy`
+ * @param resource - a resource of the policy
+ * @param columns - columns of the resource, such as its key
+ * @param row - the row, or a key holding those columns
+ * @returns their id, or `undefined` when a column holds neither null nor a value of its type
+ */
+export const columnsIdOfPolicy = (
+    policy: Policy<PolicyTypes>,
+    resource: string,
+    columns: readonly string[],
+    row: Readonly<Record<string, unknown>>
+): string | undefined => columnsIdOf(compiledOf(policy).resources.get(resource)!, columns, row);
 
 const deepFreeze = <V>(value: V): V => {
     if (typeof value === 'object' && value !== null) {

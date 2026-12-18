@@ -474,6 +474,86 @@ suite('Test kit', () => {
         );
     });
 
+    suite('Names a row by the key the gate reads, so bigint keys work', () => {
+        const bigRows = rows.map(row => ({ ...row, id: BigInt(row.id as number) }));
+        const bigFetch = ({ after, limit }: CandidateRequest): readonly Row[] =>
+            bigRows
+                .filter(row => after === null || row.id > BigInt(after.id as number))
+                .slice(0, limit);
+
+        test('In checkCandidates', async () => {
+            const base = {
+                policy,
+                gate: gateFor(),
+                rows: bigRows,
+                resource: 'item',
+                views: ['base'],
+                batchSize: 1,
+            } as const;
+            await expectFailures(
+                checkCandidates({ ...base, fetch: bigFetch }),
+                'The candidate fetcher of item disagrees with the gate',
+                [
+                    'returned 3, which the exact scope rules out',
+                    'returned 4, which the exact scope rules out',
+                ]
+            );
+        });
+
+        test('In compareWithReference', async () => {
+            await expectFailures(
+                compareWithReference({
+                    policy,
+                    gate: gateFor(),
+                    rows: bigRows,
+                    resource: 'item',
+                    views: ['base'],
+                    reference: row => row.id === 1n,
+                }),
+                'The gate disagrees with the reference model of item',
+                ["2 base: the gate allows it, the reference doesn't"]
+            );
+        });
+
+        test('In accessReport, as the number it holds', async () => {
+            expect(
+                await accessReport({
+                    policy,
+                    gateOptions,
+                    rows: bigRows,
+                    principals: { user: { kind: 'user', id: 1 } },
+                    resource: 'item',
+                    views: ['base'],
+                })
+            ).to.equal(
+                [
+                    '| id | user |',
+                    '| --- | --- |',
+                    '| 1 | base |',
+                    '| 2 | base |',
+                    '| 3 | - |',
+                    '| 4 | - |',
+                ].join('\n')
+            );
+        });
+
+        test('And refuses a key of another type', async () => {
+            await expect(
+                accessReport({
+                    policy,
+                    gateOptions,
+                    rows: [{ ...rows[0]!, id: 'one' }],
+                    principals: { user: { kind: 'user', id: 1 } },
+                    resource: 'item',
+                    views: ['base'],
+                })
+            ).to.be.rejectedWith(
+                LamassuUsageError,
+                "A row or key of item doesn't hold values of the types of id"
+            );
+        });
+    });
+
     test('Checks that one view implies another, and that boundary rules cover allow rules', async () => {
         const base = { policy, rows, gate: gateFor(), resource: 'item' } as const;
         await checkImplies({ ...base, from: 'base', to: 'base' });

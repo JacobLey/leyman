@@ -196,28 +196,33 @@ const idOf = (values: readonly unknown[]): string => JSON.stringify(values);
 const freeze = <T extends object>(value: T): T => Object.freeze(value);
 
 /**
- * The key id of a loaded row, from its key columns as rules read them (a `bigint` key as its number), so a row loaded
- * for a key matches it whatever encoding the loader returns.
+ * The id of some columns of a row, from the values rules read (a `bigint` as its number): how the gate tells keys
+ * apart, so two encodings of one key share an id.
  *
  * @param resource - the row's resource
- * @param row - the row, as copied from the loader
- * @returns its key id, or `undefined` when a key column doesn't hold a value of its type
+ * @param columns - the columns to read, such as its key or a fact's key
+ * @param row - the row, or a key holding those columns
+ * @returns their id, or `undefined` when a column holds neither null nor a value of its type
  */
-const keyIdOf = (
+export const columnsIdOf = (
     resource: CompiledResource,
+    columns: readonly string[],
     row: Readonly<Record<string, unknown>>
 ): string | undefined => {
     try {
         return idOf(
-            resource.key.map(
-                column =>
-                    checkValue(resource.columns.get(column)!, own(row, column), message => {
-                        throw new TypeError(message);
-                    }).value
-            )
+            columns.map(column => {
+                const value = own(row, column);
+                // A null names no row, whatever the column's type: a fact key holding one matches none
+                return value === null
+                    ? null
+                    : checkValue(resource.columns.get(column)!, value, message => {
+                          throw new TypeError(message);
+                      }).value;
+            })
         );
     } catch {
-        // The row is a copy of plain values, so a failed check is the one thing that throws here
+        // The values are plain data, so a failed check is the one thing that throws here
         return undefined;
     }
 };
@@ -990,7 +995,10 @@ export const createRuntimeGate = (
                 for (const [index, [keyId, key]] of wanted.entries()) {
                     const answer = answers[index];
                     const row = isRecord(answer) ? copyColumns(resource, answer) : answer;
-                    if (row !== null && (!isRecord(row) || keyIdOf(resource, row) !== keyId)) {
+                    if (
+                        row !== null &&
+                        (!isRecord(row) || columnsIdOf(resource, resource.key, row) !== keyId)
+                    ) {
                         throw new LamassuLoaderError(
                             resource.name,
                             `answered key ${JSON.stringify(key)} with a row of another key`

@@ -15,7 +15,7 @@ import type { Key } from '#internal/lib/verdict.js';
 import { byCodeUnit } from '#internal/lib/document.js';
 import { LamassuError, LamassuUsageError } from '#internal/lib/errors.js';
 import { own } from '#internal/lib/own.js';
-import { createGate } from '#internal/lib/policy.js';
+import { columnsIdOfPolicy, createGate } from '#internal/lib/policy.js';
 
 type Row = Readonly<Record<string, unknown>>;
 type AnyGate = Gate<UntypedPolicy>;
@@ -72,8 +72,27 @@ const resourceOf = (
 
 const defaultBatchSize = 50;
 
-const idOf = (columns: readonly string[], row: Row): string =>
-    columns.map(column => JSON.stringify(own(row, column))).join(',');
+/**
+ * Names rows by some of their columns (their key, or a fact's): by the id the gate tells them apart by, so a `bigint`
+ * and the number it holds name one row, written as the values alone (`1,"a"`) for messages and reports.
+ *
+ * @param policy - the policy, for the columns' types
+ * @param resource - the rows' resource
+ * @param columns - the columns that name a row
+ * @returns the name of a row, or of a key holding those columns
+ */
+const idsOf =
+    (policy: Policy<PolicyTypes>, resource: string, columns: readonly string[]) =>
+    (row: Row): string => {
+        const id = columnsIdOfPolicy(policy, resource, columns, row);
+        if (id === undefined) {
+            throw new LamassuUsageError(
+                `A row or key of ${resource} doesn't hold values of the types of ${columns.join(', ')}`
+            );
+        }
+        // The id is a JSON array of scalars: without its brackets, still one name per key
+        return id.slice(1, -1);
+    };
 
 /**
  * Checks a candidate fetcher against the gate (SPEC.md section 7.7). Fetched to its end, it must return every row of
@@ -111,6 +130,7 @@ export const checkCandidates = async <T extends PolicyTypes, R extends ResourceN
     const rows = options.rows as readonly Row[];
     const fetch = options.fetch as unknown as CandidateFetcher<UntypedPolicy, string>;
     const { key } = resourceOf(options.policy, resource);
+    const idOf = idsOf(options.policy, resource, key);
     const check = `The candidate fetcher of ${resource} disagrees with the gate`;
     const scope = await gate.scope(resource, { views });
     const fetched = new Set<string>();
@@ -124,12 +144,12 @@ export const checkCandidates = async <T extends PolicyTypes, R extends ResourceN
             order: [],
         })) as readonly Row[];
         for (const candidate of candidates) {
-            fetched.add(idOf(key, candidate));
+            fetched.add(idOf(candidate));
             after = Object.fromEntries(key.map(column => [column, own(candidate, column)]));
         }
         if (candidates.length < batchSize) {
             const { visible } = await gate.filter(resource, rows, { views });
-            const allowed = new Set(visible.map(row => idOf(key, row as Row)));
+            const allowed = new Set(visible.map(row => idOf(row as Row)));
             const isExact = scope.exact && options.isExact !== false;
             report(check, [
                 ...[...allowed]
@@ -270,7 +290,7 @@ export const checkRelation = async <
     if (fact?.relation === undefined) {
         throw new LamassuUsageError(`${resource}.${options.fact} isn't a relational fact`);
     }
-    const id = (key: Key): string => idOf(fact.key, key);
+    const id = idsOf(options.policy, resource, fact.key);
     const byId = new Map<string, Key>();
     const requestedKeys = options.keys ?? relation.map(row => row.key);
     for (const key of requestedKeys) {
@@ -335,15 +355,16 @@ export const compareWithReference = async <
     const gate = options.gate as unknown as AnyGate;
     const rows = options.rows as readonly Row[];
     const { key } = resourceOf(options.policy, resource);
+    const idOf = idsOf(options.policy, resource, key);
     const failures: string[] = [];
     for (const view of options.views) {
         const { visible } = await gate.filter(resource, rows, { views: [view] });
-        const allowed = new Set(visible.map(row => idOf(key, row as Row)));
+        const allowed = new Set(visible.map(row => idOf(row as Row)));
         for (const row of rows) {
-            const isAllowed = allowed.has(idOf(key, row));
+            const isAllowed = allowed.has(idOf(row));
             if (isAllowed !== options.reference(row as In, view)) {
                 failures.push(
-                    `${idOf(key, row)} ${view}: the gate ${isAllowed ? 'allows' : 'denies'} it, the reference doesn't`
+                    `${idOf(row)} ${view}: the gate ${isAllowed ? 'allows' : 'denies'} it, the reference doesn't`
                 );
             }
         }
@@ -379,10 +400,9 @@ export const accessReport = async <T extends PolicyTypes, R extends ResourceName
     const { resource, views } = options;
     const rows = options.rows as readonly Row[];
     const { key } = resourceOf(options.policy, resource);
+    const idOf = idsOf(options.policy, resource, key);
     const labels = Object.keys(options.principals);
-    const granted = new Map<string, string[]>(
-        rows.map(row => [idOf(key, row), labels.map(() => '')])
-    );
+    const granted = new Map<string, string[]>(rows.map(row => [idOf(row), labels.map(() => '')]));
     for (const [column, label] of labels.entries()) {
         const gate = createGate(options.policy, {
             ...options.gateOptions,
@@ -391,7 +411,7 @@ export const accessReport = async <T extends PolicyTypes, R extends ResourceName
         for (const view of views) {
             const { visible } = await gate.filter(resource, rows, { views: [view] });
             for (const row of visible) {
-                const cells = granted.get(idOf(key, row))!;
+                const cells = granted.get(idOf(row))!;
                 const current = cells[column]!;
                 cells[column] = current === '' ? view : `${current}, ${view}`;
             }
@@ -432,10 +452,11 @@ export const checkImplies = async <T extends PolicyTypes, R extends ResourceName
     const gate = options.gate as unknown as AnyGate;
     const rows = options.rows as readonly Row[];
     const { key } = resourceOf(options.policy, resource);
+    const idOf = idsOf(options.policy, resource, key);
     const [allowedFrom, allowedTo] = await Promise.all(
         [from, to].map(async view => {
             const { visible } = await gate.filter(resource, rows, { views: [view] });
-            return new Set(visible.map(row => idOf(key, row as Row)));
+            return new Set(visible.map(row => idOf(row as Row)));
         })
     );
     report(
@@ -486,13 +507,14 @@ export const checkBoundaryCoversAllow = async <
     const { policy, resource, view, subject } = options;
     const rows = options.rows as readonly Row[];
     const { key } = resourceOf(policy, resource);
+    const idOf = idsOf(policy, resource, key);
     const seen = async (principal: Principal): Promise<Set<string>> => {
         const gate = createGate(policy, {
             ...options.gateOptions,
             principal,
         } as GateOptions<T>) as unknown as AnyGate;
         const { visible } = await gate.filter(resource, rows, { views: [view] });
-        return new Set(visible.map(row => idOf(key, row as Row)));
+        return new Set(visible.map(row => idOf(row as Row)));
     };
     const ownRights = await seen({ kind: 'user', id: subject });
     const boundary = await seen({
