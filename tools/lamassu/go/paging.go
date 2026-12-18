@@ -82,7 +82,8 @@ type CursorMode struct {
 
 // SealedCursors seals each cursor with the app's own functions, which seal with a secret of the app's (the gate holds
 // none): a next cursor is seal of the position, and an After cursor must be a string open turns back into a
-// position.
+// position. An error seal returns fails the call unchanged; one open returns fails it with a [KindUsage] error (SPEC.md
+// section 7.7), whose [Error.Cause] it is, so [errors.Is] still finds a cancelled context.
 func SealedCursors(
 	seal func(ctx context.Context, key map[string]any) (string, error),
 	open func(ctx context.Context, cursor string) (map[string]any, error),
@@ -298,7 +299,10 @@ func openPosition(ctx context.Context, cursor CursorMode, after any) (map[string
 
 	position, err := cursor.open(ctx, sealed)
 	if err != nil {
-		return nil, usageError("after can't be opened: it isn't a cursor this app sealed (%v)", err)
+		opening := usageError("after can't be opened as a cursor this app sealed")
+		opening.Cause = err
+
+		return nil, opening
 	}
 
 	return position, nil

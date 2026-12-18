@@ -96,6 +96,55 @@ func TestSealedCursors(t *testing.T) {
 	}
 }
 
+// TestAnOpenErrorKeepsItsCause fails a cursor's open with the app's own error, and with the context's: the call fails
+// with a usage error, which both errors.Is and errors.As see through to the cause.
+func TestAnOpenErrorKeepsItsCause(t *testing.T) {
+	t.Parallel()
+
+	gate := labGate(t.Context(), t, labSources(), noAudit)
+	fetch := itemFetcher(false, item("i1", 1))
+	opening := lamassu.SealedCursors(
+		func(context.Context, map[string]any) (string, error) { return "", nil },
+		func(ctx context.Context, cursor string) (map[string]any, error) {
+			if cursor == "outage" {
+				return nil, &outageError{service: "keys"}
+			}
+
+			return nil, ctx.Err()
+		},
+	)
+
+	_, err := gate.Page(t.Context(), "item", pageOptions(fetch, opening, "outage"))
+	expectKind(t, "an outage", err, lamassu.KindUsage)
+
+	if outage := (*outageError)(nil); !errors.As(err, &outage) || outage.service != "keys" {
+		t.Errorf("open's error isn't the cause: %v", err)
+	}
+
+	if !strings.HasSuffix(err.Error(), ": the keys service is down") {
+		t.Errorf("the message leaves out the cause: %q", err.Error())
+	}
+
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	_, err = gate.Page(cancelled, "item", pageOptions(fetch, opening, "cancelled"))
+	expectKind(t, "a cancelled context", err, lamassu.KindUsage)
+
+	if !errors.Is(err, context.Canceled) || !errors.Is(err, lamassu.ErrUsage) {
+		t.Errorf("a cancelled open: %v", err)
+	}
+}
+
+// outageError is an app's own error type, for errors.As.
+type outageError struct {
+	service string
+}
+
+func (e *outageError) Error() string {
+	return "the " + e.service + " service is down"
+}
+
 func TestPageArguments(t *testing.T) {
 	t.Parallel()
 

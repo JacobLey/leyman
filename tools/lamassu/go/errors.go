@@ -10,7 +10,9 @@ import (
 type Kind string
 
 // The kinds of [Error] (SPEC.md section 9). An error the application's own code returns (a loader, a code rule, the
-// audit sink) is none of these: the call fails with that error, unchanged.
+// audit sink) is none of these: the call fails with that error, unchanged. The one exception is a cursor's open (see
+// [SealedCursors]): SPEC.md section 7.7 makes an after it fails on a usage error, which keeps open's error as its
+// [Error.Cause].
 const (
 	// KindShape is a policy document that doesn't match SPEC.md section 2.
 	KindShape Kind = "shape"
@@ -31,13 +33,13 @@ const (
 
 // Sentinels for [errors.Is]: an [*Error] is each of the one of its kind.
 var (
-	ErrShape   = &Error{Kind: KindShape, Path: "", Message: "", Verdicts: nil}
-	ErrMeaning = &Error{Kind: KindMeaning, Path: "", Message: "", Verdicts: nil}
-	ErrUsage   = &Error{Kind: KindUsage, Path: "", Message: "", Verdicts: nil}
-	ErrRow     = &Error{Kind: KindRow, Path: "", Message: "", Verdicts: nil}
-	ErrLoader  = &Error{Kind: KindLoader, Path: "", Message: "", Verdicts: nil}
-	ErrDenied  = &Error{Kind: KindDenied, Path: "", Message: "", Verdicts: nil}
-	ErrApply   = &Error{Kind: KindApply, Path: "", Message: "", Verdicts: nil}
+	ErrShape   = &Error{Kind: KindShape, Path: "", Message: "", Verdicts: nil, Cause: nil}
+	ErrMeaning = &Error{Kind: KindMeaning, Path: "", Message: "", Verdicts: nil, Cause: nil}
+	ErrUsage   = &Error{Kind: KindUsage, Path: "", Message: "", Verdicts: nil, Cause: nil}
+	ErrRow     = &Error{Kind: KindRow, Path: "", Message: "", Verdicts: nil, Cause: nil}
+	ErrLoader  = &Error{Kind: KindLoader, Path: "", Message: "", Verdicts: nil, Cause: nil}
+	ErrDenied  = &Error{Kind: KindDenied, Path: "", Message: "", Verdicts: nil, Cause: nil}
+	ErrApply   = &Error{Kind: KindApply, Path: "", Message: "", Verdicts: nil, Cause: nil}
 )
 
 // Error is every error lamassu itself reports, of one of SPEC.md section 9's kinds. Match it with [errors.As], or its
@@ -53,6 +55,10 @@ type Error struct {
 	// Verdicts are, for a denied error, the verdict of every denied required row and view, in row order then view
 	// order.
 	Verdicts []Verdict
+	// Cause is the application's own error behind this one, nil for none: what a cursor's open returned, for the usage
+	// error of an after it couldn't open. [errors.Is] and [errors.As] reach it, so a cancelled context or an outage
+	// inside open still reads as one.
+	Cause error
 }
 
 // Error describes the error, starting with its kind.
@@ -70,7 +76,16 @@ func (e *Error) Error() string {
 		return fmt.Sprintf("lamassu %s error at %s: %s", e.Kind, path, e.Message)
 	}
 
+	if e.Cause != nil {
+		return fmt.Sprintf("lamassu %s error: %s: %v", e.Kind, e.Message, e.Cause)
+	}
+
 	return fmt.Sprintf("lamassu %s error: %s", e.Kind, e.Message)
+}
+
+// Unwrap returns the error's cause, nil for none.
+func (e *Error) Unwrap() error {
+	return e.Cause
 }
 
 // Is reports whether target is the sentinel of the error's kind.
@@ -100,7 +115,7 @@ func deniedMessage(verdicts []Verdict) string {
 }
 
 func policyError(kind Kind, path, format string, args ...any) *Error {
-	return &Error{Kind: kind, Path: path, Message: fmt.Sprintf(format, args...), Verdicts: nil}
+	return &Error{Kind: kind, Path: path, Message: fmt.Sprintf(format, args...), Verdicts: nil, Cause: nil}
 }
 
 func shapeError(path, format string, args ...any) *Error {
@@ -131,5 +146,5 @@ func applyError(resource, format string, args ...any) *Error {
 }
 
 func deniedError(verdicts []Verdict) *Error {
-	return &Error{Kind: KindDenied, Path: "", Message: "", Verdicts: verdicts}
+	return &Error{Kind: KindDenied, Path: "", Message: "", Verdicts: verdicts, Cause: nil}
 }

@@ -630,7 +630,7 @@ func TestErrorMessages(t *testing.T) {
 		t.Errorf("got %q", got)
 	}
 
-	usage := &lamassu.Error{Kind: lamassu.KindUsage, Path: "", Message: "no", Verdicts: nil}
+	usage := &lamassu.Error{Kind: lamassu.KindUsage, Path: "", Message: "no", Verdicts: nil, Cause: nil}
 	if got := usage.Error(); got != "lamassu usage error: no" {
 		t.Errorf("got %q", got)
 	}
@@ -639,7 +639,7 @@ func TestErrorMessages(t *testing.T) {
 		Resource: "item", Key: map[string]any{"id": "a"}, View: "main", Decision: "deny",
 		DecidedBy: lamassu.DecidedBy{Kind: "no-allow", Rule: ""}, Definite: true, Tier: 0, Rules: nil, Reasons: nil,
 	}
-	denied := &lamassu.Error{Kind: lamassu.KindDenied, Path: "", Message: "", Verdicts: []lamassu.Verdict{
+	denied := &lamassu.Error{Kind: lamassu.KindDenied, Path: "", Message: "", Cause: nil, Verdicts: []lamassu.Verdict{
 		verdict, verdict, verdict, verdict,
 	}}
 

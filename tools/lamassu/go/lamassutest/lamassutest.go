@@ -55,7 +55,9 @@ func report(check string, failures []string) error {
 
 // usage is an argument the kit can't use, reported as the gate reports its own.
 func usage(format string, args ...any) error {
-	return &lamassu.Error{Kind: lamassu.KindUsage, Path: "", Message: fmt.Sprintf(format, args...), Verdicts: nil}
+	return &lamassu.Error{
+		Kind: lamassu.KindUsage, Path: "", Message: fmt.Sprintf(format, args...), Verdicts: nil, Cause: nil,
+	}
 }
 
 // decisionAllow is the decision of an allowed verdict (SPEC.md section 8).
