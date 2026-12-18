@@ -678,6 +678,7 @@ export const packages: readonly Package[] = [
                 ],
             },
             { text: 'Why lamassu', link: 'why' },
+            { text: 'Comparison', link: 'comparison' },
         ],
     },
     {
