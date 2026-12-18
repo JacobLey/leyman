@@ -12,7 +12,7 @@ import (
 
 // basePolicy is a valid policy using every part of the language, which the tests below break one place at a time.
 const basePolicy = `{
-	"lamassu": "0.2",
+	"lamassu": "0.3",
 	"subject": "string",
 	"facts": [
 		{"name": "teams", "type": "set<string>"},

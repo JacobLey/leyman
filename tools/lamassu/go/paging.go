@@ -157,11 +157,15 @@ type walk struct {
 	// order is a page's, checked when the walk starts, and columns its positions'.
 	order   []PageOrder
 	columns []string
+	// seen are the positions the walk was handed each key at, after's included, by key id then position id.
+	seen map[string]map[string]bool
 }
 
 // Page fetches up to MaxFetches batches of candidates, each after the last candidate before it, and gates each batch
 // as [Gate.Filter] does, until it holds Limit visible rows, a batch is shorter than asked (the end), or the fetches
-// run out.
+// run out. A candidate whose key the walk was handed before at the same position is a [KindLoader] error, before its
+// batch is gated; one whose key it was handed before only at other positions (a row whose order values changed
+// between fetches) is skipped, though the walk goes on from its position (SPEC.md section 7.7).
 func (g *Gate) Page(ctx context.Context, resource string, options PageOptions) (PageResult, error) {
 	if options.Limit <= 0 {
 		return PageResult{}, usageError("limit must be a positive integer")
@@ -175,7 +179,7 @@ func (g *Gate) Page(ctx context.Context, resource string, options PageOptions) (
 	run := &walk{
 		resource: nil, views: options.Views, fetch: options.Fetch, cursor: options.Cursor, after: options.After,
 		batchSize: batchSize, maxFetches: options.MaxFetches, limit: options.Limit, visible: []map[string]any{},
-		count: 0, order: options.Order, columns: nil,
+		count: 0, order: options.Order, columns: nil, seen: map[string]map[string]bool{},
 	}
 
 	next, err := g.walk(ctx, resource, run)
@@ -192,7 +196,7 @@ func (g *Gate) CountVisible(ctx context.Context, resource string, options CountO
 	run := &walk{
 		resource: nil, views: Views{Required: options.Views, Optional: nil}, fetch: options.Fetch,
 		cursor: options.Cursor, after: options.After, batchSize: options.BatchSize, maxFetches: options.MaxFetches,
-		limit: 0, visible: nil, count: 0, order: nil, columns: nil,
+		limit: 0, visible: nil, count: 0, order: nil, columns: nil, seen: map[string]map[string]bool{},
 	}
 
 	next, err := g.walk(ctx, resource, run)
@@ -314,11 +318,10 @@ func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error
 		return nil, err
 	}
 
-	passed := map[string]bool{}
 	cursor := start.key
 
 	if start.keyID != "" {
-		passed[start.keyID] = true
+		run.seen[start.keyID] = map[string]bool{run.positionID(start.key): true}
 	}
 
 	scope, err := g.deriveScope(ctx, run.resource, run.views.Required)
@@ -331,7 +334,7 @@ func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error
 			After: cloneRow(cursor), Limit: run.batchSize, Scope: scope, Order: slices.Clone(run.order),
 		}
 
-		results, isLast, err := g.batch(ctx, run, request, passed)
+		results, isLast, err := g.batch(ctx, run, request)
 		if err != nil {
 			return nil, err
 		}
@@ -382,11 +385,9 @@ func (w *walk) take(results []candidate, isLast bool) (map[string]any, bool) {
 	return cursor, false
 }
 
-// batch fetches and gates one batch of candidates, failing when one was handed before: a fetcher that doesn't advance
-// would otherwise count its rows again on every fetch. isLast is a batch shorter than asked for, the end.
-func (g *Gate) batch(ctx context.Context, run *walk, request CandidateRequest, passed map[string]bool) (
-	[]candidate, bool, error,
-) {
+// batch fetches and gates one batch of candidates, every one in order, a skipped one (see admit) never visible.
+// isLast is a batch shorter than asked for, the end.
+func (g *Gate) batch(ctx context.Context, run *walk, request CandidateRequest) ([]candidate, bool, error) {
 	answer, err := run.fetch(ctx, request)
 	if err != nil {
 		return nil, false, err
@@ -402,16 +403,37 @@ func (g *Gate) batch(ctx context.Context, run *walk, request CandidateRequest, p
 		return nil, false, err
 	}
 
-	for _, result := range results {
-		if passed[result.row.keyID] {
-			return nil, false, loaderError(run.resource.name+" fetch", "returned the key %s again: each batch "+
-				"must come after every key before it", jsonText(result.row.key))
-		}
+	return results, len(answer.list) < run.batchSize, nil
+}
 
-		passed[result.row.keyID] = true
+// positionID is the id of a position, from its columns as rules read them.
+func (w *walk) positionID(values map[string]any) string {
+	return idOf(columnValues(values, w.columns))
+}
+
+// admit records that the walk was handed a candidate's key at its position (SPEC.md section 7.7). It admits a key
+// the walk wasn't handed before, to be gated. A key handed before at another position only is a row whose order
+// values changed between fetches (only an ordered walk meets one, since an unordered position is the key): it was
+// gated where first handed, so it is skipped. A key handed before at this position is a fetcher that didn't advance,
+// which would loop or count a row twice: a loader error.
+func (w *walk) admit(row *prepared) (bool, error) {
+	position := w.positionID(row.values)
+
+	positions, isHanded := w.seen[row.keyID]
+	if !isHanded {
+		w.seen[row.keyID] = map[string]bool{position: true}
+
+		return true, nil
 	}
 
-	return results, len(answer.list) < run.batchSize, nil
+	if positions[position] {
+		return false, loaderError(w.resource.name+" fetch", "returned the key %s again at a position it had: each "+
+			"batch must come after every position before it", jsonText(row.key))
+	}
+
+	positions[position] = true
+
+	return false, nil
 }
 
 // seal is a walk's next cursor: nil at the end, else the position, sealed unless cursors are plain.
@@ -427,78 +449,115 @@ func (g *Gate) seal(ctx context.Context, cursor CursorMode, next map[string]any)
 	return cursor.seal(ctx, next)
 }
 
-// candidate is a candidate's key, and the row the caller gets, nil when it isn't visible.
+// candidate is a candidate's position, and the row the caller gets, nil when it isn't visible or was skipped.
 type candidate struct {
 	row    *prepared
 	output map[string]any
 }
 
-// candidates gates a batch as [Gate.Filter] does, or for keys as [Gate.FromKeys] does: a key with no row is a
-// candidate that isn't visible, and an invalid key is the fetcher's loader error.
+// batchRead is a batch's candidates as the walk admits them, in order, each with whether it is gated.
+type batchRead struct {
+	walk       *walk
+	candidates []candidate
+	admitted   []bool
+}
+
+// record hands a candidate to the walk to admit, and keeps it.
+func (b *batchRead) record(row *prepared) (bool, error) {
+	isAdmitted, err := b.walk.admit(row)
+	b.candidates = append(b.candidates, candidate{row: row, output: nil})
+	b.admitted = append(b.admitted, isAdmitted)
+
+	return isAdmitted, err
+}
+
+// results are every candidate, in order, each gated one with what the gate decided of it.
+func (b *batchRead) results(decided gated) []candidate {
+	next := 0
+
+	for index := range b.candidates {
+		if b.admitted[index] {
+			b.candidates[index].output = decided.results[next]
+			next++
+		}
+	}
+
+	return b.candidates
+}
+
+// candidates checks every candidate of a batch, then gates those the walk admits as [Gate.Filter] does, or for keys
+// as [Gate.FromKeys] does: a key with no row is a candidate that isn't visible, and an invalid key is the fetcher's
+// loader error. It returns every candidate, in order.
 func (g *Gate) candidates(ctx context.Context, run *walk, answer Candidates) ([]candidate, error) {
+	read := &batchRead{walk: run, candidates: []candidate{}, admitted: []bool{}}
+
 	if !answer.byKeys {
-		decided, err := g.gated(ctx, run.resource, answer.list, run.views, rowFailure(run.resource.name))
+		decided, err := g.gated(ctx, run.resource, answer.list, run.views, rowFailure(run.resource.name), read.record)
 		if err != nil {
 			return nil, err
 		}
 
-		out := make([]candidate, len(decided.rows))
-		for index, row := range decided.rows {
-			out[index] = candidate{row: row, output: decided.results[index]}
-		}
-
-		return out, nil
+		return read.results(decided), nil
 	}
 
-	keys, loaded, err := g.loadCandidateKeys(ctx, run.resource, answer.list, run.columns)
+	loaded, err := g.loadCandidateKeys(ctx, run.resource, answer.list, run.columns, read.record)
 	if err != nil {
 		return nil, err
 	}
 
-	decided, err := g.gated(ctx, run.resource, foundRows(keys, loaded), run.views, loaderFailure(run.resource.name))
+	// A key with no row isn't gated: it is a candidate that isn't visible
+	found := []map[string]any{}
+
+	for index, key := range read.candidates {
+		read.admitted[index] = read.admitted[index] && loaded[key.row.keyID] != nil
+		if read.admitted[index] {
+			found = append(found, loaded[key.row.keyID])
+		}
+	}
+
+	decided, err := g.gated(ctx, run.resource, found, run.views, loaderFailure(run.resource.name), nil)
 	if err != nil {
 		return nil, err
 	}
 
-	out := make([]candidate, len(keys))
-	found := 0
-
-	for index, key := range keys {
-		out[index] = candidate{row: key, output: nil}
-
-		if found < len(decided.rows) && decided.rows[found].keyID == key.keyID {
-			out[index].output = decided.results[found]
-			found++
-		}
-	}
-
-	return out, nil
+	return read.results(decided), nil
 }
 
 // loadCandidateKeys checks a fetcher's positions, reading only their columns (anything else a query returned may
-// belong to another row), an invalid one being its loader error, and loads their rows by key.
+// belong to another row), an invalid one being its loader error; then hands each to admit, in order, and loads the
+// rows of those it admits by key.
 func (g *Gate) loadCandidateKeys(ctx context.Context, resource *compiledResource, keys []map[string]any,
-	columns []string,
-) ([]*prepared, map[string]map[string]any, error) {
+	columns []string, admit admission,
+) (map[string]map[string]any, error) {
 	fail := func(column, message string) error {
 		return loaderError(resource.name+" fetch", "position %s %s", column, message)
 	}
 
 	checked := make([]*prepared, len(keys))
-	refs := make([]keyRef, len(keys))
 
 	for index, key := range keys {
 		read, err := prepare(resource, key, columns, fail)
 		if err != nil {
-			return nil, nil, err
+			return nil, err
 		}
 
-		checked[index], refs[index] = read, keyRef{id: read.keyID, key: read.key}
+		checked[index] = read
 	}
 
-	loaded, err := g.loadRows(ctx, resource, refs)
+	refs := []keyRef{}
 
-	return checked, loaded, err
+	for _, read := range checked {
+		isAdmitted, err := admit(read)
+		if err != nil {
+			return nil, err
+		}
+
+		if isAdmitted {
+			refs = append(refs, keyRef{id: read.keyID, key: read.key})
+		}
+	}
+
+	return g.loadRows(ctx, resource, refs)
 }
 
 // CountExact calls count with the scope of the views and returns its answer, a non-negative integer (else

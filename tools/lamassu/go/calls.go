@@ -101,10 +101,36 @@ func viewRequest(resource *compiledResource, request Views) ([]*compiledView, []
 	return required, optional, nil
 }
 
-// decide prepares a call's rows, decides each row for each view, and reports the code rules that ran to the audit
-// sink, also when the evaluation failed: a sink's error then wins.
+// admission says, once every row of a call is prepared, which of them to decide, in order: an error fails the call
+// before anything is decided. A nil admission decides every row.
+type admission func(row *prepared) (bool, error)
+
+// admitted are the rows an admission admits, in order: every row for none.
+func admitted(rows []*prepared, admit admission) ([]*prepared, error) {
+	if admit == nil {
+		return rows, nil
+	}
+
+	out := make([]*prepared, 0, len(rows))
+
+	for _, row := range rows {
+		isAdmitted, err := admit(row)
+		if err != nil {
+			return nil, err
+		}
+
+		if isAdmitted {
+			out = append(out, row)
+		}
+	}
+
+	return out, nil
+}
+
+// decide prepares a call's rows, decides each row it admits for each view, and reports the code rules that ran to the
+// audit sink, also when the evaluation failed: a sink's error then wins. It returns the rows decided.
 func (g *Gate) decide(ctx context.Context, resource *compiledResource, rows []map[string]any,
-	views []*compiledView, evaluation mode, fail failure,
+	views []*compiledView, evaluation mode, fail failure, admit admission,
 ) ([]*prepared, []*unit, error) {
 	columns := columnsFor(resource, views, evaluation)
 	for _, view := range views {
@@ -122,6 +148,12 @@ func (g *Gate) decide(ctx context.Context, resource *compiledResource, rows []ma
 		}
 
 		rowsRead[index] = read
+	}
+
+	// Every row is checked before any is admitted, so a bad row fails the call whatever the admission says
+	rowsRead, err := admitted(rowsRead, admit)
+	if err != nil {
+		return nil, nil, err
 	}
 
 	pairs := make([]pair, 0, len(rows)*len(views))
@@ -181,8 +213,9 @@ type gated struct {
 	views    int
 }
 
+// gated decides the rows a call admits for its views, as decide does.
 func (g *Gate) gated(ctx context.Context, resource *compiledResource, rows []map[string]any, request Views,
-	fail failure,
+	fail failure, admit admission,
 ) (gated, error) {
 	required, optional, err := viewRequest(resource, request)
 	if err != nil {
@@ -191,7 +224,7 @@ func (g *Gate) gated(ctx context.Context, resource *compiledResource, rows []map
 
 	views := slices.Concat(required, optional)
 
-	read, units, err := g.decide(ctx, resource, rows, views, modeNormal, fail)
+	read, units, err := g.decide(ctx, resource, rows, views, modeNormal, fail, admit)
 	if err != nil {
 		return gated{}, err
 	}
@@ -226,7 +259,7 @@ func (g *Gate) Filter(ctx context.Context, resource string, rows []map[string]an
 		return FilterResult{}, err
 	}
 
-	decided, err := g.gated(ctx, compiled, rows, views, rowFailure(compiled.name))
+	decided, err := g.gated(ctx, compiled, rows, views, rowFailure(compiled.name), nil)
 	if err != nil {
 		return FilterResult{}, err
 	}
@@ -258,7 +291,7 @@ func (g *Gate) Require(ctx context.Context, resource string, rows []map[string]a
 		return nil, err
 	}
 
-	decided, err := g.gated(ctx, compiled, rows, views, rowFailure(compiled.name))
+	decided, err := g.gated(ctx, compiled, rows, views, rowFailure(compiled.name), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +341,7 @@ func (g *Gate) Read(ctx context.Context, resource string, key map[string]any, vi
 		return ReadResult{Found: false, Value: nil}, nil
 	}
 
-	decided, err := g.gated(ctx, compiled, []map[string]any{row}, views, loaderFailure(compiled.name))
+	decided, err := g.gated(ctx, compiled, []map[string]any{row}, views, loaderFailure(compiled.name), nil)
 	if err != nil {
 		return ReadResult{}, err
 	}
@@ -330,7 +363,7 @@ func (g *Gate) Explain(ctx context.Context, resource string, rows []map[string]a
 	}
 
 	_, units, err := g.decide(ctx, compiled, rows, slices.Concat(required, optional), modeExplain,
-		rowFailure(compiled.name))
+		rowFailure(compiled.name), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -361,7 +394,7 @@ func (g *Gate) FromCopies(ctx context.Context, resource string, copies []map[str
 
 	all := slices.Concat(required, optional)
 
-	rows, units, err := g.decide(ctx, compiled, copies, all, modeCopy, rowFailure(compiled.name))
+	rows, units, err := g.decide(ctx, compiled, copies, all, modeCopy, rowFailure(compiled.name), nil)
 	if err != nil {
 		return CopiesResult{}, err
 	}
@@ -417,7 +450,7 @@ func (g *Gate) FromKeys(ctx context.Context, resource string, keys []map[string]
 		return FilterResult{}, err
 	}
 
-	decided, err := g.gated(ctx, compiled, foundRows(checked, loaded), views, loaderFailure(compiled.name))
+	decided, err := g.gated(ctx, compiled, foundRows(checked, loaded), views, loaderFailure(compiled.name), nil)
 	if err != nil {
 		return FilterResult{}, err
 	}

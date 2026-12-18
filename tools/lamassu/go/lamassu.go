@@ -42,7 +42,7 @@ import "strings"
 
 // SpecVersion is the version of the specification this package follows: `major.minor`, independent of the module's
 // version. Policy documents carry it in their `lamassu` field.
-const SpecVersion = "0.2"
+const SpecVersion = "0.3"
 
 // RuleContext is what a code rule reads besides its declared columns and facts.
 type RuleContext struct {

@@ -234,7 +234,7 @@ func TestPageFailures(t *testing.T) {
 
 // exactPolicy has an exact view, of the items tagged with one of the viewer's teams.
 const exactPolicy = `{
-	"lamassu": "0.2", "subject": "string", "facts": [{"name": "teams", "type": "set<string>"}],
+	"lamassu": "0.3", "subject": "string", "facts": [{"name": "teams", "type": "set<string>"}],
 	"resources": {"item": {
 		"key": ["id"], "columns": {"id": "string", "tags": "set<string>"}, "immutable": [], "facts": [], "code": [],
 		"views": {"main": {
@@ -394,5 +394,153 @@ func TestCountVisibleWalksPastDeniedRows(t *testing.T) {
 			t.Errorf("%s: counted %d, next %v (%v), not %d, %v", name, result.Count, result.NextCursor, err, test.count,
 				test.next)
 		}
+	}
+}
+
+// scriptedFetcher hands out its batches in turn, as rows or keys, then its last batch again and again, recording the
+// position each fetch was asked to come after.
+func scriptedFetcher(byKeys bool, afters *[]map[string]any, batches ...[]map[string]any) lamassu.Fetcher {
+	fetches := 0
+
+	return func(_ context.Context, request lamassu.CandidateRequest) (lamassu.Candidates, error) {
+		*afters = append(*afters, request.After)
+		batch := batches[min(fetches, len(batches)-1)]
+		fetches++
+
+		if byKeys {
+			return lamassu.KeyCandidates(batch), nil
+		}
+
+		return lamassu.RowCandidates(batch), nil
+	}
+}
+
+// byLevel orders items by level, nulls last.
+func byLevel() []lamassu.PageOrder {
+	return []lamassu.PageOrder{{Column: "level", Direction: lamassu.Asc, Nulls: lamassu.NullsLast}}
+}
+
+func itemIDs(rows []map[string]any) []any {
+	ids := make([]any, len(rows))
+	for index, row := range rows {
+		ids[index] = row["id"]
+	}
+
+	return ids
+}
+
+// TestARepeatedPositionFailsBeforeGating hands a walk a key again at a position it had, beside a new one: the call
+// fails with a loader error before anything of that batch is loaded.
+func TestARepeatedPositionFailsBeforeGating(t *testing.T) {
+	t.Parallel()
+
+	for _, byKeys := range []bool{false, true} {
+		var loads []any
+
+		logged := func(load lamassu.BatchLoader) lamassu.BatchLoader {
+			return func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer,
+				error,
+			) {
+				loads = append(loads, itemIDs(keys))
+
+				return load(ctx, loader, keys)
+			}
+		}
+		sources := labSources()
+		sources.Resources["item"] = lamassu.ResourceSources{
+			Load: logged(rowsOf(item("i1", 1), item("i2", 1), item("i3", 1))),
+			Facts: map[string]lamassu.BatchLoader{"labels": logged(func(
+				_ context.Context, _ lamassu.LoaderContext, keys []map[string]any,
+			) ([]lamassu.Answer, error) {
+				answers := make([]lamassu.Answer, len(keys))
+				for index := range keys {
+					answers[index] = lamassu.AnswerOf([]any{"a"})
+				}
+
+				return answers, nil
+			})},
+		}
+
+		var afters []map[string]any
+
+		options := pageOptions(scriptedFetcher(byKeys, &afters, []map[string]any{item("i1", 1), item("i2", 1)},
+			[]map[string]any{item("i3", 1), item("i1", 1)}), lamassu.UnsafePlainCursors(), nil)
+		options.Views = lamassu.Views{Required: []string{"owned"}, Optional: nil}
+		options.Limit, options.BatchSize = 10, 2
+
+		_, err := labGate(t.Context(), t, sources, noAudit).Page(t.Context(), "item", options)
+		expectKind(t, "a repeated key", err, lamassu.KindLoader)
+
+		if err == nil || !strings.Contains(err.Error(), `returned the key {"id":"i1"} again at a position it had`) {
+			t.Errorf("the error: %v", err)
+		}
+
+		// The first batch loads its labels (after its rows, by key); the second, holding i3, loads nothing
+		want := []any{[]any{"i1", "i2"}}
+		if byKeys {
+			want = append(want, []any{"i1", "i2"})
+		}
+
+		if !reflect.DeepEqual(loads, want) {
+			t.Errorf("by keys %v: loaded %v, not %v", byKeys, loads, want)
+		}
+	}
+}
+
+// TestAMovedRowIsSkipped hands an ordered walk a key again at another position, as when a row's order values change
+// between fetches: it isn't gated or returned again, but the walk goes on from its new position.
+func TestAMovedRowIsSkipped(t *testing.T) {
+	t.Parallel()
+
+	for _, byKeys := range []bool{false, true} {
+		sources := labSources()
+		sources.Resources["item"] = lamassu.ResourceSources{
+			Load: rowsOf(item("i1", 1), item("i2", 2), item("i3", 4)), Facts: nil,
+		}
+
+		var afters []map[string]any
+
+		options := pageOptions(scriptedFetcher(byKeys, &afters, []map[string]any{item("i1", 1), item("i2", 2)},
+			[]map[string]any{item("i3", 4), item("i1", 5)}, []map[string]any{}), lamassu.UnsafePlainCursors(), nil)
+		options.Limit, options.BatchSize, options.MaxFetches, options.Order = 10, 2, 3, byLevel()
+
+		page, err := labGate(t.Context(), t, sources, noAudit).Page(t.Context(), "item", options)
+		if err != nil || !reflect.DeepEqual(itemIDs(page.Visible), []any{"i1", "i2", "i3"}) || page.NextCursor != nil {
+			t.Errorf("by keys %v: %v, %v", byKeys, page, err)
+		}
+
+		// The third fetch comes after the moved row's new position
+		if want := map[string]any{"id": "i1", "level": int64(5)}; len(afters) != 3 || !reflect.DeepEqual(afters[2], want) {
+			t.Errorf("by keys %v: fetched after %v", byKeys, afters)
+		}
+
+		// Out of fetches at the moved row, the next cursor is its position
+		options.Fetch = scriptedFetcher(byKeys, &afters, []map[string]any{item("i1", 1), item("i2", 2)},
+			[]map[string]any{item("i3", 4), item("i1", 5)})
+		options.MaxFetches = 2
+
+		page, err = labGate(t.Context(), t, sources, noAudit).Page(t.Context(), "item", options)
+		if err != nil || !reflect.DeepEqual(page.NextCursor, map[string]any{"id": "i1", "level": int64(5)}) {
+			t.Errorf("by keys %v, out of fetches: %v, %v", byKeys, page, err)
+		}
+	}
+}
+
+// TestAStuckFetcherFailsAtAMovedRow has a fetcher return a moved row at its new position again and again: the second
+// time is a position the walk had, so it fails rather than running to MaxFetches.
+func TestAStuckFetcherFailsAtAMovedRow(t *testing.T) {
+	t.Parallel()
+
+	var afters []map[string]any
+
+	options := pageOptions(scriptedFetcher(false, &afters, []map[string]any{item("i1", 1)},
+		[]map[string]any{item("i1", 5)}), lamassu.UnsafePlainCursors(), nil)
+	options.Limit, options.BatchSize, options.MaxFetches, options.Order = 10, 1, 10, byLevel()
+
+	_, err := labGate(t.Context(), t, labSources(), noAudit).Page(t.Context(), "item", options)
+	expectKind(t, "a stuck fetcher", err, lamassu.KindLoader)
+
+	if len(afters) != 3 {
+		t.Errorf("fetched %d times", len(afters))
 	}
 }

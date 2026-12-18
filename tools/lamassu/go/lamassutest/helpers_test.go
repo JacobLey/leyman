@@ -18,7 +18,7 @@ import (
 // code rule, so its scope isn't exact); pinned's boundary rule reads a fact its allow rule doesn't; facts reads every fact, so each is listed among the tiers. part: a composite
 // key, a boolean fact keyed by a nullable column, and a relational fact only a write rule reads.
 const policyText = `{
-	"lamassu": "0.2",
+	"lamassu": "0.3",
 	"subject": "integer",
 	"facts": [{"name": "kinds", "type": "set<string>"}],
 	"resources": {

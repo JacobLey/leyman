@@ -8,7 +8,7 @@ description: The Go implementation of lamassu, not released yet. It follows the 
 The Go implementation lives in the [leyman repository](https://github.com/JacobLey/leyman/tree/main/tools/lamassu/go), as the module `github.com/JacobLey/leyman/tools/lamassu/go`, and has no tagged version. It will be released once it has seen real use, and its API may change before then.
 :::
 
-The Go module is written from the same [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.2, and passes the same [test vectors](https://github.com/JacobLey/leyman/tree/main/tools/lamassu/test-vectors). So a policy decides the same way, writes the same verdicts and calls its loaders in the same order in either language, and one policy document can be shared by services written in both. Everything the other guides say about the policy language, principals, scopes, pages, writes and verdicts holds in Go. Its [README](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/go/README.md) has the full API.
+The Go module is written from the same [specification](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/ts/SPEC.md), version 0.3, and passes the same [test vectors](https://github.com/JacobLey/leyman/tree/main/tools/lamassu/test-vectors). So a policy decides the same way, writes the same verdicts and calls its loaders in the same order in either language, and one policy document can be shared by services written in both. Everything the other guides say about the policy language, principals, scopes, pages, writes and verdicts holds in Go. Its [README](https://github.com/JacobLey/leyman/blob/main/tools/lamassu/go/README.md) has the full API.
 
 ## An example
 

@@ -15,7 +15,7 @@ import (
 
 // labPolicy has a view for each path through the gate the vectors don't reach.
 const labPolicy = `{
-	"lamassu": "0.2",
+	"lamassu": "0.3",
 	"subject": "string",
 	"facts": [
 		{"name": "teams", "type": "set<string>"},

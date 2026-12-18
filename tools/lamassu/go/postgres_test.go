@@ -646,7 +646,7 @@ func TestPostgresUnionPages(t *testing.T) {
 // compositePolicy keys folders and documents by workspace and id: a document is readable when tagged public or in an
 // open folder, unless tagged secret.
 const compositePolicy = `{
-	"lamassu": "0.2", "subject": "integer", "facts": [],
+	"lamassu": "0.3", "subject": "integer", "facts": [],
 	"resources": {
 		"folder": {
 			"key": ["ws", "id"], "columns": {"ws": "integer", "id": "integer", "open": "boolean?"},

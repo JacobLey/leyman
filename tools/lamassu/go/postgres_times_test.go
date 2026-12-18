@@ -133,7 +133,7 @@ func TestPostgresTimeSQL(t *testing.T) {
 // timedPolicy has days keyed by a time, and events on a day, delegated to by the time and matched to a holiday fact
 // keyed by it.
 const timedPolicy = `{
-	"lamassu": "0.2", "subject": "integer", "facts": [],
+	"lamassu": "0.3", "subject": "integer", "facts": [],
 	"resources": {
 		"day": {
 			"key": ["at"], "columns": {"at": "timestamp"}, "immutable": [], "facts": [], "code": [],

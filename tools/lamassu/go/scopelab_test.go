@@ -123,7 +123,7 @@ func labDocument(base, full map[string]any) map[string]any {
 	var document map[string]any
 
 	_ = json.Unmarshal([]byte(`{
-		"lamassu": "0.2",
+		"lamassu": "0.3",
 		"subject": "integer",
 		"facts": [
 			{"name": "kinds", "type": "set<string>"},

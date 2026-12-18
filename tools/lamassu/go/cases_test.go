@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -28,11 +29,12 @@ type vectorCall struct {
 	Mode     string         `json:"mode"`
 	Reason   string         `json:"reason"`
 	// The paging calls'
-	Fetch      string `json:"fetch"`
-	Limit      int    `json:"limit"`
-	After      any    `json:"after"`
-	BatchSize  int    `json:"batchSize"`
-	MaxFetches int    `json:"maxFetches"`
+	Fetch      string       `json:"fetch"`
+	Moves      []vectorMove `json:"moves"`
+	Limit      int          `json:"limit"`
+	After      any          `json:"after"`
+	BatchSize  int          `json:"batchSize"`
+	MaxFetches int          `json:"maxFetches"`
 	// Order is a page's, read when the call runs: Go's types can't hold every order a vector writes
 	Order json.RawMessage `json:"order"`
 	Count int             `json:"count"`
@@ -43,6 +45,14 @@ type vectorCall struct {
 	Given   json.RawMessage `json:"given"`
 	Result  json.RawMessage `json:"result"`
 	Error   string          `json:"error"`
+}
+
+// vectorMove is a row a concurrent update changes during a walk: from the fetcher's Fetch-th call on (counting from
+// 1), the world's row of Key holds Set's values over its own, and comes last in the world's order (SPEC.md section 11).
+type vectorMove struct {
+	Fetch int            `json:"fetch"`
+	Key   map[string]any `json:"key"`
+	Set   map[string]any `json:"set"`
 }
 
 type worldFact struct {
@@ -286,7 +296,7 @@ func (r *caseRun) other(ctx context.Context, call vectorCall) (any, error) {
 		return nil, errRefusedByType
 	}
 
-	return runPaging(ctx, r.gate, call, order, r.fetchers(call.Fetch, call.Resource))
+	return runPaging(ctx, r.gate, call, order, r.fetchers(call.Fetch, call.Resource, call.Moves))
 }
 
 // writeRequest is a write call's request, of either call: a field the vector leaves out is nil.
@@ -309,7 +319,7 @@ type writeRequest struct {
 // caseRun is one case's gate and what its calls share: the fetchers of its world, and its last approval.
 type caseRun struct {
 	gate     *lamassu.Gate
-	fetchers func(behavior, resource string) lamassu.Fetcher
+	fetchers func(behavior, resource string, moves []vectorMove) lamassu.Fetcher
 	approval *lamassu.Approval
 	// given is what the last apply's applier was called with, nil when it wasn't called.
 	given any
@@ -407,10 +417,14 @@ func runPaging(ctx context.Context, gate *lamassu.Gate, call vectorCall, order [
 // fetcherOf is a paging call's fetcher over the world's rows of its resource, in the world's order (SPEC.md section
 // 11): its batch starts after the row whose key is after, and is, by behavior, the next rows, their keys, the first
 // rows whatever after is (repeat), or one row too many (overfull). With an order, the rows are sorted by it, then by
-// key, and the batch starts at the first row after the position, whether or not a row has it.
-func fetcherOf(behavior string, key []string, rows []map[string]any) lamassu.Fetcher {
+// key, and the batch starts at the first row after the position, whether or not a row has it. Its moves change the
+// rows it fetches from as they come due.
+func fetcherOf(behavior string, key []string, rows []map[string]any, moves []vectorMove) lamassu.Fetcher {
+	fetches := 0
+
 	return func(_ context.Context, request lamassu.CandidateRequest) (lamassu.Candidates, error) {
-		ordered, start := batchStart(behavior, key, rows, request)
+		fetches++
+		ordered, start := batchStart(behavior, key, moved(rows, key, moves, fetches), request)
 
 		size := request.Limit
 		if behavior == "overfull" {
@@ -424,6 +438,29 @@ func fetcherOf(behavior string, key []string, rows []map[string]any) lamassu.Fet
 
 		return lamassu.RowCandidates(batch), nil
 	}
+}
+
+// moved is the world's rows as a fetcher's fetch-th call sees them: each move due by then, in the order listed, sets
+// its row's values and moves it last. The world's own rows are never changed, as loaders read them as they are.
+func moved(rows []map[string]any, key []string, moves []vectorMove, fetch int) []map[string]any {
+	out := slices.Clone(rows)
+
+	for _, move := range moves {
+		if move.Fetch > fetch {
+			continue
+		}
+
+		index := slices.IndexFunc(out, func(row map[string]any) bool { return sameKey(pickColumns(row, key), move.Key) })
+		if index < 0 {
+			continue
+		}
+
+		row := maps.Clone(out[index])
+		maps.Copy(row, move.Set)
+		out = append(slices.Delete(out, index, index+1), row)
+	}
+
+	return out
 }
 
 // batchStart is the rows in the request's order, and the index of the batch's first.
@@ -568,8 +605,11 @@ func runCase(t *testing.T, policies map[string]*lamassu.Policy, documents map[st
 	case err != nil:
 		t.Fatalf("creating the gate: %v", err)
 	default:
-		calls := &caseRun{gate: gate, approval: nil, given: nil, fetchers: func(behavior, resource string) lamassu.Fetcher {
-			return fetcherOf(behavior, keyColumns(documents[test.Policy], resource), test.World.Resources[resource].Rows)
+		calls := &caseRun{gate: gate, approval: nil, given: nil, fetchers: func(
+			behavior, resource string, moves []vectorMove,
+		) lamassu.Fetcher {
+			return fetcherOf(behavior, keyColumns(documents[test.Policy], resource), test.World.Resources[resource].Rows,
+				moves)
 		}}
 
 		for index, call := range test.Calls {

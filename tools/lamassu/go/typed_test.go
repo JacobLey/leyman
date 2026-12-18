@@ -16,7 +16,7 @@ import (
 // The typed layer, on a policy with every column type (round trips) and on the vectors' writes policy (calls).
 
 const typedPolicy = `{
-	"lamassu": "0.2", "subject": "string", "facts": [],
+	"lamassu": "0.3", "subject": "string", "facts": [],
 	"resources": {
 		"item": {
 			"key": ["id"],

@@ -263,7 +263,7 @@ func TestWriteLoadedRows(t *testing.T) {
 }
 
 const codeWritePolicy = `{
-	"lamassu": "0.2", "subject": "string", "facts": [],
+	"lamassu": "0.3", "subject": "string", "facts": [],
 	"resources": {
 		"note": {
 			"key": ["id"], "columns": {"id": "string", "owner": "string"}, "immutable": ["owner"], "facts": [],
