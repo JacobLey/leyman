@@ -102,8 +102,10 @@ type PageQueryOptions struct {
 // a `bigint`, or is bound as `timestamptz` and compared as the floor of its epoch milliseconds.
 //
 // It expects a scope from [Gate.Scope] for the same policy. It checks the scope's resource, relations and delegations
-// against the bindings, but writes the rest as given. Selecting from a scope built by hand is safe for what callers
-// see, since a scope only narrows the candidates and the gate still decides every row; it just selects other rows.
+// against the bindings, and that each filter has the shape SPEC.md section 12 gives its op (a usage error naming the
+// filter otherwise, since a scope's fields are exported and one built by hand can hold anything), but writes the rest
+// (columns, values) as given. Selecting from a scope built by hand is safe for what callers see, since a scope only
+// narrows the candidates and the gate still decides every row; it just selects other rows.
 type PostgresTranslator struct {
 	policy   *Policy
 	bindings PostgresBindings
@@ -682,39 +684,141 @@ func (t *PostgresTranslator) resourceOf(scope Scope) (*compiledResource, Postgre
 		return nil, PostgresResource{}, usageError("bindings has no table for %s", jsonText(scope.Resource))
 	}
 
-	for _, filter := range append(slices.Clone(scope.Branches), scope.Filter) {
-		if err := t.checkBound(scope.Resource, filter); err != nil {
+	for index, branch := range scope.Branches {
+		if err := t.checkFilter(scope.Resource, branch, "Branches["+strconv.Itoa(index)+"]", false); err != nil {
 			return nil, PostgresResource{}, err
 		}
+	}
+
+	if err := t.checkFilter(scope.Resource, scope.Filter, "Filter", false); err != nil {
+		return nil, PostgresResource{}, err
 	}
 
 	return resource, binding, nil
 }
 
-// checkBound checks the bindings have every relation and delegated resource a filter reads, so writing it can't fail.
-func (t *PostgresTranslator) checkBound(resource string, filter Filter) error {
-	switch filter.Op {
-	case FilterRelated, FilterUnrelated:
-		if _, ok := t.bindings[resource].Facts[filter.Fact]; !ok {
-			return usageError("bindings.%s.Facts has no relation for %s", resource, jsonText(filter.Fact))
-		}
-	case keyVisible:
-		target, _, _ := strings.Cut(filter.View, ".")
-		if _, ok := t.bindings[target]; !ok {
-			return usageError("bindings has no table for %s", jsonText(target))
-		}
+// atLeastOne and twoTerms are arities of a filter's parts or terms.
+const (
+	atLeastOne = -1
+	twoTerms   = 2
+)
 
-		return t.checkBound(target, *filter.Where)
-	case FilterConst, FilterAnd, FilterOr, FilterNot, FilterIsNull, FilterEq, FilterNe, FilterLt, FilterLe, FilterGt, FilterGe, FilterIn, FilterIntersects:
+// arityOf is how many parts and terms a filter of an op has, as SPEC.md section 12 writes it, and
+// so as the writer reads it; false for an op that isn't one.
+func arityOf(op FilterOp) (int, int, bool) {
+	switch op {
+	case FilterConst, FilterRelated, FilterUnrelated, FilterVisible:
+		return 0, 0, true
+	case FilterAnd, FilterOr:
+		return atLeastOne, 0, true
+	case FilterNot:
+		return 1, 0, true
+	case FilterIsNull:
+		return 0, 1, true
+	case FilterEq, FilterNe, FilterLt, FilterLe, FilterGt, FilterGe, FilterIn, FilterIntersects:
+		return 0, twoTerms, true
 	}
 
-	for _, part := range filter.Parts {
-		if err := t.checkBound(resource, part); err != nil {
+	return 0, 0, false
+}
+
+func arityMatches(want, got int) bool {
+	return got == want || (want == atLeastOne && got > 0)
+}
+
+// checkFilterShape checks a filter's op is known, with the parts and terms it has, and each term is one the writer can
+// write there: a `field` or `element` term only in a `related` filter's `where`.
+func checkFilterShape(filter Filter, path string, inRelated bool) error {
+	parts, terms, isKnown := arityOf(filter.Op)
+	if !isKnown {
+		return usageError("the scope's %s has op %s, which isn't a filter op", path, jsonText(filter.Op))
+	}
+
+	if !arityMatches(parts, len(filter.Parts)) || !arityMatches(terms, len(filter.Terms)) {
+		return usageError("the scope's %s, a %s filter, has %d parts and %d terms", path, filter.Op,
+			len(filter.Parts), len(filter.Terms))
+	}
+
+	for index, term := range filter.Terms {
+		if err := checkTerm(term, path+".Terms["+strconv.Itoa(index)+"]", inRelated); err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// checkFilter checks a filter is one the writer can write, so writing it can't fail: its shape (checkFilterShape), a
+// `where` where one is read, and the bindings holding every relation and delegated resource it reads. A scope's fields
+// are exported, so one built by hand can hold anything; path names the filter in the scope.
+func (t *PostgresTranslator) checkFilter(resource string, filter Filter, path string, inRelated bool) error {
+	if err := checkFilterShape(filter, path, inRelated); err != nil {
+		return err
+	}
+
+	for index, part := range filter.Parts {
+		if err := t.checkFilter(resource, part, path+".Parts["+strconv.Itoa(index)+"]", inRelated); err != nil {
+			return err
+		}
+	}
+
+	switch filter.Op {
+	case FilterRelated, FilterUnrelated:
+		return t.checkRelated(resource, filter, path)
+	case FilterVisible:
+		return t.checkVisible(filter, path)
+	case FilterConst, FilterAnd, FilterOr, FilterNot, FilterIsNull, FilterEq, FilterNe, FilterLt, FilterLe, FilterGt,
+		FilterGe, FilterIn, FilterIntersects:
+	}
+
+	return nil
+}
+
+func checkTerm(term Term, path string, inRelated bool) error {
+	switch term.Kind {
+	case TermColumn, TermValue:
+		return nil
+	case TermField, TermElement:
+		if inRelated {
+			return nil
+		}
+
+		return usageError("the scope's %s is a %s term outside a related filter's where", path, term.Kind)
+	}
+
+	return usageError("the scope's %s has kind %s, which isn't a term kind", path, jsonText(term.Kind))
+}
+
+func (t *PostgresTranslator) checkRelated(resource string, filter Filter, path string) error {
+	if _, ok := t.bindings[resource].Facts[filter.Fact]; !ok {
+		return usageError("bindings.%s.Facts has no relation for %s", resource, jsonText(filter.Fact))
+	}
+
+	if filter.Where == nil {
+		return usageError("the scope's %s, a %s filter, has no Where", path, filter.Op)
+	}
+
+	return t.checkFilter(resource, *filter.Where, path+".Where", true)
+}
+
+func (t *PostgresTranslator) checkVisible(filter Filter, path string) error {
+	target, _, _ := strings.Cut(filter.View, ".")
+	if _, ok := t.bindings[target]; !ok {
+		return usageError("bindings has no table for %s", jsonText(target))
+	}
+
+	// A bound resource is one of the policy's (NewPostgresTranslator checks)
+	if key := t.policy.resources[target].key; len(filter.Via) != len(key) {
+		return usageError("the scope's %s, a visible filter, has %d via columns for the %d of %s's key", path,
+			len(filter.Via), len(key), target)
+	}
+
+	if filter.Where == nil {
+		return usageError("the scope's %s, a visible filter, has no Where", path)
+	}
+
+	// The target's where reads the target row, not a relation row
+	return t.checkFilter(target, *filter.Where, path+".Where", false)
 }
 
 func columnOf(binding PostgresResource, alias, column string) string {
