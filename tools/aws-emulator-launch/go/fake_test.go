@@ -130,13 +130,20 @@ func (f fakes) serving(name string, lines ...string) (string, string, string) {
 
 	argsFile := filepath.Join(f.dir, name+".args")
 	pidFile := filepath.Join(f.dir, name+".pid")
-	script := []string{"echo \"$@\" > " + shellQuote(argsFile), "echo $$ > " + shellQuote(pidFile)}
+	script := []string{"echo \"$@\" > " + shellQuote(argsFile), writePid("$$", pidFile)}
 
 	for _, line := range lines {
 		script = append(script, "echo "+shellQuote(line))
 	}
 
 	return f.write(name, strings.Join(append(script, "exec sleep 30"), "\n")), argsFile, pidFile
+}
+
+// writePid is a script line that writes pid to pidFile. The pid is renamed into place, so a script killed while
+// writing it leaves no pid file rather than an empty one.
+func writePid(pid, pidFile string) string {
+	return "echo " + pid + " > " + shellQuote(pidFile+".tmp") + " && mv " + shellQuote(pidFile+".tmp") + " " +
+		shellQuote(pidFile)
 }
 
 func shellQuote(text string) string {
@@ -334,7 +341,7 @@ func TestStopKillsItWhenItIgnoresSIGTERM(t *testing.T) { //nolint:paralleltest /
 	// An ignored signal stays ignored across exec
 	binary := fake.write("stubborn", strings.Join([]string{
 		"trap '' TERM",
-		"echo $$ > " + shellQuote(pidFile),
+		writePid("$$", pidFile),
 		"echo " + shellQuote(line),
 		"exec sleep 30",
 	}, "\n"))
@@ -355,7 +362,7 @@ func TestStopReturnsWhenAProcessItStartedHoldsItsOutput(t *testing.T) { //nolint
 	// The background sleep keeps the emulator's output open after the emulator exits
 	binary := fake.write("orphans", strings.Join([]string{
 		"sleep 30 &",
-		"echo $! > " + shellQuote(pidFile),
+		writePid("$!", pidFile),
 		"echo " + shellQuote(line),
 		"trap 'exit 0' TERM",
 		"wait",
@@ -417,7 +424,7 @@ func (f fakes) silent(name, versionText string, versionCode int) (string, string
 	binary := f.write(name, strings.Join([]string{
 		`if [ "$1" = --version ]; then printf %s ` + shellQuote(versionText) + "; exit " +
 			strconv.Itoa(versionCode) + "; fi",
-		"echo $$ > " + shellQuote(pidFile),
+		writePid("$$", pidFile),
 		"echo " + shellQuote(`{"fields":{"message":"listening on 9297"}}`),
 		"exec sleep 30",
 	}, "\n"))
