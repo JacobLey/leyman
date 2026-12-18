@@ -67,6 +67,10 @@ const (
 	// postgres:18.6-trixie. The `postgres` service in `.devcontainer/docker-compose.yml` pins the same, which
 	// `check-parity` checks.
 	postgresImage = "postgres:18.6-trixie@sha256:74935e72241653ca55e0414067e6d8763aceb8a810eb51b452253ec3dcfc4336"
+	// openfga/openfga:v1.23.1 and ghcr.io/cerbos/cerbos:0.58.0, for lamassu's comparison report only: they run in
+	// `ComparisonReport` and nowhere else, with no devcontainer sidecar. Only bump to a release at least 7 days old.
+	openfgaImage = "openfga/openfga:v1.23.1@sha256:f13741663ffebe9ad606fe9f6ed8b38120f55555cf91cdc6e7f322f642517f54"
+	cerbosImage  = "ghcr.io/cerbos/cerbos:0.58.0@sha256:ef8fcc8b7a1b67fab17023113947b8f549a6225abca6cd693725242ad09322b4"
 	// Client tools (`psql`, `pg_dump`) from the PostgreSQL apt repository: `pg_dump` must be at least the server's
 	// major version. Keep in sync with `POSTGRES_MAJOR` in `.devcontainer/Dockerfile`.
 	postgresMajor = "18"
@@ -369,11 +373,12 @@ func (m *Ci) Docs(
 		Directory(workdir + "/docs/dist")
 }
 
-// Run genever, genever-go, xenever, lease-cache and juniper, and the tools each is compared to, through the same
-// probes or scenarios, for the reports on the docs site (`e2e/genever-comparison`, `e2e/genever-go-comparison`,
-// `e2e/xenever-comparison`, `e2e/lease-cache-comparison`, `e2e/juniper-comparison`): `genever.json`,
-// `genever-go.json`, `xenever.json`, `lease-cache.json` and `juniper.json`. lease-cache's scenarios run on Valkey,
-// bound as for `test`.
+// Run genever, genever-go, xenever, lease-cache, juniper and lamassu, and the tools each is compared to, through the
+// same probes, scenarios or cases, for the reports on the docs site (`e2e/genever-comparison`,
+// `e2e/genever-go-comparison`, `e2e/xenever-comparison`, `e2e/lease-cache-comparison`, `e2e/juniper-comparison`,
+// `e2e/lamassu-comparison`): `genever.json`, `genever-go.json`, `xenever.json`, `lease-cache.json`, `juniper.json` and
+// `lamassu.json`. lease-cache's scenarios run on Valkey, bound as for `test`. lamassu's cases run on Postgres, as for
+// `test`, and on OpenFGA and Cerbos, which only this run starts.
 //
 // Export them (`comparison-report --commit=<sha> export --path ./reports`) to publish them.
 func (m *Ci) ComparisonReport(
@@ -383,13 +388,19 @@ func (m *Ci) ComparisonReport(
 	// +optional
 	nxCache *dagger.Service,
 ) *dagger.Directory {
-	ran := withNxCache(m.installed(m.Source.WithoutDirectory(".changeset")), nxCache).
+	ran := withPostgres(withNxCache(m.installed(m.Source.WithoutDirectory(".changeset")), nxCache)).
 		WithServiceBinding("valkey", valkeyService()).
+		WithServiceBinding("openfga", openfgaService()).
+		WithServiceBinding("cerbos", cerbosService()).
+		WithEnvVariable("OPENFGA_URL", "http://openfga:8080").
+		WithEnvVariable("OPENFGA_IMAGE", openfgaImage).
+		WithEnvVariable("CERBOS_URL", "http://cerbos:3592").
+		WithEnvVariable("CERBOS_IMAGE", cerbosImage).
 		WithEnvVariable("COMPARISON_COMMIT", commit).
 		WithExec([]string{
 			"nx", "run-many", "-t", "comparison-report", "--parallel=1", "-p",
 			"@leyman/e2e-genever-comparison", "@leyman/e2e-genever-go-comparison", "@leyman/e2e-xenever-comparison",
-			"@leyman/e2e-lease-cache-comparison", "@leyman/e2e-juniper-comparison",
+			"@leyman/e2e-lease-cache-comparison", "@leyman/e2e-juniper-comparison", "@leyman/e2e-lamassu-comparison",
 		})
 
 	return dag.Directory().
@@ -397,7 +408,8 @@ func (m *Ci) ComparisonReport(
 		WithFile("genever-go.json", ran.File(workdir+"/e2e/genever-go-comparison/report/genever-go.json")).
 		WithFile("xenever.json", ran.File(workdir+"/e2e/xenever-comparison/report/xenever.json")).
 		WithFile("lease-cache.json", ran.File(workdir+"/e2e/lease-cache-comparison/report/lease-cache.json")).
-		WithFile("juniper.json", ran.File(workdir+"/e2e/juniper-comparison/report/juniper.json"))
+		WithFile("juniper.json", ran.File(workdir+"/e2e/juniper-comparison/report/juniper.json")).
+		WithFile("lamassu.json", ran.File(workdir+"/e2e/lamassu-comparison/report/lamassu.json"))
 }
 
 // Deploy the hosted Nx cache's Worker (`infra/nx-cache/worker`) to Cloudflare, with wrangler.
@@ -987,6 +999,38 @@ func valkeyService() *dagger.Service {
 		WithExposedPort(6379).
 		AsService(dagger.ContainerAsServiceOpts{
 			Args: []string{"valkey-server", "--save", "", "--appendonly", "no"},
+		})
+}
+
+// OpenFGA for lamassu's comparison report, with an in-memory datastore and the server's default limits, which the
+// report describes (`ListObjects` returns at most 1,000 objects).
+func openfgaService() *dagger.Service {
+	return dag.Container().
+		From(openfgaImage).
+		WithExposedPort(8080).
+		AsService(dagger.ContainerAsServiceOpts{
+			UseEntrypoint: true,
+			Args:          []string{"run", "--datastore-engine", "memory"},
+		})
+}
+
+// Cerbos's PDP for lamassu's comparison report: an in-memory store the report loads its policies and schema into through
+// the admin API (on, with the default credentials, for a PDP that lives as long as the run), and schema enforcement set
+// to reject, so a request whose attributes break the schema is denied.
+func cerbosService() *dagger.Service {
+	return dag.Container().
+		From(cerbosImage).
+		WithExposedPort(3592).
+		AsService(dagger.ContainerAsServiceOpts{
+			UseEntrypoint: true,
+			Args: []string{
+				"server",
+				"--set=storage.driver=sqlite3",
+				"--set=storage.sqlite3.dsn=:memory:",
+				"--set=server.adminAPI.enabled=true",
+				"--set=server.httpListenAddr=:3592",
+				"--set=schema.enforcement=reject",
+			},
 		})
 }
 
