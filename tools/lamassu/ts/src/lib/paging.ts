@@ -89,12 +89,15 @@ export interface PagingGate {
         request: { readonly views: readonly string[] }
     ) => Promise<Scope>;
     /**
-     * Checks the views asked for, and returns the resource's key columns and the columns a page may be ordered by: the
-     * key columns and those of the required views, with their types.
+     * Checks the resource, that the request has only the fields the call takes (in code-unit order), and the views asked
+     * for; returns the resource's key columns and the columns a page may be ordered by: the key columns and those of the
+     * required views, with their types.
      */
     readonly columnsOf: (
         resource: string,
-        request: PageViews
+        request: PageViews,
+        call: string,
+        fields: readonly string[]
     ) => Promise<{
         readonly key: readonly string[];
         readonly orderable: ReadonlyMap<string, TypeInfo>;
@@ -180,6 +183,28 @@ export interface Paging {
         }
     ) => Promise<number>;
 }
+
+// The fields of a page's request, and of a count's, in code-unit order. A count has no order, since a cursor of an
+// ordered page would not continue it, and keeps no rows, so it has no optional views
+const pageFields: readonly string[] = [
+    'after',
+    'batchSize',
+    'cursor',
+    'fetch',
+    'limit',
+    'maxFetches',
+    'optional',
+    'order',
+    'views',
+];
+const countFields: readonly string[] = [
+    'after',
+    'batchSize',
+    'cursor',
+    'fetch',
+    'maxFetches',
+    'views',
+];
 
 const isPositiveInteger = (value: unknown): value is number =>
     Number.isSafeInteger(value) && (value as number) > 0;
@@ -348,7 +373,12 @@ export const createPaging = (gate: PagingGate): Paging => {
         limit: number | null,
         onVisible: (row: Row) => void
     ): Promise<{ readonly count: number; readonly nextCursor: Cursor | null }> => {
-        const { key: keyColumns, orderable } = await gate.columnsOf(resource, options);
+        const { key: keyColumns, orderable } = await gate.columnsOf(
+            resource,
+            options,
+            limit === null ? 'countVisible' : 'page',
+            limit === null ? countFields : pageFields
+        );
         const order = checkOrder(options.order, orderable);
         // A position: the key, then the order columns the key doesn't hold
         const columns = [
@@ -494,10 +524,6 @@ export const createPaging = (gate: PagingGate): Paging => {
             resource: string,
             options: Walk & { readonly batchSize: number }
         ): Promise<{ readonly count: number; readonly nextCursor: Cursor | null }> => {
-            // A count has no order: a cursor of an ordered page would not continue it
-            if (options.order !== undefined) {
-                throw new LamassuUsageError('countVisible takes no order');
-            }
             // Counted, not kept
             const { count, nextCursor } = await walk(resource, options, null, () => {});
             return Object.freeze({ count, nextCursor });
@@ -509,7 +535,7 @@ export const createPaging = (gate: PagingGate): Paging => {
                 readonly count: (scope: Scope) => number | Promise<number>;
             }
         ): Promise<number> => {
-            await gate.columnsOf(resource, options);
+            await gate.columnsOf(resource, options, 'countExact', ['count', 'views']);
             // Judged from the policy, never from this request's facts: an endpoint that counts either works for every
             // principal of a kind or for none. A scope exact by the policy is exact at run time.
             const widened = gate.staticWidening(resource, options.views);
@@ -518,7 +544,7 @@ export const createPaging = (gate: PagingGate): Paging => {
                     `countExact needs an exact scope, and ${resource} is widened at ${widened.map(leaf => leaf.path).join(', ')}`
                 );
             }
-            const scope = await gate.scope(resource, options);
+            const scope = await gate.scope(resource, { views: options.views });
             const counted: unknown = await options.count(scope);
             if (!Number.isSafeInteger(counted) || (counted as number) < 0) {
                 throw new LamassuLoaderError(

@@ -560,7 +560,7 @@ suite('buildPolicy', () => {
             await expect(
                 // @ts-expect-error -- a scope has no optional views
                 gate.scope('document', { views: ['body'], optional: ['envelope'] })
-            ).to.be.rejectedWith(LamassuUsageError, 'only required views');
+            ).to.be.rejectedWith(LamassuUsageError, 'A scope request takes views, not "optional"');
         });
 
         test('Types gated rows by the views asked for', async () => {

@@ -2702,3 +2702,128 @@ suite('gate', () => {
         });
     });
 });
+
+suite('Read requests', () => {
+    const views = ['envelope'];
+    const fetch = (): readonly unknown[] => [];
+    const viewsOnly = 'takes optional, views, not "optonal"';
+    const calls: readonly (readonly [
+        call: string,
+        message: string,
+        run: (gate: AnyGate, request: Readonly<Record<string, unknown>>) => Promise<unknown>,
+    ])[] = [
+        [
+            'filter',
+            viewsOnly,
+            async (gate, request) => gate.filter('document', [d1], request as never),
+        ],
+        [
+            'require',
+            viewsOnly,
+            async (gate, request) => gate.require('document', [d1], request as never),
+        ],
+        [
+            'read',
+            viewsOnly,
+            async (gate, request) => gate.read('document', { id: 'd1' }, request as never),
+        ],
+        [
+            'explain',
+            viewsOnly,
+            async (gate, request) => gate.explain('document', [d1], request as never),
+        ],
+        [
+            'fromCopies',
+            viewsOnly,
+            async (gate, request) => gate.fromCopies('document', [d1], request as never),
+        ],
+        [
+            'fromKeys',
+            'takes mode, optional, views, not "optonal"',
+            async (gate, request) =>
+                gate.fromKeys('document', [{ id: 'd1' }], { mode: 'filter', ...request } as never),
+        ],
+        [
+            'scope',
+            'takes views, not "optonal"',
+            async (gate, request) => gate.scope('document', request as never),
+        ],
+        [
+            'page',
+            'takes after, batchSize, cursor, fetch, limit, maxFetches, optional, order, views, not "optonal"',
+            async (gate, request) =>
+                gate.page('document', {
+                    fetch,
+                    limit: 1,
+                    maxFetches: 1,
+                    cursor: 'unsafePlain',
+                    ...request,
+                } as never),
+        ],
+        [
+            'countVisible',
+            'takes after, batchSize, cursor, fetch, maxFetches, views, not "optonal"',
+            async (gate, request) =>
+                gate.countVisible('document', {
+                    fetch,
+                    batchSize: 1,
+                    maxFetches: 1,
+                    cursor: 'unsafePlain',
+                    ...request,
+                } as never),
+        ],
+        [
+            'countExact',
+            'takes count, views, not "optonal"',
+            async (gate, request) =>
+                gate.countExact('document', { count: () => 0, ...request } as never),
+        ],
+    ];
+
+    for (const [call, message, run] of calls) {
+        test(`${call} refuses a field it doesn't take, naming it, before loading anything`, async () => {
+            const { gate, log } = gateOf();
+            await expect(run(gate, { views, optonal: ['body'] })).to.be.rejectedWith(
+                LamassuUsageError,
+                `A ${call} request ${message}`
+            );
+            expect(log).to.deep.equal([]);
+        });
+    }
+
+    test('A request with no views names the misspelt field rather than the missing views', async () => {
+        const { gate } = gateOf();
+        await expect(
+            gate.filter('document', [d1], { optonal: ['envelope'] } as never)
+        ).to.be.rejectedWith(
+            LamassuUsageError,
+            'A filter request takes optional, views, not "optonal"'
+        );
+    });
+
+    test('An unknown resource is refused before the fields', async () => {
+        const { gate } = gateOf();
+        await expect(
+            gate.filter('nothing' as never, [d1], { views, optonal: [] } as never)
+        ).to.be.rejectedWith(LamassuUsageError, 'nothing');
+    });
+
+    test('The reason of an unsafe call is its only field', async () => {
+        const { gate } = gateOf({
+            principal: { kind: 'unbounded-service', name: 'n', reason: 'r', scope: [] },
+        });
+        const reason = { reason: 'migration', resaon: 'typo' };
+        await expect(gate.unsafeBypass('document', [d1], reason)).to.be.rejectedWith(
+            LamassuUsageError,
+            'A unsafeBypass request takes reason, not "resaon"'
+        );
+        await expect(gate.unsafeUncheckedAggregate('document', reason, () => 0)).to.be.rejectedWith(
+            LamassuUsageError,
+            'A unsafeUncheckedAggregate request takes reason, not "resaon"'
+        );
+        await expect(gate.unsafeRawWrite('document', reason, () => 0)).to.be.rejectedWith(
+            LamassuUsageError,
+            'A unsafeRawWrite request takes reason, not "resaon"'
+        );
+    });
+});

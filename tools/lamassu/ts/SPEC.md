@@ -433,10 +433,17 @@ snapshot, never from the row again. A loaded row is kept, in the memo, as the lo
 whose object changes while the gate awaits a loader (an ORM refreshing an entity in place, say) changes nothing the
 gate decides or returns: a returned row holds exactly the values it was decided on.
 
+**Request fields.** A call's request (its `{views, optional?}`, a walk's or count's options, an unsafe call's
+`{reason}`) has only the fields the call takes, as a write request has only its op's (section 14.3): when it is an
+object, a field it doesn't take is a `usage` error naming the first other, in code-unit order, so a misspelt field
+fails rather than being ignored. `filter`, `require`, `read`, `explain` and `fromCopies` take `views` and `optional`;
+`fromKeys` those and `mode`; `scope` only `views`; `unsafeBypass` and `unsafeUncheckedAggregate` (and `unsafeRawWrite`,
+section 14.3) only `reason`; `page`, `countVisible` and `countExact` the options section 7.7 lists for them.
+
 A call checks its arguments before reading any row, so a `usage` error wins over a `row` error: the resource, then the
-views (or, for `unsafeBypass` and `unsafeUncheckedAggregate`, the reason), then that `rows` is a list (for `read`, the
-key, then that the gate has a `load` for the resource; for `fromKeys`, that the keys are a list, then each key in order,
-then, when there is one, that the gate has a `load`), then each row in order.
+request's fields, then the views (or, for `unsafeBypass` and `unsafeUncheckedAggregate`, the reason), then that `rows`
+is a list (for `read`, the key, then that the gate has a `load` for the resource; for `fromKeys`, that the keys are a
+list, then each key in order, then, when there is one, that the gate has a `load`), then each row in order.
 
 - `filter(resource, rows, {views, optional?})` returns the visible rows, in order, and how many were dropped.
 - `require(resource, rows, {views, optional?})` returns every row, or fails (`denied`) carrying the verdict of every
@@ -671,7 +678,8 @@ comes before the cursor isn't checked, for the reason above.) Each takes `{views
   fetches ran out first. `nextCursor` may be the position of a row the principal can't see.
 - `countVisible(resource, {views, fetch, cursor, batchSize, maxFetches, after?})` does the same without a limit and
   returns `{count, nextCursor}`, so a count over more than `maxFetches` batches continues from `nextCursor`. A count has
-  no order: one given is `usage`, and its fetcher is asked with `order` `[]`.
+  no order and no optional views: either given is `usage`, as any field a call doesn't take is (section 7.3), and its
+  fetcher is asked with `order` `[]`.
 
 **Order.** A page's `order` is a list of `{column, direction, nulls?}`, `direction` `asc` or `desc`; without one, the
 order is the fetcher's own. Rows come in the order of the first column, then the next for rows equal in it, and so on,
@@ -1303,8 +1311,8 @@ keep; the gate's behaviour doesn't depend on them:
   transaction it runs in), so an `all-or-nothing` approval writes every row or none; a retry takes a new gate.
 
 `unsafeRawWrite(resource, {reason}, write)` is for a write the gate doesn't decide, such as a migration. The resource
-must be one of the policy's, the reason non-blank and `write` a function of the host language with no arguments (else
-`usage`, in that order); then the gate is spent, a raw-write entry audited (section 7.6), and `write` called, its result
+must be one of the policy's, its options only `{reason}` (section 7.3), the reason non-blank and `write` a function of
+the host language with no arguments (else `usage`, in that order); then the gate is spent, a raw-write entry audited (section 7.6), and `write` called, its result
 returned.
 
 **Locking is the app's.** Between `authorize` and the applier, another request can change what was decided on: revoke
@@ -1324,6 +1332,10 @@ Breaking, so a 0.2 document must name 0.3:
   positions (a row whose order values changed between fetches) is skipped rather than failing the call. Unordered
   walks are unchanged, since their positions are keys. A batch's candidates are all checked before any is gated, and
   a repeated key fails the call before its batch is gated.
+
+- A read call's request, a walk's or count's options and an unsafe call's `{reason}` refuse a field the call doesn't
+  take (`usage`, the first other in code-unit order), as a write request already did (section 7.3). `countVisible`
+  refuses `optional`, which it read and decided but never returned.
 
 Added: the test vectors' paging calls may move rows between fetches (`moves`, section 11).
 

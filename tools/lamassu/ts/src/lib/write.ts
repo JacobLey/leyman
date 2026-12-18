@@ -11,7 +11,7 @@ import type { RuntimeValue } from '#internal/lib/types.js';
 import type { DecidedBy, Key, Verdict } from '#internal/lib/verdict.js';
 import { byCodeUnit } from '#internal/lib/document.js';
 import { LamassuApplyError, LamassuUsageError } from '#internal/lib/errors.js';
-import { own } from '#internal/lib/own.js';
+import { onlyFields, own } from '#internal/lib/own.js';
 import { pick, shapeRow } from '#internal/lib/prepared.js';
 import { checkValue } from '#internal/lib/types.js';
 
@@ -369,25 +369,6 @@ interface Parsed {
     readonly patch: Row;
     readonly views: ResultViews;
 }
-
-/**
- * Checks a request has only the fields its op takes, so none is silently ignored.
- *
- * @param request - the request as handed in
- * @param op - its op, for the error
- * @param fields - the fields it may have, in code-unit order
- * @throws {LamassuUsageError} naming the first other field, in code-unit order
- */
-const onlyFields = (request: Row, op: string, fields: readonly string[]): void => {
-    const extra = Object.keys(request)
-        .toSorted(byCodeUnit)
-        .find(field => !fields.includes(field));
-    if (extra !== undefined) {
-        throw new LamassuUsageError(
-            `A ${op} request takes ${fields.join(', ')}, not ${JSON.stringify(extra)}`
-        );
-    }
-};
 
 const requestOf = (request: unknown, call: string): Row => {
     if (!isRecord(request)) {

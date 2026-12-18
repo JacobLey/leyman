@@ -729,7 +729,10 @@ suite('Paging', () => {
                 maxFetches: 1,
                 cursor: 'unsafePlain',
             } as never)
-        ).to.be.rejectedWith(LamassuUsageError, 'countVisible takes no order');
+        ).to.be.rejectedWith(
+            LamassuUsageError,
+            'A countVisible request takes after, batchSize, cursor, fetch, maxFetches, views, not "order"'
+        );
     });
 
     test('Orders only by a scalar column', async () => {

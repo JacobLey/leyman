@@ -27,7 +27,7 @@ import {
     LamassuUsageError,
 } from '#internal/lib/errors.js';
 import { evaluate, isUnknown, isWaiting, unknownOf } from '#internal/lib/evaluate.js';
-import { own } from '#internal/lib/own.js';
+import { onlyFields, own } from '#internal/lib/own.js';
 import { createPaging } from '#internal/lib/paging.js';
 import { pick, shapeRow } from '#internal/lib/prepared.js';
 import { checkPrincipal } from '#internal/lib/principal.js';
@@ -315,6 +315,9 @@ const isProvided = (
 const duplicateOf = (names: readonly string[]): string | undefined =>
     names.find((name, index) => names.indexOf(name) !== index);
 
+// The fields of a request that only asks for views
+const viewFields: readonly string[] = ['optional', 'views'];
+
 const viewRequest = (
     resource: CompiledResource,
     request: ViewRequest
@@ -488,6 +491,9 @@ const rowList = (rows: unknown): readonly unknown[] => {
  * @throws {LamassuUsageError} when there is no reason, or it is blank
  */
 const unsafeReason = (call: string, options: unknown): string => {
+    if (isRecord(options)) {
+        onlyFields(options, call, ['reason']);
+    }
     if (!isRecord(options) || typeof options.reason !== 'string' || isBlank(options.reason)) {
         throw new LamassuUsageError(`${call} needs a reason, which goes to the audit sink`);
     }
@@ -1628,9 +1634,34 @@ export const createRuntimeGate = (
         },
     });
 
+    /**
+     * Checks a read call's resource, then that its request has only the fields the call takes (SPEC.md section 7.3).
+     * A request that isn't an object is left to the views' check, which says what it needs.
+     *
+     * @param resourceName - the resource asked for
+     * @param request - the request as handed in
+     * @param call - the call, for the error
+     * @param fields - the fields it may have, in code-unit order
+     * @returns the resource, as compiled
+     * @throws {LamassuUsageError} for an unknown resource, or a field the call doesn't take
+     */
+    const readRequest = (
+        resourceName: string,
+        request: unknown,
+        call: string,
+        fields: readonly string[] = viewFields
+    ): CompiledResource => {
+        const resource = resourceOf(policy, resourceName);
+        if (isRecord(request)) {
+            onlyFields(request, call, fields);
+        }
+        return resource;
+    };
+
     const gate: Omit<RuntimeGate, keyof Paging> = {
         filter: async (resourceName, rows, request) => {
             await ready();
+            readRequest(resourceName, request, 'filter');
             const { results } = await gated(resourceName, rows, request);
             const visible = results.filter((row): row is Row => row !== null);
             return freeze({
@@ -1640,6 +1671,7 @@ export const createRuntimeGate = (
         },
         require: async (resourceName, rows, request) => {
             await ready();
+            readRequest(resourceName, request, 'require');
             const { results, units, required, views } = await gated(resourceName, rows, request);
             const denied = units.filter(
                 (unit, index) => index % views < required && unit.verdict!.decision !== 'allow'
@@ -1651,7 +1683,7 @@ export const createRuntimeGate = (
         },
         read: async (resourceName, key, request) => {
             await ready();
-            const resource = resourceOf(policy, resourceName);
+            const resource = readRequest(resourceName, request, 'read');
             viewRequest(resource, request);
             const prepared = checkKey(resource, key, 'read');
             const loaded = await loadRows(resource, new Map([[prepared.keyId, prepared.key]]));
@@ -1667,13 +1699,9 @@ export const createRuntimeGate = (
         },
         scope: async (resourceName, request) => {
             await ready();
-            const resource = resourceOf(policy, resourceName);
-            const { required, optional } = viewRequest(resource, request);
-            if (optional.length > 0) {
-                throw new LamassuUsageError(
-                    'scope takes only required views: an optional view has no filter'
-                );
-            }
+            // Only required views: an optional view has no filter
+            const resource = readRequest(resourceName, request, 'scope', ['views']);
+            const { required } = viewRequest(resource, request);
             const views = required.map(view => view.name);
             // Viewer facts load through the gate's memo, so the scope and the gate read one value
             for (const name of scopeViewerFacts(policy, resource.name, views, play, scope)) {
@@ -1698,14 +1726,14 @@ export const createRuntimeGate = (
         },
         explain: async (resourceName, rows, request) => {
             await ready();
-            const resource = resourceOf(policy, resourceName);
+            const resource = readRequest(resourceName, request, 'explain');
             const { required, optional } = viewRequest(resource, request);
             const { units } = await decide(resource, rows, [...required, ...optional], 'explain');
             return freeze(units.map(unit => unit.verdict!));
         },
         fromCopies: async (resourceName, copies, request) => {
             await ready();
-            const resource = resourceOf(policy, resourceName);
+            const resource = readRequest(resourceName, request, 'fromCopies');
             const { required, optional } = viewRequest(resource, request);
             const views = [...required, ...optional];
             const { prepared, units } = await decide(resource, copies, views, 'copy');
@@ -1752,7 +1780,11 @@ export const createRuntimeGate = (
         },
         fromKeys: async (resourceName, keys, request) => {
             await ready();
-            const resource = resourceOf(policy, resourceName);
+            const resource = readRequest(resourceName, request, 'fromKeys', [
+                'mode',
+                'optional',
+                'views',
+            ]);
             const { required } = viewRequest(resource, request);
             // Whether a denied row throws is always the caller's explicit choice
             const mode = own(request, 'mode');
@@ -1841,9 +1873,9 @@ export const createRuntimeGate = (
         ...gate,
         ...createPaging({
             scope: gate.scope,
-            columnsOf: async (resourceName, request) => {
+            columnsOf: async (resourceName, request, call, fields) => {
                 await ready();
-                const resource = resourceOf(policy, resourceName);
+                const resource = readRequest(resourceName, request, call, fields);
                 const { required } = viewRequest(resource, request);
                 const orderable = new Set([
                     ...resource.key,

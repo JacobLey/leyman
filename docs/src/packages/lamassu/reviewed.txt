@@ -3,8 +3,8 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- lamassu`, never by hand.
 17949c5be85d8d722e9c9889e92760cc36d83c9cd210de962b8537dc60c0e4fc  tools/lamassu/go/README.md
-9aaa0d7b728e3406718050b42c76630429572da662d5462b5aeedb14e0a7937d  tools/lamassu/ts/README.md
-e86b10ce713c7beb506a60224d09a47e02f4f1bd44591f2ed8f5d88e9527240f  tools/lamassu/ts/SPEC.md
+f508c73d1af498a9013ac920436fffcc5d92c5c033a7f58258eb23ebfa7b0972  tools/lamassu/ts/README.md
+1884b033ee386ef649a8c2c593ba10ef0a567e33c57f16e286c724c4eba2c13b  tools/lamassu/ts/SPEC.md
 5b2f6391227ceb1a6178d02e8c65df82bca27847f6b423a775d6bfeee810f8ec  tools/lamassu/ts/WHY-LAMASSU.md
 bb2bb24d4ef698f7907502145b07e3c17d36cbc28fdd4d918ab0defdfd7d3795  tools/lamassu/ts/dist/lamassu.d.ts
 810ddd6f0960b28c8bca0475d4eefea575c0f9dd79cb36342b924af8df82bf0d  tools/lamassu/ts/dist/lib/analyze.d.ts
@@ -16,7 +16,7 @@ ece9eec1d96550dff5d0ca40e5dd50d98cd7aa6f35ba9db53cfcf023c4936de7  tools/lamassu/
 2fbf9427811dcac377deb00ef8af4bb4a389281fd74edefda31a35e1dda0b8c9  tools/lamassu/ts/dist/lib/evaluate.d.ts
 d566e68a4b4f271152e0f932592cd4d73d4db790beebaba012edb7d36606eb20  tools/lamassu/ts/dist/lib/gate.d.ts
 d5c4000d6abe726ff75a86e110523eef0ffbb46be17cd287aa50473574143956  tools/lamassu/ts/dist/lib/memory.d.ts
-aa22a9b89bc4afaa3f20a8c77faf55ec00bac4460e286bab2906bdd33835fbaf  tools/lamassu/ts/dist/lib/paging.d.ts
+297ed037c5567a02d832415a277eb6a78d033d10c1cc68edd51c1e8ebc5a6a96  tools/lamassu/ts/dist/lib/paging.d.ts
 a3c0a21c6fbf5cc6e02b5bbb4af0f7d305960c65925a0de5ab27cf619947b8c1  tools/lamassu/ts/dist/lib/policy.d.ts
 9ab0e2e36b32191186a4fadccd6f02b860269f061d7be58f0eae7472817f2c7a  tools/lamassu/ts/dist/lib/postgres.d.ts
 5ffd1d94a76fd15f56f370f56ca2f708d9ded46f698c4bdac43d3927685a7cd5  tools/lamassu/ts/dist/lib/prepared.d.ts
