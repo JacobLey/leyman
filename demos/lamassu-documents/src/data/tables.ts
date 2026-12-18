@@ -19,6 +19,11 @@ export const orgAdmins = pgTable('org_admins', {
     orgId: integer('org_id').notNull(),
 });
 
+export const workspaces = pgTable('workspaces', {
+    id: integer().primaryKey(),
+    orgId: integer('org_id').notNull(),
+});
+
 export const orgClosure = pgTable('org_closure', {
     ancestorId: integer('ancestor_id').notNull(),
     descendantId: integer('descendant_id').notNull(),

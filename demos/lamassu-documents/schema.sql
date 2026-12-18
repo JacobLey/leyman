@@ -11,7 +11,8 @@ CREATE TABLE org_closure (
     PRIMARY KEY (ancestor_id, descendant_id)
 );
 CREATE INDEX org_closure_descendant ON org_closure (descendant_id, ancestor_id);
-CREATE TABLE workspaces (id int PRIMARY KEY, org_id int NOT NULL REFERENCES orgs (id));
+-- Unique on (id, org_id) too, so a document can reference the pair: its org is its workspace's.
+CREATE TABLE workspaces (id int PRIMARY KEY, org_id int NOT NULL REFERENCES orgs (id), UNIQUE (id, org_id));
 CREATE TABLE users (id int PRIMARY KEY, suspended boolean NOT NULL DEFAULT false);
 CREATE TABLE memberships (
     user_id int NOT NULL REFERENCES users (id),
@@ -50,7 +51,9 @@ CREATE TABLE documents (
     created_by int NOT NULL REFERENCES users (id),
     created_at bigint NOT NULL,
     archived_at bigint,
-    title text NOT NULL
+    title text NOT NULL,
+    -- A document belongs to its workspace's org: the org decides which admins see, archive and delete it
+    FOREIGN KEY (workspace_id, org_id) REFERENCES workspaces (id, org_id)
 );
 CREATE INDEX documents_workspace ON documents (workspace_id, id);
 CREATE INDEX documents_org ON documents (org_id, id);

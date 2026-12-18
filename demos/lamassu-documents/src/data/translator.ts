@@ -5,7 +5,7 @@ import { documentsPolicy } from '#internal/lib/policy.js';
 
 /**
  * Where each resource and relational fact is in `schema.sql`. A column not listed has its policy name. The relations
- * are the closures and share tables the loaders read, so the SQL the translator writes selects what the gate decides.
+ * are the closures, share tables and workspaces the loaders read, so the SQL the translator writes selects what the gate decides.
  */
 export const documentsBindings = {
     folder: {
@@ -48,6 +48,11 @@ export const documentsBindings = {
                 fields: { expiresAt: 'expires_at' },
             },
             legalHold: { table: 'legal_holds', key: { id: 'document_id' } },
+            workspace: {
+                table: 'workspaces',
+                key: { workspaceId: 'id' },
+                fields: { orgId: 'org_id' },
+            },
         },
     },
 } as const satisfies PostgresBindings<DocumentsPolicy>;

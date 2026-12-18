@@ -78,8 +78,8 @@ export interface Locks {
 
 /**
  * The gate's sources on the pg driver: every loader a plain parameterized query, one per batch of keys, ending in the
- * lock clause given. Closures and folders are never locked: they change rarely, and a write reads them as they were
- * when it loaded them. A legal hold's absence can't be locked either; placing a hold locks the document instead.
+ * lock clause given. Closures, folders and workspaces are never locked: they change rarely, and a write reads them as
+ * they were when it loaded them; a document's org is its workspace's in the database too, by a foreign key. A legal hold's absence can't be locked either; placing a hold locks the document instead.
  *
  * @param query - the pool's queries, or a transaction's
  * @param locks - the lock clauses
@@ -195,6 +195,17 @@ export const pgSources = (query: Query, locks: Locks): Sources<DocumentsPolicy> 
                             keys.map(key => key.id),
                             rows.map(row => [row.id, true]),
                             false
+                        );
+                    },
+                    workspace: async keys => {
+                        const rows = await query<{ id: number; orgId: number }>(
+                            'SELECT id, org_id AS "orgId" FROM workspaces WHERE id = ANY($1)',
+                            [keys.map(key => key.workspaceId)]
+                        );
+                        return answerEach(
+                            keys.map(key => key.workspaceId),
+                            rows.map(({ id, orgId }) => [id, { orgId }]),
+                            null
                         );
                     },
                 },

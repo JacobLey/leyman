@@ -23,6 +23,7 @@ import {
     orgAdmins,
     orgClosure,
     users,
+    workspaces,
 } from '#internal/data/tables.js';
 import { documentsTranslator } from '#internal/data/translator.js';
 
@@ -221,6 +222,19 @@ export const drizzleSources = (
             false
         );
     };
+    const workspacesById = async (
+        keys: readonly number[]
+    ): Promise<({ readonly orgId: number } | null)[]> => {
+        const rows = await db
+            .select({ id: workspaces.id, orgId: workspaces.orgId })
+            .from(workspaces)
+            .where(inArray(workspaces.id, keys));
+        return answerEach(
+            keys,
+            rows.map(({ id, orgId }) => [id, { orgId }]),
+            null
+        );
+    };
     const foldersById = async (
         keys: readonly number[]
     ): Promise<readonly (Unchecked<FolderRow> | null)[]> => {
@@ -287,6 +301,7 @@ export const drizzleSources = (
                                 )
                         ),
                     legalHold: async keys => legalHoldsOf(keys.map(key => key.id)),
+                    workspace: async keys => workspacesById(keys.map(key => key.workspaceId)),
                 },
             },
         },

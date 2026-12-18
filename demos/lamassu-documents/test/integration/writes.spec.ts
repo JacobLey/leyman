@@ -319,6 +319,40 @@ const writeSuite = <Statement extends readonly unknown[]>(
             );
 
             withData.test(
+                "Refuses a create in another org than its workspace's, or sent to an org",
+                async ({ pool, db }) => {
+                    const decide = async (row: {
+                        readonly orgId?: number;
+                        readonly recipientOrgId?: number;
+                    }) =>
+                        module.transaction({ pool, db }, async write =>
+                            gateFor(ada, write.sources).authorize('document', {
+                                op: 'create',
+                                row: { ...newDocument(100), ...row },
+                                views: [],
+                            })
+                        );
+                    expect(await decide({})).to.have.property('outcome', 'approved');
+                    // An org above workspace 2's would hide it from org 2's own admins
+                    const above = await decide({ orgId: 1 });
+                    expect(above).to.have.property('outcome', 'forbidden');
+                    expect(above).to.have.deep.nested.property('verdicts[0].reasons', [
+                        'org-not-workspaces',
+                    ]);
+                    // Another org's would hand its archive and delete to that org's admins
+                    expect(await decide({ orgId: 6 })).to.have.deep.nested.property(
+                        'verdicts[0].reasons',
+                        ['org-not-workspaces']
+                    );
+                    // A recipient would put it in another org's list
+                    expect(await decide({ recipientOrgId: 5 })).to.have.deep.nested.property(
+                        'verdicts[0].reasons',
+                        ['sent-at-create']
+                    );
+                }
+            );
+
+            withData.test(
                 'Rolls back every row of an approval when one conflicts',
                 async ({ pool, db }) => {
                     const applied = await module.transaction({ pool, db }, async write => {
@@ -464,6 +498,26 @@ const writeSuite = <Statement extends readonly unknown[]>(
                         title: 'Via the gate',
                         archivedAt: null,
                     });
+                }
+            );
+
+            withData.test(
+                "Refuses a document whose org is not its workspace's, written around the gate",
+                async ({ pool }) => {
+                    const client = await pool.connect();
+                    try {
+                        await client.query('BEGIN');
+                        await client.query("SET LOCAL authz.plan = 'test'");
+                        await expect(
+                            client.query(
+                                "INSERT INTO documents (id, workspace_id, org_id, created_by, created_at, title) VALUES (100, 2, 6, $1, $2, 'Elsewhere')",
+                                [users.ada, NOW]
+                            )
+                        ).to.be.rejectedWith(Error, 'documents_workspace_id_org_id_fkey');
+                    } finally {
+                        await client.query('ROLLBACK');
+                        client.release();
+                    }
                 }
             );
 

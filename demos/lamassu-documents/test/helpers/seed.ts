@@ -255,6 +255,10 @@ export const relationRows = {
         })
     ),
     legalHold: [...legalHolds].map((id): RelationRow => ({ key: { id } })),
+    workspace: orgs
+        .keys()
+        .map((id): RelationRow => ({ key: { workspaceId: id }, fields: { orgId: id } }))
+        .toArray(),
 };
 
 /**

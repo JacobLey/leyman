@@ -62,6 +62,12 @@ export const documentsSchema = defineSchema({
                     relation: 'keyAndSubject',
                 },
                 legalHold: { key: 'id', type: 'boolean', relation: 'key' },
+                // The document's workspace, for the org it belongs to: a document's org is its workspace's
+                workspace: {
+                    key: 'workspaceId',
+                    type: { fields: { orgId: 'integer' }, nullable: true },
+                    relation: 'key',
+                },
             },
             views: {
                 envelope: [
@@ -88,7 +94,9 @@ export const documentsSchema = defineSchema({
  * Who may write a document, of those who see it: its author, members of its workspace and admins of its org (or of one
  * above) update it, the rest (sharees, and those who see its folder) only read it. Its author and members may rename
  * it, to anything but a blank title; members may file it in a folder they see; admins may archive it, after which
- * nobody sees it, and delete it. A member creates documents of their own in their workspace, and must see each.
+ * nobody sees it, and delete it. A member creates documents of their own in their workspace, and must see each. A new
+ * document belongs to its workspace's org, since its org decides which admins see, archive and delete it, and is sent
+ * to no org: no op sends a document, so a create can't either, or a member could put one in another org's list.
  */
 export const documentsPolicy = buildPolicy(documentsSchema, {
     folder: $ => ({
@@ -122,6 +130,9 @@ export const documentsPolicy = buildPolicy(documentsSchema, {
             $.eq($.col('createdBy'), $.subject()),
             $.in($.col('workspaceId'), $.fact('memberWorkspaces'))
         );
+        // Unknown, for a workspace that doesn't exist, which denies too
+        const otherOrg = $.ne($.col('orgId'), $.field('workspace', 'orgId'));
+        const sent = $.not($.isNull($.col('recipientOrgId')));
         return {
             views: {
                 envelope: {
@@ -169,6 +180,10 @@ export const documentsPolicy = buildPolicy(documentsSchema, {
                 create: {
                     rules: {
                         allow: [$.rule('ownInWorkspace', inOwnWorkspace)],
+                        deny: [
+                            $.rule('otherOrg', otherOrg, { reason: 'org-not-workspaces' }),
+                            $.rule('sent', sent, { reason: 'sent-at-create' }),
+                        ],
                     },
                     after: { keepsVisible: 'envelope' },
                 },

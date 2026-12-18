@@ -1,6 +1,7 @@
 import type { Context } from 'mocha';
 import type { DocumentRow } from '@leyman/demo-lamassu-documents';
 import type { Library, Report, Run } from '@leyman/e2e-lamassu-comparison';
+import type { PolicyDocument } from 'lamassu';
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { createServer } from 'node:http';
@@ -26,6 +27,7 @@ import {
 import { expect } from '@leyman/expect';
 import { createGate } from 'lamassu';
 import { before, beforeEach, suite, test } from 'mocha-chain';
+import { writePolicy } from '#internal/policy.js';
 import { generateSchema, schemaFile } from '#test/zenstack-generate.js';
 
 const options = {
@@ -376,6 +378,20 @@ suite('searchFetcher', () => {
         );
 
         expect([...first, ...next].map(({ id }) => id)).to.deep.equal(expected.map(({ id }) => id));
+    });
+});
+
+suite('writePolicy', () => {
+    test("reads as the demo's policy does", () => {
+        // Its views are a copy of the demo's, kept by hand beside writes of its own
+        const viewsOf = (policy: { readonly document: PolicyDocument }) =>
+            Object.fromEntries(
+                Object.entries(policy.document.resources).map(([name, resource]) => [
+                    name,
+                    resource.views,
+                ])
+            );
+        expect(viewsOf(writePolicy)).to.deep.equal(viewsOf(documentsPolicy));
     });
 });
 

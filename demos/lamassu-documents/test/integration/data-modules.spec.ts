@@ -138,5 +138,17 @@ for (const name of moduleNames) {
                 keys: documentRows.map(({ id }) => ({ id })),
             });
         });
+
+        withData.test("Loads a workspace's org as workspaces holds it", async ({ modules }) => {
+            await checkRelation({
+                policy: documentsPolicy,
+                resource: 'document',
+                fact: 'workspace',
+                load: modules[name].sources.resources.document.facts.workspace,
+                relation: relationRows.workspace,
+                // And a workspace that doesn't exist
+                keys: [1, 6, 99].map(workspaceId => ({ workspaceId })),
+            });
+        });
     });
 }
