@@ -16,7 +16,7 @@ test-ci     # verify: lint + build + test + coverage-report — what CI runs
 
 Tests run against compiled `dist/`, so a test run always rebuilds first (cached when unchanged).
 
-To run one test, use the play button in VS Code ([`vscode-tests`](../../../leyman/vscode-tests/README.md)), or the commands in the [debugging skill](../debugging/SKILL.md#running-a-single-test-file).
+To run one test, use the play button in VS Code ([`vscode-tests`](../../../leyman/vscode-tests/README.md)), or the commands in the [debugging skill](../debugging/SKILL.md#running-a-single-test-file). Which run fits which edit: [Scoping a run](../nx-run-tasks/SKILL.md#scoping-a-run).
 
 ## Coverage
 
@@ -81,6 +81,10 @@ The reference to the package's own project is for the editor: tests import the p
 Not every file needs its own spec; files exercised as a side effect of other tests are fine.
 
 Unit tests keep Mocha's 2s timeout. Integration tests get 10s, since starting processes is slow on a loaded machine. Give a test more with `this.timeout()` when it runs something heavier, like Nx or a bundler.
+
+A test's time in the devcontainer says little about CI, where the same test takes 3–7 times as long while every package's tests run at once: unit tests of 0.2–0.4s locally have taken 0.5–1.5s in green runs and passed 2s in a loaded one. So a unit test over about 300ms locally will fail CI sooner or later. Make it do less first (fewer cases, smaller inputs, setup shared in a `before`). When the work is the point of the test, as in a property test over hundreds of cases, give it the 10s timeout explicitly with the reason. When the time is the library's own, fix the library: a longer timeout hides it from every caller.
+
+Property tests ([fast-check](https://fast-check.dev/)) pass a fixed `seed` and an explicit `numRuns`, so a failure reproduces and the test's cost is chosen, not inherited from a default.
 
 Never make a test depend on how long something takes. Assert on order or state, not elapsed time: timers fire in order of expiry, and a timer callback runs only after pending promises settle.
 

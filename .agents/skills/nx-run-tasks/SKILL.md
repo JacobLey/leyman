@@ -11,7 +11,26 @@ nx run-many -t <target> [-p <project1> <project2>]
 nx affected -t <target>        # vs main
 ```
 
-Run the high-level target you care about (`build`, `test`, `check`, `verify`). Its dependencies run first and are usually cache hits. With everything cached, `nx run-many -t verify` takes about 40s and `nx run <project>:verify` about 3s, on 14 cores. Most of what remains is Nx hashing the outputs of dependencies: the uncached tasks, such as `biome` and `sync-injected`, take about 50ms each. See the [lifecycle skill](../../../leyman/main/.agents/skills/lifecycle/SKILL.md) for the ordering.
+Run the high-level target you care about (`build`, `test`, `check`, `verify`). Its dependencies run first and are usually cache hits. See the [lifecycle skill](../../../leyman/main/.agents/skills/lifecycle/SKILL.md) for the ordering.
+
+## Scoping a run
+
+A run's fixed cost comes from the size of its task graph, not from how much changed. With everything cached, on 14 cores:
+
+| Run | Tasks | Takes |
+|-----|-------|-------|
+| `nx run-many -t verify` | about 3,100, of which 660 are cacheable | about 40s |
+| `nx run <project>:verify` | 400 for a package with many dependencies | 3–6s |
+
+Most of the 40s is Nx's own main thread, which stays fully busy: planning the graph, hashing one at a time the 540 tasks that read their dependencies' build output, and replaying each cached task's output. More cores don't shorten it, and a one-line change still pays it.
+
+So match the run to the edit:
+
+1. **One file:** lint the file and run its spec directly, 2–3s each (see [linting-formatting](../linting-formatting/SKILL.md#one-file) and [debugging](../debugging/SKILL.md#running-a-single-test-file)).
+2. **One package:** `nx run <project>:test` while iterating, then `nx run <project>:verify` before committing. Only what the edit invalidates reruns.
+3. **Everything:** `test-ci` after a run of commits, and before a rebase, merge or sync. A change to a package others depend on reruns their tests here and only here, so this is the run that finds what a project's own `verify` can't.
+
+Never start two Nx runs in one worktree at once: a build deletes and rewrites `dist/`, so one run's tests can load the other's half-written build.
 
 `test` only tests the project itself. To test everything, use `nx run-many -t test` or `nx affected -t test`.
 

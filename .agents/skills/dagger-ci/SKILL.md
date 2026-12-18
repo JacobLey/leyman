@@ -36,6 +36,22 @@ dagger-develop
 
 Run `test-ci` first; it is much faster. Use Dagger to confirm before pushing. Dagger needs Docker (available in the devcontainer via docker-outside-of-docker). The first run is slow while layers are cached.
 
+## Reading a failed run
+
+A failed job's log is tens of thousands of lines (Dagger prints every step of every task, and its colour codes as text), and the failure is rarely near the end. Save it once, strip it, and search it, rather than reading it:
+
+```bash
+gh run list --workflow ci.yml --status failure --limit 5
+gh run view <run id> --log-failed \
+    | sed -E 's/\^\[\[[0-9;]*m//g; s/\x1b\[[0-9;]*m//g; s/^[^\t]*\t[^\t]*\t[^ ]* //' > /tmp/ci.log
+
+grep -n -A6 'Failed tasks:' /tmp/ci.log              # which Nx tasks failed
+grep -n '> nx run <project>:<target>' /tmp/ci.log    # where one's output starts
+grep -n -A12 '[0-9] failing\|--- FAIL\|test result: FAILED' /tmp/ci.log   # Mocha, Go and Rust failures
+```
+
+Then reproduce with that task alone (`nx run <project>:<target> --skipNxCache`). A test that fails only in CI with `Timeout of 2000ms exceeded` was too slow for a loaded runner, not broken: see [the timeouts in the testing skill](../testing/SKILL.md#layout). When no task failed, the step that did is the last `ERROR` line Dagger printed (`grep -n ' ERROR ' /tmp/ci.log`).
+
 ## Caching
 
 - **Whole function calls are cached** (Dagger ≥0.19), keyed on the module's code, the arguments and the source directory's contents. Re-running `dagger-test --uncached` with nothing changed prints only `Ci.test CACHED`, then `Ci.floors CACHED`, each in about a second; that means the same inputs already passed, not that nothing was checked. A plain `dagger-test` never gets this, because its cache service argument differs between runs: with nothing changed it runs the function again, with Nx replaying results (about 40 seconds). Failures are not cached. `Publish` is marked `+cache="never"` because its result depends on the npm registry.

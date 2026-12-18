@@ -27,6 +27,17 @@ Linting is the `check` stage, which `build` and `test` don't depend on, so lint 
 
 Biome is not cached by Nx (it is fast enough), ESLint is.
 
+### One file
+
+A package's `eslint` target lints every file with type information, which takes over 20s for a large package when it isn't cached. While editing, lint only what changed, from the workspace root, in 2–3s:
+
+```bash
+tools/haywire/node_modules/.bin/eslint tools/haywire/src/lib/identifier.ts
+tools/haywire/node_modules/.bin/eslint --fix tools/haywire/src/lib/identifier.ts tools/haywire/test/unit/lib/identifier.spec.ts
+```
+
+The config loads built workspace packages, so the project's `eslint` target must have run once in the worktree. Run the target again before committing: it is what `verify` checks, and it covers the files your change affected without touching (a renamed export's importers).
+
 ## ESLint config
 
 How to use `@leyman/eslint-config` (its options, what each directory is held to, disabling a rule, running ESLint): the [`eslint-config` skill](../eslint-config/SKILL.md), which the package ships. In this repository:
