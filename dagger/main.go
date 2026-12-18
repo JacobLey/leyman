@@ -391,7 +391,7 @@ func (m *Ci) ComparisonReport(
 	ran := withPostgres(withNxCache(m.installed(m.Source.WithoutDirectory(".changeset")), nxCache)).
 		WithServiceBinding("valkey", valkeyService()).
 		WithServiceBinding("openfga", openfgaService()).
-		WithServiceBinding("cerbos", cerbosService()).
+		WithServiceBinding("cerbos", cerbosService(m.Source.Directory("e2e/lamassu-comparison/cerbos"))).
 		WithEnvVariable("OPENFGA_URL", "http://openfga:8080").
 		WithEnvVariable("OPENFGA_IMAGE", openfgaImage).
 		WithEnvVariable("CERBOS_URL", "http://cerbos:3592").
@@ -1014,20 +1014,19 @@ func openfgaService() *dagger.Service {
 		})
 }
 
-// Cerbos's PDP for lamassu's comparison report: an in-memory store the report loads its policies and schema into through
-// the admin API (on, with the default credentials, for a PDP that lives as long as the run), and schema enforcement set
-// to reject, so a request whose attributes break the schema is denied.
-func cerbosService() *dagger.Service {
+// Cerbos's PDP for lamassu's comparison report, loading the policies and schema in `e2e/lamassu-comparison/cerbos`
+// before it serves, with schema enforcement set to reject, so a request whose attributes break the schema is denied.
+func cerbosService(policies *dagger.Directory) *dagger.Service {
 	return dag.Container().
 		From(cerbosImage).
+		WithDirectory("/policies", policies).
 		WithExposedPort(3592).
 		AsService(dagger.ContainerAsServiceOpts{
 			UseEntrypoint: true,
 			Args: []string{
 				"server",
-				"--set=storage.driver=sqlite3",
-				"--set=storage.sqlite3.dsn=:memory:",
-				"--set=server.adminAPI.enabled=true",
+				"--set=storage.driver=disk",
+				"--set=storage.disk.directory=/policies",
 				"--set=server.httpListenAddr=:3592",
 				"--set=schema.enforcement=reject",
 			},

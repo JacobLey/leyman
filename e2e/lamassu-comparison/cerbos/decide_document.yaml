@@ -1,0 +1,24 @@
+# The time-to-decide case's small policy: a document is seen by its author and by members of its workspace, unless it
+# is under a legal hold or the reader is suspended.
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  resource: decide_document
+  version: default
+  rules:
+    - name: reader
+      actions: [read]
+      effect: EFFECT_ALLOW
+      roles: [user]
+      condition:
+        match:
+          any:
+            of:
+              - expr: R.attr.createdBy == P.attr.userId
+              - expr: R.attr.workspaceId in P.attr.workspaces
+    - name: heldOrSuspended
+      actions: [read]
+      effect: EFFECT_DENY
+      roles: [user]
+      condition:
+        match:
+          expr: R.attr.legalHold == true || P.attr.suspended == true

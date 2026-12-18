@@ -1,0 +1,29 @@
+# The documents demo's rules that the cases reach: a document's author, members of its workspace and holders of a share
+# of its folder read it, unless it is held or archived; and the same may file it. Its attributes must match
+# `_schemas/document.json`, which the PDP enforces (`schema.enforcement: reject`).
+apiVersion: api.cerbos.dev/v1
+resourcePolicy:
+  resource: document
+  version: default
+  schemas:
+    resourceSchema:
+      ref: cerbos:///document.json
+  rules:
+    - name: reader
+      actions: [read, file]
+      effect: EFFECT_ALLOW
+      roles: [user]
+      condition:
+        match:
+          any:
+            of:
+              - expr: R.attr.createdBy == P.attr.userId
+              - expr: R.attr.workspaceId in P.attr.workspaces
+              - expr: R.attr.folderId in P.attr.sharedFolders
+    - name: heldOrArchived
+      actions: [read, file]
+      effect: EFFECT_DENY
+      roles: [user]
+      condition:
+        match:
+          expr: R.attr.legalHold == true || R.attr.archived == true

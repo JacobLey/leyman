@@ -8,7 +8,7 @@ The tools are [CASL](https://casl.js.org) (`@casl/ability`), [ZenStack](https://
 - **Row-level security** runs as a role that has no `BYPASSRLS` and doesn't own the tables: a table's owner skips its policies, and apps often connect as one. Each persona's policy is lamassu's scope for them, written by the demo's translator with their facts as literals, which is RLS's best case.
 - **ZenStack** runs a model of the demo's tables ([`src/zenstack/schema.zmodel`](./src/zenstack/schema.zmodel)), whose `@@allow` and `@@deny` rules hold the rules the cases reach, as the same role. `src/zenstack/schema.ts` is what ZenStack's generator makes of it, formatted: regenerate it with `nx run @leyman/e2e-lamassu-comparison:zenstack-generate`, and a test fails until it matches.
 - **Cedar** validates every request against a schema, so an entity missing an attribute fails the request.
-- **Cerbos** runs with `schema.enforcement: reject` and a schema on the document resource that requires every attribute its policy reads.
+- **Cerbos** runs with `schema.enforcement: reject`, loading its policies from [`cerbos/`](./cerbos/) at startup, with a schema on the document resource that requires every attribute its policy reads.
 - **OpenFGA** runs with an in-memory store and its default limits.
 
 CASL, Cedar, Cerbos and OpenFGA decide on what the app hands them, so their adapters build those objects (rows with facts copied on, entities, resources, tuples) the way an app would.

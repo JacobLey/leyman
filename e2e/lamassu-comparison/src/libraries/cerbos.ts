@@ -1,11 +1,5 @@
-import type {
-    AddOrUpdatePoliciesRequest,
-    CheckResourcesResult,
-    Principal,
-    Resource,
-} from '@cerbos/core';
+import type { CheckResourcesResult, Principal, Resource } from '@cerbos/core';
 import type { CaseContext, JoinedRow, Library, Outcome, Run } from '#internal/cases.js';
-import { Effect } from '@cerbos/core';
 import { HTTP } from '@cerbos/http';
 import {
     decideReader,
@@ -19,105 +13,6 @@ import { documents, folders, users } from '#internal/seed.js';
 // Runs only against Cerbos's server, which only the report's Dagger run starts (`ComparisonReport` in
 // `dagger/main.go`): never in `verify`, since another library's behaviour must never fail anything
 /* c8 ignore start */
-
-/**
- * The admin API's credentials: Cerbos's defaults, for a PDP that lives as long as the report run.
- */
-const adminCredentials = { username: 'cerbos', password: 'cerbosAdmin' };
-
-/**
- * The schema of a document's attributes, which the PDP enforces (`schema.enforcement: reject`): a request whose
- * resource lacks one it requires, such as `legalHold`, is denied with validation errors.
- */
-const documentSchema = {
-    type: 'object',
-    properties: {
-        workspaceId: { type: 'integer' },
-        createdBy: { type: 'integer' },
-        folderId: { type: ['integer', 'null'] },
-        archived: { type: 'boolean' },
-        legalHold: { type: 'boolean' },
-    },
-    required: ['workspaceId', 'createdBy', 'folderId', 'archived', 'legalHold'],
-};
-
-/**
- * The demo policy's rules that the cases reach, as a resource policy: its author, members of its workspace and
- * holders of a share of its folder read a document, unless it is held or archived; and the same may file it. Then the
- * time-to-decide case's policy, as a resource of its own kind with no schema.
- */
-const policies: AddOrUpdatePoliciesRequest['policies'] = [
-    {
-        apiVersion: 'api.cerbos.dev/v1',
-        resourcePolicy: {
-            resource: 'document',
-            version: 'default',
-            schemas: { resourceSchema: { ref: 'cerbos:///document.json' } },
-            rules: [
-                {
-                    name: 'reader',
-                    actions: ['read', 'file'],
-                    effect: Effect.ALLOW,
-                    roles: ['user'],
-                    condition: {
-                        match: {
-                            any: {
-                                of: [
-                                    { expr: 'R.attr.createdBy == P.attr.userId' },
-                                    { expr: 'R.attr.workspaceId in P.attr.workspaces' },
-                                    { expr: 'R.attr.folderId in P.attr.sharedFolders' },
-                                ],
-                            },
-                        },
-                    },
-                },
-                {
-                    name: 'heldOrArchived',
-                    actions: ['read', 'file'],
-                    effect: Effect.DENY,
-                    roles: ['user'],
-                    condition: {
-                        match: { expr: 'R.attr.legalHold == true || R.attr.archived == true' },
-                    },
-                },
-            ],
-        },
-    },
-    {
-        apiVersion: 'api.cerbos.dev/v1',
-        resourcePolicy: {
-            resource: 'decide_document',
-            version: 'default',
-            rules: [
-                {
-                    name: 'reader',
-                    actions: ['read'],
-                    effect: Effect.ALLOW,
-                    roles: ['user'],
-                    condition: {
-                        match: {
-                            any: {
-                                of: [
-                                    { expr: 'R.attr.createdBy == P.attr.userId' },
-                                    { expr: 'R.attr.workspaceId in P.attr.workspaces' },
-                                ],
-                            },
-                        },
-                    },
-                },
-                {
-                    name: 'heldOrSuspended',
-                    actions: ['read'],
-                    effect: Effect.DENY,
-                    roles: ['user'],
-                    condition: {
-                        match: { expr: 'R.attr.legalHold == true || P.attr.suspended == true' },
-                    },
-                },
-            ],
-        },
-    },
-];
 
 const principalOf = (
     id: number,
@@ -171,14 +66,10 @@ export const cerbosLibrary: Library = {
     name: 'Cerbos',
     packageName: '@cerbos/http',
     with: [],
-    setup: 'A PDP in Docker (in-memory SQLite store, admin API on) with `schema.enforcement: reject`, and a JSON schema on the document resource that requires every attribute the policy reads; resources built by the app from its rows and facts.',
+    setup: 'A PDP in Docker with `schema.enforcement: reject`, loading its policies and a JSON schema that requires every attribute the document policy reads from `cerbos/` at startup; resources built by the app from its rows and facts.',
     service: 'cerbos',
     start: async ({ small, services }: CaseContext): Promise<Run> => {
-        const cerbos = new HTTP(services.cerbos!.url, { adminCredentials });
-        await cerbos.addOrUpdateSchemas({
-            schemas: [{ id: 'document.json', definition: documentSchema }],
-        });
-        await cerbos.addOrUpdatePolicies({ policies });
+        const cerbos = new HTTP(services.cerbos!.url);
         const { pool } = small.database;
         const read = async (id: number): Promise<DocumentFacts> => {
             const { rows } = await pool.query<DocumentFacts>(selectDocument, [id]);

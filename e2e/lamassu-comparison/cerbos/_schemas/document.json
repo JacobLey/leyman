@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "workspaceId": {
+      "type": "integer"
+    },
+    "createdBy": {
+      "type": "integer"
+    },
+    "folderId": {
+      "type": [
+        "integer",
+        "null"
+      ]
+    },
+    "archived": {
+      "type": "boolean"
+    },
+    "legalHold": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "workspaceId",
+    "createdBy",
+    "folderId",
+    "archived",
+    "legalHold"
+  ]
+}
