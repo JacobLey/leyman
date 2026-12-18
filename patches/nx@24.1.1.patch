@@ -1,0 +1,34 @@
+diff --git a/dist/src/hasher/hash-task.js b/dist/src/hasher/hash-task.js
+index ae71b062f93a1e69998939e0987ef451aadd1242..af87c4d78337e6c6c778cb78462a29a2329c2f64 100644
+--- a/dist/src/hasher/hash-task.js
++++ b/dist/src/hasher/hash-task.js
+@@ -39,14 +39,12 @@ tasks = Object.values(taskGraph.tasks)) {
+         const customHasher = (0, utils_1.getCustomHasher)(task, projects);
+         return { task, customHasher };
+     }));
+-    // Custom hashers can read other tasks' outputs, so they hash at run time,
+-    // and so does a task whose own inputs read them. The hasher still decides
+-    // for the rest: outputs also arrive through a dependency's named input or
+-    // a continuous server, which only planning reveals.
++    // Custom hashers can read other tasks' outputs, so they hash at run time.
++    // The hasher decides for the rest, and keeps the plan of each task it
++    // defers, so that task hashes later without being planned again.
+     const candidates = tasksWithHashers
+         .filter(({ task, customHasher }) => !customHasher &&
+-        !deferredByConfiguration?.has(task.id) &&
+-        !readsDependencyOutputs(task, taskGraph, projectGraph, nxJson))
++        !deferredByConfiguration?.has(task.id))
+         .map((t) => t.task);
+     const perTaskEnvs = {};
+     for (const task of candidates) {
+@@ -77,10 +75,6 @@ tasks = Object.values(taskGraph.tasks)) {
+     performance.measure('hashMultipleTasks', 'hashMultipleTasks:start', 'hashMultipleTasks:end');
+     return new Set(tasks.filter((t) => !(t.id in hashes)).map((t) => t.id));
+ }
+-function readsDependencyOutputs(task, taskGraph, projectGraph, nxJson) {
+-    return (taskGraph.dependencies[task.id]?.length > 0 &&
+-        (0, task_hasher_1.getInputs)(task, projectGraph, nxJson).depsOutputs.length > 0);
+-}
+ async function hashTask(hasher, projectGraph, taskGraph, task, env, taskDetails) {
+     performance.mark('hashSingleTask:start');
+     const projectsConfigurations = (0, project_graph_1.readProjectsConfigurationFromProjectGraph)(projectGraph);

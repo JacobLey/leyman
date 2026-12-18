@@ -19,10 +19,10 @@ A run's fixed cost comes from the size of its task graph, not from how much chan
 
 | Run | Tasks | Takes |
 |-----|-------|-------|
-| `nx run-many -t verify` | about 3,100, of which 660 are cacheable | about 40s |
+| `nx run-many -t verify` | about 3,100, of which 660 are cacheable | about 32s |
 | `nx run <project>:verify` | 400 for a package with many dependencies | 3–6s |
 
-Most of the 40s is Nx's own main thread, which stays fully busy: planning the graph, hashing one at a time the 540 tasks that read their dependencies' build output, and replaying each cached task's output. More cores don't shorten it, and a one-line change still pays it.
+Most of the 32s is Nx's own main thread, which stays fully busy: hashing one at a time the 530 tasks that read their dependencies' build output (about 22ms each, in native code), and replaying each cached task's output. A patch (`patches/nx@24.1.1.patch`) keeps Nx from also planning each of those tasks a second time, which took another 8s. More cores don't shorten it, and a one-line change still pays it.
 
 So match the run to the edit:
 

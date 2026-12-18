@@ -362,3 +362,7 @@ patchedDependencies:
   # `collect-files` without an extension, so it fails to load. Tries each name, then the name with `.cjs`.
   # @drop-when released https://github.com/stryker-mutator/stryker-js/issues/6239 tagged v*
   '@stryker-mutator/mocha-runner@10.1.1': patches/@stryker-mutator__mocha-runner@10.1.1.patch
+  # Nx keeps the plans of the up-front hashing pass for the tasks it defers, but leaves a task whose own inputs read its
+  # dependencies' outputs out of that pass, so each is planned again, alone, against the whole task graph: 410 planning
+  # calls and 8s of a warm `verify` here. Passes those tasks to the up-front pass too, which defers them itself
+  nx@24.1.1: patches/nx@24.1.1.patch

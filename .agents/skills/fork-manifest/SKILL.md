@@ -106,6 +106,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `leyman/main/scripts/check-skill-references.mjs` | the check-skill-references target: skills that name a path, link or Nx target that doesn't exist |
 | `leyman/main/scripts/check-nx-targets.mjs` | the check-nx-targets target: unbound target defaults and inputs Git ignores |
 | `patches/@stryker-mutator__mocha-runner@10.1.1.patch` | StrykerJS's mocha runner can't load Mocha 12's .cjs CLI files; apply drops it unless the fork installs the runner |
+| `patches/nx@24.1.1.patch` | Nx plans each task that reads its dependencies' outputs a second time, alone; the patch plans them once, up front, until Nx does |
 | `scripts/commands/nx-daemon-bench` | measures the Nx daemon's time and memory |
 | `scripts/commands/test-and-fix` | verify with auto-fix |
 | `scripts/commands/test-ci` | verify |

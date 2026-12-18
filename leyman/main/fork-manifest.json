@@ -230,6 +230,10 @@
       "why": "StrykerJS's mocha runner can't load Mocha 12's .cjs CLI files; apply drops it unless the fork installs the runner"
     },
     {
+      "path": "patches/nx@24.1.1.patch",
+      "why": "Nx plans each task that reads its dependencies' outputs a second time, alone; the patch plans them once, up front, until Nx does"
+    },
+    {
       "path": "scripts/commands/nx-daemon-bench",
       "why": "measures the Nx daemon's time and memory"
     },
