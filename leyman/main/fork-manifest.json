@@ -231,7 +231,7 @@
     },
     {
       "path": "patches/nx@24.1.1.patch",
-      "why": "Nx plans each task that reads its dependencies' outputs a second time, alone; the patch plans them once, up front, until Nx does"
+      "why": "Nx plans each task that reads its dependencies' outputs in a call of its own, sending the whole task graph each time; the patch plans them with the rest, up front, until Nx does"
     },
     {
       "path": "scripts/commands/nx-daemon-bench",
