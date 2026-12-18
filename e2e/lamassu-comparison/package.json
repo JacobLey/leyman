@@ -1,0 +1,66 @@
+{
+  "name": "@leyman/e2e-lamassu-comparison",
+  "version": "0.0.1",
+  "description": "Runs lamassu and the authorization tools it is compared to through the same cases on Postgres, OpenFGA and Cerbos, for the report on the docs site.",
+  "engines": {
+    "node": ">=26"
+  },
+  "private": true,
+  "type": "module",
+  "author": "JacobLey",
+  "license": "MIT",
+  "repository": "JacobLey/leyman",
+  "homepage": "https://github.com/JacobLey/leyman/tree/main/e2e/lamassu-comparison#readme",
+  "bugs": {
+    "url": "https://github.com/JacobLey/leyman/issues"
+  },
+  "files": [
+    "dist",
+    "!dist/**/*.map",
+    "!dist/tsconfig.tsbuildinfo"
+  ],
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": "./dist/index.js"
+  },
+  "imports": {
+    "#internal/*": "./dist/*",
+    "#test/*": "./dist-test/*"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "catalog:",
+    "@casl/ability": "catalog:",
+    "@cedar-policy/cedar-wasm": "catalog:",
+    "@cerbos/api": "catalog:",
+    "@cerbos/core": "catalog:",
+    "@cerbos/http": "catalog:",
+    "@leyman/demo-lamassu-documents": "workspace:^",
+    "@openfga/sdk": "catalog:",
+    "@zenstackhq/orm": "catalog:",
+    "@zenstackhq/plugin-policy": "catalog:",
+    "@zenstackhq/schema": "catalog:",
+    "kysely": "catalog:",
+    "lamassu": "workspace:^",
+    "pg": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@leyman/configs": "workspace:^",
+    "@leyman/eslint-config": "workspace:^",
+    "@leyman/expect": "workspace:^",
+    "@swc/cli": "catalog:",
+    "@swc/core": "catalog:",
+    "@types/mocha": "catalog:",
+    "@types/node": "catalog:",
+    "@types/pg": "catalog:",
+    "@typescript/native": "catalog:",
+    "@zenstackhq/language": "catalog:",
+    "@zenstackhq/sdk": "catalog:",
+    "c8": "catalog:",
+    "eslint": "catalog:",
+    "mocha": "catalog:",
+    "mocha-chain": "workspace:^",
+    "typescript": "catalog:"
+  }
+}

@@ -160,6 +160,21 @@ catalog:
   '@aws-sdk/client-sqs': ^3.1188.0
   '@biomejs/biome': ^2.6.10
   '@changesets/cli': ^3.1.0
+  # Pinned exactly: the versions lamassu's comparison report (`e2e/lamassu-comparison`) runs and names, with the
+  # peers they need. Bump them deliberately, and rerun the report.
+  '@bufbuild/protobuf': 2.17.0
+  '@casl/ability': 7.1.4
+  '@cedar-policy/cedar-wasm': 4.15.0
+  '@cerbos/api': 0.11.3
+  '@cerbos/core': 0.33.3
+  '@cerbos/http': 0.30.3
+  kysely: 0.29.9
+  '@openfga/sdk': 0.9.8
+  '@zenstackhq/language': 3.10.5
+  '@zenstackhq/orm': 3.10.5
+  '@zenstackhq/plugin-policy': 3.10.5
+  '@zenstackhq/schema': 3.10.5
+  '@zenstackhq/sdk': 3.10.5
   '@happy-dom/global-registrator': ^21.0.4
   '@hono/node-server': ^2.1.11
   json-schema-to-ts: ^3.1.1

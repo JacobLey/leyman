@@ -1,0 +1,101 @@
+// The demo's tables, as far as the cases read them, with the demo policy's rules that the cases reach: a document's
+// author, members of its workspace, holders of a share of it for its envelope and holders of a share of its folder
+// read it, unless it is archived or under a legal hold; and the same, but sharees, may update it. Org admins, share
+// expiry and folder trees are left out: no case reaches them. Generated into `schema.ts` by
+// `nx run @leyman/e2e-lamassu-comparison:zenstack-generate`.
+
+datasource db {
+    provider = 'postgresql'
+}
+
+plugin policy {
+    provider = '@zenstackhq/plugin-policy'
+}
+
+model User {
+    id           Int           @id
+    suspended    Boolean
+    memberships  Membership[]
+    shares       DocShare[]
+    folderShares FolderShare[]
+    @@map('users')
+    @@allow('read', true)
+}
+
+model Workspace {
+    id          Int          @id
+    orgId       Int          @map('org_id')
+    members     Membership[]
+    folders     Folder[]
+    documents   Document[]
+    @@map('workspaces')
+    @@allow('read', true)
+}
+
+model Membership {
+    userId      Int       @map('user_id')
+    workspaceId Int       @map('workspace_id')
+    user        User      @relation(fields: [userId], references: [id])
+    workspace   Workspace @relation(fields: [workspaceId], references: [id])
+    @@id([userId, workspaceId])
+    @@map('memberships')
+    @@allow('read', true)
+}
+
+model Folder {
+    id          Int           @id
+    workspaceId Int           @map('workspace_id')
+    workspace   Workspace     @relation(fields: [workspaceId], references: [id])
+    shares      FolderShare[]
+    documents   Document[]
+    @@map('folders')
+    @@allow('read', true)
+}
+
+model FolderShare {
+    folderId  Int     @map('folder_id')
+    userId    Int     @map('user_id')
+    expiresAt BigInt? @map('expires_at')
+    folder    Folder  @relation(fields: [folderId], references: [id])
+    user      User    @relation(fields: [userId], references: [id])
+    @@id([userId, folderId])
+    @@map('folder_shares')
+    @@allow('read', true)
+}
+
+model Document {
+    id          Int        @id
+    workspaceId Int        @map('workspace_id')
+    folderId    Int?       @map('folder_id')
+    createdBy   Int        @map('created_by')
+    createdAt   BigInt     @map('created_at')
+    archivedAt  BigInt?    @map('archived_at')
+    title       String
+    workspace   Workspace  @relation(fields: [workspaceId], references: [id])
+    folder      Folder?    @relation(fields: [folderId], references: [id])
+    shares      DocShare[]
+    hold        LegalHold?
+    @@map('documents')
+    @@allow('read', createdBy == auth().id || workspace.members?[userId == auth().id] || shares?[userId == auth().id && has(views, 'envelope')] || folder.shares?[userId == auth().id])
+    @@deny('read', archivedAt != null || hold != null)
+    @@allow('update', createdBy == auth().id || workspace.members?[userId == auth().id] || folder.shares?[userId == auth().id])
+}
+
+model DocShare {
+    documentId Int      @map('document_id')
+    userId     Int      @map('user_id')
+    views      String[]
+    expiresAt  BigInt?  @map('expires_at')
+    document   Document @relation(fields: [documentId], references: [id])
+    user       User     @relation(fields: [userId], references: [id])
+    @@id([userId, documentId])
+    @@map('doc_shares')
+    @@allow('read', true)
+}
+
+model LegalHold {
+    documentId Int      @id @map('document_id')
+    document   Document @relation(fields: [documentId], references: [id])
+    @@map('legal_holds')
+    @@allow('read', true)
+}

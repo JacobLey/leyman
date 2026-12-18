@@ -210,6 +210,9 @@
     },
     {
       "path": "./demos/lamassu-documents"
+    },
+    {
+      "path": "./e2e/lamassu-comparison"
     }
   ]
 }
