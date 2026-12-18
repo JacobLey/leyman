@@ -85,8 +85,42 @@ const (
 	TermValue   TermKind = "value"
 )
 
-// MarshalJSON writes the filter as SPEC.md section 12 does.
+// atLeastOne and twoTerms are arities of a filter's parts or terms.
+const (
+	atLeastOne = -1
+	twoTerms   = 2
+)
+
+// arityOf is how many parts and terms a filter of an op has, as SPEC.md section 12 writes it, and so as MarshalJSON
+// and the translator read it; false for an op that isn't one.
+func arityOf(op FilterOp) (int, int, bool) {
+	switch op {
+	case FilterConst, FilterRelated, FilterUnrelated, FilterVisible:
+		return 0, 0, true
+	case FilterAnd, FilterOr:
+		return atLeastOne, 0, true
+	case FilterNot:
+		return 1, 0, true
+	case FilterIsNull:
+		return 0, 1, true
+	case FilterEq, FilterNe, FilterLt, FilterLe, FilterGt, FilterGe, FilterIn, FilterIntersects:
+		return 0, twoTerms, true
+	}
+
+	return 0, 0, false
+}
+
+func arityMatches(want, got int) bool {
+	return got == want || (want == atLeastOne && got > 0)
+}
+
+// MarshalJSON writes the filter as SPEC.md section 12 does. A filter whose fields don't match its op's shape (a
+// `not` without its part, say) is a [KindUsage] error, which [encoding/json.Marshal] wraps.
 func (f Filter) MarshalJSON() ([]byte, error) {
+	if problem := f.malformed(); problem != "" {
+		return nil, usageError("the filter%s", problem)
+	}
+
 	var body any
 
 	switch f.Op {
@@ -107,6 +141,27 @@ func (f Filter) MarshalJSON() ([]byte, error) {
 	}
 
 	return marshalNode(map[string]any{string(f.Op): body})
+}
+
+// malformed says how a filter's own fields don't match SPEC.md section 12's shape for its op, as a phrase to follow
+// the filter's name, or "" when they do: an op that isn't one, other than the parts and terms the op has, or no Where
+// for an op that reads one. It doesn't look inside its parts, terms or Where. A scope's fields are exported, so one
+// built by hand can hold anything.
+func (f Filter) malformed() string {
+	parts, terms, isKnown := arityOf(f.Op)
+	if !isKnown {
+		return fmt.Sprintf(" has op %s, which isn't a filter op", jsonText(f.Op))
+	}
+
+	if !arityMatches(parts, len(f.Parts)) || !arityMatches(terms, len(f.Terms)) {
+		return fmt.Sprintf(", of op %s, has %d parts and %d terms", f.Op, len(f.Parts), len(f.Terms))
+	}
+
+	if f.Where == nil && slices.Contains([]FilterOp{FilterRelated, FilterUnrelated, FilterVisible}, f.Op) {
+		return fmt.Sprintf(", of op %s, has no Where", f.Op)
+	}
+
+	return ""
 }
 
 // MarshalJSON writes the term as SPEC.md section 12 does.

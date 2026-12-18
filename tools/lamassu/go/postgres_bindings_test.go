@@ -2,6 +2,8 @@
 package lamassu_test
 
 import (
+	"encoding/json"
+	"errors"
 	"strings"
 	"testing"
 
@@ -264,6 +266,39 @@ func TestPostgresMalformedScopes(t *testing.T) {
 
 			if err != nil && !strings.Contains(err.Error(), "the scope's "+test.path) {
 				t.Errorf("%s of %s doesn't name %q: %v", write, name, test.path, err)
+			}
+		}
+	}
+}
+
+// TestMalformedFiltersDontMarshal writes filters built by hand whose fields don't match their op: each is a usage
+// error saying what is malformed, as the translator says it, never a panic, also inside a scope.
+func TestMalformedFiltersDontMarshal(t *testing.T) {
+	t.Parallel()
+
+	always := lamassu.Filter{Op: "const", Value: true}
+
+	for name, test := range map[string]struct {
+		filter  lamassu.Filter
+		message string
+	}{
+		"a not without its part":     {lamassu.Filter{Op: "not"}, "the filter, of op not, has 0 parts and 0 terms"},
+		"an isNull without its term": {lamassu.Filter{Op: "isNull"}, "the filter, of op isNull, has 0 parts and 0 terms"},
+		"an eq of one term": {
+			lamassu.Filter{Op: "eq", Terms: []lamassu.Term{{Kind: "column", Name: "level"}}},
+			"the filter, of op eq, has 0 parts and 1 terms",
+		},
+		"an unknown op":             {lamassu.Filter{Op: "xor"}, `the filter has op "xor", which isn't a filter op`},
+		"a related without a where": {lamassu.Filter{Op: "related", Fact: "grant"}, "the filter, of op related, has no Where"},
+		"a malformed part": {
+			lamassu.Filter{Op: "and", Parts: []lamassu.Filter{always, {Op: "not"}}},
+			"the filter, of op not, has 0 parts and 0 terms",
+		},
+	} {
+		for _, value := range []any{test.filter, labScope(test.filter)} {
+			_, err := json.Marshal(value)
+			if !errors.Is(err, lamassu.ErrUsage) || !strings.Contains(err.Error(), test.message) {
+				t.Errorf("%s: %v", name, err)
 			}
 		}
 	}
