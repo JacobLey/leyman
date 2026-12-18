@@ -598,7 +598,9 @@ The load log, as the test vectors record it: `{"fact": name}` for a viewer fact,
 
 ### 7.6 Audit
 
-The sink may be asynchronous: every write to it is awaited, one at a time, in the order below.
+The sink may be asynchronous. Within one call, the call's entries are written one at a time, in the order below,
+each awaited before the next. Calls running at the same time, on one gate or on several, may write at the same time,
+so a sink must tolerate concurrent writes.
 
 - An unbounded-service entry is written when the gate is created: a sink that throws fails creation, and every call
   awaits the write before anything else, so a sink that rejects fails every call. (With a synchronous sink, creation

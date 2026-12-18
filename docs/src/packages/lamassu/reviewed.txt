@@ -4,7 +4,7 @@
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- lamassu`, never by hand.
 17949c5be85d8d722e9c9889e92760cc36d83c9cd210de962b8537dc60c0e4fc  tools/lamassu/go/README.md
 6ca941dfae6a1a72fefade4c23258f0a5beae19dfcdcbfb66417e8d121fc4299  tools/lamassu/ts/README.md
-cf5ccfc5ecdb8dc665a3c78b009667015c7eb0283f12c464d3084c7aa3bf077c  tools/lamassu/ts/SPEC.md
+ae95b079e93e90fe72bc9e2a7de66b29807445413f3c965588c9acded79a34ff  tools/lamassu/ts/SPEC.md
 5b2f6391227ceb1a6178d02e8c65df82bca27847f6b423a775d6bfeee810f8ec  tools/lamassu/ts/WHY-LAMASSU.md
 bb2bb24d4ef698f7907502145b07e3c17d36cbc28fdd4d918ab0defdfd7d3795  tools/lamassu/ts/dist/lamassu.d.ts
 810ddd6f0960b28c8bca0475d4eefea575c0f9dd79cb36342b924af8df82bf0d  tools/lamassu/ts/dist/lib/analyze.d.ts
