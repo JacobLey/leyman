@@ -17,11 +17,15 @@
   "files": [
     "dist",
     "!dist/**/*.map",
-    "!dist/tsconfig.tsbuildinfo"
+    "!dist/tsconfig.tsbuildinfo",
+    "schema.sql",
+    "test/bench/seed.sql"
   ],
   "types": "./dist/lamassu-documents.d.ts",
   "exports": {
-    ".": "./dist/lamassu-documents.js"
+    ".": "./dist/lamassu-documents.js",
+    "./schema.sql": "./schema.sql",
+    "./bench-seed.sql": "./test/bench/seed.sql"
   },
   "imports": {
     "#internal/*": "./dist/*",
