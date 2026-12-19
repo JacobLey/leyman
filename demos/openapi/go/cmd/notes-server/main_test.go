@@ -339,15 +339,19 @@ func TestExitCodes(t *testing.T) {
 	}
 }
 
-// brokenListener fails to accept, or to close.
+// brokenListener fails to accept, or to close. It closes accepting once the server is accepting from it.
 type brokenListener struct {
 	net.Listener
 
+	accepting  chan struct{}
+	accepted   sync.Once
 	closed     chan struct{}
 	acceptFail bool
 }
 
 func (l *brokenListener) Accept() (net.Conn, error) {
+	l.accepted.Do(func() { close(l.accepting) })
+
 	if l.acceptFail {
 		return nil, errAccept
 	}
@@ -374,9 +378,14 @@ func TestListenerFailures(t *testing.T) {
 	defer func() { listen = net.Listen }()
 
 	for _, acceptFail := range []bool{true, false} {
-		listen = func(string, string) (net.Listener, error) {
-			return &brokenListener{Listener: nil, closed: make(chan struct{}), acceptFail: acceptFail}, nil
+		listener := &brokenListener{
+			Listener:   nil,
+			accepting:  make(chan struct{}),
+			accepted:   sync.Once{},
+			closed:     make(chan struct{}),
+			acceptFail: acceptFail,
 		}
+		listen = func(string, string) (net.Listener, error) { return listener, nil }
 
 		ctx, stop := context.WithCancel(context.Background())
 		stdout := make(lines, 1)
@@ -385,7 +394,8 @@ func TestListenerFailures(t *testing.T) {
 
 		go func() { code <- run(ctx, args, func(string) string { return "" }, stdout, io.Discard) }()
 
-		<-stdout
+		// A server told to stop before it accepts never reads the listener's failure, and exits cleanly
+		<-listener.accepting
 		stop()
 
 		if got := <-code; got != exitError {
