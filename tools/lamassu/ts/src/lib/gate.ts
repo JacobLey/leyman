@@ -81,6 +81,11 @@ export interface RuntimeGateOptions {
     readonly now: number;
     readonly sources: RuntimeSources;
     readonly audit: (entry: AuditEntry) => Promise<void> | void;
+    /**
+     * How many loads one call may have in flight at once, where its loads don't depend on each other: a scope's viewer
+     * facts. A positive safe integer, 1 when omitted.
+     */
+    readonly loadConcurrency?: number;
 }
 
 /**
@@ -605,13 +610,51 @@ const copyColumns = (resource: CompiledResource, row: Row): Row => {
 };
 
 /**
+ * Runs `task` once per item, with at most `limit` in flight. Tasks start in the items' order, each worker's first
+ * synchronously, and the next as soon as one settles, so a loader is called in that order. Every task runs even after
+ * one fails, and all settle before this rejects, so which tasks run doesn't depend on which fail and no rejection goes
+ * unhandled. The failure is the first failing item's in order, not the first to fail in time, so it doesn't depend on
+ * timing either (SPEC.md section 12).
+ *
+ * @param items - what to run the task for, in order
+ * @param limit - the most tasks in flight at once, a positive integer
+ * @param task - the work for one item
+ * @rejects with the failure of the first item whose task failed
+ */
+const settleInOrder = async <T>(
+    items: readonly T[],
+    limit: number,
+    task: (item: T) => Promise<void>
+): Promise<void> => {
+    let next = 0;
+    let failure: { readonly index: number; readonly error: unknown } | undefined;
+    const worker = async (): Promise<void> => {
+        while (next < items.length) {
+            const index = next;
+            next++;
+            try {
+                await task(items[index]!);
+            } catch (error) {
+                if (failure === undefined || index < failure.index) {
+                    failure = { index, error };
+                }
+            }
+        }
+    };
+    await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+    if (failure !== undefined) {
+        throw failure.error;
+    }
+};
+
+/**
  * Creates a gate: one per request, for one principal at one `now` (SPEC.md, "The gate"). Facts, loaded rows and
  * delegation standings are memoized for the gate's lifetime and never shared with another gate; verdicts never are.
  *
  * @param policy - compiled policy
- * @param options - principal, now, sources and audit sink
+ * @param options - principal, now, sources, audit sink and load concurrency
  * @returns the gate's untyped surface
- * @throws {LamassuUsageError} for a principal, `now`, sources or audit sink that isn't valid
+ * @throws {LamassuUsageError} for a principal, `now`, sources, audit sink or load concurrency that isn't valid
  */
 export const createRuntimeGate = (
     policy: CompiledPolicy,
@@ -625,9 +668,14 @@ export const createRuntimeGate = (
     if (!isObject(options)) {
         throw new LamassuUsageError('createGate needs options: { principal, now, sources, audit }');
     }
-    const { principal: given, now, sources, audit } = options;
+    const { principal: given, now, sources, audit, loadConcurrency = 1 } = options;
     if (!Number.isSafeInteger(now)) {
         throw new LamassuUsageError('now must be a safe integer: milliseconds since the epoch');
+    }
+    if (!Number.isSafeInteger(loadConcurrency) || loadConcurrency < 1) {
+        throw new LamassuUsageError(
+            'loadConcurrency must be a positive safe integer: how many loads one call may have in flight at once'
+        );
     }
     if (typeof audit !== 'function') {
         throw new LamassuUsageError(
@@ -1703,24 +1751,15 @@ export const createRuntimeGate = (
             const resource = readRequest(resourceName, request, 'scope', ['views']);
             const { required } = viewRequest(resource, request);
             const views = required.map(view => view.name);
-            // Viewer facts load through the gate's memo, so the scope and the gate read one value. Every load starts
-            // now, in the policy's order, so the loaders run together and are called in that order; all of them
-            // settle before the call fails, so the load log doesn't depend on which fails, nor any rejection go
-            // unhandled. The error is the first failing fact's in that order, not the first to fail in time
-            // (SPEC.md section 12)
-            const loads = await Promise.allSettled(
-                scopeViewerFacts(policy, resource.name, views, play, scope)
-                    .filter(name => typeof factSource(sources, name) === 'function')
-                    .map(async name =>
-                        loadViewerFact({ name, type: policy.viewerFacts.get(name)! })
-                    )
+            // Viewer facts load through the gate's memo, so the scope and the gate read one value. They don't depend
+            // on each other, so up to loadConcurrency are in flight at once (SPEC.md section 12)
+            await settleInOrder(
+                scopeViewerFacts(policy, resource.name, views, play, scope).filter(
+                    name => typeof factSource(sources, name) === 'function'
+                ),
+                loadConcurrency,
+                async name => loadViewerFact({ name, type: policy.viewerFacts.get(name)! })
             );
-            const failed = loads.find(
-                (settled): settled is PromiseRejectedResult => settled.status === 'rejected'
-            );
-            if (failed !== undefined) {
-                throw failed.reason;
-            }
             return freeze(
                 createScopeDeriver({
                     policy,

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"sync"
 )
 
 // Scopes: the rows a request may see, as a filter a translator turns into a query (SPEC.md section 12).
@@ -963,46 +964,114 @@ func (g *Gate) Scope(ctx context.Context, resource string, views []string) (Scop
 	return g.deriveScope(ctx, compiled, views)
 }
 
-// deriveScope loads, through the memo, every viewer fact with a source that the scope reads, in the policy's order,
-// then derives it (SPEC.md section 12). It asks for every one of them even after one fails, and then fails with the
-// first failure in that order, so the load log and the error are the same as in an implementation that loads them all
-// at once. It loads them one at a time, though the specification allows them together: a loader bound to a
-// transaction (a pgx.Tx) can't run beside another, and a write's gate is made inside its transaction. A context that
-// ends stops it at once.
+// deriveScope loads, through the memo, every viewer fact with a source that the scope reads, then derives it (SPEC.md
+// section 12).
 func (g *Gate) deriveScope(ctx context.Context, resource *compiledResource, views []string) (Scope, error) {
-	scoped := &deriver{gate: g, viewer: map[string]checked{}}
-
-	var failed error
+	var entries []*tierEntry
 
 	for _, name := range g.scopeViewerFacts(resource, views) {
 		if g.sources.viewerFact(name) == nil {
 			continue
 		}
 
-		entry := &tierEntry{
+		entries = append(entries, &tierEntry{
 			kind: TierViewer, name: name, readByDeny: false, typ: g.policy.viewerFacts[name], key: nil, relation: "",
 			resource: "", view: "", via: nil, self: false,
-		}
-		if err := g.loadViewerFact(ctx, entry); err != nil {
-			if ctx.Err() != nil {
-				return Scope{}, err
-			}
+		})
+	}
 
-			if failed == nil {
-				failed = err
-			}
+	load := g.loadInTurn
+	if g.loadConcurrency > 1 {
+		load = g.loadTogether
+	}
 
+	if err := load(ctx, entries); err != nil {
+		return Scope{}, err
+	}
+
+	scoped := &deriver{gate: g, viewer: map[string]checked{}}
+
+	g.memo.mu.Lock()
+	for _, entry := range entries {
+		scoped.viewer[entry.name] = g.memo.viewer[entry.name].value
+	}
+	g.memo.mu.Unlock()
+
+	return scoped.scope(resource, slices.Clone(views)), nil
+}
+
+// loadInTurn loads viewer facts one at a time, in order. It asks for every one of them even after one fails, and then
+// fails with the first failure in that order, so the load log and the error don't depend on which fails (SPEC.md
+// section 12). A context that ends stops it at once.
+func (g *Gate) loadInTurn(ctx context.Context, entries []*tierEntry) error {
+	var failed error
+
+	for _, entry := range entries {
+		err := g.loadViewerFact(ctx, entry)
+		if err == nil {
 			continue
 		}
 
-		g.memo.mu.Lock()
-		scoped.viewer[name] = g.memo.viewer[name].value
-		g.memo.mu.Unlock()
+		if ctx.Err() != nil {
+			return err
+		}
+
+		if failed == nil {
+			failed = err
+		}
 	}
 
-	if failed != nil {
-		return Scope{}, failed
+	return failed
+}
+
+// loadTogether loads viewer facts with up to the gate's loadConcurrency in flight at once, starting them in order, the
+// next as soon as one settles; a load another call has in flight is awaited, and counts as in flight. Like
+// [Gate.loadInTurn], it asks for every one of them even after one fails, waits for all to settle, and fails with the
+// first failure in their order, not the first in time. A context that ends returns at once and starts no more loads;
+// those in flight go on under [shareLoad], and the goroutines awaiting them return as their context ends too.
+func (g *Gate) loadTogether(ctx context.Context, entries []*tierEntry) error {
+	var (
+		errs    = make([]error, len(entries))
+		slots   = make(chan struct{}, g.loadConcurrency)
+		pending sync.WaitGroup
+	)
+
+	for index, entry := range entries {
+		select {
+		case slots <- struct{}{}:
+		case <-ctx.Done():
+		}
+
+		// Checked after a slot is taken too, since a slot freed by a load that ended the context can be taken first
+		if err := ctx.Err(); err != nil {
+			return fmt.Errorf("lamassu: awaiting a load: %w", err)
+		}
+
+		pending.Go(func() {
+			defer func() { <-slots }()
+
+			errs[index] = g.loadViewerFact(ctx, entry)
+		})
 	}
 
-	return scoped.scope(resource, slices.Clone(views)), nil
+	settled := make(chan struct{})
+
+	go func() {
+		pending.Wait()
+		close(settled)
+	}()
+
+	select {
+	case <-settled:
+	case <-ctx.Done():
+		return fmt.Errorf("lamassu: awaiting a load: %w", ctx.Err())
+	}
+
+	for _, err := range errs {
+		if err != nil {
+			return err
+		}
+	}
+
+	return nil
 }

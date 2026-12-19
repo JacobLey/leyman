@@ -731,6 +731,14 @@ export interface GateOptions<T extends PolicyTypes> {
      * every call.
      */
     readonly audit: (entry: AuditEntry<T['subject']>) => Promise<void> | void;
+    /**
+     * How many loads one call may have in flight at once, where its loads don't depend on each other: the viewer facts
+     * a `scope` reads, and so those of `page` and the counts. A positive safe integer, 1 when omitted: loaders bound to
+     * one connection can't run together (a transaction runs one query at a time), and a write's gate is made inside its
+     * transaction. Loaders backed by a pool may raise it, to at most what the pool holds, since each load in flight
+     * takes a connection of its own.
+     */
+    readonly loadConcurrency?: number;
 }
 
 /**
@@ -979,7 +987,7 @@ export interface Gate<T extends PolicyTypes> {
  *
  * @template T - the policy's types
  * @param policy - from `definePolicy`
- * @param options - principal, now, sources and audit sink
+ * @param options - principal, now, sources, audit sink and load concurrency
  * @returns the gate, typed by the policy
  * @throws {LamassuUsageError} for options that aren't valid, or sources missing for facts deny rules read
  */

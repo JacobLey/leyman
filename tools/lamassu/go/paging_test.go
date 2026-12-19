@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"slices"
 	"strings"
@@ -324,9 +325,51 @@ const threeFactsPolicy = `{
 	}}
 }`
 
-// threeFactsGate is a gate over threeFactsPolicy whose loaders record the facts asked for, each answering false or
-// failing with the error fail returns for it.
-func threeFactsGate(t *testing.T, fail func(name string) error) (*lamassu.Gate, func() []string) {
+// factLoads records the viewer facts a gate's loaders are asked for, and how many are in flight.
+type factLoads struct {
+	guard    sync.Mutex
+	asked    []string
+	inFlight int
+	most     int
+}
+
+// Asked returns the facts asked for, in the order their loaders were entered.
+func (loads *factLoads) Asked() []string {
+	loads.guard.Lock()
+	defer loads.guard.Unlock()
+
+	return slices.Clone(loads.asked)
+}
+
+// Most returns the most loaders that were running at once.
+func (loads *factLoads) Most() int {
+	loads.guard.Lock()
+	defer loads.guard.Unlock()
+
+	return loads.most
+}
+
+// enter records that the loader of a fact was entered.
+func (loads *factLoads) enter(name string) {
+	loads.guard.Lock()
+	defer loads.guard.Unlock()
+
+	loads.asked = append(loads.asked, name)
+	loads.inFlight++
+	loads.most = max(loads.most, loads.inFlight)
+}
+
+// leave records that a loader returned.
+func (loads *factLoads) leave() {
+	loads.guard.Lock()
+	defer loads.guard.Unlock()
+
+	loads.inFlight--
+}
+
+// threeFactsGate is a gate over threeFactsPolicy with the given LoadConcurrency, whose loaders record the facts asked
+// for and, once answer returns for one, answer false or fail with the error it returned.
+func threeFactsGate(t *testing.T, concurrency int, answer func(name string) error) (*lamassu.Gate, *factLoads) {
 	t.Helper()
 
 	policy, err := lamassu.ParsePolicy([]byte(threeFactsPolicy), nil)
@@ -334,21 +377,15 @@ func threeFactsGate(t *testing.T, fail func(name string) error) (*lamassu.Gate, 
 		t.Fatal(err)
 	}
 
-	var (
-		guard sync.Mutex
-		asked []string
-	)
+	loads := &factLoads{guard: sync.Mutex{}, asked: nil, inFlight: 0, most: 0}
 
 	loaders := map[string]lamassu.FactLoader{}
-	for _, name := range []string{"zeta", "alpha", "mid"} {
+	for _, name := range threeFactNames() {
 		loaders[name] = func(context.Context, lamassu.LoaderContext) (any, error) {
-			guard.Lock()
+			loads.enter(name)
+			defer loads.leave()
 
-			asked = append(asked, name)
-
-			guard.Unlock()
-
-			if err := fail(name); err != nil {
+			if err := answer(name); err != nil {
 				return nil, err
 			}
 
@@ -358,18 +395,18 @@ func threeFactsGate(t *testing.T, fail func(name string) error) (*lamassu.Gate, 
 
 	gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
 		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(0), Audit: noAudit,
-		Sources: lamassu.Sources{Facts: loaders, Resources: nil},
+		Sources: lamassu.Sources{Facts: loaders, Resources: nil}, LoadConcurrency: concurrency,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	return gate, func() []string {
-		guard.Lock()
-		defer guard.Unlock()
+	return gate, loads
+}
 
-		return slices.Clone(asked)
-	}
+// threeFactNames returns threeFactsPolicy's facts, in the policy's order.
+func threeFactNames() []string {
+	return []string{"zeta", "alpha", "mid"}
 }
 
 var (
@@ -378,40 +415,213 @@ var (
 	errMid   = errors.New("mid failed")
 )
 
+// scopeMain derives threeFactsPolicy's scope of its one view.
+func scopeMain(ctx context.Context, gate *lamassu.Gate) error {
+	_, err := gate.Scope(ctx, "item", []string{"main"})
+
+	return err
+}
+
 func TestAScopeAsksEveryViewerFact(t *testing.T) {
 	t.Parallel()
 
-	all := []string{"zeta", "alpha", "mid"}
+	all := threeFactNames()
 
-	for name, test := range map[string]struct {
-		failures map[string]error
-		want     error
-	}{
-		"none fails":         {nil, nil},
-		"the first fails":    {map[string]error{"zeta": errZeta}, errZeta},
-		"a middle one fails": {map[string]error{"alpha": errAlpha}, errAlpha},
-		"two fail":           {map[string]error{"alpha": errAlpha, "mid": errMid}, errAlpha},
-	} {
-		gate, asked := threeFactsGate(t, func(name string) error { return test.failures[name] })
+	for _, concurrency := range []int{0, 1, 2, len(all)} {
+		for name, test := range map[string]struct {
+			failures map[string]error
+			want     error
+		}{
+			"none fails":         {nil, nil},
+			"the first fails":    {map[string]error{"zeta": errZeta}, errZeta},
+			"a middle one fails": {map[string]error{"alpha": errAlpha}, errAlpha},
+			"two fail":           {map[string]error{"alpha": errAlpha, "mid": errMid}, errAlpha},
+		} {
+			label := fmt.Sprintf("%s, %d at once", name, concurrency)
+			gate, loads := threeFactsGate(t, concurrency, func(name string) error { return test.failures[name] })
 
-		_, err := gate.Scope(t.Context(), "item", []string{"main"})
-		if !errors.Is(err, test.want) {
-			t.Errorf("%s: want the first failure in the policy's order, %v, got %v", name, test.want, err)
+			if err := scopeMain(t.Context(), gate); !errors.Is(err, test.want) {
+				t.Errorf("%s: want the first failure in the policy's order, %v, got %v", label, test.want, err)
+			}
+
+			// Every fact is asked, whichever fails: one at a time in the policy's order, and otherwise in any order,
+			// since loaders started in order may be entered in another
+			asked := loads.Asked()
+			if concurrency > 1 {
+				slices.SortFunc(asked, func(left, right string) int {
+					return slices.Index(all, left) - slices.Index(all, right)
+				})
+			}
+
+			if !slices.Equal(asked, all) {
+				t.Errorf("%s: asked %v, want %v", label, asked, all)
+			}
+
+			// A failed load fails the next call too, without asking again
+			if err := scopeMain(t.Context(), gate); !errors.Is(err, test.want) {
+				t.Errorf("%s: the second call: want %v, got %v", label, test.want, err)
+			}
+
+			if got := loads.Asked(); len(got) != len(all) {
+				t.Errorf("%s: the second call asked again: %v", label, got)
+			}
+		}
+	}
+}
+
+func TestANegativeLoadConcurrencyIsAUsageError(t *testing.T) {
+	t.Parallel()
+
+	policy, err := lamassu.ParsePolicy([]byte(threeFactsPolicy), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(0), Audit: noAudit,
+		Sources: lamassu.Sources{Facts: nil, Resources: nil}, LoadConcurrency: -1,
+	})
+	expectKind(t, "a negative load concurrency", err, lamassu.KindUsage)
+}
+
+func TestAScopeLoadsOneAtATimeByDefault(t *testing.T) {
+	t.Parallel()
+
+	// Zero is the default, 1
+	for _, concurrency := range []int{0, 1} {
+		gate, loads := threeFactsGate(t, concurrency, func(string) error { return nil })
+
+		if err := scopeMain(t.Context(), gate); err != nil {
+			t.Fatal(err)
 		}
 
-		// Every fact is asked, in the policy's order, whichever fails
-		if got := asked(); !slices.Equal(got, all) {
-			t.Errorf("%s: asked %v, want %v", name, got, all)
+		if most := loads.Most(); most != 1 {
+			t.Errorf("%d at once: %d loaders ran at once", concurrency, most)
+		}
+	}
+}
+
+// heldFacts is a gate over threeFactsPolicy whose loaders each report on started that they were entered, then wait
+// for their channel in release to close.
+func heldFacts(t *testing.T, concurrency int) (*lamassu.Gate, *factLoads, <-chan string, map[string]chan struct{}) {
+	t.Helper()
+
+	all := threeFactNames()
+
+	started := make(chan string, len(all))
+	release := map[string]chan struct{}{}
+
+	for _, name := range all {
+		release[name] = make(chan struct{})
+	}
+
+	gate, loads := threeFactsGate(t, concurrency, func(name string) error {
+		started <- name
+
+		<-release[name]
+
+		return nil
+	})
+
+	return gate, loads, started, release
+}
+
+// scopeLater derives threeFactsPolicy's scope of its one view in a goroutine of its own, and sends its error once done.
+func scopeLater(ctx context.Context, gate *lamassu.Gate) <-chan error {
+	done := make(chan error, 1)
+
+	go func() { done <- scopeMain(ctx, gate) }()
+
+	return done
+}
+
+func TestAScopeLoadsUpToLoadConcurrencyAtOnce(t *testing.T) {
+	t.Parallel()
+
+	gate, loads, started, release := heldFacts(t, 2)
+	done := scopeLater(t.Context(), gate)
+
+	// The first two in the policy's order are in flight together, and the third waits for one of them
+	if first := []string{<-started, <-started}; !slices.Contains(first, "zeta") || !slices.Contains(first, "alpha") {
+		t.Errorf("started %v first, want zeta and alpha", first)
+	}
+
+	close(release["zeta"])
+
+	// The third starts while alpha is still in flight: a sliding window, not batches
+	if third := <-started; third != "mid" {
+		t.Errorf("started %s third, want mid", third)
+	}
+
+	close(release["alpha"])
+	close(release["mid"])
+
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+
+	if most := loads.Most(); most != 2 {
+		t.Errorf("%d loaders ran at once, want 2", most)
+	}
+}
+
+func TestAScopeLoadsEveryFactAtOnceBelowItsLimit(t *testing.T) {
+	t.Parallel()
+
+	all := threeFactNames()
+
+	for _, concurrency := range []int{len(all), 100} {
+		gate, loads, started, release := heldFacts(t, concurrency)
+		done := scopeLater(t.Context(), gate)
+
+		// Every loader is entered before any is released
+		for range all {
+			<-started
 		}
 
-		// A failed load fails the next call too, without asking again
-		_, err = gate.Scope(t.Context(), "item", []string{"main"})
-		if !errors.Is(err, test.want) {
-			t.Errorf("%s: the second call: want %v, got %v", name, test.want, err)
+		for _, name := range all {
+			close(release[name])
 		}
 
-		if got := asked(); !slices.Equal(got, all) {
-			t.Errorf("%s: the second call asked again: %v", name, got)
+		if err := <-done; err != nil {
+			t.Fatal(err)
+		}
+
+		if most := loads.Most(); most != len(all) {
+			t.Errorf("%d at once: %d loaders ran at once", concurrency, most)
+		}
+	}
+}
+
+func TestAScopeFailsWithTheFirstFailureInOrderNotInTime(t *testing.T) {
+	t.Parallel()
+
+	all := threeFactNames()
+
+	for _, concurrency := range []int{2, len(all)} {
+		// alpha fails only once mid has failed
+		midFailed := make(chan struct{})
+		gate, loads := threeFactsGate(t, concurrency, func(name string) error {
+			switch name {
+			case "alpha":
+				<-midFailed
+
+				return errAlpha
+			case "mid":
+				close(midFailed)
+
+				return errMid
+			default:
+				return nil
+			}
+		})
+
+		if err := scopeMain(t.Context(), gate); !errors.Is(err, errAlpha) {
+			t.Errorf("%d at once: want alpha's failure, got %v", concurrency, err)
+		}
+
+		if asked := loads.Asked(); len(asked) != len(all) {
+			t.Errorf("%d at once: asked %v", concurrency, asked)
 		}
 	}
 }
@@ -423,7 +633,7 @@ func TestAScopeStopsWhenItsContextEnds(t *testing.T) {
 	defer cancel()
 
 	// The first loader ends the call's context, and fails: the scope returns without asking the rest
-	gate, asked := threeFactsGate(t, func(name string) error {
+	gate, loads := threeFactsGate(t, 0, func(name string) error {
 		if name == "zeta" {
 			cancel()
 
@@ -433,12 +643,85 @@ func TestAScopeStopsWhenItsContextEnds(t *testing.T) {
 		return nil
 	})
 
-	if _, err := gate.Scope(ctx, "item", []string{"main"}); err == nil {
+	if err := scopeMain(ctx, gate); err == nil {
 		t.Error("a scope whose context ended succeeded")
 	}
 
-	if got := asked(); !slices.Equal(got, []string{"zeta"}) {
+	if got := loads.Asked(); !slices.Equal(got, []string{"zeta"}) {
 		t.Errorf("a scope whose context ended asked %v", got)
+	}
+}
+
+func TestAScopeLoadingTogetherStopsWhenItsContextEnds(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	// alpha's load is still in flight when the scope returns, and finishes once the test does
+	stuck := make(chan struct{})
+
+	t.Cleanup(func() { close(stuck) })
+
+	// The first loader ends the call's context, and fails: the scope returns without waiting for alpha, and without
+	// starting mid
+	gate, loads := threeFactsGate(t, 2, func(name string) error {
+		switch name {
+		case "zeta":
+			cancel()
+
+			return errApp
+		case "alpha":
+			<-stuck
+
+			return nil
+		default:
+			return nil
+		}
+	})
+
+	if err := scopeMain(ctx, gate); !errors.Is(err, context.Canceled) {
+		t.Errorf("a scope whose context ended: %v", err)
+	}
+
+	if got := loads.Asked(); slices.Contains(got, "mid") {
+		t.Errorf("a scope whose context ended asked %v", got)
+	}
+}
+
+func TestAScopeLoadingTogetherStopsWaitingWhenItsContextEnds(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	// alpha's load is still in flight when the scope returns, and finishes once the test does
+	stuck := make(chan struct{})
+
+	t.Cleanup(func() { close(stuck) })
+
+	// Every load has started when zeta's ends the call's context: the scope stops waiting for alpha's
+	midEntered := make(chan struct{})
+	gate, _ := threeFactsGate(t, len(threeFactNames()), func(name string) error {
+		switch name {
+		case "zeta":
+			<-midEntered
+			cancel()
+
+			return nil
+		case "alpha":
+			<-stuck
+
+			return nil
+		default:
+			close(midEntered)
+
+			return nil
+		}
+	})
+
+	if err := scopeMain(ctx, gate); !errors.Is(err, context.Canceled) {
+		t.Errorf("a scope whose context ended: %v", err)
 	}
 }
 

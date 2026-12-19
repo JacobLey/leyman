@@ -352,15 +352,17 @@ A gate is created per request with:
 - `principal` (section 7.1);
 - `now`: a safe integer, milliseconds since the epoch, fixed for the gate;
 - `sources`: viewer fact loaders by name, and per resource an optional row `load` and row fact loaders by name;
-- `audit`: a sink receiving audit entries (section 7.6), required.
+- `audit`: a sink receiving audit entries (section 7.6), required;
+- `loadConcurrency`: how many loads one call may have in flight at once (section 7.5), a positive safe integer, 1 when
+  not given. An implementation whose integers have no absent value may read its zero value as not given.
 
 Creation fails (`usage`) when an input isn't valid or a required source (section 5) is missing; a gate that couldn't
 deny never starts. A gate that has applied a write is **spent** (section 7.5). An input isn't valid when the principal
-isn't (section 7.1), `now` isn't a safe integer, there is no audit sink, or `sources` names a viewer fact, resource or
-row fact the policy doesn't declare, gives a resource anything but `load` and `facts`, or gives a source that isn't a
-loader. A source left out is simply not given, and so is one whose value is the language's absent value (`undefined` in
-JavaScript, a nil function in Go). The order of these checks isn't specified, since each fails with `usage`. The gate
-then audits an unbounded-service principal.
+isn't (section 7.1), `now` isn't a safe integer, there is no audit sink, `loadConcurrency` is given and isn't a positive
+safe integer, or `sources` names a viewer fact, resource or row fact the policy doesn't declare, gives a resource
+anything but `load` and `facts`, or gives a source that isn't a loader. A source left out is simply not given, and so is
+one whose value is the language's absent value (`undefined` in JavaScript, a nil function in Go). The order of these
+checks isn't specified, since each fails with `usage`. The gate then audits an unbounded-service principal.
 
 ### 7.1 Principals
 
@@ -568,10 +570,14 @@ as they go, inside the outer tier.
 ### 7.5 Load order and memo
 
 Loads happen exactly when section 7.4 says (for a scope, section 12), so the sequence of loader calls (the **load log**)
-is part of conformance. Within a call, each load finishes before the next starts, except a scope's viewer facts, which
-may be in flight at once. Each load asks only for what isn't memoized: a viewer fact once per gate; a row fact for the
-distinct keys (of the fact's key columns) of the needing rows, in the order of those rows, skipping keys already loaded;
-rows by key likewise. A load with nothing left to ask makes no call.
+is part of conformance. Within a call, each load finishes before the next starts, except loads that don't depend on each
+other, which are only a scope's viewer facts: up to `loadConcurrency` of those are in flight at once (section 12). Every
+other load asks only for what the loads before it left undecided (section 7.4), so those never overlap. With
+`loadConcurrency` 1 the load log is exactly as this section and section 12 order it; with more, the same loads are made,
+each asked once and started in that order, but the order in which loaders in flight together are entered isn't part of
+conformance, as with concurrent calls (below). Each load asks only for what isn't memoized: a viewer fact once per gate;
+a row fact for the distinct keys (of the fact's key columns) of the needing rows, in the order of those rows, skipping
+keys already loaded; rows by key likewise. A load with nothing left to ask makes no call.
 
 A relational fact's key that matches no row (section 1: a null key column, or any key of a `keyAndSubject` fact when
 there is no subject) is never asked: it has the fact's absent value, counts as loaded from its tier, and appears in no
@@ -913,10 +919,12 @@ language.
 
 **Deriving.** `scope(resource, {views})` first loads, through the gate's memo (section 7.5), every viewer fact with a
 source that the deny rules and rules in play read, in the requested views and in the views they delegate to within the
-principal's scope. It asks for each of them that isn't memoized in the policy's `facts` order, every one even after one
-has failed, so the load log is the same whether or not one fails. An implementation may have these loads in flight at
-once. When any fails, the call fails once all of them have settled, with the failure of the first failing fact in
-`facts` order, not the first to fail in time. It loads nothing else. A **view's parts** are, for a view outside
+principal's scope. It starts the load of each of them that isn't memoized in the policy's `facts` order, every one even
+after one has failed, so the load log is the same whether or not one fails. Up to the gate's `loadConcurrency` are in
+flight at once, the next starting as soon as fewer are (section 7.5); a fact whose load another call has in flight is
+awaited, not asked again, and counts as in flight for this call. When any fails, the call fails once all of them have
+settled, with the failure of the first failing fact in `facts` order, not the first to fail in time. It loads nothing
+else. A **view's parts** are, for a view outside
 the scope, no branches and no denials; otherwise its rules in play's filters as branches, in declaration order (for an
 unbounded service, one branch: true), and each deny rule's filter, read negated. A **view's filter** is `and(or(its
 branches), its denials)`. The scope's branches are the first requested view's, its filter the `and` of that view's
@@ -1338,14 +1346,15 @@ Breaking, so a 0.2 document must name 0.3:
   a repeated key fails the call before its batch is gated.
 
 - A scope asks for every viewer fact it reads even after one has failed, and fails with the failure of the first
-  failing fact in `facts` order once all have settled; an implementation may have those loads in flight at once
-  (section 12). A scope used to stop at the first failure, so its load log differed by which fact failed.
+  failing fact in `facts` order once all have settled (section 12). In 0.2 a scope stopped at the first failure, so
+  its load log differed by which fact failed.
 
 - A read call's request, a walk's or count's options and an unsafe call's `{reason}` refuse a field the call doesn't
   take (`usage`, the first other in code-unit order), as a write request already did (section 7.3). `countVisible`
   refuses `optional`, which it read and decided but never returned.
 
-Added: the test vectors' paging calls may move rows between fetches (`moves`, section 11).
+Added: the gate's `loadConcurrency`, how many of a scope's viewer facts one call may have in flight at once, 1 by
+default (sections 7, 7.5 and 12); the test vectors' paging calls may move rows between fetches (`moves`, section 11).
 
 Stated since 0.2's release: within one call the audit sink's entries are written one at a time, and calls running at
 the same time may write at the same time (section 7.6); a cursor is only meaningful for the resource, order and fetcher

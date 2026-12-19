@@ -20,6 +20,14 @@ type GateOptions struct {
 	// Audit receives audit entries, and is required. Calls running at the same time may call it at the same time, so
 	// it must be safe for concurrent use (see [AuditSink]).
 	Audit AuditSink
+	// LoadConcurrency is how many loads one call may have in flight at once, where its loads don't depend on each
+	// other: the viewer facts a scope reads, and so those of a page or a count. Zero means 1, and a negative value is a
+	// usage error. 1 suits loaders bound to one connection, such as a pgx.Tx, which runs one query at a time: a write's
+	// gate is made inside its transaction. Loaders backed by a pool may raise it, to at most what the pool holds, since
+	// each load in flight holds a connection of its own.
+	//
+	//exhaustruct:optional
+	LoadConcurrency int
 }
 
 // Gate decides rows for one principal at one time, for one request (SPEC.md section 7). Facts, loaded rows and the
@@ -35,7 +43,9 @@ type Gate struct {
 	now       int64
 	sources   Sources
 	audit     AuditSink
-	memo      memo
+	// loadConcurrency is GateOptions.LoadConcurrency, at least 1.
+	loadConcurrency int
+	memo            memo
 	// spent is set once the gate applies a write: every call after that is a usage error (SPEC.md section 7.5).
 	spent atomic.Bool
 }
@@ -48,17 +58,9 @@ func NewGate(ctx context.Context, policy *Policy, options GateOptions) (*Gate, e
 		return nil, usageError("a gate needs a policy")
 	}
 
-	if options.Now.IsZero() {
-		return nil, usageError("now must be set: the gate's time, which rules compare timestamps with")
-	}
-
-	now, ok := safeInt64(options.Now.UnixMilli())
-	if !ok {
-		return nil, usageError("now must be within 2^53 milliseconds of the epoch")
-	}
-
-	if options.Audit == nil {
-		return nil, usageError("audit must be a function, which receives bypasses and unbounded services")
+	now, err := checkOptions(&options)
+	if err != nil {
+		return nil, err
 	}
 
 	if err := policy.checkSources(&options.Sources); err != nil {
@@ -77,7 +79,7 @@ func NewGate(ctx context.Context, policy *Policy, options GateOptions) (*Gate, e
 
 	gate := &Gate{
 		policy: policy, principal: options.Principal, checked: checked, now: now, sources: options.Sources,
-		audit: options.Audit, memo: newMemo(), spent: atomic.Bool{},
+		audit: options.Audit, loadConcurrency: max(options.LoadConcurrency, 1), memo: newMemo(), spent: atomic.Bool{},
 	}
 
 	if unbounded, ok := options.Principal.(UnboundedService); ok {
@@ -90,6 +92,30 @@ func NewGate(ctx context.Context, policy *Policy, options GateOptions) (*Gate, e
 	}
 
 	return gate, nil
+}
+
+// checkOptions checks the options a gate takes as they are, rather than against the policy: the time, which it returns
+// in milliseconds, the audit sink and the load concurrency.
+func checkOptions(options *GateOptions) (int64, error) {
+	if options.Now.IsZero() {
+		return 0, usageError("now must be set: the gate's time, which rules compare timestamps with")
+	}
+
+	now, ok := safeInt64(options.Now.UnixMilli())
+	if !ok {
+		return 0, usageError("now must be within 2^53 milliseconds of the epoch")
+	}
+
+	if options.Audit == nil {
+		return 0, usageError("audit must be a function, which receives bypasses and unbounded services")
+	}
+
+	if options.LoadConcurrency < 0 {
+		return 0, usageError("loadConcurrency must not be negative: how many loads one call may have in flight at " +
+			"once, where zero means 1")
+	}
+
+	return now, nil
 }
 
 func (g *Gate) entry(kind AuditKind) AuditEntry {

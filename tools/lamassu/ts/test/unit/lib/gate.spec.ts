@@ -41,6 +41,7 @@ interface SetUp {
     readonly principal?: Principal;
     readonly now?: number;
     readonly change?: (sources: RuntimeSources) => RuntimeSources;
+    readonly loadConcurrency?: number | undefined;
 }
 
 /**
@@ -55,6 +56,7 @@ const gateOf = ({
     principal = ada,
     now = 1000,
     change = sources => sources,
+    loadConcurrency,
 }: SetUp = {}): {
     readonly gate: AnyGate;
     readonly log: readonly unknown[];
@@ -69,6 +71,7 @@ const gateOf = ({
         },
         principal: principal as GateOptions<UntypedPolicy>['principal'],
         now,
+        ...(loadConcurrency !== undefined && { loadConcurrency }),
     });
     return { gate, log, audit };
 };
@@ -241,6 +244,13 @@ suite('gate', () => {
                 [{ ...valid, audit: undefined }, 'audit must be a function'],
                 [{ ...valid, sources: null }, 'sources must be an object'],
                 [{ ...valid, sources: [] }, 'sources must be an object'],
+                ...[0, -1, 1.5, Number.NaN, Infinity, 2 ** 53, '2', null].map(
+                    loadConcurrency =>
+                        [
+                            { ...valid, loadConcurrency },
+                            'loadConcurrency must be a positive safe integer',
+                        ] as const
+                ),
             ] as const) {
                 expect(() => createGate(policy, options as never)).to.throw(
                     LamassuUsageError,
@@ -2276,6 +2286,11 @@ suite('gate', () => {
         const envelope = { views: ['envelope'] } as const;
 
         /**
+         * Lets every microtask run, and with them every load that can start.
+         */
+        const flush = async (): Promise<void> => new Promise(setImmediate);
+
+        /**
          * Wraps the example domain's viewer fact loaders so each records that it was asked and how many loads were in
          * flight, and holds its answer for a microtask so loads that overlap are seen to.
          *
@@ -2314,70 +2329,207 @@ suite('gate', () => {
             return { change, asked, most: () => most };
         };
 
-        test("Asks for every viewer fact at once, in the policy's order", async () => {
+        // Four viewer facts, which the view's rules read in an order other than the policy's
+        const heldFacts = ['zeta', 'alpha', 'mid', 'omega'] as const;
+        type HeldFact = (typeof heldFacts)[number];
+        const heldPolicy = definePolicy({
+            lamassu: '0.3',
+            subject: 'string',
+            facts: heldFacts.map(name => ({ name, type: 'boolean' })),
+            resources: {
+                item: {
+                    key: ['id'],
+                    columns: { id: 'string' },
+                    immutable: [],
+                    facts: [],
+                    code: [],
+                    views: {
+                        main: {
+                            columns: ['id'],
+                            allow: ['mid', 'omega', 'alpha', 'zeta'].map(name => ({
+                                name,
+                                condition: { eq: [{ fact: name }, { literal: true }] },
+                            })),
+                            deny: [],
+                            boundary: [],
+                        },
+                    },
+                },
+            },
+        });
+        const heldWorld: MemoryWorld = {
+            facts: Object.fromEntries(heldFacts.map(name => [name, false])),
+            resources: {},
+        };
+        const main = { views: ['main'] } as const;
+
+        /**
+         * A gate over the four facts whose viewer fact loaders each hold their answer until the test settles it.
+         *
+         * @param loadConcurrency - the gate's, left out when undefined
+         * @returns the gate, the facts asked in order, the loads in flight now and at most, and a way to settle each
+         */
+        const heldLoads = (
+            loadConcurrency?: number
+        ): {
+            readonly gate: AnyGate;
+            readonly asked: readonly HeldFact[];
+            readonly inFlight: () => number;
+            readonly most: () => number;
+            readonly answer: (name: HeldFact) => void;
+            readonly fail: (name: HeldFact, error: Error) => void;
+        } => {
+            const asked: HeldFact[] = [];
+            const held = new Map<HeldFact, PromiseWithResolvers<boolean>>();
+            let inFlight = 0;
+            let most = 0;
+            const { gate } = gateOf({
+                loadConcurrency,
+                policy: heldPolicy,
+                world: heldWorld,
+                change: sources => ({
+                    ...sources,
+                    facts: Object.fromEntries(
+                        heldFacts.map(name => [
+                            name,
+                            async () => {
+                                asked.push(name);
+                                inFlight++;
+                                most = Math.max(most, inFlight);
+                                const answer = Promise.withResolvers<boolean>();
+                                held.set(name, answer);
+                                try {
+                                    return await answer.promise;
+                                } finally {
+                                    inFlight--;
+                                }
+                            },
+                        ])
+                    ),
+                }),
+            });
+            return {
+                gate,
+                asked,
+                inFlight: () => inFlight,
+                most: () => most,
+                answer: name => {
+                    held.get(name)!.resolve(false);
+                },
+                fail: (name, error) => {
+                    held.get(name)!.reject(error);
+                },
+            };
+        };
+
+        test("Asks for the viewer facts one at a time by default, in the policy's order", async () => {
             const { change, asked, most } = tracking();
             const { gate, log } = gateOf({ change });
             const scope = await gate.scope('document', envelope);
             expect(asked).to.deep.equal(viewerFacts);
             expect(log).to.deep.equal(viewerFacts.map(fact => ({ fact })));
-            expect(most()).to.equal(viewerFacts.length);
-            // The same scope as one whose facts are loaded one at a time, by a filter first
+            expect(most()).to.equal(1);
+            // The same scope as one whose facts are loaded by a filter first
             const loaded = gateOf().gate;
             await loaded.filter('document', documents, envelope);
             expect(scope).to.deep.equal(await loaded.scope('document', envelope));
+
+            const held = heldLoads();
+            const scoped = held.gate.scope('item', main);
+            for (const [index, name] of heldFacts.entries()) {
+                await flush();
+                expect(held.asked).to.deep.equal(heldFacts.slice(0, index + 1));
+                held.answer(name);
+            }
+            expect(await scoped).to.deep.equal(
+                await gateOf({ policy: heldPolicy, world: heldWorld }).gate.scope('item', main)
+            );
+            expect(held.most()).to.equal(1);
+        });
+
+        test('Keeps at most loadConcurrency loads in flight, starting the next as soon as one settles', async () => {
+            const held = heldLoads(2);
+            const scoped = held.gate.scope('item', main);
+            await flush();
+            expect(held.asked).to.deep.equal(['zeta', 'alpha']);
+            expect(held.inFlight()).to.equal(2);
+            held.answer('alpha');
+            await flush();
+            // The third starts while the first is still in flight: a sliding window, not batches
+            expect(held.asked).to.deep.equal(['zeta', 'alpha', 'mid']);
+            expect(held.inFlight()).to.equal(2);
+            held.answer('zeta');
+            await flush();
+            expect(held.asked).to.deep.equal(heldFacts);
+            expect(held.inFlight()).to.equal(2);
+            held.answer('omega');
+            held.answer('mid');
+            await scoped;
+            expect(held.most()).to.equal(2);
+        });
+
+        test('Starts every load at once when loadConcurrency is above the number of facts', async () => {
+            for (const loadConcurrency of [heldFacts.length, 10, Number.MAX_SAFE_INTEGER]) {
+                const held = heldLoads(loadConcurrency);
+                const scoped = held.gate.scope('item', main);
+                await flush();
+                expect(held.asked).to.deep.equal(heldFacts);
+                expect(held.inFlight()).to.equal(heldFacts.length);
+                for (const name of heldFacts.toReversed()) {
+                    held.answer(name);
+                }
+                await scoped;
+            }
         });
 
         test("Asks for every viewer fact when one fails, and fails with the first failing in the policy's order", async () => {
-            for (const failing of [
-                ['memberWorkspaces'],
-                ['adminOrgs'],
-                ['suspended'],
-                ['adminOrgs', 'suspended'],
-                ['memberWorkspaces', 'adminOrgs', 'suspended'],
-            ] as const) {
-                const errors = new Map(failing.map(name => [name, new Error(name)]));
-                const { change, asked } = tracking(
-                    Object.fromEntries(
-                        failing.map(name => [
-                            name,
-                            async () => {
-                                throw errors.get(name)!;
-                            },
-                        ])
-                    )
-                );
-                const { gate } = gateOf({ change });
-                expect(await rejectionOf(gate.scope('document', envelope))).to.equal(
-                    errors.get(failing[0])
-                );
-                expect(asked).to.deep.equal(viewerFacts);
-                // A failed load fails the next call too, without asking again
-                expect(await rejectionOf(gate.scope('document', envelope))).to.equal(
-                    errors.get(failing[0])
-                );
-                expect(asked).to.deep.equal(viewerFacts);
+            for (const loadConcurrency of [1, 2, viewerFacts.length]) {
+                for (const failing of [
+                    ['memberWorkspaces'],
+                    ['adminOrgs'],
+                    ['suspended'],
+                    ['adminOrgs', 'suspended'],
+                    ['memberWorkspaces', 'adminOrgs', 'suspended'],
+                ] as const) {
+                    const errors = new Map(failing.map(name => [name, new Error(name)]));
+                    const { change, asked } = tracking(
+                        Object.fromEntries(
+                            failing.map(name => [
+                                name,
+                                async () => {
+                                    throw errors.get(name)!;
+                                },
+                            ])
+                        )
+                    );
+                    const { gate } = gateOf({ change, loadConcurrency });
+                    expect(await rejectionOf(gate.scope('document', envelope))).to.equal(
+                        errors.get(failing[0])
+                    );
+                    expect(asked).to.deep.equal(viewerFacts);
+                    // A failed load fails the next call too, without asking again
+                    expect(await rejectionOf(gate.scope('document', envelope))).to.equal(
+                        errors.get(failing[0])
+                    );
+                    expect(asked).to.deep.equal(viewerFacts);
+                }
             }
         });
 
         test('Fails with the first failing fact in order even when a later one fails sooner', async () => {
-            const failedAt: string[] = [];
-            const { promise: suspendedFailed, resolve } = Promise.withResolvers<void>();
-            const memberError = new Error('memberWorkspaces');
-            const { change } = tracking({
-                memberWorkspaces: async () => {
-                    await suspendedFailed;
-                    failedAt.push('memberWorkspaces');
-                    throw memberError;
-                },
-                suspended: async () => {
-                    failedAt.push('suspended');
-                    resolve();
-                    throw new Error('suspended');
-                },
-            });
-            const { gate } = gateOf({ change });
-            expect(await rejectionOf(gate.scope('document', envelope))).to.equal(memberError);
-            expect(failedAt).to.deep.equal(['suspended', 'memberWorkspaces']);
+            const held = heldLoads(2);
+            const failure = rejectionOf(held.gate.scope('item', main));
+            await flush();
+            held.fail('alpha', new Error('alpha'));
+            await flush();
+            const zetaError = new Error('zeta');
+            held.fail('zeta', zetaError);
+            await flush();
+            // Every fact is asked after both failed
+            expect(held.asked).to.deep.equal(heldFacts);
+            held.fail('omega', new Error('omega'));
+            held.answer('mid');
+            expect(await failure).to.equal(zetaError);
         });
 
         test('Leaves no rejection unhandled when several facts fail', async () => {
@@ -2387,18 +2539,20 @@ suite('gate', () => {
             };
             process.on('unhandledRejection', onUnhandled);
             try {
-                const { change } = tracking({
-                    adminOrgs: async () => {
-                        throw new Error('adminOrgs');
-                    },
-                    suspended: async () => {
-                        throw new Error('suspended');
-                    },
-                });
-                const { gate } = gateOf({ change });
-                await expect(gate.scope('document', envelope)).to.be.rejectedWith('adminOrgs');
-                // Node reports an unhandled rejection once the microtasks of the turn have run
-                await new Promise(setImmediate);
+                for (const loadConcurrency of [1, viewerFacts.length]) {
+                    const { change } = tracking({
+                        adminOrgs: async () => {
+                            throw new Error('adminOrgs');
+                        },
+                        suspended: async () => {
+                            throw new Error('suspended');
+                        },
+                    });
+                    const { gate } = gateOf({ change, loadConcurrency });
+                    await expect(gate.scope('document', envelope)).to.be.rejectedWith('adminOrgs');
+                    // Node reports an unhandled rejection once the microtasks of the turn have run
+                    await flush();
+                }
             } finally {
                 process.off('unhandledRejection', onUnhandled);
             }
@@ -2428,6 +2582,26 @@ suite('gate', () => {
             ]);
             expect(rejections).to.deep.equal([error, error]);
             expect(failing.asked).to.deep.equal(viewerFacts);
+        });
+
+        test("Counts a load another call has in flight against the call's own limit", async () => {
+            const held = heldLoads(2);
+            const first = held.gate.scope('item', main);
+            await flush();
+            held.answer('zeta');
+            await flush();
+            expect(held.asked).to.deep.equal(['zeta', 'alpha', 'mid']);
+            // The second call awaits alpha and mid, which the first is loading, so it has two in flight and starts
+            // nothing more
+            const second = held.gate.scope('item', main);
+            await flush();
+            expect(held.asked).to.deep.equal(['zeta', 'alpha', 'mid']);
+            held.answer('alpha');
+            await flush();
+            expect(held.asked).to.deep.equal(heldFacts);
+            held.answer('mid');
+            held.answer('omega');
+            expect(await second).to.deep.equal(await first);
         });
     });
 

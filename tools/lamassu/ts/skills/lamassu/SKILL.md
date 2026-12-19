@@ -42,7 +42,7 @@ The gate checks what it is handed. Everything here is a place where code around 
 
 - A row fact loader gets a batch of keys and returns one answer per key, in the same order. `null` is an answer; leaving a key out, or a value of the wrong type, throws `LamassuLoaderError`.
 - Answer from one query per batch, not one per key.
-- A scope (and `page` and the counts) calls its viewer fact loaders together in TypeScript, so they share a pool or a client that queues; Go calls them one at a time.
+- A scope (and `page` and the counts) calls its viewer fact loaders one at a time unless the gate's `loadConcurrency` (Go: `LoadConcurrency`) is raised. Leave it at 1 for loaders bound to one connection or transaction; raise it only for loaders on a pool, to at most the pool's size.
 - A fact declared with a `relation` must be answered as its table would answer: the translator writes the same rule as SQL from that declaration, and `checkRelation` compares the two.
 - Hand the gate values as the database writes them back (`int8` parsed to `bigint`, a `uuid` in lower case, text columns with a deterministic collation): the gate compares strings by code unit.
 
