@@ -42,6 +42,7 @@ export const duplicateRules: Readonly<Record<string, readonly string[]>> = {
     'sonarjs/unused-import': ['@typescript-eslint/no-unused-vars'],
 
     // Imports
+    'import-x/no-empty-named-blocks': ['unicorn/require-module-specifiers'],
     'no-duplicate-imports': ['import-x/no-duplicates'],
     'sonarjs/no-require-or-define': [
         '@typescript-eslint/no-require-imports',
