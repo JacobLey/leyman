@@ -1,5 +1,21 @@
 # lamassu
 
+## 0.3.0
+
+### Minor Changes
+
+- b694dd9: Read calls refuse a request field they don't take, as writes already did: `filter`, `require`, `read`, `explain`, `fromCopies`, `fromKeys`, `scope`, `page`, `countVisible`, `countExact`, `unsafeBypass`, `unsafeUncheckedAggregate` and `unsafeRawWrite` throw `LamassuUsageError` naming the first other field (`A filter request takes optional, views, not "optonal"`), so a misspelt field from a caller without the types fails rather than being ignored. `countVisible` now refuses `optional`, which it decided but never returned, and the messages for `scope` with `optional` and `countVisible` with `order` take the same shape.
+- b45e2dc: `createGate` takes `loadConcurrency`: how many loads one call may have in flight at once, where they don't depend on each other, which is the viewer facts a `scope` reads, and so those of `page`, `countVisible` and `countExact`. It defaults to 1, which suits loaders bound to one connection, such as a transaction; loaders backed by a pool may raise it to at most the pool's size, which helps when each round trip is slow. A value that isn't a positive safe integer throws `LamassuUsageError`. A scope also asks for every viewer fact it reads even after one fails, and then fails with the error of the first failing fact in the policy's order, rather than stopping at the first failure (SPEC 0.3, section 12).
+- 2a2dc5e: Implements SPEC 0.3, so policy documents name `"lamassu": "0.3"` and 0.2 documents are refused. A `page` or `countVisible` walk remembers each key with every position it was handed at: a key again at a position it had is still a `LamassuLoaderError` (the fetcher didn't advance), but a key again at another position, a row whose order values changed between two fetches of an ordered page, is now skipped (not loaded, decided, counted or returned again, its position still the one the walk goes on from) instead of failing the call. A repeated key now fails the call before its batch is decided. Unordered walks are unchanged.
+
+### Patch Changes
+
+- 6eeed00: Documents that a cursor belongs to the listing that made it (the same resource, order and fetcher): the gate checks a cursor's columns and types, not where it came from, so an app whose clients choose the order should bind its seal to the listing, for example with the order as the cipher's associated data.
+- 8a82cf7: Ships `WHY-LAMASSU.md` (the problem, the design decisions and their reasons, the leaks it can't close, and how it compares to other approaches) and links the new docs site pages. Corrects the README's `timestamptz` example (the translator sends the value plus one, `to_timestamp($1 / 1000.0)`), its advice for a Prisma create (`createManyAndReturn` with `skipDuplicates`, since a failed insert aborts a Postgres transaction), and the `Gate` doc comment, which said verdicts are memoized: a row is decided afresh each time.
+- 53a0e2d: The test kit (`lamassu/testing`) names rows by their key as the gate reads it, so `checkCandidates`, `compareWithReference`, `accessReport` and the other checks work on rows with `bigint` key columns (which threw `Do not know how to serialize a BigInt`), and a `bigint` and the number it holds name one row. A key column holding a value of another type is a `LamassuUsageError` naming the resource and columns.
+- 7c6b8d1: A policy built by another copy of lamassu (two versions installed, or one bundled twice) is still refused, now with a `LamassuUsageError` that says two copies are loaded and that `definePolicy(policy.document, { code })` rebuilds the policy for this copy, rather than only "Expected a policy from buildPolicy or definePolicy".
+- 1eb1da7: Ships a skill for coding agents, `skills/lamassu/SKILL.md`: which gate call takes rows from where, what a loader, fetcher and applier must get right, where a gate is made, and how tests hold a data layer to the policy. pnpm (12.11 or later) links it into an agent's skills once approved (`lamassu: { skills: true }` under `permissions` in `pnpm-workspace.yaml`).
+
 ## 0.2.0
 
 ### Minor Changes
