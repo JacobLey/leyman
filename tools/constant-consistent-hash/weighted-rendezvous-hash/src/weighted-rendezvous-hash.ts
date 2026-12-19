@@ -125,7 +125,6 @@ const normalizeNodes = <Node extends WeightedNode>(
             throw new RangeError(`node names must be unique, received ${node.name} twice`);
         }
         names.add(node.name);
-        // eslint-disable-next-line unicorn/no-impossible-length-comparison -- `size` is a weight, not a collection size
         if (!Number.isSafeInteger(node.size) || node.size < 0) {
             throw new RangeError(
                 `node size must be a non-negative integer, received ${node.size} for ${node.name}`

@@ -7,6 +7,7 @@ import typescriptPlugin from '@typescript-eslint/eslint-plugin';
 import typescriptParser from '@typescript-eslint/parser';
 import { createNodeResolver } from 'eslint-plugin-import-x';
 import globals from 'globals';
+import { duplicatesOff, untypedTwinsOn } from './lib/duplicate-rules.js';
 import { getInternalRegex } from './lib/internal-regex.js';
 import { getNodeRange, nodeFloorRules } from './lib/node-floor.js';
 import { nonDeprecatedRules } from './lib/non-deprecated-rules.js';
@@ -307,7 +308,6 @@ export default async function makeEslintConfigForPackage({
         // `continue` keeps a loop flat, like an early return
         'no-continue': 'off',
         'no-empty': 'error',
-        'no-duplicate-imports': ['error', { allowSeparateTypeImports: true }],
         'no-implicit-coercion': ['error', { allow: ['!!'] }],
         // A short comment may end a line
         'no-inline-comments': 'off',
@@ -327,12 +327,6 @@ export default async function makeEslintConfigForPackage({
                 selector: 'ExportNamedDeclaration > TSEnumDeclaration[const=true]',
                 message:
                     "Don't export const enums; consumers using isolatedModules can't read them. Use a regular enum",
-            },
-            {
-                selector: 'LabeledStatement',
-                message:
-                    'Labels are a form of GOTO; using them makes code ' +
-                    'confusing and hard to maintain and understand.',
             },
         ],
         // Ternaries are allowed; `unicorn/prefer-ternary` keeps them to one line
@@ -523,9 +517,6 @@ export default async function makeEslintConfigForPackage({
         'import-x/no-cycle': ['error', { ignoreExternal: true }],
         // Allowed where a tool expects one, e.g. `eslint.config.js`
         'import-x/no-default-export': 'off',
-        // `@typescript-eslint/no-deprecated` reports every use this does, and those of members and re-exports besides.
-        // On for JavaScript, which that rule can't check
-        'import-x/no-deprecated': 'off',
         // Every imported package must be declared, including workspace packages (which `internal-regex`
         // marks internal), except the package itself. `src/` may not use `devDependencies`, see below
         'import-x/no-extraneous-dependencies': ['error', extraneousDependencies],
@@ -756,9 +747,6 @@ export default async function makeEslintConfigForPackage({
         'sonarjs/cognitive-complexity': 'off',
         // Complexity and size are left to review, not capped
         'sonarjs/cyclomatic-complexity': 'off',
-        // `@typescript-eslint/no-deprecated` reports every use this does, and those in re-exports and object literals
-        // besides, without TypeScript's internal API
-        'sonarjs/deprecation': 'off',
         // False positives, e.g. a generic compared with `null`
         'sonarjs/different-types-comparison': 'off',
         // An `else if` chain may end without an `else`
@@ -862,6 +850,8 @@ export default async function makeEslintConfigForPackage({
         'unicorn/try-complexity': 'off',
         // Off where the package's oldest supported Node.js lacks the API they suggest
         ...nodeFloorRules(packageJson),
+        // Each problem is reported once, by the rule that reports it best
+        ...duplicatesOff(),
     };
 
     return [
@@ -922,8 +912,8 @@ export default async function makeEslintConfigForPackage({
             },
             rules: {
                 ...javaScriptRules(sourceRules),
-                // The deprecation check that needs no types, reading the JSDoc of what a file imports
-                'import-x/no-deprecated': 'error',
+                // The rules that need no types, where the type-aware rules reporting the same problems can't run
+                ...untypedTwinsOn(),
                 // Asks for type information on every sync call it finds, though only an object entry in `ignores` needs it,
                 // and throws where the parser has none
                 // @drop-when released https://github.com/eslint-community/eslint-plugin-n/pull/597
@@ -941,7 +931,6 @@ export default async function makeEslintConfigForPackage({
                 '@typescript-eslint/no-require-imports': 'off',
                 'import-x/no-commonjs': 'off',
                 'n/prefer-process-get-builtin-module': 'off',
-                'sonarjs/no-require-or-define': 'off',
                 'unicorn/prefer-top-level-await': 'off',
             },
         },

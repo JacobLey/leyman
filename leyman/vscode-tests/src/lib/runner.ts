@@ -280,7 +280,7 @@ export const readReport = async (project: Project, report: string): Promise<Repo
 };
 
 const SPEC_FRAME =
-    // eslint-disable-next-line regexp/no-super-linear-move, sonarjs/super-linear-regex, sonarjs/unused-named-groups -- Only runs on stacks of this repo's tests, read from `groups` below
+    // eslint-disable-next-line regexp/no-super-linear-move, sonarjs/unused-named-groups -- Only runs on stacks of this repo's tests, read from `groups` below
     /(?:file:\/\/)?(?<path>\/[^\s\(\):]+\.spec\.[cm]?tsx?):(?<line>\d+):(?<column>\d+)/v;
 
 /**

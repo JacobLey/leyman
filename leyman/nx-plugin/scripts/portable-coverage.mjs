@@ -34,14 +34,12 @@ restore: replaces the placeholder with the current $NX_WORKSPACE_ROOT.`;
 const fail = message => {
     process.stderr.write(`leyman-portable-coverage: ${message}\n\n${usage}\n`);
     process.exitCode = 2;
-    // eslint-disable-next-line n/no-process-exit -- Stop before rewriting anything
     process.exit();
 };
 
 const args = process.argv.slice(2);
 if (args.some(arg => arg === '-h' || arg === '--help')) {
     process.stdout.write(`${usage}\n`);
-    // eslint-disable-next-line n/no-process-exit -- Stop before rewriting anything
     process.exit();
 }
 const [mode, dir] = args;

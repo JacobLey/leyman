@@ -1,4 +1,4 @@
-/* eslint-disable @typescript-eslint/no-implied-eval, no-new-func, sonarjs/code-eval -- Writes its fastest form as source */
+/* eslint-disable @typescript-eslint/no-implied-eval, no-new-func -- Writes its fastest form as source */
 
 const MESSAGE_PERMUTATION = [2, 6, 3, 10, 7, 0, 4, 13, 1, 11, 12, 5, 9, 14, 15, 8];
 const ROUNDS = 7;

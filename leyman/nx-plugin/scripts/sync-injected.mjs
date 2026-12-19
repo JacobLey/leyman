@@ -42,7 +42,6 @@ if (args.length > 0) {
         );
         process.exitCode = 2;
     }
-    // eslint-disable-next-line n/no-process-exit -- Stop before mirroring anything
     process.exit();
 }
 

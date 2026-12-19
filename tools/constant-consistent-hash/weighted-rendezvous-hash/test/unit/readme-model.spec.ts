@@ -199,7 +199,6 @@ const brokenRule = ({ nodes, seed }: RendezvousInput): string | null => {
     if (nodes.some(node => !node.name.isWellFormed())) {
         return 'name not well-formed';
     }
-    // eslint-disable-next-line unicorn/no-impossible-length-comparison -- `size` is a weight, not a collection size
     if (nodes.some(node => !Number.isSafeInteger(node.size) || node.size < 0)) {
         return 'size out of bounds';
     }

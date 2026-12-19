@@ -9,6 +9,7 @@ import { ESLint } from 'eslint';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import { after, before, suite, test } from 'mocha';
 import configGenerator, { nonDeprecatedRules } from '#internal/eslint-config.js';
+import { duplicateRules, untypedTwins } from '#internal/lib/duplicate-rules.js';
 import { importPlugin } from '#internal/lib/plugins.js';
 import { fakePlugin } from '#test/data/eslint/fake-plugin.js';
 
@@ -301,6 +302,30 @@ suite('configGenerator per file', function (this: Suite) {
         expect(await eslint.reported('src/h.js')).to.deep.equal([]);
         const rules = await eslint.rulesFor('src/a.ts');
         expect(rules['n/no-sync']?.[0]).to.equal(2);
+    });
+
+    test('Turns off each rule whose problems another reports, and keeps that one on', async () => {
+        const rules = await eslint.rulesFor('src/a.ts');
+        expect(Object.keys(duplicateRules).filter(rule => rules[rule]?.[0] !== 0)).to.deep.equal(
+            []
+        );
+        expect(
+            Object.values(duplicateRules)
+                .flat()
+                .filter(rule => rules[rule]?.[0] !== 2)
+        ).to.deep.equal([]);
+    });
+
+    test('Turns on a type-aware rule in TypeScript, and the rule needing no types in its place in JavaScript', async () => {
+        const [ts, js] = await Promise.all(
+            ['src/a.ts', 'src/b.js'].map(async file => eslint.rulesFor(file))
+        );
+        const untyped = Object.keys(untypedTwins);
+        const typed = Object.values(untypedTwins);
+        expect(typed.filter(rule => ts![rule]?.[0] !== 2)).to.deep.equal([]);
+        expect(untyped.filter(rule => ts![rule]?.[0] !== 0)).to.deep.equal([]);
+        expect(untyped.filter(rule => js![rule]?.[0] !== 2)).to.deep.equal([]);
+        expect(typed.filter(rule => js![rule]?.[0] !== 0)).to.deep.equal([]);
     });
 
     test('Disallows branches in tests, and only there', async () => {

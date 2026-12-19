@@ -9,7 +9,7 @@ const user = z.strictObject({
     nickname: z.optional(z.nullable(z.string())),
     age: z.optional(z.int().check(z.minimum(0))),
     createdAt: z.iso.datetime(),
-    // eslint-disable-next-line require-unicode-regexp, regexp/require-unicode-regexp, regexp/require-unicode-sets-regexp -- Valibot can't emit a RegExp with flags, so no library is given one
+    // eslint-disable-next-line regexp/require-unicode-regexp, regexp/require-unicode-sets-regexp -- Valibot can't emit a RegExp with flags, so no library is given one
     tags: z.array(z.string().check(z.regex(/^[a-z]+$/))).check(z.maxLength(10)),
 });
 
