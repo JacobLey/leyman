@@ -924,6 +924,10 @@ export default async function makeEslintConfigForPackage({
                 ...javaScriptRules(sourceRules),
                 // The deprecation check that needs no types, reading the JSDoc of what a file imports
                 'import-x/no-deprecated': 'error',
+                // Asks for type information on every sync call it finds, though only an object entry in `ignores` needs it,
+                // and throws where the parser has none
+                // @drop-when released https://github.com/eslint-community/eslint-plugin-n/pull/597
+                'n/no-sync': 'off',
                 // JavaScript can't declare types or member accessibility
                 '@typescript-eslint/explicit-function-return-type': 'off',
                 '@typescript-eslint/explicit-member-accessibility': 'off',

@@ -257,6 +257,8 @@ suite('configGenerator per file', function (this: Suite) {
                     '// biome-ignore lint/suspicious/noDebugger: example\n// biome-ignore-all format: example\nexport const d = 1;\n',
                 'src/g.js':
                     '// fork-manifest:when ci\nexport const g = 1;\n// fork-manifest:end\n// fork-manifest:repo-only\nexport const h = 2;\n// fork-manifest:end\n',
+                'src/h.js':
+                    "import { readFileSync } from 'node:fs';\n\n/**\n * Reads a file.\n *\n * @param file - its path\n * @returns its text\n */\nexport const read = file => readFileSync(file, 'utf8');\n",
                 'src/f.ts':
                     "/*\n * Block\n * comment\n */\n//Unspaced\nexport type F = '' | 0;\nexport type G = { b: 1 } & { a: 1 };\n",
             },
@@ -293,6 +295,12 @@ suite('configGenerator per file', function (this: Suite) {
 
     test('Lints JavaScript outside the package root and tsconfig.json', async () => {
         expect(await eslint.reported('src/b.js')).to.deep.equal([]);
+    });
+
+    test('Lints a sync call in JavaScript, which eslint-plugin-n needs types to report', async () => {
+        expect(await eslint.reported('src/h.js')).to.deep.equal([]);
+        const rules = await eslint.rulesFor('src/a.ts');
+        expect(rules['n/no-sync']?.[0]).to.equal(2);
     });
 
     test('Disallows branches in tests, and only there', async () => {
