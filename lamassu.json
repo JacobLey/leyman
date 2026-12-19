@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-18T16:31:48.198Z",
-  "commit": "33261c152b5bbe84834aa247efc9933ffdcff234",
+  "generatedAt": "2026-12-19T15:38:02.461Z",
+  "commit": "ac920836f2905b4c23cdbdb66ffc5892155fb6ac",
   "settings": {
     "smallDocuments": 1542,
     "scaledDocuments": 250000,
@@ -84,7 +84,7 @@
           "ran": true
         },
         {
-          "text": "2.6 ms median for the page, of which 1.1 ms is the search query with the scope's WHERE; every page matches the gate filtering every match",
+          "text": "2.5 ms median for the page, of which 1.1 ms is the search query with the scope's WHERE; every page matches the gate filtering every match",
           "ran": true
         },
         {
@@ -96,7 +96,7 @@
           "ran": true
         },
         {
-          "text": "286 µs: a new gate, then `filter`",
+          "text": "261 µs: a new gate, then `filter`",
           "ran": true
         }
       ],
@@ -136,8 +136,8 @@
         },
         "search": {
           "searches": 45,
-          "medianPageMs": 2.61,
-          "medianQueryMs": 1.1,
+          "medianPageMs": 2.52,
+          "medianQueryMs": 1.13,
           "mismatches": 0,
           "pages": [
             {
@@ -563,7 +563,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 286.3
+          "microseconds": 260.6
         }
       }
     },
@@ -601,7 +601,7 @@
           "ran": false
         },
         {
-          "text": "45 µs: build the ability, then `can` per row",
+          "text": "46 µs: build the ability, then `can` per row",
           "ran": true
         }
       ],
@@ -621,7 +621,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 45.2
+          "microseconds": 46
         }
       }
     },
@@ -735,7 +735,7 @@
           "ran": true
         },
         {
-          "text": "157.9 ms median (1.6 ms with the same predicate in the query instead); the same rows",
+          "text": "160.2 ms median (1.6 ms with the same predicate in the query instead); the same rows",
           "ran": true
         },
         {
@@ -768,7 +768,7 @@
         },
         "search": {
           "searches": 45,
-          "medianMs": 157.89,
+          "medianMs": 160.23,
           "medianInQueryMs": 1.6,
           "mismatches": 0
         },
@@ -815,7 +815,7 @@
           "ran": false
         },
         {
-          "text": "4641 µs: a request per row, on policies and a schema parsed once",
+          "text": "4807 µs: a request per row, on policies and a schema parsed once",
           "ran": true
         }
       ],
@@ -836,7 +836,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 4641.4
+          "microseconds": 4807.1
         }
       }
     },
@@ -900,7 +900,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 4225.7
+          "microseconds": 4225.6
         }
       }
     },
@@ -938,7 +938,7 @@
           "ran": false
         },
         {
-          "text": "12106 µs: one `BatchCheck` call with the 50 rows, to a server on the same host",
+          "text": "11815 µs: one `BatchCheck` call with the 50 rows, to a server on the same host",
           "ran": true
         }
       ],
@@ -966,7 +966,7 @@
         },
         "decide-50": {
           "visible": 25,
-          "microseconds": 12106.3
+          "microseconds": 11815.2
         }
       }
     }

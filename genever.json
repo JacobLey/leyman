@@ -1,6 +1,6 @@
 {
-  "commit": "33261c152b5bbe84834aa247efc9933ffdcff234",
-  "generatedAt": "2026-12-18T16:30:57.924Z",
+  "commit": "ac920836f2905b4c23cdbdb66ffc5892155fb6ac",
+  "generatedAt": "2026-12-19T15:37:11.571Z",
   "suites": {
     "jsonSchema": [
       {
@@ -176,7 +176,7 @@
             true,
             true
           ],
-          "generateMs": 101.27374699999996
+          "generateMs": 102.88606000000004
         },
         "openApi": {
           "typeErrors": [],
@@ -192,7 +192,7 @@
             true,
             true
           ],
-          "generateMs": 122.16404000000011
+          "generateMs": 128.11747100000002
         }
       }
     },
@@ -228,7 +228,7 @@
             true,
             false
           ],
-          "generateMs": 241.9731139999999
+          "generateMs": 233.23858100000007
         }
       }
     },
@@ -264,7 +264,7 @@
             true,
             false
           ],
-          "generateMs": 498.0352210000001
+          "generateMs": 509.5788560000001
         }
       }
     },
@@ -394,7 +394,7 @@
             true,
             true
           ],
-          "generateMs": 270.36816200000067
+          "generateMs": 280.1257489999998
         }
       }
     }
