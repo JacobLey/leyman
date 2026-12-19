@@ -89,7 +89,9 @@ export const duplicateRules: Readonly<Record<string, readonly string[]>> = {
         'no-new-wrappers',
     ],
     'sonarjs/no-reference-error': ['no-undef'],
+    'sonarjs/no-duplicate-in-composite': ['@typescript-eslint/no-duplicate-type-constituents'],
     'sonarjs/prefer-promise-shorthand': ['unicorn/prefer-promise-static-methods'],
+    'unicorn/no-this-assignment': ['@typescript-eslint/no-this-alias'],
 };
 
 /**
