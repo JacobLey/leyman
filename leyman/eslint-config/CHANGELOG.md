@@ -1,5 +1,18 @@
 # @leyman/eslint-config
 
+## 0.9.0
+
+### Minor Changes
+
+- db7dba1: Where two rules reported the same problem, one of them is now off, so each problem is reported once. An `eslint-disable` comment naming a rule that is now off reports as unused: drop the rule's name from it, or the whole comment if no rule it still names reports there.
+  
+  Off, each for a rule that stays on: `require-unicode-regexp`, `no-control-regex`, `no-empty-character-class`, `no-regex-spaces`, `no-useless-backreference` and `prefer-named-capture-group` (regexp's rules), `no-duplicate-imports` (`import-x/no-duplicates`), `import-x/no-empty-named-blocks` (`unicorn/require-module-specifiers`), `no-else-return` (`unicorn/no-useless-else`), `no-undef-init` (`unicorn/no-useless-undefined`), unicorn's `logical-assignment-operators`, `no-negated-condition`, `no-useless-concat` and `operator-assignment` (the core rules of the same names), `n/no-process-exit` (`unicorn/no-process-exit`), `unicorn/prefer-node-protocol` (`n/prefer-node-protocol`), `unicorn/no-this-assignment` (`@typescript-eslint/no-this-alias`), and these sonarjs rules: `arguments-usage`, `code-eval`, `concise-regex`, `constructor-for-side-effects`, `duplicates-in-character-class`, `for-in`, `for-loop-increment-sign`, `generator-without-yield`, `no-alphabetical-sort`, `no-collapsible-if`, `no-control-regex`, `no-dead-store`, `no-duplicate-in-composite`, `no-empty-alternatives`, `no-empty-character-class`, `no-empty-group`, `no-fallthrough`, `no-identical-conditions`, `no-inconsistent-returns`, `no-invalid-regexp`, `no-labels`, `no-misleading-array-reverse`, `no-misleading-character-class`, `no-nested-conditional`, `no-primitive-wrappers`, `no-redundant-jump`, `no-reference-error`, `no-regex-spaces`, `no-require-or-define`, `no-unused-vars`, `no-useless-catch`, `prefer-default-last`, `prefer-promise-shorthand`, `prefer-single-boolean-return`, `single-char-in-character-classes`, `slow-regex`, `super-linear-regex` and `unused-import`. `unicorn/no-impossible-length-comparison` is off for TypeScript, where `sonarjs/no-collection-size-mischeck` reads the types and skips a `size` that isn't a collection's, and stays on for JavaScript, where the sonarjs rule is off.
+
+### Patch Changes
+
+- 4fb86d3: Turn `n/no-sync` off in JavaScript files. The rule asks for type information on every sync call inside a function, and JavaScript is linted without it, so ESLint failed on such a file with "You have used a rule which requires type information". TypeScript files keep the rule.
+- 23cdd6e: One rule reports a use of something deprecated, where up to three did. `@typescript-eslint/no-deprecated` stays on for TypeScript. `sonarjs/deprecation` is off: it reported the same uses through TypeScript's internal API, and missed re-exports and object literal properties. `import-x/no-deprecated` is off for TypeScript and on for JavaScript, which the typed rule can't check. An import of a deprecated name is no longer reported on its own line in TypeScript, only where the name is used. Drop `sonarjs/deprecation` from `eslint-disable` comments, which now report as unused.
+
 ## 0.8.0
 
 ### Minor Changes
