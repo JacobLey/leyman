@@ -66,6 +66,15 @@ export const duplicateRules: Readonly<Record<string, readonly string[]>> = {
     'sonarjs/prefer-default-last': ['default-case-last'],
     'sonarjs/prefer-single-boolean-return': ['unicorn/prefer-boolean-return'],
 
+    // Shorthands and redundant code
+    'no-else-return': ['unicorn/no-useless-else'],
+    // `no-var` reports the `var` declarations unicorn's rule leaves alone
+    'no-undef-init': ['no-var', 'unicorn/no-useless-undefined'],
+    'unicorn/logical-assignment-operators': ['logical-assignment-operators'],
+    'unicorn/no-negated-condition': ['no-negated-condition'],
+    'unicorn/no-useless-concat': ['no-useless-concat'],
+    'unicorn/operator-assignment': ['operator-assignment'],
+
     // Everything else
     'n/no-process-exit': ['unicorn/no-process-exit'],
     'sonarjs/arguments-usage': ['prefer-rest-params'],
