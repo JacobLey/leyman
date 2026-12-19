@@ -85,21 +85,23 @@ When a package becomes a dependency of another in the workspace, it gets `sync-i
 
 ## Targets
 
-| Target                   | Inferred when                                                   | Runs                                                                                                                         |
-| ------------------------ | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `biome`                  | Always                                                          | `biome format --write .`, or only checks in CI. `-c check` only checks.                                                      |
-| `eslint`                 | `eslint.config.js`                                              | `eslint` on the project. `-c fix` fixes.                                                                                     |
-| `check-package`          | `package.json` isn't `private`                                  | `check-package`, on the package as it would be published.                                                                    |
-| `update-ts-references`   | `tsconfig.json`                                                 | Nx's TypeScript sync generator, which keeps `references` in step with dependencies.                                          |
-| `tsc`                    | `tsconfig.json` and `src/`                                      | Clears `dist/`, compiles `src/` with SWC, then `tsc` for types and declarations.                                             |
-| `tsc-test`               | `test/tsconfig.json`                                            | Compiles `test/` into `dist-test/` with SWC, then type-checks it with `tsc -p ./test`.                                       |
-| `mocha-unit-test`        | `test/unit/`, and `mocha` in `devDependencies`                  | Mocha on `dist-test/unit/**/*.spec.*js`, under c8, storing the coverage independent of the workspace path.                   |
-| `mocha-integration-test` | `test/integration/`, and `mocha` in `devDependencies`           | Mocha on `dist-test/integration/**/*.spec.*js`, under c8, with a 10 second timeout, storing coverage like `mocha-unit-test`. |
-| `vitest-unit-test`       | `test/unit/`, and `vitest` but not `mocha` in `devDependencies` | Vitest on the compiled tests, under c8, storing coverage like `mocha-unit-test`.                                             |
-| `coverage-report`        | `tsc` and a test target are                                     | Checks the coverage the test targets wrote, together, against the c8 config's thresholds.                                    |
-| `sync-injected`          | Another project's `package.json` depends on this one            | Mirrors the package into the copies pnpm injected into its dependents (`injectWorkspacePackages`), after a build.            |
+| Target                   | Inferred when                                                   | Runs                                                                                                              |
+| ------------------------ | --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `biome`                  | Always                                                          | `biome format --write .`, or only checks in CI. `-c check` only checks.                                           |
+| `eslint`                 | `eslint.config.js`                                              | `eslint` on the project. `-c fix` fixes.                                                                          |
+| `check-package`          | `package.json` isn't `private`                                  | `check-package`, on the package as it would be published.                                                         |
+| `update-ts-references`   | `tsconfig.json`                                                 | Nx's TypeScript sync generator, which keeps `references` in step with dependencies.                               |
+| `tsc`                    | `tsconfig.json` and `src/`                                      | Clears `dist/`, compiles `src/` with SWC, then `tsc` for types and declarations.                                  |
+| `tsc-test`               | `test/tsconfig.json`                                            | Compiles `test/` into `dist-test/` with SWC, then type-checks it with `tsc -p ./test`.                            |
+| `mocha-unit-test`        | `test/unit/`, and `mocha` in `devDependencies`                  | Mocha on `dist-test/unit/**/*.spec.*js`, under c8, storing the coverage independent of the workspace path.        |
+| `mocha-integration-test` | `test/integration/`, and `mocha` in `devDependencies`           | Mocha on `dist-test/integration/**/*.spec.*js`, under c8, storing coverage like `mocha-unit-test`.                |
+| `vitest-unit-test`       | `test/unit/`, and `vitest` but not `mocha` in `devDependencies` | Vitest on the compiled tests, under c8, storing coverage like `mocha-unit-test`.                                  |
+| `coverage-report`        | `tsc` and a test target are                                     | Checks the coverage the test targets wrote, together, against the c8 config's thresholds.                         |
+| `sync-injected`          | Another project's `package.json` depends on this one            | Mirrors the package into the copies pnpm injected into its dependents (`injectWorkspacePackages`), after a build. |
 
 The test targets pass their `args` option, and any arguments after `--`, to the test runner: `nx run <project>:mocha-unit-test -- --grep <pattern>` runs only the matching tests.
+
+A Mocha test or hook gets 2 seconds in `mocha-unit-test` and 10 in `mocha-integration-test`. Set `MOCHA_TIMEOUT` (milliseconds) to give both another: on a shared CI runner, where a test can take several times as long and by how much varies, a timeout of 30 seconds or so only catches a test that hangs, and stops a slow run from failing tests that are fine. The variable is an input of both targets, so a result under one timeout is never replayed under another. A `this.timeout()` in a test still wins.
 
 `biome` and `sync-injected` are never cached, so they run on every invocation (about 50 milliseconds each). `biome` rewrites the sources it reads rather than writing outputs, and a cache hit only restores outputs, so it couldn't replay the formatting. `sync-injected` writes into the dependents' injected copies in `node_modules`, which the cache doesn't restore either, so it runs after every build, including one restored from the cache.
 

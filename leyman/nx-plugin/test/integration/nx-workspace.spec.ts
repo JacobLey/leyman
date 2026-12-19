@@ -203,6 +203,7 @@ suite('Nx workspace', () => {
                     env: {
                         ...env,
                         PATH: `${Path.join(root, 'bin')}${Path.delimiter}${env.PATH ?? ''}`,
+                        MOCHA_TIMEOUT: '4321',
                     },
                 }
             );
@@ -212,8 +213,10 @@ suite('Nx workspace', () => {
                 return recorded.split('\n').slice(0, -1);
             };
             const c8Args = await argsOf(Path.join(root, 'bin/c8'));
-            expect(c8Args.slice(-6)).to.deep.equal([
+            expect(c8Args.slice(-8)).to.deep.equal([
                 'mocha',
+                '--timeout',
+                '4321',
                 '--recursive',
                 Path.join(root, 'packages/a/dist-test/unit/**/*.spec.*js'),
                 '--grep',

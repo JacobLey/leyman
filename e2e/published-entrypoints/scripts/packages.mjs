@@ -52,17 +52,29 @@ export const publishedPackages = () => {
         .toSorted((a, b) => a.name.localeCompare(b.name));
 };
 
+/**
+ * Mocha's timeout, as the targets in `nx.json` take it: `MOCHA_TIMEOUT` where it is set.
+ *
+ * @param milliseconds - the timeout otherwise
+ * @returns the argument
+ */
+export const mochaTimeout = milliseconds => process.env.MOCHA_TIMEOUT || String(milliseconds);
+const unitTimeout = 2000;
+export const integrationTimeout = 10_000;
+
 // Each target's command, as in `nx.json`, without `c8`
 const suites = {
     'mocha-unit-test': [
         'node_modules/mocha/bin/mocha.js',
+        '--timeout',
+        mochaTimeout(unitTimeout),
         '--recursive',
         'dist-test/unit/**/*.spec.*js',
     ],
     'mocha-integration-test': [
         'node_modules/mocha/bin/mocha.js',
         '--timeout',
-        '10000',
+        mochaTimeout(integrationTimeout),
         '--recursive',
         'dist-test/integration/**/*.spec.*js',
     ],

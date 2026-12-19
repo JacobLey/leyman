@@ -31,6 +31,20 @@ const forwardedArgs = '{args}';
 const tsc = '${TSC:-tsc}';
 
 /**
+ * Mocha's timeout for a test or hook, in milliseconds: `MOCHA_TIMEOUT` where it is set, as on a shared CI runner
+ * where a test's time says nothing about the test, so the timeout should only catch one that hangs.
+ *
+ * @param milliseconds - the timeout otherwise
+ * @returns the argument, which the shell expands
+ */
+const mochaTimeout = (milliseconds: number): string => `\${MOCHA_TIMEOUT:-${milliseconds}}`;
+// Mocha's own default for unit tests; integration tests start processes
+const unitTimeout = 2000;
+const integrationTimeout = 10_000;
+// A result under one timeout isn't one under another
+const mochaTimeoutInput: Input = { env: 'MOCHA_TIMEOUT' };
+
+/**
  * The named inputs the targets use.
  *
  * @param options - resolved options
@@ -124,9 +138,14 @@ export const targetConfigurations = (
      *
      * @param kind - `unit` or `integration`, the directory of the tests and of their coverage
      * @param command - the runner's command
-     * @returns the target, cached by the tests and builds it runs
+     * @param inputs - what else the command reads
+     * @returns the target, cached by the tests and builds it runs, and by those inputs
      */
-    const testTarget = (kind: string, command: string): TargetConfiguration => {
+    const testTarget = (
+        kind: string,
+        command: string,
+        inputs: readonly Input[] = []
+    ): TargetConfiguration => {
         const directory = `$NX_WORKSPACE_ROOT/.coverage/project/${projectName}/tmp/${kind}`;
         return {
             ...runCommands(
@@ -136,7 +155,7 @@ export const targetConfigurations = (
                 { parallel: true }
             ),
             cache: true,
-            inputs: ['test-source', '^dependency-files'],
+            inputs: ['test-source', '^dependency-files', ...inputs],
             outputs: [`${workspaceRoot}/.coverage/project/${projectName}/tmp/${kind}`],
         };
     };
@@ -231,11 +250,13 @@ export const targetConfigurations = (
         },
         'mocha-unit-test': testTarget(
             'unit',
-            'mocha --recursive "$PWD/dist-test/unit/**/*.spec.*js"'
+            `mocha --timeout ${mochaTimeout(unitTimeout)} --recursive "$PWD/dist-test/unit/**/*.spec.*js"`,
+            [mochaTimeoutInput]
         ),
         'mocha-integration-test': testTarget(
             'integration',
-            'mocha --timeout 10000 --recursive "$PWD/dist-test/integration/**/*.spec.*js"'
+            `mocha --timeout ${mochaTimeout(integrationTimeout)} --recursive "$PWD/dist-test/integration/**/*.spec.*js"`,
+            [mochaTimeoutInput]
         ),
         'vitest-unit-test': testTarget(
             'unit',

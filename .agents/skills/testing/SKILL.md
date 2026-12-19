@@ -30,9 +30,9 @@ Packages whose job is talking to a service (e.g. leyman's [`lease-cache`](../../
 
 The services, at the same hostnames in the devcontainer and in Dagger's `Test`:
 
-| Service | Reached at | Isolation |
-|---|---|---|
-| Valkey | `valkey:6379` | A unique key prefix per test |
+| Service  | Reached at                                                             | Isolation                                                                                                                                                                                  |
+| -------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Valkey   | `valkey:6379`                                                          | A unique key prefix per test                                                                                                                                                               |
 | Postgres | `DATABASE_URL` (`postgres://postgres:postgres@postgres:5432/postgres`) | A database of its own per test, never the shared `postgres` database. Keep each test's pool small (a few connections): tests across parallel Nx tasks share the server's `max_connections` |
 
 AWS Emulator (DynamoDB and other AWS APIs) is no sidecar: it serves only HTTPS with a certificate for `localhost`, so each test process starts its own with [`aws-emulator-launch`](../../../tools/aws-emulator-launch/) (a dev dependency in TypeScript, a `require` with a `replace` in Go), which returns its endpoint, region, keys and CA, and stops it when done (e.g. [`idempotency-keys`' helper](../../../tools/idempotency-keys/ts/test/helpers/dynamodb.ts)). The helper catches its "could not run" error to say to rebuild the devcontainer. Add the `aws-emulator` named input to the test target, so it reruns when the emulator's version changes. It holds everything in memory, so a test run creates the tables it uses.
@@ -82,7 +82,9 @@ Not every file needs its own spec; files exercised as a side effect of other tes
 
 Unit tests keep Mocha's 2s timeout. Integration tests get 10s, since starting processes is slow on a loaded machine. Give a test more with `this.timeout()` when it runs something heavier, like Nx or a bundler.
 
-A test's time in the devcontainer says little about CI, where the same test takes 3–7 times as long while every package's tests run at once: unit tests of 0.2–0.4s locally have taken 0.5–1.5s in green runs and passed 2s in a loaded one. So a unit test over about 300ms locally will fail CI sooner or later. Make it do less first (fewer cases, smaller inputs, setup shared in a `before`). When the work is the point of the test, as in a property test over hundreds of cases, give it the 10s timeout explicitly with the reason. When the time is the library's own, fix the library: a longer timeout hides it from every caller.
+Those two apply on a developer's machine, where a test's time is the test's. CI sets `MOCHA_TIMEOUT` to 30s for both (in `base`, [`dagger/main.go`](../../../dagger/main.go)), which only catches a test that hangs: its shared runners take 3–7 times as long while every package's tests run at once, and by how much changes from run to run. A `this.timeout()` in a test still wins there, so give one enough for CI, not for the devcontainer.
+
+So a slow test fails locally or not at all, and CI won't catch one that got slower. A unit test over about 300ms locally is worth a look: make it do less first (fewer cases, smaller inputs, setup shared in a `before`). When the work is the point of the test, as in a property test over hundreds of cases, give it a longer timeout explicitly with the reason. When the time is the library's own, fix the library: a longer timeout hides it from every caller.
 
 Property tests ([fast-check](https://fast-check.dev/)) pass a fixed `seed` and an explicit `numRuns`, so a failure reproduces and the test's cost is chosen, not inherited from a default.
 

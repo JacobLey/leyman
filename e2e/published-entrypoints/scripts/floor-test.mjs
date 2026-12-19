@@ -5,7 +5,7 @@
 
 import { spawnSync } from 'node:child_process';
 import { floorBinaries } from './floors.mjs';
-import { publishedPackages } from './packages.mjs';
+import { integrationTimeout, mochaTimeout, publishedPackages } from './packages.mjs';
 
 const byFloor = Map.groupBy(
     publishedPackages().filter(pkg => {
@@ -31,7 +31,7 @@ for (const floor of floors) {
         [
             'node_modules/mocha/bin/mocha.js',
             '--timeout',
-            '10000',
+            mochaTimeout(integrationTimeout),
             'dist-test/integration/entrypoints.spec.js',
         ],
         {

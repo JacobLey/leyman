@@ -1058,6 +1058,9 @@ func dockerStage(dockerfile *dagger.File, target string) *dagger.Container {
 func (m *Ci) base() *dagger.Container {
 	return dockerStage(m.Dockerfile, "ci").
 		WithEnvVariable("CI", "1").
+		// A test here takes several times what it does on a developer's machine, and by how much depends on what else
+		// the runner is doing, so the timeout only catches a test that hangs. `this.timeout()` in a test still wins
+		WithEnvVariable("MOCHA_TIMEOUT", "30000").
 		// Crates come from `cargo fetch` alone, see `installed`
 		WithEnvVariable("CARGO_NET_OFFLINE", "true").
 		// Use the pinned toolchain, never one downloaded for a newer `go` directive in a go.mod
