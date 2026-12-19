@@ -3,7 +3,9 @@ name: CI
 on:
   # Never run PR code from `pull_request_target` or `workflow_run`: they run with main's cache
   # scope and secrets, so the PR could poison main's Nx cache or steal tokens
+  # Runs `test` alone: what every change is held to before it merges
   pull_request:
+  # `test`, then what it gates. `floors` follows on what has landed since its last run, and gates a release
   push:
     branches:
       - main
@@ -13,9 +15,7 @@ on:
   # Off the top of the hour, when GitHub delays and drops scheduled runs
   schedule:
     # Nightly `test` and `floors` of main: catches what changes outside the repository, and writes like a push, so the
-    # hosted Nx cache stays warm through a week without pushes. `test` also runs published packages' suites on their
-    # oldest Node.js, and with the lowest versions their dependency ranges allow. Keep in sync with `test`'s args. The
-    # weekly run with no cache is `test-uncached.yml`
+    # hosted Nx cache stays warm through a week without pushes. The weekly run with no cache is `test-uncached.yml`
     - cron: '17 9 * * *'
 
 permissions:
@@ -42,6 +42,7 @@ env:
   NX_CACHE_REFRESH_AFTER_DAYS: 5
 
 jobs:
+  # What every change is held to: lint, types, tests and coverage, and the generated files. Gates every other job
   test:
     runs-on: ubuntu-latest
     # A cold run takes well under this; fail a hung pipeline instead of waiting out the 6 hour default
@@ -80,7 +81,7 @@ jobs:
       - name: Check skill links
         run: node leyman/main/scripts/link-skills.mjs --check
 
-      # Here for the same reasons. The Nx commands they name need the project graph, so `Floors` checks those
+      # Here for the same reasons. The Nx commands they name need the project graph, so `Test` checks those
       - name: Check skill references
         run: node leyman/main/scripts/check-skill-references.mjs --no-nx-targets
 
@@ -114,7 +115,7 @@ jobs:
           # enable Dagger Cloud caching on it: that cache isn't scoped by branch, so a PR could write
           # results that main's runs then trust.
           cloud-token: ${{ secrets.DAGGER_CLOUD_TOKEN }}
-          args: test --nx-cache=tcp://localhost:3000${{ github.event.schedule == '17 9 * * *' && ' --floor-suites --lowest-suites' || '' }}
+          args: test --nx-cache=tcp://localhost:3000
 
       # Results read during the run are uploaded again in the background, which the job ending would cut off. One that
       # doesn't finish is uploaded on a later read, so running out of time is only a warning
@@ -134,15 +135,27 @@ jobs:
           cat "$RUNNER_TEMP/nx-cache-server.log"
           sed -n 's/^\(Writing .* upstream failed.*\)$/::warning title=Nx cache upload failed::\1/p' "$RUNNER_TEMP/nx-cache-server.log"
 
-  # The support floor and generated config checks, on their own runner: `floor-types` runs a `tsc` per CPU for
-  # minutes, which on `test`'s runner slowed tests past their timeouts. Gates the same jobs `test` does
+  # The checks that a release is safe: published packages on their oldest Node.js, TypeScript and Go, and with the
+  # lowest versions their dependency ranges allow. Minutes of work that is never cached, so it runs after `test`
+  # passes rather than before a merge, and gates only `version` and `publish`: nothing is released from a commit it
+  # hasn't passed. A failure blocks releases until a later commit passes
   floors:
+    needs: [test]
+    if: ${{ github.event_name != 'pull_request' }}
+    # One at a time on a branch, and only the newest commit waits: a commit that arrives while another waits takes its
+    # place, so a run covers everything that landed during the one before it. A replaced commit's job is canceled, and
+    # with it that run's `version` and `publish`, which the newer commit's run does instead. Nightly runs neither wait
+    # nor replace
+    concurrency:
+      group: floors-${{ github.event_name == 'schedule' && github.run_id || github.ref }}
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     # A cold run takes well under this; fail a hung pipeline instead of waiting out the 6 hour default
     timeout-minutes: 30
     permissions:
       contents: read
-      # As in `test`: pushes to main and nightly runs write the results of the builds they share with it
+      # As in `test`, whose build and compiled tests it reads from the hosted cache: pushes to main and nightly runs
+      # write the results it adds
       id-token: write
     steps:
       - name: Checkout
@@ -195,7 +208,8 @@ jobs:
           cat "$RUNNER_TEMP/nx-cache-server.log"
           sed -n 's/^\(Writing .* upstream failed.*\)$/::warning title=Nx cache upload failed::\1/p' "$RUNNER_TEMP/nx-cache-server.log"
 
-  # Opens (or updates) a "Version Packages" PR applying pending changesets
+  # Opens (or updates) a "Version Packages" PR applying pending changesets. Waits for `floors`, so the PR stops moving
+  # while a release is blocked
   version:
     needs: [test, floors]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
@@ -263,7 +277,8 @@ jobs:
           commit-message: Version Packages
           body: ${{ steps.notes.outputs.output }}
 
-  # Publishes every package whose version is not yet on npm (i.e. after a version PR merges)
+  # Publishes every package whose version is not yet on npm (i.e. after a version PR merges), from a commit that passed
+  # `floors`
   publish:
     needs: [test, floors]
     if: ${{ github.event_name == 'push' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/release/')) }}
@@ -378,7 +393,7 @@ jobs:
 
   # Builds the docs site from main and deploys it to GitHub Pages
   docs:
-    needs: [test, floors]
+    needs: [test]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -461,7 +476,7 @@ jobs:
   # Deploys the hosted Nx cache's Worker (`infra/nx-cache/worker`). Off until the `CLOUDFLARE_ACCOUNT_ID` variable is
   # set (see `infra/nx-cache/README.md`)
   nx-cache:
-    needs: [test, floors]
+    needs: [test]
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_ACCOUNT_ID != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 30

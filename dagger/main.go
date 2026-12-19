@@ -109,7 +109,7 @@ func New(
 			// Version controlled, but irrelevant to CI. Excluding them keeps unrelated edits from invalidating the cache.
 			// The docs build skips its existence check for registry paths in these directories (`ciExcluded` in
 			// `docs/.vitepress/config.ts`), and `docs/scripts/populate-docs.mjs` skips the generated files in them
-			// (its own `ciExcluded`), which `Floors` checks from its `generated` argument instead, so keep the lists and
+			// (its own `ciExcluded`), which `Test` checks from its `generated` argument instead, so keep the lists and
 			// that argument in step.
 			Exclude: []string{
 				".git",
@@ -182,56 +182,12 @@ func (m *Ci) StarterAudit(
 	return err
 }
 
-// Run the tests: install, build, then every project's `test-ci` (lint, tests and coverage). The support floor and
-// generated config checks run in `Floors`, a separate CI job, so they never compete with the tests for CPU.
-func (m *Ci) Test(
-	ctx context.Context,
-	// Nx remote cache server to share task results with (e.g. `tcp://localhost:3000`, see `.devcontainer/nx-cache-server.mjs`).
-	// Omitted, every task runs.
-	// +optional
-	nxCache *dagger.Service,
-	// After the tests, also run each published package's test suites on the exact oldest Node.js its `engines`
-	// allows (`floor-suites` in `e2e/published-entrypoints`), never cached. Nightly only, as it reruns every suite.
-	// +optional
-	floorSuites bool,
-	// After the tests, also run each published package's test suites with the lowest version of each third-party
-	// dependency and peer its ranges allow (`lowest-suites` in `e2e/published-entrypoints`), never cached. Nightly
-	// only, as it reinstalls from the registry and reruns suites.
-	// +optional
-	lowestSuites bool,
-) error {
-	tested := m.built(nxCache).
-		WithServiceBinding("valkey", valkeyService()).
-		// Browser tests connect to it rather than launching their own, so `playwright-install` downloads none
-		WithServiceBinding("playwright", playwrightService()).
-		WithEnvVariable("PW_TEST_CONNECT_WS_ENDPOINT", "ws://playwright:3000/").
-		WithExec([]string{"test-ci"})
-	if floorSuites {
-		// Reuses the tests `test-ci` compiled, and its services. Nx and pnpm stay on the toolchain's Node.js
-		tested = withNodeFloors(tested).
-			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-suites"})
-	}
-
-	if lowestSuites {
-		// Also reuses the compiled tests and services. It reinstalls with overrides, from the registry, and restores
-		// the lockfile's install afterwards
-		tested = tested.
-			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:lowest-suites"})
-	}
-
-	_, err := tested.Sync(ctx)
-
-	return err
-}
-
-// Check the support floors and generated config: install, build, then in parallel verify the generated files `New`
-// leaves out of the source are up to date and the Nx commands the skills name exist, check published entry points
-// import on their oldest supported Node.js and their types check on the oldest supported TypeScript, and test released
-// Go modules on their oldest supported Go. `verify`, which `Test` runs, checks the generated lifecycle config.
+// Run the tests: install, build, then every project's `test-ci` (lint, tests and coverage), and in parallel verify the
+// generated files `New` leaves out of the source are up to date and the Nx commands the skills name exist. `verify`,
+// which `test-ci` runs, checks the generated lifecycle config.
 //
-// Separate from `Test` so CI runs it on its own runner: `floor-types` runs a `tsc` per CPU for minutes, which next
-// to `test-ci` slowed tests past their timeouts.
-func (m *Ci) Floors(
+// What every change is held to. The slower checks that a release is safe run in `Floors`.
+func (m *Ci) Test(
 	ctx context.Context,
 	// Nx remote cache server to share task results with (e.g. `tcp://localhost:3000`, see `.devcontainer/nx-cache-server.mjs`).
 	// Omitted, every task runs.
@@ -249,6 +205,13 @@ func (m *Ci) Floors(
 
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error {
+		_, err := withTestServices(built).
+			WithExec([]string{"test-ci"}).
+			Sync(ctx)
+
+		return err
+	})
+	group.Go(func() error {
 		// `build` already ran it on the rest. With these files present, it checks them too (`CI` is set, so a file that
 		// would change fails it). On the built workspace: it needs `populate-files`, `generated-signature` and Biome.
 		// Then the Nx commands the skills name, which need the project graph: the rest of `check-skill-references` runs
@@ -261,13 +224,39 @@ func (m *Ci) Floors(
 
 		return err
 	})
+
+	return group.Wait()
+}
+
+// Check that what a release would publish works at the bottom of what it claims to support: install, build, then
+// the published packages on their oldest Node.js and TypeScript and with their lowest dependency versions, and in
+// parallel the released Go modules on their oldest Go.
+//
+// Slower than `Test` and never cached, so CI runs it after `Test` passes, on what has landed since its last run, and
+// nothing is versioned or published from a commit it hasn't passed.
+func (m *Ci) Floors(
+	ctx context.Context,
+	// Nx remote cache server to share task results with (e.g. `tcp://localhost:3000`, see `.devcontainer/nx-cache-server.mjs`).
+	// Omitted, every task runs.
+	// +optional
+	nxCache *dagger.Service,
+) error {
+	built := m.built(nxCache)
+
+	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error {
-		// Imports each published package's entry points on the exact oldest Node.js its `engines` allows. Everything
-		// else, Nx and pnpm included, stays on the toolchain's Node.js.
-		// Then checks their declarations and type tests on the TypeScript floor (and the declarations on the newest).
-		_, err := withNodeFloors(built).
+		// One after the other: `floor-types` runs a `tsc` per CPU for minutes, which slows tests beside it past their
+		// timeouts. Everything but the code under test, Nx and pnpm included, stays on the toolchain's Node.js.
+		_, err := withTestServices(withNodeFloors(built)).
+			// Imports each published package's entry points on the exact oldest Node.js its `engines` allows
 			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-test"}).
+			// Checks their declarations and type tests on the TypeScript floor (and the declarations on the newest)
 			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-types"}).
+			// Runs each one's test suites on that oldest Node.js, without coverage
+			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:floor-suites"}).
+			// Runs them again with the lowest version of each third-party dependency and peer its ranges allow. It
+			// reinstalls with overrides, from the registry, and restores the lockfile's install afterwards
+			WithExec([]string{"nx", "run", "@leyman/e2e-published-entrypoints:lowest-suites"}).
 			Sync(ctx)
 
 		return err
@@ -284,6 +273,15 @@ func (m *Ci) Floors(
 	})
 
 	return group.Wait()
+}
+
+// Binds the services tests run against beyond Postgres, at the same hostnames as the devcontainer's sidecars.
+func withTestServices(ctr *dagger.Container) *dagger.Container {
+	return ctr.
+		WithServiceBinding("valkey", valkeyService()).
+		// Browser tests connect to it rather than launching their own, so `playwright-install` downloads none
+		WithServiceBinding("playwright", playwrightService()).
+		WithEnvVariable("PW_TEST_CONNECT_WS_ENDPOINT", "ws://playwright:3000/")
 }
 
 // Adds the `node` binary of each support floor in `nodeFloorImages` at `/opt/node-floors/<version>/bin/node`, and
