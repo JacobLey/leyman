@@ -1,4 +1,4 @@
-import type { RuntimeSources } from '#internal/lib/gate.js';
+import type { LoaderContext, RuntimeSources } from '#internal/lib/gate.js';
 import type { MemoryWorld } from '#internal/lib/memory.js';
 import type { Gate, GateOptions, Policy, UntypedPolicy } from '#internal/lib/policy.js';
 import type { AuditEntry, Principal } from '#internal/lib/principal.js';
@@ -2268,6 +2268,166 @@ suite('gate', () => {
                 'deniedCount',
                 1
             );
+        });
+    });
+
+    suite('Scope loads', () => {
+        const viewerFacts = ['memberWorkspaces', 'adminOrgs', 'suspended'] as const;
+        const envelope = { views: ['envelope'] } as const;
+
+        /**
+         * Wraps the example domain's viewer fact loaders so each records that it was asked and how many loads were in
+         * flight, and holds its answer for a microtask so loads that overlap are seen to.
+         *
+         * @param fail - a fact's own loader in place of the domain's, to fail with
+         * @returns the change of sources, the facts asked in order, and the most loads in flight at once
+         */
+        const tracking = (
+            fail: Partial<Record<(typeof viewerFacts)[number], () => Promise<never>>> = {}
+        ): {
+            readonly change: (sources: RuntimeSources) => RuntimeSources;
+            readonly asked: readonly string[];
+            readonly most: () => number;
+        } => {
+            const asked: string[] = [];
+            let inFlight = 0;
+            let most = 0;
+            const change = (sources: RuntimeSources): RuntimeSources => ({
+                ...sources,
+                facts: Object.fromEntries(
+                    viewerFacts.map(name => [
+                        name,
+                        async (context: LoaderContext) => {
+                            asked.push(name);
+                            inFlight++;
+                            most = Math.max(most, inFlight);
+                            try {
+                                await Promise.resolve();
+                                return await (fail[name] ?? sources.facts![name]!)(context);
+                            } finally {
+                                inFlight--;
+                            }
+                        },
+                    ])
+                ),
+            });
+            return { change, asked, most: () => most };
+        };
+
+        test("Asks for every viewer fact at once, in the policy's order", async () => {
+            const { change, asked, most } = tracking();
+            const { gate, log } = gateOf({ change });
+            const scope = await gate.scope('document', envelope);
+            expect(asked).to.deep.equal(viewerFacts);
+            expect(log).to.deep.equal(viewerFacts.map(fact => ({ fact })));
+            expect(most()).to.equal(viewerFacts.length);
+            // The same scope as one whose facts are loaded one at a time, by a filter first
+            const loaded = gateOf().gate;
+            await loaded.filter('document', documents, envelope);
+            expect(scope).to.deep.equal(await loaded.scope('document', envelope));
+        });
+
+        test("Asks for every viewer fact when one fails, and fails with the first failing in the policy's order", async () => {
+            for (const failing of [
+                ['memberWorkspaces'],
+                ['adminOrgs'],
+                ['suspended'],
+                ['adminOrgs', 'suspended'],
+                ['memberWorkspaces', 'adminOrgs', 'suspended'],
+            ] as const) {
+                const errors = new Map(failing.map(name => [name, new Error(name)]));
+                const { change, asked } = tracking(
+                    Object.fromEntries(
+                        failing.map(name => [
+                            name,
+                            async () => {
+                                throw errors.get(name)!;
+                            },
+                        ])
+                    )
+                );
+                const { gate } = gateOf({ change });
+                expect(await rejectionOf(gate.scope('document', envelope))).to.equal(
+                    errors.get(failing[0])
+                );
+                expect(asked).to.deep.equal(viewerFacts);
+                // A failed load fails the next call too, without asking again
+                expect(await rejectionOf(gate.scope('document', envelope))).to.equal(
+                    errors.get(failing[0])
+                );
+                expect(asked).to.deep.equal(viewerFacts);
+            }
+        });
+
+        test('Fails with the first failing fact in order even when a later one fails sooner', async () => {
+            const failedAt: string[] = [];
+            const { promise: suspendedFailed, resolve } = Promise.withResolvers<void>();
+            const memberError = new Error('memberWorkspaces');
+            const { change } = tracking({
+                memberWorkspaces: async () => {
+                    await suspendedFailed;
+                    failedAt.push('memberWorkspaces');
+                    throw memberError;
+                },
+                suspended: async () => {
+                    failedAt.push('suspended');
+                    resolve();
+                    throw new Error('suspended');
+                },
+            });
+            const { gate } = gateOf({ change });
+            expect(await rejectionOf(gate.scope('document', envelope))).to.equal(memberError);
+            expect(failedAt).to.deep.equal(['suspended', 'memberWorkspaces']);
+        });
+
+        test('Leaves no rejection unhandled when several facts fail', async () => {
+            const unhandled: unknown[] = [];
+            const onUnhandled = (reason: unknown): void => {
+                unhandled.push(reason);
+            };
+            process.on('unhandledRejection', onUnhandled);
+            try {
+                const { change } = tracking({
+                    adminOrgs: async () => {
+                        throw new Error('adminOrgs');
+                    },
+                    suspended: async () => {
+                        throw new Error('suspended');
+                    },
+                });
+                const { gate } = gateOf({ change });
+                await expect(gate.scope('document', envelope)).to.be.rejectedWith('adminOrgs');
+                // Node reports an unhandled rejection once the microtasks of the turn have run
+                await new Promise(setImmediate);
+            } finally {
+                process.off('unhandledRejection', onUnhandled);
+            }
+            expect(unhandled).to.deep.equal([]);
+        });
+
+        test('Shares the loads with a concurrent scope', async () => {
+            const { change, asked } = tracking();
+            const { gate } = gateOf({ change });
+            const [first, second] = await Promise.all([
+                gate.scope('document', envelope),
+                gate.scope('document', envelope),
+            ]);
+            expect(second).to.deep.equal(first);
+            expect(asked).to.deep.equal(viewerFacts);
+
+            const error = new Error('adminOrgs');
+            const failing = tracking({
+                adminOrgs: async () => {
+                    throw error;
+                },
+            });
+            const shared = gateOf({ change: failing.change }).gate;
+            const rejections = await Promise.all([
+                rejectionOf(shared.scope('document', envelope)),
+                rejectionOf(shared.scope('document', envelope)),
+            ]);
+            expect(rejections).to.deep.equal([error, error]);
+            expect(failing.asked).to.deep.equal(viewerFacts);
         });
     });
 

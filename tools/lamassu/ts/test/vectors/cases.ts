@@ -1681,6 +1681,27 @@ export const cases: readonly VectorCase[] = [
         ],
     },
     {
+        name: 'A scope asks for every viewer fact it reads after the first fails, and a failed load fails it again unasked',
+        policy: 'domain',
+        world: worldWith([['/facts/memberWorkspaces', 'w1']]),
+        principal: ada,
+        now: 1000,
+        calls: [
+            { ...envelope, call: 'scope', expect: { error: 'loader' } },
+            { ...envelope, call: 'scope', expect: { error: 'loader' } },
+        ],
+        log: [{ fact: 'memberWorkspaces' }, { fact: 'adminOrgs' }, { fact: 'suspended' }],
+    },
+    {
+        name: 'A scope asks for every viewer fact it reads when a middle one fails',
+        policy: 'domain',
+        world: worldWith([['/facts/adminOrgs', 'acme']]),
+        principal: ada,
+        now: 1000,
+        calls: [{ ...envelope, call: 'scope', expect: { error: 'loader' } }],
+        log: [{ fact: 'memberWorkspaces' }, { fact: 'adminOrgs' }, { fact: 'suspended' }],
+    },
+    {
         name: 'A deny rule overrides every allow rule',
         policy: 'domain',
         world: worldWith([['/facts/suspended', true]]),

@@ -6,7 +6,9 @@ import (
 	"encoding/json"
 	"errors"
 	"reflect"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -302,6 +304,141 @@ func TestScopeAndCountFailures(t *testing.T) {
 
 	if _, err := failing.CountExact(ctx, "item", []string{"main"}, countOne); !errors.Is(err, errApp) {
 		t.Errorf("a count's failed fact: %v", err)
+	}
+}
+
+// threeFactsPolicy has a view whose rules read three viewer facts, in an order other than the policy's.
+const threeFactsPolicy = `{
+	"lamassu": "0.3", "subject": "string",
+	"facts": [{"name": "zeta", "type": "boolean"}, {"name": "alpha", "type": "boolean"}, {"name": "mid", "type": "boolean"}],
+	"resources": {"item": {
+		"key": ["id"], "columns": {"id": "string"}, "immutable": [], "facts": [], "code": [],
+		"views": {"main": {
+			"columns": ["id"], "deny": [], "boundary": [],
+			"allow": [
+				{"name": "mid", "condition": {"eq": [{"fact": "mid"}, {"literal": true}]}},
+				{"name": "alpha", "condition": {"eq": [{"fact": "alpha"}, {"literal": true}]}},
+				{"name": "zeta", "condition": {"eq": [{"fact": "zeta"}, {"literal": true}]}}
+			]
+		}}
+	}}
+}`
+
+// threeFactsGate is a gate over threeFactsPolicy whose loaders record the facts asked for, each answering false or
+// failing with the error fail returns for it.
+func threeFactsGate(t *testing.T, fail func(name string) error) (*lamassu.Gate, func() []string) {
+	t.Helper()
+
+	policy, err := lamassu.ParsePolicy([]byte(threeFactsPolicy), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var (
+		guard sync.Mutex
+		asked []string
+	)
+
+	loaders := map[string]lamassu.FactLoader{}
+	for _, name := range []string{"zeta", "alpha", "mid"} {
+		loaders[name] = func(context.Context, lamassu.LoaderContext) (any, error) {
+			guard.Lock()
+
+			asked = append(asked, name)
+
+			guard.Unlock()
+
+			if err := fail(name); err != nil {
+				return nil, err
+			}
+
+			return false, nil
+		}
+	}
+
+	gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
+		Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(0), Audit: noAudit,
+		Sources: lamassu.Sources{Facts: loaders, Resources: nil},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return gate, func() []string {
+		guard.Lock()
+		defer guard.Unlock()
+
+		return slices.Clone(asked)
+	}
+}
+
+var (
+	errZeta  = errors.New("zeta failed")
+	errAlpha = errors.New("alpha failed")
+	errMid   = errors.New("mid failed")
+)
+
+func TestAScopeAsksEveryViewerFact(t *testing.T) {
+	t.Parallel()
+
+	all := []string{"zeta", "alpha", "mid"}
+
+	for name, test := range map[string]struct {
+		failures map[string]error
+		want     error
+	}{
+		"none fails":         {nil, nil},
+		"the first fails":    {map[string]error{"zeta": errZeta}, errZeta},
+		"a middle one fails": {map[string]error{"alpha": errAlpha}, errAlpha},
+		"two fail":           {map[string]error{"alpha": errAlpha, "mid": errMid}, errAlpha},
+	} {
+		gate, asked := threeFactsGate(t, func(name string) error { return test.failures[name] })
+
+		_, err := gate.Scope(t.Context(), "item", []string{"main"})
+		if !errors.Is(err, test.want) {
+			t.Errorf("%s: want the first failure in the policy's order, %v, got %v", name, test.want, err)
+		}
+
+		// Every fact is asked, in the policy's order, whichever fails
+		if got := asked(); !slices.Equal(got, all) {
+			t.Errorf("%s: asked %v, want %v", name, got, all)
+		}
+
+		// A failed load fails the next call too, without asking again
+		_, err = gate.Scope(t.Context(), "item", []string{"main"})
+		if !errors.Is(err, test.want) {
+			t.Errorf("%s: the second call: want %v, got %v", name, test.want, err)
+		}
+
+		if got := asked(); !slices.Equal(got, all) {
+			t.Errorf("%s: the second call asked again: %v", name, got)
+		}
+	}
+}
+
+func TestAScopeStopsWhenItsContextEnds(t *testing.T) {
+	t.Parallel()
+
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+
+	// The first loader ends the call's context, and fails: the scope returns without asking the rest
+	gate, asked := threeFactsGate(t, func(name string) error {
+		if name == "zeta" {
+			cancel()
+
+			return errApp
+		}
+
+		return nil
+	})
+
+	if _, err := gate.Scope(ctx, "item", []string{"main"}); err == nil {
+		t.Error("a scope whose context ended succeeded")
+	}
+
+	if got := asked(); !slices.Equal(got, []string{"zeta"}) {
+		t.Errorf("a scope whose context ended asked %v", got)
 	}
 }
 

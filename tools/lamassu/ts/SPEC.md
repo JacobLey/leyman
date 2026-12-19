@@ -567,9 +567,10 @@ as they go, inside the outer tier.
 
 ### 7.5 Load order and memo
 
-Loads happen exactly when section 7.4 says, so the sequence of loader calls (the **load log**) is part of
-conformance. Each load asks only for what isn't memoized: a viewer fact once per gate; a row fact for the distinct
-keys (of the fact's key columns) of the needing rows, in the order of those rows, skipping keys already loaded;
+Loads happen exactly when section 7.4 says (for a scope, section 12), so the sequence of loader calls (the **load log**)
+is part of conformance. Within a call, each load finishes before the next starts, except a scope's viewer facts, which
+may be in flight at once. Each load asks only for what isn't memoized: a viewer fact once per gate; a row fact for the
+distinct keys (of the fact's key columns) of the needing rows, in the order of those rows, skipping keys already loaded;
 rows by key likewise. A load with nothing left to ask makes no call.
 
 A relational fact's key that matches no row (section 1: a null key column, or any key of a `keyAndSubject` fact when
@@ -912,7 +913,10 @@ language.
 
 **Deriving.** `scope(resource, {views})` first loads, through the gate's memo (section 7.5), every viewer fact with a
 source that the deny rules and rules in play read, in the requested views and in the views they delegate to within the
-principal's scope, in the policy's `facts` order. It loads nothing else. A **view's parts** are, for a view outside
+principal's scope. It asks for each of them that isn't memoized in the policy's `facts` order, every one even after one
+has failed, so the load log is the same whether or not one fails. An implementation may have these loads in flight at
+once. When any fails, the call fails once all of them have settled, with the failure of the first failing fact in
+`facts` order, not the first to fail in time. It loads nothing else. A **view's parts** are, for a view outside
 the scope, no branches and no denials; otherwise its rules in play's filters as branches, in declaration order (for an
 unbounded service, one branch: true), and each deny rule's filter, read negated. A **view's filter** is `and(or(its
 branches), its denials)`. The scope's branches are the first requested view's, its filter the `and` of that view's
@@ -1332,6 +1336,10 @@ Breaking, so a 0.2 document must name 0.3:
   positions (a row whose order values changed between fetches) is skipped rather than failing the call. Unordered
   walks are unchanged, since their positions are keys. A batch's candidates are all checked before any is gated, and
   a repeated key fails the call before its batch is gated.
+
+- A scope asks for every viewer fact it reads even after one has failed, and fails with the failure of the first
+  failing fact in `facts` order once all have settled; an implementation may have those loads in flight at once
+  (section 12). A scope used to stop at the first failure, so its load log differed by which fact failed.
 
 - A read call's request, a walk's or count's options and an unsafe call's `{reason}` refuse a field the call doesn't
   take (`usage`, the first other in code-unit order), as a write request already did (section 7.3). `countVisible`

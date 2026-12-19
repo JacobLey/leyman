@@ -82,6 +82,8 @@ sources = { facts: { <viewer fact>: loader ... },
 
 `null` is an answer. A loader that leaves a key unanswered, answers too many, returns a value of the wrong type, or returns a row whose key isn't the one asked for fails the call with `LamassuLoaderError`. An error a loader throws fails the call unchanged. Either way the keys it was asked for stay failed for the gate's lifetime. `sources` may not name a fact or resource the policy doesn't declare.
 
+`scope`, and `page` and the counts built on it, ask for every viewer fact the scope reads at once, in the policy's order, so those loaders run together: give them a pool, or a client that queues its queries. All of them finish before the call fails, with the error of the first failing fact in that order. Every other load in a call finishes before the next starts.
+
 ## Asking for views
 
 Every read call takes the views it asks for as `{ views, optional? }`. `views` lists one or more required views: a row is returned only when all of them are allowed. `optional` lists views reported per row. A returned row holds its key columns and every required view's columns, and `views`, mapping each optional view to `{ granted: true, value }` (the key and that view's columns) or `{ granted: false }`.

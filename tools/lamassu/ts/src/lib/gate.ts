@@ -1703,11 +1703,23 @@ export const createRuntimeGate = (
             const resource = readRequest(resourceName, request, 'scope', ['views']);
             const { required } = viewRequest(resource, request);
             const views = required.map(view => view.name);
-            // Viewer facts load through the gate's memo, so the scope and the gate read one value
-            for (const name of scopeViewerFacts(policy, resource.name, views, play, scope)) {
-                if (typeof factSource(sources, name) === 'function') {
-                    await loadViewerFact({ name, type: policy.viewerFacts.get(name)! });
-                }
+            // Viewer facts load through the gate's memo, so the scope and the gate read one value. Every load starts
+            // now, in the policy's order, so the loaders run together and are called in that order; all of them
+            // settle before the call fails, so the load log doesn't depend on which fails, nor any rejection go
+            // unhandled. The error is the first failing fact's in that order, not the first to fail in time
+            // (SPEC.md section 12)
+            const loads = await Promise.allSettled(
+                scopeViewerFacts(policy, resource.name, views, play, scope)
+                    .filter(name => typeof factSource(sources, name) === 'function')
+                    .map(async name =>
+                        loadViewerFact({ name, type: policy.viewerFacts.get(name)! })
+                    )
+            );
+            const failed = loads.find(
+                (settled): settled is PromiseRejectedResult => settled.status === 'rejected'
+            );
+            if (failed !== undefined) {
+                throw failed.reason;
             }
             return freeze(
                 createScopeDeriver({

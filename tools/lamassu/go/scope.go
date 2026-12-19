@@ -963,8 +963,16 @@ func (g *Gate) Scope(ctx context.Context, resource string, views []string) (Scop
 	return g.deriveScope(ctx, compiled, views)
 }
 
+// deriveScope loads, through the memo, every viewer fact with a source that the scope reads, in the policy's order,
+// then derives it (SPEC.md section 12). It asks for every one of them even after one fails, and then fails with the
+// first failure in that order, so the load log and the error are the same as in an implementation that loads them all
+// at once. It loads them one at a time, though the specification allows them together: a loader bound to a
+// transaction (a pgx.Tx) can't run beside another, and a write's gate is made inside its transaction. A context that
+// ends stops it at once.
 func (g *Gate) deriveScope(ctx context.Context, resource *compiledResource, views []string) (Scope, error) {
 	scoped := &deriver{gate: g, viewer: map[string]checked{}}
+
+	var failed error
 
 	for _, name := range g.scopeViewerFacts(resource, views) {
 		if g.sources.viewerFact(name) == nil {
@@ -976,12 +984,24 @@ func (g *Gate) deriveScope(ctx context.Context, resource *compiledResource, view
 			resource: "", view: "", via: nil, self: false,
 		}
 		if err := g.loadViewerFact(ctx, entry); err != nil {
-			return Scope{}, err
+			if ctx.Err() != nil {
+				return Scope{}, err
+			}
+
+			if failed == nil {
+				failed = err
+			}
+
+			continue
 		}
 
 		g.memo.mu.Lock()
 		scoped.viewer[name] = g.memo.viewer[name].value
 		g.memo.mu.Unlock()
+	}
+
+	if failed != nil {
+		return Scope{}, failed
 	}
 
 	return scoped.scope(resource, slices.Clone(views)), nil

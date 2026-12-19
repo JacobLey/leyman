@@ -2,9 +2,9 @@
 # in this directory were last read against, each file with its SHA-256 (line endings normalized).
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- lamassu`, never by hand.
-d659fbc1c10348f15757b04901ee95d48592c352f3f1ef4306bf7c7529842092  tools/lamassu/go/README.md
-9e423615252b0c34214f066727093a65b6c8c7f99762a2f4965486bf2b55553e  tools/lamassu/ts/README.md
-1884b033ee386ef649a8c2c593ba10ef0a567e33c57f16e286c724c4eba2c13b  tools/lamassu/ts/SPEC.md
+1a35f74213bd092806b2fc29720797c5122b3d909cbfab648305d404cc8a1567  tools/lamassu/go/README.md
+de7a44c301aeeef5549f38511a945953d7c7c487c83dcf67a378fe2ec9565fe0  tools/lamassu/ts/README.md
+ad21a674bc9c5e9f713ae4c5a707c8d9ccd0cd773c0f57829494d2532991eddd  tools/lamassu/ts/SPEC.md
 5b2f6391227ceb1a6178d02e8c65df82bca27847f6b423a775d6bfeee810f8ec  tools/lamassu/ts/WHY-LAMASSU.md
 bb2bb24d4ef698f7907502145b07e3c17d36cbc28fdd4d918ab0defdfd7d3795  tools/lamassu/ts/dist/lamassu.d.ts
 810ddd6f0960b28c8bca0475d4eefea575c0f9dd79cb36342b924af8df82bf0d  tools/lamassu/ts/dist/lib/analyze.d.ts
