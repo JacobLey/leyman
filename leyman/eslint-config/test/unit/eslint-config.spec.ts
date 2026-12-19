@@ -6,7 +6,6 @@ import Path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { expect } from 'chai';
 import { ESLint } from 'eslint';
-// eslint-disable-next-line sonarjs/deprecation -- The only export of the core rules' metadata, which says which are deprecated
 import { builtinRules } from 'eslint/use-at-your-own-risk';
 import { after, before, suite, test } from 'mocha';
 import configGenerator, { nonDeprecatedRules } from '#internal/eslint-config.js';
@@ -366,7 +365,7 @@ suite('configGenerator per file', function (this: Suite) {
                 const slash = name.lastIndexOf('/');
                 const rule =
                     slash === -1
-                        ? // eslint-disable-next-line sonarjs/deprecation, @typescript-eslint/no-deprecated -- The only export of the core rules' metadata
+                        ? // eslint-disable-next-line @typescript-eslint/no-deprecated -- The only export of the core rules' metadata
                           builtinRules.get(name)
                         : plugins[name.slice(0, slash)]?.rules?.[name.slice(slash + 1)];
                 return Boolean((rule as Rule.RuleModule | undefined)?.meta?.deprecated);

@@ -422,7 +422,7 @@ suite('resource', () => {
         });
     });
 
-    /* eslint-disable @typescript-eslint/no-deprecated, sonarjs/deprecation -- Tests the deprecated methods until they are removed */
+    /* eslint-disable @typescript-eslint/no-deprecated -- Tests the deprecated methods until they are removed */
     suite('fetchQuery', () => {
         context.test('Get direct data', async ({ client }) => {
             const author = await authors.fetchQuery(client, { authorId: tolkienId });
@@ -474,7 +474,7 @@ suite('resource', () => {
             expect(authors.isFetching(client, { authorId: austenId })).to.equal(true);
         });
     });
-    /* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
+    /* eslint-enable @typescript-eslint/no-deprecated */
 
     suite('prefetchQuery', () => {
         context.test('Get direct data', async ({ client }) => {
@@ -510,7 +510,7 @@ suite('resource', () => {
         });
     });
 
-    /* eslint-disable @typescript-eslint/no-deprecated, sonarjs/deprecation -- Tests the deprecated methods until they are removed */
+    /* eslint-disable @typescript-eslint/no-deprecated -- Tests the deprecated methods until they are removed */
     suite('ensureQueryData', () => {
         context.test('Does not reload existing data', async ({ client }) => {
             const bookId = '<book-id>';
@@ -597,9 +597,9 @@ suite('resource', () => {
             }
         );
     });
-    /* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
+    /* eslint-enable @typescript-eslint/no-deprecated */
 
-    /* eslint-disable @typescript-eslint/no-deprecated, sonarjs/deprecation -- Tests the deprecated methods until they are removed */
+    /* eslint-disable @typescript-eslint/no-deprecated -- Tests the deprecated methods until they are removed */
     suite('revalidateIfStale', () => {
         const withCounted = context.beforeEach(() => {
             const counter = { calls: 0 };
@@ -663,7 +663,7 @@ suite('resource', () => {
             expect(counter.calls).to.equal(1);
         });
     });
-    /* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
+    /* eslint-enable @typescript-eslint/no-deprecated */
 
     suite('Stale links', () => {
         const staleContext = beforeEach(() => {
@@ -720,7 +720,7 @@ suite('resource', () => {
             }
         );
 
-        /* eslint-disable @typescript-eslint/no-deprecated, sonarjs/deprecation -- Tests the deprecated methods until they are removed */
+        /* eslint-disable @typescript-eslint/no-deprecated -- Tests the deprecated methods until they are removed */
         staleContext.test(
             'ensureQueryData returns cached data as-is',
             async ({ client, counted, counter }) => {
@@ -728,7 +728,7 @@ suite('resource', () => {
                 expect(counter.calls).to.equal(0);
             }
         );
-        /* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
+        /* eslint-enable @typescript-eslint/no-deprecated */
     });
 
     suite('hooks', () => {

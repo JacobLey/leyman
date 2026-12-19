@@ -363,7 +363,7 @@ suite('infinite', () => {
         });
     });
 
-    /* eslint-disable @typescript-eslint/no-deprecated, sonarjs/deprecation -- Tests the deprecated methods until they are removed */
+    /* eslint-disable @typescript-eslint/no-deprecated -- Tests the deprecated methods until they are removed */
     suite('fetchInfiniteQuery', () => {
         context.test('Get direct data', async ({ client }) => {
             const listedAuthors = await infiniteAuthorsWithBooks.fetchInfiniteQuery(client);
@@ -422,7 +422,7 @@ suite('infinite', () => {
             );
         });
     });
-    /* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
+    /* eslint-enable @typescript-eslint/no-deprecated */
 
     suite('prefetchQuery', () => {
         context.test('Get direct data', async ({ client }) => {
@@ -483,7 +483,7 @@ suite('infinite', () => {
         });
     });
 
-    /* eslint-disable @typescript-eslint/no-deprecated, sonarjs/deprecation -- Tests the deprecated methods until they are removed */
+    /* eslint-disable @typescript-eslint/no-deprecated -- Tests the deprecated methods until they are removed */
     suite('ensureQueryData', () => {
         context.test('Waits for propagated data every time', async ({ client }) => {
             const authorId = tolkienId;
@@ -604,9 +604,9 @@ suite('infinite', () => {
             }
         );
     });
-    /* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
+    /* eslint-enable @typescript-eslint/no-deprecated */
 
-    /* eslint-disable @typescript-eslint/no-deprecated, sonarjs/deprecation -- Tests the deprecated methods until they are removed */
+    /* eslint-disable @typescript-eslint/no-deprecated -- Tests the deprecated methods until they are removed */
     suite('revalidateIfStale', () => {
         const withCounted = context.beforeEach(() => {
             const counter = { calls: 0 };
@@ -674,7 +674,7 @@ suite('infinite', () => {
             expect(counter.calls).to.equal(1);
         });
     });
-    /* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
+    /* eslint-enable @typescript-eslint/no-deprecated */
 
     suite('Stale links', () => {
         const staleContext = beforeEach(() => {

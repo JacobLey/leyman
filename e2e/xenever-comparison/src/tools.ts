@@ -6,7 +6,6 @@ import {
     parseXml as tsXsdParse,
     parseXsd as tsXsdSchema,
 } from '@abapify/ts-xsd';
-// eslint-disable-next-line sonarjs/deprecation -- See its use below
 import { XMLParser, XMLValidator } from 'fast-xml-parser';
 import {
     parseXml as engineParse,
@@ -194,7 +193,7 @@ export const alternativeTools: readonly Tool[] = [
             return {
                 parse: xml => {
                     // Its validator checks only that the document is well-formed
-                    // eslint-disable-next-line @typescript-eslint/no-deprecated, sonarjs/deprecation -- What the version compared ships, without which it reads any document
+                    // eslint-disable-next-line @typescript-eslint/no-deprecated -- What the version compared ships, without which it reads any document
                     const result = XMLValidator.validate(xml);
                     if (result !== true) {
                         const { msg, line, col } = result.err;

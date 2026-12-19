@@ -25,14 +25,14 @@ export const maxSequentialRequests = 3;
  * @param url - Where the request goes
  * @returns A timeout signal, and whether plain HTTP is allowed
  */
-/* eslint-disable @typescript-eslint/no-deprecated, sonarjs/deprecation -- Deprecated to stand out: only for here */
+/* eslint-disable @typescript-eslint/no-deprecated -- Deprecated to stand out: only for here */
 const requestOptions = (
     url: URL
 ): { readonly signal: AbortSignal; readonly [oauth.allowInsecureRequests]: boolean } => ({
     signal: AbortSignal.timeout(requestTimeoutMs),
     [oauth.allowInsecureRequests]: ['127.0.0.1', '[::1]', 'localhost'].includes(url.hostname),
 });
-/* eslint-enable @typescript-eslint/no-deprecated, sonarjs/deprecation */
+/* eslint-enable @typescript-eslint/no-deprecated */
 
 /**
  * An access token is refreshed this many seconds before it expires (or half its life, if shorter), so it doesn't

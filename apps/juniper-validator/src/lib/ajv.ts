@@ -73,7 +73,7 @@ export const addMetadataKeywords = (ajv: Ajv2020, schema: unknown): void => {
  * @returns Ajv instance
  */
 export const createAjv = (options: ValidatorOptions | undefined, code?: CodeOptions): Ajv2020 => {
-    // eslint-disable-next-line @typescript-eslint/no-deprecated, sonarjs/deprecation -- Dropped (even for untyped callers) so `instancePath`, which issue paths are parsed from, stays a JSON Pointer
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- Dropped (even for untyped callers) so `instancePath`, which issue paths are parsed from, stays a JSON Pointer
     const { jsPropertySyntax, ...ajvOptions }: AjvOptions = { ...options };
     const ajv = new Ajv2020({
         // Emitted by Juniper's discriminated `oneOf`

@@ -309,7 +309,7 @@ export const readHash = (hash: unknown): Hash => {
 };
 
 const gcmSizes = new Set<unknown>([Sizes.KEY_128, Sizes.KEY_256]);
-// eslint-disable-next-line @typescript-eslint/no-deprecated, sonarjs/deprecation -- Still accepted outside GCM
+// eslint-disable-next-line @typescript-eslint/no-deprecated -- Still accepted outside GCM
 const aesSizes = new Set<unknown>([...gcmSizes, Sizes.KEY_192]);
 
 /**

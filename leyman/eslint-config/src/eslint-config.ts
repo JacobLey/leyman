@@ -523,6 +523,9 @@ export default async function makeEslintConfigForPackage({
         'import-x/no-cycle': ['error', { ignoreExternal: true }],
         // Allowed where a tool expects one, e.g. `eslint.config.js`
         'import-x/no-default-export': 'off',
+        // `@typescript-eslint/no-deprecated` reports every use this does, and those of members and re-exports besides.
+        // On for JavaScript, which that rule can't check
+        'import-x/no-deprecated': 'off',
         // Every imported package must be declared, including workspace packages (which `internal-regex`
         // marks internal), except the package itself. `src/` may not use `devDependencies`, see below
         'import-x/no-extraneous-dependencies': ['error', extraneousDependencies],
@@ -753,6 +756,9 @@ export default async function makeEslintConfigForPackage({
         'sonarjs/cognitive-complexity': 'off',
         // Complexity and size are left to review, not capped
         'sonarjs/cyclomatic-complexity': 'off',
+        // `@typescript-eslint/no-deprecated` reports every use this does, and those in re-exports and object literals
+        // besides, without TypeScript's internal API
+        'sonarjs/deprecation': 'off',
         // False positives, e.g. a generic compared with `null`
         'sonarjs/different-types-comparison': 'off',
         // An `else if` chain may end without an `else`
@@ -916,6 +922,8 @@ export default async function makeEslintConfigForPackage({
             },
             rules: {
                 ...javaScriptRules(sourceRules),
+                // The deprecation check that needs no types, reading the JSDoc of what a file imports
+                'import-x/no-deprecated': 'error',
                 // JavaScript can't declare types or member accessibility
                 '@typescript-eslint/explicit-function-return-type': 'off',
                 '@typescript-eslint/explicit-member-accessibility': 'off',
