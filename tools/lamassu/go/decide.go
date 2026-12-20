@@ -316,10 +316,7 @@ func (e *evaluation) needing(open []*unit) []*prepared {
 	seen := map[*prepared]bool{}
 
 	for _, current := range open {
-		waits := slices.ContainsFunc(e.relevant(current), func(rule *ruleState) bool {
-			return rule.evaluated && rule.value.waitsOn(e.tier)
-		})
-		if waits && !seen[current.row] {
+		if e.hasRelevant(current, true) && !seen[current.row] {
 			seen[current.row] = true
 			needing = append(needing, current.row)
 		}
@@ -332,7 +329,7 @@ func (e *evaluation) stillOpen(units []*unit) []*unit {
 	open := []*unit{}
 
 	for _, current := range units {
-		if len(e.relevant(current)) > 0 {
+		if e.hasRelevant(current, false) {
 			open = append(open, current)
 		}
 	}
@@ -355,40 +352,34 @@ func (e *evaluation) isRefutable(current *unit) bool {
 	})
 }
 
-func pending(rules ...[]*ruleState) []*ruleState {
-	out := []*ruleState{}
+// hasRelevant reports whether a unit has a relevant rule: one without an outcome, among its deny rules while it can
+// still be decided or settled, and its rules in play while one could still hold, or (settling) all could be `no`.
+// With waiting, only a relevant rule waiting on this tier counts.
+func (e *evaluation) hasRelevant(current *unit, waiting bool) bool {
+	allows := e.mode == modeExplain
 
-	for _, rule := range slices.Concat(rules...) {
-		if rule.outcome == "" {
-			out = append(out, rule)
-		}
+	switch {
+	case allows:
+	case current.decided == nil:
+		allows = current.allowHeld == nil
+	case e.isUnsettled(current):
+		allows = e.isRefutable(current)
+	default:
+		return false
 	}
 
-	return out
+	return e.hasPending(current.denies, waiting) || (allows && e.hasPending(current.allows, waiting))
 }
 
-func (e *evaluation) relevant(current *unit) []*ruleState {
-	if e.mode == modeExplain {
-		return pending(current.denies, current.allows)
-	}
-
-	if current.decided == nil {
-		if current.allowHeld == nil {
-			return pending(current.denies, current.allows)
+// hasPending reports whether a rule has no outcome yet, and with waiting, waits on this tier.
+func (e *evaluation) hasPending(rules []*ruleState, waiting bool) bool {
+	for _, rule := range rules {
+		if rule.outcome == "" && (!waiting || (rule.evaluated && rule.value.waitsOn(e.tier))) {
+			return true
 		}
-
-		return pending(current.denies)
 	}
 
-	if e.isUnsettled(current) {
-		if e.isRefutable(current) {
-			return pending(current.denies, current.allows)
-		}
-
-		return pending(current.denies)
-	}
-
-	return nil
+	return false
 }
 
 func (e *evaluation) env(row *prepared) *env {
