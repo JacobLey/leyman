@@ -608,14 +608,32 @@ const verdictOf = (resource: CompiledResource, unit: Unit): Verdict =>
     );
 
 /**
+ * The one empty set every row fact in a gate's memo that holds none reads as. Rules only look a set's elements up and
+ * iterate them, and nothing but rules reads a row fact's value (a code rule is given the raw value, a frozen array of
+ * its own), so nothing can add to it, or tell one key's from another's.
+ */
+const noElements: ReadonlySet<never> = new Set();
+
+/**
+ * A row fact's value as the memo holds it: an empty set as `noElements`, as many keys' facts hold none.
+ *
+ * @param fact - the value, checked
+ * @returns the same value
+ */
+const memoized = (fact: LoadedFact): LoadedFact =>
+    fact.value instanceof Set && fact.value.size === 0
+        ? { value: noElements, raw: fact.raw }
+        : fact;
+
+/**
  * The value of a relational fact for a key matching no row: an empty set, a null record, or false.
  *
  * @param type - the fact's type, one that may be relational
  * @returns the value rules read, and the value a code rule is given
  */
-const absentOf = (type: TypeInfo): { readonly value: RuntimeValue; readonly raw: unknown } => {
+const absentOf = (type: TypeInfo): LoadedFact => {
     if (type.kind === 'set') {
-        return { value: new Set(), raw: freeze([]) };
+        return { value: noElements, raw: freeze([]) };
     }
     return type.kind === 'record' ? { value: null, raw: null } : { value: false, raw: false };
 };
@@ -1046,9 +1064,11 @@ export const createRuntimeGate = (
                 for (const [index, keyId] of wanted.keys().toArray().entries()) {
                     settled.set(
                         keyId,
-                        checkValue(entry.type, answers[index], message => {
-                            throw new LamassuLoaderError(id, `key ${keyId}: ${message}`);
-                        })
+                        memoized(
+                            checkValue(entry.type, answers[index], message => {
+                                throw new LamassuLoaderError(id, `key ${keyId}: ${message}`);
+                            })
+                        )
                     );
                 }
             })();

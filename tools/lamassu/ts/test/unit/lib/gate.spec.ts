@@ -712,6 +712,97 @@ suite('gate', () => {
         ]);
     });
 
+    test('Gives a code rule an empty set fact it cannot change, so every key still reads as empty', async () => {
+        const given: unknown[] = [];
+        const emptyPolicy = definePolicy(
+            {
+                lamassu: '0.3',
+                subject: 'integer',
+                facts: [],
+                resources: {
+                    item: {
+                        key: ['id'],
+                        columns: { id: 'integer', ownerId: 'integer?' },
+                        immutable: [],
+                        facts: [
+                            {
+                                name: 'tags',
+                                key: ['ownerId'],
+                                type: 'set<string>',
+                                relation: 'key',
+                            },
+                        ],
+                        code: [{ name: 'tamper', columns: [], facts: ['tags'] }],
+                        views: {
+                            read: {
+                                columns: ['id'],
+                                allow: [
+                                    {
+                                        name: 'tagged',
+                                        condition: { in: [{ literal: 'x' }, { fact: 'tags' }] },
+                                    },
+                                ],
+                                deny: [{ name: 'tampered', condition: { code: 'tamper' } }],
+                                boundary: [],
+                            },
+                        },
+                    },
+                },
+            },
+            {
+                code: {
+                    item: {
+                        tamper: (_row, facts) => {
+                            const { tags } = facts as { tags: string[] };
+                            given.push(tags);
+                            try {
+                                tags.push('x');
+                            } catch {
+                                // Frozen: the push is what's tested, not its error
+                            }
+                            return false;
+                        },
+                    },
+                },
+            }
+        );
+        const { sources } = memorySources(emptyPolicy, {
+            resources: {
+                item: {
+                    facts: {
+                        tags: [
+                            { key: { ownerId: 1 }, value: [] },
+                            { key: { ownerId: 2 }, value: [] },
+                        ],
+                    },
+                },
+            },
+        });
+        const gate = createGate(emptyPolicy, {
+            sources,
+            principal: { kind: 'user', id: 1 },
+            now: 0,
+            audit: () => {},
+        });
+        // A loaded empty set, the absent one, and another key's loaded empty set, then each again
+        const rows = [
+            { id: 1, ownerId: 1 },
+            { id: 2, ownerId: null },
+            { id: 3, ownerId: 2 },
+        ];
+        for (const call of [rows, rows.toReversed()]) {
+            const verdicts = await gate.explain('item', call, { views: ['read'] });
+            expect(verdicts.map(verdict => outcomes(verdict))).to.deep.equal(
+                call.map(() => ['deny tampered: no', 'allow tagged: no'])
+            );
+        }
+        expect(given).to.have.length(6);
+        for (const tags of given) {
+            expect(tags).to.deep.equal([]);
+            expect(Object.isFrozen(tags)).to.equal(true);
+        }
+    });
+
     test('Leaves the rules a decision did not need not-evaluated', async () => {
         const ruleOutcomes = async (principal: Principal, row: Row): Promise<readonly string[]> => {
             const verdict = await normalVerdict(
