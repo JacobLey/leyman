@@ -146,17 +146,16 @@ func newLoad() *load {
 	return &load{done: make(chan struct{}), err: nil}
 }
 
-// slot is a memoized viewer fact, row fact key or row key, loaded by its load: nil for a value that needed no load. A
-// slot is written only before its load's done closes, and the slots of one batch are allocated together.
-type slot struct {
+// slot is a memoized viewer fact or row fact key (a checked value), or row key (a loaded row, nil when there is none),
+// loaded by its load: nil for a value that needed no load. A slot is written only before its load's done closes, and
+// the slots of one batch are allocated together.
+type slot[T any] struct {
 	load  *load
-	value checked
-	// row is a loaded row, nil when there is none.
-	row map[string]any
+	value T
 }
 
 // settled is a slot that loaded: its value is in the memo.
-func (s *slot) settled() bool {
+func (s *slot[T]) settled() bool {
 	if s.load == nil {
 		return true
 	}
@@ -169,7 +168,7 @@ func (s *slot) settled() bool {
 	}
 }
 
-func (s *slot) wait(ctx context.Context) error {
+func (s *slot[T]) wait(ctx context.Context) error {
 	if s.load == nil {
 		return nil
 	}
@@ -208,7 +207,7 @@ func shareLoad(ctx context.Context, load func(ctx context.Context)) error {
 	}
 }
 
-func waitAll(ctx context.Context, slots []*slot) error {
+func waitAll[T any](ctx context.Context, slots []*slot[T]) error {
 	for _, waiting := range slots {
 		if err := waiting.wait(ctx); err != nil {
 			return err
@@ -243,9 +242,9 @@ func awaitStandings(ctx context.Context, claims []*deciding) error {
 // a call is deciding.
 type memo struct {
 	mu       sync.Mutex
-	viewer   map[string]*slot
-	facts    map[string]map[string]*slot
-	rows     map[string]map[string]*slot
+	viewer   map[string]*slot[checked]
+	facts    map[string]map[string]*slot[checked]
+	rows     map[string]map[string]*slot[map[string]any]
 	visible  map[string]partial
 	deciding map[string]*deciding
 	// approvals are what the gate approved, each with the rows it decided on.
@@ -254,8 +253,8 @@ type memo struct {
 
 func newMemo() memo {
 	return memo{
-		mu: sync.Mutex{}, viewer: map[string]*slot{}, facts: map[string]map[string]*slot{},
-		rows: map[string]map[string]*slot{}, visible: map[string]partial{}, deciding: map[string]*deciding{},
+		mu: sync.Mutex{}, viewer: map[string]*slot[checked]{}, facts: map[string]map[string]*slot[checked]{},
+		rows: map[string]map[string]*slot[map[string]any]{}, visible: map[string]partial{}, deciding: map[string]*deciding{},
 		approvals: map[*Approval]*heldWrite{},
 	}
 }
@@ -273,10 +272,10 @@ func (m *memo) release(claims []*deciding, standings map[string]partial) {
 	}
 }
 
-func slotsOf(slots map[string]map[string]*slot, id string) map[string]*slot {
+func slotsOf[T any](slots map[string]map[string]*slot[T], id string) map[string]*slot[T] {
 	byKey, ok := slots[id]
 	if !ok {
-		byKey = map[string]*slot{}
+		byKey = map[string]*slot[T]{}
 		slots[id] = byKey
 	}
 
@@ -289,7 +288,7 @@ func (g *Gate) loadViewerFact(ctx context.Context, entry *tierEntry) error {
 	loading, asked := g.memo.viewer[entry.name]
 
 	if !asked {
-		loading = &slot{load: newLoad(), value: checked{value: nil, raw: nil}, row: nil}
+		loading = &slot[checked]{load: newLoad(), value: checked{value: nil, raw: nil}}
 		g.memo.viewer[entry.name] = loading
 	}
 	g.memo.mu.Unlock()
@@ -358,14 +357,14 @@ func (g *Gate) callLoader(ctx context.Context, name string, loader BatchLoader, 
 }
 
 // wanted are the keys a load asks for, each once, in the order first needed, and the slots it settles.
-type wanted struct {
+type wanted[T any] struct {
 	load  *load
 	ids   []string
 	keys  []map[string]any
-	slots []*slot
+	slots []*slot[T]
 }
 
-func (w *wanted) add(keyID string, key map[string]any, loading *slot) {
+func (w *wanted[T]) add(keyID string, key map[string]any, loading *slot[T]) {
 	if w.load == nil {
 		w.load = newLoad()
 	}
@@ -377,11 +376,10 @@ func (w *wanted) add(keyID string, key map[string]any, loading *slot) {
 }
 
 // fill settles a batch's slots: with each value, or every one with the batch's error.
-func (w *wanted) fill(values []checked, rows []map[string]any, err error) {
+func (w *wanted[T]) fill(values []T, err error) {
 	if err == nil {
 		for index, loading := range w.slots {
 			loading.value = values[index]
-			loading.row = rows[index]
 		}
 	}
 
@@ -441,9 +439,9 @@ func columnValues(values map[string]any, columns []string) []any {
 // rows, and awaits every key the rows need, including those another call is loading.
 func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entry *tierEntry, rows []*prepared) error {
 	factID := resource.name + "." + entry.name
-	needed := make([]*slot, len(rows))
+	needed := make([]*slot[checked], len(rows))
 	ids := make([]string, len(rows))
-	asking := wanted{load: nil, ids: nil, keys: nil, slots: nil}
+	asking := wanted[checked]{load: nil, ids: nil, keys: nil, slots: nil}
 
 	g.memo.mu.Lock()
 	byKey := slotsOf(g.memo.facts, factID)
@@ -460,7 +458,7 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 		}
 	}
 
-	batch := make([]slot, fresh)
+	batch := make([]slot[checked], fresh)
 
 	for index, row := range rows {
 		loading := byKey[ids[index]]
@@ -486,7 +484,7 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 	if len(asking.ids) > 0 {
 		err := shareLoad(ctx, func(ctx context.Context) {
 			values, err := g.answerFacts(ctx, factID, resource.name, entry, asking)
-			asking.fill(values, make([]map[string]any, len(asking.ids)), err)
+			asking.fill(values, err)
 		})
 		if err != nil {
 			return err
@@ -496,12 +494,12 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 	return waitAll(ctx, needed)
 }
 
-func (g *Gate) answerFacts(ctx context.Context, factID, resource string, entry *tierEntry, asking wanted) (
+func (g *Gate) answerFacts(ctx context.Context, factID, resource string, entry *tierEntry, asking wanted[checked]) (
 	[]checked, error,
 ) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			asking.fill(nil, nil, loaderError(factID, "panicked"))
+			asking.fill(nil, loaderError(factID, "panicked"))
 			panic(recovered)
 		}
 	}()
@@ -536,7 +534,7 @@ type keyRef struct {
 func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []keyRef) (map[string]map[string]any,
 	error,
 ) {
-	needed := make([]*slot, len(keys))
+	needed := make([]*slot[map[string]any], len(keys))
 
 	g.memo.mu.Lock()
 	byKey := slotsOf(g.memo.rows, resource.name)
@@ -561,7 +559,7 @@ func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []
 	if len(asking.ids) > 0 {
 		err := shareLoad(ctx, func(ctx context.Context) {
 			rows, err := g.answerRows(ctx, resource, loader, asking)
-			asking.fill(make([]checked, len(asking.ids)), rows, err)
+			asking.fill(rows, err)
 		})
 		if err != nil {
 			return nil, err
@@ -574,15 +572,15 @@ func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []
 
 	out := make(map[string]map[string]any, len(keys))
 	for index, key := range keys {
-		out[key.id] = needed[index].row
+		out[key.id] = needed[index].value
 	}
 
 	return out, nil
 }
 
 // unasked are the keys no call has asked for, each once, in order.
-func unasked(byKey map[string]*slot, keys []keyRef) wanted {
-	out := wanted{load: nil, ids: nil, keys: nil, slots: nil}
+func unasked(byKey map[string]*slot[map[string]any], keys []keyRef) wanted[map[string]any] {
+	out := wanted[map[string]any]{load: nil, ids: nil, keys: nil, slots: nil}
 	asked := map[string]bool{}
 
 	for _, key := range keys {
@@ -597,10 +595,10 @@ func unasked(byKey map[string]*slot, keys []keyRef) wanted {
 }
 
 // claim memoizes the slots of the keys a load asks for as in flight, allocated together.
-func (w *wanted) claim(byKey map[string]*slot) {
+func (w *wanted[T]) claim(byKey map[string]*slot[T]) {
 	w.load = newLoad()
-	batch := make([]slot, len(w.ids))
-	w.slots = make([]*slot, len(w.ids))
+	batch := make([]slot[T], len(w.ids))
+	w.slots = make([]*slot[T], len(w.ids))
 
 	for index, keyID := range w.ids {
 		batch[index].load = w.load
@@ -609,12 +607,14 @@ func (w *wanted) claim(byKey map[string]*slot) {
 	}
 }
 
-func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loader BatchLoader, asking wanted) (
+func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loader BatchLoader,
+	asking wanted[map[string]any],
+) (
 	[]map[string]any, error,
 ) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
-			asking.fill(nil, nil, loaderError(resource.name, "panicked"))
+			asking.fill(nil, loaderError(resource.name, "panicked"))
 			panic(recovered)
 		}
 	}()

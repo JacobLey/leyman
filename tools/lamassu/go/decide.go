@@ -446,7 +446,7 @@ func standingFact(standing partial, ok bool) fact {
 	return loadedFact(standing.kind == valueTrue, standing.kind == valueTrue)
 }
 
-func slotFact(loaded *slot) fact {
+func slotFact(loaded *slot[checked]) fact {
 	if loaded == nil || !loaded.settled() {
 		return pendingFact()
 	}
