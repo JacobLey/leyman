@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -460,6 +461,9 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 
 	batch := make([]slot[checked], fresh)
 
+	// A fact keyed by the row's key asks with the key the row already holds, which is the same map pick would build
+	isRowKey := slices.Equal(entry.key, resource.key)
+
 	for index, row := range rows {
 		loading := byKey[ids[index]]
 
@@ -473,7 +477,12 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 				// without asking the loader
 				loading.value = absentOf(entry.typ)
 			} else {
-				asking.add(ids[index], pick(row.values, entry.key), loading)
+				key := row.key
+				if !isRowKey {
+					key = pick(row.values, entry.key)
+				}
+
+				asking.add(ids[index], key, loading)
 			}
 		}
 
