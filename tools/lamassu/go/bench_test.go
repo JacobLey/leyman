@@ -1,15 +1,20 @@
 package lamassu_test
 
-// Benchmarks of the calls that take many rows at once, at sizes where a scan per row would show: each call's time
-// should grow about linearly with its rows. Run them from tools/lamassu/go with
+// Benchmarks of creating a gate and of the calls that take many rows at once, at sizes where a scan per row would
+// show: each call's time should grow about linearly with its rows. Run them from tools/lamassu/go with
 //
-//	go test -run '^$' -bench . -benchmem
+//	go test -run '^$' -bench . -benchmem -benchtime 2s
 //
-// Sources answer from memory, so the numbers are the gate's own cost.
+// Sources answer from memory, so the numbers are the gate's own cost. allocs/op, B/op and retained-B/row repeat from
+// run to run; ns/op depends on what else the machine runs. BenchmarkRetained reports what a live gate keeps after a
+// call, per row, which its memo holds for the gate's lifetime; run it alone with
+//
+//	go test -run '^$' -bench Retained -benchtime 3x
 
 import (
 	"context"
 	"fmt"
+	"runtime"
 	"strconv"
 	"testing"
 	"time"
@@ -19,6 +24,11 @@ import (
 
 func benchSizes() []int {
 	return []int{1000, 10000, 50000}
+}
+
+// filterSizes go down to a page's worth of rows, where a gate's fixed costs show.
+func filterSizes() []int {
+	return []int{25, 100, 1000, 10000, 50000}
 }
 
 // benchPolicy has documents seen by their owner, through a folder of one of the subject's teams, or when shared, and
@@ -162,11 +172,22 @@ func indexByID(rows []map[string]any) map[any]map[string]any {
 	return byID
 }
 
+func BenchmarkNewGate(b *testing.B) {
+	policy := benchPolicy(b)
+	byID := indexByID(benchDocs(1, false))
+
+	b.ReportAllocs()
+
+	for b.Loop() {
+		benchGate(b, policy, byID)
+	}
+}
+
 func BenchmarkFilter(b *testing.B) {
 	policy := benchPolicy(b)
 	card := lamassu.Views{Required: []string{"card"}, Optional: nil}
 
-	for _, size := range benchSizes() {
+	for _, size := range filterSizes() {
 		rows := benchDocs(size, false)
 		byID := indexByID(rows)
 
@@ -183,26 +204,58 @@ func BenchmarkFilter(b *testing.B) {
 	}
 }
 
+// fetchAfter is a fetcher of rows in their order, each batch after the key of the request's After.
+func fetchAfter(rows []map[string]any) lamassu.Fetcher {
+	position := make(map[any]int, len(rows))
+
+	for index, row := range rows {
+		position[row["id"]] = index
+	}
+
+	return func(_ context.Context, request lamassu.CandidateRequest) (lamassu.Candidates, error) {
+		start := 0
+		if request.After != nil {
+			start = position[request.After["id"]] + 1
+		}
+
+		return lamassu.RowCandidates(rows[start:min(start+request.Limit, len(rows))]), nil
+	}
+}
+
+// BenchmarkPage takes the first page from a new gate, as a request does. One document in ten is visible, so a page
+// walks about ten times its limit in candidates: in batches of the limit (BatchSize zero), in the fetcher's order,
+// with plain cursors, and with fetches enough never to run out.
+func BenchmarkPage(b *testing.B) {
+	policy := benchPolicy(b)
+	rows := benchDocs(10000, true)
+	byID := indexByID(rows)
+	fetch := fetchAfter(rows)
+
+	for _, size := range []int{25, 100} {
+		b.Run(strconv.Itoa(size), func(b *testing.B) {
+			b.ReportAllocs()
+
+			for b.Loop() {
+				page, err := benchGate(b, policy, byID).Page(b.Context(), "doc", lamassu.PageOptions{
+					Views: lamassu.Views{Required: []string{"card"}, Optional: nil}, Fetch: fetch,
+					Cursor: lamassu.UnsafePlainCursors(), Limit: size, After: nil, Order: nil, BatchSize: 0,
+					MaxFetches: 1000,
+				})
+				if err != nil || len(page.Visible) != size {
+					b.Fatal(len(page.Visible), err)
+				}
+			}
+		})
+	}
+}
+
 func BenchmarkCountVisible(b *testing.B) {
 	policy := benchPolicy(b)
 
 	for _, size := range benchSizes() {
 		rows := benchDocs(size, true)
 		byID := indexByID(rows)
-		position := make(map[any]int, size)
-
-		for index, row := range rows {
-			position[row["id"]] = index
-		}
-
-		fetch := func(_ context.Context, request lamassu.CandidateRequest) (lamassu.Candidates, error) { //nolint:unparam // A Fetcher may fail; this one never does
-			start := 0
-			if request.After != nil {
-				start = position[request.After["id"]] + 1
-			}
-
-			return lamassu.RowCandidates(rows[start:min(start+request.Limit, len(rows))]), nil
-		}
+		fetch := fetchAfter(rows)
 
 		b.Run(strconv.Itoa(size), func(b *testing.B) {
 			b.ReportAllocs()
@@ -220,30 +273,111 @@ func BenchmarkCountVisible(b *testing.B) {
 	}
 }
 
+// ownKeys are the keys of ada's documents among rows: every tenth.
+func ownKeys(rows []map[string]any) []map[string]any {
+	keys := make([]map[string]any, 0, len(rows)/10)
+
+	for index := 0; index < len(rows); index += 10 {
+		keys = append(keys, map[string]any{"id": rows[index]["id"]})
+	}
+
+	return keys
+}
+
+func authorizeRetitle(b *testing.B, gate *lamassu.Gate, keys []map[string]any) {
+	b.Helper()
+
+	decided, err := gate.AuthorizeMany(b.Context(), "doc", lamassu.WriteManyRequest{
+		Op: "retitle", Rows: nil, Keys: keys, Patch: map[string]any{"title": "new"}, Views: []string{"card"},
+		Optional: nil, Mode: lamassu.WriteAllOrNothing,
+	})
+	if err != nil || decided.Outcome != lamassu.WriteApproved {
+		b.Fatal(decided.Outcome, err)
+	}
+}
+
 func BenchmarkAuthorizeMany(b *testing.B) {
 	policy := benchPolicy(b)
 
 	for _, size := range benchSizes() {
 		rows := benchDocs(size*10, false)
 		byID := indexByID(rows)
-		keys := make([]map[string]any, 0, size)
-
-		for index := 0; index < len(rows); index += 10 {
-			keys = append(keys, map[string]any{"id": rows[index]["id"]})
-		}
+		keys := ownKeys(rows)
 
 		b.Run(strconv.Itoa(size), func(b *testing.B) {
 			b.ReportAllocs()
 
 			for b.Loop() {
-				decided, err := benchGate(b, policy, byID).AuthorizeMany(b.Context(), "doc", lamassu.WriteManyRequest{
-					Op: "retitle", Rows: nil, Keys: keys, Patch: map[string]any{"title": "new"}, Views: []string{"card"},
-					Optional: nil, Mode: lamassu.WriteAllOrNothing,
-				})
-				if err != nil || decided.Outcome != lamassu.WriteApproved {
-					b.Fatal(decided.Outcome, err)
-				}
+				authorizeRetitle(b, benchGate(b, policy, byID), keys)
 			}
 		})
 	}
+}
+
+// heapAfterGC is the heap in use once a collection has finished: the second collection frees what the first left for
+// finalizers.
+func heapAfterGC() uint64 {
+	runtime.GC()
+	runtime.GC()
+
+	var stats runtime.MemStats
+
+	runtime.ReadMemStats(&stats)
+
+	return stats.HeapAlloc
+}
+
+// retained reports what a gate made and called by call keeps once the call returns, per row: the heap after it,
+// with the gate alive and the call's result dropped, less the heap before it. Each iteration measures a gate of its
+// own, and the metric is their mean.
+func retained(b *testing.B, rows int, call func() *lamassu.Gate) {
+	b.Helper()
+
+	total := 0.0
+
+	for b.Loop() {
+		before := heapAfterGC()
+		gate := call()
+		after := heapAfterGC()
+
+		runtime.KeepAlive(gate)
+
+		total += float64(int64(after)-int64(before)) / float64(rows) //nolint:gosec // Heap sizes fit an int64
+	}
+
+	b.ReportMetric(total/float64(b.N), "retained-B/row")
+}
+
+func BenchmarkRetained(b *testing.B) {
+	policy := benchPolicy(b)
+	card := lamassu.Views{Required: []string{"card"}, Optional: nil}
+
+	for _, size := range []int{10000, 100000} {
+		rows := benchDocs(size, false)
+		byID := indexByID(rows)
+
+		b.Run("Filter/"+strconv.Itoa(size), func(b *testing.B) {
+			retained(b, size, func() *lamassu.Gate {
+				gate := benchGate(b, policy, byID)
+				if _, err := gate.Filter(b.Context(), "doc", rows, card); err != nil {
+					b.Fatal(err)
+				}
+
+				return gate
+			})
+		})
+	}
+
+	rows := benchDocs(100000, false)
+	byID := indexByID(rows)
+	keys := ownKeys(rows)
+
+	b.Run("AuthorizeMany/10000", func(b *testing.B) {
+		retained(b, len(keys), func() *lamassu.Gate {
+			gate := benchGate(b, policy, byID)
+			authorizeRetitle(b, gate, keys)
+
+			return gate
+		})
+	})
 }
