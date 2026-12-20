@@ -202,6 +202,13 @@ type evaluation struct {
 	tier     int
 	// selfVisible are self-delegation standings, by tier and row.
 	selfVisible map[int]map[*prepared]partial
+	// tiers holds each tier at its own index, so a value waiting on one tier needs no slice of its own.
+	tiers []int
+}
+
+// waitingOn is waiting on one tier, with deps that no one appends to: a slice of tiers with no room after it.
+func (e *evaluation) waitingOn(tier int) partial {
+	return waitingOn(e.tiers[tier : tier+1 : tier+1]...)
 }
 
 func newState(rule *compiledRule, evaluation mode) *ruleState {
@@ -217,14 +224,23 @@ func anyUnsafe(rules []*compiledRule) bool {
 	return slices.ContainsFunc(rules, func(rule *compiledRule) bool { return !rule.copySafe })
 }
 
+func newEvaluation(gate *Gate, resource *compiledResource, evaluating mode, current *call, settling bool) *evaluation {
+	tiers := make([]int, len(resource.tiers)+1)
+	for tier := range tiers {
+		tiers[tier] = tier
+	}
+
+	return &evaluation{
+		gate: gate, resource: resource, mode: evaluating, call: current, settling: settling, tier: 0,
+		selfVisible: map[int]map[*prepared]partial{}, tiers: tiers,
+	}
+}
+
 // run decides each pair (SPEC.md section 7.4), returning the units in the order of the pairs.
 func (g *Gate) run(ctx context.Context, resource *compiledResource, pairs []pair, evaluating mode, current *call,
 	settling bool,
 ) ([]*unit, error) {
-	state := &evaluation{
-		gate: g, resource: resource, mode: evaluating, call: current, settling: settling, tier: 0,
-		selfVisible: map[int]map[*prepared]partial{},
-	}
+	state := newEvaluation(g, resource, evaluating, current, settling)
 	units := make([]*unit, len(pairs))
 	active := []*unit{}
 
@@ -380,16 +396,6 @@ func (e *evaluation) hasPending(rules []*ruleState, waiting bool) bool {
 	}
 
 	return false
-}
-
-func (e *evaluation) env(row *prepared) *env {
-	return &env{
-		row: row.values, rawRow: row.snapshot, after: row.after, context: e.gate.ruleContext(),
-		fact: func(tier int) fact { return e.factOf(row, tier) },
-		onCode: func(code *compiledCode) {
-			e.call.ran(code, row)
-		},
-	}
 }
 
 // targetKey is the key a delegation points to from a row, or false when a via value is null.
@@ -620,7 +626,7 @@ func everyOutcome(rules []*ruleState, test func(outcome Outcome) bool) bool {
 }
 
 func (e *evaluation) step(current *unit) error {
-	rowEnv := e.env(current.row)
+	rowEnv := &env{evaluation: e, row: current.row, context: e.gate.ruleContext()}
 
 	if err := e.stepDenies(current, rowEnv); err != nil {
 		return err

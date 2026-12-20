@@ -100,57 +100,64 @@ type fact struct {
 	unknown partial
 }
 
-// env is what a condition can read for one row.
+// env is what a condition can read for one row of an evaluation: its columns, as rules read them and as given, the
+// columns after an update (for the rules of an update that see the change), its facts, and the rule context.
 type env struct {
-	row    map[string]any
-	rawRow map[string]any
-	// after are the columns after an update, for the rules of an update that see the change.
-	after   map[string]any
-	context RuleContext
-	fact    func(tier int) fact
-	// onCode is called as each code rule starts running, so the gate can audit it.
-	onCode func(code *compiledCode)
+	evaluation *evaluation
+	row        *prepared
+	context    RuleContext
 }
 
-// reading is an operand's value, or why there is none yet.
+func (e *env) fact(tier int) fact {
+	return e.evaluation.factOf(e.row, tier)
+}
+
+// reading is an operand's value, or why there is none yet: a partial value unknown for good or waiting.
 type reading struct {
-	value   any
-	partial *partial
+	value     any
+	partial   partial
+	isPartial bool
+}
+
+func valueReading(value any) reading {
+	return reading{value: value, partial: boolean(false), isPartial: false}
+}
+
+func partialReading(value partial) reading {
+	return reading{value: nil, partial: value, isPartial: true}
 }
 
 func (e *env) readFact(arg argument) reading {
 	loaded := e.fact(arg.tier)
 	if loaded.state == factPending {
-		waiting := waitingOn(arg.tier)
-
-		return reading{value: nil, partial: &waiting}
+		return partialReading(e.evaluation.waitingOn(arg.tier))
 	}
 
 	if loaded.state == factUnknown {
-		return reading{value: nil, partial: &loaded.unknown}
+		return partialReading(loaded.unknown)
 	}
 
 	record, isRecord := loaded.value.(map[string]any)
 	if !arg.hasField || !isRecord {
 		// A null record has every field null
-		return reading{value: loaded.value, partial: nil}
+		return valueReading(loaded.value)
 	}
 
-	return reading{value: record[arg.field], partial: nil}
+	return valueReading(record[arg.field])
 }
 
 func (e *env) read(arg argument) reading {
 	switch arg.from {
 	case fromColumn:
-		return reading{value: e.row[arg.column], partial: nil}
+		return valueReading(e.row.values[arg.column])
 	case fromAfter:
-		return reading{value: e.after[arg.column], partial: nil}
+		return valueReading(e.row.after[arg.column])
 	case fromLiteral:
-		return reading{value: arg.value, partial: nil}
+		return valueReading(arg.value)
 	case fromNow:
-		return reading{value: e.context.Now, partial: nil}
+		return valueReading(e.context.Now)
 	case fromSubject:
-		return reading{value: e.context.Subject, partial: nil}
+		return valueReading(e.context.Subject)
 	case fromFact:
 	}
 
@@ -161,42 +168,61 @@ func (e *env) read(arg argument) reading {
 // so it decides before anything the other waits on. An operand unknown for good waits for the other, so the causes
 // are always those of both. With neither, it returns ok and both values.
 func (e *env) readPair(left, right argument) (any, any, partial, bool) {
-	pair := []reading{e.read(left), e.read(right)}
+	pair := [2]reading{e.read(left), e.read(right)}
+	sorted := classify(pair)
 
-	isNull, unknowns, deps := classify(pair)
-	if isNull || (len(unknowns) > 0 && len(deps) == 0) {
-		if isNull {
-			unknowns = append(unknowns, unknownOf(causeNull))
+	if sorted.isNull || (sorted.unknown > 0 && sorted.waits == 0) {
+		if sorted.isNull {
+			sorted.unknowns[sorted.unknown] = unknownOf(causeNull)
+			sorted.unknown++
 		}
 
-		return nil, nil, mergeUnknown(unknowns), false
+		return nil, nil, mergeUnknown(sorted.unknowns[:sorted.unknown]), false
 	}
 
-	if len(deps) > 0 {
-		return nil, nil, waitingOn(deps...), false
+	if sorted.waits > 0 {
+		return nil, nil, sorted.waitingValue(), false
 	}
 
 	return pair[0].value, pair[1].value, boolean(false), true
 }
 
-// classify sorts the operands of a comparison: whether one is null, those unknown, and the tiers the others wait on.
-func classify(pair []reading) (bool, []partial, []int) {
-	isNull := false
-	unknowns := []partial{}
-	deps := []int{}
+// operands are the operands of a comparison, sorted: whether one is null, those unknown for good (with room for the
+// null cause), and those waiting.
+type operands struct {
+	isNull   bool
+	unknowns [3]partial
+	unknown  int
+	waiting  [2]partial
+	waits    int
+}
+
+func classify(pair [2]reading) operands {
+	var sorted operands
 
 	for _, side := range pair {
 		switch {
-		case side.partial == nil:
-			isNull = isNull || side.value == nil
+		case !side.isPartial:
+			sorted.isNull = sorted.isNull || side.value == nil
 		case side.partial.kind == valueUnknown:
-			unknowns = append(unknowns, *side.partial)
+			sorted.unknowns[sorted.unknown] = side.partial
+			sorted.unknown++
 		default:
-			deps = append(deps, side.partial.deps...)
+			sorted.waiting[sorted.waits] = side.partial
+			sorted.waits++
 		}
 	}
 
-	return isNull, unknowns, deps
+	return sorted
+}
+
+// waitingValue waits on the tiers of every operand waiting: those of the one, when only one is.
+func (o *operands) waitingValue() partial {
+	if o.waits == 1 {
+		return o.waiting[0]
+	}
+
+	return waitingOn(slices.Concat(o.waiting[0].deps, o.waiting[1].deps)...)
 }
 
 // compare compares two values of one scalar type: only integers and timestamps (int64s) are ordered.
@@ -253,10 +279,11 @@ func (e *env) runCode(code *compiledCode) (partial, error) {
 
 	row := map[string]any{}
 	for _, column := range code.columns {
-		row[column] = e.rawRow[column]
+		row[column] = e.row.snapshot[column]
 	}
 
-	e.onCode(code)
+	// The call audits each code rule as it starts running
+	e.evaluation.call.ran(code, e.row)
 
 	result, err := code.implementation(row, facts, e.context)
 	if err != nil {
@@ -346,8 +373,8 @@ func (e *env) not(part *node) (partial, error) {
 
 func (e *env) isNull(arg argument) partial {
 	value := e.read(arg)
-	if value.partial != nil {
-		return *value.partial
+	if value.isPartial {
+		return value.partial
 	}
 
 	return boolean(value.value == nil)
@@ -356,7 +383,7 @@ func (e *env) isNull(arg argument) partial {
 func (e *env) readVisible(tier int) partial {
 	loaded := e.fact(tier)
 	if loaded.state == factPending {
-		return waitingOn(tier)
+		return e.evaluation.waitingOn(tier)
 	}
 
 	if loaded.state == factUnknown {
