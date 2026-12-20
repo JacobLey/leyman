@@ -75,6 +75,17 @@
         "parallel": false,
         "cwd": "{projectRoot}"
       }
+    },
+    "bench": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        "tsc-test"
+      ],
+      "options": {
+        "command": "node --expose-gc dist-test/bench/run.js",
+        "cwd": "{projectRoot}"
+      }
     }
   }
 }
