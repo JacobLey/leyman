@@ -188,6 +188,8 @@ interface Unit {
 
 const causeOrder: readonly Cause[] = ['missing-source', 'null', 'outside-scope'];
 
+const isAnyRule = (): boolean => true;
+
 interface Call {
     /**
      * Which rules decide besides deny rules: a write plays a service's subject's allow rules (SPEC.md, "Writes").
@@ -1299,20 +1301,33 @@ export const createRuntimeGate = (
         const isRefutable = (unit: Unit): boolean =>
             call.play !== 'unbounded' &&
             unit.allows.every(rule => rule.outcome === null || rule.outcome === 'no');
-        const relevant = (unit: Unit): RuleState[] => {
-            const pending = (rules: readonly RuleState[]): RuleState[] =>
-                rules.filter(rule => rule.outcome === null);
+        /**
+         * Whether a unit has a relevant rule passing a test: a rule still pending that the unit's evaluation would
+         * evaluate again. Every rule in explain mode; until decided, the deny rules and, until one held, the rules in
+         * play; while settling, the deny rules and, while it could still be refuted, the rules in play.
+         *
+         * @param unit - a unit of this evaluation
+         * @param isWanted - what else the rule must pass
+         * @returns whether one does
+         */
+        const hasRelevant = (unit: Unit, isWanted: (rule: RuleState) => boolean): boolean => {
+            const isPassing = (rules: readonly RuleState[]): boolean =>
+                rules.some(rule => rule.outcome === null && isWanted(rule));
             if (isExplain) {
-                return pending([...unit.denies, ...unit.allows]);
+                return isPassing(unit.denies) || isPassing(unit.allows);
             }
             if (unit.decided === null) {
-                return pending([...unit.denies, ...(unit.allowHeld === null ? unit.allows : [])]);
+                return (
+                    isPassing(unit.denies) || (unit.allowHeld === null && isPassing(unit.allows))
+                );
             }
             if (isUnsettled(unit)) {
-                return pending([...unit.denies, ...(isRefutable(unit) ? unit.allows : [])]);
+                return isPassing(unit.denies) || (isRefutable(unit) && isPassing(unit.allows));
             }
-            return [];
+            return false;
         };
+        const isWaitingOnTier = (rule: RuleState): boolean =>
+            rule.value !== null && isWaiting(rule.value) && rule.value.deps.has(tier);
         /**
          * Evaluates a rule again with the facts now available: when it was never evaluated, or it waits on this tier.
          *
@@ -1436,19 +1451,12 @@ export const createRuntimeGate = (
         for (const unit of active) {
             step(unit);
         }
-        let open = active.filter(unit => relevant(unit).length > 0);
+        let open = active.filter(unit => hasRelevant(unit, isAnyRule));
         for (tier = 1; tier <= resource.tiers.length && open.length > 0; tier++) {
             const entry = resource.tiers[tier - 1]!;
             const needing = new Set<Prepared>();
             for (const unit of open) {
-                if (
-                    relevant(unit).some(
-                        rule =>
-                            rule.value !== null &&
-                            isWaiting(rule.value) &&
-                            rule.value.deps.has(tier)
-                    )
-                ) {
+                if (hasRelevant(unit, isWaitingOnTier)) {
                     needing.add(unit.row);
                 }
             }
@@ -1459,7 +1467,7 @@ export const createRuntimeGate = (
             for (const unit of open) {
                 step(unit);
             }
-            open = open.filter(unit => relevant(unit).length > 0);
+            open = open.filter(unit => hasRelevant(unit, isAnyRule));
         }
 
         return units;
