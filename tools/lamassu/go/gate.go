@@ -185,8 +185,8 @@ func (s *slot[T]) wait(ctx context.Context) error {
 // shareLoad runs a load that other calls may await, under [context.WithoutCancel], so a caller that gives up (its
 // context cancelled, or past its deadline) stops waiting without failing the load for the calls still waiting, or
 // for the rest of the gate. The caller waits for it on its own context. A load that fails still fails every call
-// awaiting it, as its slots hold the error. A panic in the load reaches the caller when it is still waiting, and
-// otherwise only fails the load, as the slots of a load that didn't return do.
+// awaiting it, as the load holds the error. A panic in the load reaches the caller when it is still waiting, and
+// otherwise only fails the load, as a load that didn't return does.
 func shareLoad(ctx context.Context, load func(ctx context.Context)) error {
 	finished := make(chan any, 1)
 
