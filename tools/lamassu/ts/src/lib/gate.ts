@@ -616,16 +616,25 @@ const verdictOf = (resource: CompiledResource, unit: Unit): Verdict =>
  */
 const noElements: ReadonlySet<never> = new Set();
 
+// A boolean fact as rules and code rules read it, the same for every key: its raw value is the boolean itself
+const trueFact: LoadedFact = freeze({ value: true, raw: true });
+const falseFact: LoadedFact = freeze({ value: false, raw: false });
+
 /**
- * A row fact's value as the memo holds it: an empty set as `noElements`, as many keys' facts hold none.
+ * A row fact's value as the memo holds it: a boolean as `trueFact` or `falseFact`, and an empty set as `noElements`,
+ * as many keys' facts hold one of them.
  *
  * @param fact - the value, checked
  * @returns the same value
  */
-const memoized = (fact: LoadedFact): LoadedFact =>
-    fact.value instanceof Set && fact.value.size === 0
+const memoized = (fact: LoadedFact): LoadedFact => {
+    if (typeof fact.value === 'boolean') {
+        return fact.value ? trueFact : falseFact;
+    }
+    return fact.value instanceof Set && fact.value.size === 0
         ? { value: noElements, raw: fact.raw }
         : fact;
+};
 
 /**
  * The value of a relational fact for a key matching no row: an empty set, a null record, or false.
@@ -637,7 +646,7 @@ const absentOf = (type: TypeInfo): LoadedFact => {
     if (type.kind === 'set') {
         return { value: noElements, raw: freeze([]) };
     }
-    return type.kind === 'record' ? { value: null, raw: null } : { value: false, raw: false };
+    return type.kind === 'record' ? { value: null, raw: null } : falseFact;
 };
 
 /**
@@ -1235,7 +1244,7 @@ export const createRuntimeGate = (
             // What needs no load holds at every tier: a null via value, a view outside scope, a missing source
             if (entry.kind === 'visible') {
                 if (isViaNull(entry, row)) {
-                    return { value: false, raw: false };
+                    return falseFact;
                 }
                 if (scope !== null && !scope.has(`${entry.resource}.${entry.view}`)) {
                     return unknownOf(['outside-scope']);
@@ -1262,9 +1271,10 @@ export const createRuntimeGate = (
                 : visibleMemo.get(
                       `${call.play}:${entry.resource}.${entry.view}:${targetIdOf(entry, row)}`
                   );
-            return standing === undefined || isUnknown(standing)
-                ? standing
-                : { value: standing, raw: standing };
+            if (standing === undefined || isUnknown(standing)) {
+                return standing;
+            }
+            return standing ? trueFact : falseFact;
         };
         const env = (row: Prepared): Env => ({
             ...(row.after !== undefined && { after: row.after }),
