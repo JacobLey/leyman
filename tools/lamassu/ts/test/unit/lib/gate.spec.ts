@@ -2279,6 +2279,139 @@ suite('gate', () => {
                 1
             );
         });
+
+        // Every document of the domain is of org acme: d5 is of beta, and adminOrgs makes orgAncestors decide
+        const d5 = { ...d2, id: 'd5', orgId: 'beta' };
+        const memoWorld: MemoryWorld = {
+            ...domainWorld,
+            facts: { ...domainWorld.facts, adminOrgs: ['holding'] },
+            resources: {
+                ...domainWorld.resources,
+                document: {
+                    ...domainWorld.resources.document,
+                    facts: {
+                        share: [
+                            ...domainWorld.resources.document.facts.share,
+                            { key: { id: 'd5' }, value: null },
+                        ],
+                        legalHold: [
+                            ...domainWorld.resources.document.facts.legalHold,
+                            { key: { id: 'd5' }, value: false },
+                        ],
+                        orgAncestors: [
+                            ...domainWorld.resources.document.facts.orgAncestors,
+                            { key: { orgId: 'beta' }, value: ['beta'] },
+                        ],
+                    },
+                },
+            },
+        };
+        const body = { views: ['body'] } as const;
+        const freshVerdicts = async (rows: readonly Row[]): Promise<readonly Verdict[]> => {
+            const verdicts: Verdict[] = [];
+            for (const row of rows) {
+                verdicts.push(
+                    ...(await gateOf({ world: memoWorld }).gate.explain('document', [row], body))
+                );
+            }
+            return verdicts;
+        };
+
+        test('Reads a fact key another row of the same call asked for as that row does', async () => {
+            const { gate, log } = gateOf({ world: memoWorld });
+            const rows = [...documents, d5];
+            expect(await gate.explain('document', rows, body)).to.deep.equal(
+                await freshVerdicts(rows)
+            );
+            expect(
+                log.filter(entry => (entry as { fact?: string }).fact === 'orgAncestors')
+            ).to.deep.equal([
+                {
+                    resource: 'document',
+                    fact: 'orgAncestors',
+                    keys: [{ orgId: 'acme' }, { orgId: 'beta' }],
+                },
+            ]);
+        });
+
+        test('Reads a fact key an earlier call asked for without asking again', async () => {
+            const { gate, log } = gateOf({ world: memoWorld });
+            await gate.explain('document', [d1, d2], body);
+            const loads = log.length;
+            expect(await gate.explain('document', [d2, d4, d5], body)).to.deep.equal(
+                await freshVerdicts([d2, d4, d5])
+            );
+            expect(log.slice(loads)).to.deep.equal([
+                { resource: 'document', fact: 'share', keys: [{ id: 'd4' }, { id: 'd5' }] },
+                { resource: 'document', fact: 'orgAncestors', keys: [{ orgId: 'beta' }] },
+                { resource: 'document', fact: 'legalHold', keys: [{ id: 'd4' }, { id: 'd5' }] },
+            ]);
+        });
+
+        test('Awaits a fact key a concurrent call is loading, asking for it once', async () => {
+            const asked: (readonly unknown[])[] = [];
+            const settle: (() => void)[] = [];
+            const ancestors = async (keys: readonly { orgId: string }[]): Promise<unknown[]> => {
+                asked.push(keys);
+                await new Promise<void>(resolve => {
+                    settle.push(resolve);
+                });
+                return keys.map(({ orgId }) => (orgId === 'acme' ? ['acme', 'holding'] : ['beta']));
+            };
+            const { gate } = gateOf({
+                world: memoWorld,
+                change: replacing(['document', 'orgAncestors'], ancestors),
+            });
+            const first = gate.explain('document', [d1], body);
+            while (settle.length === 0) {
+                await Promise.resolve();
+            }
+            // Document d4 shares d1's org, which the first call is loading; d5 is asked for on its own
+            const second = gate.explain('document', [d4, d5], body);
+            while (settle.length < 2) {
+                await Promise.resolve();
+            }
+            for (const resolve of settle) {
+                resolve();
+            }
+            expect(await first).to.deep.equal(await freshVerdicts([d1]));
+            expect(await second).to.deep.equal(await freshVerdicts([d4, d5]));
+            expect(asked).to.deep.equal([[{ orgId: 'acme' }], [{ orgId: 'beta' }]]);
+        });
+
+        test('Fails every key a failed load asked for, for the rest of the gate, without asking again', async () => {
+            for (const [fact, answer, message] of [
+                [
+                    'orgAncestors',
+                    (keys: readonly unknown[]) =>
+                        keys.map((_, index) => (index === 0 ? ['acme'] : 7)),
+                    'key ["beta"]: must be an array of strings, got number 7',
+                ],
+                [
+                    'legalHold',
+                    (keys: readonly unknown[]) =>
+                        keys.map((_, index) => (index === 0 ? false : 'no')),
+                    'key ["d5"]: must be boolean, got string "no"',
+                ],
+            ] as const) {
+                let calls = 0;
+                const { gate } = gateOf({
+                    world: memoWorld,
+                    change: replacing(['document', fact], (keys: readonly unknown[]) => {
+                        calls++;
+                        return answer(keys);
+                    }),
+                });
+                // The first key's answer is valid, and fails with the batch all the same
+                for (const rows of [[d1, d5], [d1], [d5], [d1, d5]]) {
+                    await expect(gate.explain('document', rows, body)).to.be.rejectedWith(
+                        LamassuLoaderError,
+                        message
+                    );
+                }
+                expect(calls).to.equal(1);
+            }
+        });
     });
 
     suite('Scope loads', () => {
