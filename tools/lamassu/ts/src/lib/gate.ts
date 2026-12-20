@@ -233,6 +233,26 @@ export const columnsIdOf = (
 };
 
 /**
+ * Whether a row's via values name no target row: one of them is null.
+ *
+ * @param entry - the delegation's tier
+ * @param row - the delegating row
+ * @returns whether a via value is null
+ */
+const isViaNull = (entry: TierEntry & { kind: 'visible' }, row: Prepared): boolean =>
+    entry.via.some(column => row.values[column] === null);
+
+/**
+ * The id of the target row a delegating row names, from its via values: the id its standing is memoized under.
+ *
+ * @param entry - the delegation's tier
+ * @param row - the delegating row, whose via values aren't null
+ * @returns the target key's id
+ */
+const targetIdOf = (entry: TierEntry & { kind: 'visible' }, row: Prepared): string =>
+    idOf(entry.via.map(column => row.values[column]));
+
+/**
  * Which rules decide a view besides its deny rules: its allow rules, the resource's boundary rules (a service), or none (an
  * unbounded service).
  */
@@ -746,6 +766,25 @@ export const createRuntimeGate = (
         Map<string, { readonly value: RuntimeValue; readonly raw: unknown }>
     >();
     const factLoads = new Map<string, Map<string, Promise<void>>>();
+    /**
+     * The settled values of a row fact, by key id.
+     *
+     * @param resource - the resource whose rows the fact is about
+     * @param entry - the fact's tier
+     * @returns the fact's memo, created empty the first time
+     */
+    const factMemoOf = (
+        resource: CompiledResource,
+        entry: TierEntry & { kind: 'row' }
+    ): Map<string, { readonly value: RuntimeValue; readonly raw: unknown }> => {
+        const id = `${resource.name}.${entry.name}`;
+        let memo = factMemo.get(id);
+        if (memo === undefined) {
+            memo = new Map();
+            factMemo.set(id, memo);
+        }
+        return memo;
+    };
     const rowMemo = new Map<string, Map<string, Row | null>>();
     const rowLoads = new Map<string, Map<string, Promise<void>>>();
     const loadsOf = (
@@ -964,12 +1003,7 @@ export const createRuntimeGate = (
     ): Promise<void> => {
         const id = `${resource.name}.${entry.name}`;
         const loads = loadsOf(factLoads, id);
-        let memo = factMemo.get(id);
-        if (memo === undefined) {
-            memo = new Map();
-            factMemo.set(id, memo);
-        }
-        const settled = memo;
+        const settled = factMemoOf(resource, entry);
         const needed = new Set<string>();
         const wanted = new Map<string, Key>();
         for (const row of rows) {
@@ -1074,11 +1108,8 @@ export const createRuntimeGate = (
     const targetKey = (
         entry: TierEntry & { kind: 'visible' },
         row: Prepared
-    ): { readonly id: string; readonly key: Key } | null => {
+    ): { readonly id: string; readonly key: Key } => {
         const values = entry.via.map(column => row.values[column]);
-        if (values.includes(null)) {
-            return null;
-        }
         const target = policy.resources.get(entry.resource)!;
         return {
             id: idOf(values),
@@ -1148,11 +1179,15 @@ export const createRuntimeGate = (
         }
 
         let tier = 0;
+        // Each row fact's memo, by tier, so a fact read finds its memo without building its name
+        const factMemos = resource.tiers.map(entry =>
+            entry.kind === 'row' ? factMemoOf(resource, entry) : undefined
+        );
         const factOf = (row: Prepared, factTier: number): LoadedFact | Unknown | undefined => {
             const entry = resource.tiers[factTier - 1]!;
             // What needs no load holds at every tier: a null via value, a view outside scope, a missing source
             if (entry.kind === 'visible') {
-                if (targetKey(entry, row) === null) {
+                if (isViaNull(entry, row)) {
                     return { value: false, raw: false };
                 }
                 if (scope !== null && !scope.has(`${entry.resource}.${entry.view}`)) {
@@ -1169,14 +1204,14 @@ export const createRuntimeGate = (
                 return viewerMemo.get(entry.name);
             }
             if (entry.kind === 'row') {
-                return factMemo
-                    .get(`${resource.name}.${entry.name}`)
-                    ?.get(idOf(entry.key.map(column => row.values[column])));
+                return factMemos[factTier - 1]!.get(
+                    idOf(entry.key.map(column => row.values[column]))
+                );
             }
             const standing = entry.self
                 ? selfVisible.get(factTier)?.get(row)
                 : visibleMemo.get(
-                      `${call.play}:${entry.resource}.${entry.view}:${targetKey(entry, row)!.id}`
+                      `${call.play}:${entry.resource}.${entry.view}:${targetIdOf(entry, row)}`
                   );
             return standing === undefined || isUnknown(standing)
                 ? standing
@@ -1452,7 +1487,7 @@ export const createRuntimeGate = (
         // earlier call recorded isn't decided again, so its code rules don't run again (SPEC.md, "Audit")
         const keys = new Map<string, Key>();
         for (const row of rows) {
-            const key = targetKey(entry, row)!;
+            const key = targetKey(entry, row);
             if (!visibleMemo.has(`${call.play}:${view.id}:${key.id}`)) {
                 keys.set(key.id, key.key);
             }
