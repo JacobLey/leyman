@@ -398,13 +398,20 @@ func (e *evaluation) hasPending(rules []*ruleState, waiting bool) bool {
 	return false
 }
 
-// targetKey is the key a delegation points to from a row, or false when a via value is null.
-func (e *evaluation) targetKey(entry *tierEntry, row *prepared) (keyRef, bool) {
-	values := columnValues(row.values, entry.via)
-	if slices.Contains(values, nil) {
-		return keyRef{id: "", key: nil}, false
+// isNullTarget reports whether a delegation points to no row from a row: a via value is null.
+func isNullTarget(entry *tierEntry, row *prepared) bool {
+	for _, column := range entry.via {
+		if row.values[column] == nil {
+			return true
+		}
 	}
 
+	return false
+}
+
+// targetKey is the key a delegation points to from a row whose via values aren't null.
+func (e *evaluation) targetKey(entry *tierEntry, row *prepared) keyRef {
+	values := columnValues(row.values, entry.via)
 	target := e.gate.policy.resources[entry.resource]
 	key := make(map[string]any, len(values))
 
@@ -412,7 +419,7 @@ func (e *evaluation) targetKey(entry *tierEntry, row *prepared) (keyRef, bool) {
 		key[column] = values[index]
 	}
 
-	return keyRef{id: idOf(values), key: key}, true
+	return keyRef{id: idOf(values), key: key}
 }
 
 func loadedFact(value, raw any) fact {
@@ -453,7 +460,7 @@ func (e *evaluation) factOf(row *prepared, tier int) fact {
 	entry := e.resource.tiers[tier-1]
 
 	if entry.kind == TierVisible {
-		if _, ok := e.targetKey(entry, row); !ok {
+		if isNullTarget(entry, row) {
 			return loadedFact(false, false)
 		}
 
@@ -488,8 +495,7 @@ func (e *evaluation) factOf(row *prepared, tier int) fact {
 		return standingFact(standing, ok)
 	}
 
-	target, _ := e.targetKey(entry, row)
-	standing, ok := memo.visible[e.visibleID(entry.viewID(), target.id)]
+	standing, ok := memo.visible[e.visibleID(entry.viewID(), idOf(columnValues(row.values, entry.via)))]
 
 	return standingFact(standing, ok)
 }
@@ -763,7 +769,7 @@ func (e *evaluation) claimTargets(entry *tierEntry, view *compiledView, rows []*
 	defer e.gate.memo.mu.Unlock()
 
 	for _, row := range rows {
-		key, _ := e.targetKey(entry, row)
+		key := e.targetKey(entry, row)
 		standingID := e.visibleID(view.id, key.id)
 
 		if _, known := e.gate.memo.visible[standingID]; known || seen[standingID] {
