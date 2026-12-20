@@ -1,6 +1,6 @@
 {
-  "generatedAt": "2026-12-19T15:37:54.247Z",
-  "commit": "ac920836f2905b4c23cdbdb66ffc5892155fb6ac",
+  "generatedAt": "2026-12-20T15:49:57.481Z",
+  "commit": "14c7bfe70e62c7c8c51ec3e6c76b828aadedfaa8",
   "settings": {
     "instances": 5,
     "readsPerInstance": 4,
@@ -68,7 +68,7 @@
           "text": "The new row"
         },
         {
-          "text": "Loads 509 ms after the crashed read began, and caches"
+          "text": "Loads 508 ms after the crashed read began, and caches"
         },
         {
           "text": "Loads, and returns the value"
@@ -94,7 +94,7 @@
           "nextRead": "new"
         },
         "crash": {
-          "loadDelayMs": 509,
+          "loadDelayMs": 508,
           "cached": true
         },
         "unavailable": {
@@ -269,7 +269,7 @@
           "text": "The old row, cached until it expires"
         },
         {
-          "text": "Loads 0 ms after the crashed read began, and caches"
+          "text": "Loads 2 ms after the crashed read began, and caches"
         },
         {
           "text": "Loads, and returns the value"
@@ -295,7 +295,7 @@
           "nextRead": "old"
         },
         "crash": {
-          "loadDelayMs": 0,
+          "loadDelayMs": 2,
           "cached": true
         },
         "unavailable": {
