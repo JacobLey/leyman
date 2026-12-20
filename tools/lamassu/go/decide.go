@@ -140,8 +140,10 @@ type unit struct {
 	unsafeDeny  bool
 	unsafeAllow bool
 	allowHeld   *ruleState
-	decided     *decision
-	verdict     *Verdict
+	// decided is the unit's decision, once made: every unit a run returns has one.
+	decided *decision
+	// resource is the name of the resource the row is of, for its verdict.
+	resource string
 }
 
 type pair struct {
@@ -249,7 +251,7 @@ func (g *Gate) run(ctx context.Context, resource *compiledResource, pairs []pair
 		decidedUnit := &unit{
 			row: decided.row, view: decided.view, denies: make([]*ruleState, len(decided.view.deny)),
 			allows: make([]*ruleState, len(rules)), unsafeDeny: evaluating == modeCopy && anyUnsafe(decided.view.deny),
-			unsafeAllow: evaluating == modeCopy && anyUnsafe(rules), allowHeld: nil, decided: nil, verdict: nil,
+			unsafeAllow: evaluating == modeCopy && anyUnsafe(rules), allowHeld: nil, decided: nil, resource: resource.name,
 		}
 
 		for at, rule := range decided.view.deny {
@@ -280,10 +282,6 @@ func (g *Gate) run(ctx context.Context, resource *compiledResource, pairs []pair
 
 	if err := state.loop(ctx, active); err != nil {
 		return nil, err
-	}
-
-	for _, decided := range units {
-		decided.verdict = buildVerdict(resource.name, decided)
 	}
 
 	return units, nil
@@ -915,10 +913,9 @@ func reasonsOf(decided *decision, denies, allows []*ruleState) []string {
 	return reasons
 }
 
-func buildVerdict(resource string, decided *unit) *Verdict {
-	verdict := verdictOf(resource, decided.row.key, decided.view.name, decided.decided, decided.denies, decided.allows)
-
-	return &verdict
+// verdict is a decided unit's verdict (SPEC.md section 8), built only for the calls that return or read one.
+func (u *unit) verdict() Verdict {
+	return verdictOf(u.resource, u.row.key, u.view.name, u.decided, u.denies, u.allows)
 }
 
 func verdictOf(resource string, key map[string]any, view string, decided *decision, denies, allows []*ruleState,

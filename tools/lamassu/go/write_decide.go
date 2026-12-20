@@ -77,7 +77,7 @@ func viewStep(check string, row *prepared, view *compiledView) writeStep {
 	return writeStep{check: check, pair: pair{row: row, view: view}, fixed: nil}
 }
 
-func writeVerdictOf(verdict *Verdict, op *compiledOp, check string) WriteVerdict {
+func writeVerdictOf(verdict Verdict, op *compiledOp, check string) WriteVerdict {
 	return WriteVerdict{
 		Resource: verdict.Resource, Key: verdict.Key, Op: op.name, Check: check, Decision: DecisionDeny,
 		DecidedBy: verdict.DecidedBy, Definite: verdict.Definite, Tier: verdict.Tier, Rules: verdict.Rules,
@@ -223,8 +223,8 @@ func (p *writePlan) decided(units []*unit, writeOp *compiledOp) decidedPlan {
 			shown = append(shown, decided)
 		}
 
-		if decided.verdict.Decision != DecisionAllow {
-			denied = append(denied, writeVerdictOf(decided.verdict, writeOp, step.check))
+		if decided.decided.decision != DecisionAllow {
+			denied = append(denied, writeVerdictOf(decided.verdict(), writeOp, step.check))
 		}
 	}
 
@@ -280,8 +280,8 @@ func (g *Gate) decideRows(ctx context.Context, current *call, planner *planner, 
 			target := units[taken]
 			taken++
 
-			if target.verdict.Decision != DecisionAllow {
-				verdict := writeVerdictOf(target.verdict, writeOp, "target")
+			if target.decided.decision != DecisionAllow {
+				verdict := writeVerdictOf(target.verdict(), writeOp, "target")
 				out[index].target = &verdict
 
 				continue

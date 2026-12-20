@@ -181,7 +181,7 @@ func output(row *prepared, mine []*unit, required int) map[string]any {
 	out := map[string]any{}
 
 	for _, decided := range mine[:required] {
-		if decided.verdict.Decision != DecisionAllow {
+		if decided.decided.decision != DecisionAllow {
 			return nil
 		}
 
@@ -193,7 +193,7 @@ func output(row *prepared, mine []*unit, required int) map[string]any {
 	views := map[string]Grant{}
 
 	for _, decided := range mine[required:] {
-		grant := Grant{Granted: decided.verdict.Decision == DecisionAllow, Value: nil}
+		grant := Grant{Granted: decided.decided.decision == DecisionAllow, Value: nil}
 		if grant.Granted {
 			grant.Value = pick(row.snapshot, decided.view.columns)
 		}
@@ -276,8 +276,8 @@ func (d *gated) deniedVerdicts() []Verdict {
 	denied := []Verdict{}
 
 	for index, decided := range d.units {
-		if index%d.views < d.required && decided.verdict.Decision != DecisionAllow {
-			denied = append(denied, *decided.verdict)
+		if index%d.views < d.required && decided.decided.decision != DecisionAllow {
+			denied = append(denied, decided.verdict())
 		}
 	}
 
@@ -372,7 +372,7 @@ func (g *Gate) Explain(ctx context.Context, resource string, rows []map[string]a
 
 	verdicts := make([]Verdict, len(units))
 	for index, decided := range units {
-		verdicts[index] = *decided.verdict
+		verdicts[index] = decided.verdict()
 	}
 
 	return verdicts, nil
@@ -406,7 +406,7 @@ func (g *Gate) FromCopies(ctx context.Context, resource string, copies []map[str
 	for index, row := range rows {
 		mine := units[index*len(all) : (index+1)*len(all)]
 		isDecision := func(decision Decision) func(*unit) bool {
-			return func(decided *unit) bool { return decided.verdict.Decision == decision }
+			return func(decided *unit) bool { return decided.decided.decision == decision }
 		}
 
 		switch {
@@ -524,8 +524,8 @@ func (g *Gate) deniedByKeys(resource *compiledResource, keys []*prepared, loaded
 		}
 
 		for _, unitOfRow := range decided.units[index*decided.views : index*decided.views+decided.required] {
-			if unitOfRow.verdict.Decision != DecisionAllow {
-				denied = append(denied, *unitOfRow.verdict)
+			if unitOfRow.decided.decision != DecisionAllow {
+				denied = append(denied, unitOfRow.verdict())
 			}
 		}
 
