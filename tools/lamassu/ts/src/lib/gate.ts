@@ -236,6 +236,18 @@ export const columnsIdOf = (
 };
 
 /**
+ * Whether a row fact is keyed by its resource's key columns, in their order: then a row's key is the fact's key, and its
+ * key id the fact key's id.
+ *
+ * @param resource - the resource whose rows the fact is about
+ * @param entry - the fact's tier
+ * @returns whether its key columns are the resource's
+ */
+const isKeyedByRow = (resource: CompiledResource, entry: TierEntry & { kind: 'row' }): boolean =>
+    entry.key.length === resource.key.length &&
+    entry.key.every((column, index) => column === resource.key[index]);
+
+/**
  * Whether a row's via values name no target row: one of them is null.
  *
  * @param entry - the delegation's tier
@@ -807,12 +819,13 @@ export const createRuntimeGate = (
      * the subject and there is none (an unbounded service).
      *
      * @param entry - the fact's tier
-     * @param values - the key's values
+     * @param row - the row whose key it is
      * @returns whether its value is the absent one
      */
-    const isUnmatched = (entry: TierEntry & { kind: 'row' }, values: readonly unknown[]): boolean =>
+    const isUnmatched = (entry: TierEntry & { kind: 'row' }, row: Prepared): boolean =>
         entry.relation !== null &&
-        (values.includes(null) || (entry.relation === 'keyAndSubject' && subject === null));
+        (entry.key.some(column => row.values[column] === null) ||
+            (entry.relation === 'keyAndSubject' && subject === null));
 
     const isSourced = (resource: CompiledResource, entry: TierEntry): boolean =>
         isProvided(sources, resource, entry);
@@ -1009,10 +1022,10 @@ export const createRuntimeGate = (
         const settled = factMemoOf(resource, entry);
         const needed = new Set<string>();
         const wanted = new Map<string, Key>();
+        const isRowKey = isKeyedByRow(resource, entry);
         for (const row of rows) {
-            const values = entry.key.map(column => row.values[column]);
-            const keyId = idOf(values);
-            if (isUnmatched(entry, values)) {
+            const keyId = isRowKey ? row.keyId : idOf(entry.key.map(column => row.values[column]));
+            if (isUnmatched(entry, row)) {
                 // A null key matches no row of the relation, as `NULL = x` never holds in SQL: the absent value,
                 // without asking the loader (SPEC.md, "Load order and memo")
                 settled.set(keyId, absentOf(entry.type));
@@ -1020,7 +1033,7 @@ export const createRuntimeGate = (
             }
             needed.add(keyId);
             if (!loads.has(keyId) && !wanted.has(keyId)) {
-                wanted.set(keyId, freeze(pick(row.values, entry.key)));
+                wanted.set(keyId, isRowKey ? row.key : freeze(pick(row.values, entry.key)));
             }
         }
         if (wanted.size > 0) {
@@ -1185,6 +1198,16 @@ export const createRuntimeGate = (
         const factMemos = resource.tiers.map(entry =>
             entry.kind === 'row' ? factMemoOf(resource, entry) : undefined
         );
+        // The tiers of row facts keyed by the row's key, whose key id is the row's
+        const rowKeyed = new Set(
+            resource.tiers
+                .keys()
+                .filter(index => {
+                    const entry = resource.tiers[index]!;
+                    return entry.kind === 'row' && isKeyedByRow(resource, entry);
+                })
+                .map(index => index + 1)
+        );
         const factOf = (row: Prepared, factTier: number): LoadedFact | Unknown | undefined => {
             const entry = resource.tiers[factTier - 1]!;
             // What needs no load holds at every tier: a null via value, a view outside scope, a missing source
@@ -1207,7 +1230,9 @@ export const createRuntimeGate = (
             }
             if (entry.kind === 'row') {
                 return factMemos[factTier - 1]!.get(
-                    idOf(entry.key.map(column => row.values[column]))
+                    rowKeyed.has(factTier)
+                        ? row.keyId
+                        : idOf(entry.key.map(column => row.values[column]))
                 );
             }
             const standing = entry.self
