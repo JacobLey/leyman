@@ -13,8 +13,14 @@ import (
 // valueSet is a set value as rules read it: its elements, strings or int64s, without duplicates (SPEC.md section 4).
 type valueSet map[any]struct{}
 
+// newValueSet is the set of some elements. A set is never changed once made, so the empty set is a nil map, which reads
+// as an empty one and takes no memory.
 func newValueSet(elements []any) valueSet {
-	set := valueSet{}
+	if len(elements) == 0 {
+		return nil
+	}
+
+	set := make(valueSet, len(elements))
 	for _, element := range elements {
 		set[element] = struct{}{}
 	}
