@@ -179,8 +179,11 @@ interface Unit {
     readonly unsafeDeny: boolean;
     readonly unsafeAllow: boolean;
     allowHeld: RuleState | null;
+    /**
+     * Set for every unit by the time its evaluation returns, which changes nothing of the unit afterwards: a verdict
+     * is written from the unit only for the calls that return one.
+     */
     decided: Decision | null;
-    verdict: Verdict | null;
 }
 
 const causeOrder: readonly Cause[] = ['missing-source', 'null', 'outside-scope'];
@@ -1158,7 +1161,6 @@ export const createRuntimeGate = (
                 unsafeAllow: isCopy && allowRules.some(rule => !rule.copySafe),
                 allowHeld: null,
                 decided: null,
-                verdict: null,
                 row,
                 view,
             };
@@ -1415,9 +1417,6 @@ export const createRuntimeGate = (
             open = open.filter(unit => relevant(unit).length > 0);
         }
 
-        for (const unit of units) {
-            unit.verdict = verdictOf(resource, unit);
-        }
         return units;
     };
 
@@ -1596,7 +1595,7 @@ export const createRuntimeGate = (
      * @returns the row, or `null` when a required view was denied
      */
     const output = (row: Prepared, mine: readonly Unit[], required: number): Row | null => {
-        if (mine.slice(0, required).some(unit => unit.verdict!.decision !== 'allow')) {
+        if (mine.slice(0, required).some(unit => unit.decided!.decision !== 'allow')) {
             return null;
         }
         return shapeRow(
@@ -1604,7 +1603,7 @@ export const createRuntimeGate = (
             mine.slice(0, required).map(unit => unit.view),
             mine.slice(required).map(unit => ({
                 view: unit.view,
-                granted: unit.verdict!.decision === 'allow',
+                granted: unit.decided!.decision === 'allow',
             }))
         );
     };
@@ -1710,7 +1709,10 @@ export const createRuntimeGate = (
             return {
                 decide: async (resource, pairs) => {
                     const units = await run(resource, pairs, 'normal', call);
-                    return units.map(unit => unit.verdict!);
+                    return {
+                        decisions: units.map(unit => unit.decided!.decision),
+                        verdictOf: index => verdictOf(resource, units[index]!),
+                    };
                 },
                 finish: async () => flush(call),
             };
@@ -1754,13 +1756,13 @@ export const createRuntimeGate = (
         },
         require: async (resourceName, rows, request) => {
             await ready();
-            readRequest(resourceName, request, 'require');
+            const resource = readRequest(resourceName, request, 'require');
             const { results, units, required, views } = await gated(resourceName, rows, request);
             const denied = units.filter(
-                (unit, index) => index % views < required && unit.verdict!.decision !== 'allow'
+                (unit, index) => index % views < required && unit.decided!.decision !== 'allow'
             );
             if (denied.length > 0) {
-                throw new LamassuDeniedError(denied.map(unit => unit.verdict!));
+                throw new LamassuDeniedError(denied.map(unit => verdictOf(resource, unit)));
             }
             return freeze(results as Row[]);
         },
@@ -1815,7 +1817,7 @@ export const createRuntimeGate = (
             const resource = readRequest(resourceName, request, 'explain');
             const { required, optional } = viewRequest(resource, request);
             const { units } = await decide(resource, rows, [...required, ...optional], 'explain');
-            return freeze(units.map(unit => unit.verdict!));
+            return freeze(units.map(unit => verdictOf(resource, unit)));
         },
         fromCopies: async (resourceName, copies, request) => {
             await ready();
@@ -1829,10 +1831,10 @@ export const createRuntimeGate = (
             for (const [index, row] of prepared.entries()) {
                 const mine = units.slice(index * views.length, (index + 1) * views.length);
                 if (
-                    mine.slice(0, required.length).some(unit => unit.verdict!.decision === 'deny')
+                    mine.slice(0, required.length).some(unit => unit.decided!.decision === 'deny')
                 ) {
                     denied.push(row.key);
-                } else if (mine.every(unit => unit.verdict!.decision !== 'recheck')) {
+                } else if (mine.every(unit => unit.decided!.decision !== 'recheck')) {
                     // No required view is denied or recheck, so every one is allowed
                     allowed.push(output(row, mine, required.length)!);
                 } else {
@@ -1905,8 +1907,8 @@ export const createRuntimeGate = (
                     const ofRow = units.slice(index * views, index * views + required.length);
                     denied.push(
                         ...ofRow
-                            .filter(unit => unit.verdict!.decision !== 'allow')
-                            .map(unit => unit.verdict!)
+                            .filter(unit => unit.decided!.decision !== 'allow')
+                            .map(unit => verdictOf(resource, unit))
                     );
                     index += 1;
                 }

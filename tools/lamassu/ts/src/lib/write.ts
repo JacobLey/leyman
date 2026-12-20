@@ -155,16 +155,24 @@ export type Applied<After = unknown> =
     | { readonly outcome: 'ok'; readonly after: After };
 
 /**
+ * The pairs of one batch, decided: each pair's decision, and its verdict, written when asked for.
+ */
+export interface Decided {
+    readonly decisions: readonly Verdict['decision'][];
+    /**
+     * The verdict of the pair at an index, a new one on each call.
+     */
+    readonly verdictOf: (index: number) => Verdict;
+}
+
+/**
  * One evaluation, which may decide several batches of pairs: its code rules are audited once, at `finish`.
  */
 export interface WriteEvaluation {
     /**
      * Decides each pair, playing the rules a write plays for the principal.
      */
-    readonly decide: (
-        resource: CompiledResource,
-        pairs: readonly Pair[]
-    ) => Promise<readonly Verdict[]>;
+    readonly decide: (resource: CompiledResource, pairs: readonly Pair[]) => Promise<Decided>;
     readonly finish: () => Promise<void>;
 }
 
@@ -630,11 +638,11 @@ const decidePlans = async (
         ...plan.steps.filter((step): step is Pair & Step => !('fixed' in step)),
         ...plan.optional.map(view => ({ view, row: plan.after! })),
     ]);
-    const verdicts = await evaluation.decide(resource, pairs);
+    const decided = await evaluation.decide(resource, pairs);
     let at = 0;
-    const take = (): Verdict => {
+    const take = (): number => {
         at += 1;
-        return verdicts[at - 1]!;
+        return at - 1;
     };
     return plans.map(plan => {
         const denied: WriteVerdict[] = [];
@@ -644,17 +652,17 @@ const decidePlans = async (
                 denied.push(step.fixed);
                 continue;
             }
-            const verdict = take();
+            const index = take();
             if (step.check.startsWith('view:')) {
                 required.push(step.view);
             }
-            if (verdict.decision !== 'allow') {
-                denied.push(writeVerdict(verdict, op, step.check));
+            if (decided.decisions[index] !== 'allow') {
+                denied.push(writeVerdict(decided.verdictOf(index), op, step.check));
             }
         }
         const optional = plan.optional.map(view => ({
             view,
-            granted: take().decision === 'allow',
+            granted: decided.decisions[take()] === 'allow',
         }));
         return {
             denied,
@@ -694,12 +702,15 @@ const decideRows = async (
         resource,
         existing.map(row => ({ row: row.before!, view: writes.target }))
     );
-    const targetOf = new Map(existing.map((row, at) => [row, targets[at]!]));
+    const targetOf = new Map(existing.map((row, at) => [row, at]));
     const planned = rows.map(row => {
         const target = targetOf.get(row);
         return {
             row,
-            plan: target === undefined || target.decision === 'allow' ? row.plan(row.before) : null,
+            plan:
+                target === undefined || targets.decisions[target] === 'allow'
+                    ? row.plan(row.before)
+                    : null,
         };
     });
     const decided = await decidePlans(
@@ -714,7 +725,10 @@ const decideRows = async (
             const target = targetOf.get(row);
             return {
                 found: false,
-                target: target === undefined ? null : writeVerdict(target, op, 'target'),
+                target:
+                    target === undefined
+                        ? null
+                        : writeVerdict(targets.verdictOf(target), op, 'target'),
             };
         }
         const { denied, output } = decided[taken]!;
