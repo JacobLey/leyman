@@ -13,7 +13,7 @@ import (
 func TestFactNotLoaded(t *testing.T) {
 	t.Parallel()
 
-	pending := &slot{done: make(chan struct{}), err: nil, value: checked{value: nil, raw: nil}, row: nil}
+	pending := &slot{load: newLoad(), value: checked{value: nil, raw: nil}, row: nil}
 	if pending.settled() || slotFact(pending).state != factPending || slotFact(nil).state != factPending {
 		t.Error("a slot in flight isn't in the memo")
 	}
