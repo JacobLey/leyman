@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"sync"
 	"testing"
@@ -664,6 +665,263 @@ func TestConcurrentLoads(t *testing.T) {
 
 	if calls != 1 {
 		t.Errorf("a load in flight is shared, not asked %d times", calls)
+	}
+}
+
+// keysAsked records the keys each call of a loader asked for, answering each with the value given.
+type keysAsked struct {
+	mu    sync.Mutex
+	asked [][]any
+}
+
+func (k *keysAsked) loader(column string, value func(key map[string]any) any) lamassu.BatchLoader {
+	answer := answerEach(value)
+
+	return func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
+		ids := make([]any, len(keys))
+		for index, key := range keys {
+			ids[index] = key[column]
+		}
+
+		k.mu.Lock()
+		k.asked = append(k.asked, ids)
+		k.mu.Unlock()
+
+		return answer(ctx, loader, keys)
+	}
+}
+
+func (k *keysAsked) text() string {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+
+	return fmt.Sprint(k.asked)
+}
+
+func inFolderOf(id, folder string) map[string]any {
+	row := item(id, 1)
+	row["folderId"] = folder
+
+	return row
+}
+
+// ownedSources answer the owned fact with the loader given and the labels fact with none, so the owned view allows
+// only an owned row.
+func ownedSources(owned lamassu.BatchLoader) lamassu.Sources {
+	sources := labSources()
+	sources.Resources["item"].Facts["owned"] = owned
+	sources.Resources["item"].Facts["labels"] = answerEach(func(map[string]any) any { return []any{} })
+
+	return sources
+}
+
+// ownsF1 is the owned fact of folder f1, and null for any other folder.
+func ownsF1(key map[string]any) any {
+	if key["folderId"] == "f1" {
+		return map[string]any{"since": float64(1)}
+	}
+
+	return nil
+}
+
+// ownedIDs are the ids of the rows a filter for the owned view returns.
+func ownedIDs(t *testing.T, gate *lamassu.Gate, rows ...map[string]any) string {
+	t.Helper()
+
+	result, err := gate.Filter(t.Context(), "item", rows, lamassu.Views{Required: []string{"owned"}, Optional: nil})
+	if err != nil {
+		t.Error(err)
+	}
+
+	ids := make([]any, len(result.Visible))
+	for index, row := range result.Visible {
+		ids[index] = row["id"]
+	}
+
+	return fmt.Sprint(ids)
+}
+
+// A row fact is loaded once per key for the gate: a row finds the value whichever row or call loaded its key (SPEC.md
+// section 6).
+func TestRowFactsAreMemoizedByKey(t *testing.T) {
+	t.Parallel()
+
+	asked := &keysAsked{mu: sync.Mutex{}, asked: nil}
+	gate := labGate(t.Context(), t, ownedSources(asked.loader("folderId", ownsF1)), noAudit)
+
+	// Rows of one call sharing a key
+	got := ownedIDs(t, gate, inFolderOf("i1", "f1"), inFolderOf("i2", "f2"), inFolderOf("i3", "f1"))
+	if got != "[i1 i3]" || asked.text() != "[[f1 f2]]" {
+		t.Errorf("one call: visible %s, asked %s", got, asked.text())
+	}
+
+	// Rows of a later call whose keys an earlier one loaded, with a key of their own
+	got = ownedIDs(t, gate, inFolderOf("i4", "f2"), inFolderOf("i5", "f3"), inFolderOf("i6", "f1"))
+	if got != "[i6]" || asked.text() != "[[f1 f2] [f3]]" {
+		t.Errorf("a later call: visible %s, asked %s", got, asked.text())
+	}
+}
+
+// A call needing a row fact key another call is loading awaits that load, and reads its value once it settles.
+func TestRowFactsInFlightAreShared(t *testing.T) {
+	t.Parallel()
+
+	owned := lamassu.Views{Required: []string{"owned"}, Optional: nil}
+	started, release := make(chan struct{}), make(chan struct{})
+	asked := &keysAsked{mu: sync.Mutex{}, asked: nil}
+	load := asked.loader("folderId", ownsF1)
+	gate := labGate(t.Context(), t, ownedSources(
+		func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
+			close(started)
+			<-release
+
+			return load(ctx, loader, keys)
+		},
+	), noAudit)
+
+	var group sync.WaitGroup
+
+	group.Go(func() {
+		got := ownedIDs(t, gate, inFolderOf("i1", "f1"))
+		if got != "[i1]" {
+			t.Errorf("the call loading: %s", got)
+		}
+	})
+
+	<-started
+
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	if _, err := gate.Filter(cancelled, "item", []map[string]any{inFolderOf("i2", "f1")}, owned); !errors.Is(err,
+		context.Canceled) {
+		t.Errorf("a call awaiting a row fact stops with its context: %v", err)
+	}
+
+	group.Go(func() {
+		got := ownedIDs(t, gate, inFolderOf("i3", "f1"))
+		if got != "[i3]" {
+			t.Errorf("a call awaiting the load: %s", got)
+		}
+	})
+
+	time.Sleep(10 * time.Millisecond)
+	close(release)
+	group.Wait()
+
+	if asked.text() != "[[f1]]" {
+		t.Errorf("a row fact in flight is shared, not asked %s", asked.text())
+	}
+}
+
+// A failed row fact load fails every call needing one of its keys, for the gate's lifetime, without asking again.
+func TestFailedRowFactsAreMemoized(t *testing.T) {
+	t.Parallel()
+
+	calls := 0
+	gate := labGate(t.Context(), t, ownedSources(
+		func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
+			calls++
+
+			return nil, errApp
+		},
+	), noAudit)
+
+	for _, rows := range [][]map[string]any{
+		{inFolderOf("i1", "f1")},
+		{inFolderOf("i2", "f1")},
+		{inFolderOf("i1", "f1"), inFolderOf("i3", "f1")},
+	} {
+		_, err := gate.Filter(t.Context(), "item", rows, lamassu.Views{Required: []string{"owned"}, Optional: nil})
+		if !errors.Is(err, errApp) {
+			t.Errorf("want the loader's error, got %v", err)
+		}
+	}
+
+	if calls != 1 {
+		t.Errorf("a failed row fact is asked once, not %d times", calls)
+	}
+}
+
+// panicCase is a loader that panics once started and released, and the error it leaves for every call needing it.
+type panicCase struct {
+	name, view, message string
+	sources             func(load func()) lamassu.Sources
+}
+
+// A loader that panics fails every call awaiting it, with the same error as a call made after it.
+func TestPanickingLoadersFailTheirWaiters(t *testing.T) {
+	t.Parallel()
+
+	for _, test := range []panicCase{
+		{
+			name: "viewer fact", view: "main", message: "lamassu loader error: loader teams: didn't return",
+			sources: func(load func()) lamassu.Sources {
+				sources := labSources()
+				sources.Facts["teams"] = func(context.Context, lamassu.LoaderContext) (any, error) {
+					load()
+
+					return nil, errApp
+				}
+
+				return sources
+			},
+		},
+		{
+			name: "row fact", view: "owned", message: "lamassu loader error: loader item.owned: panicked",
+			sources: func(load func()) lamassu.Sources {
+				return ownedSources(func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer,
+					error,
+				) {
+					load()
+
+					return nil, errApp
+				})
+			},
+		},
+	} {
+		failsWaiters(t, test)
+	}
+}
+
+func failsWaiters(t *testing.T, test panicCase) {
+	t.Helper()
+
+	started, release := make(chan struct{}), make(chan struct{})
+	gate := labGate(t.Context(), t, test.sources(func() {
+		close(started)
+		<-release
+		panic(errApp)
+	}), noAudit)
+	views := lamassu.Views{Required: []string{test.view}, Optional: nil}
+	rows := []map[string]any{item("i1", 1)}
+
+	var group sync.WaitGroup
+
+	group.Go(func() {
+		defer func() {
+			if recovered, _ := recover().(error); !errors.Is(recovered, errApp) {
+				t.Errorf("%s: the panic reaches the call loading", test.name)
+			}
+		}()
+
+		_, _ = gate.Filter(t.Context(), "item", rows, views) // It panics
+	})
+
+	<-started
+
+	group.Go(func() {
+		if _, err := gate.Filter(t.Context(), "item", rows, views); err == nil || err.Error() != test.message {
+			t.Errorf("%s: a call awaiting the load fails with %v", test.name, err)
+		}
+	})
+
+	time.Sleep(10 * time.Millisecond)
+	close(release)
+	group.Wait()
+
+	if _, err := gate.Filter(t.Context(), "item", rows, views); err == nil || err.Error() != test.message {
+		t.Errorf("%s: a call after the panic fails with %v", test.name, err)
 	}
 }
 
