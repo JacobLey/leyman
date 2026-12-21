@@ -2,24 +2,20 @@
 //
 // Nx decides what to build and test; this module only provides a clean, pinned environment to run it in.
 //
-// It has no tests of its own, as those would test the Dagger SDK: every CI run exercises it. `verify` still formats,
-// lints and compiles it.
+// What a release decides (which packages to publish, in what order and under which dist-tag, what each publish reports,
+// and a version PR's notes) is in the `release` module beside it (`dagger/release`), which knows nothing of Dagger and is
+// tested. What is here needs the engine, and has no tests of its own, as those would test the Dagger SDK: every CI run
+// exercises it. `verify` still formats, lints and compiles it.
 package main
 
 import (
 	"context"
 	"dagger/ci/internal/dagger"
-	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
-	"net/url"
-	"path"
-	"slices"
-	"sort"
-	"strings"
 	"time"
 
+	"github.com/JacobLey/leyman/dagger/release"
 	"golang.org/x/sync/errgroup"
 )
 
@@ -76,9 +72,8 @@ const (
 	cacheDir   = "/pnpm-cache"
 	tarballDir = "/tarballs"
 	// Where the Go images and the `ci` stage of `.devcontainer/Dockerfile` have Go, and the `ci` stage has Cargo.
-	goRoot      = "/usr/local/go"
-	cargoHome   = "/usr/local/cargo"
-	npmRegistry = "https://registry.npmjs.org"
+	goRoot    = "/usr/local/go"
+	cargoHome = "/usr/local/cargo"
 	// Same as the devcontainer's. A fixed password: the service only lives as long as the test run.
 	//nolint:gosec // Not a secret, as above
 	databaseURL = "postgres://postgres:postgres@postgres:5432/postgres"
@@ -427,9 +422,6 @@ func (m *Ci) Version(
 	return versioned.Changes(source)
 }
 
-// GitHub rejects PR bodies over 65536 characters.
-const maxNotesLength = 65000
-
 // Describe what `version` would release, as the body of a version PR: each public package's version bump,
 // then the changelog section added for it.
 func (m *Ci) VersionNotes(
@@ -440,143 +432,18 @@ func (m *Ci) VersionNotes(
 ) (string, error) {
 	changes := m.Version(repo)
 
-	paths, err := changes.ModifiedPaths(ctx)
-	if err != nil {
-		return "", err
-	}
-
-	releases := []release{}
-
-	for _, file := range paths {
-		if path.Base(file) != "package.json" {
-			continue
-		}
-
-		found, err := releaseIn(ctx, changes, file)
-		if err != nil {
-			return "", err
-		}
-
-		if found != nil {
-			releases = append(releases, *found)
-		}
-	}
-
-	// Fails the version job rather than open a version PR whose merge npm would refuse to publish
-	for _, found := range releases {
-		if err := checkNeverPublished(ctx, found.name, found.to); err != nil {
-			return "", err
-		}
-	}
-
-	return releaseNotes(releases), nil
-}
-
-// One package's version bump in a version PR.
-type release struct {
-	name, from, to, bump, changelog string
-}
-
-// What the change to a package.json releases, if anything.
-func releaseIn(ctx context.Context, changes *dagger.Changeset, file string) (*release, error) {
-	var before, after workspacePackage
-	if err := readJSON(ctx, changes.Before().File(file), &before); err != nil {
-		return nil, err
-	}
-
-	if err := readJSON(ctx, changes.After().File(file), &after); err != nil {
-		return nil, err
-	}
-	// Private packages are only bumped for their internal dependencies, and never published
-	if after.Private || before.Version == after.Version {
-		return nil, nil //nolint:nilnil // Having nothing to release isn't a failure
-	}
-
-	changelog, err := changelogSection(ctx, changes.After(), path.Dir(file), after.Version)
-	if err != nil {
-		return nil, err
-	}
-
-	return &release{after.Name, before.Version, after.Version, bumpType(before.Version, after.Version), changelog}, nil
-}
-
-// The summary table, then each package's changelog while they fit in a PR body.
-func releaseNotes(releases []release) string {
-	bumpRank := func(bump string) int { return slices.Index([]string{"major", "minor", "patch"}, bump) }
-	// Biggest bumps first, as they need the most review
-	sort.Slice(releases, func(i, j int) bool {
-		if rank, other := bumpRank(releases[i].bump), bumpRank(releases[j].bump); rank != other {
-			return rank < other
-		}
-
-		return releases[i].name < releases[j].name
+	return release.Notes(ctx, release.NPM(), release.Changeset{
+		ModifiedPaths: changes.ModifiedPaths,
+		Before: func(ctx context.Context, file string) (string, error) {
+			return changes.Before().File(file).Contents(ctx)
+		},
+		After: func(ctx context.Context, file string) (string, error) {
+			return changes.After().File(file).Contents(ctx)
+		},
+		ExistsAfter: func(ctx context.Context, file string) (bool, error) {
+			return changes.After().Exists(ctx, file)
+		},
 	})
-
-	summary := make([]string, 0, len(releases)+1)
-	summary = append(summary, "Merging this PR publishes the packages below to npm.\n\n| Package | Bump | Version |\n| --- | --- | --- |")
-	notes := make([]string, 0, len(releases))
-
-	for _, r := range releases {
-		summary = append(summary, fmt.Sprintf("| `%s` | %s | %s → **%s** |", r.name, r.bump, r.from, r.to))
-		notes = append(notes, strings.TrimSpace(fmt.Sprintf("## %s@%s\n\n%s", r.name, r.to, r.changelog)))
-	}
-
-	body := strings.Join(append([]string{strings.Join(summary, "\n")}, notes...), "\n\n")
-	if len(body) > maxNotesLength {
-		return strings.Join(summary, "\n") +
-			"\n\nThe changelogs are too long to include here; see each package's CHANGELOG.md in this PR."
-	}
-
-	return body
-}
-
-// The most significant part of a release version that changed: `major`, `minor` or `patch`.
-func bumpType(from string, to string) string {
-	before, after := strings.Split(from, "."), strings.Split(to, ".")
-	for i, bump := range []string{"major", "minor"} {
-		if i >= len(before) || i >= len(after) || before[i] != after[i] {
-			return bump
-		}
-	}
-
-	return "patch"
-}
-
-func readJSON(ctx context.Context, file *dagger.File, target any) error {
-	contents, err := file.Contents(ctx)
-	if err != nil {
-		return err
-	}
-
-	if err := json.Unmarshal([]byte(contents), target); err != nil {
-		return fmt.Errorf("parsing %w", err)
-	}
-
-	return nil
-}
-
-// The body of the `## <version>` section of a package's CHANGELOG.md, if it has one.
-func changelogSection(ctx context.Context, dir *dagger.Directory, pkg string, version string) (string, error) {
-	file := path.Join(pkg, "CHANGELOG.md")
-	if exists, err := dir.Exists(ctx, file); err != nil || !exists {
-		return "", err
-	}
-
-	changelog, err := dir.File(file).Contents(ctx)
-	if err != nil {
-		return "", err
-	}
-
-	_, section, found := strings.Cut(changelog, "\n## "+version+"\n")
-	if !found {
-		return "", nil
-	}
-
-	if next := strings.Index(section, "\n## "); next != -1 {
-		section = section[:next]
-	}
-
-	return strings.TrimSpace(section), nil
 }
 
 // Publish every public package whose current version is not yet on npm, from a fresh (uncached) build.
@@ -612,8 +479,9 @@ func (m *Ci) Publish(
 
 	// Check the registry before building, so pushes with nothing to publish skip the uncached build
 	installed := m.installed(m.Source)
+	npm := release.NPM()
 
-	unpublished, err := m.unpublishedPackages(ctx, installed)
+	unpublished, err := unpublishedPackages(ctx, npm, installed)
 	if err != nil {
 		return "", err
 	}
@@ -633,14 +501,15 @@ func (m *Ci) Publish(
 			WithExec([]string{"pnpm", "pack", "--pack-destination", tarballPath(i)})
 	}
 
-	return publishTarballs(ctx, m.Dockerfile, unpublished, packer.Directory(tarballDir), dryRun, githubEnv), nil
+	return publishTarballs(ctx, m.Dockerfile, npm, unpublished, packer.Directory(tarballDir), dryRun, githubEnv), nil
 }
 
 // Publishes the tarballs with npm, which handles trusted publishing (OIDC) with provenance, up to the first failure.
 func publishTarballs(
 	ctx context.Context,
 	dockerfile *dagger.File,
-	pkgs []workspacePackage,
+	registry release.Registry,
+	pkgs []release.Package,
 	tarballs *dagger.Directory,
 	dryRun bool,
 	githubEnv *dagger.Secret,
@@ -659,52 +528,27 @@ func publishTarballs(
 		publishCmd = "set -a && . /run/secrets/github-env && set +a && " + publishCmd + " --provenance"
 	}
 
-	results := []string{}
+	publish := func(ctx context.Context, i int, _ release.Package, distTag string) error {
+		_, err := publisher.WithExec([]string{"bash", "-c", publishCmd, "bash", tarballPath(i), distTag}).Sync(ctx)
 
-	for i, pkg := range pkgs {
-		distTag, err := publishDistTag(ctx, pkg)
-		if err == nil {
-			_, err = publisher.WithExec([]string{"bash", "-c", publishCmd, "bash", tarballPath(i), distTag}).Sync(ctx)
-		}
-
-		if alreadyPublished(err) {
-			results = append(results, fmt.Sprintf("already published %s@%s", pkg.Name, pkg.Version))
-
-			continue
-		}
-
-		if err != nil {
-			// On one line, so it can't be mistaken for another package's result
-			results = append(results, fmt.Sprintf("failed %s@%s: %s", pkg.Name, pkg.Version, strings.Join(strings.Fields(err.Error()), " ")))
-
-			break
-		}
-
-		results = append(results, fmt.Sprintf("published %s@%s", pkg.Name, pkg.Version))
+		return err
 	}
 
-	return strings.Join(results, "\n")
+	return release.Publish(ctx, registry, pkgs, publish, execStderr)
 }
 
-// Whether `npm publish` failed because the registry already has that version, which it refuses with this message
-// whatever the tarball holds.
-func alreadyPublished(err error) bool {
-	var execErr *dagger.ExecError
+// What a failed exec printed to its standard error, where npm says why it refused a publish.
+func execStderr(err error) string {
+	if execErr, ok := errors.AsType[*dagger.ExecError](err); ok {
+		return execErr.Stderr
+	}
 
-	return errors.As(err, &execErr) &&
-		strings.Contains(execErr.Stderr, "You cannot publish over the previously published versions")
+	return ""
 }
 
 // Where `Publish` packs the i-th package.
 func tarballPath(i int) string {
 	return fmt.Sprintf("%s/%d", tarballDir, i)
-}
-
-type workspacePackage struct {
-	Name    string `json:"name"`
-	Version string `json:"version"`
-	Path    string `json:"path"`
-	Private bool   `json:"private"`
 }
 
 // The workspace installed and built, with Postgres bound, as `Test` and `Floors` start from.
@@ -716,242 +560,21 @@ func (m *Ci) built(nxCache *dagger.Service) *dagger.Container {
 	return withPostgres(ctr).WithExec([]string{"nx", "run-many", "-t", "build"})
 }
 
-// Public workspace packages whose current version is not on the registry.
-func (m *Ci) unpublishedPackages(ctx context.Context, ctr *dagger.Container) ([]workspacePackage, error) {
+// Public workspace packages whose current version is not on the registry, in dependency order.
+func unpublishedPackages(ctx context.Context, registry release.Registry, ctr *dagger.Container) ([]release.Package, error) {
 	out, err := ctr.WithExec([]string{"pnpm", "ls", "--recursive", "--depth", "-1", "--json"}).Stdout(ctx)
 	if err != nil {
 		return nil, err
 	}
 
-	var pkgs []workspacePackage
-	if err := json.Unmarshal([]byte(out), &pkgs); err != nil {
-		return nil, fmt.Errorf("parsing workspace packages: %w", err)
-	}
-
-	unpublished := []workspacePackage{}
-
-	for _, pkg := range pkgs {
-		if pkg.Private {
-			continue
-		}
-
-		exists, err := versionExists(ctx, pkg)
-		if err != nil {
-			return nil, err
-		}
-
-		if !exists {
-			unpublished = append(unpublished, pkg)
-		}
-	}
-
-	return inDependencyOrder(ctx, ctr, unpublished)
-}
-
-// The dependencies a package needs once installed from npm: all but `devDependencies`.
-type publishedDependencies struct {
-	Dependencies         map[string]string `json:"dependencies"`
-	PeerDependencies     map[string]string `json:"peerDependencies"`
-	OptionalDependencies map[string]string `json:"optionalDependencies"`
-}
-
-// Sorts packages so each comes after the packages it depends on, and otherwise by name. `Publish` stops at the
-// first failure, so a package is never published while a dependency it needs isn't.
-func inDependencyOrder(ctx context.Context, ctr *dagger.Container, pkgs []workspacePackage) ([]workspacePackage, error) {
-	byName := map[string]workspacePackage{}
-	for _, pkg := range pkgs {
-		byName[pkg.Name] = pkg
-	}
-
-	needs, err := dependenciesWithin(ctx, ctr, pkgs, byName)
+	pkgs, err := release.ParsePackages(out)
 	if err != nil {
 		return nil, err
 	}
 
-	sorted := []workspacePackage{}
-
-	done := map[string]bool{}
-	for len(sorted) < len(pkgs) {
-		ready := readyPackages(byName, needs, done)
-		if len(ready) == 0 {
-			return nil, fmt.Errorf("workspace packages depend on each other in a cycle: %v", needs)
-		}
-
-		for _, name := range ready {
-			done[name] = true
-			sorted = append(sorted, byName[name])
-		}
-	}
-
-	return sorted, nil
-}
-
-// Each package's dependencies being published with it, as only those can be out of order.
-func dependenciesWithin(
-	ctx context.Context,
-	ctr *dagger.Container,
-	pkgs []workspacePackage,
-	byName map[string]workspacePackage,
-) (map[string][]string, error) {
-	needs := map[string][]string{}
-
-	for _, pkg := range pkgs {
-		var deps publishedDependencies
-		if err := readJSON(ctx, ctr.File(pkg.Path+"/package.json"), &deps); err != nil {
-			return nil, err
-		}
-
-		for _, group := range []map[string]string{deps.Dependencies, deps.PeerDependencies, deps.OptionalDependencies} {
-			for name := range group {
-				if _, ok := byName[name]; ok && name != pkg.Name {
-					needs[pkg.Name] = append(needs[pkg.Name], name)
-				}
-			}
-		}
-	}
-
-	return needs, nil
-}
-
-// The packages not yet done whose dependencies all are, by name.
-func readyPackages(byName map[string]workspacePackage, needs map[string][]string, done map[string]bool) []string {
-	ready := []string{}
-
-	for name := range byName {
-		if !done[name] && !slices.ContainsFunc(needs[name], func(dep string) bool { return !done[dep] }) {
-			ready = append(ready, name)
-		}
-	}
-
-	sort.Strings(ready)
-
-	return ready
-}
-
-// Fetches a document from the registry: a version or dist-tag of the package, or with `document` empty the package
-// document itself. The caller closes the body.
-func npmGet(ctx context.Context, name string, document string) (*http.Response, error) {
-	address := npmRegistry + "/" + url.PathEscape(name)
-	if document != "" {
-		address += "/" + document
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, address, nil)
-	if err != nil {
-		return nil, fmt.Errorf("requesting %s@%s from npm: %w", name, document, err)
-	}
-
-	res, err := http.DefaultClient.Do(req)
-	if err != nil {
-		return nil, fmt.Errorf("requesting %s@%s from npm: %w", name, document, err)
-	}
-
-	return res, nil
-}
-
-// Whether npm has the package's version. A version npm doesn't serve but once published (and since unpublished, by
-// anyone who held the name) is an error: npm never accepts a version number twice, so the package needs another one.
-func versionExists(ctx context.Context, pkg workspacePackage) (bool, error) {
-	res, err := npmGet(ctx, pkg.Name, pkg.Version)
-	if err != nil {
-		return false, err
-	}
-	defer res.Body.Close()
-
-	switch res.StatusCode {
-	case http.StatusOK:
-		return true, nil
-	case http.StatusNotFound:
-		return false, checkNeverPublished(ctx, pkg.Name, pkg.Version)
-	default:
-		return false, fmt.Errorf("checking %s@%s on npm: %s", pkg.Name, pkg.Version, res.Status)
-	}
-}
-
-// Fails for a version npm has published before, unpublished or not: such a version "can never be reused"
-// (https://docs.npmjs.com/cli/v11/commands/npm-unpublish). The package document's `time` keeps a timestamp for every
-// version ever published, unpublished ones included, while the version documents 404 for those.
-func checkNeverPublished(ctx context.Context, name, version string) error {
-	res, err := npmGet(ctx, name, "")
-	if err != nil {
-		return err
-	}
-	defer res.Body.Close()
-
-	switch res.StatusCode {
-	case http.StatusOK:
-	case http.StatusNotFound:
-		// The name was never published
-		return nil
-	default:
-		return fmt.Errorf("checking %s's past versions on npm: %s", name, res.Status)
-	}
-
-	var doc struct {
-		// Strings, except `unpublished`, an object
-		Time map[string]json.RawMessage `json:"time"`
-	}
-	if err := json.NewDecoder(res.Body).Decode(&doc); err != nil {
-		return fmt.Errorf("parsing %s's past versions on npm: %w", name, err)
-	}
-
-	if _, ok := doc.Time[version]; ok {
-		return fmt.Errorf(
-			"%s@%s was published to npm before and since unpublished, and npm never accepts a version twice: give it another version",
-			name, version,
-		)
-	}
-
-	return nil
-}
-
-// The dist-tag to publish a package's version under. Empty means npm's default, `latest`.
-func publishDistTag(ctx context.Context, pkg workspacePackage) (string, error) {
-	res, err := npmGet(ctx, pkg.Name, "latest")
-	if err != nil {
-		return "", err
-	}
-	defer res.Body.Close()
-
-	switch res.StatusCode {
-	case http.StatusOK:
-		var latest struct {
-			Version string `json:"version"`
-		}
-		if err := json.NewDecoder(res.Body).Decode(&latest); err != nil {
-			return "", fmt.Errorf("parsing latest %s on npm: %w", pkg.Name, err)
-		}
-
-		return distTagFor(pkg.Version, latest.Version)
-	case http.StatusNotFound:
-		// Never published, so nothing to keep `latest` on
-		return "", nil
-	default:
-		return "", fmt.Errorf("checking latest %s on npm: %s", pkg.Name, res.Status)
-	}
-}
-
-// Empty for a version at or above `latest`, otherwise the dist-tag of its release line: `release-<major>`, or
-// `release-0.<minor>` below 1.0, where each minor is its own line. Prerelease suffixes are not compared.
-func distTagFor(version string, latest string) (string, error) {
-	var current, newest [3]int
-	if _, err := fmt.Sscanf(version, "%d.%d.%d", &current[0], &current[1], &current[2]); err != nil {
-		return "", fmt.Errorf("parsing version %q: %w", version, err)
-	}
-
-	if _, err := fmt.Sscanf(latest, "%d.%d.%d", &newest[0], &newest[1], &newest[2]); err != nil {
-		return "", fmt.Errorf("parsing version %q: %w", latest, err)
-	}
-
-	if slices.Compare(current[:], newest[:]) >= 0 {
-		return "", nil
-	}
-
-	if current[0] == 0 {
-		return fmt.Sprintf("release-0.%d", current[1]), nil
-	}
-
-	return fmt.Sprintf("release-%d", current[0]), nil
+	return release.Unpublished(ctx, registry, pkgs, func(ctx context.Context, file string) (string, error) {
+		return ctr.File(file).Contents(ctx)
+	})
 }
 
 // Binds Postgres at the devcontainer's hostname, with `DATABASE_URL` pointing at it. Every build needs it, not only

@@ -44,6 +44,8 @@ linters:
         # fork-manifest:when dagger
         # The engine's errors already name the query that failed
         - dagger/ci/internal/dagger
+        # Its errors already say what failed, and the CLI prints them as they are
+        - github.com/JacobLey/leyman/dagger/release
         # fork-manifest:end
         # A group only returns its own functions' errors
         - golang.org/x/sync/errgroup
