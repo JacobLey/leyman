@@ -26,12 +26,27 @@ type writePlan struct {
 
 // writeEntry is a row of an approval: what the gate decided on, and what the caller gets back.
 type writeEntry struct {
-	key    map[string]any
+	// key is the row's key, as rules read it, in key order.
+	key    []any
 	before *prepared
 	after  *prepared
-	// set is, for an update, the columns it changes.
-	set    map[string]any
+	// set are, for an update, the positions in after of the columns it changes; nil for a create or delete.
+	set    []int
 	output map[string]any
+}
+
+// setOf is the columns an update changes, as it leaves them, in a map of their own (nil for a create or delete).
+func (e *writeEntry) setOf() map[string]any {
+	if e.set == nil {
+		return nil
+	}
+
+	out := make(map[string]any, len(e.set))
+	for _, position := range e.set {
+		out[e.after.layout.columns[position]] = cloneValue(e.after.snapshot[position])
+	}
+
+	return out
 }
 
 // heldWrite is what an approval holds: the rows the gate decided on.
@@ -45,7 +60,7 @@ type heldWrite struct {
 // writeRow is a row of a write to decide: its key, the row as it is (nil for a new row or a key with no row), and its
 // plan once it is new or a target (nil for a key with no row).
 type writeRow struct {
-	key    map[string]any
+	key    []any
 	before *prepared
 	plan   func(before *prepared) *writePlan
 }
@@ -329,17 +344,18 @@ func targetPairs(rows []writeRow, target *compiledView) []pair {
 	return pairs
 }
 
-// changedColumns are, for an update, the patch's columns it changes, as the update leaves them.
-func changedColumns(before, after *prepared, patch map[string]any) map[string]any {
+// changedColumns are, for an update, the positions in the row it leaves of the patch's columns it changes, in order;
+// nil without a patch.
+func changedColumns(before, after *prepared, patch map[string]any) []int {
 	if patch == nil {
 		return nil
 	}
 
-	set := map[string]any{}
+	set := []int{}
 
-	for column := range patch {
-		if !sameValue(before.value(column), after.value(column)) {
-			set[column] = valueAt(after.snapshot, after.layout.position(column))
+	for position, column := range after.layout.columns {
+		if _, ok := patch[column]; ok && !sameValue(before.value(column), after.values[position]) {
+			set = append(set, position)
 		}
 	}
 

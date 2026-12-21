@@ -287,7 +287,9 @@ func compactSnapshot(row *prepared, columns []string) map[string]any {
 func compactChanged(resource *compiledResource, before, after *prepared, patch map[string]any) map[string]any {
 	_ = resource
 
-	return changedColumns(before, after, patch)
+	entry := &writeEntry{key: nil, before: before, after: after, set: changedColumns(before, after, patch), output: nil}
+
+	return entry.setOf()
 }
 
 func errorText(err error) string {

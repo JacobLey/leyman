@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 )
@@ -365,12 +364,23 @@ func checkPatch(resource *compiledResource, writeOp *compiledOp, patch map[strin
 	return checked, nil
 }
 
-// merged is the row an update leaves: the row as it is with the patch's columns set, every value checked already.
+// merged is the row an update leaves: the row as it is with the patch's columns set, every value checked already. It
+// shares the values of the columns the patch leaves as they are with the row as it is, since neither is ever changed.
 func merged(resource *compiledResource, before *prepared, patch map[string]any) *prepared {
-	row := before.pick(resource.columnNames)
-	maps.Copy(row, patch)
+	count := len(before.values)
+	both := make([]any, count+count)
+	copy(both, before.values)
+	copy(both[count:], before.snapshot)
 
-	after, _ := prepare(resource.all, row, invalidAt(nil))
+	after := &prepared{layout: before.layout, values: both[:count:count], snapshot: both[count:], keyID: "", after: nil}
+
+	for column, value := range patch {
+		position := before.layout.position(column)
+		read, _ := checkValue(resource.columns[column], value, true)
+		after.values[position], after.snapshot[position] = read.value, read.raw
+	}
+
+	after.keyID = idOf(after.keyValues())
 
 	return after
 }
@@ -727,7 +737,7 @@ func (g *Gate) decideParsed(ctx context.Context, current *call, resource *compil
 	rows := make([]writeRow, len(parsed.targets))
 
 	for index, target := range parsed.targets {
-		rows[index] = writeRow{key: target.key(), before: befores[index], plan: func(before *prepared) *writePlan {
+		rows[index] = writeRow{key: target.keyValues(), before: befores[index], plan: func(before *prepared) *writePlan {
 			switch {
 			case parsed.kind == keyCreate:
 				return planner.create(target)
@@ -804,7 +814,7 @@ func (g *Gate) decideUpsert(ctx context.Context, current *call, checked *checked
 	}
 
 	decided, err := g.decideRows(ctx, current, checked.planner, writeOp, []writeRow{{
-		key: row.key(), before: befores[0], plan: func(found *prepared) *writePlan {
+		key: row.keyValues(), before: befores[0], plan: func(found *prepared) *writePlan {
 			if found == nil {
 				return checked.planner.create(row)
 			}
@@ -908,8 +918,8 @@ func (g *Gate) outcomeOf(resource *compiledResource, writeOp *compiledOp, decide
 func (g *Gate) approve(resource *compiledResource, writeOp *compiledOp, isMany bool, entries []*writeEntry) *Approval {
 	keys := make([]map[string]any, len(entries))
 	for index, entry := range entries {
-		// The caller's keys, so a change it makes to one reaches nothing the gate applies
-		keys[index] = cloneRow(entry.key)
+		// The caller's keys, in maps of their own, so a change it makes to one reaches nothing the gate applies
+		keys[index] = keyMap(resource.key, entry.key)
 	}
 
 	approval := &Approval{Resource: resource.name, Op: writeOp.name, Kind: kindOf(writeOp), Keys: keys}

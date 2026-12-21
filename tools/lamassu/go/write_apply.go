@@ -55,22 +55,38 @@ func (a ApplierInput) MarshalJSON() ([]byte, error) {
 }
 
 // cloneRow copies a row the gate holds, and each set's slice, so an applier shares no memory with the gate or with the
-// rows its caller handed in. A set keeps its slice type.
+// rows its caller handed in.
 func cloneRow(row map[string]any) map[string]any {
 	if row == nil {
 		return nil
 	}
 
 	out := make(map[string]any, len(row))
-
 	for column, value := range row {
-		if list := reflect.ValueOf(value); list.Kind() == reflect.Slice {
-			copied := reflect.MakeSlice(list.Type(), list.Len(), list.Len())
-			reflect.Copy(copied, list)
-			value = copied.Interface()
-		}
+		out[column] = cloneValue(value)
+	}
 
-		out[column] = value
+	return out
+}
+
+// cloneValue copies a set's slice, keeping its slice type, and returns any other value as it is.
+func cloneValue(value any) any {
+	if list := reflect.ValueOf(value); list.Kind() == reflect.Slice {
+		copied := reflect.MakeSlice(list.Type(), list.Len(), list.Len())
+		reflect.Copy(copied, list)
+
+		return copied.Interface()
+	}
+
+	return value
+}
+
+// cloneColumns is every column of a row the gate holds, in a map of its own with each set's slice copied, as cloneRow
+// copies one.
+func cloneColumns(row *prepared) map[string]any {
+	out := make(map[string]any, len(row.layout.columns))
+	for position, column := range row.layout.columns {
+		out[column] = cloneValue(row.snapshot[position])
 	}
 
 	return out
@@ -179,13 +195,13 @@ func (g *Gate) Apply(ctx context.Context, approval *Approval, applier Applier) (
 	input := ApplierInput{Kind: kindOf(held.op), Resource: held.resource.name, Op: held.op.name, Rows: nil}
 
 	for _, entry := range held.entries {
-		row := ApplierRow{Key: cloneRow(entry.key), Row: nil, Set: cloneRow(entry.set), Before: nil}
+		row := ApplierRow{Key: keyMap(held.resource.key, entry.key), Row: nil, Set: entry.setOf(), Before: nil}
 		if entry.before != nil {
-			row.Before = cloneRow(entry.before.pick(held.resource.columnNames))
+			row.Before = cloneColumns(entry.before)
 		}
 
 		if input.Kind == keyCreate {
-			row.Row = cloneRow(entry.after.pick(held.resource.columnNames))
+			row.Row = cloneColumns(entry.after)
 		}
 
 		input.Rows = append(input.Rows, row)
@@ -214,7 +230,7 @@ func checkWritten(held *heldWrite, kind WriteKind, written []map[string]any) (Ap
 			continue
 		}
 
-		where := fmt.Sprintf("row %d (%s)", index, jsonText(entry.key))
+		where := fmt.Sprintf("row %d (%s)", index, jsonText(keyMap(held.resource.key, entry.key)))
 
 		got, err := prepare(columns, answer, func(column, message string) error {
 			return applyError(name, "%s: %s %s", where, column, message)
