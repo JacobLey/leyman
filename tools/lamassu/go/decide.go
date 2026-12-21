@@ -223,11 +223,11 @@ func addRuleColumns(resource *compiledResource, rule *compiledRule, columns *ord
 
 type ruleState struct {
 	rule      *compiledRule
-	evaluated bool
 	value     partial
 	outcome   Outcome
-	causes    cause
 	missing   []string
+	causes    cause
+	evaluated bool
 }
 
 type decision struct {
@@ -318,13 +318,23 @@ func (e *evaluation) waitingOn(tier int) partial {
 	return waitingOn(e.tiers[tier : tier+1 : tier+1]...)
 }
 
-func newState(rule *compiledRule, evaluation mode) *ruleState {
-	state := &ruleState{rule: rule, evaluated: false, value: boolean(false), outcome: "", causes: 0, missing: nil}
-	if evaluation == modeCopy && !rule.copySafe {
-		state.outcome = OutcomeNeedsFreshRow
+// newStates are the states of some rules before any is evaluated, made in room states already has, so they share its
+// allocation: in copy mode, a rule that isn't copy-safe needs a fresh row.
+func newStates(states *[]ruleState, rules []*compiledRule, evaluation mode) []*ruleState {
+	out := make([]*ruleState, len(rules))
+
+	for index, rule := range rules {
+		*states = append(*states, ruleState{
+			rule: rule, value: boolean(false), outcome: "", missing: nil, causes: 0, evaluated: false,
+		})
+		out[index] = &(*states)[len(*states)-1]
+
+		if evaluation == modeCopy && !rule.copySafe {
+			out[index].outcome = OutcomeNeedsFreshRow
+		}
 	}
 
-	return state
+	return out
 }
 
 func anyUnsafe(rules []*compiledRule) bool {
@@ -351,20 +361,21 @@ func (g *Gate) run(ctx context.Context, resource *compiledResource, pairs []pair
 	units := make([]*unit, len(pairs))
 	active := []*unit{}
 
+	// Every unit of the run, and every rule state, in an allocation of each
+	count := 0
+	for _, decided := range pairs {
+		count += len(decided.view.deny) + len(decided.view.inPlay(current.play))
+	}
+
+	made, states := make([]unit, len(pairs)), make([]ruleState, 0, count)
+
 	for index, decided := range pairs {
 		rules := decided.view.inPlay(current.play)
-		decidedUnit := &unit{
-			row: decided.row, view: decided.view, denies: make([]*ruleState, len(decided.view.deny)),
-			allows: make([]*ruleState, len(rules)), unsafeDeny: evaluating == modeCopy && anyUnsafe(decided.view.deny),
+		decidedUnit := &made[index]
+		*decidedUnit = unit{
+			row: decided.row, view: decided.view, denies: newStates(&states, decided.view.deny, evaluating),
+			allows: newStates(&states, rules, evaluating), unsafeDeny: evaluating == modeCopy && anyUnsafe(decided.view.deny),
 			unsafeAllow: evaluating == modeCopy && anyUnsafe(rules), allowHeld: nil, decided: nil, resource: resource.name,
-		}
-
-		for at, rule := range decided.view.deny {
-			decidedUnit.denies[at] = newState(rule, evaluating)
-		}
-
-		for at, rule := range rules {
-			decidedUnit.allows[at] = newState(rule, evaluating)
 		}
 
 		units[index] = decidedUnit

@@ -538,18 +538,12 @@ func (g *Gate) deniedByKeys(resource *compiledResource, keys []*prepared, loaded
 
 // notFoundVerdict is the verdict of a key with no row: denied by nothing but its absence, with no rule evaluated.
 func (g *Gate) notFoundVerdict(resource *compiledResource, key map[string]any, view *compiledView) Verdict {
-	unevaluated := func(rules []*compiledRule) []*ruleState {
-		states := make([]*ruleState, len(rules))
-		for index, rule := range rules {
-			states[index] = newState(rule, modeNormal)
-		}
-
-		return states
-	}
+	deny, allow := view.deny, view.inPlay(g.checked.play)
+	states := make([]ruleState, 0, len(deny)+len(allow))
 
 	return verdictOf(resource.name, key, view.name, &decision{
 		decision: DecisionDeny, decidedBy: DecidedBy{Kind: DecidedByNotFound, Rule: ""}, definite: true, tier: 0,
-	}, unevaluated(view.deny), unevaluated(view.inPlay(g.checked.play)))
+	}, newStates(&states, deny, modeNormal), newStates(&states, allow, modeNormal))
 }
 
 // UnsafeBypass writes a bypass to the audit sink and then returns the rows unchecked, as handed in. The reason is
