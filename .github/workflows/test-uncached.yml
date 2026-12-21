@@ -14,7 +14,7 @@ permissions:
 
 env:
   # `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
-  DAGGER_VERSION: 0.21.11
+  DAGGER_VERSION: 0.21.12
 
 jobs:
   # `test` and `floors` on separate runners, as in the jobs of those names in `ci.yml`

@@ -13,7 +13,7 @@ permissions:
 
 env:
   # `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
-  DAGGER_VERSION: 0.21.11
+  DAGGER_VERSION: 0.21.12
   # Keep in sync with `ci.yml`
   NODE_VERSION: 26.13.0
   NX_CACHE_DIR: /tmp/nx-cache

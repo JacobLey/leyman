@@ -18,7 +18,7 @@ permissions:
 
 env:
   # `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
-  DAGGER_VERSION: 0.21.11
+  DAGGER_VERSION: 0.21.12
 
 jobs:
   fork-manifest:

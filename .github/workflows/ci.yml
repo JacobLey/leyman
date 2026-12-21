@@ -28,7 +28,7 @@ concurrency:
 
 env:
   # `engineVersion` in `dagger/dagger.json`, written by `populate-versions`
-  DAGGER_VERSION: 0.21.11
+  DAGGER_VERSION: 0.21.12
   # For the scripts jobs run from the checkout around Dagger (some need Node.js 22 or later), rather than whichever
   # Node.js the runner image has. The version of `NODE_IMAGE` in `.devcontainer/Dockerfile`, which `check-parity` checks
   NODE_VERSION: 26.13.0
