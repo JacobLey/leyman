@@ -10,6 +10,7 @@
     "mocha-integration-test": {
       "inputs": [
         "...",
+        "{workspaceRoot}/nx.json",
         {
           "dependentTasksOutputFiles": "**/.verdicts/**/*",
           "transitive": true

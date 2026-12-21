@@ -2,7 +2,8 @@
 // test that compares xenever with it. Validating the suite with xmllint takes minutes of CPU and doesn't
 // involve xenever, so the `xmllint-verdicts` target caches it apart from the test. That only holds while
 // nothing here imports xenever, and every file imported from here, directly or not, is an input of the target
-// in nx.json. Run compiled, from dist-test/, as it shares its libraries with the tests.
+// in nx.json: test/integration/verdict-inputs.spec.ts fails when either stops being so. Run compiled, from
+// dist-test/, as it shares its libraries with the tests.
 /* eslint-disable n/no-top-level-await -- A script Node.js runs, never a module anything imports */
 import { availableParallelism } from 'node:os';
 import { pool } from './lib/pool.js';
