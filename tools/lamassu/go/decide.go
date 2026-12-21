@@ -8,15 +8,121 @@ import (
 
 // Deciding rows and views in tiers (SPEC.md sections 7.4 and 8).
 
-// prepared is a row as a call read it: a snapshot of the columns it needs as given (for code rules and the rows it
-// returns), the same columns as rules read them, and its key.
+// layout is the columns a call reads from its rows, in the order it reads them, shared by every row prepared for the
+// call: a prepared row holds its columns' values in this order, and a map is built from it only where a row or key
+// leaves the gate.
+type layout struct {
+	resource *compiledResource
+	columns  []string
+	// at is, by a column's index in the resource, its position in columns, or -1 when the call doesn't read it.
+	at []int
+	// keyAt are the key columns' positions, in key order: every layout holds the key. keyFirst is a layout that starts
+	// with the key, in key order.
+	keyAt    []int
+	keyFirst bool
+}
+
+// newLayout is the layout of some of a resource's columns, each once, the key among them.
+func newLayout(resource *compiledResource, columns []string) *layout {
+	positions := make([]int, len(resource.columnNames))
+	for index := range positions {
+		positions[index] = -1
+	}
+
+	for position, column := range columns {
+		positions[resource.index[column]] = position
+	}
+
+	keyAt := make([]int, len(resource.key))
+	keyFirst := true
+
+	for index, column := range resource.key {
+		keyAt[index] = positions[resource.index[column]]
+		keyFirst = keyFirst && keyAt[index] == index
+	}
+
+	return &layout{resource: resource, columns: columns, at: positions, keyAt: keyAt, keyFirst: keyFirst}
+}
+
+// position is a column's position in the layout, or -1 when the call doesn't read it.
+func (l *layout) position(column string) int {
+	return l.at[l.resource.index[column]]
+}
+
+// valueAt is the value at a position of a row's values: null for a column the call doesn't read, as a map without it
+// reads.
+func valueAt(values []any, position int) any {
+	if position < 0 || position >= len(values) {
+		return nil
+	}
+
+	return values[position]
+}
+
+// prepared is a row as a call read it, in the call's layout: the columns it needs as rules read them, the same columns
+// as given (for code rules and the rows it returns), and its key's id.
 type prepared struct {
-	snapshot map[string]any
-	values   map[string]any
-	key      map[string]any
+	layout   *layout
+	values   []any
+	snapshot []any
 	keyID    string
-	// after are, for the rules of an update that see the change, the columns as the update leaves them.
-	after map[string]any
+	// after are, for the rules of an update that see the change, the columns as the update leaves them, in the row's
+	// layout: both rows of an update hold every column.
+	after []any
+}
+
+// value is what rules read of a column.
+func (r *prepared) value(column string) any {
+	return valueAt(r.values, r.layout.position(column))
+}
+
+// valuesOf are what rules read of some columns, in order.
+func (r *prepared) valuesOf(columns []string) []any {
+	out := make([]any, len(columns))
+	for index, column := range columns {
+		out[index] = r.value(column)
+	}
+
+	return out
+}
+
+// keyValues are the key's columns as rules read them, in key order, never to be changed: they may be the row's own.
+func (r *prepared) keyValues() []any {
+	if r.layout.keyFirst {
+		return r.values[:len(r.layout.keyAt):len(r.layout.keyAt)]
+	}
+
+	out := make([]any, len(r.layout.keyAt))
+	for index, position := range r.layout.keyAt {
+		out[index] = r.values[position]
+	}
+
+	return out
+}
+
+// key is the row's key, as rules read it, in a map of its own.
+func (r *prepared) key() map[string]any {
+	return keyMap(r.layout.resource.key, r.keyValues())
+}
+
+// pick is some columns of the row as given, in a map of its own.
+func (r *prepared) pick(columns []string) map[string]any {
+	out := make(map[string]any, len(columns))
+	for _, column := range columns {
+		out[column] = valueAt(r.snapshot, r.layout.position(column))
+	}
+
+	return out
+}
+
+// keyMap is a map of columns to their values, in order: a key, or a position.
+func keyMap(columns []string, values []any) map[string]any {
+	out := make(map[string]any, len(columns))
+	for index, column := range columns {
+		out[column] = values[index]
+	}
+
+	return out
 }
 
 // failure builds the error for a bad column of a row: a row error for rows handed in, a loader error for loaded rows,
@@ -39,31 +145,30 @@ func keyFailure(column, message string) error {
 	return usageError("key %s %s", column, message)
 }
 
-// prepare reads the columns a call needs from a row, each once, checking each against its declared type.
-func prepare(resource *compiledResource, row map[string]any, columns []string, fail failure) (*prepared, error) {
+// prepare reads the columns of a layout from a row, each once and in order, checking each against its declared type.
+func prepare(columns *layout, row map[string]any, fail failure) (*prepared, error) {
 	if row == nil {
 		return nil, fail("*", "must be an object, not nil")
 	}
 
-	out := &prepared{
-		snapshot: make(map[string]any, len(columns)), values: make(map[string]any, len(columns)), key: nil, keyID: "",
-		after: nil,
-	}
+	// The values and the snapshot share one allocation
+	count := len(columns.columns)
+	both := make([]any, count+count)
+	out := &prepared{layout: columns, values: both[:count:count], snapshot: both[count:], keyID: "", after: nil}
 
-	for _, column := range columns {
+	for position, column := range columns.columns {
 		value, present := row[column]
 
-		read, message := checkValue(resource.columns[column], value, present)
+		read, message := checkValue(columns.resource.columns[column], value, present)
 		if message != "" {
 			return nil, fail(column, message)
 		}
 
-		out.values[column] = read.value
-		out.snapshot[column] = read.raw
+		out.values[position] = read.value
+		out.snapshot[position] = read.raw
 	}
 
-	out.key = pick(out.values, resource.key)
-	out.keyID = idOf(columnValues(out.values, resource.key))
+	out.keyID = idOf(out.keyValues())
 
 	return out, nil
 }
@@ -176,7 +281,7 @@ func (c *call) ran(code *compiledCode, row *prepared) {
 	use := c.code[index]
 	if !use.seen[row.keyID] {
 		use.seen[row.keyID] = true
-		use.keys = append(use.keys, row.key)
+		use.keys = append(use.keys, row.key())
 	}
 }
 
@@ -399,7 +504,7 @@ func (e *evaluation) hasPending(rules []*ruleState, waiting bool) bool {
 // isNullTarget reports whether a delegation points to no row from a row: a via value is null.
 func isNullTarget(entry *tierEntry, row *prepared) bool {
 	for _, column := range entry.via {
-		if row.values[column] == nil {
+		if row.value(column) == nil {
 			return true
 		}
 	}
@@ -409,15 +514,9 @@ func isNullTarget(entry *tierEntry, row *prepared) bool {
 
 // targetKey is the key a delegation points to from a row whose via values aren't null.
 func (e *evaluation) targetKey(entry *tierEntry, row *prepared) keyRef {
-	values := columnValues(row.values, entry.via)
-	target := e.gate.policy.resources[entry.resource]
-	key := make(map[string]any, len(values))
+	values := row.valuesOf(entry.via)
 
-	for index, column := range target.key {
-		key[column] = values[index]
-	}
-
-	return keyRef{id: idOf(values), key: key}
+	return keyRef{id: idOf(values), values: values}
 }
 
 func loadedFact(value, raw any) fact {
@@ -483,7 +582,7 @@ func (e *evaluation) factOf(row *prepared, tier int) fact {
 	case TierViewer:
 		return slotFact(memo.viewer[entry.name])
 	case TierRow:
-		return slotFact(memo.facts[e.resource.name+"."+entry.name][idOf(columnValues(row.values, entry.key))])
+		return slotFact(memo.facts[e.resource.name+"."+entry.name][idOf(row.valuesOf(entry.key))])
 	case TierVisible:
 	}
 
@@ -493,7 +592,7 @@ func (e *evaluation) factOf(row *prepared, tier int) fact {
 		return standingFact(standing, ok)
 	}
 
-	standing, ok := memo.visible[e.visibleID(entry.viewID(), idOf(columnValues(row.values, entry.via)))]
+	standing, ok := memo.visible[e.visibleID(entry.viewID(), idOf(row.valuesOf(entry.via)))]
 
 	return standingFact(standing, ok)
 }
@@ -722,11 +821,12 @@ func (e *evaluation) load(ctx context.Context, entry *tierEntry, rows []*prepare
 
 	target := e.gate.policy.resources[entry.resource]
 	view := target.views[entry.view]
-	columns := columnsFor(target, []*compiledView{view}, modeNormal).items
 
 	if entry.self {
-		return e.loadSelf(ctx, target, view, columns, rows)
+		return e.loadSelf(ctx, target, view, rows)
 	}
+
+	columns := newLayout(target, columnsFor(target, []*compiledView{view}, modeNormal).items)
 
 	for {
 		targets := e.claimTargets(entry, view, rows)
@@ -796,7 +896,7 @@ func (e *evaluation) claimTargets(entry *tierEntry, view *compiledView, rows []*
 // and records each key's standing (false for a key with no row). It releases its claims however it ends, recording
 // nothing when it fails, so a call awaiting one decides it itself, as a call made after the failure would.
 func (e *evaluation) loadDelegation(ctx context.Context, target *compiledResource, view *compiledView,
-	columns []string, claimed targets,
+	columns *layout, claimed targets,
 ) error {
 	var standings map[string]partial
 
@@ -812,7 +912,7 @@ func (e *evaluation) loadDelegation(ctx context.Context, target *compiledResourc
 
 	for _, key := range claimed.keys {
 		if row := loaded[key.id]; row != nil {
-			targetRow, err := prepare(target, row, columns, loaderFailure(target.name))
+			targetRow, err := prepare(columns, row, loaderFailure(target.name))
 			if err != nil {
 				return err
 			}
@@ -841,16 +941,15 @@ func (e *evaluation) loadDelegation(ctx context.Context, target *compiledResourc
 	return nil
 }
 
-func (e *evaluation) loadSelf(ctx context.Context, target *compiledResource, view *compiledView, columns []string,
-	rows []*prepared,
+func (e *evaluation) loadSelf(ctx context.Context, target *compiledResource, view *compiledView, rows []*prepared,
 ) error {
 	pairs := make([]pair, len(rows))
 
-	// The row's snapshot already holds, checked, every column the view's rules read (see columnsFor)
+	// The row already holds, checked, every column the view's rules read (see columnsFor), and no rule of a view reads
+	// the row after an update
 	for index, row := range rows {
 		pairs[index] = pair{row: &prepared{
-			snapshot: pick(row.snapshot, columns), values: pick(row.values, columns), key: row.key, keyID: row.keyID,
-			after: nil,
+			layout: row.layout, values: row.values, snapshot: row.snapshot, keyID: row.keyID, after: nil,
 		}, view: view}
 	}
 
@@ -915,7 +1014,7 @@ func reasonsOf(decided *decision, denies, allows []*ruleState) []string {
 
 // verdict is a decided unit's verdict (SPEC.md section 8), built only for the calls that return or read one.
 func (u *unit) verdict() Verdict {
-	return verdictOf(u.resource, u.row.key, u.view.name, u.decided, u.denies, u.allows)
+	return verdictOf(u.resource, u.row.key(), u.view.name, u.decided, u.denies, u.allows)
 }
 
 func verdictOf(resource string, key map[string]any, view string, decided *decision, denies, allows []*ruleState,

@@ -371,7 +371,9 @@ func (a *analyzer) compileWrites(scope *resourceScope, resource *compiledResourc
 	tiers := slices.Concat(resource.tiers, scope.buildTiers(extra, reads.denyReferenced))
 	tierOf := tierNumbers(tiers)
 
-	compiler := &ruleCompiler{scope: scope, tiers: tiers, tierOf: tierOf, code: a.compileCode(resource, tierOf)}
+	compiler := &ruleCompiler{
+		scope: scope, index: resource.index, tiers: tiers, tierOf: tierOf, code: a.compileCode(resource, tierOf),
+	}
 	compiled := map[string]*compiledRule{}
 
 	for index, site := range sites {

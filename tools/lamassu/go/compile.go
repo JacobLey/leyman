@@ -27,6 +27,8 @@ const (
 type argument struct {
 	from   operandFrom
 	column string
+	// index is a column's index in its resource (see compiledResource.index).
+	index int
 	// tier is a fact's.
 	tier     int
 	field    string
@@ -304,14 +306,19 @@ func (s *resourceScope) collectVisible(condition *conditionDoc, pointer string, 
 
 // ruleCompiler compiles rules against one tier list.
 type ruleCompiler struct {
-	scope  *resourceScope
+	scope *resourceScope
+	// index is the resource's column indexes.
+	index  map[string]int
 	tiers  []*tierEntry
 	tierOf map[string]int
 	code   map[string]*compiledCode
 }
 
 func (c *ruleCompiler) operand(operand operandDoc, pointer string) (argument, argType, error) {
-	arg := argument{from: operand.from, column: operand.name, tier: 0, field: "", hasField: false, value: nil}
+	arg := argument{
+		from: operand.from, column: operand.name, index: c.index[operand.name], tier: 0, field: "", hasField: false,
+		value: nil,
+	}
 
 	switch operand.from {
 	case fromColumn, fromAfter:
@@ -357,7 +364,9 @@ func (c *ruleCompiler) factOperand(operand operandDoc, arg argument, pointer str
 }
 
 func literalArgument(operand operandDoc) (argument, argType, error) {
-	arg := argument{from: fromLiteral, column: "", tier: 0, field: "", hasField: false, value: operand.literal}
+	arg := argument{
+		from: fromLiteral, column: "", index: 0, tier: 0, field: "", hasField: false, value: operand.literal,
+	}
 
 	if operand.isSet {
 		elements, _ := operand.literal.([]any)

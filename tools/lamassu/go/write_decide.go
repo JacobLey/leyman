@@ -115,7 +115,7 @@ func (p *planner) referenceSteps(op *compiledOp, after *prepared, isWritten func
 	steps := []writeStep{}
 
 	for _, reference := range p.writes.references {
-		if isWritten(reference.column) && after.values[reference.column] != nil {
+		if isWritten(reference.column) && after.value(reference.column) != nil {
 			steps = append(steps, ruleStep(p.resource, op, "reference:"+reference.column, after, reference.set))
 		}
 	}
@@ -143,9 +143,9 @@ func (p *planner) remove(before *prepared) *writePlan {
 // and `after` the row as the update leaves it; enter rules and references read the row as it is left.
 func (p *planner) update(writeOp *compiledOp, before, after *prepared) *writePlan {
 	change := &prepared{
-		snapshot: before.snapshot, values: before.values, key: before.key, keyID: before.keyID, after: after.values,
+		layout: before.layout, values: before.values, snapshot: before.snapshot, keyID: before.keyID, after: after.values,
 	}
-	isChanged := func(column string) bool { return !sameValue(before.values[column], after.values[column]) }
+	isChanged := func(column string) bool { return !sameValue(before.value(column), after.value(column)) }
 	steps := []writeStep{ruleStep(p.resource, writeOp, keyUpdate, change, p.writes.update)}
 
 	for _, group := range writeOp.groups {
@@ -172,12 +172,12 @@ func (p *planner) groupSteps(writeOp *compiledOp, group *compiledGroup, change, 
 		column := group.columns[0]
 		check := "transition:" + group.name
 
-		if set, ok := group.pairs[idOf([]any{change.values[column], after.values[column]})]; ok {
+		if set, ok := group.pairs[idOf([]any{change.value(column), after.value(column)})]; ok {
 			return []writeStep{ruleStep(p.resource, writeOp, check, change, set)}
 		}
 
 		return []writeStep{{check: check, pair: pair{row: nil, view: nil}, fixed: &WriteVerdict{
-			Resource: p.resource.name, Key: change.key, Op: writeOp.name, Check: check, Decision: DecisionDeny,
+			Resource: p.resource.name, Key: change.key(), Op: writeOp.name, Check: check, Decision: DecisionDeny,
 			DecidedBy: DecidedBy{Kind: DecidedByNoTransition, Rule: ""}, Definite: true, Tier: 0, Rules: []RuleOutcome{},
 			Reasons: []string{},
 		}}}
@@ -338,8 +338,8 @@ func changedColumns(before, after *prepared, patch map[string]any) map[string]an
 	set := map[string]any{}
 
 	for column := range patch {
-		if !sameValue(before.values[column], after.values[column]) {
-			set[column] = after.snapshot[column]
+		if !sameValue(before.value(column), after.value(column)) {
+			set[column] = valueAt(after.snapshot, after.layout.position(column))
 		}
 	}
 

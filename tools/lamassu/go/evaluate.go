@@ -149,9 +149,9 @@ func (e *env) readFact(arg argument) reading {
 func (e *env) read(arg argument) reading {
 	switch arg.from {
 	case fromColumn:
-		return valueReading(e.row.values[arg.column])
+		return valueReading(valueAt(e.row.values, e.row.layout.at[arg.index]))
 	case fromAfter:
-		return valueReading(e.row.after[arg.column])
+		return valueReading(valueAt(e.row.after, e.row.layout.at[arg.index]))
 	case fromLiteral:
 		return valueReading(arg.value)
 	case fromNow:
@@ -277,10 +277,7 @@ func (e *env) runCode(code *compiledCode) (partial, error) {
 		return waitingOn(deps...), nil
 	}
 
-	row := map[string]any{}
-	for _, column := range code.columns {
-		row[column] = e.row.snapshot[column]
-	}
+	row := e.row.pick(code.columns)
 
 	// The call audits each code rule as it starts running
 	e.evaluation.call.ran(code, e.row)

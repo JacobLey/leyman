@@ -45,9 +45,15 @@ type compiledResource struct {
 	key         []string
 	columns     map[string]*valueType
 	columnNames []string
-	immutable   map[string]bool
-	rowFacts    map[string]*factDoc
-	code        map[string]*compiledCode
+	// index is each column's position in columnNames, which rules read a column by.
+	index map[string]int
+	// all is the layout of every column, in code-unit order: a write checks a row whole, and reports the first column
+	// at fault in this order. keyOnly is the key's.
+	all       *layout
+	keyOnly   *layout
+	immutable map[string]bool
+	rowFacts  map[string]*factDoc
+	code      map[string]*compiledCode
 	// tiers are the resource's: tier i loads tiers[i-1].
 	tiers     []*tierEntry
 	views     map[string]*compiledView
@@ -476,13 +482,20 @@ func (a *analyzer) compileResource(name string, draft *resourceDraft) (*compiled
 
 	tiers := scope.buildTiers(reads.referenced, reads.denyReferenced)
 	resource := &compiledResource{
-		name: name, doc: doc, key: doc.key, columns: doc.columns, columnNames: sortedKeys(doc.columns),
-		immutable: draft.immutable, rowFacts: draft.rowFacts, code: nil, tiers: tiers,
+		name: name, doc: doc, key: doc.key, columns: doc.columns, columnNames: sortedKeys(doc.columns), index: nil,
+		all: nil, keyOnly: nil, immutable: draft.immutable, rowFacts: draft.rowFacts, code: nil, tiers: tiers,
 		views: map[string]*compiledView{}, viewNames: sortedKeys(doc.views), writes: nil,
 	}
+
+	resource.index = make(map[string]int, len(resource.columnNames))
+	for index, column := range resource.columnNames {
+		resource.index[column] = index
+	}
+
+	resource.all, resource.keyOnly = newLayout(resource, resource.columnNames), newLayout(resource, resource.key)
 	tierOf := tierNumbers(tiers)
 	resource.code = a.compileCode(resource, tierOf)
-	compiler := &ruleCompiler{scope: scope, tiers: tiers, tierOf: tierOf, code: resource.code}
+	compiler := &ruleCompiler{scope: scope, index: resource.index, tiers: tiers, tierOf: tierOf, code: resource.code}
 
 	rules := make([]*compiledRule, len(sites))
 	for index, site := range sites {

@@ -333,20 +333,26 @@ func (g *Gate) viewerFact(ctx context.Context, entry *tierEntry) (checked, error
 	return read, nil
 }
 
-// callLoader calls a batched loader, checking it answered every key in order.
-func (g *Gate) callLoader(ctx context.Context, name string, loader BatchLoader, keys []map[string]any) ([]Answer,
-	error,
+// callLoader calls a batched loader with keys of some columns, given as their values, checking it answered every key
+// in order.
+func (g *Gate) callLoader(ctx context.Context, name string, loader BatchLoader, columns []string, keys [][]any) (
+	[]Answer, error,
 ) {
 	// The loader gets keys of its own, so a change it makes to one reaches nothing the gate holds
-	answers, err := loader(ctx, g.loaderContext(), cloneRows(keys))
+	given := make([]map[string]any, len(keys))
+	for index, values := range keys {
+		given[index] = keyMap(columns, values)
+	}
+
+	answers, err := loader(ctx, g.loaderContext(), given)
 	if err != nil {
 		return nil, err
 	}
 
-	for index, key := range keys {
+	for index, values := range keys {
 		if index >= len(answers) || !answers[index].Answered {
 			return nil, loaderError(name, "didn't answer key %s (nil is an answer only with Answered set; a missing "+
-				"one fails closed)", jsonText(key))
+				"one fails closed)", jsonText(keyMap(columns, values)))
 		}
 	}
 
@@ -357,15 +363,16 @@ func (g *Gate) callLoader(ctx context.Context, name string, loader BatchLoader, 
 	return answers, nil
 }
 
-// wanted are the keys a load asks for, each once, in the order first needed, and the slots it settles.
+// wanted are the keys a load asks for, each once, in the order first needed, as the values of their columns, and the
+// slots it settles.
 type wanted[T any] struct {
 	load  *load
 	ids   []string
-	keys  []map[string]any
+	keys  [][]any
 	slots []*slot[T]
 }
 
-func (w *wanted[T]) add(keyID string, key map[string]any, loading *slot[T]) {
+func (w *wanted[T]) add(keyID string, key []any, loading *slot[T]) {
 	if w.load == nil {
 		w.load = newLoad()
 	}
@@ -389,17 +396,16 @@ func (w *wanted[T]) fill(values []T, err error) {
 	close(w.load.done)
 }
 
-// isUnmatched reports whether a relational fact's key matches no row of its relation: a key column of the row is
-// null, or the relation matches the subject and there is none (SPEC.md section 7.5).
-func (g *Gate) isUnmatched(entry *tierEntry, row map[string]any) bool {
+// isUnmatched reports whether a relational fact's key, given as the values of its columns, matches no row of its
+// relation: a key column of the row is null, or the relation matches the subject and there is none (SPEC.md section
+// 7.5).
+func (g *Gate) isUnmatched(entry *tierEntry, key []any) bool {
 	if entry.relation == "" {
 		return false
 	}
 
-	for _, column := range entry.key {
-		if row[column] == nil {
-			return true
-		}
+	if slices.Contains(key, nil) {
+		return true
 	}
 
 	return entry.relation == relationKeyAndSubject && g.checked.subject == nil
@@ -418,31 +424,17 @@ func absentOf(typ *valueType) checked {
 	return checked{value: false, raw: false}
 }
 
-func pick(values map[string]any, columns []string) map[string]any {
-	out := make(map[string]any, len(columns))
-	for _, column := range columns {
-		out[column] = values[column]
-	}
-
-	return out
-}
-
-func columnValues(values map[string]any, columns []string) []any {
-	out := make([]any, len(columns))
-	for index, column := range columns {
-		out[index] = values[column]
-	}
-
-	return out
-}
-
 // loadRowFact loads a row fact for the distinct keys of some rows that no call has asked for yet, in the order of the
 // rows, and awaits every key the rows need, including those another call is loading.
 func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entry *tierEntry, rows []*prepared) error {
 	factID := resource.name + "." + entry.name
 	needed := make([]*slot[checked], len(rows))
 	ids := make([]string, len(rows))
+	keys := make([][]any, len(rows))
 	asking := wanted[checked]{load: nil, ids: nil, keys: nil, slots: nil}
+
+	// A fact keyed by the row's key has the row's key values and id
+	isRowKey := slices.Equal(entry.key, resource.key)
 
 	g.memo.mu.Lock()
 	byKey := slotsOf(g.memo.facts, factID)
@@ -452,7 +444,13 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 	fresh := 0
 
 	for index, row := range rows {
-		ids[index] = idOf(columnValues(row.values, entry.key))
+		if isRowKey {
+			keys[index], ids[index] = row.keyValues(), row.keyID
+		} else {
+			keys[index] = row.valuesOf(entry.key)
+			ids[index] = idOf(keys[index])
+		}
+
 		if _, ok := byKey[ids[index]]; !ok {
 			byKey[ids[index]] = nil
 			fresh++
@@ -461,10 +459,7 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 
 	batch := make([]slot[checked], fresh)
 
-	// A fact keyed by the row's key asks with the key the row already holds, which is the same map pick would build
-	isRowKey := slices.Equal(entry.key, resource.key)
-
-	for index, row := range rows {
+	for index := range rows {
 		loading := byKey[ids[index]]
 
 		if loading == nil {
@@ -472,17 +467,12 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 			batch = batch[1:]
 			byKey[ids[index]] = loading
 
-			if g.isUnmatched(entry, row.values) {
+			if g.isUnmatched(entry, keys[index]) {
 				// A null key matches no row of the relation, as `NULL = x` never holds in SQL: the absent value,
 				// without asking the loader
 				loading.value = absentOf(entry.typ)
 			} else {
-				key := row.key
-				if !isRowKey {
-					key = pick(row.values, entry.key)
-				}
-
-				asking.add(ids[index], key, loading)
+				asking.add(ids[index], keys[index], loading)
 			}
 		}
 
@@ -513,7 +503,7 @@ func (g *Gate) answerFacts(ctx context.Context, factID, resource string, entry *
 		}
 	}()
 
-	answers, err := g.callLoader(ctx, factID, g.sources.rowFact(resource, entry.name), asking.keys)
+	answers, err := g.callLoader(ctx, factID, g.sources.rowFact(resource, entry.name), entry.key, asking.keys)
 	if err != nil {
 		return nil, err
 	}
@@ -532,10 +522,10 @@ func (g *Gate) answerFacts(ctx context.Context, factID, resource string, entry *
 	return values, nil
 }
 
-// keyRef is a key to load a row by: its id and its columns, as rules read them.
+// keyRef is a key to load a row by: its id and its columns' values as rules read them, in key order.
 type keyRef struct {
-	id  string
-	key map[string]any
+	id     string
+	values []any
 }
 
 // loadRows loads rows by key through the resource's loader, memoized for the gate: keys another call is loading are
@@ -596,7 +586,7 @@ func unasked(byKey map[string]*slot[map[string]any], keys []keyRef) wanted[map[s
 		if _, ok := byKey[key.id]; !ok && !asked[key.id] {
 			asked[key.id] = true
 			out.ids = append(out.ids, key.id)
-			out.keys = append(out.keys, key.key)
+			out.keys = append(out.keys, key.values)
 		}
 	}
 
@@ -628,7 +618,7 @@ func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loade
 		}
 	}()
 
-	answers, err := g.callLoader(ctx, resource.name, loader, asking.keys)
+	answers, err := g.callLoader(ctx, resource.name, loader, resource.key, asking.keys)
 	if err != nil {
 		return nil, err
 	}
@@ -649,7 +639,7 @@ func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loade
 
 		if !isRow || keyIDOf(resource, row) != asking.ids[index] {
 			return nil, loaderError(resource.name, "answered key %s with a row of another key",
-				jsonText(asking.keys[index]))
+				jsonText(keyMap(resource.key, asking.keys[index])))
 		}
 
 		rows[index] = row

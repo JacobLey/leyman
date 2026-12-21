@@ -219,12 +219,6 @@ func sameValue(left, right any) bool {
 	return true
 }
 
-// allColumns are a resource's columns in code-unit order: a write checks a row whole, and reports the first column at
-// fault in this order.
-func allColumns(resource *compiledResource) []string {
-	return slices.SortedFunc(slices.Values(resource.columnNames), byCodeUnit)
-}
-
 func kindOf(op *compiledOp) WriteKind {
 	if op.name == keyCreate || op.name == keyDelete {
 		return WriteKind(op.name)
@@ -321,7 +315,7 @@ func newRow(resource *compiledResource, row map[string]any, index *int) (*prepar
 
 	invalid := invalidAt(index)
 
-	prepared, err := prepare(resource, row, allColumns(resource), func(column, message string) error {
+	prepared, err := prepare(resource.all, row, func(column, message string) error {
 		if _, ok := row[column]; !ok {
 			message = "is missing: a new row holds every column"
 		}
@@ -373,10 +367,10 @@ func checkPatch(resource *compiledResource, writeOp *compiledOp, patch map[strin
 
 // merged is the row an update leaves: the row as it is with the patch's columns set, every value checked already.
 func merged(resource *compiledResource, before *prepared, patch map[string]any) *prepared {
-	row := maps.Clone(before.snapshot)
+	row := before.pick(resource.columnNames)
 	maps.Copy(row, patch)
 
-	after, _ := prepare(resource, row, allColumns(resource), invalidAt(nil))
+	after, _ := prepare(resource.all, row, invalidAt(nil))
 
 	return after
 }
@@ -385,7 +379,7 @@ func merged(resource *compiledResource, before *prepared, patch map[string]any) 
 func (g *Gate) loadWriteRows(ctx context.Context, resource *compiledResource, keys []*prepared) ([]*prepared, error) {
 	refs := make([]keyRef, len(keys))
 	for index, key := range keys {
-		refs[index] = keyRef{id: key.keyID, key: key.key}
+		refs[index] = keyRef{id: key.keyID, values: key.keyValues()}
 	}
 
 	loaded, err := g.loadRows(ctx, resource, refs)
@@ -401,7 +395,7 @@ func (g *Gate) loadWriteRows(ctx context.Context, resource *compiledResource, ke
 			continue
 		}
 
-		if out[index], err = prepare(resource, row, allColumns(resource), loaderFailure(resource.name)); err != nil {
+		if out[index], err = prepare(resource.all, row, loaderFailure(resource.name)); err != nil {
 			return nil, err
 		}
 	}
@@ -674,7 +668,7 @@ func (p *parsedWrite) checkTargets(resource *compiledResource, request writeFiel
 
 	for _, target := range targets {
 		if seen[target.keyID] {
-			return nil, usageError("the key %s is written twice", jsonText(target.key))
+			return nil, usageError("the key %s is written twice", jsonText(target.key()))
 		}
 
 		seen[target.keyID] = true
@@ -733,7 +727,7 @@ func (g *Gate) decideParsed(ctx context.Context, current *call, resource *compil
 	rows := make([]writeRow, len(parsed.targets))
 
 	for index, target := range parsed.targets {
-		rows[index] = writeRow{key: target.key, before: befores[index], plan: func(before *prepared) *writePlan {
+		rows[index] = writeRow{key: target.key(), before: befores[index], plan: func(before *prepared) *writePlan {
 			switch {
 			case parsed.kind == keyCreate:
 				return planner.create(target)
@@ -810,7 +804,7 @@ func (g *Gate) decideUpsert(ctx context.Context, current *call, checked *checked
 	}
 
 	decided, err := g.decideRows(ctx, current, checked.planner, writeOp, []writeRow{{
-		key: row.key, before: befores[0], plan: func(found *prepared) *writePlan {
+		key: row.key(), before: befores[0], plan: func(found *prepared) *writePlan {
 			if found == nil {
 				return checked.planner.create(row)
 			}

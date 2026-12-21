@@ -475,7 +475,7 @@ func (t *PostgresTranslator) Page(scope Scope, options PageQueryOptions) (Postgr
 	var after *prepared
 
 	if options.After != nil {
-		after, err = prepare(resource, options.After, positionColumns(resource, order),
+		after, err = prepare(newLayout(resource, positionColumns(resource, order)), options.After,
 			func(column, message string) error {
 				return usageError("After must hold the position: %s %s", column, message)
 			})
@@ -548,7 +548,7 @@ func (p *pageWriter) own(column string) string {
 
 // position is a value of the position as its column is compared: a time as `to_timestamp`.
 func (p *pageWriter) position(column string) string {
-	parameter := p.query.parameter(p.after.values[column])
+	parameter := p.query.parameter(p.after.value(column))
 	if slices.Contains(p.binding.Timestamptz, column) {
 		return "to_timestamp(" + parameter + " / 1000.0)"
 	}
@@ -599,7 +599,7 @@ func (p *pageWriter) afterSQL() string {
 func (p *pageWriter) beyond(entry PageOrder) (string, string) {
 	own := p.own(entry.Column)
 
-	if p.after.values[entry.Column] == nil {
+	if p.after.value(entry.Column) == nil {
 		if entry.Nulls == NullsFirst {
 			return own + " IS NOT NULL", own + " IS NULL"
 		}

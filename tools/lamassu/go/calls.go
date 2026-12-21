@@ -142,9 +142,10 @@ func (g *Gate) decide(ctx context.Context, resource *compiledResource, rows []ma
 	}
 
 	rowsRead := make([]*prepared, len(rows))
+	rowLayout := newLayout(resource, columns.items)
 
 	for index, row := range rows {
-		read, err := prepare(resource, row, columns.items, fail)
+		read, err := prepare(rowLayout, row, fail)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -186,7 +187,7 @@ func output(row *prepared, mine []*unit, required int) map[string]any {
 		}
 
 		for _, column := range decided.view.columns {
-			out[column] = row.snapshot[column]
+			out[column] = valueAt(row.snapshot, row.layout.position(column))
 		}
 	}
 
@@ -195,7 +196,7 @@ func output(row *prepared, mine []*unit, required int) map[string]any {
 	for _, decided := range mine[required:] {
 		grant := Grant{Granted: decided.decided.decision == DecisionAllow, Value: nil}
 		if grant.Granted {
-			grant.Value = pick(row.snapshot, decided.view.columns)
+			grant.Value = row.pick(decided.view.columns)
 		}
 
 		views[decided.view.name] = grant
@@ -313,7 +314,7 @@ func checkReadKey(resource *compiledResource, key map[string]any) (*prepared, er
 		}
 	}
 
-	return prepare(resource, key, resource.key, keyFailure)
+	return prepare(resource.keyOnly, key, keyFailure)
 }
 
 // Read loads a row by key through the resource's Load (memoized) and decides it. A row that doesn't exist and a row
@@ -333,7 +334,7 @@ func (g *Gate) Read(ctx context.Context, resource string, key map[string]any, vi
 		return ReadResult{}, err
 	}
 
-	loaded, err := g.loadRows(ctx, compiled, []keyRef{{id: checked.keyID, key: checked.key}})
+	loaded, err := g.loadRows(ctx, compiled, []keyRef{{id: checked.keyID, values: checked.keyValues()}})
 	if err != nil {
 		return ReadResult{}, err
 	}
@@ -411,13 +412,13 @@ func (g *Gate) FromCopies(ctx context.Context, resource string, copies []map[str
 
 		switch {
 		case slices.ContainsFunc(mine[:len(required)], isDecision(DecisionDeny)):
-			out.Denied = append(out.Denied, row.key)
+			out.Denied = append(out.Denied, row.key())
 		case !slices.ContainsFunc(mine, isDecision(DecisionRecheck)):
 			// No required view is denied or recheck, so every one is allowed
 			out.Allowed = append(out.Allowed, output(row, mine, len(required)))
 		default:
 			// A required view, or an optional one, can't be decided from the copy
-			out.Recheck = append(out.Recheck, row.key)
+			out.Recheck = append(out.Recheck, row.key())
 		}
 	}
 
@@ -479,13 +480,13 @@ func (g *Gate) loadKeys(ctx context.Context, resource *compiledResource, keys []
 	refs := make([]keyRef, len(keys))
 
 	for index, key := range keys {
-		read, err := prepare(resource, key, resource.key, keyFailure)
+		read, err := prepare(resource.keyOnly, key, keyFailure)
 		if err != nil {
 			return nil, nil, err
 		}
 
 		checked[index] = read
-		refs[index] = keyRef{id: read.keyID, key: read.key}
+		refs[index] = keyRef{id: read.keyID, values: read.keyValues()}
 	}
 
 	loaded, err := g.loadRows(ctx, resource, refs)
@@ -517,7 +518,7 @@ func (g *Gate) deniedByKeys(resource *compiledResource, keys []*prepared, loaded
 	for _, key := range keys {
 		if loaded[key.keyID] == nil {
 			for _, view := range required {
-				denied = append(denied, g.notFoundVerdict(resource, key.key, view))
+				denied = append(denied, g.notFoundVerdict(resource, key.key(), view))
 			}
 
 			continue
@@ -569,12 +570,12 @@ func (g *Gate) UnsafeBypass(ctx context.Context, resource string, rows []map[str
 	keys := make([]map[string]any, len(rows))
 
 	for index, row := range rows {
-		read, err := prepare(compiled, row, compiled.key, rowFailure(compiled.name))
+		read, err := prepare(compiled.keyOnly, row, rowFailure(compiled.name))
 		if err != nil {
 			return nil, err
 		}
 
-		keys[index] = read.key
+		keys[index] = read.key()
 	}
 
 	entry := g.entry(AuditBypass)

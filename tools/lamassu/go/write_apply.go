@@ -181,11 +181,11 @@ func (g *Gate) Apply(ctx context.Context, approval *Approval, applier Applier) (
 	for _, entry := range held.entries {
 		row := ApplierRow{Key: cloneRow(entry.key), Row: nil, Set: cloneRow(entry.set), Before: nil}
 		if entry.before != nil {
-			row.Before = cloneRow(entry.before.snapshot)
+			row.Before = cloneRow(entry.before.pick(held.resource.columnNames))
 		}
 
 		if input.Kind == keyCreate {
-			row.Row = cloneRow(entry.after.snapshot)
+			row.Row = cloneRow(entry.after.pick(held.resource.columnNames))
 		}
 
 		input.Rows = append(input.Rows, row)
@@ -206,7 +206,7 @@ func checkWritten(held *heldWrite, kind WriteKind, written []map[string]any) (Ap
 			len(held.entries), len(written))
 	}
 
-	columns := allColumns(held.resource)
+	columns := held.resource.all
 
 	for index, entry := range held.entries {
 		answer := written[index]
@@ -216,7 +216,7 @@ func checkWritten(held *heldWrite, kind WriteKind, written []map[string]any) (Ap
 
 		where := fmt.Sprintf("row %d (%s)", index, jsonText(entry.key))
 
-		got, err := prepare(held.resource, answer, columns, func(column, message string) error {
+		got, err := prepare(columns, answer, func(column, message string) error {
 			return applyError(name, "%s: %s %s", where, column, message)
 		})
 		if err != nil {
@@ -228,8 +228,8 @@ func checkWritten(held *heldWrite, kind WriteKind, written []map[string]any) (Ap
 			expected = entry.before
 		}
 
-		for _, column := range columns {
-			if !sameValue(got.values[column], expected.values[column]) {
+		for _, column := range columns.columns {
+			if !sameValue(got.value(column), expected.value(column)) {
 				return Applied{}, applyError(name, "%s: %s isn't what the approval holds, so the write isn't the one "+
 					"approved", where, column)
 			}

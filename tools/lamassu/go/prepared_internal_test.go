@@ -262,26 +262,26 @@ func plainOutput(snapshot map[string]any, mine []*unit, required int) map[string
 // The ways the tests reach a prepared row.
 
 func compactPrepare(resource *compiledResource, row map[string]any, columns []string) (*prepared, error) {
-	return prepare(resource, row, columns, rowFailure(resource.name))
+	return prepare(newLayout(resource, columns), row, rowFailure(resource.name))
 }
 
 func compactRead(resource *compiledResource, row *prepared, column string, after bool) any {
-	arg := argument{from: fromColumn, column: column, tier: 0, field: "", hasField: false, value: nil}
+	arg := argument{
+		from: fromColumn, column: column, index: resource.index[column], tier: 0, field: "", hasField: false, value: nil,
+	}
 	if after {
 		arg.from = fromAfter
 	}
-
-	_ = resource
 
 	return (&env{evaluation: nil, row: row, context: RuleContext{Now: 0, Subject: nil}}).read(arg).value
 }
 
 func compactKey(row *prepared) map[string]any {
-	return row.key
+	return row.key()
 }
 
 func compactSnapshot(row *prepared, columns []string) map[string]any {
-	return pick(row.snapshot, columns)
+	return row.pick(columns)
 }
 
 func compactChanged(resource *compiledResource, before, after *prepared, patch map[string]any) map[string]any {

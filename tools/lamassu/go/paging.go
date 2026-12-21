@@ -211,11 +211,13 @@ func (g *Gate) CountVisible(ctx context.Context, resource string, options CountO
 type walkStart struct {
 	keyID string
 	key   map[string]any
+	// positionID is the id of its position.
+	positionID string
 }
 
 // start checks a walk's arguments and opens its cursor.
 func (g *Gate) start(ctx context.Context, resource string, run *walk) (walkStart, error) {
-	none := walkStart{keyID: "", key: nil}
+	none := walkStart{keyID: "", key: nil, positionID: ""}
 
 	compiled, err := g.resourceOf(resource)
 	if err != nil {
@@ -252,7 +254,7 @@ func (g *Gate) start(ctx context.Context, resource string, run *walk) (walkStart
 
 func (g *Gate) openAfter(ctx context.Context, run *walk) (walkStart, error) {
 	resource, cursor, after := run.resource, run.cursor, run.after
-	none := walkStart{keyID: "", key: nil}
+	none := walkStart{keyID: "", key: nil, positionID: ""}
 
 	if !cursor.plain && (cursor.seal == nil || cursor.open == nil) {
 		return none, usageError("cursor must be SealedCursors, with functions that seal and open it, or " +
@@ -278,14 +280,14 @@ func (g *Gate) openAfter(ctx context.Context, run *walk) (walkStart, error) {
 			strings.Join(run.columns, ", "))
 	}
 
-	read, err := prepare(resource, position, run.columns, func(column, message string) error {
+	read, err := prepare(newLayout(resource, run.columns), position, func(column, message string) error {
 		return usageError("after %s %s", column, message)
 	})
 	if err != nil {
 		return none, err
 	}
 
-	return walkStart{keyID: read.keyID, key: pick(read.values, run.columns)}, nil
+	return walkStart{keyID: read.keyID, key: keyMap(run.columns, read.values), positionID: idOf(read.values)}, nil
 }
 
 // openPosition is the position a cursor names: a plain one as given, or a sealed one opened (nil when it isn't one).
@@ -321,7 +323,7 @@ func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error
 	cursor := start.key
 
 	if start.keyID != "" {
-		run.seen[start.keyID] = map[string]bool{run.positionID(start.key): true}
+		run.seen[start.keyID] = map[string]bool{start.positionID: true}
 	}
 
 	scope, err := g.deriveScope(ctx, run.resource, run.views.Required)
@@ -353,12 +355,12 @@ func (g *Gate) walk(ctx context.Context, resource string, run *walk) (any, error
 // take counts a batch's visible rows, up to a page's limit. It returns the position of the last candidate it looked
 // at, and whether the walk is done: at the limit, or at the end, when the next cursor is nil.
 func (w *walk) take(results []candidate, isLast bool) (map[string]any, bool) {
-	var cursor map[string]any
+	// Read from the row the fetcher returned, or the position it named, never from a row loaded
+	cursor := func(result candidate) map[string]any {
+		return keyMap(w.columns, result.row.valuesOf(w.columns))
+	}
 
 	for index, result := range results {
-		// Read from the row the fetcher returned, or the position it named, never from a row loaded
-		cursor = pick(result.row.values, w.columns)
-
 		if result.output != nil {
 			w.count++
 
@@ -374,7 +376,7 @@ func (w *walk) take(results []candidate, isLast bool) (map[string]any, bool) {
 				return nil, true
 			}
 
-			return cursor, true
+			return cursor(result), true
 		}
 	}
 
@@ -382,7 +384,8 @@ func (w *walk) take(results []candidate, isLast bool) (map[string]any, bool) {
 		return nil, true
 	}
 
-	return cursor, false
+	// A batch that isn't the last is full, so it has a last candidate
+	return cursor(results[len(results)-1]), false
 }
 
 // batch fetches and gates one batch of candidates, every one in order, a skipped one (see admit) never visible.
@@ -406,18 +409,14 @@ func (g *Gate) batch(ctx context.Context, run *walk, request CandidateRequest) (
 	return results, len(answer.list) < run.batchSize, nil
 }
 
-// positionID is the id of a position, from its columns as rules read them.
-func (w *walk) positionID(values map[string]any) string {
-	return idOf(columnValues(values, w.columns))
-}
-
 // admit records that the walk was handed a candidate's key at its position (SPEC.md section 7.7). It admits a key
 // the walk wasn't handed before, to be gated. A key handed before at another position only is a row whose order
 // values changed between fetches (only an ordered walk meets one, since an unordered position is the key): it was
 // gated where first handed, so it is skipped. A key handed before at this position is a fetcher that didn't advance,
 // which would loop or count a row twice: a loader error.
 func (w *walk) admit(row *prepared) (bool, error) {
-	position := w.positionID(row.values)
+	// A position's id, from its columns as rules read them
+	position := idOf(row.valuesOf(w.columns))
 
 	positions, isHanded := w.seen[row.keyID]
 	if !isHanded {
@@ -428,7 +427,7 @@ func (w *walk) admit(row *prepared) (bool, error) {
 
 	if positions[position] {
 		return false, loaderError(w.resource.name+" fetch", "returned the key %s again at a position it had: each "+
-			"batch must come after every position before it", jsonText(row.key))
+			"batch must come after every position before it", jsonText(row.key()))
 	}
 
 	positions[position] = true
@@ -534,9 +533,10 @@ func (g *Gate) loadCandidateKeys(ctx context.Context, resource *compiledResource
 	}
 
 	checked := make([]*prepared, len(keys))
+	positions := newLayout(resource, columns)
 
 	for index, key := range keys {
-		read, err := prepare(resource, key, columns, fail)
+		read, err := prepare(positions, key, fail)
 		if err != nil {
 			return nil, err
 		}
@@ -553,7 +553,7 @@ func (g *Gate) loadCandidateKeys(ctx context.Context, resource *compiledResource
 		}
 
 		if isAdmitted {
-			refs = append(refs, keyRef{id: read.keyID, key: read.key})
+			refs = append(refs, keyRef{id: read.keyID, values: read.keyValues()})
 		}
 	}
 
