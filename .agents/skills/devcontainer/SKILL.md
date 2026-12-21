@@ -98,6 +98,8 @@ The table is generated from [`leyman/main/scripts/parity.mjs`](../../../leyman/m
 
 <!-- fork-manifest:when dagger -->
 Dagger's own version has one source instead, `engineVersion` in `dagger/dagger.json`, which [`populate-versions`](../nx-tasks-reference/SKILL.md#populate-versions) writes, without its `v`, into `ARG DAGGER_VERSION` in `.devcontainer/Dockerfile` and `DAGGER_VERSION` in `.github/workflows/ci.yml`, `test-uncached.yml`, `comparison-report.yml` and `adoption-audits.yml`. To bump it, edit `engineVersion` and run `nx run @leyman/main:populate-versions` (or `verify`), which writes the rest and fails in CI on a copy that differs.
+
+Worktrees share the host's Docker, and a Dagger CLI removes every `dagger-engine-*` container but its own version's when it starts its engine ([`garbageCollectEngines`](https://github.com/dagger/dagger/blob/v0.21.12/engine/client/drivers/container.go#L342-L356)). So while worktrees are on different Dagger versions, starting Dagger in one kills a run in another, whose CLI then hangs with no error. After a bump, rebuild each worktree's devcontainer once it rebases; until then its CLI refuses the module (`module requires dagger v…`). To test a bump before then, start its engine under another name (`docker run -d --privileged --name <name> registry.dagger.io/engine:v<version>`) and point the new CLI at it with `_EXPERIMENTAL_DAGGER_RUNNER_HOST=docker-container://<name>`.
 <!-- fork-manifest:end -->
 <!-- @manual-end intro -->
 
