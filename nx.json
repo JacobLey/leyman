@@ -990,7 +990,7 @@
         "{workspaceRoot}/.coverage/project/{projectName}/tmp/unit"
       ],
       "dependsOn": [
-        "test:compile"
+        "test:fixtures"
       ]
     },
     "mocha-integration-test": {
@@ -1015,7 +1015,7 @@
         "{workspaceRoot}/.coverage/project/{projectName}/tmp/integration"
       ],
       "dependsOn": [
-        "test:compile"
+        "test:fixtures"
       ]
     },
     "vectors-test": {
@@ -1034,7 +1034,7 @@
       ],
       "outputs": [],
       "dependsOn": [
-        "test:compile"
+        "test:fixtures"
       ]
     },
     "vitest-unit-test": {
@@ -1056,7 +1056,7 @@
         "{workspaceRoot}/.coverage/project/{projectName}/tmp/unit"
       ],
       "dependsOn": [
-        "test:compile"
+        "test:fixtures"
       ]
     },
     "go-test": {
@@ -1075,7 +1075,7 @@
         }
       ],
       "dependsOn": [
-        "test:compile"
+        "test:fixtures"
       ],
       "outputs": [
         "{projectRoot}/cover.out"
@@ -1095,7 +1095,7 @@
         "{projectRoot}/coverage"
       ],
       "dependsOn": [
-        "test:compile"
+        "test:fixtures"
       ]
     },
     "coverage-report": {
@@ -1199,6 +1199,39 @@
       ],
       "dependsOn": [
         "test:_"
+      ]
+    },
+    "xmllint-verdicts": {
+      "executor": "nx:run-commands",
+      "options": {
+        "command": "node --enable-source-maps dist-test/xmllint-verdicts.js",
+        "cwd": "{projectRoot}"
+      },
+      "cache": true,
+      "inputs": [
+        {
+          "runtime": "node --version"
+        },
+        "{projectRoot}/test/suites.json",
+        "{projectRoot}/test/xmllint-verdicts.ts",
+        "{projectRoot}/test/lib/decode.ts",
+        "{projectRoot}/test/lib/pool.ts",
+        "{projectRoot}/test/lib/suites.ts",
+        "{projectRoot}/test/lib/verdicts.ts",
+        "{projectRoot}/test/lib/xmllint.ts",
+        "{projectRoot}/test/lib/xsdtests.ts",
+        {
+          "externalDependencies": [
+            "@rgrove/parse-xml",
+            "xmllint-wasm"
+          ]
+        }
+      ],
+      "outputs": [
+        "{projectRoot}/.verdicts"
+      ],
+      "dependsOn": [
+        "test:compile"
       ]
     },
     "populate-docs": {
@@ -1419,11 +1452,22 @@
         "__lifecycle": {}
       }
     },
-    "test:run": {
+    "test:fixtures": {
       "executor": "nx:noop",
       "outputs": [],
       "dependsOn": [
         "test:compile",
+        "xmllint-verdicts"
+      ],
+      "configurations": {
+        "__lifecycle": {}
+      }
+    },
+    "test:run": {
+      "executor": "nx:noop",
+      "outputs": [],
+      "dependsOn": [
+        "test:fixtures",
         "mocha-unit-test",
         "mocha-integration-test",
         "vectors-test",

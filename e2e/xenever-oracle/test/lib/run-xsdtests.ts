@@ -1,9 +1,11 @@
 import type { Outcome } from './outcome.js';
+import type { XmllintResult } from './xmllint.js';
 import type { OutsideReason, SchemaCase, Validity } from './xsdtests.js';
 import { availableParallelism } from 'node:os';
 import Path from 'node:path';
 import { loadOutcome, parseOutcome, readXml } from './outcome.js';
-import { xmllint } from './xmllint.js';
+import { pool } from './pool.js';
+import { readVerdicts, verdictOn } from './verdicts.js';
 import { readXsdTests, scanInstance, scanSchema } from './xsdtests.js';
 
 /**
@@ -45,40 +47,18 @@ export interface TestResult {
 }
 
 /**
- * Runs tasks with at most `limit` running at once.
- *
- * @param items - inputs
- * @param limit - how many may run at once
- * @param task - runs one input
- * @returns the results, in input order
- */
-const pool = async <T, R>(
-    items: readonly T[],
-    limit: number,
-    task: (item: T) => Promise<R>
-): Promise<R[]> => {
-    const results: R[] = [];
-    let next = 0;
-    await Promise.all(
-        Array.from({ length: limit }, async () => {
-            while (next < items.length) {
-                const index = next;
-                next++;
-                results[index] = await task(items[index]!);
-            }
-        })
-    );
-    return results;
-};
-
-/**
  * Runs one test group: the schema, then each instance when xenever loaded it.
  *
  * @param root - root of the suite
  * @param schemaCase - the group
+ * @param verdicts - what xmllint says of each group it is compared on
  * @returns a result per test
  */
-const runCase = async (root: string, schemaCase: SchemaCase): Promise<TestResult[]> => {
+const runCase = async (
+    root: string,
+    schemaCase: SchemaCase,
+    verdicts: ReadonlyMap<string, XmllintResult>
+): Promise<TestResult[]> => {
     const scan = await scanSchema(root, schemaCase.documents);
     const outside = [...scan.outside].toSorted((a, b) => a.localeCompare(b));
     if (outside.includes('multiple schema documents')) {
@@ -108,10 +88,10 @@ const runCase = async (root: string, schemaCase: SchemaCase): Promise<TestResult
     );
     const isCompared = outside.length === 0;
     const lint = isCompared
-        ? await xmllint(
-              root,
-              scan.files,
-              instances.map(({ instance }) => instance.document)
+        ? verdictOn(
+              verdicts,
+              schemaCase.id,
+              schemaCase.instances.map(({ document }) => document)
           )
         : null;
     let schemaLint: Validity | null = null;
@@ -164,15 +144,16 @@ const runCase = async (root: string, schemaCase: SchemaCase): Promise<TestResult
 };
 
 /**
- * Runs every test of the W3C XML Schema test suite that applies to XSD 1.0.
+ * Runs every test of the W3C XML Schema test suite that applies to XSD 1.0 through xenever, with the verdicts
+ * the `xmllint-verdicts` target left.
  *
  * @param root - root of the suite
  * @returns a result per schema and instance test
  */
 export const runXsdTests = async (root: string): Promise<TestResult[]> => {
-    const cases = await readXsdTests(root);
+    const [cases, verdicts] = await Promise.all([readXsdTests(root), readVerdicts()]);
     const results = await pool(cases, availableParallelism(), async schemaCase =>
-        runCase(root, schemaCase)
+        runCase(root, schemaCase, verdicts)
     );
     return results.flat();
 };

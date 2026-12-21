@@ -6,7 +6,16 @@
     "eslint": {},
     "tsc-test": {},
     "fetch-suites": {},
-    "mocha-integration-test": {},
+    "xmllint-verdicts": {},
+    "mocha-integration-test": {
+      "inputs": [
+        "...",
+        {
+          "dependentTasksOutputFiles": "**/.verdicts/**/*",
+          "transitive": true
+        }
+      ]
+    },
     "install:_": {},
     "install": {},
     "prepare:_": {},
@@ -23,6 +32,7 @@
     "build": {},
     "test:_": {},
     "test:compile": {},
+    "test:fixtures": {},
     "test:run": {},
     "test:report": {},
     "test": {},

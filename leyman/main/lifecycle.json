@@ -39,6 +39,7 @@
     "test": {
       "hooks": [
         "compile",
+        "fixtures",
         "run",
         "report"
       ],
@@ -93,6 +94,7 @@
     "tsc-test": "test:compile",
     "playwright-install": "test:compile",
     "fetch-suites": "test:compile",
+    "xmllint-verdicts": "test:fixtures",
     "mocha-unit-test": "test:run",
     "mocha-integration-test": "test:run",
     "vectors-test": "test:run",

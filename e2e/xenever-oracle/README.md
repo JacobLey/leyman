@@ -14,6 +14,16 @@ It is not published, and has no source of its own, only tests.
 
 Each run prints its counts, and the expected disagreements by category.
 
+## xmllint's verdicts
+
+xmllint takes minutes of CPU to validate the XML Schema suite, and its answers don't depend on xenever. So the `xmllint-verdicts` target asks it once, and writes what it says of every group inside xenever's subset to the gitignored `.verdicts/xsdtests.json`, which the test reads. Nx caches the target by the pinned suites, the installed `xmllint-wasm`, and the code that picks the groups and runs them (which finds what is outside the subset without xenever), so a change to xenever reruns only xenever's side of the comparison. A group the file has no verdict on fails the test; to write the file again:
+
+```sh
+nx run @leyman/e2e-xenever-oracle:xmllint-verdicts
+```
+
+The hand-written corpus is small, so its test runs xmllint itself.
+
 ## The suites
 
 Neither suite is on npm. `test/suites.json` pins each one to a URL (a commit of `w3c/xsdtests`) and the sha256 of its tarball. The `fetch-suites` target downloads them into the gitignored `.suites/` before the tests, checking each against its hash. Nx caches the target with only the tarballs as outputs, so a fresh worktree or a CI run restores them from the cache; the script also skips a tarball that already has the pinned hash. Tests extract a tarball into a temporary directory and delete it afterwards.

@@ -29,5 +29,5 @@ suite('W3C XML Schema test suite', () => {
         } finally {
             await extracted.remove();
         }
-    }).timeout(600_000);
+    }).timeout(120_000);
 });

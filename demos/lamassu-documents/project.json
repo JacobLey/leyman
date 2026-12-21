@@ -17,6 +17,17 @@
     },
     "coverage-report": {},
     "sync-injected": {},
+    "bench": {
+      "executor": "nx:run-commands",
+      "cache": false,
+      "dependsOn": [
+        "tsc-test"
+      ],
+      "options": {
+        "command": "node dist-test/bench/run.js",
+        "cwd": "{projectRoot}"
+      }
+    },
     "install:_": {},
     "install": {},
     "prepare:_": {},
@@ -33,21 +44,11 @@
     "build": {},
     "test:_": {},
     "test:compile": {},
+    "test:fixtures": {},
     "test:run": {},
     "test:report": {},
     "test": {},
     "verify:_": {},
-    "verify": {},
-    "bench": {
-      "executor": "nx:run-commands",
-      "cache": false,
-      "dependsOn": [
-        "tsc-test"
-      ],
-      "options": {
-        "command": "node dist-test/bench/run.js",
-        "cwd": "{projectRoot}"
-      }
-    }
+    "verify": {}
   }
 }

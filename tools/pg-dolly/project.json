@@ -53,6 +53,7 @@
     "build": {},
     "test:_": {},
     "test:compile": {},
+    "test:fixtures": {},
     "test:run": {},
     "test:report": {},
     "test": {},
