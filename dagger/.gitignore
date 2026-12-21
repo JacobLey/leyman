@@ -6,3 +6,7 @@
 !go.sum
 !main.go
 !project.json
+!release/
+!release/*.go
+!release/go.mod
+!release/project.json

@@ -67,7 +67,7 @@ linters:
         linters:
           - godoclint
       # Its errors are only printed by the CLI, and no caller compares them
-      - path: dagger/main\.go
+      - path: dagger/(main\.go|release/)
         linters:
           - err113
       # The words of a command line aren't one value that should change together
