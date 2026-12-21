@@ -856,6 +856,9 @@ export const createRuntimeGate = (
         (entry.key.some(column => row.values[column] === null) ||
             (entry.relation === 'keyAndSubject' && subject === null));
 
+    // Asked of the sources as given, on every read: the gate keeps no record of which sources exist. Deliberately so:
+    // remembering the answers measured no gain (`nx run lamassu:bench`), and a gate serves one request, so there
+    // would be nothing to keep fresh in exchange
     const isSourced = (resource: CompiledResource, entry: TierEntry): boolean =>
         isProvided(sources, resource, entry);
     const inPlay = (view: CompiledView, rules: Play): readonly CompiledRule[] => {

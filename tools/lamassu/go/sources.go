@@ -125,7 +125,9 @@ func (p *Policy) missingSources(sources *Sources) []string {
 }
 
 // isProvided reports whether the gate can load a tier: a viewer or row fact needs its loader, and a delegation the
-// target resource's Load, unless it's a self-delegation.
+// target resource's Load, unless it's a self-delegation. It asks the sources as given, on every read, and the gate
+// keeps no record of the answers. Deliberately so: this is about 1% of the benchmarks' time (go test -bench .
+// -cpuprofile), and a gate serves one request, so there would be nothing to keep fresh in exchange.
 func (s *Sources) isProvided(resource string, entry *tierEntry) bool {
 	if entry.kind == TierViewer {
 		return s.viewerFact(entry.name) != nil
