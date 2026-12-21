@@ -287,7 +287,9 @@ func compactSnapshot(row *prepared, columns []string) map[string]any {
 func compactChanged(resource *compiledResource, before, after *prepared, patch map[string]any) map[string]any {
 	_ = resource
 
-	entry := &writeEntry{key: nil, before: before, after: after, set: changedColumns(before, after, patch), output: nil}
+	entry := &writeEntry{
+		key: nil, before: before, after: after, set: changedColumns(before, after, patch), planner: nil, allowed: nil,
+	}
 
 	return entry.setOf()
 }
@@ -360,11 +362,14 @@ func checkOutput(t *testing.T, random *rand.Rand, got *prepared, want plainRow) 
 	slices.Sort(present)
 
 	mine := make([]*unit, 1+random.IntN(3))
+	views := make([]*compiledView, 0, len(mine))
+
 	for index := range mine {
 		view := &compiledView{
 			resource: "item", name: "v" + strconv.Itoa(index), id: "item.v" + strconv.Itoa(index),
 			columns: someOf(random, present), allow: nil, deny: nil, boundary: nil,
 		}
+		views = append(views, view)
 		mine[index] = &unit{
 			row: got, view: view, denies: nil, allows: nil, unsafeDeny: false, unsafeAllow: false, allowHeld: nil,
 			decided: &decision{
@@ -376,9 +381,20 @@ func checkOutput(t *testing.T, random *rand.Rand, got *prepared, want plainRow) 
 	}
 
 	required := 1 + random.IntN(len(mine))
-	if out, plain := output(got, mine, required), plainOutput(want.snapshot, mine, required); !reflect.DeepEqual(out,
-		plain) {
+	plain := plainOutput(want.snapshot, mine, required)
+
+	allowed := allowedOf(mine, make([]bool, len(mine)))
+	if out := output(got, views, allowed, required); !reflect.DeepEqual(out, plain) {
 		t.Fatalf("output %#v, want %#v", out, plain)
+	}
+
+	// As an approval builds it once applied
+	entry := &writeEntry{
+		key: nil, before: nil, after: got, set: nil, allowed: allowed,
+		planner: &planner{resource: nil, writes: nil, required: views[:required], optional: views[required:]},
+	}
+	if out := entry.output(); !reflect.DeepEqual(out, plain) {
+		t.Fatalf("output once applied %#v, want %#v", out, plain)
 	}
 
 	if key := mine[0].verdict().Key; !reflect.DeepEqual(key, want.key) {

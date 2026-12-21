@@ -258,7 +258,7 @@ func checkWritten(held *heldWrite, kind WriteKind, written []map[string]any) (Ap
 
 	after := make([]map[string]any, len(held.entries))
 	for index, entry := range held.entries {
-		after[index] = entry.output
+		after[index] = entry.output()
 	}
 
 	return Applied{Outcome: AppliedOK, After: after, many: held.isMany}, nil

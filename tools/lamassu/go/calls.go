@@ -176,35 +176,45 @@ func (g *Gate) decide(ctx context.Context, resource *compiledResource, rows []ma
 	return rowsRead, units, err
 }
 
-// output is the row a caller gets: the key and every required view's columns as fields, and each optional view as
-// granted (with its columns) or not; nil when a required view was denied.
-func output(row *prepared, mine []*unit, required int) map[string]any {
+// output is the row a caller gets, from the views decided (required ones first) and whether each was allowed: the key
+// and every required view's columns as fields, and each optional view as granted (with its columns) or not; nil when a
+// required view was denied.
+func output(row *prepared, views []*compiledView, allowed []bool, required int) map[string]any {
 	out := map[string]any{}
 
-	for _, decided := range mine[:required] {
-		if decided.decided.decision != DecisionAllow {
+	for index, view := range views[:required] {
+		if !allowed[index] {
 			return nil
 		}
 
-		for _, column := range decided.view.columns {
+		for _, column := range view.columns {
 			out[column] = valueAt(row.snapshot, row.layout.position(column))
 		}
 	}
 
-	views := map[string]Grant{}
+	grants := map[string]Grant{}
 
-	for _, decided := range mine[required:] {
-		grant := Grant{Granted: decided.decided.decision == DecisionAllow, Value: nil}
+	for index, view := range views[required:] {
+		grant := Grant{Granted: allowed[required+index], Value: nil}
 		if grant.Granted {
-			grant.Value = row.pick(decided.view.columns)
+			grant.Value = row.pick(view.columns)
 		}
 
-		views[decided.view.name] = grant
+		grants[view.name] = grant
 	}
 
-	out[keyViews] = views
+	out[keyViews] = grants
 
 	return out
+}
+
+// allowedOf records, in allowed, whether each unit was allowed.
+func allowedOf(mine []*unit, allowed []bool) []bool {
+	for index, decided := range mine {
+		allowed[index] = decided.decided.decision == DecisionAllow
+	}
+
+	return allowed
 }
 
 // gated is a call's rows decided for its views, row by row.
@@ -232,9 +242,10 @@ func (g *Gate) gated(ctx context.Context, resource *compiledResource, rows []map
 		return gated{}, err
 	}
 
-	results := make([]map[string]any, len(read))
+	results, allowed := make([]map[string]any, len(read)), make([]bool, len(views))
 	for index, row := range read {
-		results[index] = output(row, units[index*len(views):(index+1)*len(views)], len(required))
+		results[index] = output(row, views, allowedOf(units[index*len(views):(index+1)*len(views)], allowed),
+			len(required))
 	}
 
 	return gated{rows: read, results: results, units: units, required: len(required), views: len(views)}, nil
@@ -403,6 +414,7 @@ func (g *Gate) FromCopies(ctx context.Context, resource string, copies []map[str
 	}
 
 	out := CopiesResult{Allowed: []map[string]any{}, Denied: []map[string]any{}, Recheck: []map[string]any{}}
+	allowed := make([]bool, len(all))
 
 	for index, row := range rows {
 		mine := units[index*len(all) : (index+1)*len(all)]
@@ -415,7 +427,7 @@ func (g *Gate) FromCopies(ctx context.Context, resource string, copies []map[str
 			out.Denied = append(out.Denied, row.key())
 		case !slices.ContainsFunc(mine, isDecision(DecisionRecheck)):
 			// No required view is denied or recheck, so every one is allowed
-			out.Allowed = append(out.Allowed, output(row, mine, len(required)))
+			out.Allowed = append(out.Allowed, output(row, all, allowedOf(mine, allowed), len(required)))
 		default:
 			// A required view, or an optional one, can't be decided from the copy
 			out.Recheck = append(out.Recheck, row.key())

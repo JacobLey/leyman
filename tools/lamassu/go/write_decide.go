@@ -31,8 +31,20 @@ type writeEntry struct {
 	before *prepared
 	after  *prepared
 	// set are, for an update, the positions in after of the columns it changes; nil for a create or delete.
-	set    []int
-	output map[string]any
+	set []int
+	// planner holds the views asked for, and allowed whether each was (nil when none was), which the row the caller
+	// gets once the write is applied is built from.
+	planner *planner
+	allowed []bool
+}
+
+// output is the row the caller gets once the write is applied, as a read returns it: nil when no view was asked for.
+func (e *writeEntry) output() map[string]any {
+	if e.allowed == nil {
+		return nil
+	}
+
+	return output(e.after, slices.Concat(e.planner.required, e.planner.optional), e.allowed, len(e.planner.required))
 }
 
 // setOf is the columns an update changes, as it leaves them, in a map of their own (nil for a create or delete).
@@ -74,10 +86,11 @@ type rowDecision struct {
 	entry  *writeEntry
 }
 
-// decidedPlan is a plan's denied checks, and the row the caller gets back (nil when no view was asked for).
+// decidedPlan is a plan's denied checks, and whether each view the caller gets back was allowed, required ones first
+// (nil when no view was asked for).
 type decidedPlan struct {
-	denied []WriteVerdict
-	output map[string]any
+	denied  []WriteVerdict
+	allowed []bool
 }
 
 // ruleStep is a check of a rule set on a row. The rule set is decided as a view: its id is the op's, which a scope
@@ -221,7 +234,7 @@ func (p *writePlan) pairs() []pair {
 
 // decided is a plan's outcome from the units of its pairs.
 func (p *writePlan) decided(units []*unit, writeOp *compiledOp) decidedPlan {
-	denied, shown := []WriteVerdict{}, []*unit{}
+	denied, allowed := []WriteVerdict{}, []bool{}
 	taken := 0
 
 	for _, step := range p.steps {
@@ -235,7 +248,7 @@ func (p *writePlan) decided(units []*unit, writeOp *compiledOp) decidedPlan {
 		taken++
 
 		if strings.HasPrefix(step.check, "view:") {
-			shown = append(shown, decided)
+			allowed = append(allowed, decided.decided.decision == DecisionAllow)
 		}
 
 		if decided.decided.decision != DecisionAllow {
@@ -243,12 +256,16 @@ func (p *writePlan) decided(units []*unit, writeOp *compiledOp) decidedPlan {
 		}
 	}
 
-	out := decidedPlan{denied: denied, output: nil}
-	if required := len(shown); required > 0 {
-		out.output = output(p.after, append(shown, units[taken:]...), required)
+	if len(allowed) == 0 {
+		return decidedPlan{denied: denied, allowed: nil}
 	}
 
-	return out
+	// The views asked for, then the optional ones
+	for _, decided := range units[taken:] {
+		allowed = append(allowed, decided.decided.decision == DecisionAllow)
+	}
+
+	return decidedPlan{denied: denied, allowed: allowed}
 }
 
 // decidePlans decides the plans of a write's rows in one batch.
@@ -307,7 +324,7 @@ func (g *Gate) decideRows(ctx context.Context, current *call, planner *planner, 
 			out[index].found = true
 			out[index].entry = &writeEntry{
 				key: row.key, before: row.before, after: plan.after, set: changedColumns(row.before, plan.after, patch),
-				output: nil,
+				planner: planner, allowed: nil,
 			}
 			plans = append(plans, plan)
 		}
@@ -323,7 +340,7 @@ func (g *Gate) decideRows(ctx context.Context, current *call, planner *planner, 
 	for index := range out {
 		if out[index].found {
 			out[index].denied = decided[taken].denied
-			out[index].entry.output = decided[taken].output
+			out[index].entry.allowed = decided[taken].allowed
 			taken++
 		}
 	}
