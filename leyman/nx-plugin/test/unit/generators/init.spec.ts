@@ -370,19 +370,9 @@ suite('initGenerator', () => {
         const nodeModules = await realpath(new URL('../../../node_modules', import.meta.url));
         const lifecycle = JSON.parse(
             await readFile(Path.join(nodeModules, '../../main/lifecycle.json'), 'utf8')
-        ) as {
-            stages: { test: { hooks: readonly string[] } };
-            bindings: Record<string, string>;
-        };
+        ) as { stages: unknown; bindings: Record<string, string> };
 
-        // `test:fixtures` only runs targets of this repository that the plugin doesn't have, so a new workspace would
-        // get a hook with nothing to bind to it
-        const { test: testStage, ...stages } = lifecycle.stages;
-        expect({
-            ...stages,
-            test: { ...testStage, hooks: testStage.hooks.filter(hook => hook !== 'fixtures') },
-        }).to.deep.equal(lifecycleStages);
-        expect(Object.values(lifecycleBindings)).to.not.include('test:fixtures');
+        expect(lifecycle.stages).to.deep.equal(lifecycleStages);
         // A fork binds only the targets it takes
         const bound = Object.entries(lifecycleBindings).filter(([target]) =>
             Object.hasOwn(lifecycle.bindings, target)

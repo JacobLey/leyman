@@ -38,14 +38,14 @@ export interface InitGeneratorOptions {
 
 /**
  * The stages the plugin's targets run in, as nx-lifecycle options: install, prepare (generate, format), check (lint),
- * build (run, post, sync), test (compile, run, report) and verify.
+ * build (run, post, sync), test (compile, fixtures, run, report) and verify.
  */
 export const lifecycleStages = {
     install: { dependsOn: ['^build'] },
     prepare: { hooks: ['generate', 'format'], dependsOn: ['install'] },
     check: { hooks: ['lint'], dependsOn: ['^build', 'prepare', 'build'] },
     build: { hooks: ['run', 'post', 'sync'], dependsOn: ['^build', 'prepare'] },
-    test: { hooks: ['compile', 'run', 'report'], dependsOn: ['build'] },
+    test: { hooks: ['compile', 'fixtures', 'run', 'report'], dependsOn: ['build'] },
     verify: { dependsOn: ['check', 'test'] },
 } as const;
 
