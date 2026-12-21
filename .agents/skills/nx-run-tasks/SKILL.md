@@ -30,6 +30,8 @@ So match the run to the edit:
 2. **One package:** `nx run <project>:test` while iterating, then `nx run <project>:verify` before committing. Only what the edit invalidates reruns.
 3. **Everything:** `test-ci` after a run of commits, and before a rebase, merge or sync. A change to a package others depend on reruns their tests here and only here, so this is the run that finds what a project's own `verify` can't.
 
+Run `nx` from the workspace root. From a package folder, any task with a sync check fails with "The workspace is out of sync" and a list of stale TypeScript references, though nothing is: `@nx/js` 24.1.1 looks up each tsconfig's `extends` from the working directory. Don't reach for `--skip-sync` or `nx sync`; change directory.
+
 Never start two Nx runs in one worktree at once: a build deletes and rewrites `dist/`, so one run's tests can load the other's half-written build.
 
 `test` only tests the project itself. To test everything, use `nx run-many -t test` or `nx affected -t test`.
