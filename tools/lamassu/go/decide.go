@@ -146,20 +146,20 @@ func keyFailure(column, message string) error {
 }
 
 // prepare reads the columns of a layout from a row, each once and in order, checking each against its declared type.
-func prepare(columns *layout, row map[string]any, fail failure) (*prepared, error) {
+func prepare(rowLayout *layout, row map[string]any, fail failure) (*prepared, error) {
 	if row == nil {
 		return nil, fail("*", "must be an object, not nil")
 	}
 
 	// The values and the snapshot share one allocation
-	count := len(columns.columns)
+	count := len(rowLayout.columns)
 	both := make([]any, count+count)
-	out := &prepared{layout: columns, values: both[:count:count], snapshot: both[count:], keyID: "", after: nil}
+	out := &prepared{layout: rowLayout, values: both[:count:count], snapshot: both[count:], keyID: "", after: nil}
 
-	for position, column := range columns.columns {
+	for position, column := range rowLayout.columns {
 		value, present := row[column]
 
-		read, message := checkValue(columns.resource.columns[column], value, present)
+		read, message := checkValue(rowLayout.resource.columns[column], value, present)
 		if message != "" {
 			return nil, fail(column, message)
 		}
@@ -318,8 +318,8 @@ func (e *evaluation) waitingOn(tier int) partial {
 	return waitingOn(e.tiers[tier : tier+1 : tier+1]...)
 }
 
-// newStates are the states of some rules before any is evaluated, made in room states already has, so they share its
-// allocation: in copy mode, a rule that isn't copy-safe needs a fresh row.
+// newStates are the states of some rules before any is evaluated, appended to states, whose allocation they share when
+// it has room for them: in copy mode, a rule that isn't copy-safe needs a fresh row.
 func newStates(states *[]ruleState, rules []*compiledRule, evaluation mode) []*ruleState {
 	out := make([]*ruleState, len(rules))
 
