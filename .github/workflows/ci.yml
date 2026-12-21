@@ -466,6 +466,25 @@ jobs:
           path: ./site
           name: github-pages-${{ github.run_attempt }}
 
+      # Deploy finds the artifact in the run's artifact list, which lags the upload: started straight after it, Deploy
+      # can find nothing listed and fail. Waits until the list holds the artifact, up to a minute
+      - name: Wait for the site to be listed
+        if: ${{ steps.tip.outputs.current == 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: github-pages-${{ github.run_attempt }}
+        run: |
+          for _ in $(seq 30); do
+            # A failed request counts as not listed yet
+            listed=$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/artifacts?name=${ARTIFACT}" --jq .total_count || true)
+            if [ "$listed" = "1" ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "::error::The run's artifact list doesn't hold ${ARTIFACT} a minute after its upload"
+          exit 1
+
       - name: Deploy
         if: ${{ steps.tip.outputs.current == 'true' }}
         id: deploy
