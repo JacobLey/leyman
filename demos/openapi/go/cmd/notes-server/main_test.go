@@ -394,13 +394,20 @@ func TestListenerFailures(t *testing.T) {
 
 		go func() { code <- run(ctx, args, func(string) string { return "" }, stdout, io.Discard) }()
 
-		// A server told to stop before it accepts never reads the listener's failure, and exits cleanly
-		<-listener.accepting
-		stop()
+		// A failure to accept ends the server by itself. Stopping it first would race the failure: a server already
+		// shutting down reports a failed accept as closed, and exits on the failure to close instead. A failure to
+		// close is only met by stopping, once the server is accepting: one told to stop before then never reads it,
+		// and exits cleanly
+		if !acceptFail {
+			<-listener.accepting
+			stop()
+		}
 
 		if got := <-code; got != exitError {
 			t.Errorf("accept fails %v: exited %d", acceptFail, got)
 		}
+
+		stop()
 	}
 }
 
