@@ -12,6 +12,7 @@ The gate checks what it is handed. Everything here is a place where code around 
 ## One gate per request
 
 - Make the gate in the request (`createGate(policy, { principal, now, audit, sources })`), never at module level: it keeps every row and fact it loads for its lifetime, and a load that failed stays failed.
+- A job that walks a whole table makes a gate per chunk, not one for the walk: nothing a gate loaded is dropped before the gate is, so its memory grows with every row it has decided.
 - `now` is epoch milliseconds, read once (`Date.now()`); rules compare timestamps with it. `audit` is required, and each call awaits it: a sink that rejects fails the call.
 - A write's gate is made inside the write's transaction, from loaders that lock what they read. `apply` spends the gate: the next step makes a new one.
 
