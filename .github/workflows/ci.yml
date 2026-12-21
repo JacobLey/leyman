@@ -45,8 +45,8 @@ jobs:
   # What every change is held to: lint, types, tests and coverage, and the generated files. Gates every other job
   test:
     runs-on: ubuntu-latest
-    # A cold run takes well under this; fail a hung pipeline instead of waiting out the 6 hour default
-    timeout-minutes: 30
+    # A run with nothing cached has taken 27 minutes; fail a hung pipeline instead of waiting out the 6 hour default
+    timeout-minutes: 45
     permissions:
       contents: read
       # The cache server's uploads to the hosted cache carry an OIDC token. The hosted cache only accepts one from a
