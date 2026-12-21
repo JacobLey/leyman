@@ -123,10 +123,15 @@ func checkRecord(typ *valueType, value any) (checked, string) {
 	return checked{value: values, raw: raw}, ""
 }
 
-// scalarOf is a scalar as rules read it: a string, an int64 for an integer or timestamp, or a boolean.
+// scalarOf is a scalar as rules read it: a string, an int64 for an integer or timestamp, or a boolean. A plain string or
+// int64 is returned as the value it came in, which boxing it again would copy.
 func scalarOf(scalar string, value any) (any, bool) {
 	switch scalar {
 	case scalarString:
+		if text, ok := value.(string); ok {
+			return value, utf8.ValidString(text)
+		}
+
 		return stringOf(value)
 	case scalarBoolean:
 		flag, ok := value.(bool)
@@ -137,6 +142,12 @@ func scalarOf(scalar string, value any) (any, bool) {
 		if at, ok := value.(time.Time); ok {
 			return safeInt64(at.UnixMilli())
 		}
+	}
+
+	if number, ok := value.(int64); ok {
+		_, safe := safeInt64(number)
+
+		return value, safe
 	}
 
 	return safeInteger(value)
