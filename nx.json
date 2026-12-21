@@ -1189,7 +1189,10 @@
       "cache": true,
       "inputs": [
         "{projectRoot}/test/fetch-suites.ts",
-        "{projectRoot}/test/suites.json"
+        "{projectRoot}/test/suites.json",
+        {
+          "externalDependencies": []
+        }
       ],
       "outputs": [
         "{projectRoot}/.suites"
