@@ -2,7 +2,7 @@
   "$schema": "../../leyman/main/node_modules/nx/schemas/project-schema.json",
   "name": "@leyman/dagger-release",
   "metadata": {
-    "description": "What a release of the workspace's npm packages does, for the Dagger module: which packages to publish and in what order, their dist-tags, the result lines, and a version PR's notes. Tested apart from the engine."
+    "description": "The Dagger module's release decisions (what to publish, in what order and under which dist-tag, the result lines, a version PR's notes), tested apart from the engine."
   },
   "targets": {
     "biome": {},
