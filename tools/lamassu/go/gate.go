@@ -458,6 +458,7 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 	}
 
 	batch := make([]slot[checked], fresh)
+	asking.ids, asking.keys, asking.slots = make([]string, 0, fresh), make([][]any, 0, fresh), make([]*slot[checked], 0, fresh)
 
 	for index := range rows {
 		loading := byKey[ids[index]]

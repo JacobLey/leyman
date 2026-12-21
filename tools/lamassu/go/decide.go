@@ -455,16 +455,10 @@ func (e *evaluation) needing(open []*unit) []*prepared {
 	return needing
 }
 
+// stillOpen are the units with a relevant rule, in order, kept in the slice handed in: the loop never reads the units
+// it hands in again.
 func (e *evaluation) stillOpen(units []*unit) []*unit {
-	open := []*unit{}
-
-	for _, current := range units {
-		if e.hasRelevant(current, false) {
-			open = append(open, current)
-		}
-	}
-
-	return open
+	return slices.DeleteFunc(units, func(current *unit) bool { return !e.hasRelevant(current, false) })
 }
 
 // isUnsettled is a delegation's unit, denied on unknowns, not yet known to be definitely denied: it keeps being
