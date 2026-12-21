@@ -170,6 +170,8 @@ const benchWords = 15;
  */
 const benchWordStep = 7919;
 
+// To the end of the file. Seeded by the nightly report alone: it takes 16 seconds, and tests run the small dataset
+/* c8 ignore start */
 /**
  * The demo's bench dataset: 250,000 documents in an org tree of 10,251 orgs, 20,000 users and its seven personas, with
  * bodies of words from a vocabulary of 20,000. Three personas search: a member of the largest small workspace, a

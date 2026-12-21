@@ -90,8 +90,9 @@ suite('createReport', () => {
         expect(cells.every(({ ran }) => ran)).to.equal(true);
     });
 
-    test('the command writes a report on the bench dataset', async function (this: Context) {
-        this.timeout(300_000);
+    // On the small dataset: the nightly comparison run is the one on the bench dataset, and fails on a mismatch there
+    test('the command writes a report', async function (this: Context) {
+        this.timeout(60_000);
         const directory = await mkdtemp(Path.join(tmpdir(), 'lamassu-comparison-'));
         // Without the services, whose libraries are then not run
         // eslint-disable-next-line n/no-process-env -- What the command reads
@@ -100,7 +101,7 @@ suite('createReport', () => {
         delete environment.CERBOS_URL;
         await promisify(execFile)(process.execPath, [Path.resolve('bin.mjs')], {
             cwd: directory,
-            env: { ...environment, COMPARISON_COMMIT: 'from-ci' },
+            env: { ...environment, COMPARISON_COMMIT: 'from-ci', COMPARISON_SCALE: 'small' },
         });
         const report = JSON.parse(
             await readFile(Path.join(directory, 'report/lamassu.json'), 'utf8')
@@ -110,13 +111,11 @@ suite('createReport', () => {
         expect(report.commit).to.equal('from-ci');
         expect(report.settings).to.deep.include({
             smallDocuments: 1542,
-            scaledDocuments: 250_000,
-            searchWords: 15,
+            scaledDocuments: 1542,
             searchLimit: 20,
         });
-        // Lamassu's search is the one result asserted on the bench dataset
         expect(report.libraries[0]!.results.search).to.deep.include({
-            searches: 45,
+            searches: 9,
             mismatches: 0,
         });
     });
@@ -273,6 +272,7 @@ suite('createReport', () => {
     suite('environment', () => {
         const names = [
             'COMPARISON_COMMIT',
+            'COMPARISON_SCALE',
             'DATABASE_URL',
             'OPENFGA_URL',
             'OPENFGA_IMAGE',
@@ -318,6 +318,17 @@ suite('createReport', () => {
                 commit: 'local',
                 services: { openfga: null, cerbos: null },
             });
+        });
+
+        test('takes its dataset from the environment', () => {
+            process.env.COMPARISON_SCALE = 'small';
+            expect(environmentOptions().scale).to.equal('small');
+            process.env.COMPARISON_SCALE = 'bench';
+            expect(environmentOptions().scale).to.equal('bench');
+            process.env.COMPARISON_SCALE = 'huge';
+            expect(environmentOptions).to.throw(
+                'COMPARISON_SCALE must be "bench" or "small", not "huge"'
+            );
         });
 
         test('needs a Postgres server', async () => {

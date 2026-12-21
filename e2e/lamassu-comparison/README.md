@@ -36,7 +36,7 @@ dagger call --mod ./dagger comparison-report --commit=local export --path ./repo
 
 This writes `reports/lamassu.json`, with the other packages' reports. A nightly workflow runs the same and publishes it. It never gates anything: it isn't part of `verify`, and doesn't run on pull requests or pushes.
 
-In the devcontainer, `nx run @leyman/e2e-lamassu-comparison:comparison-report` writes `report/lamassu.json` with Postgres alone, and reports Cerbos and OpenFGA as not run. Given `OPENFGA_URL` and `CERBOS_URL` (with `OPENFGA_IMAGE` and `CERBOS_IMAGE` to name them), it runs them too, and fails at once if either doesn't answer.
+In the devcontainer, `nx run @leyman/e2e-lamassu-comparison:comparison-report` writes `report/lamassu.json` with Postgres alone, and reports Cerbos and OpenFGA as not run. Given `OPENFGA_URL` and `CERBOS_URL` (with `OPENFGA_IMAGE` and `CERBOS_IMAGE` to name them), it runs them too, and fails at once if either doesn't answer. `COMPARISON_SCALE=small` runs the search and cost cases on the small dataset, in seconds, as the package's own test does: the nightly run is the one on the bench dataset, and fails when lamassu's search there returns a page that differs from the expected one.
 
 Add a tool in [`src/libraries/`](./src/libraries/) and to `libraries` in [`src/report.ts`](./src/report.ts), and a case to `caseIds` in [`src/cases.ts`](./src/cases.ts), with its row in `src/report.ts`.
 

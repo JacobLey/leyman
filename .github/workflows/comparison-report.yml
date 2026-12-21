@@ -98,3 +98,14 @@ jobs:
           git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
             commit -m "Report for $GITHUB_SHA"
           git push origin HEAD:refs/reports/comparison
+
+      # The bench dataset is searched only here: the package's own test runs the small one. Fails after the report is
+      # committed, so the page shows the mismatch it fails on
+      - name: Check lamassu's search
+        run: |
+          mismatches=$(jq '[.libraries[] | select(.name == "lamassu") | .results.search.mismatches] | add' \
+            "$RUNNER_TEMP/comparison-report/lamassu.json")
+          if [ "$mismatches" != "0" ]; then
+            echo "::error::lamassu's search on the bench dataset returned $mismatches pages that differ from the expected ones"
+            exit 1
+          fi

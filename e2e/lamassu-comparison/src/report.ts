@@ -289,6 +289,8 @@ export const createReport = async ({
     const small = await createSmallDataset();
     let scaled: Dataset = small;
     try {
+        // The bench dataset is the nightly report's alone (see createBenchDataset)
+        /* c8 ignore next 3 */
         if (scale === 'bench') {
             scaled = await createBenchDataset();
         }
@@ -331,6 +333,8 @@ export const createReport = async ({
         };
     } finally {
         await small.database.drop();
+        // As above
+        /* c8 ignore next 3 */
         if (scaled !== small) {
             await scaled.database.drop();
         }
@@ -364,10 +368,25 @@ const serviceFromEnvironment = (name: string): Services['openfga'] => {
 };
 
 /**
+ * The dataset the search and cost cases run on, from `COMPARISON_SCALE`.
+ *
+ * @returns `bench` when it isn't set, as the published report runs
+ * @throws {Error} when it is set to anything but `bench` or `small`
+ */
+const scaleFromEnvironment = (): ReportOptions['scale'] => {
+    const scale = process.env.COMPARISON_SCALE ?? 'bench';
+    if (scale === 'bench' || scale === 'small') {
+        return scale;
+    }
+    throw new Error(`COMPARISON_SCALE must be "bench" or "small", not ${JSON.stringify(scale)}`);
+};
+
+/**
  * What a report run from the command line says about itself.
  *
  * @returns the time now, the commit CI gave in `COMPARISON_COMMIT` (Dagger's source has no `.git`), the services from
- * `OPENFGA_URL` and `CERBOS_URL` (with `OPENFGA_IMAGE` and `CERBOS_IMAGE`), and the bench dataset
+ * `OPENFGA_URL` and `CERBOS_URL` (with `OPENFGA_IMAGE` and `CERBOS_IMAGE`), and the dataset `COMPARISON_SCALE` names,
+ * the bench dataset when it names none
  */
 export const environmentOptions = (): ReportOptions => ({
     commit: process.env.COMPARISON_COMMIT ?? 'local',
@@ -376,7 +395,7 @@ export const environmentOptions = (): ReportOptions => ({
         openfga: serviceFromEnvironment('OPENFGA'),
         cerbos: serviceFromEnvironment('CERBOS'),
     },
-    scale: 'bench',
+    scale: scaleFromEnvironment(),
 });
 
 /* eslint-enable n/no-process-env */
