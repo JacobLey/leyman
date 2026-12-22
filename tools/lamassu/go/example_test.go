@@ -64,22 +64,20 @@ type Retitle struct {
 	Title lamassu.Field[string]
 }
 
-// notesSources load notes by key: a database query in an app.
+// notesSources load notes by key, the row or nil for each key, in order: a database query in an app.
 func notesSources(notes *lamassu.Table[Note, NoteKey], stored []Note) lamassu.Sources {
-	load := func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
-		answers := make([]lamassu.Answer, len(keys))
+	load := func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]map[string]any, error) {
+		rows := make([]map[string]any, len(keys))
 
 		for index, key := range keys {
-			answers[index] = lamassu.AnswerOf(nil)
-
 			for _, row := range notes.Rows(stored) {
 				if row["id"] == key["id"] {
-					answers[index] = lamassu.AnswerOf(row)
+					rows[index] = row
 				}
 			}
 		}
 
-		return answers, nil
+		return rows, nil
 	}
 
 	return lamassu.Sources{Facts: nil, Resources: map[string]lamassu.ResourceSources{

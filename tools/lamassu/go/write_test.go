@@ -169,24 +169,25 @@ func TestSetChanges(t *testing.T) {
 	}
 }
 
-// failingWorld is the writes world whose loader of a fact, or of a resource's rows, fails.
+// failingLoader is a loader of rows, or of a row fact, that returns errApp.
+func failingLoader[A any](context.Context, lamassu.LoaderContext, []map[string]any) ([]A, error) {
+	return nil, errApp
+}
+
+// failingSources are the writes world's sources, whose loader of a fact, or of a resource's rows, fails.
 func failingSources(lab *writeLab, resource, fact string) lamassu.Sources {
 	run := &harness{log: []any{}, audit: []lamassu.AuditEntry{}}
 	sources := run.sources(lab.document, lab.world)
-
-	failing := func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
-		return nil, errApp
-	}
 
 	switch {
 	case resource == "":
 		sources.Facts[fact] = func(context.Context, lamassu.LoaderContext) (any, error) { return nil, errApp }
 	case fact == "":
 		source := sources.Resources[resource]
-		source.Load = failing
+		source.Load = failingLoader[map[string]any]
 		sources.Resources[resource] = source
 	default:
-		sources.Resources[resource].Facts[fact] = failing
+		sources.Resources[resource].Facts[fact] = failingLoader[lamassu.Answer]
 	}
 
 	return sources

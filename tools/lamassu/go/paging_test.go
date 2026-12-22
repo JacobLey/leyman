@@ -856,27 +856,18 @@ func TestARepeatedPositionFailsBeforeGating(t *testing.T) {
 	for _, byKeys := range []bool{false, true} {
 		var loads []any
 
-		logged := func(load lamassu.BatchLoader) lamassu.BatchLoader {
-			return func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer,
-				error,
-			) {
-				loads = append(loads, itemIDs(keys))
-
-				return load(ctx, loader, keys)
-			}
-		}
+		stored := map[any]map[string]any{"i1": item("i1", 1), "i2": item("i2", 1), "i3": item("i3", 1)}
 		sources := labSources()
 		sources.Resources["item"] = lamassu.ResourceSources{
-			Load: logged(rowsOf(item("i1", 1), item("i2", 1), item("i3", 1))),
-			Facts: map[string]lamassu.BatchLoader{"labels": logged(func(
-				_ context.Context, _ lamassu.LoaderContext, keys []map[string]any,
-			) ([]lamassu.Answer, error) {
-				answers := make([]lamassu.Answer, len(keys))
-				for index := range keys {
-					answers[index] = lamassu.AnswerOf([]any{"a"})
-				}
+			Load: loadEach(func(key map[string]any) map[string]any {
+				loads = append(loads, key["id"])
 
-				return answers, nil
+				return stored[key["id"]]
+			}),
+			Facts: map[string]lamassu.RowFactLoader{"labels": answerEach(func(key map[string]any) any {
+				loads = append(loads, key["id"])
+
+				return []any{"a"}
 			})},
 		}
 
@@ -895,9 +886,9 @@ func TestARepeatedPositionFailsBeforeGating(t *testing.T) {
 		}
 
 		// The first batch loads its labels (after its rows, by key); the second, holding i3, loads nothing
-		want := []any{[]any{"i1", "i2"}}
+		want := []any{"i1", "i2"}
 		if byKeys {
-			want = append(want, []any{"i1", "i2"})
+			want = append(want, "i1", "i2")
 		}
 
 		if !reflect.DeepEqual(loads, want) {

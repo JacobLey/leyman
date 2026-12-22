@@ -81,7 +81,7 @@ func NewMemorySources(world MemoryWorld) *MemorySources {
 	}
 
 	for name, resource := range world.Resources {
-		sources := lamassu.ResourceSources{Load: nil, Facts: map[string]lamassu.BatchLoader{}}
+		sources := lamassu.ResourceSources{Load: nil, Facts: map[string]lamassu.RowFactLoader{}}
 
 		for fact, entries := range resource.Facts {
 			sources.Facts[fact] = memory.factLoader(name, fact, entries)
@@ -122,13 +122,13 @@ func cloneKeys(keys []map[string]any) []map[string]any {
 	return out
 }
 
-func (m *MemorySources) factLoader(resource, fact string, entries []MemoryFact) lamassu.BatchLoader {
+func (m *MemorySources) factLoader(resource, fact string, entries []MemoryFact) lamassu.RowFactLoader {
 	return func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
 		m.record(LoadLogEntry{Resource: resource, Fact: fact, Keys: cloneKeys(keys)})
 
-		answers := make([]lamassu.Answer, len(keys))
+		answers := []lamassu.Answer{}
 
-		for index, key := range keys {
+		for _, key := range keys {
 			found := -1
 
 			for entry := range entries {
@@ -145,7 +145,7 @@ func (m *MemorySources) factLoader(resource, fact string, entries []MemoryFact) 
 			}
 
 			if found >= 0 {
-				answers[index] = lamassu.AnswerOf(entries[found].Value)
+				answers = append(answers, lamassu.Answer{Key: key, Value: entries[found].Value})
 			}
 		}
 
@@ -153,31 +153,23 @@ func (m *MemorySources) factLoader(resource, fact string, entries []MemoryFact) 
 	}
 }
 
-func (m *MemorySources) rowLoader(resource string, rows []map[string]any) lamassu.BatchLoader {
-	return func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
+func (m *MemorySources) rowLoader(resource string, rows []map[string]any) lamassu.RowLoader {
+	return func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]map[string]any, error) {
 		m.record(LoadLogEntry{Resource: resource, Fact: "", Keys: cloneKeys(keys)})
 
-		answers := make([]lamassu.Answer, len(keys))
+		answers := make([]map[string]any, len(keys))
 
 		for index, key := range keys {
-			var found map[string]any
-
 			for _, row := range rows {
 				if !matches(row, key) {
 					continue
 				}
 
-				if found != nil {
+				if answers[index] != nil {
 					return nil, fmt.Errorf("%w: %s has two rows for key %s", ErrAmbiguousWorld, resource, textOf(key))
 				}
 
-				found = row
-			}
-
-			// A nil map in an interface isn't nil, and the gate reads only nil as no row
-			answers[index] = lamassu.AnswerOf(nil)
-			if found != nil {
-				answers[index] = lamassu.AnswerOf(found)
+				answers[index] = row
 			}
 		}
 

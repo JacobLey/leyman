@@ -25,6 +25,17 @@ type loadKind struct {
 	call    func(ctx context.Context, gate *lamassu.Gate) error
 }
 
+// after is a loader that runs load before another.
+func after[A any](load func(ctx context.Context) error, loader batchLoader[A]) batchLoader[A] {
+	return func(ctx context.Context, given lamassu.LoaderContext, keys []map[string]any) ([]A, error) {
+		if err := load(ctx); err != nil {
+			return nil, err
+		}
+
+		return loader(ctx, given, keys)
+	}
+}
+
 func loadKinds() []loadKind {
 	filter := func(view string) func(ctx context.Context, gate *lamassu.Gate) error {
 		return func(ctx context.Context, gate *lamassu.Gate) error {
@@ -33,15 +44,6 @@ func loadKinds() []loadKind {
 			})
 
 			return err //nolint:wrapcheck // The tests check the gate's own errors
-		}
-	}
-	batch := func(inner lamassu.BatchLoader, load func(ctx context.Context) error) lamassu.BatchLoader {
-		return func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
-			if err := load(ctx); err != nil {
-				return nil, err
-			}
-
-			return inner(ctx, loader, keys)
 		}
 	}
 
@@ -62,7 +64,7 @@ func loadKinds() []loadKind {
 			sources: func(load func(ctx context.Context) error) lamassu.Sources {
 				sources := labSources()
 				facts := sources.Resources["item"].Facts
-				facts["labels"] = batch(facts["labels"], load)
+				facts["labels"] = after(load, facts["labels"])
 
 				return sources
 			},
@@ -79,7 +81,7 @@ func loadKinds() []loadKind {
 			sources: func(load func(ctx context.Context) error) lamassu.Sources {
 				sources := labSources()
 				sources.Resources["item"] = lamassu.ResourceSources{
-					Load: batch(sources.Resources["item"].Load, load), Facts: sources.Resources["item"].Facts,
+					Load: after(load, sources.Resources["item"].Load), Facts: sources.Resources["item"].Facts,
 				}
 
 				return sources

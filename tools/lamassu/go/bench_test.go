@@ -115,18 +115,31 @@ func benchDocs(n int, hidden bool) []map[string]any {
 	return rows
 }
 
-func answerEach(value func(key map[string]any) any) lamassu.BatchLoader {
+// answerEach is a row fact loader answering each key with a value.
+func answerEach(value func(key map[string]any) any) lamassu.RowFactLoader {
 	return func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
 		answers := make([]lamassu.Answer, len(keys))
 		for index, key := range keys {
-			answers[index] = lamassu.AnswerOf(value(key))
+			answers[index] = lamassu.Answer{Key: key, Value: value(key)}
 		}
 
 		return answers, nil
 	}
 }
 
-func folderOf(key map[string]any) any {
+// loadEach is a row loader finding each key's row, or nil.
+func loadEach(find func(key map[string]any) map[string]any) lamassu.RowLoader {
+	return func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]map[string]any, error) {
+		rows := make([]map[string]any, len(keys))
+		for index, key := range keys {
+			rows[index] = find(key)
+		}
+
+		return rows, nil
+	}
+}
+
+func folderOf(key map[string]any) map[string]any {
 	folder, _ := key["id"].(string)
 
 	team := "odd"
@@ -145,10 +158,10 @@ func benchGate(b *testing.B, policy *lamassu.Policy, byID map[any]map[string]any
 		Sources: lamassu.Sources{
 			Facts: map[string]lamassu.FactLoader{"teams": fact([]any{"even"})},
 			Resources: map[string]lamassu.ResourceSources{
-				"folder": {Load: answerEach(folderOf), Facts: nil},
+				"folder": {Load: loadEach(folderOf), Facts: nil},
 				"doc": {
-					Load: answerEach(func(key map[string]any) any { return byID[key["id"]] }),
-					Facts: map[string]lamassu.BatchLoader{
+					Load: loadEach(func(key map[string]any) map[string]any { return byID[key["id"]] }),
+					Facts: map[string]lamassu.RowFactLoader{
 						"shared": answerEach(func(map[string]any) any { return []any{} }),
 						"hold":   answerEach(func(map[string]any) any { return false }),
 					},

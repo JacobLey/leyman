@@ -244,7 +244,7 @@ func TestCheckBoundaryCoversAllow(t *testing.T) {
 	// Only the service's gate loads what the boundary rules read
 	check.View, check.Rows = "pinned", fixedRows()
 	check.GateOptions.Sources = lamassu.Sources{Facts: nil, Resources: map[string]lamassu.ResourceSources{
-		"item": {Load: nil, Facts: map[string]lamassu.BatchLoader{
+		"item": {Load: nil, Facts: map[string]lamassu.RowFactLoader{
 			"pinned": func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
 				return nil, errTest
 			},

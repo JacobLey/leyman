@@ -845,7 +845,7 @@ func TestAFactThatMatchesNoRowIsKnown(t *testing.T) {
 			Principal: lamassu.UnboundedService{Name: "indexer", Reason: "reindex", Scope: []string{"item.base"}},
 			Now:       time.UnixMilli(0), Audit: noAudit,
 			Sources: lamassu.Sources{Facts: nil, Resources: map[string]lamassu.ResourceSources{"item": {
-				Load: nil, Facts: map[string]lamassu.BatchLoader{"pinned": isFirst, "starred": isFirst},
+				Load: nil, Facts: map[string]lamassu.RowFactLoader{"pinned": isFirst, "starred": isFirst},
 			}}},
 		})
 		if err != nil {

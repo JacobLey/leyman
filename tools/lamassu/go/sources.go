@@ -17,24 +17,28 @@ type LoaderContext struct {
 // that needed the fact, unchanged, and every later call that needs it.
 type FactLoader func(ctx context.Context, loader LoaderContext) (any, error)
 
-// BatchLoader loads a row fact or rows by key (SPEC.md section 7.2). It receives distinct keys, each an object of the
-// fact's (or the resource's) key columns with the values as rules read them (strings, int64s or booleans), and
-// returns one [Answer] per key, in order: for a row fact its value, and for rows the row, or nil when there is none.
-// An unanswered key, a missing or extra answer, a value of the wrong type or a row of another key is a [KindLoader]
-// error, and an error it returns fails the call unchanged: either way the gate fails closed, for every key it asked.
-type BatchLoader func(ctx context.Context, loader LoaderContext, keys []map[string]any) ([]Answer, error)
+// RowFactLoader loads a row fact by key (SPEC.md section 7.2). It receives distinct keys, each an object of the fact's
+// key columns with the values as rules read them (strings, int64s or booleans), and returns one [Answer] per key, in
+// any order, each naming the key it is for: a query's rows come back in an order of their own, and a value says nothing
+// of whose it is. A key it doesn't answer or answers twice, an answer for a key it wasn't asked for and a value of the
+// wrong type are each a [KindLoader] error, and an error it returns fails the call unchanged. Either way the gate fails
+// closed, for every key it asked.
+type RowFactLoader func(ctx context.Context, loader LoaderContext, keys []map[string]any) ([]Answer, error)
 
-// Answer is a [BatchLoader]'s answer for one key. Its zero value is no answer, which fails closed: nil is a null (or
-// no row) only when Answered is set, so a loader that forgets a key is never read as answering null.
+// Answer is a row fact's value for one key.
 type Answer struct {
-	Value    any
-	Answered bool
+	// Key holds the fact's key columns, as a row holds them; other columns aren't read. The key the loader was given
+	// will do.
+	Key map[string]any
+	// Value is of the fact's declared type, or nil for null.
+	Value any
 }
 
-// AnswerOf answers a key with a value, which may be nil.
-func AnswerOf(value any) Answer {
-	return Answer{Value: value, Answered: true}
-}
+// RowLoader loads rows by key (SPEC.md section 7.2). It receives distinct keys, each an object of the resource's key
+// columns with the values as rules read them, and returns one row per key, in the same order, nil where there is none.
+// Fewer or more rows than keys, or a row whose key isn't the one asked for in its place, is a [KindLoader] error, and
+// an error it returns fails the call unchanged. Either way the gate fails closed, for every key it asked.
+type RowLoader func(ctx context.Context, loader LoaderContext, keys []map[string]any) ([]map[string]any, error)
 
 // Sources are what a gate loads facts and rows through (SPEC.md section 7). A nil loader is not given.
 //
@@ -43,7 +47,7 @@ func AnswerOf(value any) Answer {
 // leaves the load to the calls still awaiting it. When the last of them gives up, the loader's context is canceled, and
 // that call returns only once the loader has, so nothing it used (a pgx.Tx, say) is still in use. A loader that doesn't
 // return when its context is done holds its call for as long. Its keys are copies, so changing one changes nothing the
-// gate holds; a row answered as a nil map is no row, as nil is.
+// gate holds.
 type Sources struct {
 	// Facts are the viewer facts' loaders, by name.
 	Facts map[string]FactLoader
@@ -54,20 +58,20 @@ type Sources struct {
 // ResourceSources are one resource's loaders.
 type ResourceSources struct {
 	// Load loads rows by key, for reads by key and delegations to the resource's views.
-	Load BatchLoader
+	Load RowLoader
 	// Facts are the row facts' loaders, by name.
-	Facts map[string]BatchLoader
+	Facts map[string]RowFactLoader
 }
 
 func (s *Sources) viewerFact(name string) FactLoader {
 	return s.Facts[name]
 }
 
-func (s *Sources) rowFact(resource, name string) BatchLoader {
+func (s *Sources) rowFact(resource, name string) RowFactLoader {
 	return s.Resources[resource].Facts[name]
 }
 
-func (s *Sources) load(resource string) BatchLoader {
+func (s *Sources) load(resource string) RowLoader {
 	return s.Resources[resource].Load
 }
 

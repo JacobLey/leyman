@@ -11,7 +11,7 @@ import (
 )
 
 // notesGate is a gate on the README's notes policy for ada, loading notes through load.
-func notesGate(t *testing.T, load lamassu.BatchLoader) *lamassu.Gate {
+func notesGate(t *testing.T, load lamassu.RowLoader) *lamassu.Gate {
 	t.Helper()
 
 	policy, err := lamassu.DefinePolicy(notesPolicy(), nil)
@@ -38,16 +38,12 @@ func storedNotes() map[string]map[string]any {
 	}
 }
 
-func notesLoader(stored map[string]map[string]any) lamassu.BatchLoader {
-	return func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
-		answers := make([]lamassu.Answer, len(keys))
-		for index, key := range keys {
-			id, _ := key["id"].(string)
-			answers[index] = lamassu.AnswerOf(stored[id])
-		}
+func notesLoader(stored map[string]map[string]any) lamassu.RowLoader {
+	return loadEach(func(key map[string]any) map[string]any {
+		id, _ := key["id"].(string)
 
-		return answers, nil
-	}
+		return stored[id]
+	})
 }
 
 // appliedKey applies an approval with an applier that returns each row as it was, and returns the key it was told to
@@ -96,14 +92,14 @@ func TestKeysHandedOutAreCopies(t *testing.T) {
 
 	inner := notesLoader(stored)
 	gate = notesGate(t, func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) (
-		[]lamassu.Answer, error,
+		[]map[string]any, error,
 	) {
-		answers, err := inner(ctx, loader, keys)
+		rows, err := inner(ctx, loader, keys)
 		for _, key := range keys {
 			key["id"] = "n2"
 		}
 
-		return answers, err
+		return rows, err
 	})
 
 	decided, err = gate.Authorize(t.Context(), "note", remove)
@@ -113,22 +109,6 @@ func TestKeysHandedOutAreCopies(t *testing.T) {
 
 	if key := appliedKey(t, gate, decided.Approval); key != "n1" || decided.Approval.Keys[0]["id"] != "n1" {
 		t.Errorf("a loader's change to its keys reached the approval: %v, %v", key, decided.Approval.Keys)
-	}
-}
-
-// TestANilMapIsNoRow answers a key with a nil map, which is no row, as nil is.
-func TestANilMapIsNoRow(t *testing.T) {
-	t.Parallel()
-
-	gate := notesGate(t, func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
-		return []lamassu.Answer{lamassu.AnswerOf(map[string]any(nil))}, nil
-	})
-
-	read, err := gate.Read(t.Context(), "note", map[string]any{"id": "n1"}, lamassu.Views{
-		Required: []string{"card"}, Optional: nil,
-	})
-	if err != nil || read.Found {
-		t.Errorf("a nil map read as %v, %v", read, err)
 	}
 }
 

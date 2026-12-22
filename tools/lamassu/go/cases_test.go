@@ -164,20 +164,19 @@ func (h *harness) sources(policy map[string]any, data world) lamassu.Sources {
 	}
 
 	for resource, held := range data.Resources {
-		source := lamassu.ResourceSources{Load: nil, Facts: map[string]lamassu.BatchLoader{}}
+		source := lamassu.ResourceSources{Load: nil, Facts: map[string]lamassu.RowFactLoader{}}
 
 		for fact, entries := range held.Facts {
 			source.Facts[fact] = func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) (
 				[]lamassu.Answer, error,
 			) {
 				h.log = append(h.log, map[string]any{"resource": resource, "fact": fact, "keys": keys})
-				answers := make([]lamassu.Answer, len(keys))
+				answers := []lamassu.Answer{}
 
-				for index, key := range keys {
-					for _, entry := range entries {
-						if sameKey(key, entry.Key) {
-							answers[index] = lamassu.AnswerOf(entry.Value)
-						}
+				// In the world's order, which isn't the keys'
+				for _, entry := range entries {
+					if slices.ContainsFunc(keys, func(key map[string]any) bool { return sameKey(key, entry.Key) }) {
+						answers = append(answers, lamassu.Answer{Key: entry.Key, Value: entry.Value})
 					}
 				}
 
@@ -202,17 +201,15 @@ func keyColumns(policy map[string]any, resource string) []string {
 	return stringsOf(declaration["key"])
 }
 
-func (h *harness) rowLoader(resource string, key []string, rows []map[string]any) lamassu.BatchLoader {
-	return func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
+func (h *harness) rowLoader(resource string, key []string, rows []map[string]any) lamassu.RowLoader {
+	return func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]map[string]any, error) {
 		h.log = append(h.log, map[string]any{"resource": resource, "keys": keys})
-		answers := make([]lamassu.Answer, len(keys))
+		answers := make([]map[string]any, len(keys))
 
 		for index, asked := range keys {
-			answers[index] = lamassu.AnswerOf(nil)
-
 			for _, row := range rows {
 				if sameKey(asked, pickColumns(row, key)) {
-					answers[index] = lamassu.AnswerOf(row)
+					answers[index] = row
 				}
 			}
 		}

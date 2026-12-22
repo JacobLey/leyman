@@ -15,13 +15,13 @@ func TestStringsThatArentUTF8(t *testing.T) {
 	t.Parallel()
 
 	policy := invalidBytesPolicy(t)
-	load := func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
-		answers := make([]lamassu.Answer, len(keys))
+	load := func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]map[string]any, error) {
+		rows := make([]map[string]any, len(keys))
 		for index, key := range keys {
-			answers[index] = lamassu.AnswerOf(map[string]any{"id": key["id"], "owner": "ada\xff"})
+			rows[index] = map[string]any{"id": key["id"], "owner": "ada\xff"}
 		}
 
-		return answers, nil
+		return rows, nil
 	}
 	gateFor := func(subject any) (*lamassu.Gate, error) {
 		return lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{

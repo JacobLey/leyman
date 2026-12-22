@@ -13,18 +13,24 @@ import (
 )
 
 // answering is a loader answering each key from a table of its id, leaving a key not in it unanswered.
-func answering(values map[string]any) lamassu.BatchLoader {
+func answering(values map[string]any) lamassu.RowFactLoader {
 	return func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
-		answers := make([]lamassu.Answer, len(keys))
+		answers := []lamassu.Answer{}
 
-		for index, key := range keys {
+		// The last key first, since a loader may answer in any order
+		for _, key := range slices.Backward(keys) {
 			if value, ok := values[fmt.Sprint(key["id"])]; ok {
-				answers[index] = lamassu.AnswerOf(value)
+				answers = append(answers, lamassu.Answer{Key: key, Value: value})
 			}
 		}
 
 		return answers, nil
 	}
+}
+
+// ofID is a loader's answer for an item.
+func ofID(id, value any) lamassu.Answer {
+	return lamassu.Answer{Key: map[string]any{"id": id}, Value: value}
 }
 
 func relationCheck(t *testing.T, fact string) lamassutest.RelationCheck {
@@ -125,21 +131,27 @@ func TestCheckRelationAsksForTheKeysOfItsRows(t *testing.T) {
 			t.Fatalf("unexpected call %+v %v", loader, keys)
 		}
 
-		return []lamassu.Answer{lamassu.AnswerOf([]int64{2, 10}), lamassu.AnswerOf([]int64{2})}, nil
+		return []lamassu.Answer{ofID(1, []int64{2}), ofID(int64(2), []int64{2, 10})}, nil
 	}
 	expectHolds(t, lamassutest.CheckRelation(t.Context(), check))
 
 	check.Load = func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
-		return []lamassu.Answer{lamassu.AnswerOf([]int64{2, 10})}, nil
+		return []lamassu.Answer{
+			ofID(2, []int64{2, 10}), ofID(3, []int64{}), {Key: map[string]any{"other": 1}, Value: nil},
+		}, nil
 	}
 	expectFailures(t, lamassutest.CheckRelation(t.Context(), check), labelsHeading("members"),
-		[]string{"answered 1 keys, and was asked 2"})
+		[]string{
+			`{"id":3}: the loader answered it, and wasn't asked for it`,
+			`{}: the loader answered it, and wasn't asked for it`,
+			`{"id":1}: the loader didn't answer it`,
+		})
 
 	check.Load = func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
-		return []lamassu.Answer{{Value: nil, Answered: false}, lamassu.AnswerOf(func() {})}, nil
+		return []lamassu.Answer{ofID(1, func() {}), ofID(2, []int64{2, 10}), ofID(2, []int64{2, 10})}, nil
 	}
 	expectFailures(t, lamassutest.CheckRelation(t.Context(), check), labelsHeading("members"), []string{
-		`{"id":2}: the loader didn't answer it`, `{"id":1}: the loader answered func(), which isn't a value`,
+		`{"id":2}: the loader answered it twice`, `{"id":1}: the loader answered func(), which isn't a value`,
 	})
 
 	check.Load = func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
@@ -198,7 +210,10 @@ func TestCheckRelationJoinsTheColumnsOfACompositeKey(t *testing.T) {
 		check := lamassutest.RelationCheck{
 			Policy: testPolicy(t), Resource: "part", Fact: fact,
 			Load: func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
-				return []lamassu.Answer{lamassu.AnswerOf(false), lamassu.AnswerOf(false)}, nil
+				return []lamassu.Answer{
+					{Key: map[string]any{"ws": 1, column: nil}, Value: false},
+					{Key: map[string]any{"ws": 1, column: 2}, Value: false},
+				}, nil
 			},
 			Relation: []lamassutest.RelationRow{
 				keyRow(map[string]any{"ws": 1, column: 2}), keyRow(map[string]any{"ws": 1, column: nil}),

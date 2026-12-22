@@ -17,9 +17,12 @@ import (
 // Concurrency is tested under the race detector (go-test runs with -race): one gate used from many goroutines decides
 // as gates of their own do, and applies an approval once.
 
+// batchLoader is a row fact loader, or a row loader, by what it answers a key with.
+type batchLoader[A any] = func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) ([]A, error)
+
 // pausing waits a moment before each load, so calls sharing a gate interleave their loads.
-func pausing(load lamassu.BatchLoader) lamassu.BatchLoader {
-	return func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
+func pausing[A any](load batchLoader[A]) batchLoader[A] {
+	return func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) ([]A, error) {
 		time.Sleep(time.Duration(rand.IntN(200)) * time.Microsecond) //nolint:gosec // A jitter, not a secret
 
 		return load(ctx, loader, keys)
@@ -55,10 +58,10 @@ func pausingGate(t *testing.T, principal lamassu.Principal, byID map[any]map[str
 		Sources: lamassu.Sources{
 			Facts: map[string]lamassu.FactLoader{"teams": fact([]any{"even"})},
 			Resources: map[string]lamassu.ResourceSources{
-				"folder": {Load: pausing(answerEach(folderOf)), Facts: nil},
+				"folder": {Load: pausing(loadEach(folderOf)), Facts: nil},
 				"doc": {
-					Load: pausing(answerEach(func(key map[string]any) any { return byID[key["id"]] })),
-					Facts: map[string]lamassu.BatchLoader{
+					Load: pausing(loadEach(func(key map[string]any) map[string]any { return byID[key["id"]] })),
+					Facts: map[string]lamassu.RowFactLoader{
 						"shared": pausing(answerEach(shared)),
 						"hold":   pausing(answerEach(func(key map[string]any) any { return hashOf(key)%11 == 0 })),
 					},
@@ -319,7 +322,7 @@ func (c *watchedContext) Done() <-chan struct{} {
 
 // delegating is a gate on labPolicy whose folder.main code rule and folder loader are the test's, for item.inFolder
 // to delegate to, with a sink counting what it receives.
-func delegating(t *testing.T, audited lamassu.CodeRule, load lamassu.BatchLoader) (*lamassu.Gate, *countingSink) {
+func delegating(t *testing.T, audited lamassu.CodeRule, load lamassu.RowLoader) (*lamassu.Gate, *countingSink) {
 	t.Helper()
 
 	code := labCode()
@@ -488,7 +491,7 @@ func TestACancelledStandingIsDecidedAgain(t *testing.T) {
 
 	gate, sink := delegating(t, blockingRule(make(chan struct{}), released, &runs, nil), func(
 		ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any,
-	) ([]lamassu.Answer, error) {
+	) ([]map[string]any, error) {
 		if asked.Add(1) == 1 {
 			close(loading)
 			<-ctx.Done()

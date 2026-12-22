@@ -246,34 +246,15 @@ func (g *Gate) viewerFact(ctx context.Context, entry *tierEntry) (checked, error
 	return read, nil
 }
 
-// callLoader calls a batched loader with keys of some columns, given as their values, checking it answered every key
-// in order.
-func (g *Gate) callLoader(ctx context.Context, name string, loader BatchLoader, columns []string, keys [][]any) (
-	[]Answer, error,
-) {
-	// The loader gets keys of its own, so a change it makes to one reaches nothing the gate holds
+// keysGiven are the keys a loader is called with, from the values of their columns. They are the loader's own, so a
+// change it makes to one reaches nothing the gate holds.
+func keysGiven(columns []string, keys [][]any) []map[string]any {
 	given := make([]map[string]any, len(keys))
 	for index, values := range keys {
 		given[index] = keyMap(columns, values)
 	}
 
-	answers, err := loader(ctx, g.loaderContext(), given)
-	if err != nil {
-		return nil, err
-	}
-
-	for index, values := range keys {
-		if index >= len(answers) || !answers[index].Answered {
-			return nil, loaderError(name, "didn't answer key %s (nil is an answer only with Answered set; a missing "+
-				"one fails closed)", jsonText(keyMap(columns, values)))
-		}
-	}
-
-	if len(answers) > len(keys) {
-		return nil, loaderError(name, "returned %d answers for %d keys", len(answers), len(keys))
-	}
-
-	return answers, nil
+	return given
 }
 
 // wanted are the keys a load asks for, each once, in the order first needed, as the values of their columns, and the
@@ -425,7 +406,7 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 	}
 
 	started := asking.start(ctx, factID, func(ctx context.Context) ([]checked, error) {
-		return g.answerFacts(ctx, factID, resource.name, entry, asking)
+		return g.answerFacts(ctx, factID, resource, entry, asking)
 	})
 	loads := join(needed)
 	g.memo.mu.Unlock()
@@ -433,26 +414,71 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 	return needed, g.memo.await(ctx, loads, started)
 }
 
-func (g *Gate) answerFacts(ctx context.Context, factID, resource string, entry *tierEntry, asking *wanted[checked]) (
-	[]checked, error,
-) {
-	answers, err := g.callLoader(ctx, factID, g.sources.rowFact(resource, entry.name), entry.key, asking.keys)
+// answerFacts calls a row fact's loader with the keys asked for, and returns each one's value, in their order. Answers
+// are matched to keys by the key each names, never by place: a value doesn't say whose it is.
+func (g *Gate) answerFacts(ctx context.Context, factID string, resource *compiledResource, entry *tierEntry,
+	asking *wanted[checked],
+) ([]checked, error) {
+	answers, err := g.sources.rowFact(resource.name, entry.name)(ctx, g.loaderContext(),
+		keysGiven(entry.key, asking.keys))
 	if err != nil {
 		return nil, err
 	}
 
-	values := make([]checked, len(answers))
+	places := make(map[string]int, len(asking.ids))
+	for place, keyID := range asking.ids {
+		places[keyID] = place
+	}
 
-	for index, answer := range answers {
-		read, message := checkValue(entry.typ, answer.Value, true)
+	values, answered := make([]checked, len(asking.ids)), make([]bool, len(asking.ids))
+
+	for _, answer := range answers {
+		key, message := answeredKey(resource, entry, answer)
 		if message != "" {
-			return nil, loaderError(factID, "key %s: %s", asking.ids[index], message)
+			return nil, loaderError(factID, "answered with a key whose %s", message)
 		}
 
-		values[index] = read
+		place, isAsked := places[idOf(key)]
+		if !isAsked {
+			return nil, loaderError(factID, "answered key %s, which it wasn't asked for", jsonText(keyMap(entry.key, key)))
+		}
+
+		if answered[place] {
+			return nil, loaderError(factID, "answered key %s twice", jsonText(keyMap(entry.key, key)))
+		}
+
+		read, message := checkValue(entry.typ, answer.Value, true)
+		if message != "" {
+			return nil, loaderError(factID, "key %s: %s", jsonText(keyMap(entry.key, key)), message)
+		}
+
+		values[place], answered[place] = read, true
+	}
+
+	if place := slices.Index(answered, false); place >= 0 {
+		return nil, loaderError(factID, "didn't answer key %s (nil is an answer; a missing one fails closed)",
+			jsonText(keyMap(entry.key, asking.keys[place])))
 	}
 
 	return values, nil
+}
+
+// answeredKey is the key an answer names, as the values of the fact's key columns, or what is wrong with one of them.
+func answeredKey(resource *compiledResource, entry *tierEntry, answer Answer) ([]any, string) {
+	values := make([]any, len(entry.key))
+
+	for index, column := range entry.key {
+		value, present := answer.Key[column]
+
+		read, message := checkValue(resource.columns[column], value, present)
+		if message != "" {
+			return nil, column + " " + message
+		}
+
+		values[index] = read.value
+	}
+
+	return values, ""
 }
 
 // keyRef is a key to load a row by: its id and its columns' values as rules read them, in key order.
@@ -536,32 +562,30 @@ func (w *wanted[T]) claim(byKey map[string]*slot[T]) {
 	}
 }
 
-func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loader BatchLoader,
+func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loader RowLoader,
 	asking *wanted[loadedRow],
 ) (
 	[]loadedRow, error,
 ) {
-	answers, err := g.callLoader(ctx, resource.name, loader, resource.key, asking.keys)
+	answers, err := loader(ctx, g.loaderContext(), keysGiven(resource.key, asking.keys))
 	if err != nil {
 		return nil, err
+	}
+
+	if len(answers) != len(asking.keys) {
+		return nil, loaderError(resource.name, "returned %d rows for %d keys (nil is a key with no row)", len(answers),
+			len(asking.keys))
 	}
 
 	rows := make([]loadedRow, len(answers))
 
 	for index, answer := range answers {
-		given, isRow := answer.Value.(map[string]any)
-
-		// No row: nil, or a nil map
-		if answer.Value == nil || (isRow && given == nil) {
+		if answer == nil {
 			continue
 		}
 
-		var row loadedRow
-		if isRow {
-			row = copyColumns(resource, given)
-		}
-
-		if !isRow || keyIDOf(resource, row) != asking.ids[index] {
+		row := copyColumns(resource, answer)
+		if keyIDOf(resource, row) != asking.ids[index] {
 			return nil, loaderError(resource.name, "answered key %s with a row of another key",
 				jsonText(keyMap(resource.key, asking.keys[index])))
 		}

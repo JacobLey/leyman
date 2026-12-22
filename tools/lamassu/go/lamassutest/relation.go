@@ -30,7 +30,7 @@ type RelationCheck struct {
 	// Fact is the relational fact's name.
 	Fact string
 	// Load is the fact's loader.
-	Load lamassu.BatchLoader
+	Load lamassu.RowFactLoader
 	// Relation is every row of the fact's relation, as the test seeded it.
 	Relation []RelationRow
 	// Keys are the keys to ask for, each cut to the fact's key columns: when empty, those of Relation's rows.
@@ -67,7 +67,7 @@ type relationFact struct {
 }
 
 // CheckRelation checks a relational fact's loader against the rows of its relation: asked once for the distinct keys,
-// in order, it answers for each what SPEC.md reads from the rows matching it (section 1): a set's elements in any
+// in order, it answers each once, in any order, with what SPEC.md reads from the rows matching it (section 1): a set's elements in any
 // order, the one record, or whether a row exists. A row matches on the fact's key columns, none of them null, and for
 // a keyAndSubject fact on Subject too. A record or boolean with two rows for one key is a failure too, since a scope
 // reads such a relation as one row (SPEC.md section 12). The fact must be a row fact of the resource with a relation,
@@ -86,19 +86,49 @@ func CheckRelation(ctx context.Context, check RelationCheck) error {
 	}
 
 	heading := fmt.Sprintf("The loader of %s.%s disagrees with its relation", check.Resource, check.Fact)
-	if len(answers) != len(keys) {
-		return report(heading, []string{fmt.Sprintf("answered %d keys, and was asked %d", len(answers), len(keys))})
+	failures := []string{}
+	asked, answered := map[string]bool{}, map[string]lamassu.Answer{}
+
+	for _, key := range keys {
+		asked[textOf(key)] = true
 	}
 
-	failures := []string{}
+	for _, answer := range answers {
+		keyID := textOf(cutKey(answer.Key, fact.key))
+		if _, isTwice := answered[keyID]; isTwice {
+			failures = append(failures, keyID+": the loader answered it twice")
+		}
 
-	for index, key := range keys {
-		if failure := check.compare(fact, key, answers[index]); failure != "" {
+		if !asked[keyID] {
+			failures = append(failures, keyID+": the loader answered it, and wasn't asked for it")
+		}
+
+		answered[keyID] = answer
+	}
+
+	for _, key := range keys {
+		answer, isAnswered := answered[textOf(key)]
+		if !isAnswered {
+			failures = append(failures, textOf(key)+": the loader didn't answer it")
+		} else if failure := check.compare(fact, key, answer.Value); failure != "" {
 			failures = append(failures, textOf(key)+": "+failure)
 		}
 	}
 
 	return report(heading, failures)
+}
+
+// cutKey is an object's key columns, those it has: a loader's answer may hold more, which a gate doesn't read.
+func cutKey(object map[string]any, columns []string) map[string]any {
+	cut := make(map[string]any, len(columns))
+
+	for _, column := range columns {
+		if value, ok := object[column]; ok {
+			cut[column] = value
+		}
+	}
+
+	return cut
 }
 
 // fact reads the fact's declaration from the policy, and checks the check's other arguments.
@@ -159,23 +189,19 @@ func (c *RelationCheck) keys(fact relationFact) []map[string]any {
 	return keys
 }
 
-// compare is the failure of the loader's answer for a key, or "" when it answered what the relation holds.
-func (c *RelationCheck) compare(fact relationFact, key map[string]any, answer lamassu.Answer) string {
+// compare is what is wrong with the value the loader answered for a key, or "" when it is what the relation holds.
+func (c *RelationCheck) compare(fact relationFact, key map[string]any, value any) string {
 	matching := c.matching(fact, key)
 
 	if fact.kind != readsSet && len(matching) > 1 {
 		return fmt.Sprintf("%d rows, where a %s fact reads at most one", len(matching), kindNames()[fact.kind])
 	}
 
-	if !answer.Answered {
-		return "the loader didn't answer it"
-	}
-
 	expected := expectedValue(fact.kind, matching)
 
-	answered, err := comparableText(answer.Value)
+	answered, err := comparableText(value)
 	if err != nil {
-		return fmt.Sprintf("the loader answered %T, which isn't a value", answer.Value)
+		return fmt.Sprintf("the loader answered %T, which isn't a value", value)
 	}
 
 	holds, _ := comparableText(expected)
@@ -183,7 +209,7 @@ func (c *RelationCheck) compare(fact relationFact, key map[string]any, answer la
 		return ""
 	}
 
-	return fmt.Sprintf("the loader answered %s, and the relation holds %s", textOf(answer.Value), textOf(expected))
+	return fmt.Sprintf("the loader answered %s, and the relation holds %s", textOf(value), textOf(expected))
 }
 
 // expected is the fact's value SPEC.md reads from the matching rows, of which a record or boolean has at most one.

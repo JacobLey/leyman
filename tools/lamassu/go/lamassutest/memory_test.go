@@ -37,6 +37,8 @@ func TestMemorySourcesAnswerFromTheWorld(t *testing.T) {
 	keys := []map[string]any{{"id": int64(4)}, {"id": int64(1)}, {"id": int64(9)}}
 	pinned, pinnedErr := memory.Sources.Resources["item"].Facts["pinned"](t.Context(), loader, keys)
 
+	answered := fmt.Sprint(kinds, pinned)
+
 	// The log keeps the keys as asked, whatever happens to them later
 	keys[0]["id"] = int64(5)
 
@@ -44,10 +46,9 @@ func TestMemorySourcesAnswerFromTheWorld(t *testing.T) {
 		{"id": int64(2)}, {"id": int64(9)}, {"id": int64(1)},
 	})
 
-	// A row nobody finds is nil itself, not a nil map, which the gate would read as a row
-	answered := fmt.Sprint(kinds, pinned, rows[0], rows[1] == lamassu.AnswerOf(nil), rows[2], errors.Join(kindsErr, pinnedErr, rowsErr))
-	if expected := "[a] [{true true} {false true} {<nil> false}] {map[id:2 kind:b ownerId:1] true} true " +
-		"{map[id:1 kind:a ownerId:<nil>] true} <nil>"; answered != expected {
+	answered += fmt.Sprint(rows, errors.Join(kindsErr, pinnedErr, rowsErr))
+	if expected := "[a] [{map[id:4] true} {map[id:1] false}]" +
+		"[map[id:2 kind:b ownerId:1] map[] map[id:1 kind:a ownerId:<nil>]] <nil>"; answered != expected {
 		t.Fatalf("expected %s, got %s", expected, answered)
 	}
 
@@ -137,7 +138,7 @@ func TestMemorySourcesFailAnAmbiguousWorld(t *testing.T) {
 
 	// A row whose key can't be written as JSON matches no key
 	rows, err := memory.Sources.Resources["item"].Load(t.Context(), loader, []map[string]any{{"id": int64(2)}})
-	if err != nil || rows[0] != lamassu.AnswerOf(nil) {
+	if err != nil || rows[0] != nil {
 		t.Fatalf("unexpected %v, %v", rows, err)
 	}
 }

@@ -148,26 +148,15 @@ func fact(value any) lamassu.FactLoader {
 	}
 }
 
-func rowsOf(rows ...map[string]any) lamassu.BatchLoader {
-	return func(_ context.Context, _ lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
-		answers := make([]lamassu.Answer, len(keys))
+func rowsOf(rows ...map[string]any) lamassu.RowLoader {
+	byID := indexByID(rows)
 
-		for index, key := range keys {
-			answers[index] = lamassu.AnswerOf(nil)
-
-			for _, row := range rows {
-				if row["id"] == key["id"] {
-					answers[index] = lamassu.AnswerOf(row)
-				}
-			}
-		}
-
-		return answers, nil
-	}
+	return loadEach(func(key map[string]any) map[string]any { return byID[key["id"]] })
 }
 
-func answering(answers []lamassu.Answer, err error) lamassu.BatchLoader {
-	return func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
+// answering is a row fact loader, or a row loader, that returns the same whatever it is asked.
+func answering[A any](answers []A, err error) batchLoader[A] {
+	return func(context.Context, lamassu.LoaderContext, []map[string]any) ([]A, error) {
 		return answers, err
 	}
 }
@@ -181,8 +170,8 @@ func labSources() lamassu.Sources {
 		Facts: map[string]lamassu.FactLoader{"teams": fact([]any{"a"}), "flag": fact(false)},
 		Resources: map[string]lamassu.ResourceSources{
 			"folder": {Load: rowsOf(map[string]any{"id": "f1", "ownerId": "ada"}), Facts: nil},
-			"item": {Load: rowsOf(item("i1", 1)), Facts: map[string]lamassu.BatchLoader{
-				"labels": answering([]lamassu.Answer{lamassu.AnswerOf([]any{"a"})}, nil),
+			"item": {Load: rowsOf(item("i1", 1)), Facts: map[string]lamassu.RowFactLoader{
+				"labels": answerEach(func(map[string]any) any { return []any{"a"} }),
 			}},
 		},
 	}
@@ -263,7 +252,7 @@ func TestNewGate(t *testing.T) {
 		}),
 		"unknown row fact": withSources(func(sources *lamassu.Sources) {
 			sources.Resources["item"] = lamassu.ResourceSources{
-				Load: nil, Facts: map[string]lamassu.BatchLoader{"nope": answering(nil, nil)},
+				Load: nil, Facts: map[string]lamassu.RowFactLoader{"nope": failingLoader[lamassu.Answer]},
 			}
 		}),
 	} {
@@ -439,7 +428,7 @@ func TestLoaderContracts(t *testing.T) {
 	ctx := t.Context()
 	main := lamassu.Views{Required: []string{"main"}, Optional: nil}
 	key := map[string]any{"id": "i1"}
-	readWith := func(load lamassu.BatchLoader) error {
+	readWith := func(load lamassu.RowLoader) error {
 		sources := labSources()
 		sources.Resources["item"] = lamassu.ResourceSources{Load: load, Facts: nil}
 
@@ -448,19 +437,17 @@ func TestLoaderContracts(t *testing.T) {
 		return err
 	}
 
-	for name, load := range map[string]lamassu.BatchLoader{
-		"no answer":      answering(nil, nil),
-		"unanswered":     answering([]lamassu.Answer{{Value: nil, Answered: false}}, nil),
-		"too many":       answering([]lamassu.Answer{lamassu.AnswerOf(nil), lamassu.AnswerOf(nil)}, nil),
-		"another key":    answering([]lamassu.Answer{lamassu.AnswerOf(item("i2", 1))}, nil),
-		"not a row":      answering([]lamassu.Answer{lamassu.AnswerOf("i1")}, nil),
+	for name, load := range map[string]lamassu.RowLoader{
+		"no row":         answering([]map[string]any{}, nil),
+		"too many":       answering([]map[string]any{item("i1", 1), nil}, nil),
+		"another key":    answering([]map[string]any{item("i2", 1)}, nil),
 		"an invalid row": rowsOf(item("i1", "high")),
-		"an invalid key": answering([]lamassu.Answer{lamassu.AnswerOf(map[string]any{"id": 1})}, nil),
+		"an invalid key": answering([]map[string]any{{"id": 1}}, nil),
 	} {
 		expectKind(t, name, readWith(load), lamassu.KindLoader)
 	}
 
-	if err := readWith(answering(nil, errApp)); !errors.Is(err, errApp) {
+	if err := readWith(failingLoader); !errors.Is(err, errApp) {
 		t.Errorf("a loader's error fails the call unchanged: %v", err)
 	}
 
@@ -525,14 +512,10 @@ func TestFactContracts(t *testing.T) {
 		t.Errorf("a viewer fact loader's error fails the call unchanged: %v", err)
 	}
 
-	sources = labSources()
-	sources.Resources["item"].Facts["labels"] = answering([]lamassu.Answer{lamassu.AnswerOf([]any{2})}, nil)
-	expectKind(t, "a row fact of the wrong type", explain(sources, "owned", item("i1", 1)), lamassu.KindLoader)
-
 	// A relational record fact keyed by null is null, without asking
 	sources = labSources()
 	sources.Facts["profile"] = fact(map[string]any{"level": float64(2)})
-	sources.Resources["item"].Facts["owned"] = answering(nil, errApp)
+	sources.Resources["item"].Facts["owned"] = failingLoader[lamassu.Answer]
 
 	row := item("i1", 1)
 	row["folderId"] = nil
@@ -568,6 +551,45 @@ func TestFailedLoadsAreMemoized(t *testing.T) {
 	}
 }
 
+// TestRowFactAnswersAreMatchedByKey gives a row fact's loader answers in another order than its keys, which hold, and
+// every set of answers that doesn't give each key asked for one value, which fails the whole load, for good.
+func TestRowFactAnswersAreMatchedByKey(t *testing.T) {
+	t.Parallel()
+
+	// Folder f1's items are owned, f2's aren't
+	rows := []map[string]any{inFolderOf("i1", "f1"), inFolderOf("i2", "f2"), inFolderOf("i3", "f1")}
+	since := map[string]any{"since": float64(1)}
+	named := func(folder any, value any) lamassu.Answer {
+		return lamassu.Answer{Key: map[string]any{"folderId": folder, "name": "unread"}, Value: value}
+	}
+
+	reversed := labGate(t.Context(), t, ownedSources(answering([]lamassu.Answer{named("f2", nil), named("f1", since)}, nil)), noAudit)
+	if got := ownedIDs(t, reversed, rows...); got != "[i1 i3]" {
+		t.Errorf("answers in another order: %s", got)
+	}
+
+	for message, answers := range map[string][]lamassu.Answer{
+		`didn't answer key {"folderId":"f2"} (nil is an answer; a missing one fails closed)`: {named("f1", since)},
+		`answered key {"folderId":"f1"} twice`:                                               {named("f1", since), named("f1", since), named("f2", nil)},
+		`answered key {"folderId":"f3"}, which it wasn't asked for`: {
+			named("f1", since), named("f2", nil), named("f3", nil),
+		},
+		`answered with a key whose folderId is missing`:             {named("f1", since), {Key: nil, Value: nil}},
+		`answered with a key whose folderId must be string?, got 2`: {named("f1", since), named(2, nil)},
+		`key {"folderId":"f2"}: must be an object, got "ada"`:       {named("f1", since), named("f2", "ada")},
+	} {
+		gate := labGate(t.Context(), t, ownedSources(answering(answers, nil)), noAudit)
+
+		// The second call needs only the key that was answered well
+		for _, asked := range [][]map[string]any{rows, rows[:1]} {
+			_, err := gate.Filter(t.Context(), "item", asked, lamassu.Views{Required: []string{"owned"}, Optional: nil})
+			if want := "lamassu loader error: loader item.owned: " + message; err == nil || err.Error() != want {
+				t.Errorf("got %v, not %s", err, want)
+			}
+		}
+	}
+}
+
 func TestPanickingLoaders(t *testing.T) {
 	t.Parallel()
 
@@ -582,7 +604,7 @@ func TestPanickingLoaders(t *testing.T) {
 		panic(errApp)
 	}
 	sources.Resources["item"] = lamassu.ResourceSources{
-		Load: func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer, error) {
+		Load: func(context.Context, lamassu.LoaderContext, []map[string]any) ([]map[string]any, error) {
 			panic(errApp)
 		},
 		Facts: sources.Resources["item"].Facts,
@@ -684,7 +706,7 @@ type keysAsked struct {
 	asked [][]any
 }
 
-func (k *keysAsked) loader(column string, value func(key map[string]any) any) lamassu.BatchLoader {
+func (k *keysAsked) loader(column string, value func(key map[string]any) any) lamassu.RowFactLoader {
 	answer := answerEach(value)
 
 	return func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) ([]lamassu.Answer, error) {
@@ -717,7 +739,7 @@ func inFolderOf(id, folder string) map[string]any {
 
 // ownedSources answer the owned fact with the loader given and the labels fact with none, so the owned view allows
 // only an owned row.
-func ownedSources(owned lamassu.BatchLoader) lamassu.Sources {
+func ownedSources(owned lamassu.RowFactLoader) lamassu.Sources {
 	sources := labSources()
 	sources.Resources["item"].Facts["owned"] = owned
 	sources.Resources["item"].Facts["labels"] = answerEach(func(map[string]any) any { return []any{} })
@@ -1025,7 +1047,7 @@ func TestCodeRuleErrors(t *testing.T) {
 		},
 		"a delegation's load": func(*lamassu.Gate) error {
 			sources := labSources()
-			sources.Resources["folder"] = lamassu.ResourceSources{Load: answering(nil, errApp), Facts: nil}
+			sources.Resources["folder"] = lamassu.ResourceSources{Load: failingLoader[map[string]any], Facts: nil}
 
 			_, err := labGate(ctx, t, sources, noAudit).Filter(ctx, "item", []map[string]any{item("i1", 1)},
 				views("inFolder"))
