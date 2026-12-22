@@ -38,7 +38,7 @@ Named inputs in [`nx.json`](../../../nx.json):
 - `^dependency-files`: dependencies' `package-files`, minus `package.json`. Targets list it directly, because Nx does not allow `^` inside a named input. A dependency's `package.json` reaches dependents through its `package-surface.json` instead, written by [`sync-injected`](#sync-injected), which drops fields that can't affect them (`version`, `description`, `scripts`, `devDependencies`…), so a release's version bump reruns only the bumped package's tasks. A task whose result reads one of those fields of a dependency lists `^package-files` instead, as `vitepress-build` does for `homepage`.
 - `test-source`: `ts-source` plus `test/`, `tsconfig.test.json`, the project's own `package-files`, the builds of its dependencies and itself, and the c8 config.
   <!-- fork-manifest:when go -->
-- `goSource`: a Go project's `go.mod`, `go.sum` and `.go` files, defined per project by gonx. Go targets also hash `^goSource` and the Go version.
+- `go-project`: a Go project's `goSource` (its `go.mod`, `go.sum` and `.go` files), its `VERSION` (which `go:embed` can read), the Go version, and gonx, which runs the task. gonx defines `goSource` in each Go project, over any in `nx.json`, so an addition to it goes here. Go targets also hash `^go-project`.
   <!-- fork-manifest:end -->
   <!-- fork-manifest:when rust -->
 - `rustSource`: a Rust project's `Cargo.toml`, `src/**/*.rs` and `tests/**/*.rs`, with the root `Cargo.toml` and `Cargo.lock`. Rust targets also hash `^rustSource`, `^dependency-files` (`include_str!` reads files like `data/`, that `rustSource` does not cover) and the Rust version.
@@ -54,7 +54,9 @@ Gotchas, all verified on Nx 23:
 - **A generator's inputs must include everything it reads,** not just the files it writes. `barrelify` hashes all of `src/`, since adding a sibling module changes the barrel.
 - **Clean output inside the task that writes it** (as `tsc` and the test targets do), not in a separate uncached target. An uncached cleanup runs every time and forces every cached output to be copied back.
 
-Nx hashes each project's npm dependencies (direct and transitive, resolved from `pnpm-lock.yaml`) through the project graph, so a lockfile change only invalidates projects that depend on the changed package. `ts-source` sets `{ "externalDependencies": [] }` to opt out of Nx's default for `nx:run-commands` targets, which hashes _every_ external package in the workspace (`AllExternalDependencies`) and busts all caches on any lockfile change.
+Every cached target, unless it is an `nx:noop`, says which external packages it uses, with an `externalDependencies` input of its own or in a named input like `ts-source`: the packages its command runs, or `[]` for none. [`check-nx-targets`](#check-nx-targets) fails on one that doesn't. Without it Nx hashes _every_ external package in the workspace (`AllExternalDependencies`). That is any change to the lockfile, and also any edit to an injected workspace package, down to its README and tests, since Nx counts the files of a `file:` package as part of it.
+
+A target with a `^` input also hashes the npm dependencies of its project and of every project it depends on, `devDependencies` included, as `pnpm-lock.yaml` resolves them. So a new version of something `@leyman/eslint-config` depends on reruns the tests of every project linted with it.
 
 Use `nx show target inputs <project>:<target>` to list the files a target hashes. Add `--check <path>` to test a single file. Neither shows `dependentTasksOutputFiles`, so test those by changing a dependency and checking that the dependent reruns.
 
@@ -155,7 +157,7 @@ Runs in `check:lint`, after the package's own build, so a packaging mistake fail
 
 Compiles every `ts` (or `typescript`) block of the project's `README.md` with [`@leyman/readme-typecheck`](../../../leyman/readme-typecheck/README.md), each block a program of its own, against the package's built types as a strict consumer would: `import ... from '<package>'` resolves through its `exports` to `dist/`, any other import from its `node_modules` (so a library an example uses is a `devDependency`). It fails with the README's line and column of each error. Setup a reader doesn't need to see (`declare const db: Database;`) goes in a `<!-- twoslash ... -->` comment above the block, which also takes `// @errors: <codes>` for an example of a mistake, `// @noErrors` for a block that can't compile by design, and `// @filename` to split the setup into files: see [writing-readmes](../writing-readmes/SKILL.md#type-checked-examples).
 
-It hashes the README, `package.json` and the build outputs it depends on, its own and `@leyman/readme-typecheck`'s, so it reruns when an example or the types change. Runs in `check:lint`, after the project's build. It fails on a README with no TypeScript block, and [`check-nx-targets`](#check-nx-targets) fails on a project whose README has one without this target.
+It hashes the README, `package.json`, the build outputs it depends on, its own and `@leyman/readme-typecheck`'s, and the project's npm dependencies, so it reruns when an example or the types change. Runs in `check:lint`, after the project's build. It fails on a README with no TypeScript block, and [`check-nx-targets`](#check-nx-targets) fails on a project whose README has one without this target.
 
 **Add when:** The project's `README.md` has a `ts` block. `js`, `tsx` and other blocks aren't compiled.
 
@@ -242,7 +244,7 @@ pnpm keeps that by design: peer issues come from resolution, and `pnpm peers che
 
 ### `check-nx-targets`
 
-Fails if a key of `nx.json`'s `targetDefaults` is neither a stage or hook of `lifecycle.json` nor bound by it, a file input of a target or named input (in `nx.json` or a `project.json`) is a pattern under a path Git ignores, which Nx can't see, or a project's `README.md` has a `ts` block but the project lacks [`readme-typecheck`](#readme-typecheck) (`leyman/main/scripts/check-nx-targets.mjs`). `{projectRoot}` in `nx.json` is checked against the root `.gitignore`, and only `project.json` files Git would see are read. Runs in `check:lint`.
+Fails if a key of `nx.json`'s `targetDefaults` is neither a stage or hook of `lifecycle.json` nor bound by it, a file input of a target or named input (in `nx.json` or a `project.json`) is a pattern under a path Git ignores, which Nx can't see, a target has inputs or is cached but has no `externalDependencies` input (an `nx:noop` needs none), or a project's `README.md` has a `ts` block but the project lacks [`readme-typecheck`](#readme-typecheck) (`leyman/main/scripts/check-nx-targets.mjs`). `{projectRoot}` in `nx.json` is checked against the root `.gitignore`, and only `project.json` files Git would see are read. Runs in `check:lint`.
 
 **Add when:** Never: only `@leyman/main` has it.
 
@@ -404,7 +406,7 @@ Hashes `src/`, `migrations/`, `schema.sql`, dependencies' builds, `postgres` (`p
 
 Writes Go types from a JSON Schema file or OpenAPI document with [genever-go](../../../apps/genever/go/), by running the project's `//go:generate go tool genever ...` directives (`go generate -run '^//go:generate go tool genever ' ./...`, so other directives don't run). The directive names the input, the package and `--signed`, and the module requires genever-go as a `tool`, with `replace` directives to the workspace copies of it and its dependencies. In CI genever-go only checks (its `--ci` is on when `CI` is set), failing if the committed file is stale; an edited signed file fails everywhere.
 
-Hashes the project's `goSource` (which includes the generated file), `^goSource`, `^dependency-files` (an input such as a spec project's `out/openapi.json`), the Go version and `CI`. It declares no outputs: the generated file is committed and hashed, so a cache hit means it is already up to date. List `@leyman/genever-go` under `implicitDependencies`, since gonx infers dependencies from imports, not `tool` directives. The generated file says `Code generated ... DO NOT EDIT.`, which golangci-lint's `generated: lax` leaves out of lint and formatting. See `demos/openapi/go`.
+Hashes the project's `go-project` (which includes the generated file and the Go version), `^go-project`, `^dependency-files` (an input such as a spec project's `out/openapi.json`) and `CI`. It declares no outputs: the generated file is committed and hashed, so a cache hit means it is already up to date. List `@leyman/genever-go` under `implicitDependencies`, since gonx infers dependencies from imports, not `tool` directives. The generated file says `Code generated ... DO NOT EDIT.`, which golangci-lint's `generated: lax` leaves out of lint and formatting. See `demos/openapi/go`.
 
 **Add when:** A Go project generates types with genever-go.
 

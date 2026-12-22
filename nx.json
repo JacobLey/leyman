@@ -134,9 +134,20 @@
       "{projectRoot}/go.mod",
       "{projectRoot}/go.sum",
       "{projectRoot}/**/*.go",
-      "{projectRoot}/VERSION",
       "{workspaceRoot}/go.work",
       "{workspaceRoot}/go.work.sum"
+    ],
+    "go-project": [
+      "goSource",
+      "{projectRoot}/VERSION",
+      {
+        "runtime": "go version"
+      },
+      {
+        "externalDependencies": [
+          "@naxodev/gonx"
+        ]
+      }
     ]
   },
   "sync": {
@@ -249,6 +260,9 @@
         "{workspaceRoot}/scripts/nx/tofu-validate.sh",
         {
           "runtime": "tofu version"
+        },
+        {
+          "externalDependencies": []
         }
       ],
       "outputs": [],
@@ -296,7 +310,13 @@
       "inputs": [
         "shared-globals",
         "dependency-builds",
-        "{workspaceRoot}/**/*"
+        "{workspaceRoot}/**/*",
+        {
+          "externalDependencies": [
+            "ignore",
+            "yargs"
+          ]
+        }
       ],
       "outputs": [],
       "dependsOn": [
@@ -347,7 +367,10 @@
         "shared-globals",
         "{workspaceRoot}/pnpm-lock.yaml",
         "{workspaceRoot}/pnpm-workspace.yaml",
-        "{workspaceRoot}/**/package.json"
+        "{workspaceRoot}/**/package.json",
+        {
+          "externalDependencies": []
+        }
       ],
       "outputs": [],
       "dependsOn": [
@@ -436,7 +459,10 @@
         "{projectRoot}/go.mod",
         "{projectRoot}/VERSION",
         "{projectRoot}/CHANGELOG.md",
-        "^go-release-files"
+        "^go-release-files",
+        {
+          "externalDependencies": []
+        }
       ],
       "outputs": [],
       "dependsOn": [
@@ -525,7 +551,14 @@
         "shared-globals",
         "{projectRoot}/README.md",
         "{projectRoot}/package.json",
-        "dependency-builds"
+        "dependency-builds",
+        "^dependency-files",
+        {
+          "externalDependencies": [
+            "typescript",
+            "yargs"
+          ]
+        }
       ],
       "outputs": [],
       "dependsOn": [
@@ -561,7 +594,10 @@
         "{workspaceRoot}/leyman/**/*",
         "{workspaceRoot}/patches/**/*",
         "{workspaceRoot}/scripts/**/*",
-        "{workspaceRoot}/tools/local-ingress/**/*"
+        "{workspaceRoot}/tools/local-ingress/**/*",
+        {
+          "externalDependencies": []
+        }
       ],
       "outputs": [],
       "dependsOn": [
@@ -606,7 +642,10 @@
         "{workspaceRoot}/**/package.json",
         "{workspaceRoot}/leyman/main/scripts/nx-*-plugin.mjs",
         "{workspaceRoot}/**/Cargo.toml",
-        "{workspaceRoot}/**/main.go"
+        "{workspaceRoot}/**/main.go",
+        {
+          "externalDependencies": []
+        }
       ],
       "outputs": [],
       "dependsOn": [
@@ -639,7 +678,10 @@
         "{workspaceRoot}/demos/local-ingress/run",
         "{workspaceRoot}/infra/nx-cache/tofu/variables.tf",
         "{workspaceRoot}/infra/nx-cache/worker/wrangler.jsonc",
-        "{workspaceRoot}/pnpm-workspace.yaml"
+        "{workspaceRoot}/pnpm-workspace.yaml",
+        {
+          "externalDependencies": []
+        }
       ],
       "outputs": [],
       "dependsOn": [
@@ -655,12 +697,9 @@
       },
       "cache": true,
       "inputs": [
-        "goSource",
-        "^goSource",
+        "go-project",
+        "^go-project",
         "{workspaceRoot}/.golangci.yml",
-        {
-          "runtime": "go version"
-        },
         {
           "runtime": "golangci-lint version --short"
         }
@@ -759,12 +798,9 @@
       ],
       "cache": true,
       "inputs": [
-        "goSource",
-        "^goSource",
+        "go-project",
+        "^go-project",
         "^dependency-files",
-        {
-          "runtime": "go version"
-        },
         {
           "env": "CI"
         }
@@ -1066,8 +1102,8 @@
       },
       "cache": true,
       "inputs": [
-        "goSource",
-        "^goSource",
+        "go-project",
+        "^go-project",
         "^dependency-files",
         "^rustSource",
         {
@@ -1136,10 +1172,7 @@
       },
       "cache": true,
       "inputs": [
-        "goSource",
-        {
-          "runtime": "go version"
-        },
+        "go-project",
         "{workspaceRoot}/scripts/nx/go-coverage-report.sh",
         {
           "dependentTasksOutputFiles": "**/cover.out"

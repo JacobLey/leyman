@@ -1,4 +1,4 @@
-// Checks three mistakes in Nx's target configuration that Nx and nx-lifecycle both accept silently:
+// Checks four mistakes in Nx's target configuration that Nx and nx-lifecycle both accept silently:
 //
 // - A key of nx.json's `targetDefaults` that lifecycle.json neither declares (a stage, `<stage>:_` or a hook) nor
 //   binds to a hook. No stage depends on it, so `verify` never runs it. A command run by hand belongs in the
@@ -6,6 +6,10 @@
 // - An input file pattern under a path Git ignores, such as `{projectRoot}/dist/**`. Nx only hashes files Git can see,
 //   so it matches nothing, and a change there never reruns the task. A dependency's build output is hashed with
 //   `dependentTasksOutputFiles` instead.
+// - A target with inputs, none of which is `externalDependencies`. Nx then hashes every external package of the
+//   workspace, and with injected workspace packages that includes each one's files, so any edit to any of them reruns
+//   the task. `"externalDependencies": []` is the way to say it uses none. An
+//   `nx:noop` target is left alone: it runs nothing, so a rerun costs nothing.
 // - A project whose README.md has a TypeScript block (as `@leyman/readme-typecheck` reads it), without the
 //   `readme-typecheck` target that compiles it. The target itself fails on a README with none.
 //
@@ -79,6 +83,52 @@ const inputProblems = (inputs, where, projectRoot) =>
         })
         .filter(problem => problem !== undefined);
 
+/**
+ * Whether a target's inputs say which external packages it uses, directly or through a named input.
+ *
+ * A `^` input doesn't count: it is resolved in the dependencies, and says nothing of the target's own packages.
+ *
+ * @param inputs - the target's inputs
+ * @param named - the named inputs its project sees
+ * @returns true if any is `externalDependencies`
+ */
+const namesExternals = (inputs, named) =>
+    inputs.some(input =>
+        typeof input === 'string'
+            ? Object.hasOwn(named, input) && namesExternals(named[input], named)
+            : Object.hasOwn(input, 'externalDependencies')
+    );
+
+/**
+ * A project's inputs for a target, with Nx's spread (`"..."`) replaced by the inputs of the target's defaults.
+ *
+ * @param inputs - as written in a project.json
+ * @param target - the target's name
+ * @returns the inputs Nx hashes
+ */
+const spreadDefaults = (inputs, target) =>
+    inputs.flatMap(input => (input === '...' ? (targetDefaults[target]?.inputs ?? []) : [input]));
+
+/**
+ * Whether a target would run again for every external package: it is cached or has inputs, and none names its
+ * externals.
+ *
+ * @param target - a target's configuration
+ * @param target.cache - whether Nx caches it
+ * @param target.executor - what runs it
+ * @param target.inputs - its inputs, when it has any
+ * @param named - the named inputs its project sees
+ * @returns true if it would
+ */
+const doesHashEveryExternal = ({ cache = false, executor, inputs }, named) =>
+    executor !== 'nx:noop' &&
+    (cache || inputs !== undefined) &&
+    !namesExternals(inputs ?? [], named);
+
+const everyExternal = Object.entries(targetDefaults)
+    .filter(([, target]) => doesHashEveryExternal(target, namedInputs))
+    .map(([target]) => `nx.json: targetDefaults.${target}`);
+
 const ignoredInputs = [
     ...Object.entries(namedInputs).flatMap(([name, inputs]) =>
         inputProblems(inputs, `nx.json: namedInputs.${name}`, anyProject)
@@ -94,8 +144,19 @@ for (const file of projectFiles) {
     for (const [name, inputs] of Object.entries(projectInputs)) {
         ignoredInputs.push(...inputProblems(inputs, `${file}: namedInputs.${name}`, root));
     }
-    for (const [target, { inputs = [] }] of Object.entries(targets)) {
-        ignoredInputs.push(...inputProblems(inputs, `${file}: ${target}`, root));
+    for (const [target, { cache, executor, inputs }] of Object.entries(targets)) {
+        ignoredInputs.push(...inputProblems(inputs ?? [], `${file}: ${target}`, root));
+        // Without inputs of its own, a target has its defaults', checked above
+        const own = inputs && spreadDefaults(inputs, target);
+        if (
+            (own !== undefined || targetDefaults[target] === undefined) &&
+            doesHashEveryExternal(
+                { cache, executor, inputs: own },
+                { ...namedInputs, ...projectInputs }
+            )
+        ) {
+            everyExternal.push(`${file}: ${target}`);
+        }
     }
 }
 
@@ -133,6 +194,12 @@ const sections = [
             "These inputs are under a path Git ignores, so Nx hashes nothing there. Hash a dependency's build with " +
             '`dependentTasksOutputFiles`, or point the input at the tracked files the task reads:',
         problems: ignoredInputs,
+    },
+    {
+        header:
+            'These targets have no `externalDependencies` input, so Nx reruns them when any external package or ' +
+            'injected workspace package changes. List the packages the task runs, or `[]` when it runs none:',
+        problems: everyExternal,
     },
     {
         header:

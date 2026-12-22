@@ -20,7 +20,10 @@
         "{projectRoot}/help/**",
         "{projectRoot}/VERSION",
         "{projectRoot}/VERSION.sha256",
-        "{projectRoot}/check-version"
+        "{projectRoot}/check-version",
+        {
+          "externalDependencies": []
+        }
       ],
       "outputs": []
     },

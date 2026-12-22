@@ -218,7 +218,7 @@
     },
     {
       "path": "leyman/main/scripts/check-nx-targets.mjs",
-      "why": "the check-nx-targets target: unbound target defaults and inputs Git ignores"
+      "why": "the check-nx-targets target: unbound target defaults, inputs Git ignores, and targets that name no external packages"
     },
     {
       "path": "leyman/main/scripts/nx-rust-plugin.mjs",
