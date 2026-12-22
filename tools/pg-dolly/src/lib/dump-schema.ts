@@ -10,27 +10,41 @@ const execFileAsync = promisify(execFile);
 const maxDumpBytes = 268_435_456;
 
 /**
- * Lines that differ between dumps of the same schema, or that only `psql` can run:
- * - the server's and `pg_dump`'s versions, in comments
- * - `\restrict` and `\unrestrict`, which recent `pg_dump` writes with a random key. They are psql meta-commands, so
- *   no other client could run the dump, and they only protect `psql` from a malicious dump.
+ * Lines of a dump's header, which is everything before its first statement: comments, blank lines and `\restrict`.
  */
-const unstableLine =
-    /^(?:-- Dumped (?:by pg_dump|from database) version .*|\\(?:un)?restrict .*)$/v;
+const headerLine = /^(?:$|--|\\restrict )/v;
 
 /**
- * Makes the same schema always give the same text: drops the lines that vary, and the blank lines around them.
- *
- * @param dump - Output of `pg_dump --schema-only`
- * @returns Normalized SQL
+ * Header lines that differ between dumps of the same schema: the server's and `pg_dump`'s versions, and `\restrict`,
+ * which recent `pg_dump` writes with a random key (and `\unrestrict` as its last line). Those two are psql
+ * meta-commands, so no other client could run the dump, and they only protect `psql` from a malicious one.
  */
-export const normalizeDump = (dump: string): string =>
-    `${dump
-        .split('\n')
-        .filter(line => !unstableLine.test(line))
-        .join('\n')
-        .replaceAll(/\n{3,}/gv, '\n\n')
-        .trim()}\n`;
+const unstableHeaderLine = /^(?:-- Dumped (?:by pg_dump|from database) version |\\restrict )/v;
+
+/**
+ * Makes the same schema always give the same text: drops the lines that vary from the header and the end.
+ *
+ * Everything between is left byte for byte as `pg_dump` wrote it, which is the same every time. A function's body, a
+ * default, a comment or a row may hold any text, blank lines and lines like those dropped here included.
+ *
+ * @param dump - Output of one run of `pg_dump`
+ * @returns Normalized SQL, ending in one newline
+ */
+const normalizeDump = (dump: string): string => {
+    const lines = dump.split('\n');
+    const start = lines.findIndex(line => !headerLine.test(line));
+    const end = lines.findLastIndex(
+        line => line !== '' && !line.startsWith(String.raw`\unrestrict `)
+    );
+    // Dropping a line leaves the blank lines around it, which are dropped with it
+    const header = lines
+        .slice(0, start)
+        .filter(line => !unstableHeaderLine.test(line))
+        .map(line => `${line}\n`)
+        .join('')
+        .replaceAll(/\n{3,}/gv, '\n\n');
+    return `${header}${lines.slice(start, end + 1).join('\n')}\n`;
+};
 
 export interface DumpSchemaOptions {
     /**
@@ -145,8 +159,9 @@ const pgDump = async (connection: Connection, args: readonly string[]): Promise<
 };
 
 /**
- * Dumps a database's schema with `pg_dump`, normalized so the same schema always gives the same text, and so any
- * client (including `template()`) can run it. Needs `pg_dump` on the `PATH`, at least the server's major version.
+ * Dumps a database's schema with `pg_dump`, without the lines that differ between two dumps of the same schema (its
+ * version comments and psql's `\restrict`), so the same schema always gives the same text, and any client (including
+ * `template()`) can run it. Needs `pg_dump` on the `PATH`, at least the server's major version.
  *
  * Owners, privileges and tablespaces are left out: they name roles and tablespaces of one server, which another may
  * not have.
@@ -163,16 +178,18 @@ const pgDump = async (connection: Connection, args: readonly string[]): Promise<
 export const dumpSchema = async (url: string, options: DumpSchemaOptions = {}): Promise<string> => {
     const { data = [] } = options;
     const connection = splitPassword(url);
-    const [schema, rows] = await Promise.all([
+    const dumps = await Promise.all([
         pgDump(connection, ['--schema-only']),
-        data.length > 0
-            ? // As `INSERT`s, which any client can run, rather than `COPY … FROM stdin`, which only psql can
-              pgDump(connection, [
-                  '--data-only',
-                  '--column-inserts',
-                  ...data.map(table => `--table=${table}`),
-              ])
-            : '',
+        ...(data.length > 0
+            ? [
+                  // As `INSERT`s, which any client can run, rather than `COPY … FROM stdin`, which only psql can
+                  pgDump(connection, [
+                      '--data-only',
+                      '--column-inserts',
+                      ...data.map(table => `--table=${table}`),
+                  ]),
+              ]
+            : []),
     ]);
-    return normalizeDump(`${schema}\n${rows}`);
+    return dumps.map(dump => normalizeDump(dump)).join('\n');
 };

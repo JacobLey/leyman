@@ -332,7 +332,7 @@ Close the tests' connections to their clones first, since dropping a database en
 
 ### `dumpSchema(url, options?)`
 
-Dumps a database's schema with `pg_dump --schema-only`, normalized so the same schema always gives the same text: no version comments, and no `\restrict` lines (psql meta-commands with a random key, which no other client could run). Owners, privileges and tablespaces are left out, as they name one server's roles. The result can be passed to `template()` as is.
+Dumps a database's schema with `pg_dump --schema-only`, so the same schema always gives the same text: without the version comments in its header, and without the `\restrict` lines around it (psql meta-commands with a random key, which no other client could run). Everything else is as `pg_dump` wrote it, so the text in a function, a default or a comment is exactly what the database holds. Owners, privileges and tablespaces are left out, as they name one server's roles. The result can be passed to `template()` as is.
 
 `options.data` lists tables to dump the rows of too, after the schema, as `INSERT`s (any client can run them, unlike `COPY`), with the sequences they own set to match. It's for a migration tool's own table (`drizzle.__drizzle_migrations`), so a database built from the dump knows its migrations ran.
 

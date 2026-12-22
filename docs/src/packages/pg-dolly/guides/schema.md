@@ -47,11 +47,13 @@ The seed is part of the template's hash, like the schema, so changing it builds 
 
 ## `dumpSchema`
 
-To dump a database's schema yourself, use `dumpSchema(url)`. It runs `pg_dump --schema-only`, normalized so the same schema always gives the same text:
+To dump a database's schema yourself, use `dumpSchema(url)`. It runs `pg_dump --schema-only`, leaving out what would differ between two dumps of the same schema:
 
 - Version comments (`Dumped from database version …`) are removed, so upgrading `pg_dump` doesn't change the file.
 - `\restrict` lines are removed. Recent versions of `pg_dump` write these psql meta-commands with a random key into every plain dump, so no two dumps would match, and no client but psql could run it.
 - Owners, privileges and tablespaces are left out, as they name one server's roles.
+
+The rest is as `pg_dump` wrote it, blank lines included, so the text in a function, a default, a comment or a row is exactly what the database holds.
 
 ```ts
 import { dumpSchema, type PgDolly } from 'pg-dolly';

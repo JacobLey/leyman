@@ -138,11 +138,10 @@ suite('dumpSchema', () => {
         expect(dump).to.not.match(/GRANT|OWNER TO|REVOKE/v);
     });
 
-    withMigrated.test('Ends with one newline, and no runs of blank lines', async ({ database }) => {
-        const dump = await dumpSchema(database.url);
+    withMigrated.test('Ends with one newline', async ({ database }) => {
+        const dump = await dumpSchema(database.url, { data: ['tool.migrations'] });
 
         expect(dump).to.match(/[^\n]\n$/v);
-        expect(dump).to.not.include('\n'.repeat(3));
     });
 
     withMigrated.test('Builds a template that dumps the same', async ({ dolly, database }) => {
@@ -152,6 +151,33 @@ suite('dumpSchema', () => {
 
         expect(await dumpSchema(clone.url)).to.equal(dump);
     });
+
+    withDolly.test(
+        'Keeps text as it is in functions, defaults, comments and rows',
+        async ({ dolly, empty }) => {
+            const database = await empty.clone();
+            await rows(
+                database.url,
+                String.raw`
+                CREATE TABLE note (id integer PRIMARY KEY, body text DEFAULT E'a\n\n\n\nb');
+                COMMENT ON TABLE note IS E'one\n\n\ntwo';
+                CREATE FUNCTION body() RETURNS text LANGUAGE sql AS E'SELECT \'x\n\n\n\\\\restrict y\'';
+                INSERT INTO note VALUES
+                    (1, E'p\n\n\nq'),
+                    (2, E'\n\\restrict abc\n\\unrestrict abc\n-- Dumped by pg_dump version 1\n');`
+            );
+            const text = `SELECT public.body() AS function, obj_description('public.note'::regclass) AS comment,
+                (SELECT pg_get_expr(adbin, adrelid) FROM pg_attrdef) AS default,
+                (SELECT array_agg(body ORDER BY id) FROM public.note) AS rows`;
+
+            const template = await dolly.template(
+                await dumpSchema(database.url, { data: ['public.note'] })
+            );
+            const clone = await template.clone();
+
+            expect(await rows(clone.url, text)).to.deep.equal(await rows(database.url, text));
+        }
+    );
 
     suite('With data', () => {
         withMigrated.test(
@@ -407,25 +433,50 @@ suite('dumpSchema', () => {
         );
 
         withStandIn.test(
-            'Drops the lines that vary, and the blank lines around them',
+            'Drops the lines that vary from the header and the end, and nothing between',
             async ({ withStandInEnvironment }) => {
                 const dump = await withStandInEnvironment(
                     {
                         STAND_IN_STDOUT: [
+                            '--',
+                            '-- PostgreSQL database dump',
+                            '--',
+                            '',
+                            String.raw`\restrict key`,
+                            '',
+                            '-- Dumped from database version 17.0',
+                            '-- Dumped by pg_dump version 17.0',
+                            '',
                             'SET a = 1;',
                             '',
                             '',
-                            '-- Dumped from database version 17.0',
+                            "SELECT '",
+                            '-- Dumped by pg_dump version 17.0',
+                            String.raw`\unrestrict key`,
+                            "';",
                             '',
+                            String.raw`\unrestrict key`,
                             '',
-                            "SELECT '-- Dumped by pg_dump version 17.0';",
                         ].join('\n'),
                     },
                     async () => dumpSchema('postgres://user@host:1/db')
                 );
 
                 expect(dump).to.equal(
-                    "SET a = 1;\n\nSELECT '-- Dumped by pg_dump version 17.0';\n"
+                    [
+                        '--',
+                        '-- PostgreSQL database dump',
+                        '--',
+                        '',
+                        'SET a = 1;',
+                        '',
+                        '',
+                        "SELECT '",
+                        '-- Dumped by pg_dump version 17.0',
+                        String.raw`\unrestrict key`,
+                        "';",
+                        '',
+                    ].join('\n')
                 );
             }
         );

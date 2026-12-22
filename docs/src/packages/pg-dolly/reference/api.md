@@ -70,7 +70,7 @@ Close every connection to the clones first, since dropping a database ends any l
 
 ## `dumpSchema(url, options?)`
 
-Dumps a database's schema with `pg_dump --schema-only`, normalized so the same schema always gives the same text: no version comments, no `\restrict` lines, and no owners, privileges or tablespaces. See [`dumpSchema`](/packages/pg-dolly/guides/schema#dumpschema).
+Dumps a database's schema with `pg_dump --schema-only`, so the same schema always gives the same text: no version comments in its header, no `\restrict` lines around it, and no owners, privileges or tablespaces. Everything else is as `pg_dump` wrote it. See [`dumpSchema`](/packages/pg-dolly/guides/schema#dumpschema).
 
 | Parameter      | Type       | Description                                                                                                                                                                                                                            |
 | -------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
