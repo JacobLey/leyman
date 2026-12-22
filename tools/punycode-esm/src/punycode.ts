@@ -1,15 +1,11 @@
-/* eslint-disable @typescript-eslint/no-magic-numbers -- RFC 3492's constants */
+/* eslint-disable @typescript-eslint/no-magic-numbers */
 
 import { checkOverflow, rangeError } from '#errors';
 
-//
-// Highest positive signed 32-bit float value
-//
+/** Highest positive signed 32-bit float value */
 const maxInt = 0x7fffffff;
 
-//
-// Bootstring parameters
-//
+/** Bootstring parameters */
 const base = 36;
 const tMin = 1;
 const tMax = 26;
@@ -21,11 +17,9 @@ const delimiter = '-'; // '\x2D'
 
 const baseMinusTMin = base - tMin;
 
-//
-// Regular expressions
-//
-const regexNonASCII = /[^\0-\u{7F}]/v; // Non-ASCII chars. Note: U+007F DEL is excluded too.
-const regexSeparators = /[\u{2E}\u{3002}\u{FF0E}\u{FF61}]/v; // RFC 3490 separators
+/** Regular expressions */
+const regexNonASCII = /[^\0-\u007E]/u; // Non-ASCII chars
+const regexSeparators = /[\u002E\u3002\uFF0E\uFF61]/gu; // RFC 3490 separators
 
 /**
  * A simple `Array#map`-like wrapper to work with domain name strings or email addresses.
@@ -35,13 +29,21 @@ const regexSeparators = /[\u{2E}\u{3002}\u{FF0E}\u{FF61}]/v; // RFC 3490 separat
  * @returns A new string of characters returned by the callback function.
  */
 const mapDomain = (domain: string, callback: (input: string) => string): string => {
-    // In email addresses, only the domain name should be punycoded. Leave
-    // the local part (i.e. everything up to the first `@`) intact. Unlike
-    // punycode.js, which drops everything from a second `@` on, nothing is lost.
-    const domainStart = domain.indexOf('@') + 1;
-    const labels = domain.slice(domainStart).split(regexSeparators);
+    const [first, ...rest] = domain.split('@');
+    let result: string;
+    let toEncode: string;
+    if (rest.length > 0) {
+        // In email addresses, only the domain name should be punycoded. Leave
+        // the local part (i.e. everything up to `@`) intact.
+        result = `${first!}@`;
+        toEncode = rest.join('@');
+    } else {
+        result = '';
+        toEncode = first!;
+    }
+    const labels = toEncode.split(regexSeparators);
     const encoded = labels.map(x => callback(x)).join('.');
-    return domain.slice(0, domainStart) + encoded;
+    return result + encoded;
 };
 
 /**
@@ -60,17 +62,21 @@ export const ucs2Decode = (string: string): number[] => {
     const output: number[] = [];
     let counter = 0;
     while (counter < string.length) {
-        // eslint-disable-next-line unicorn/prefer-code-point -- Reads UTF-16 code units, to pair surrogates as RFC 3492 does
+        // eslint-disable-next-line unicorn/prefer-code-point
         const value = string.charCodeAt(counter);
         ++counter;
         if (value >= 0xd800 && value <= 0xdbff && counter < string.length) {
             // It's a high surrogate, and there is a next character.
-            // eslint-disable-next-line unicorn/prefer-code-point -- Reads UTF-16 code units, to pair surrogates as RFC 3492 does
+            // eslint-disable-next-line unicorn/prefer-code-point
             const extra = string.charCodeAt(counter);
             ++counter;
+            // eslint-disable-next-line no-bitwise
             if ((extra & 0xfc00) === 0xdc00) {
                 // Low surrogate.
-                output.push(((value & 0x3ff) << 10) + (extra & 0x3ff) + 0x10000);
+                output.push(
+                    // eslint-disable-next-line no-bitwise
+                    ((value & 0x3ff) << 10) + (extra & 0x3ff) + 0x10000
+                );
             } else {
                 // It's an unmatched surrogate; only append this code unit, in case the
                 // next code unit is the high surrogate of a surrogate pair.
@@ -108,16 +114,21 @@ const basicToDigit = (codePoint: number): number => {
     if (codePoint >= 0x41 && codePoint < 0x5b) {
         return codePoint - 0x41;
     }
-    return codePoint >= 0x61 && codePoint < 0x7b ? codePoint - 0x61 : base;
+    if (codePoint >= 0x61 && codePoint < 0x7b) {
+        return codePoint - 0x61;
+    }
+    return base;
 };
 
 /**
  * Converts a digit/integer into a basic code point.
  *
- * @param digit - The numeric value of a basic code point, in the range
- * `0` to `base - 1`.
+ * @param digit - The numeric value of a basic code point.
  * @returns The basic code point whose value (when used for
- * representing integers) is `digit`: a lowercase letter or a digit.
+ * representing integers) is `digit`, which needs to be in the range
+ * `0` to `base - 1`. If `flag` is non-zero, the uppercase form is
+ * used; else, the lowercase form is used. The behavior is undefined
+ * if `flag` is non-zero and `digit` has no uppercase form.
  */
 const digitToBasic = (digit: number): number => {
     const plus22 = digit + 22;
@@ -133,109 +144,21 @@ const digitToBasic = (digit: number): number => {
  *
  * @param delta - encoded delta
  * @param numPoints - number of points points
- * @param isFirstTime - whether this is the first adaptation
+ * @param firstTime - is first time
  * @returns bias adaptation
  */
-const adapt = (delta: number, numPoints: number, isFirstTime: boolean): number => {
+const adapt = (delta: number, numPoints: number, firstTime: boolean): number => {
     let k = 0;
-    let newDelta = isFirstTime ? Math.floor(delta / damp) : delta >> 1;
+    // eslint-disable-next-line no-bitwise
+    let newDelta = firstTime ? Math.floor(delta / damp) : delta >> 1;
     newDelta += Math.floor(newDelta / numPoints);
+    // eslint-disable-next-line no-bitwise
     const minCheck = (baseMinusTMin * tMax) >> 1;
     while (newDelta > minCheck) {
         newDelta = Math.floor(newDelta / baseMinusTMin);
         k += base;
     }
     return Math.floor(k + ((baseMinusTMin + 1) * newDelta) / (newDelta + skew));
-};
-
-/**
- * Threshold for the digit at position `k` of a generalized variable-length integer, as per section 3.3 of RFC 3492.
- *
- * @see {@link https://tools.ietf.org/html/rfc3492#section-3.3}
- *
- * @param k - position of the digit, as a multiple of `base`
- * @param bias - current bias
- * @returns threshold, clamped to `tMin` and `tMax`
- */
-const threshold = (k: number, bias: number): number => {
-    if (k <= bias) {
-        return tMin;
-    }
-    return k >= bias + tMax ? tMax : k - bias;
-};
-
-/**
- * Decode a generalized variable-length integer, as per section 3.3 of RFC 3492.
- *
- * The overflow checking is easier if we increase `i` as we go,
- * so the integer is added to `i` rather than returned on its own.
- *
- * @param input - Punycode string
- * @param start - index of the first character of the integer
- * @param i - value to add the integer to
- * @param bias - current bias
- * @returns index of the next character to be consumed, and `i` plus the integer
- */
-const decodeInteger = (
-    input: string,
-    start: number,
-    i: number,
-    bias: number
-): { index: number; i: number } => {
-    let index = start;
-    let sum = i;
-    let w = 1;
-    let k = base;
-    while (true) {
-        checkOverflow(index, input.length, {
-            gte: true,
-            error: 'invalid-input',
-        });
-
-        const digit = basicToDigit(input.codePointAt(index)!);
-        ++index;
-
-        checkOverflow(digit, base, { gte: true, error: 'invalid-input' });
-        checkOverflow(digit, Math.floor((maxInt - sum) / w));
-
-        sum += digit * w;
-        const t = threshold(k, bias);
-
-        if (digit < t) {
-            return { index, i: sum };
-        }
-
-        const baseMinusT = base - t;
-        checkOverflow(w, Math.floor(maxInt / baseMinusT));
-
-        w *= baseMinusT;
-        k += base;
-    }
-};
-
-/**
- * Encode a generalized variable-length integer, as per section 3.3 of RFC 3492.
- *
- * @param delta - integer to encode
- * @param bias - current bias
- * @returns basic code points representing the integer
- */
-const encodeInteger = (delta: number, bias: number): string[] => {
-    const output: string[] = [];
-    let q = delta;
-    let k = base;
-    while (true) {
-        const t = threshold(k, bias);
-        if (q < t) {
-            output.push(String.fromCodePoint(digitToBasic(q)));
-            return output;
-        }
-        const qMinusT = q - t;
-        const baseMinusT = base - t;
-        output.push(String.fromCodePoint(digitToBasic(t + (qMinusT % baseMinusT))));
-        q = Math.floor(qMinusT / baseMinusT);
-        k += base;
-    }
 };
 
 /**
@@ -253,10 +176,13 @@ export const decode = (input: string): string => {
     let bias = initialBias;
 
     // Handle the basic code points: let `basic` be the number of input code
-    // points before the last delimiter (`-1` if there is none, which copies
-    // nothing), then copy the first basic code points to the output.
+    // points before the last delimiter, or `0` if there is none, then copy
+    // the first basic code points to the output.
 
-    const basic = input.lastIndexOf(delimiter);
+    let basic = input.lastIndexOf(delimiter);
+    if (basic < 0) {
+        basic = 0;
+    }
 
     for (let j = 0; j < basic; ++j) {
         const codePoint = input.codePointAt(j)!;
@@ -274,9 +200,38 @@ export const decode = (input: string): string => {
     while (index < inputLength) {
         // `index` is the index of the next character to be consumed.
         // Decode a generalized variable-length integer into `delta`,
-        // which gets added to `i`.
+        // which gets added to `i`. The overflow checking is easier
+        // if we increase `i` as we go, then subtract off its starting
+        // value at the end to obtain `delta`.
         const oldi = i;
-        ({ index, i } = decodeInteger(input, index, i, bias));
+        let w = 1;
+        let k = base;
+        while (true) {
+            checkOverflow(index, inputLength, {
+                gte: true,
+                error: 'invalid-input',
+            });
+
+            const digit = basicToDigit(input.codePointAt(index)!);
+            ++index;
+
+            checkOverflow(digit, base, { gte: true, error: 'invalid-input' });
+            checkOverflow(digit, Math.floor((maxInt - i) / w));
+
+            i += digit * w;
+            // eslint-disable-next-line no-nested-ternary, sonarjs/no-nested-conditional
+            const t = k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+
+            if (digit < t) {
+                break;
+            }
+
+            const baseMinusT = base - t;
+            checkOverflow(w, Math.floor(maxInt / baseMinusT));
+
+            w *= baseMinusT;
+            k += base;
+        }
 
         const out = output.length + 1;
         bias = adapt(i - oldi, out, oldi === 0);
@@ -359,14 +314,29 @@ export const encode = (input: string): string => {
                 ++delta;
                 checkOverflow(delta, maxInt);
             }
-            if (currentValue !== n) {
-                continue;
+            if (currentValue === n) {
+                // Represent delta as a generalized variable-length integer.
+                let q = delta;
+                let k = base;
+                while (true) {
+                    const t =
+                        // eslint-disable-next-line no-nested-ternary, sonarjs/no-nested-conditional
+                        k <= bias ? tMin : k >= bias + tMax ? tMax : k - bias;
+                    if (q < t) {
+                        break;
+                    }
+                    const qMinusT = q - t;
+                    const baseMinusT = base - t;
+                    output.push(String.fromCodePoint(digitToBasic(t + (qMinusT % baseMinusT))));
+                    q = Math.floor(qMinusT / baseMinusT);
+                    k += base;
+                }
+
+                output.push(String.fromCodePoint(digitToBasic(q)));
+                bias = adapt(delta, handledCPCountPlusOne, handledCPCount === basicLength);
+                delta = 0;
+                ++handledCPCount;
             }
-            // Represent delta as a generalized variable-length integer.
-            output.push(...encodeInteger(delta, bias));
-            bias = adapt(delta, handledCPCountPlusOne, handledCPCount === basicLength);
-            delta = 0;
-            ++handledCPCount;
         }
 
         ++delta;

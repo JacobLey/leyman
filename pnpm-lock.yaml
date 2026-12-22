@@ -510,6 +510,10 @@ catalogs:
     ioredis:
       specifier: ^5.11.1
       version: 5.11.1
+  node-20:
+    '@types/node':
+      specifier: ^20.19.41
+      version: 20.19.43
   node-22:
     '@types/node':
       specifier: ^22.20.5
@@ -6108,8 +6112,8 @@ importers:
         specifier: 'catalog:'
         version: 10.0.10
       '@types/node':
-        specifier: catalog:node-22
-        version: 22.20.5
+        specifier: catalog:node-20
+        version: 20.19.43
       '@typescript/native':
         specifier: 'catalog:'
         version: typescript@7.0.2
@@ -9475,6 +9479,9 @@ packages:
 
   '@types/node@18.19.130':
     resolution: {integrity: sha512-GRaXQx6jGfL8sKfaIDD6OupbIHBr9jv7Jnaml9tB7l4v068PAOXqfcujMMo5PhbIs6ggR1XODELqahT2R8v0fg==}
+
+  '@types/node@20.19.43':
+    resolution: {integrity: sha512-6oYBAi5ikg4Pl+kGsoYtawUMBT2zZMCvPNF7pVLnHZfd1zf38DRiWn/gT01RYCdUqkv7Fhr+C9ot4/tb+2sVvA==}
 
   '@types/node@22.20.5':
     resolution: {integrity: sha512-U2+DNr+wSjpsTS/wZGYHq7GcwfuSmKiKvoPvK22zwTlRhU91yOniN4qRR5KhIjvif7ysw/dz/hKmfDH0Ris4aA==}
@@ -13331,7 +13338,7 @@ packages:
 
   punycode-esm@file:tools/punycode-esm:
     resolution: {directory: tools/punycode-esm, type: directory}
-    engines: {node: '>=22.12.0'}
+    engines: {node: '>=20'}
 
   punycode.js@2.3.1:
     resolution: {integrity: sha512-uxFIHU0YlHYhDQtV4R9J6a52SLx28BCjT+4ieh7IGbgwVJWO+km431c4yRlREUAsAmt/uMjQUyQHNEPf0M39CA==}
@@ -18897,6 +18904,10 @@ snapshots:
   '@types/node@18.19.130':
     dependencies:
       undici-types: 5.26.5
+
+  '@types/node@20.19.43':
+    dependencies:
+      undici-types: 6.21.0
 
   '@types/node@22.20.5':
     dependencies:

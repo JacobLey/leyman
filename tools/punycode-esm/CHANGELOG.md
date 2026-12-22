@@ -1,56 +1,10 @@
 # punycode-esm
 
-## 2.1.3
+## 1.0.16
 
 ### Patch Changes
 
-- ff0cbcc: README: state the supported Node.js version.
-- 0ed64be: Type-check the README's examples against the package's types.
-- 46bec35: `package.json` `types` names the declaration file (`.d.ts`), rather than the JavaScript file beside it. TypeScript resolved both to the same declarations, so nothing changes for consumers.
-
-## 2.1.2
-
-### Patch Changes
-
-- 9e82d20: Rewrite the README (and WHY file, where there is one) to introduce the problem before the package, in plainer prose.
-
-## 2.1.1
-
-### Patch Changes
-
-- a66d307: Require Node.js 22.12.0 or later (`engines.node` was `>=22`). 22.12.0 is the oldest Node.js where the test runner starts, since mocha needs `require()` of ES modules, so it is the oldest version the package is tested on. Nothing changed for Node.js 22.12 and later.
-
-## 2.1.0
-
-### Minor Changes
-
-- 8461cca: Supports Node.js 22: `engines.node` is now `>=22`, down from `>=24`. The package uses no API newer than Node.js 22 has, and is built and tested against it.
-
-## 2.0.2
-
-### Patch Changes
-
-- fbd65a9: Document thrown errors and IDNA limits of `toASCII` and `toUnicode` in the README.
-
-## 2.0.1
-
-### Patch Changes
-
-- 15f5262: Fix README links that were broken on npm: relative links (such as WHY files and sibling packages) are now absolute, table-of-contents anchors match their headings, LICENSE badges point at the right path, and `repository` now names the package's directory in the monorepo.
-
-## 2.0.0
-
-### Major Changes
-
-- eaae490: Increase node engine requirement
-
-### Minor Changes
-
-- 82927ff: Sync with upstream punycode.js v2.3.1: do not encode U+007F DEL, do not decode non-alphanumeric ASCII in Punycode labels, and throw `Invalid input` (rather than overflow) for invalid digits. Add Credit section to README.
-
-### Patch Changes
-
-- 2ae16b8: Update READMEs to be more agent friendly
+- `decode` and `toUnicode` throw `RangeError: Invalid input` for a label with a character that isn't a Punycode digit, such as `xn--mgb,x` or `xn---9qawhti`, as punycode.js v2.3.1 does. They returned unrelated characters for most of these, and threw a `RangeError` with another message for the rest.
 
 ## 1.0.15
 

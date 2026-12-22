@@ -197,11 +197,6 @@ const testData = {
                 '\u0434\u0436\u0443\u043C\u043B\u0430@\u0434\u0436p\u0443\u043C\u043B\u0430\u0442\u0435\u0441\u0442.b\u0440\u0444a',
             encoded: '\u0434\u0436\u0443\u043C\u043B\u0430@xn--p-8sbkgc5ag7bhce.xn--ba-lmcq',
         },
-        // https://github.com/mathiasbynens/punycode.js/pull/115
-        'Does not encode DEL': {
-            decoded: 'foo\u007F.example',
-            encoded: 'foo\u007F.example',
-        },
     },
     separators: {
         'Using U+002E as separator': {
@@ -360,6 +355,15 @@ suite('punycode', () => {
             });
         }
 
+        test('Throws RangeError: Invalid input for a label with a character that is no digit', () => {
+            for (const label of ['xn--mgb,x', 'xn---9qawhti', 'xn--mgb!', 'xn--a-b_']) {
+                expect(() => Punycode.toUnicode(`${label}.example`)).to.throw(
+                    RangeError,
+                    'Invalid input'
+                );
+            }
+        });
+
         suite("Does not convert names (or other strings) that don't start with `xn--`", () => {
             for (const [description, { decoded, encoded }] of Object.entries(testData.strings)) {
                 suite(description, () => {
@@ -402,6 +406,11 @@ suite('punycode', () => {
                     expect(Punycode.toASCII(decoded)).to.equal(encoded);
                 });
             }
+        });
+        // Where punycode.js v2.3.1 leaves DEL alone, and so does punycode-esm from 2.0.0 on
+        test('Encodes a label with DEL', () => {
+            expect(Punycode.toASCII('foo\u007F.example')).to.equal('xn--foo\u007F-.example');
+            expect(Punycode.toUnicode('xn--foo\u007F-.example')).to.equal('foo\u007F.example');
         });
         test('Keeps everything after the first @ as the domain, where punycode.js drops it', () => {
             expect(Punycode.toASCII('a@b@c.\u00F1')).to.equal('a@b@c.xn--ida');

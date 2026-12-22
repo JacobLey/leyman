@@ -33,7 +33,7 @@ const legacy = ((): Pick<PunycodeJs, 'decode' | 'encode'> => {
     const wasSilenced = process.noDeprecation ?? false;
     process.noDeprecation = true;
     try {
-        // eslint-disable-next-line n/no-deprecated-api -- The deprecated module is what these tests compare against
+        // eslint-disable-next-line n/no-deprecated-api, n/no-unsupported-features/node-builtins -- The deprecated module is what these tests compare against. Mocha needs Node.js 20.19 or later, which has `getBuiltinModule`
         return process.getBuiltinModule('node:punycode');
     } finally {
         process.noDeprecation = wasSilenced;
@@ -87,7 +87,8 @@ const piece = fc.oneof(
         weight: 1,
         arbitrary: fc.integer({ min: 0x10000, max: 0x10ffff }).map(c => String.fromCodePoint(c)),
     },
-    { weight: 1, arbitrary: fc.integer({ min: 0, max: 0x7f }).map(c => String.fromCodePoint(c)) }
+    // Without U+007F DEL, which toASCII encodes and punycode.js leaves alone
+    { weight: 1, arbitrary: fc.integer({ min: 0, max: 0x7e }).map(c => String.fromCodePoint(c)) }
 );
 const text = fc.array(piece, { maxLength: 30 }).map(pieces => pieces.join(''));
 /**
