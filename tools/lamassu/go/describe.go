@@ -1,6 +1,9 @@
 package lamassu
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"slices"
+)
 
 // Description is what the analyzer derives from a policy (SPEC.md section 5), as plain data: the tiers and load
 // order, each rule's tier, columns and copy-safety, the sources a gate must be given, the delegation graph, and whether
@@ -139,8 +142,8 @@ func describeTiers(tiers []*tierEntry, from int) []TierDescription {
 	for index, entry := range tiers[from:] {
 		relation, key, via := entry.relation, entry.key, entry.via
 		out = append(out, TierDescription{
-			Tier: from + index + 1, Kind: entry.kind, Name: entry.name, ReadByDeny: entry.readByDeny, Key: key,
-			Relation: relation, View: entry.viewID(), Via: via, Self: entry.self,
+			Tier: from + index + 1, Kind: entry.kind, Name: entry.name, ReadByDeny: entry.readByDeny,
+			Key: slices.Clone(key), Relation: relation, View: entry.viewID(), Via: slices.Clone(via), Self: entry.self,
 		})
 	}
 
@@ -153,7 +156,7 @@ func describeRules(resource *compiledResource, rules []*compiledRule) []RuleDesc
 	for _, rule := range rules {
 		widened, _ := ruleWidening(resource, rule)
 		out = append(out, RuleDescription{
-			Name: rule.name, Tier: rule.tier, Columns: rule.columns, CopySafe: rule.copySafe, Code: rule.code,
+			Name: rule.name, Tier: rule.tier, Columns: slices.Clone(rule.columns), CopySafe: rule.copySafe, Code: rule.code,
 			Scope: exactness(widened),
 		})
 	}
@@ -170,7 +173,9 @@ func (p *Policy) describeResource(resource *compiledResource) ResourceDescriptio
 		ops := map[string]OpDescription{}
 		for _, name := range resource.writes.opNames {
 			op := resource.writes.ops[name]
-			ops[name] = OpDescription{Columns: op.columns, Views: op.views, MayLoseVisibility: op.mayLoseVisibility}
+			ops[name] = OpDescription{
+				Columns: slices.Clone(op.columns), Views: slices.Clone(op.views), MayLoseVisibility: op.mayLoseVisibility,
+			}
 		}
 
 		out.Writes = &WritesDescription{Tiers: describeTiers(resource.writes.tiers, len(resource.tiers)), Ops: ops}
@@ -179,7 +184,7 @@ func (p *Policy) describeResource(resource *compiledResource) ResourceDescriptio
 	for _, name := range resource.viewNames {
 		view := resource.views[name]
 		out.Views[name] = ViewDescription{
-			Columns:  view.columns,
+			Columns:  slices.Clone(view.columns),
 			Allow:    describeRules(resource, view.allow),
 			Deny:     describeRules(resource, view.deny),
 			Boundary: describeRules(resource, view.boundary),
@@ -194,13 +199,19 @@ func (p *Policy) describeResource(resource *compiledResource) ResourceDescriptio
 	return out
 }
 
-// Describe returns what the analyzer derived from the policy (SPEC.md section 5, describePolicy).
+// Describe returns what the analyzer derived from the policy (SPEC.md section 5, describePolicy), in slices and maps of
+// its own, so changing them changes nothing the policy's gates decide.
 func (p *Policy) Describe() Description {
+	rowFacts := make(map[string][]string, len(p.required.rowFacts))
+	for resource, facts := range p.required.rowFacts {
+		rowFacts[resource] = slices.Clone(facts)
+	}
+
 	out := Description{
 		Required: RequiredDescription{
-			ViewerFacts: p.required.viewerFacts, RowFacts: p.required.rowFacts, Loaders: p.required.loaders,
+			ViewerFacts: slices.Clone(p.required.viewerFacts), RowFacts: rowFacts, Loaders: slices.Clone(p.required.loaders),
 		},
-		Delegations: p.delegations, DelegationDepth: p.depth, Resources: map[string]ResourceDescription{},
+		Delegations: slices.Clone(p.delegations), DelegationDepth: p.depth, Resources: map[string]ResourceDescription{},
 	}
 
 	for _, name := range p.resourceNames {

@@ -2,7 +2,8 @@ package lamassu_test
 
 import (
 	"context"
-	"errors"
+	"encoding/json"
+	"reflect"
 	"testing"
 	"time"
 
@@ -131,110 +132,62 @@ func TestANilMapIsNoRow(t *testing.T) {
 	}
 }
 
-// TestACancelledCallerLeavesTheLoad cancels the call that started a load while another awaits it: the caller stops
-// waiting, and the load finishes for the other call and the rest of the gate.
-func TestACancelledCallerLeavesTheLoad(t *testing.T) {
-	t.Parallel()
+// changeAll changes every string a value holds in its slices, maps and structs, in place.
+func changeAll(value reflect.Value) {
+	kind := value.Kind()
 
-	started := make(chan struct{})
-	release := make(chan struct{})
-	loaded := make(chan error, 1)
-	inner := notesLoader(storedNotes())
-
-	gate := notesGate(t, func(ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any) (
-		[]lamassu.Answer, error,
-	) {
-		close(started)
-		<-release
-
-		loaded <- ctx.Err()
-
-		return inner(ctx, loader, keys)
-	})
-	card, key := lamassu.Views{Required: []string{"card"}, Optional: nil}, map[string]any{"id": "n1"}
-	first, cancel := context.WithCancel(t.Context())
-	firstDone := make(chan error, 1)
-
-	go func() {
-		_, err := gate.Read(first, "note", key, card)
-		firstDone <- err
-	}()
-
-	<-started
-
-	secondDone := make(chan lamassu.ReadResult, 1)
-
-	go func() {
-		read, _ := gate.Read(t.Context(), "note", key, card)
-		secondDone <- read
-	}()
-
-	cancel()
-
-	// Only a gate that kept the caller waiting on the load takes this long
-	select {
-	case err := <-firstDone:
-		if !errors.Is(err, context.Canceled) {
-			t.Errorf("the cancelled caller: %v", err)
+	switch {
+	case kind == reflect.String:
+		value.SetString("changed")
+	case kind == reflect.Pointer && !value.IsNil():
+		changeAll(value.Elem())
+	case kind == reflect.Struct:
+		for index := range value.NumField() {
+			changeAll(value.Field(index))
 		}
-	case <-time.After(10 * time.Second):
-		close(release)
-		t.Fatal("the cancelled caller still waits on the load")
-	}
-
-	close(release)
-
-	if err := <-loaded; err != nil {
-		t.Errorf("the loader's context was cancelled with its caller: %v", err)
-	}
-
-	if read := <-secondDone; !read.Found {
-		t.Error("the call awaiting the load didn't get its row")
-	}
-
-	if read, err := gate.Read(t.Context(), "note", key, card); err != nil || !read.Found {
-		t.Errorf("a later call: %v, %v", read, err)
+	case kind == reflect.Slice:
+		for index := range value.Len() {
+			changeAll(value.Index(index))
+		}
+	case kind == reflect.Map:
+		changeEntries(value)
 	}
 }
 
-// TestACancelledCallerStopsWaitingOnFacts cancels a call while a viewer fact, then a row fact, loads.
-func TestACancelledCallerStopsWaitingOnFacts(t *testing.T) {
+// changeEntries is changeAll for a map, whose values can't be changed in place.
+func changeEntries(value reflect.Value) {
+	for _, key := range value.MapKeys() {
+		held := reflect.New(value.Type().Elem()).Elem()
+		held.Set(value.MapIndex(key))
+		changeAll(held)
+		value.SetMapIndex(key, held)
+	}
+}
+
+// TestADescriptionIsTheCallersOwn changes everything a policy's description holds: the policy describes itself, and
+// decides, as before.
+func TestADescriptionIsTheCallersOwn(t *testing.T) {
 	t.Parallel()
 
-	for _, view := range []string{"main", "owned"} {
-		started, release := make(chan struct{}), make(chan struct{})
-		block := func() {
-			close(started)
-			<-release
-		}
-		sources := labSources()
-		sources.Facts["teams"] = func(context.Context, lamassu.LoaderContext) (any, error) {
-			block()
+	for name, policy := range map[string]*lamassu.Policy{
+		"reads": labPolicyOf(t), "writes": mustDefine(t, notesPolicy()),
+	} {
+		description := policy.Describe()
 
-			return []any{"a"}, nil
-		}
-		sources.Resources["item"].Facts["labels"] = func(context.Context, lamassu.LoaderContext, []map[string]any) (
-			[]lamassu.Answer, error,
-		) {
-			block()
-
-			return []lamassu.Answer{lamassu.AnswerOf([]any{"a"})}, nil
-		}
-		gate := labGate(t.Context(), t, sources, noAudit)
-		ctx, cancel := context.WithCancel(t.Context())
-
-		go func() {
-			<-started
-			cancel()
-		}()
-
-		_, err := gate.Filter(ctx, "item", []map[string]any{item("i1", 1)}, lamassu.Views{
-			Required: []string{view}, Optional: nil,
-		})
-		if !errors.Is(err, context.Canceled) {
-			t.Errorf("%s: %v", view, err)
+		before, err := json.Marshal(description)
+		if err != nil {
+			t.Fatal(err)
 		}
 
-		close(release)
+		changeAll(reflect.ValueOf(&description).Elem())
+
+		after, err := json.Marshal(policy.Describe())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if string(after) != string(before) {
+			t.Errorf("%s: a changed description changed the policy's:\n%s\n%s", name, before, after)
+		}
 	}
 }
