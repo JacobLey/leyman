@@ -3,7 +3,7 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- genever`, never by hand.
 e132acfc0bfbeee5eea1de38fdc0a797e01c71c182ef4d221f63aaa8c3f57188  apps/genever/go/README.md
-46061c9aebc3e214201743962c8def10d98b84754902c81093ffea2b9ea57738  apps/genever/ts/README.md
+03b98f3609730b4d2f93d199d2306d5479fd98a1d47dafd744c59a31e3519af1  apps/genever/ts/README.md
 78345dd8a11a994e5d38f1d1f134b3032394d3a6b9b09948883df4fa4a93244f  apps/genever/ts/WHY-GENEVER.md
 bfa17005dc9bc087d51a96981d0e545397e7fb8e4381f07fd9b83105e96c9f87  apps/genever/ts/dist/genever-file.d.ts
 d9de47e8f50accd079e6c6f3435f2cb0bf132a81a6e28a53f109f71253c09e1a  apps/genever/ts/dist/genever.d.ts
@@ -11,7 +11,7 @@ c49a3ae625733b8051d776ee8bf8cf5f71ecb72523db2bdd2031d72396971eaa  apps/genever/t
 80a8cd69868a35411ad8a969268a531202cd697ffb95a6d9a3396f4ec0c53cf3  apps/genever/ts/dist/lib/errors.d.ts
 629ea08a5208feda0eaa821d1888ab9602e88232823c9c4e3184859a8b8595fb  apps/genever/ts/dist/lib/keywords.d.ts
 b04d167a404d79fba835b335e2e161cc679339dc06af9daef1f4f8ba0bfe84db  apps/genever/ts/dist/lib/load.d.ts
-01d0b96aaa31bba7b3a2f70512be76708f5fb29ca94c64e2f1db72365282445a  apps/genever/ts/dist/lib/parse.d.ts
+140fa8e16d232623d39a2989e6143abc37a052ff5cf21da4f78b896ce903e4d2  apps/genever/ts/dist/lib/parse.d.ts
 0dc303d34e505f100e56caaf2096c50c4b894a40fb84548e695e5026ff476f90  apps/genever/ts/dist/lib/resources.d.ts
-47e2623c17e6120be72f1173da481b1e9e7d2aafc745af78a4c8cca6ca897b8d  apps/genever/ts/src/cli.ts
+47b8af4ddb86e392b9b3fa929380cc971f39d5d8ba1d06cc66b3fde7c2ffd2e4  apps/genever/ts/src/cli.ts
 8d17041ec6439cc9090597cbf95bef1f22dd1965315fc165d6ec2a3db08c4c18  tools/parse-cwd/dist/parse-cwd.d.ts

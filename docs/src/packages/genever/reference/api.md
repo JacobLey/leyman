@@ -28,7 +28,7 @@ genever <input> [options]
 | `--fetch-host`         |                       | Load only URLs of this host, e.g. `example.com`, `localhost:8080`, or `*.example.com` for its subdomains. Repeat for more hosts.                                                                                         |
 | `--cwd`                | `.`                   | Directory relative paths resolve from.                                                                                                                                                                                   |
 
-The path of a written file is logged. Nothing is logged when it was already up to date. A failure caused by the input or the options, such as an invalid schema, a file that can't be read, an edited output or a failed `--ci` check, prints what to do and the error behind it, without a stack trace, and exits with code 1. Any other error is a bug in genever, and prints its stack trace.
+The path of a written file is logged. Nothing is logged when it was already up to date. A failure caused by the input or the options, such as an invalid schema, a file that can't be read, an edited output or a failed `--ci` check, prints what to do and the error behind it, without a stack trace, and exits with code 1. Any other error, such as one your Prettier config throws or a bug in genever, prints its stack trace.
 
 ## `genever(schema, options?)`
 
