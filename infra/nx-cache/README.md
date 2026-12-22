@@ -24,13 +24,13 @@ Reads are public, since results are built from this public repository and hold n
 
 Results that are still in use get refreshed. Nx never uploads a result it read, and R2's lifecycle counts from the upload, so on `main` the cache server uploads a result it serves again once it is 5 days old. The age is set twice and the two must stay equal: `NX_CACHE_REFRESH_AFTER_DAYS` in `ci.yml` and `refreshAfterDays` in `worker/wrangler.jsonc`. The upload happens in the background after the result is served, so Nx never waits, and CI's `Stop Nx cache server` step waits for those uploads to finish. A result that `main` keeps reading never expires, and one it stops reading does. CI's `test` also runs nightly on `main` and writes like a push, so results in use are read and refreshed even in a week without pushes. Refreshing at 5 days out of 7 leaves two nights to refresh a result.
 
-Nx never talks to the Worker directly. The cache server that was already there reads through to it and, on `main`, writes through. Because of that, Dagger's wiring didn't change and credentials never enter Dagger. If the hosted cache is down, a run is only slower.
+Nx never talks to the Worker directly. The cache server that was already there reads through to it and, on `main`, writes through. Because of that, Dagger's wiring didn't change and credentials never enter Dagger. If the hosted cache is down, a run is only slower: after three failures to reach it in a row, the cache server leaves it alone for a minute rather than waiting on it for every task.
 
 The maintainer runs OpenTofu by hand, and CI runs wrangler. OpenTofu owns what is set up once and holds credentials. A public repository's pull requests must never get Cloudflare credentials, so CI only runs `tofu fmt` and `tofu validate`, which need none. wrangler owns the Worker's code, which changes with the repository, so CI deploys it from an environment only `main` can use, with a token that may only deploy Workers. wrangler's Miniflare also runs the Worker locally for its tests.
 
 OpenTofu is used instead of Terraform because its state encryption keeps the deploy token unreadable in the state bucket, and its backend block can use variables (for the account ID).
 
-All of it fits in the free tiers. R2 gives 10 GB, 1M writes and 10M reads a month, and Workers give 100k requests a day. A cold CI run makes about 1.4k reads and 1.4k writes, and results expire after 7 days. Keep the account on the Workers free plan, because its daily limit stops requests rather than billing them. Since the bucket is reachable only through the Worker, a flood of public reads can at worst make the cache unavailable until the limit resets, and it can't cost anything. On Workers Paid, both would be billed per request, with no cap.
+All of it fits in the free tiers. R2 gives 10 GB, 1M writes and 10M reads a month, and Workers give 100k requests a day. CI's `test` caches about 700 results (December 2026), so a cold run reads and writes that many, `floors` adds its own, and results expire after 7 days. Keep the account on the Workers free plan, because its daily limit stops requests rather than billing them. Since the bucket is reachable only through the Worker, a flood of public reads can at worst make the cache unavailable until the limit resets, and it can't cost anything. On Workers Paid, both would be billed per request, with no cap.
 
 ## Setting it up
 
@@ -64,6 +64,7 @@ Done once, by the maintainer. You need a Cloudflare account with R2 enabled (R2 
 
 - **The Worker**: change `worker/`, merge to `main`, and CI deploys it.
 - **The bucket, its lifecycle or the token**: change `tofu/`, then `tofu plan` and `tofu apply` as in step 5. The deploy token has no expiry: to rotate it, `tofu apply -replace=cloudflare_account_token.deploy`, and update the environment's secret.
+- **Discarding one cached result**: delete the object named by its hash from the bucket in the dashboard, then from each devcontainer's cache ([how to find the hash](../../.agents/skills/worktrees/SKILL.md#maintenance-and-troubleshooting)). Nothing else replaces it until it is 5 days old.
 - **Discarding every cached result** (e.g. after finding an input Nx doesn't hash): empty the bucket from the dashboard. CI keeps nothing between runs, and each devcontainer's local results expire on their own (`NX_CACHE_SERVER_MAX_AGE_DAYS`), or delete the shared cache directory to drop them at once.
 - **Removing it**: unset `NX_CACHE_UPSTREAM` and `CLOUDFLARE_ACCOUNT_ID`, delete the Worker (dashboard, or `wrangler delete`), then `tofu destroy`.
 

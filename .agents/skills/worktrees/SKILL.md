@@ -170,5 +170,16 @@ Remove a worktree only with `scripts/worktree rm`, which refuses to remove the w
 
 - **Container fails with "must live in …-worktrees"**: the worktree was created somewhere else, for example in the main checkout's `.claude/worktrees/`<!-- not a path -->, where Claude Code puts its own. Recreate it with `scripts/worktree new`.
 - **No `[remote cache]` hits**: from inside the container, run `curl -s -o /dev/null -w '%{http_code}' http://nx-cache:3000/v1/cache/x`. A `404` means the server is up. Hits only happen when task inputs match, and uncommitted changes alter the hashes.
+- **One shared result is wrong**: `--skipNxCache` runs the task again, but never replaces the result the others read. Nx's local cache names each result by its hash, so find it by a file the task wrote or by what it printed, then delete it from the shared cache and from this container:
+
+  ```bash
+  ls -dt ~/.nx/*/cache/*/<project path>/dist | head           # the newest first; the hash follows `cache/`
+  grep -rl '<text it printed>' ~/.nx/*/cache/terminalOutputs  # or, for a task with no files
+  curl -X DELETE http://nx-cache:3000/v1/cache/<hash>         # 204 deleted, 404 not there
+  nx reset
+  ```
+
+  A container that already read it keeps its own copy until `nx reset` there. A result that came from the hosted cache is read from it again: delete the object with that name from its bucket first ([runbook](../../../infra/nx-cache/README.md#changing-it)).
+- **The `nx-cache` sidecar stops at startup**: its log (`docker logs <repo>_<worktree>-nx-cache-1`) names the variable and value it can't read. Its numbers have no unit: `NX_CACHE_SERVER_MAX_SIZE_GB=5`, not `5GB`.
 - **The shared Nx cache is too big**: each of its servers deletes results older than 7 days, then the ones read longest ago until it is under `NX_CACHE_SERVER_MAX_SIZE_GB` (5 by default), at startup and hourly, so it can pass that between sweeps. A full cold `verify` stores about 700 MB. Set a different size in `.devcontainer/.env`, and rebuild the container.
 - **The pnpm store keeps growing**: run `pnpm store prune` in any worktree.

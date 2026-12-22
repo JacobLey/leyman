@@ -33,7 +33,7 @@ nx run <project>:<target> --skipNxCache   # bypass local and shared (remote) cac
 nx reset                                  # clear this worktree's .nx/ cache and daemon
 ```
 
-Task outputs are also shared between worktrees through the `nx-cache` sidecar. `nx reset` does not clear that; see the [worktrees skill](../worktrees/SKILL.md).
+Task outputs are also shared between worktrees through the `nx-cache` sidecar. `nx reset` does not clear that. When one shared result is wrong (an input Nx doesn't hash, say), delete that one: see [the worktrees skill](../worktrees/SKILL.md#maintenance-and-troubleshooting). Then fix the target's `inputs`, or it happens again.
 
 ## Inspecting targets
 

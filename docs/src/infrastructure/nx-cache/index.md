@@ -24,12 +24,12 @@ Nx never talks to the Worker. Each devcontainer, and CI's runner, already runs a
 - Reads go to the local cache first, then to the Worker. A result fetched from the Worker is kept, timestamped with when the Worker stored it, so both expire it at the same time.
 - Writes go to the Worker only from CI on `main`, after the result is stored locally. The cache server requests its own GitHub OIDC token for each upload, because a token lasts only minutes, which is longer than a CI run's first upload but shorter than the whole run.
 - Results in use are uploaded again before they expire. Nx only uploads a task it ran, and not one it read from the cache, so a result `main` keeps reading would still expire 7 days after it was stored. To avoid that, in CI on `main` the cache server uploads a result it serves once it is 5 days old, and the Worker accepts a result that old being replaced. The upload happens in the background so tasks don't wait, and the job waits for those uploads before it ends. CI also runs nightly on `main` and writes like a push, so results stay warm through a week without pushes.
-- If the Worker fails, Nx sees a cache miss rather than an error, and runs the task itself.
+- If the Worker fails, Nx sees a cache miss rather than an error, and runs the task itself. The cache server gives the Worker 5 seconds to start answering, and after three failures to reach it in a row it doesn't ask again for a minute, so working offline doesn't cost a wait per task. An upload that fails with a server error or a broken connection is sent once more.
 - Cloudflare refuses an upload over 100 MB, so a larger result stays in the runner's cache only. CI turns each refused upload in the cache server's log into a warning on the run.
 
 Dagger still talks only to the runner's cache server, so no credential ever enters Dagger.
 
-With nothing changed since the last push, a nightly run reads every task Nx can cache from the cache. Its `verify` takes 20 to 40 seconds, and the whole `Test` step, starting Dagger and installing included, 3 to 5 minutes. The weekly run with no cache takes about 17 minutes. (Measured over three nightly runs in November 2026.)
+With nothing changed since the last push, a nightly run reads every task Nx can cache from the cache. Its `verify` takes about 2 minutes, and the whole `Test` step, starting Dagger and installing included, 4 to 6 minutes. The weekly run with no cache takes 27 to 28 minutes. (Measured in December 2026.)
 
 ## Who may write
 

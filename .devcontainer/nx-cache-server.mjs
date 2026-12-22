@@ -4,6 +4,8 @@
  * Implements the HTTP contract Nx uses when `NX_SELF_HOSTED_REMOTE_CACHE_SERVER` is set:
  *   GET /v1/cache/{hash} -> 200 tarball | 404
  *   PUT /v1/cache/{hash} -> 200 stored | 409 already exists
+ * and, for a result that turns out wrong, which Nx never replaces:
+ *   DELETE /v1/cache/{hash} -> 204 deleted | 404. Only from the directory: an upstream keeps its own.
  *
  * Every worktree's devcontainer runs its own instance, but all of them point at the same
  * directory, so a task cached in one worktree is a cache hit in every other worktree.
@@ -27,7 +29,11 @@
  *   SIGTERM finishes those uploads before exiting, so CI waits for that before the job ends. One that doesn't finish
  *   is uploaded on a later read. The upstream must accept a result that old being replaced (the hosted cache's
  *   `refreshAfterDays`).
- * - The upstream failing is a miss, never an error: Nx runs the task instead.
+ * - The upstream failing is a miss, never an error: Nx runs the task instead. After a few failures to reach it in a
+ *   row it isn't asked again for a minute, so being offline doesn't cost a wait per task.
+ * - An upload that fails with a server error or a broken connection is sent once more.
+ *
+ * A number it can't read, such as `5GB`, stops it at startup, before it deletes anything.
  *
  * Uses only Node built-ins so it runs before (and independently of) `pnpm install`.
  */
@@ -39,24 +45,52 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 
 const cacheDir = process.env.NX_CACHE_SERVER_DIR ?? '/cache';
-const port = Number(process.env.NX_CACHE_SERVER_PORT ?? 3000);
-const maxAgeMs = Number(process.env.NX_CACHE_SERVER_MAX_AGE_DAYS ?? 7) * 24 * 60 * 60 * 1000;
-const maxSizeBytes = process.env.NX_CACHE_SERVER_MAX_SIZE_GB
-    ? Number(process.env.NX_CACHE_SERVER_MAX_SIZE_GB) * 1024 * 1024 * 1024
-    : null;
+
+/**
+ * Read a number from the environment. An empty value counts as unset, since that is how Compose and GitHub Actions
+ * pass a variable that has no value.
+ *
+ * @param name - the variable
+ * @param unit - what it counts, for the error
+ * @returns the number, or null when it isn't set
+ * @throws {Error} when it isn't a plain number above 0
+ */
+const readNumber = (name, unit) => {
+    const text = process.env[name] ?? '';
+    if (text === '') {
+        return null;
+    }
+    if (!/^\d+(?:\.\d+)?$/v.test(text) || Number(text) === 0) {
+        throw new Error(
+            `${name} must be a number above 0 (${unit}), written without a unit, got ${JSON.stringify(text)}`
+        );
+    }
+    return Number(text);
+};
+
+const dayMs = 24 * 60 * 60 * 1000;
+const port = readNumber('NX_CACHE_SERVER_PORT', 'a port') ?? 3000;
+const maxAgeMs = (readNumber('NX_CACHE_SERVER_MAX_AGE_DAYS', 'days') ?? 7) * dayMs;
+const maxSizeGb = readNumber('NX_CACHE_SERVER_MAX_SIZE_GB', 'gigabytes');
+const maxSizeBytes = maxSizeGb === null ? null : maxSizeGb * 1024 * 1024 * 1024;
+const refreshAfterDays = readNumber('NX_CACHE_SERVER_REFRESH_AFTER_DAYS', 'days');
 const sweepIntervalMs = 60 * 60 * 1000;
 const hashPattern = /^\/v1\/cache\/(?<hash>[\w\-]+)$/v;
 // Without a trailing slash, so `${upstream}/v1/...` is one
 const upstream = process.env.NX_CACHE_SERVER_UPSTREAM?.replace(/\/+$/v, '') || null;
-const writesUpstream = upstream !== null && process.env.NX_CACHE_SERVER_UPSTREAM_WRITE === 'github-oidc';
+const writesUpstream =
+    upstream !== null && process.env.NX_CACHE_SERVER_UPSTREAM_WRITE === 'github-oidc';
 const oidcAudience = process.env.NX_CACHE_SERVER_OIDC_AUDIENCE ?? 'leyman-nx-cache';
 const refreshAfterMs =
-    writesUpstream && process.env.NX_CACHE_SERVER_REFRESH_AFTER_DAYS
-        ? Number(process.env.NX_CACHE_SERVER_REFRESH_AFTER_DAYS) * 24 * 60 * 60 * 1000
-        : null;
+    writesUpstream && refreshAfterDays !== null ? refreshAfterDays * dayMs : null;
 // Reading a result is quick, but a large one uploads for a while
 const upstreamReadTimeoutMs = 60 * 1000;
 const upstreamWriteTimeoutMs = 5 * 60 * 1000;
+// The upstream answers a read well within this, whatever the size of the result that follows
+const upstreamHeadersTimeoutMs = 5 * 1000;
+// Failures to reach the upstream in a row before leaving it alone, and for how long
+const maxUpstreamFailures = 3;
+const upstreamPauseMs = 60 * 1000;
 // A quiet week makes most of a run's results due at once, which shouldn't saturate the runner's connection
 const maxConcurrentRefreshes = 4;
 
@@ -98,7 +132,9 @@ const evictOverMaxSize = async results => {
         return;
     }
     let evicted = 0;
-    for (const { path, atimeMs, size: resultSize } of results.toSorted((a, b) => a.atimeMs - b.atimeMs)) {
+    for (const { path, atimeMs, size: resultSize } of results.toSorted(
+        (a, b) => a.atimeMs - b.atimeMs
+    )) {
         if (size <= maxSizeBytes) {
             break;
         }
@@ -161,18 +197,74 @@ const writeAtomically = async (file, stream, storedAt) => {
     }
 };
 
+let upstreamFailures = 0;
+let upstreamPausedUntil = 0;
+const isUpstreamPaused = () => Date.now() < upstreamPausedUntil;
+
+const recordUpstreamAnswer = () => {
+    upstreamFailures = 0;
+};
+
+/**
+ * Count a failure to reach the upstream, and pause it once there were too many in a row. After the pause a single
+ * failure pauses it again. An answer, even an error, isn't one: it costs no wait.
+ *
+ * @param err - what a request to the upstream, or reading its body, rejected with
+ */
+const recordUpstreamFailure = err => {
+    // `fetch` rejects with a TypeError when the network fails. Others are this machine's, such as a full disk
+    if (!(err instanceof TypeError || err.name === 'TimeoutError')) {
+        return;
+    }
+    upstreamFailures++;
+    if (upstreamFailures >= maxUpstreamFailures && !isUpstreamPaused()) {
+        upstreamPausedUntil = Date.now() + upstreamPauseMs;
+        console.error(
+            `The upstream couldn't be reached ${upstreamFailures} times in a row: going without it for ${upstreamPauseMs / 1000} s`
+        );
+    }
+};
+
+/**
+ * Request a result from the upstream, with a short limit on how long it takes to start answering, and a longer one on
+ * the whole of it.
+ */
+const fetchResult = async hash => {
+    const unanswered = new AbortController();
+    const timer = setTimeout(() => {
+        unanswered.abort(
+            new DOMException(
+                `No answer within ${upstreamHeadersTimeoutMs / 1000} s`,
+                'TimeoutError'
+            )
+        );
+    }, upstreamHeadersTimeoutMs);
+    try {
+        return await fetch(`${upstream}/v1/cache/${hash}`, {
+            signal: AbortSignal.any([
+                unanswered.signal,
+                AbortSignal.timeout(upstreamReadTimeoutMs),
+            ]),
+        });
+    } finally {
+        clearTimeout(timer);
+    }
+};
+
 /**
  * Copy a result from the upstream into the cache directory.
  *
  * @returns whether the upstream had a fresh result
  */
 const readUpstream = async (hash, file) => {
+    if (isUpstreamPaused()) {
+        return false;
+    }
     try {
-        const response = await fetch(`${upstream}/v1/cache/${hash}`, {
-            signal: AbortSignal.timeout(upstreamReadTimeoutMs),
-        });
+        const response = await fetchResult(hash);
         if (response.status !== 200 || !response.body) {
             await response.body?.cancel();
+            recordUpstreamAnswer();
             if (response.status !== 404) {
                 console.error(`Reading ${hash} from upstream failed: HTTP ${response.status}`);
             }
@@ -181,8 +273,10 @@ const readUpstream = async (hash, file) => {
         const lastModified = Date.parse(response.headers.get('last-modified') ?? '');
         const storedAt = Number.isNaN(lastModified) ? null : new Date(lastModified);
         await writeAtomically(file, Readable.fromWeb(response.body), storedAt);
+        recordUpstreamAnswer();
         return isFresh(file);
     } catch (err) {
+        recordUpstreamFailure(err);
         console.error(`Reading ${hash} from upstream failed`, err);
         return false;
     }
@@ -213,35 +307,59 @@ const getOidcToken = async () => {
 };
 
 /**
- * Upload a stored result to the upstream. A result it already has (409) is fine.
+ * Send a stored result to the upstream.
+ *
+ * @returns the response's status and body
+ */
+const sendUpstream = async (hash, file, size) => {
+    const response = await fetch(`${upstream}/v1/cache/${hash}`, {
+        method: 'PUT',
+        body: Readable.toWeb(createReadStream(file)),
+        duplex: 'half',
+        headers: {
+            authorization: `Bearer ${await getOidcToken()}`,
+            'content-length': String(size),
+            'content-type': 'application/octet-stream',
+        },
+        signal: AbortSignal.timeout(upstreamWriteTimeoutMs),
+    });
+    // Read rather than canceled: it's short, and canceling breaks the connection mid-response
+    return { status: response.status, text: await response.text() };
+};
+
+/**
+ * Upload a stored result to the upstream. A result it already has (409) is fine. A server error or a broken connection
+ * is tried once more, since nothing uploads the result later; a timeout isn't, having taken minutes already.
  *
  * @returns whether the upstream stored it
  */
-const writeUpstream = async (hash, file) => {
+const writeUpstream = async (hash, file, isRetry = false) => {
+    if (isUpstreamPaused()) {
+        return false;
+    }
     try {
         const { size } = await stat(file);
-        const response = await fetch(`${upstream}/v1/cache/${hash}`, {
-            method: 'PUT',
-            body: Readable.toWeb(createReadStream(file)),
-            duplex: 'half',
-            headers: {
-                authorization: `Bearer ${await getOidcToken()}`,
-                'content-length': String(size),
-                'content-type': 'application/octet-stream',
-            },
-            signal: AbortSignal.timeout(upstreamWriteTimeoutMs),
-        });
-        // Read rather than canceled: it's short, and canceling breaks the connection mid-response
-        const text = await response.text();
-        if (response.status !== 200 && response.status !== 409) {
+        const { status, text } = await sendUpstream(hash, file, size);
+        recordUpstreamAnswer();
+        if (status >= 500 && !isRetry) {
+            return writeUpstream(hash, file, true);
+        }
+        if (status !== 200 && status !== 409) {
             // On one line, which CI turns into a warning, so a body of HTML (Cloudflare's 413) doesn't split it
-            const body = text.replaceAll(/<[^>]*>/gv, ' ').replaceAll(/\s+/gv, ' ').trim();
+            const body = text
+                .replaceAll(/<[^>]*>/gv, ' ')
+                .replaceAll(/\s+/gv, ' ')
+                .trim();
             console.error(
-                `Writing ${hash} (${(size / 1e6).toFixed(1)} MB) upstream failed: HTTP ${response.status} ${body}`
+                `Writing ${hash} (${(size / 1e6).toFixed(1)} MB) upstream failed: HTTP ${status} ${body}`
             );
         }
-        return response.status === 200;
+        return status === 200;
     } catch (err) {
+        recordUpstreamFailure(err);
+        if (err instanceof TypeError && !isRetry) {
+            return writeUpstream(hash, file, true);
+        }
         console.error(`Writing ${hash} upstream failed`, err);
         return false;
     }
@@ -331,6 +449,10 @@ const server = createServer(async (req, res) => {
                 await writeUpstream(hash, file);
             }
             res.writeHead(200).end();
+        } else if (req.method === 'DELETE') {
+            const isStored = await isFresh(file);
+            await rm(file, { force: true });
+            res.writeHead(isStored ? 204 : 404).end();
         } else {
             res.writeHead(405).end();
         }
@@ -350,7 +472,8 @@ setInterval(() => {
 }, sweepIntervalMs);
 
 server.listen(port, () => {
-    const writing = refreshAfterMs === null ? ' (writing to it)' : ' (writing to it, and refreshing results)';
+    const writing =
+        refreshAfterMs === null ? ' (writing to it)' : ' (writing to it, and refreshing results)';
     const tier = upstream ? `, in front of ${upstream}${writesUpstream ? writing : ''}` : '';
     console.log(`Nx cache server listening on :${port}, storing in ${cacheDir}${tier}`);
 });
