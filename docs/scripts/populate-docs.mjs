@@ -19,7 +19,7 @@ import { manualSection, signatureToken } from 'generated-signature';
 import { populateFiles } from 'populate-files';
 import { parityChecks } from '../../leyman/main/scripts/parity.mjs';
 import { readSkillFrontmatter } from '../../leyman/main/scripts/skill-frontmatter.mjs';
-import { demos, infrastructure, packages } from '../.vitepress/projects.ts';
+import { demos, infrastructure, packages, siteUrl } from '../.vitepress/projects.ts';
 
 const root = path.resolve(import.meta.dirname, '../..');
 
@@ -114,7 +114,8 @@ if (strayProjects.length > 0) {
     );
 }
 
-const docsSite = 'https://jacobley.github.io/leyman';
+// Without its trailing `/`, as it is joined to the site's own paths
+const docsSite = siteUrl.slice(0, -1);
 const force = process.argv.includes('--force');
 
 const byName = (a, b) => a.localeCompare(b, 'en');

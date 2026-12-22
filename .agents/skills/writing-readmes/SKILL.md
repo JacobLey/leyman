@@ -188,7 +188,7 @@ Export types used by the API should be documented inline where first used, or in
 
 The README and WHY files are rendered on npmjs.com, which does not resolve relative links inside a monorepo package (`./WHY-PACKAGE.md` 404s there).
 <!-- fork-manifest:when publishing -->
-[`check-readme-links`](../nx-tasks-reference/SKILL.md#check-readme-links) fails on a relative link, or an in-page anchor that isn't GitHub's slug of one of the file's headings (`` ### `suite(title, fn)` `` is `#suitetitle-fn`).
+[`check-readme-links`](../nx-tasks-reference/SKILL.md#check-readme-links) fails on a relative link, or an in-page anchor that isn't GitHub's slug of one of the file's headings (`` ### `suite(title, fn)` `` is `#suitetitle-fn`). It reads a published `SPEC.md` the same way, and checks that a link to the docs site names a page and a heading it has.
 <!-- fork-manifest:end -->
 Where links go:
 

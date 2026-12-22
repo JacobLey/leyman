@@ -8,6 +8,11 @@
  */
 
 /**
+ * Where the site is published (GitHub Pages, under `base`).
+ */
+export const siteUrl = 'https://jacobley.github.io/leyman/';
+
+/**
  * A page of a package or demo, relative to its root (`''` is the overview), or a group of pages.
  */
 export type Page =

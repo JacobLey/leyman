@@ -4,8 +4,9 @@ Version 0.3
 
 This document defines what every implementation of lamassu does, so one written from it alone (in any language) makes
 the same decisions, calls loaders in the same order and writes the same verdicts as every other. The
-[test vectors](./test-vectors/) check it. Where an implementation's API differs by language (names, async style, error
-types), only what is observable is specified: decisions, verdicts, outputs, loader calls, audit entries and error kinds.
+[test vectors](https://github.com/JacobLey/leyman/tree/main/tools/lamassu/test-vectors) check it. Where an
+implementation's API differs by language (names, async style, error types), only what is observable is specified:
+decisions, verdicts, outputs, loader calls, audit entries and error kinds.
 
 Versions are `major.minor`. From 1.0, implementations that share a major version agree on everything here, and a minor
 version adds without changing an existing decision. Before 1.0, a minor version may change anything, so a policy
@@ -1313,7 +1314,7 @@ The rows returned come from what the gate decided on, never from the applier. An
 with its error, unchanged; the gate is spent either way.
 
 **What an applier must do.** The gate checks what an applier returns, not what it wrote, so these are the applier's to
-keep; the gate's behaviour doesn't depend on them:
+keep; the gate's behavior doesn't depend on them:
 
 - A create only inserts. A create is decided on the new row alone (its key isn't loaded), so its key may hold a row
   the writer can't see; the applier returns null for a key that is taken and never updates that row (no upsert).

@@ -14,6 +14,7 @@ import {
     type Links,
     type Page,
     packages,
+    siteUrl,
 } from './projects.js';
 
 const tsConfigPath = fileURLToPath(new URL('../tsconfig.twoslash.json', import.meta.url));
@@ -26,10 +27,6 @@ if (errors.length > 0) {
 }
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
-/**
- * Where the site is published (GitHub Pages, under `base`).
- */
-const siteUrl = 'https://jacobley.github.io/leyman/';
 const srcDir = fileURLToPath(new URL('../src/', import.meta.url));
 
 /**
