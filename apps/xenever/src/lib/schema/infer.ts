@@ -194,11 +194,16 @@ type IsMany<P> = P extends { readonly maxOccurs: infer M }
     : false;
 
 /**
- * Count of a particle that may (`true`) or may not occur more than once, or either (`boolean`).
+ * How often a particle occurs at most, when it may (`true`) or may not occur more than once, or it isn't known
+ * (`boolean`, for a `maxOccurs` typed `number`).
  *
  * @template Many - whether it may occur more than once
  */
-type CountOf<Many extends boolean> = [Many] extends [false] ? 1 : [Many] extends [true] ? 2 : Count;
+type CountOf<Many extends boolean> = [Many] extends [false]
+    ? 'once'
+    : [Many] extends [true]
+      ? 'many'
+      : 'either';
 
 /**
  * Whether a particle may be absent. A `minOccurs` widened to `number` counts as absent.
@@ -268,213 +273,198 @@ type ParticleValue<P> = P extends Any
       : never;
 
 /**
+ * Element particles of a content model, whatever groups they are in, as a union.
+ *
+ * The types from here on read a group's particles as a union, or a mapped tuple, wherever they can, rather than
+ * one by one: TypeScript copies the rest of the tuple at each step, so a content model of hundreds of elements
+ * would pass its limits on nested and total instantiations.
+ *
+ * @template P - particles, as a union; a group whose particles aren't a tuple has none known
+ */
+type Leaves<P> = P extends ModelGroup
+    ? number extends P['particles']['length']
+        ? never
+        : Leaves<P['particles'][number]>
+    : P;
+
+/**
  * Values of each key in a content model.
  *
- * @template P - a particle
+ * @template G - the content model
  */
-type Values<P> = P extends ElementParticle
-    ? { [K in ParticleKey<P>]: ParticleValue<P> }
-    : P extends ModelGroup
-      ? MergeValues<P['particles']>
-      : never;
+type Values<G extends ModelGroup> = {
+    [P in Leaves<G> as ParticleKey<P>]: ParticleValue<P>;
+};
 
 /**
- * Values of each key in particles.
+ * What one particle of a group counts for one key: which particle, the key and its count.
+ */
+type CountEntry = readonly [particle: unknown, key: PropertyKey, count: string];
+
+/**
+ * What one particle of a group counts for each of its keys, as a union.
  *
- * @template Ps - particles
+ * @template Index - which particle
+ * @template P - the particle
  */
-type MergeValues<Ps extends readonly unknown[]> = Ps extends readonly [infer Head, ...infer Rest]
-    ? MergeValues<Rest> & Values<Head>
-    : Ps extends readonly []
-      ? NoProperties
-      : never;
-
-/**
- * Maximum count of an element: once, or more than once.
- */
-type Count = 1 | 2;
-
-/**
- * Maximum count of each key in a content model, which decides whether its value is an array
- * (see `counts` in `content.ts`, which computes the same at runtime).
- *
- * @template P - a particle
- */
-type Counts<P> = P extends Any
-    ? Record<'#any', 2>
+type CountEntriesOf<Index, P> = P extends Any
+    ? readonly [Index, '#any', 'many']
     : P extends ElementParticle
-      ? { [K in ParticleKey<P>]: CountOf<IsMany<P>> }
-      : P extends ModelGroup
-        ? Repeat<
-              P extends { readonly kind: 'choice' }
-                  ? MaxCounts<P['particles']>
-                  : SumCounts<P['particles']>,
-              IsMany<P>
-          >
+      ? readonly [Index, ParticleKey<P>, CountOf<IsMany<P>>]
+      : Counts<P> extends infer C extends Record<PropertyKey, string>
+        ? { [K in keyof C]: readonly [Index, K, C[K]] }[keyof C]
         : never;
 
 /**
- * Every count more than one when repeated.
- *
- * @template C - counts of each key
- * @template Many - whether it may occur more than once
- */
-type Repeat<C, Many extends boolean> = [Many] extends [false]
-    ? C
-    : { [K in keyof C]: [Many] extends [true] ? 2 : 2 | C[K] };
-
-/**
- * Counts of particles that may all occur (a sequence or all group): a key in more than one adds up to more
- * than once.
+ * What every particle of a group counts for each of its keys, as a union.
  *
  * @template Ps - particles
  */
-type SumCounts<Ps extends readonly unknown[]> = Ps extends readonly [infer Head, ...infer Rest]
-    ? SumCount<Counts<Head>, SumCounts<Rest>>
-    : Ps extends readonly []
-      ? NoProperties
-      : never;
+type CountEntries<Ps extends readonly unknown[]> = {
+    [Index in keyof Ps]: CountEntriesOf<Index, Ps[Index]>;
+}[number];
 
 /**
- * Sum of two counts.
+ * Whether a type is a union of more than one.
  *
- * @template A - counts of one particle
- * @template B - counts of another
+ * @template T - the type
+ * @template Whole - the same type
  */
-type SumCount<A, B> = {
-    [K in keyof A | keyof B]: K extends keyof A ? (K extends keyof B ? 2 : A[K]) : B[K & keyof B];
+type IsUnion<T, Whole = T> = T extends unknown ? ([Whole] extends [T] ? false : true) : never;
+
+/**
+ * Largest of some counts.
+ *
+ * @template C - the counts, as a union
+ */
+type Largest<C> = 'many' extends C ? 'many' : 'either' extends C ? 'either' : 'once';
+
+/**
+ * Maximum count of each key in a content model, which decides whether its value is an array
+ * (see `counts` in `content.ts`, which computes the same at runtime): the largest of its particles' counts, or
+ * more than once for a key of two particles that may both occur. Every key may occur more than once in a group
+ * that repeats.
+ *
+ * @template G - a model group
+ */
+type Counts<G> = G extends ModelGroup
+    ? MergeCounts<CountEntries<G['particles']>, G['kind'], IsMany<G>>
+    : never;
+
+/**
+ * Counts of a group's keys, from what each of its particles counts for them.
+ *
+ * @template Entry - what the particles count, as a union
+ * @template Kind - kind of the group
+ * @template Many - whether the group may occur more than once
+ */
+type MergeCounts<
+    Entry extends CountEntry,
+    Kind extends ModelGroup['kind'],
+    Many extends boolean,
+> = {
+    [E in Entry as E[1]]: [Many] extends [true]
+        ? 'many'
+        : [Kind, IsUnion<E[0]>] extends ['all' | 'sequence', true]
+          ? 'many'
+          : Largest<CountOf<Many> | E[2]>;
 };
 
 /**
- * Counts of particles of which one occurs (a choice): the largest.
+ * One possible shape of `children`: the keys it always has, and those it may have. A key may be in both, and is
+ * then always present.
  *
- * @template Ps - particles
+ * @template Always - keys always present, as a union
+ * @template Sometimes - keys that may be missing, as a union
  */
-type MaxCounts<Ps extends readonly unknown[]> = Ps extends readonly [infer Head, ...infer Rest]
-    ? MaxCount<Counts<Head>, MaxCounts<Rest>>
-    : Ps extends readonly []
-      ? NoProperties
-      : never;
+type Shape<Always, Sometimes> = readonly [Always, Sometimes];
 
 /**
- * Larger of two counts.
+ * Shape of particles that all occur, but for the groups among them.
  *
- * @template A - counts of one branch
- * @template B - counts of another
+ * @template P - particles, as a union
+ * @template Optional - whether a group around them may be absent
  */
-type MaxCount<A, B> = {
-    [K in keyof A | keyof B]: LargerCount<
-        K extends keyof A ? A[K] : 0,
-        K extends keyof B ? B[K] : 0
-    >;
-};
+type ElementShape<P, Optional extends boolean> = Shape<
+    P extends ElementParticle
+        ? (Optional extends true ? true : IsOptional<P>) extends true
+            ? never
+            : ParticleKey<P>
+        : never,
+    P extends ElementParticle ? ParticleKey<P> : never
+>;
 
 /**
- * Larger of two counts, either of which may be `0` (absent) or unknown (`Count`).
- *
- * @template A - one count
- * @template B - another count
- */
-type LargerCount<A, B> = [A] extends [2]
-    ? 2
-    : [B] extends [2]
-      ? 2
-      : [A | B] extends [0 | 1]
-        ? 1
-        : Count;
-
-/**
- * Keys present in one possible shape of `children`, each `true` when always present.
+ * Shapes a particle gives `children`, as a union. A choice has the shapes of each of its branches, unless
+ * repeated (itself, or by a group around it), when each branch may occur and every key is optional.
  *
  * @template P - a particle
  * @template Optional - whether a group around it may be absent
  * @template Repeated - whether a group around it repeats
  */
 type Shapes<P, Optional extends boolean, Repeated extends boolean> = P extends ElementParticle
-    ? {
-          [K in ParticleKey<P>]: Optional extends true
-              ? false
-              : IsOptional<P> extends true
-                ? false
-                : true;
-      }
-    : P extends ModelGroup
-      ? GroupShapes<
-            P,
-            Optional extends true ? true : IsOptional<P>,
-            Repeated extends true ? true : IsMany<P>
-        >
-      : never;
+    ? ElementShape<P, Optional>
+    : P extends { readonly kind: 'choice'; readonly particles: infer Ps extends readonly unknown[] }
+      ? (Repeated extends true ? true : IsMany<P>) extends true
+          ? ProductShapes<Ps, true, true>
+          : Shapes<Ps[number], Optional extends true ? true : IsOptional<P>, false>
+      : P extends ModelGroup
+        ? ProductShapes<
+              P['particles'],
+              Optional extends true ? true : IsOptional<P>,
+              Repeated extends true ? true : IsMany<P>
+          >
+        : never;
 
 /**
- * Shapes of a model group. A choice is a union of its branches, unless repeated (here or by a group around it),
- * when each branch may occur and every key is optional.
- *
- * @template G - a model group
- * @template Optional - whether a group around it may be absent
- * @template Repeated - whether a group around it repeats
- */
-type GroupShapes<
-    G extends ModelGroup,
-    Optional extends boolean,
-    Repeated extends boolean,
-> = G extends {
-    readonly kind: 'choice';
-}
-    ? Repeated extends true
-        ? ProductShapes<G['particles'], true, true>
-        : UnionShapes<G['particles'], Optional>
-    : ProductShapes<G['particles'], Optional, Repeated>;
-
-/**
- * One shape per branch.
+ * Shapes of particles that all occur: the keys of its elements, with each combination of the shapes of its groups.
  *
  * @template Ps - particles
- * @template Optional - whether a group around it may be absent
- */
-type UnionShapes<Ps extends readonly unknown[], Optional extends boolean> = Ps extends readonly [
-    infer Head,
-    ...infer Rest,
-]
-    ? Shapes<Head, Optional, false> | UnionShapes<Rest, Optional>
-    : Ps extends readonly []
-      ? never
-      : never;
-
-/**
- * Shapes of particles that all occur: each combination of their shapes.
- *
- * @template Ps - particles
- * @template Optional - whether a group around it may be absent
- * @template Repeated - whether a group around it repeats
+ * @template Optional - whether a group around them may be absent
+ * @template Repeated - whether a group around them repeats
  */
 type ProductShapes<
     Ps extends readonly unknown[],
     Optional extends boolean,
     Repeated extends boolean,
-> = Ps extends readonly [infer Head, ...infer Rest]
-    ? Product<Shapes<Head, Optional, Repeated>, ProductShapes<Rest, Optional, Repeated>>
-    : Ps extends readonly []
-      ? NoProperties
-      : never;
+> = CombineShapes<
+    Ps,
+    { [Index in keyof Ps]: Ps[Index] extends ModelGroup ? Index : null },
+    Optional,
+    Repeated,
+    ElementShape<Ps[number], Optional>
+>;
 
 /**
- * Each combination of two unions of shapes, merged: a key is always present when it is in either.
+ * Each combination of a shape with those of the groups among some particles, a key always present when it is in any.
  *
- * @template A - shapes of one particle
- * @template B - shapes of another
+ * @template Ps - particles
+ * @template Indexes - the index of each particle that is a group, and `null` for each other
+ * @template Optional - whether a group around them may be absent
+ * @template Repeated - whether a group around them repeats
+ * @template Combined - the shape
  */
-type Product<A, B> = A extends unknown
-    ? B extends unknown
-        ? {
-              [K in keyof A | keyof B]: true extends
-                  | (K extends keyof A ? A[K] : false)
-                  | (K extends keyof B ? B[K] : false)
-                  ? true
-                  : false;
-          }
-        : never
-    : never;
+type CombineShapes<
+    Ps extends readonly unknown[],
+    Indexes extends readonly unknown[],
+    Optional extends boolean,
+    Repeated extends boolean,
+    Combined extends Shape<unknown, unknown>,
+> = Indexes extends readonly [infer Index, ...infer Rest]
+    ? Index extends keyof Ps
+        ? Shapes<Ps[Index], Optional, Repeated> extends infer S
+            ? S extends Shape<infer Always, infer Sometimes>
+                ? CombineShapes<
+                      Ps,
+                      Rest,
+                      Optional,
+                      Repeated,
+                      Shape<Always | Combined[0], Combined[1] | Sometimes>
+                  >
+                : never
+            : never
+        : CombineShapes<Ps, Rest, Optional, Repeated, Combined>
+    : Combined;
 
 /**
  * Value of a key: an array when it may occur more than once.
@@ -482,7 +472,7 @@ type Product<A, B> = A extends unknown
  * @template V - value of one occurrence
  * @template C - count of the key
  */
-type KeyValue<V, C> = C extends 2 ? V[] : V;
+type KeyValue<V, C> = C extends 'many' ? V[] : C extends 'either' ? V | V[] : V;
 
 /**
  * Turns each shape into an object type; keys of other shapes are `?: never`, so a union of them discriminates.
@@ -491,21 +481,16 @@ type KeyValue<V, C> = C extends 2 ? V[] : V;
  * @template V - values of each key
  * @template C - counts of each key
  */
-type ShapesToObjects<S, V, C> = S extends unknown
-    ? Simplify<
-          Partial<Record<Exclude<keyof V, keyof S>, never>> & {
-              [K in keyof S as S[K] extends true ? K : never]: KeyValue<
-                  V[K & keyof V],
-                  C[K & keyof C]
-              >;
-          } & {
-              [K in keyof S as S[K] extends true ? never : K]?: KeyValue<
-                  V[K & keyof V],
-                  C[K & keyof C]
-              >;
-          }
-      >
-    : never;
+type ShapesToObjects<S, V, C> =
+    S extends Shape<infer Always, infer Sometimes>
+        ? Simplify<
+              Partial<Record<Exclude<keyof V, Always | Sometimes>, never>> & {
+                  [K in Always & keyof V]: KeyValue<V[K], C[K & keyof C]>;
+              } & {
+                  [K in Exclude<Sometimes, Always> & keyof V]?: KeyValue<V[K], C[K & keyof C]>;
+              }
+          >
+        : never;
 
 /**
  * Whether a particle has a model group whose particles are an array rather than a tuple, so the type can't know
@@ -515,19 +500,8 @@ type ShapesToObjects<S, V, C> = S extends unknown
  */
 type IsWide<P> = P extends ModelGroup
     ? P['particles'] extends readonly [] | readonly [unknown, ...unknown[]]
-        ? IsWideTuple<P['particles']>
+        ? IsWide<P['particles'][number]>
         : true
-    : false;
-
-/**
- * Whether any of a tuple of particles is wide.
- *
- * @template Ps - particles
- */
-type IsWideTuple<Ps extends readonly unknown[]> = Ps extends readonly [infer Head, ...infer Rest]
-    ? true extends IsWide<Head>
-        ? true
-        : IsWideTuple<Rest>
     : false;
 
 /**

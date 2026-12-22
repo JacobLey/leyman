@@ -42,7 +42,7 @@ export type {
     Type,
     UniqueConstraint,
 } from './schema/ir.js';
-export type { ElementSchema } from './schema/builders.js';
+export type { BigInteger, ElementBuilt, ElementSchema, List, Union } from './schema/builders.js';
 export {
     all,
     any,
