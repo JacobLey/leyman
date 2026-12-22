@@ -405,8 +405,9 @@
         "{workspaceRoot}/pnpm-workspace.yaml",
         "{workspaceRoot}/**/.gitignore",
         "{workspaceRoot}/**/package.json",
-        "{workspaceRoot}/**/README.md",
-        "{workspaceRoot}/**/WHY-*.md"
+        "{workspaceRoot}/**/*.md",
+        "!{workspaceRoot}/**/CHANGELOG.md",
+        "{workspaceRoot}/docs/.vitepress/projects.ts"
       ],
       "outputs": [],
       "dependsOn": [
