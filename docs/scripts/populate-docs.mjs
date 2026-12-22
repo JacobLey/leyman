@@ -151,14 +151,25 @@ const format = markdown => {
     return result.stdout.trimEnd();
 };
 
-const table = (headers, rows) =>
-    format(
-        [
-            `| ${headers.join(' | ')} |`,
-            `| ${headers.map(() => '---').join(' | ')} |`,
-            ...rows.map(row => `| ${row.map(text => cell(text)).join(' | ')} |`),
-        ].join('\n')
-    );
+const compactTable = (headers, rows) =>
+    [
+        `| ${headers.join(' | ')} |`,
+        `| ${headers.map(() => '---').join(' | ')} |`,
+        ...rows.map(row => `| ${row.map(text => cell(text)).join(' | ')} |`),
+    ].join('\n');
+
+const table = (headers, rows) => format(compactTable(headers, rows));
+
+/**
+ * A table for a skill, without the spaces that align its columns: an agent loads the whole file,
+ * and in a table of long descriptions they are over a third of it.
+ *
+ * @param headers - the column titles
+ * @param rows - the cells of each row
+ * @returns the table, under a comment that keeps the formatter from aligning it
+ */
+const skillTable = (headers, rows) =>
+    `<!-- biome-ignore format: aligned columns cost an agent context -->\n${compactTable(headers, rows)}`;
 
 const notes = project =>
     [
@@ -276,7 +287,7 @@ const projectsSkill = () => {
                         : project.description,
                 ];
             });
-        return `### ${section.title}\n\n${table(['Project', 'Description'], rows)}`;
+        return `### ${section.title}\n\n${skillTable(['Project', 'Description'], rows)}`;
     });
     return `---
 name: projects
@@ -294,7 +305,7 @@ ${tables.join('\n\n')}
 const docsSiteSkill = () => {
     const filePath = '.agents/skills/docs-site/SKILL.md';
     const showcaseTable = (heading, kind, entries) =>
-        table(
+        skillTable(
             [heading, 'Page'],
             entries.map(entry => [
                 link(`${entry.source}/`),
@@ -312,7 +323,7 @@ ${manual(filePath, 'intro')}
 
 ## Documented packages
 
-${table(
+${skillTable(
     ['Package', 'Pages'],
     documented.map(({ slug, project }) => [
         `[${code(project.name)}](../../../${project.directory}/)`,
@@ -347,7 +358,7 @@ ${header()}
 
 ${manual(filePath, 'intro')}
 
-${table(
+${skillTable(
     ['Value', 'Pinned in', 'Notes'],
     parityChecks.map(({ name, sources, note = '' }) => [
         name,
