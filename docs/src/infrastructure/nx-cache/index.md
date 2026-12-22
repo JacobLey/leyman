@@ -29,7 +29,7 @@ Nx never talks to the Worker. Each devcontainer, and CI's runner, already runs a
 
 Dagger still talks only to the runner's cache server, so no credential ever enters Dagger.
 
-With nothing changed since the last push, a nightly run reads 387 of its 1,878 tasks from the cache, and Nx doesn't cache the rest. Its `verify` takes 20 to 40 seconds, and the whole `Test` step, starting Dagger and installing included, 3 to 5 minutes. The weekly run with no cache takes about 17 minutes. (Measured over three nightly runs in November 2026.)
+With nothing changed since the last push, a nightly run reads every task Nx can cache from the cache. Its `verify` takes 20 to 40 seconds, and the whole `Test` step, starting Dagger and installing included, 3 to 5 minutes. The weekly run with no cache takes about 17 minutes. (Measured over three nightly runs in November 2026.)
 
 ## Who may write
 
