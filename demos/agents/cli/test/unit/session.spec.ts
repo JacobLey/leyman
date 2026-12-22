@@ -1,4 +1,14 @@
-import { chmod, mkdir, mkdtemp, readdir, rm, stat, utimes, writeFile } from 'node:fs/promises';
+import {
+    chmod,
+    mkdir,
+    mkdtemp,
+    readdir,
+    rm,
+    stat,
+    symlink,
+    utimes,
+    writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import Path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -43,6 +53,27 @@ suite('SessionStore', () => {
                 await utimes(holder, minuteAgo, minuteAgo);
 
                 expect(await store.locked(async () => 'ran')).to.equal('ran');
+            }
+        );
+
+        withDirectory.test(
+            'Tries again when the lock is released while its holder is looked up',
+            async ({ directory, store }) => {
+                const holder = Path.join(directory, 'session.lock', 'released');
+                await mkdir(Path.dirname(holder));
+                // Listed in the directory, but not there to look at: what a release in between the two looks like
+                await symlink('nowhere', holder);
+                let hasRun = false;
+                const running = store.locked(async () => {
+                    hasRun = true;
+                });
+
+                await sleep(20);
+                expect(hasRun).to.equal(false);
+
+                await rm(holder);
+                await running;
+                expect(hasRun).to.equal(true);
             }
         );
 

@@ -188,22 +188,25 @@ export class SessionStore {
     /**
      * Who holds the lock, read from its holder's file: its name, and when it was made.
      *
-     * @returns The holder. `null` when the lock is released (or being released) since: a race to expect, not an error
+     * @returns The holder. `undefined` when the lock is released (or being released) since: a race to expect, not an
+     * error
      * @rejects When the lock can't be read
      */
-    async #holder(): Promise<{ readonly id: string; readonly sinceMs: number } | null> {
+    async #holder(): Promise<{ readonly id: string; readonly sinceMs: number } | undefined> {
         try {
-            const [id] = await readdir(this.#lock);
-            if (id !== undefined) {
-                const { mtimeMs } = await stat(Path.join(this.#lock, id));
-                return { id, sinceMs: mtimeMs };
-            }
-            // Released since, or being released: only in a race, which the tests can't make happen on demand
-            /* c8 ignore next 5 */
+            const ids = await readdir(this.#lock);
+            // None while it's being released: its file goes first, then the directory
+            const [holder] = await Promise.all(
+                ids.map(async id => {
+                    const { mtimeMs } = await stat(Path.join(this.#lock, id));
+                    return { id, sinceMs: mtimeMs };
+                })
+            );
+            return holder;
         } catch (error) {
             rethrowUnless(error, 'ENOENT');
+            return undefined;
         }
-        return null;
     }
 
     /**
