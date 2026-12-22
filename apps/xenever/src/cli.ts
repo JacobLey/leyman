@@ -1,6 +1,7 @@
 import { isCI } from 'ci-info';
 import yargs from 'yargs';
 import { EntryScript, ExpectedError } from 'entry-script';
+import { GeneratedSignatureManifestError } from 'generated-signature';
 import { parseCwd } from 'parse-cwd';
 import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
 import { xeneverFile } from './lib/codegen/xenever-file.js';
@@ -44,8 +45,17 @@ const readCatalog = (
 };
 
 /**
- * Wraps an error the user caused (in the XSD, the files it reads or the output file) in an `ExpectedError`
- * saying what to do, so it prints without a stack. Anything else is a bug, returned as is.
+ * Whether an error is from a system call, such as writing to a path that is a directory.
+ *
+ * @param error - a caught value
+ * @returns true for a Node.js system error
+ */
+const isSystemError = (error: unknown): boolean => Error.isError(error) && 'syscall' in error;
+
+/**
+ * Wraps an error the user caused (in the XSD, the files it reads, the manifest or the output file) in an
+ * `ExpectedError` saying what to do, so it prints without a stack. Anything else is a bug, in xenever or in code
+ * the project's own Prettier config runs, returned as is for its stack.
  *
  * @param error - what `xeneverFile` threw
  * @param input - the input, as given
@@ -64,7 +74,10 @@ const toCliError = (error: unknown, input: string): unknown => {
             { cause: error }
         );
     }
-    if (error instanceof XeneverError) {
+    if (error instanceof GeneratedSignatureManifestError) {
+        return new ExpectedError('Invalid --manifest', { cause: error });
+    }
+    if (error instanceof XeneverError || isSystemError(error)) {
         return new ExpectedError(`Could not generate a schema for ${input}`, { cause: error });
     }
     return error;

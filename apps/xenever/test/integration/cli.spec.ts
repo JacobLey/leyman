@@ -228,6 +228,34 @@ suite('cli', () => {
             }
         );
 
+        withTmpDir.test('fails on a --manifest that is not one, without a stack', async ctx => {
+            await ctx.write('manifest.json', '{}');
+
+            expect(
+                await execFailure(
+                    `./bin.mjs main.xsd --check=false --manifest manifest.json --cwd ${ctx.tmpDir.path}`
+                )
+            ).to.deep.equal({
+                code: 1,
+                stderr: 'Invalid --manifest\nCaused by: GeneratedSignatureManifestError: Invalid generated-signature manifest: unsupported version undefined\n',
+                stdout: '',
+            });
+        });
+
+        withTmpDir.test('fails on an output that is a directory, without a stack', async ctx => {
+            expect(
+                await execFailure(`./bin.mjs main.xsd --check=false -o . --cwd ${ctx.tmpDir.path}`)
+            ).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'Could not generate a schema for main.xsd',
+                    `Caused by: Error: EISDIR: illegal operation on a directory, read '${ctx.tmpDir.path}'`,
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
+        });
+
         withTmpDir.test("keeps the stack of an error in the project's own config", async ctx => {
             await ctx.write('prettier.config.mjs', "throw new Error('The config is broken');");
 

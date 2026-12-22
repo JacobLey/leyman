@@ -2,4 +2,4 @@
 "xenever": patch
 ---
 
-The `xenever` command now reports a `--cwd` directory that does not exist as `Invalid --cwd`, without a stack trace.
+The `xenever` command prints what is wrong rather than a stack trace for a `--cwd` that doesn't exist (`Invalid --cwd`), a `--manifest` file that isn't a valid manifest (`Invalid --manifest`), and an output or manifest path that can't be read or written, such as a directory.

@@ -18,5 +18,5 @@ be0857c2b813c4ff9308fd803dae111f771700403b44ab260e77b9a966bcec2a  apps/xenever/d
 59a87d1b2199d0f89b2bbf9d6136914354b9a926967cd45d09e500cbb360ec64  apps/xenever/dist/lib/xsd/load.d.ts
 4bff37309c824aab784e8ee04c0c0c895cc1a3635776ea3715aaa815de3d7b37  apps/xenever/dist/lib/xsd/located.d.ts
 b60e69994e1ef50dd2b97c597e746dfa396db8d91debab219db9370e57d0683d  apps/xenever/dist/xsd.d.ts
-900445c89ed169fd22376a25aa31338bbb7c68658c375a45c5c22414ab5a5d7f  apps/xenever/src/cli.ts
+61527f84fc5b35366d50ce41f2a47183ec9cecf7482bd0d28bc474aa7dc06e48  apps/xenever/src/cli.ts
 8d17041ec6439cc9090597cbf95bef1f22dd1965315fc165d6ec2a3db08c4c18  tools/parse-cwd/dist/parse-cwd.d.ts
