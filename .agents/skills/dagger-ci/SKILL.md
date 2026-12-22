@@ -89,7 +89,7 @@ Measured during the 2026-11-01 CI audit (60 runs; `test` on a `main` push had a 
 
 ## Adoption audits
 
-The weekly `Adoption audits` workflow (`adoption-audits.yml`) runs two Dagger functions, each on every call since they resolve from the registry. A failure there blocks nothing.
+The weekly `Adoption audits` workflow (`adoption-audits.yml`) runs two Dagger functions, each on every call since they resolve from the registry. A failure there blocks nothing, so its `report` job opens an issue ("The adoption audits fail") when a scheduled run fails, comments on it for each one that fails after, and closes it once one passes. A run started by hand (`workflow_dispatch`) reports nothing.
 
 - **`fork-manifest-audit`**: runs the [fork manifest](../fork-manifest/SKILL.md)'s audit from a source that keeps the files `New` leaves out, without `.git`.
 - **`starter-audit`**: runs the getting-started page's commands (`leyman/main/scripts/audit-starter.mjs`) in a container holding only the page and the script, so everything else comes from npm.
