@@ -116,21 +116,18 @@ const locations = (document: SchemaEnv): [value: unknown, location: string][] =>
  * Where a schema a `$ref` reached is, for an error (`https://example.com/a#/$defs/b`). Ajv follows a chain of schemas
  * holding only a `$ref` to its end and keeps the end under the first reference, so the reference alone could name the
  * start of the chain. The schema is found by identity, as Ajv resolves a `$ref` to a document's own object, without
- * copying it.
+ * copying it, and only within the documents it knows, so one of them always holds it.
  *
- * @param ref - the reference Ajv resolved, which names the schema if no document holds it
  * @param documents - environments of the documents that may hold it, the likeliest first
  * @param schema - the object to find
  * @returns its location
  * @see https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/compile/index.ts#L296-L324
  */
-const locate = (ref: string, documents: readonly SchemaEnv[], schema: AnySchema): string => {
-    const found = documents
+const locate = (documents: readonly SchemaEnv[], schema: AnySchema): string => {
+    const [, location] = documents
         .flatMap(document => locations(document))
-        .find(([value]) => value === schema);
-    // Never the reference while Ajv resolves a `$ref` within the documents it knows
-    /* c8 ignore next */
-    return found?.[1] ?? ref;
+        .find(([value]) => value === schema)!;
+    return location;
 };
 
 /**
@@ -161,16 +158,16 @@ const referencedSchemas = (
         seen.add(env);
         pending.push(env.root);
         // Every entry is set to what the reference resolved to
-        const refs = Object.entries(env.refs) as [string, AnySchema | SchemaEnv][];
-        for (const [ref, target] of refs) {
+        const targets = Object.values(env.refs) as (AnySchema | SchemaEnv)[];
+        for (const target of targets) {
             if (target instanceof SchemaEnv) {
                 const { schema } = target;
-                reached.push([() => locate(ref, [target.root, ...known()], schema), schema]);
+                reached.push([() => locate([target.root, ...known()], schema), schema]);
                 pending.push(target);
             } else {
                 // Inlined: in the document of the schema that referenced it, or another it reached
                 const { root } = env;
-                reached.push([() => locate(ref, [root, ...known()], target), target]);
+                reached.push([() => locate([root, ...known()], target), target]);
             }
         }
     }
@@ -243,9 +240,7 @@ export const checkProtoKeys = (
     validate: Pick<ValidateFunction, 'schemaEnv'>,
     isUsingDefaults: boolean
 ): void => {
-    // Unreachable unless two copies of Ajv are loaded, where every `$ref` target would be taken for a raw schema and
-    // go unchecked
-    /* c8 ignore next 5 */
+    // With two copies of Ajv loaded, every `$ref` target would be taken for a raw schema and go unchecked
     if (!(validate.schemaEnv instanceof SchemaEnv)) {
         throw new TypeError(
             "makeValidator can't read what Ajv compiled: its schema environment isn't the SchemaEnv of the Ajv it imports, so two copies of Ajv are loaded"

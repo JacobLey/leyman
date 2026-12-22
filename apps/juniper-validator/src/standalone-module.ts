@@ -13,6 +13,7 @@ import { isSchema } from 'juniper';
 import { addMetadataKeywords, compile, createAjv } from './lib/ajv.js';
 import { idnFormatName } from './lib/idn-format.js';
 import { removeUnreadSchemas, schemaDeclarations } from './lib/schema-constants.js';
+import { removeHeader } from './lib/standalone-header.js';
 
 const standaloneCode = defaultImport(standaloneCodeModule);
 
@@ -348,19 +349,8 @@ const validateCode = (
     }
     const validate = compile(ajv, json, passIdnFormats);
     const name = String(validate.source!.validateName);
-    // Ajv's code for one function starts with a header exporting it, which the module doesn't need: it returns the
-    // function from the scope it wraps the code in. `"use strict"` changes nothing in a module, which is strict.
-    // https://github.com/ajv-validator/ajv/blob/0fba0b8e649909613cfce0999b149cd08f4a4987/lib/standalone/index.ts#L29-L38
     const newline = ajv.opts.code.lines === true ? '\n' : '';
-    const header = `"use strict";${newline}module.exports = ${name};${newline}module.exports.default = ${name};${newline}`;
-    const source = standaloneCode(ajv, validate);
-    // Unreachable with the Ajv this package pins: it guards an upgrade that changes the header
-    /* c8 ignore next 5 */
-    if (!source.startsWith(header)) {
-        throw new Error(
-            `standaloneModule doesn't recognise the code this version of Ajv generates: it doesn't start with ${JSON.stringify(header)}`
-        );
-    }
+    const source = removeHeader(standaloneCode(ajv, validate), name, newline);
     // Ajv writes `require("ajv/dist/runtime/...")` even with `code.esm` (ajv-validator/ajv#2209), and a project
     // depending on juniper-validator can't resolve `ajv` itself under pnpm, so each becomes an export of ours
     const declarations = schemaDeclarations(
@@ -368,7 +358,7 @@ const validateCode = (
         ajv.opts.code.es5 === true ? 'var' : 'const',
         newline
     );
-    const code = removeUnreadSchemas(source.slice(header.length), declarations).replaceAll(
+    const code = removeUnreadSchemas(source, declarations).replaceAll(
         helperPattern,
         (match, module, property) => {
             const helper = runtimeHelpers.get(`${module as string}.${property as string}`);
