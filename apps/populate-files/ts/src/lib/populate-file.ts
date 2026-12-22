@@ -1,13 +1,12 @@
 import type { ManifestEntry } from 'generated-signature';
 import type { NormalizedParams, PopulationResponse } from './lib/types.js';
-import { mkdir, rm, writeFile } from 'node:fs/promises';
-import Path from 'node:path';
 import { areUint8ArraysEqual, stringToUint8Array, uint8ArrayToString } from 'uint8array-extras';
 import { describeDifference } from './difference.js';
 import { PopulateFilesCheckError } from './lib/errors.js';
 import { safeLoadFile } from './loader.js';
 import { assertOwnedByManifest } from './manifest.js';
 import { signContent } from './sign-content.js';
+import { changeFiles } from './write-files.js';
 
 /**
  * @import { PopulateFilesOwnershipError } from './lib/errors.js'
@@ -74,18 +73,25 @@ export const planFile = async (
 
 /**
  * With `check`, fail if any plan would write or remove a file, listing them; otherwise apply the plans, unless it is a
- * dry run. Nothing is written until every file was decided, so a refusal leaves the files as they were.
+ * dry run. Nothing is written until every file was decided, so a refusal leaves the files as they were. Files are
+ * written and removed in order, and the manifest last.
  *
  * @param plans - every file of the call
  * @param options - of the call
  * @param options.check - fail instead of writing
  * @param options.dryRun - do not write
  * @param options.firstOnly - with `check`, list only the first outdated file
+ * @param options.manifestPath - absolute path of the manifest, or `null`
  * @rejects {PopulateFilesCheckError} with `check`, when a file is out of date
  */
 export const applyPlans = async (
     plans: readonly PopulationPlan[],
-    { check, dryRun, firstOnly }: { check: boolean; dryRun: boolean; firstOnly: boolean }
+    {
+        check,
+        dryRun,
+        firstOnly,
+        manifestPath,
+    }: { check: boolean; dryRun: boolean; firstOnly: boolean; manifestPath: string | null }
 ): Promise<void> => {
     if (check) {
         const outdated = plans.flatMap(({ response, difference }) =>
@@ -106,17 +112,13 @@ export const applyPlans = async (
         return;
     }
 
-    await Promise.all(
-        plans.map(async ({ response, content }) => {
-            if (!response.updated) {
-                return;
-            }
-            if (content === null) {
-                await rm(response.filePath);
-                return;
-            }
-            await mkdir(Path.dirname(response.filePath), { recursive: true });
-            await writeFile(response.filePath, content);
-        })
+    const changes = plans.flatMap(({ response: { filePath, updated }, content }) =>
+        updated ? { filePath, content } : []
     );
+    // Stopping halfway then leaves content the manifest doesn't list yet, which the next run accepts as it is what it
+    // would write. A manifest ahead of its files would have it refuse them as edited.
+    await changeFiles([
+        ...changes.filter(({ filePath }) => filePath !== manifestPath),
+        ...changes.filter(({ filePath }) => filePath === manifestPath),
+    ]);
 };

@@ -4,7 +4,9 @@
 // same writes, refusals and check failures, and read each other's signed files and manifests:
 // https://github.com/JacobLey/leyman/tree/main/apps/populate-files
 //
-// A call decides every file before it writes any, so a refusal or failed check leaves the files as they were.
+// A call decides every file before it writes any, so a refusal or failed check leaves the files as they were. So does
+// running out of space, as each file is first written beside the one it then replaces.
+//
 // Manifests are written unformatted, as generatedsignature.SerializeManifest writes them.
 package populatefiles
 
@@ -165,34 +167,9 @@ func prepare(file normalized, force bool, manifest *lookup) (plan, error) {
 	return plan{content: content, result: Result{Path: file.path, Reason: ReasonContentChanged, Updated: true}}, nil
 }
 
-// Modes of what is written, before the umask: as readable as any other file, like Node.js writes them.
-const (
-	dirMode  = 0o777
-	fileMode = 0o666
-)
-
-// write writes each updated plan's content, creating its directory.
-func write(plans []plan) error {
-	for _, planned := range plans {
-		if !planned.result.Updated {
-			continue
-		}
-
-		if err := os.MkdirAll(filepath.Dir(planned.result.Path), dirMode); err != nil {
-			return fmt.Errorf("creating the directory of %s: %w", planned.result.Path, err)
-		}
-
-		if err := os.WriteFile(planned.result.Path, planned.content, fileMode); err != nil {
-			return fmt.Errorf("writing %s: %w", planned.result.Path, err)
-		}
-	}
-
-	return nil
-}
-
 // finish fails with a *CheckError when checking and any plan writes or removes a file (only the first, when
 // firstOnly), or else applies the plans unless it is a dry run.
-func finish(plans []plan, options Options, firstOnly bool) error {
+func finish(plans []plan, options Options, manifestPath string, firstOnly bool) error {
 	if options.Check {
 		var outdated []Outdated
 
@@ -213,7 +190,7 @@ func finish(plans []plan, options Options, firstOnly bool) error {
 		return nil
 	}
 
-	return apply(plans)
+	return apply(plans, manifestPath)
 }
 
 // start resolves a call's paths, and loads its manifest: nil without one.
@@ -250,7 +227,7 @@ func PopulateFile(file File, options Options) (Result, error) {
 		plans = append(plans, manifest.plan(manifest.entries))
 	}
 
-	if err := finish(plans, options, true); err != nil {
+	if err := finish(plans, options, resolved.manifest, true); err != nil {
 		return Result{}, err
 	}
 
@@ -286,7 +263,7 @@ func PopulateFiles(files []File, options Options) ([]Result, error) {
 		return nil, err
 	}
 
-	if err := finish(plans, options, false); err != nil {
+	if err := finish(plans, options, resolved.manifest, false); err != nil {
 		return nil, err
 	}
 
@@ -359,27 +336,4 @@ func planFiles(targets []normalized, resolved paths, manifest *lookup, options O
 	}
 
 	return append(plans, stale...), nil
-}
-
-// removeFile removes a file, swapped by tests: nothing else makes removing a regular file fail for root, which tests
-// run as in CI.
-//
-//nolint:gochecknoglobals // Swapped only by tests
-var removeFile = os.Remove
-
-// apply writes the updated files, and removes the stale ones.
-func apply(plans []plan) error {
-	var writes []plan
-
-	for _, planned := range plans {
-		if planned.result.Reason == ReasonStaleFile {
-			if err := removeFile(planned.result.Path); err != nil {
-				return fmt.Errorf("removing %s: %w", planned.result.Path, err)
-			}
-		} else {
-			writes = append(writes, planned)
-		}
-	}
-
-	return write(writes)
 }

@@ -1,5 +1,10 @@
 # populate-files-go
 
+## 0.2.1
+
+- Files are replaced rather than written over: new content goes to a temporary file beside each file, which is then renamed into place. A full disk or a file that can't be written leaves every file as it was, and a killed process can't leave half of one, which the next run refused as edited. A file keeps its mode, and a symbolic link stays a link.
+- The manifest is written after every other file, and stale files are removed after the new ones are written rather than before.
+
 ## 0.2.0
 
 - **Breaking:** `Clean` without a `Manifest` fails with `ErrInvalidOptions`, rather than removing every file in the target directory that isn't generated (with an empty `TargetDir`, the whole working directory). Add a `Manifest`, so `Clean` only removes files an earlier run wrote, or set `UnsafeCleanUnlisted: true` to keep the old behaviour. `UnsafeCleanUnlisted` without `Clean`, or with a `Manifest`, also fails with `ErrInvalidOptions`.

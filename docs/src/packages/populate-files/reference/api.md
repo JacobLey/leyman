@@ -81,7 +81,9 @@ const results = await populateFiles(
 
 **Returns** `Promise<PopulationResponse[]>`: one result per file, then one for the manifest (with `manifest`), then one per file removed by `clean`, sorted by path.
 
-Every file is decided before any is written or removed, so a failure leaves the files as they were: with `check`, one error lists everything out of date, and an [ownership error](#errors) writes nothing.
+Every file is decided before any is written or removed: with `check`, one error lists everything out of date, and an [ownership error](#errors) writes nothing.
+
+New content is written to temporary files beside the files it is for, which are then renamed into place. So a full disk leaves every file as it was, and a file holds either its old content or its new content at any time, even if the process is killed. Files are replaced in the order given, then stale ones are removed, and the manifest is written last, so running a call that stopped halfway again finishes it. A file keeps its mode, and a symbolic link stays a link. A file that can't be replaced, such as one a container mounts by itself, is written in place instead.
 
 ## `loadAndPopulateFiles(params, options?)`
 

@@ -6,7 +6,7 @@ populate-files writes generated files from code, and checks in CI that they are 
 
 - A file whose content is already up to date is left alone, and each result says whether it was updated.
 - A check writes nothing, and fails if any file is out of date.
-- Every file is decided before any is written or removed, so a failure leaves every file as it was.
+- Every file is decided before any is written or removed, so a refusal leaves every file as it was. Each file is then replaced in one step, so it never holds half of its new content.
 - A file can be signed with [generated-signature](../../tools/generated-signature/), so its manual sections are kept when it is regenerated, and a hand edit outside them is refused unless forced.
 - Generated files can be recorded in a manifest, with hashes of the inputs they were generated from. A clean then removes only the listed files that are no longer generated.
 

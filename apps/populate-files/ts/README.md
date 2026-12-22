@@ -18,7 +18,7 @@ It can also protect generated files from hand edits:
 - A signed file (`signed: true`) carries a [`generated-signature`](https://www.npmjs.com/package/generated-signature) token. A hand edit outside its manual sections is refused instead of overwritten, and the manual sections are kept when the file is regenerated.
 - Files that can't hold a comment, like JSON, can be recorded with their hashes in a manifest instead. The manifest also lets `clean` remove only the files an earlier run wrote.
 
-`populateFiles()` decides every file before writing or removing any, so a failure leaves all of them as they were.
+`populateFiles()` decides every file before writing or removing any, so a refused edit or a failed check leaves all of them as they were. Each file is then replaced in one step, so it never holds half of its new content.
 
 To keep the list of files in a separate module and run it from a CLI, use [`load-populate-files`](https://www.npmjs.com/package/load-populate-files). A [Go implementation](https://github.com/JacobLey/leyman/tree/main/apps/populate-files/go) follows the same rules.
 
@@ -130,7 +130,9 @@ Writes multiple files in parallel. Each `filePath` must be unique: two that reso
 
 **Returns** `Promise<PopulationResponse[]>`: one result per file, then one for the manifest (with `manifest`), then one per file removed by `clean` (`reason: 'stale-file'`), sorted by path.
 
-Every file is decided before any is written or removed, so a failure leaves the files as they were: with `check`, one `PopulateFilesCheckError` reports everything out of date, and a `PopulateFilesOwnershipError` writes nothing.
+Every file is decided before any is written or removed: with `check`, one `PopulateFilesCheckError` reports everything out of date, and a `PopulateFilesOwnershipError` writes nothing.
+
+New content is written to temporary files beside the files it is for, which are then renamed into place. So a full disk leaves every file as it was, and a file holds either its old content or its new content at any time, even if the process is killed. Files are replaced in the order given, then stale ones are removed, and the manifest is written last, so running a call that stopped halfway again finishes it. A file keeps its mode, and a symbolic link stays a link. A file that can't be replaced, such as one a container mounts by itself, is written in place instead.
 
 ---
 
@@ -203,7 +205,7 @@ await populateFiles(
 
 ### Migrating from `clean` without a manifest
 
-Before 2.0, `clean` without a `manifest` removed every file in `targetDir` that a run didn't write, which with the default `targetDir` of `.` meant the whole project. It now throws a `TypeError`. Add a `manifest` so `clean` only removes files it wrote (the first run adopts the files that are already up to date, without `force`), or pass `unsafeCleanUnlisted: true` to keep the old behaviour on a directory that holds nothing but generated files.
+Before 2.0, `clean` without a `manifest` removed every file in `targetDir` that a run didn't write, which with the default `targetDir` of `.` meant the whole project. It now throws a `TypeError`. Add a `manifest` so `clean` only removes files it wrote (the first run adopts the files that are already up to date, without `force`), or pass `unsafeCleanUnlisted: true` to keep the old behavior on a directory that holds nothing but generated files.
 
 ## Also See
 

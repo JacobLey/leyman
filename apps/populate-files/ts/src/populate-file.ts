@@ -47,7 +47,8 @@ export type PopulateFile = (
  *
  * Resolves to one result per file, then one for the manifest, then one per file removed by `clean`.
  * Every file is decided before any is written or removed, so a refusal (or, with `check`, the one `Error` listing
- * everything out of date) leaves the files as they were.
+ * everything out of date) leaves the files as they were. So does running out of space, as each file is first written
+ * beside the one it then replaces.
  *
  * @rejects {PopulateFilesCheckError} as for {@link PopulateFile}, joined with `, ` per file
  * @rejects {PopulateFilesOwnershipError} as for {@link PopulateFile}
@@ -101,6 +102,7 @@ export const populateFile: PopulateFile = async (params, options) => {
         check: normalized.check,
         dryRun: normalized.dryRun,
         firstOnly: true,
+        manifestPath,
     });
     return plan.response;
 };
@@ -219,6 +221,6 @@ export const populateFiles: PopulateFiles = async (params, options) => {
         })),
     ];
 
-    await applyPlans(plans, { check, dryRun, firstOnly: false });
+    await applyPlans(plans, { check, dryRun, manifestPath, firstOnly: false });
     return plans.map(({ response }) => response);
 };

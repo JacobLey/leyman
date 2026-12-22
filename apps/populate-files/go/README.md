@@ -18,7 +18,9 @@ results, err := populatefiles.PopulateFiles([]populatefiles.File{
 }, populatefiles.Options{TargetDir: "gen", Manifest: "gen/manifest.json", Clean: true})
 ```
 
-`PopulateFile` writes one file, keeping the manifest's other entries. `PopulateFiles` writes a set of files, and its manifest lists exactly those. Errors match with `errors.Is`: `ErrCheck` (a `*CheckError` listing the outdated files), `ErrOwnership` (an `*OwnershipError` with its `Reason`), `ErrDuplicateFile` and `ErrInvalidOptions` (such as `Clean` without a `Manifest`), plus generatedsignature's errors for malformed content or manifests.
+`PopulateFile` writes one file, keeping the manifest's other entries. `PopulateFiles` writes a set of files, and its manifest lists exactly those. Each call reads the manifest and writes it back whole, so two calls (or processes) that write the same manifest at once lose each other's entries: write those files in one `PopulateFiles` call, or one after another. Errors match with `errors.Is`: `ErrCheck` (a `*CheckError` listing the outdated files), `ErrOwnership` (an `*OwnershipError` with its `Reason`), `ErrDuplicateFile` and `ErrInvalidOptions` (such as `Clean` without a `Manifest`), plus generatedsignature's errors for malformed content or manifests.
+
+Every file is decided before any is written or removed, so a failed check or a refused edit changes nothing. New content is then written to temporary files beside the files it is for, which are renamed into place, so a full disk leaves every file as it was, and a file holds either its old content or its new content at any time. The manifest is written last, so running a call that stopped halfway again finishes it. A file keeps its mode, a symbolic link stays a link, and a file that can't be replaced, such as one a container mounts by itself, is written in place.
 
 Compared to the TypeScript package:
 
