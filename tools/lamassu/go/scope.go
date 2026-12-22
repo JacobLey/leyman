@@ -629,23 +629,28 @@ func (d *deriver) collectOperand(operand operandDoc, out *reads) {
 	}
 }
 
-// groupFact is the relational record or boolean fact a condition is grouped by, or "" (SPEC.md section 12).
+// groupFact is the relational record or boolean fact a condition is grouped by, or "" (SPEC.md section 12): the only row
+// fact it reads, besides those that match no row for the request, whose values are known.
 func (d *deriver) groupFact(resource *compiledResource, condition *conditionDoc, readings map[string]factReading,
 	columnsAllowed bool,
 ) string {
 	found := reads{hasColumns: false, isOpaque: false, rowFacts: nil}
 	d.collectReads(condition, &found)
 
-	if len(found.rowFacts) != 1 || found.isOpaque || (!columnsAllowed && found.hasColumns) {
+	rowFacts := slices.DeleteFunc(found.rowFacts, func(name string) bool {
+		return d.isUnmatchable(resource.rowFacts[name])
+	})
+
+	if len(rowFacts) != 1 || found.isOpaque || (!columnsAllowed && found.hasColumns) {
 		return ""
 	}
 
-	name := found.rowFacts[0]
+	name := rowFacts[0]
 	fact := resource.rowFacts[name]
 	_, isRead := readings[name]
 
 	if fact.relation == "" || fact.typ.kind == setType || isRead ||
-		d.gate.sources.rowFact(resource.name, name) == nil || d.isUnmatchable(fact) {
+		d.gate.sources.rowFact(resource.name, name) == nil {
 		return ""
 	}
 

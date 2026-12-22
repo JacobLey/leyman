@@ -38,6 +38,7 @@ CREATE TABLE access_grant (
 	item_id bigint NOT NULL, subject_id bigint NOT NULL, until bigint, lvl bigint, until_tz timestamptz
 );
 CREATE TABLE pinned (item_id bigint NOT NULL);
+CREATE TABLE starred (item_id bigint NOT NULL, subject_id bigint NOT NULL);
 CREATE TABLE by_owner (owner_id bigint NOT NULL);
 CREATE TABLE note (owner_id bigint NOT NULL, subject_id bigint NOT NULL, note text NOT NULL);
 CREATE TABLE member (item_id bigint NOT NULL, member bigint NOT NULL);
@@ -204,6 +205,8 @@ func labBindingsWith(schema string, times labTimeColumns) lamassu.PostgresBindin
 	labels.Element = "label"
 	notes := relation("note", map[string]string{"ownerId": "owner_id"})
 	notes.Subject, notes.Element = "subject_id", "note"
+	starred := relation("starred", byID)
+	starred.Subject = "subject_id"
 	members := relation("member", byID)
 	members.Element = "member"
 
@@ -212,6 +215,7 @@ func labBindingsWith(schema string, times labTimeColumns) lamassu.PostgresBindin
 		Facts: map[string]lamassu.PostgresRelation{
 			"labels": labels, "grant": grant, "notes": notes, "members": members,
 			"pinned":  relation("pinned", byID),
+			"starred": starred,
 			"byOwner": relation("by_owner", map[string]string{"ownerId": "owner_id"}),
 		},
 	}}
@@ -262,6 +266,7 @@ func relationRows(subjects []any, asTimestamptz func(milliseconds any) any) map[
 
 			return "access_grant", out
 		},
+		"starred": func(entry worldFact) (string, [][]any) { return "starred", starredRows(entry, subjects) },
 		"notes": func(entry worldFact) (string, [][]any) {
 			out := make([][]any, 1, 1+len(subjects)*len(anySlice(entry.Value)))
 			out[0] = []any{entry.Key["ownerId"], stranger, "a"}
@@ -275,6 +280,19 @@ func relationRows(subjects []any, asTimestamptz func(milliseconds any) any) map[
 			return "note", out
 		},
 	}
+}
+
+// starredRows are a stranger's star of an entry's item, and each subject's when the entry says it is starred.
+func starredRows(entry worldFact, subjects []any) [][]any {
+	out := [][]any{{entry.Key["id"], stranger}}
+
+	if entry.Value == true {
+		for _, subject := range subjects {
+			out = append(out, []any{entry.Key["id"], subject})
+		}
+	}
+
+	return out
 }
 
 func anySlice(value any) []any {
@@ -795,6 +813,70 @@ func TestPostgresCompositeKeys(t *testing.T) {
 			paged := database.pages(ctx, transaction, translator, scope, options, func([]map[string]any) {})
 			if keysOf(paged) != keysOf(filtered.Visible) {
 				t.Fatalf("pages of %v: want %s, got %s", options, keysOf(filtered.Visible), keysOf(paged))
+			}
+		})
+	}
+}
+
+// TestAFactThatMatchesNoRowIsKnown compares a boolean relation with one matched on the subject, for a principal with
+// none: the second is known to be false, so the scope is exact, and selects the rows the gate allows.
+func TestAFactThatMatchesNoRowIsKnown(t *testing.T) {
+	t.Parallel()
+
+	database := newLabDB(t)
+
+	for operator, want := range map[string][]int64{"ne": {2}, "eq": {1}} {
+		pinned, starred := map[string]any{"fact": "pinned"}, map[string]any{"fact": "starred"}
+		noRules := []any{}
+		document := labDocument(map[string]any{
+			"columns": []string{"id"}, "allow": noRules, "boundary": noRules,
+			"deny": []any{map[string]any{"name": "compared", "condition": map[string]any{operator: []any{pinned, starred}}}},
+		}, map[string]any{"columns": []string{"id"}, "allow": noRules, "deny": noRules, "boundary": noRules})
+
+		policy, err := lamassu.ParsePolicy(mustMarshal(document), labRuleCode())
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		// Item 1 is pinned, and starred by someone
+		isFirst := answerEach(func(key map[string]any) any { return key["id"] == int64(1) })
+
+		gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
+			Principal: lamassu.UnboundedService{Name: "indexer", Reason: "reindex", Scope: []string{"item.base"}},
+			Now:       time.UnixMilli(0), Audit: noAudit,
+			Sources: lamassu.Sources{Facts: nil, Resources: map[string]lamassu.ResourceSources{"item": {
+				Load: nil, Facts: map[string]lamassu.BatchLoader{"pinned": isFirst, "starred": isFirst},
+			}}},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		scope, err := gate.Scope(t.Context(), "item", []string{"base"})
+		if err != nil || !scope.Exact {
+			t.Fatalf("%s: a scope that isn't exact: %s, %v", operator, mustMarshal(scope), err)
+		}
+
+		translator, err := lamassu.NewPostgresTranslator(policy, labBindings(database.schema))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		query, err := translator.Page(scope, lamassu.PageQueryOptions{Limit: 5, After: nil, Order: nil})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		itemRow := func(id int64) insert {
+			return insert{table: "Item", values: []any{id, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil}}
+		}
+		inserts := []insert{
+			itemRow(1), itemRow(2), {table: "pinned", values: []any{1}}, {table: "starred", values: []any{1, stranger}},
+		}
+
+		database.inTransaction(t.Context(), inserts, func(ctx context.Context, transaction pgx.Tx) {
+			if got := idsOf(database.query(ctx, transaction, query.Text, query.Values)); !slices.Equal(got, want) {
+				t.Errorf("%s: selects %v, not %v\n%s", operator, got, want, query.Text)
 			}
 		})
 	}

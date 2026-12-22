@@ -69,6 +69,8 @@ func labLeaves() []string {
 		`{"in": [{"column": "level"}, {"literal": [10, 2, 1]}]}`,
 		`{"in": [{"context": "subject"}, {"fact": "members"}]}`,
 		`{"eq": [{"fact": "pinned"}, {"fact": "byOwner"}]}`,
+		`{"ne": [{"fact": "pinned"}, {"fact": "starred"}]}`,
+		`{"eq": [{"fact": "starred"}, {"fact": "pinned"}]}`,
 		`{"isNull": {"fact": "maxLevel"}}`,
 	}, labTimeLeaves()...)
 }
@@ -145,6 +147,7 @@ func labDocument(base, full map[string]any) map[string]any {
 					"nullable": true}, "relation": "keyAndSubject"},
 				{"name": "pinned", "key": ["id"], "type": "boolean", "relation": "key"},
 				{"name": "byOwner", "key": ["ownerId"], "type": "boolean", "relation": "key"},
+				{"name": "starred", "key": ["id"], "type": "boolean", "relation": "keyAndSubject"},
 				{"name": "opaque", "key": ["id"], "type": "set<string>"},
 				{"name": "members", "key": ["id"], "type": "set<integer>", "relation": "key"},
 				{"name": "notes", "key": ["ownerId"], "type": "set<string>", "relation": "keyAndSubject"}
@@ -416,8 +419,9 @@ func labRowFacts(random *rand.Rand, times []int64) map[string][]worldFact {
 				return map[string]any{"until": maybe(random, labTime(random, times)), "level": maybe(random, labInt(random, 0, 2))}
 			})
 		},
-		"pinned": func() any { return random.IntN(2) == 0 },
-		"opaque": func() any { return labStrings(random) },
+		"pinned":  func() any { return random.IntN(2) == 0 },
+		"starred": func() any { return random.IntN(2) == 0 },
+		"opaque":  func() any { return labStrings(random) },
 		"members": func() any {
 			members := []int64{}
 
@@ -436,7 +440,7 @@ func labRowFacts(random *rand.Rand, times []int64) map[string][]worldFact {
 	}
 	facts := map[string][]worldFact{}
 
-	for _, name := range []string{"labels", "grant", "pinned", "opaque", "members"} {
+	for _, name := range []string{"labels", "grant", "pinned", "starred", "opaque", "members"} {
 		if _, ok := sourced(random, func() any { return nil }); ok {
 			for _, id := range labIDs() {
 				facts[name] = append(facts[name], worldFact{Key: map[string]any{"id": id}, Value: byID[name]()})
