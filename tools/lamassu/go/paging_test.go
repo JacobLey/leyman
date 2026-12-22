@@ -284,6 +284,9 @@ func TestScopeAndCountFailures(t *testing.T) {
 	_, err = gate.CountExact(ctx, "nope", []string{"main"}, countOne)
 	expectKind(t, "a count of an unknown resource", err, lamassu.KindUsage)
 
+	_, err = gate.CountExact(ctx, "item", []string{"main"}, nil)
+	expectKind(t, "no count function", err, lamassu.KindUsage)
+
 	_, err = gate.CountExact(ctx, "item", nil, countOne)
 	expectKind(t, "a count of no view", err, lamassu.KindUsage)
 

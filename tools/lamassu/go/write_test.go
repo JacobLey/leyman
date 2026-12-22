@@ -375,6 +375,12 @@ func TestUnsafeRawWrite(t *testing.T) {
 func TestWriteMarshalling(t *testing.T) {
 	t.Parallel()
 
+	// One an app makes itself, for a test of its own, holds no written row
+	made, err := json.Marshal(lamassu.Applied{Outcome: lamassu.AppliedOK, After: nil})
+	if err != nil || string(made) != `{"after":null,"outcome":"ok"}` {
+		t.Errorf("a hand-made outcome: %s, %v", made, err)
+	}
+
 	unwritable := []map[string]any{{"id": make(chan int)}}
 	approval := &lamassu.Approval{Resource: "document", Op: "delete", Kind: "delete", Keys: unwritable}
 

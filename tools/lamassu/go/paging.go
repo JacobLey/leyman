@@ -573,6 +573,10 @@ func (g *Gate) CountExact(ctx context.Context, resource string, views []string,
 		return 0, err
 	}
 
+	if count == nil {
+		return 0, usageError("CountExact needs a function that counts the scope's rows")
+	}
+
 	required, _, err := viewRequest(compiled, Views{Required: views, Optional: nil})
 	if err != nil {
 		return 0, err

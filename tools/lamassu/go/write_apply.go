@@ -123,7 +123,7 @@ func (a Applied) MarshalJSON() ([]byte, error) {
 
 	if a.Outcome == AppliedOK {
 		out["after"] = a.After
-		if !a.many {
+		if !a.many && len(a.After) > 0 {
 			out["after"] = a.After[0]
 		}
 	}

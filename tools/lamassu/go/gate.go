@@ -55,8 +55,8 @@ type Gate struct {
 // reads (SPEC.md section 5), since a gate that couldn't deny never starts, and with the audit sink's error when it
 // refuses the entry of an [UnboundedService].
 func NewGate(ctx context.Context, policy *Policy, options GateOptions) (*Gate, error) {
-	if policy == nil {
-		return nil, usageError("a gate needs a policy")
+	if policy == nil || policy.doc == nil {
+		return nil, usageError("a gate needs a policy, from ParsePolicy or DefinePolicy")
 	}
 
 	now, err := checkOptions(&options)
@@ -102,7 +102,7 @@ func checkOptions(options *GateOptions) (int64, error) {
 		return 0, usageError("now must be set: the gate's time, which rules compare timestamps with")
 	}
 
-	now, ok := safeInt64(options.Now.UnixMilli())
+	now, ok := millisecondsOf(options.Now)
 	if !ok {
 		return 0, usageError("now must be within 2^53 milliseconds of the epoch")
 	}

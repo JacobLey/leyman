@@ -214,6 +214,17 @@ func expectKind(t *testing.T, label string, err error, kind lamassu.Kind) {
 	}
 }
 
+func TestAGateNeedsAPolicy(t *testing.T) {
+	t.Parallel()
+
+	for name, policy := range map[string]*lamassu.Policy{"no policy": nil, "a zero policy": {}} {
+		_, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
+			Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(0), Sources: labSources(), Audit: noAudit,
+		})
+		expectKind(t, name, err, lamassu.KindUsage)
+	}
+}
+
 func TestNewGate(t *testing.T) {
 	t.Parallel()
 
@@ -234,7 +245,9 @@ func TestNewGate(t *testing.T) {
 	}
 
 	for name, options := range map[string]lamassu.GateOptions{
-		"unsafe now":     {Principal: valid.Principal, Now: time.UnixMilli(1 << 60), Sources: valid.Sources, Audit: noAudit},
+		"unsafe now": {Principal: valid.Principal, Now: time.UnixMilli(1 << 60), Sources: valid.Sources, Audit: noAudit},
+		// Far enough away that its milliseconds wrap around, to 0
+		"a far now":      {Principal: valid.Principal, Now: time.Unix(1<<61, 0), Sources: valid.Sources, Audit: noAudit},
 		"no now":         {Principal: valid.Principal, Now: time.Time{}, Sources: valid.Sources, Audit: noAudit},
 		"no audit":       {Principal: valid.Principal, Now: time.UnixMilli(0), Sources: valid.Sources, Audit: nil},
 		"no principal":   withPrincipal(nil),
@@ -266,9 +279,6 @@ func TestNewGate(t *testing.T) {
 	if _, err := lamassu.NewGate(t.Context(), policy, options); err != nil {
 		t.Error(err)
 	}
-
-	_, err := lamassu.NewGate(t.Context(), nil, valid)
-	expectKind(t, "no policy", err, lamassu.KindUsage)
 
 	unbounded := withPrincipal(lamassu.UnboundedService{Name: "indexer", Reason: "reindex", Scope: []string{}})
 	unbounded.Audit = func(context.Context, lamassu.AuditEntry) error { return errApp }
