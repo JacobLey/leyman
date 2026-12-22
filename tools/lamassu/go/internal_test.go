@@ -18,6 +18,12 @@ func TestFactNotLoaded(t *testing.T) {
 		t.Error("a slot in flight isn't in the memo")
 	}
 
+	// A value that needed no load, such as a relational fact's for a null key
+	needless := &slot[checked]{load: nil, value: checked{value: false, raw: false}}
+	if got := slotFact(needless); got.state != factLoaded || got.value != false {
+		t.Error("a slot without a load is in the memo")
+	}
+
 	if standingFact(boolean(true), false).state != factPending {
 		t.Error("a standing not recorded isn't in the memo")
 	}

@@ -491,7 +491,8 @@ func (g *Gate) candidates(ctx context.Context, run *walk, answer Candidates) ([]
 	read := &batchRead{walk: run, candidates: []candidate{}, admitted: []bool{}}
 
 	if !answer.byKeys {
-		decided, err := g.gated(ctx, run.resource, answer.list, run.views, rowFailure(run.resource.name), read.record)
+		decided, err := g.gated(ctx, run.resource, rowsGiven(answer.list, rowFailure(run.resource.name)),
+			run.views, read.record)
 		if err != nil {
 			return nil, err
 		}
@@ -505,7 +506,7 @@ func (g *Gate) candidates(ctx context.Context, run *walk, answer Candidates) ([]
 	}
 
 	// A key with no row isn't gated: it is a candidate that isn't visible
-	found := []map[string]any{}
+	found := []loadedRow{}
 
 	for index, key := range read.candidates {
 		read.admitted[index] = read.admitted[index] && loaded[key.row.keyID] != nil
@@ -514,7 +515,7 @@ func (g *Gate) candidates(ctx context.Context, run *walk, answer Candidates) ([]
 		}
 	}
 
-	decided, err := g.gated(ctx, run.resource, found, run.views, loaderFailure(run.resource.name), nil)
+	decided, err := g.gated(ctx, run.resource, rowsLoaded(found), run.views, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -527,7 +528,7 @@ func (g *Gate) candidates(ctx context.Context, run *walk, answer Candidates) ([]
 // rows of those it admits by key.
 func (g *Gate) loadCandidateKeys(ctx context.Context, resource *compiledResource, keys []map[string]any,
 	columns []string, admit admission,
-) (map[string]map[string]any, error) {
+) (map[string]loadedRow, error) {
 	fail := func(column, message string) error {
 		return loaderError(resource.name+" fetch", "position %s %s", column, message)
 	}

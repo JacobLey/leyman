@@ -245,7 +245,7 @@ type memo struct {
 	mu       sync.Mutex
 	viewer   map[string]*slot[checked]
 	facts    map[string]map[string]*slot[checked]
-	rows     map[string]map[string]*slot[map[string]any]
+	rows     map[string]map[string]*slot[loadedRow]
 	visible  map[string]partial
 	deciding map[string]*deciding
 	// approvals are what the gate approved, each with the rows it decided on.
@@ -255,7 +255,7 @@ type memo struct {
 func newMemo() memo {
 	return memo{
 		mu: sync.Mutex{}, viewer: map[string]*slot[checked]{}, facts: map[string]map[string]*slot[checked]{},
-		rows: map[string]map[string]*slot[map[string]any]{}, visible: map[string]partial{}, deciding: map[string]*deciding{},
+		rows: map[string]map[string]*slot[loadedRow]{}, visible: map[string]partial{}, deciding: map[string]*deciding{},
 		approvals: map[*Approval]*heldWrite{},
 	}
 }
@@ -424,24 +424,12 @@ func absentOf(typ *valueType) checked {
 	return checked{value: false, raw: false}
 }
 
-// loadRowFact loads a row fact for the distinct keys of some rows that no call has asked for yet, in the order of the
-// rows, and awaits every key the rows need, including those another call is loading.
-func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entry *tierEntry, rows []*prepared) error {
-	factID := resource.name + "." + entry.name
-	needed := make([]*slot[checked], len(rows))
-	ids := make([]string, len(rows))
-	keys := make([][]any, len(rows))
-	asking := wanted[checked]{load: nil, ids: nil, keys: nil, slots: nil}
+// factKeys are the keys of a row fact for some rows, as the values of its key columns, and their ids.
+func factKeys(resource *compiledResource, entry *tierEntry, rows []*prepared) ([][]any, []string) {
+	keys, ids := make([][]any, len(rows)), make([]string, len(rows))
 
 	// A fact keyed by the row's key has the row's key values and id
 	isRowKey := slices.Equal(entry.key, resource.key)
-
-	g.memo.mu.Lock()
-	byKey := slotsOf(g.memo.facts, factID)
-
-	// The keys no call has asked for are counted first, each claimed with a nil slot, so their slots are allocated
-	// together
-	fresh := 0
 
 	for index, row := range rows {
 		if isRowKey {
@@ -450,9 +438,31 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 			keys[index] = row.valuesOf(entry.key)
 			ids[index] = idOf(keys[index])
 		}
+	}
 
-		if _, ok := byKey[ids[index]]; !ok {
-			byKey[ids[index]] = nil
+	return keys, ids
+}
+
+// loadRowFact loads a row fact for the distinct keys of some rows that no call has asked for yet, in the order of the
+// rows, and awaits every key the rows need, including those another call is loading. It returns each row's slot, settled.
+func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entry *tierEntry, rows []*prepared) (
+	[]*slot[checked], error,
+) {
+	factID := resource.name + "." + entry.name
+	needed := make([]*slot[checked], len(rows))
+	keys, ids := factKeys(resource, entry, rows)
+	asking := wanted[checked]{load: nil, ids: nil, keys: nil, slots: nil}
+
+	g.memo.mu.Lock()
+	byKey := slotsOf(g.memo.facts, factID)
+
+	// The keys no call has asked for are counted first, each claimed with a nil slot, so their slots are allocated
+	// together
+	fresh := 0
+
+	for _, keyID := range ids {
+		if _, ok := byKey[keyID]; !ok {
+			byKey[keyID] = nil
 			fresh++
 		}
 	}
@@ -487,11 +497,11 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 			asking.fill(values, err)
 		})
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
-	return waitAll(ctx, needed)
+	return needed, waitAll(ctx, needed)
 }
 
 func (g *Gate) answerFacts(ctx context.Context, factID, resource string, entry *tierEntry, asking wanted[checked]) (
@@ -531,10 +541,8 @@ type keyRef struct {
 
 // loadRows loads rows by key through the resource's loader, memoized for the gate: keys another call is loading are
 // awaited, not asked again. It returns each key's row, nil when there is none.
-func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []keyRef) (map[string]map[string]any,
-	error,
-) {
-	needed := make([]*slot[map[string]any], len(keys))
+func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []keyRef) (map[string]loadedRow, error) {
+	needed := make([]*slot[loadedRow], len(keys))
 
 	g.memo.mu.Lock()
 	byKey := slotsOf(g.memo.rows, resource.name)
@@ -570,7 +578,7 @@ func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []
 		return nil, err
 	}
 
-	out := make(map[string]map[string]any, len(keys))
+	out := make(map[string]loadedRow, len(keys))
 	for index, key := range keys {
 		out[key.id] = needed[index].value
 	}
@@ -579,8 +587,8 @@ func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []
 }
 
 // unasked are the keys no call has asked for, each once, in order.
-func unasked(byKey map[string]*slot[map[string]any], keys []keyRef) wanted[map[string]any] {
-	out := wanted[map[string]any]{load: nil, ids: nil, keys: nil, slots: nil}
+func unasked(byKey map[string]*slot[loadedRow], keys []keyRef) wanted[loadedRow] {
+	out := wanted[loadedRow]{load: nil, ids: nil, keys: nil, slots: nil}
 	asked := map[string]bool{}
 
 	for _, key := range keys {
@@ -608,9 +616,9 @@ func (w *wanted[T]) claim(byKey map[string]*slot[T]) {
 }
 
 func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loader BatchLoader,
-	asking wanted[map[string]any],
+	asking wanted[loadedRow],
 ) (
-	[]map[string]any, error,
+	[]loadedRow, error,
 ) {
 	defer func() {
 		if recovered := recover(); recovered != nil {
@@ -624,18 +632,19 @@ func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loade
 		return nil, err
 	}
 
-	rows := make([]map[string]any, len(answers))
+	rows := make([]loadedRow, len(answers))
 
 	for index, answer := range answers {
-		row, isRow := answer.Value.(map[string]any)
+		given, isRow := answer.Value.(map[string]any)
 
 		// No row: nil, or a nil map
-		if answer.Value == nil || (isRow && row == nil) {
+		if answer.Value == nil || (isRow && given == nil) {
 			continue
 		}
 
+		var row loadedRow
 		if isRow {
-			row = copyColumns(resource, row)
+			row = copyColumns(resource, given)
 		}
 
 		if !isRow || keyIDOf(resource, row) != asking.ids[index] {
@@ -649,14 +658,34 @@ func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loade
 	return rows, nil
 }
 
+// loadedRow is the memo's copy of a loaded row: the resource's columns as the loader gave them, in the order of its
+// columnNames, with absentColumn for one the loader's row doesn't have. A nil loadedRow is no row.
+type loadedRow []any
+
+// absentColumn stands in a loadedRow for a column the loader's row doesn't have. It isn't null: a call that reads the
+// column fails, whatever its type.
+type absentColumn struct{}
+
+// column is a column's value as given, and whether the row has it.
+func (r loadedRow) column(resource *compiledResource, column string) (any, bool) {
+	value := r[resource.index[column]]
+	if _, isAbsent := value.(absentColumn); isAbsent {
+		return nil, false
+	}
+
+	return value, true
+}
+
 // copyColumns copies the declared columns a loaded row has, so the memo holds a row no later change to the loader's
 // map reaches: sets and records are copied too.
-func copyColumns(resource *compiledResource, row map[string]any) map[string]any {
-	out := map[string]any{}
+func copyColumns(resource *compiledResource, row map[string]any) loadedRow {
+	out := make(loadedRow, len(resource.columnNames))
 
-	for _, column := range resource.columnNames {
+	for index, column := range resource.columnNames {
 		value, ok := row[column]
 		if !ok {
+			out[index] = absentColumn{}
+
 			continue
 		}
 
@@ -665,7 +694,7 @@ func copyColumns(resource *compiledResource, row map[string]any) map[string]any 
 			value = read.raw
 		}
 
-		out[column] = value
+		out[index] = value
 	}
 
 	return out
@@ -673,11 +702,11 @@ func copyColumns(resource *compiledResource, row map[string]any) map[string]any 
 
 // keyIDOf is the key id of a loaded row, from its key columns as rules read them, or "" when a key column doesn't
 // hold a value of its type.
-func keyIDOf(resource *compiledResource, row map[string]any) string {
+func keyIDOf(resource *compiledResource, row loadedRow) string {
 	values := make([]any, len(resource.key))
 
 	for index, column := range resource.key {
-		value, present := row[column]
+		value, present := row.column(resource, column)
 
 		read, message := checkValue(resource.columns[column], value, present)
 		if message != "" {

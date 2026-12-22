@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -322,6 +323,61 @@ func TestPreparedRowsMatchMaps(t *testing.T) {
 		}
 
 		checkPrepared(t, resource, random, got, want)
+	}
+}
+
+// TestLoadedRowsMatchMaps holds the memo's copy of a loaded row to the map the loader answered, over the same rows: a
+// column missing, null or of the wrong type gives the same error, only when a call reads it, and changing the
+// loader's map afterwards changes nothing read.
+func TestLoadedRowsMatchMaps(t *testing.T) {
+	t.Parallel()
+
+	resource := compactResource(t)
+	random := rand.New(rand.NewPCG(20261221, 3)) //nolint:gosec // Seeded, so every run draws the same
+
+	for range 3000 {
+		row, columns := compactRow(random, resource, random.IntN(3) > 0), compactColumns(random, resource)
+		want := plainPrepare(resource, row, columns)
+		loaded := copyColumns(resource, row)
+
+		// A set of its type is copied; a value of another type is kept as given, for the error naming it
+		for column, value := range row {
+			_, message := checkValue(resource.columns[column], value, true)
+			if set := reflect.ValueOf(value); message == "" && set.Kind() == reflect.Slice && set.Len() > 0 {
+				set.Index(0).SetZero()
+			}
+		}
+
+		clear(row)
+
+		checkKeyID(t, resource, loaded)
+
+		got, err := prepareLoaded(newLayout(resource, columns), loaded)
+
+		wantErr := strings.Replace(want.err, "row error: item.", "loader error: loader item: ", 1)
+		if errorText(err) != wantErr {
+			t.Fatalf("%v over %v: got error %q, want %q", loaded, columns, errorText(err), wantErr)
+		}
+
+		if err != nil {
+			continue
+		}
+
+		checkPrepared(t, resource, random, got, want)
+	}
+}
+
+// checkKeyID holds a loaded row's key id to that of the row prepared, "" when the key can't be.
+func checkKeyID(t *testing.T, resource *compiledResource, loaded loadedRow) {
+	t.Helper()
+
+	want := ""
+	if key, err := prepareLoaded(resource.keyOnly, loaded); err == nil {
+		want = key.keyID
+	}
+
+	if got := keyIDOf(resource, loaded); got != want {
+		t.Fatalf("%v has key id %q, want %q", loaded, got, want)
 	}
 }
 

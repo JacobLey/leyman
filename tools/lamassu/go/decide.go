@@ -151,13 +151,31 @@ func prepare(rowLayout *layout, row map[string]any, fail failure) (*prepared, er
 		return nil, fail("*", "must be an object, not nil")
 	}
 
+	return prepareFrom(rowLayout, func(column string) (any, bool) {
+		value, present := row[column]
+
+		return value, present
+	}, fail)
+}
+
+// prepareLoaded reads the columns of a layout from a loaded row, as prepare does, each at fault a loader error.
+func prepareLoaded(rowLayout *layout, row loadedRow) (*prepared, error) {
+	resource := rowLayout.resource
+
+	return prepareFrom(rowLayout, func(column string) (any, bool) {
+		return row.column(resource, column)
+	}, loaderFailure(resource.name))
+}
+
+// prepareFrom reads the columns of a layout through a function of a column's value and whether the row has it.
+func prepareFrom(rowLayout *layout, valueOf func(column string) (any, bool), fail failure) (*prepared, error) {
 	// The values and the snapshot share one allocation
 	count := len(rowLayout.columns)
 	both := make([]any, count+count)
 	out := &prepared{layout: rowLayout, values: both[:count:count], snapshot: both[count:], keyID: "", after: nil}
 
 	for position, column := range rowLayout.columns {
-		value, present := row[column]
+		value, present := valueOf(column)
 
 		read, message := checkValue(rowLayout.resource.columns[column], value, present)
 		if message != "" {
@@ -299,6 +317,13 @@ func (g *Gate) flush(ctx context.Context, done *call) error {
 	return nil
 }
 
+// rowSlots are the memo's slots of a row fact for the rows that needed it, each settled: position is each row's in
+// slots.
+type rowSlots struct {
+	position map[*prepared]int
+	slots    []*slot[checked]
+}
+
 // evaluation evaluates rows of one resource for some views, in tiers.
 type evaluation struct {
 	gate     *Gate
@@ -309,6 +334,8 @@ type evaluation struct {
 	tier     int
 	// selfVisible are self-delegation standings, by tier and row.
 	selfVisible map[int]map[*prepared]partial
+	// rowFacts are the row facts loaded, by tier: a rule reads one here without the memo's lock or its key's id.
+	rowFacts []rowSlots
 	// tiers holds each tier at its own index, so a value waiting on one tier needs no slice of its own.
 	tiers []int
 }
@@ -349,7 +376,7 @@ func newEvaluation(gate *Gate, resource *compiledResource, evaluating mode, curr
 
 	return &evaluation{
 		gate: gate, resource: resource, mode: evaluating, call: current, settling: settling, tier: 0,
-		selfVisible: map[int]map[*prepared]partial{}, tiers: tiers,
+		selfVisible: map[int]map[*prepared]partial{}, rowFacts: make([]rowSlots, len(tiers)), tiers: tiers,
 	}
 }
 
@@ -414,8 +441,9 @@ func (e *evaluation) loop(ctx context.Context, active []*unit) error {
 	for e.tier = 1; e.tier <= len(e.resource.tiers) && len(open) > 0; e.tier++ {
 		entry := e.resource.tiers[e.tier-1]
 
-		if needing := e.needing(open); len(needing) > 0 && e.gate.sources.isProvided(e.resource.name, entry) {
-			if err := e.load(ctx, entry, needing); err != nil {
+		if needing, position := e.needing(open); len(needing) > 0 &&
+			e.gate.sources.isProvided(e.resource.name, entry) {
+			if err := e.load(ctx, entry, needing, position); err != nil {
 				return err
 			}
 		}
@@ -440,19 +468,24 @@ func (e *evaluation) stepAll(units []*unit) error {
 	return nil
 }
 
-// needing are the rows of units with a relevant rule waiting on this tier, each once, in order.
-func (e *evaluation) needing(open []*unit) []*prepared {
+// needing are the rows of units with a relevant rule waiting on this tier, each once, in order, and each one's position
+// among them.
+func (e *evaluation) needing(open []*unit) ([]*prepared, map[*prepared]int) {
 	needing := []*prepared{}
-	seen := map[*prepared]bool{}
+	position := map[*prepared]int{}
 
 	for _, current := range open {
-		if e.hasRelevant(current, true) && !seen[current.row] {
-			seen[current.row] = true
+		if !e.hasRelevant(current, true) {
+			continue
+		}
+
+		if _, seen := position[current.row]; !seen {
+			position[current.row] = len(needing)
 			needing = append(needing, current.row)
 		}
 	}
 
-	return needing
+	return needing, position
 }
 
 // stillOpen are the units with a relevant rule, in order, kept in the slice handed in: the loop never reads the units
@@ -579,7 +612,21 @@ func (e *evaluation) factOf(row *prepared, tier int) fact {
 		return pendingFact()
 	}
 
+	if position, ok := e.rowFacts[tier].position[row]; ok {
+		loaded := e.rowFacts[tier].slots[position].value
+
+		return loadedFact(loaded.value, loaded.raw)
+	}
+
+	return e.memoized(row, tier)
+}
+
+// memoized is a tier's value for a row as the gate's memo, or for a self-delegation the evaluation, holds it: pending
+// when it doesn't.
+func (e *evaluation) memoized(row *prepared, tier int) fact {
+	entry := e.resource.tiers[tier-1]
 	memo := &e.gate.memo
+
 	memo.mu.Lock()
 	defer memo.mu.Unlock()
 
@@ -814,14 +861,22 @@ func standingOf(current *unit) partial {
 }
 
 // load loads a tier for the rows that need it. A delegation decides the target view in a nested evaluation: of the
-// rows themselves for a self-delegation, or of the target rows loaded by key, recording each key's standing.
-func (e *evaluation) load(ctx context.Context, entry *tierEntry, rows []*prepared) error {
+// rows themselves for a self-delegation, or of the target rows loaded by key, recording each key's standing. position is
+// each row's among rows.
+func (e *evaluation) load(ctx context.Context, entry *tierEntry, rows []*prepared, position map[*prepared]int) error {
 	if entry.kind == TierViewer {
 		return e.gate.loadViewerFact(ctx, entry)
 	}
 
 	if entry.kind == TierRow {
-		return e.gate.loadRowFact(ctx, e.resource, entry, rows)
+		slots, err := e.gate.loadRowFact(ctx, e.resource, entry, rows)
+		if err != nil {
+			return err
+		}
+
+		e.rowFacts[e.tier] = rowSlots{position: position, slots: slots}
+
+		return nil
 	}
 
 	target := e.gate.policy.resources[entry.resource]
@@ -917,7 +972,7 @@ func (e *evaluation) loadDelegation(ctx context.Context, target *compiledResourc
 
 	for _, key := range claimed.keys {
 		if row := loaded[key.id]; row != nil {
-			targetRow, err := prepare(columns, row, loaderFailure(target.name))
+			targetRow, err := prepareLoaded(columns, row)
 			if err != nil {
 				return err
 			}

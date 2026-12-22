@@ -129,10 +129,41 @@ func admitted(rows []*prepared, admit admission) ([]*prepared, error) {
 	return out, nil
 }
 
+// rowReader prepares a call's rows in a layout, in order, failing at the first bad one.
+type rowReader func(rowLayout *layout) ([]*prepared, error)
+
+// rowsGiven reads rows handed in, as maps.
+func rowsGiven(rows []map[string]any, fail failure) rowReader {
+	return func(rowLayout *layout) ([]*prepared, error) {
+		return prepareEach(rows, func(row map[string]any) (*prepared, error) { return prepare(rowLayout, row, fail) })
+	}
+}
+
+// rowsLoaded reads rows a call loaded by key.
+func rowsLoaded(rows []loadedRow) rowReader {
+	return func(rowLayout *layout) ([]*prepared, error) {
+		return prepareEach(rows, func(row loadedRow) (*prepared, error) { return prepareLoaded(rowLayout, row) })
+	}
+}
+
+func prepareEach[T any](rows []T, read func(row T) (*prepared, error)) ([]*prepared, error) {
+	out := make([]*prepared, len(rows))
+
+	for index, row := range rows {
+		var err error
+
+		if out[index], err = read(row); err != nil {
+			return nil, err
+		}
+	}
+
+	return out, nil
+}
+
 // decide prepares a call's rows, decides each row it admits for each view, and reports the code rules that ran to the
 // audit sink, also when the evaluation failed: a sink's error then wins. It returns the rows decided.
-func (g *Gate) decide(ctx context.Context, resource *compiledResource, rows []map[string]any,
-	views []*compiledView, evaluation mode, fail failure, admit admission,
+func (g *Gate) decide(ctx context.Context, resource *compiledResource, rows rowReader,
+	views []*compiledView, evaluation mode, admit admission,
 ) ([]*prepared, []*unit, error) {
 	columns := columnsFor(resource, views, evaluation)
 	for _, view := range views {
@@ -141,25 +172,18 @@ func (g *Gate) decide(ctx context.Context, resource *compiledResource, rows []ma
 		}
 	}
 
-	rowsRead := make([]*prepared, len(rows))
-	rowLayout := newLayout(resource, columns.items)
-
-	for index, row := range rows {
-		read, err := prepare(rowLayout, row, fail)
-		if err != nil {
-			return nil, nil, err
-		}
-
-		rowsRead[index] = read
-	}
-
-	// Every row is checked before any is admitted, so a bad row fails the call whatever the admission says
-	rowsRead, err := admitted(rowsRead, admit)
+	rowsRead, err := rows(newLayout(resource, columns.items))
 	if err != nil {
 		return nil, nil, err
 	}
 
-	pairs := make([]pair, 0, len(rows)*len(views))
+	// Every row is checked before any is admitted, so a bad row fails the call whatever the admission says
+	rowsRead, err = admitted(rowsRead, admit)
+	if err != nil {
+		return nil, nil, err
+	}
+
+	pairs := make([]pair, 0, len(rowsRead)*len(views))
 	for _, row := range rowsRead {
 		for _, view := range views {
 			pairs = append(pairs, pair{row: row, view: view})
@@ -227,8 +251,8 @@ type gated struct {
 }
 
 // gated decides the rows a call admits for its views, as decide does.
-func (g *Gate) gated(ctx context.Context, resource *compiledResource, rows []map[string]any, request Views,
-	fail failure, admit admission,
+func (g *Gate) gated(ctx context.Context, resource *compiledResource, rows rowReader, request Views,
+	admit admission,
 ) (gated, error) {
 	required, optional, err := viewRequest(resource, request)
 	if err != nil {
@@ -237,7 +261,7 @@ func (g *Gate) gated(ctx context.Context, resource *compiledResource, rows []map
 
 	views := slices.Concat(required, optional)
 
-	read, units, err := g.decide(ctx, resource, rows, views, modeNormal, fail, admit)
+	read, units, err := g.decide(ctx, resource, rows, views, modeNormal, admit)
 	if err != nil {
 		return gated{}, err
 	}
@@ -273,7 +297,7 @@ func (g *Gate) Filter(ctx context.Context, resource string, rows []map[string]an
 		return FilterResult{}, err
 	}
 
-	decided, err := g.gated(ctx, compiled, rows, views, rowFailure(compiled.name), nil)
+	decided, err := g.gated(ctx, compiled, rowsGiven(rows, rowFailure(compiled.name)), views, nil)
 	if err != nil {
 		return FilterResult{}, err
 	}
@@ -305,7 +329,7 @@ func (g *Gate) Require(ctx context.Context, resource string, rows []map[string]a
 		return nil, err
 	}
 
-	decided, err := g.gated(ctx, compiled, rows, views, rowFailure(compiled.name), nil)
+	decided, err := g.gated(ctx, compiled, rowsGiven(rows, rowFailure(compiled.name)), views, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -355,7 +379,7 @@ func (g *Gate) Read(ctx context.Context, resource string, key map[string]any, vi
 		return ReadResult{Found: false, Value: nil}, nil
 	}
 
-	decided, err := g.gated(ctx, compiled, []map[string]any{row}, views, loaderFailure(compiled.name), nil)
+	decided, err := g.gated(ctx, compiled, rowsLoaded([]loadedRow{row}), views, nil)
 	if err != nil {
 		return ReadResult{}, err
 	}
@@ -376,8 +400,8 @@ func (g *Gate) Explain(ctx context.Context, resource string, rows []map[string]a
 		return nil, err
 	}
 
-	_, units, err := g.decide(ctx, compiled, rows, slices.Concat(required, optional), modeExplain,
-		rowFailure(compiled.name), nil)
+	_, units, err := g.decide(ctx, compiled, rowsGiven(rows, rowFailure(compiled.name)),
+		slices.Concat(required, optional), modeExplain, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -408,7 +432,7 @@ func (g *Gate) FromCopies(ctx context.Context, resource string, copies []map[str
 
 	all := slices.Concat(required, optional)
 
-	rows, units, err := g.decide(ctx, compiled, copies, all, modeCopy, rowFailure(compiled.name), nil)
+	rows, units, err := g.decide(ctx, compiled, rowsGiven(copies, rowFailure(compiled.name)), all, modeCopy, nil)
 	if err != nil {
 		return CopiesResult{}, err
 	}
@@ -465,7 +489,7 @@ func (g *Gate) FromKeys(ctx context.Context, resource string, keys []map[string]
 		return FilterResult{}, err
 	}
 
-	decided, err := g.gated(ctx, compiled, foundRows(checked, loaded), views, loaderFailure(compiled.name), nil)
+	decided, err := g.gated(ctx, compiled, rowsLoaded(foundRows(checked, loaded)), views, nil)
 	if err != nil {
 		return FilterResult{}, err
 	}
@@ -486,7 +510,7 @@ func (g *Gate) FromKeys(ctx context.Context, resource string, keys []map[string]
 // loadKeys checks keys handed in, reading only their key columns, since anything else a query returned may belong to
 // another row, and loads their rows.
 func (g *Gate) loadKeys(ctx context.Context, resource *compiledResource, keys []map[string]any) ([]*prepared,
-	map[string]map[string]any, error,
+	map[string]loadedRow, error,
 ) {
 	checked := make([]*prepared, len(keys))
 	refs := make([]keyRef, len(keys))
@@ -507,8 +531,8 @@ func (g *Gate) loadKeys(ctx context.Context, resource *compiledResource, keys []
 }
 
 // foundRows are the rows found for keys, in key order: a key handed in twice gives its row twice.
-func foundRows(keys []*prepared, loaded map[string]map[string]any) []map[string]any {
-	found := []map[string]any{}
+func foundRows(keys []*prepared, loaded map[string]loadedRow) []loadedRow {
+	found := []loadedRow{}
 
 	for _, key := range keys {
 		if loaded[key.keyID] != nil {
@@ -521,7 +545,7 @@ func foundRows(keys []*prepared, loaded map[string]map[string]any) []map[string]
 
 // deniedByKeys are the verdicts of every denied required row and view of FromKeys, in key order, a key with no row
 // denied for each required view by `not-found`.
-func (g *Gate) deniedByKeys(resource *compiledResource, keys []*prepared, loaded map[string]map[string]any,
+func (g *Gate) deniedByKeys(resource *compiledResource, keys []*prepared, loaded map[string]loadedRow,
 	required []*compiledView, decided gated,
 ) []Verdict {
 	denied := []Verdict{}

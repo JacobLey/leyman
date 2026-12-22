@@ -405,7 +405,7 @@ func (g *Gate) loadWriteRows(ctx context.Context, resource *compiledResource, ke
 			continue
 		}
 
-		if out[index], err = prepare(resource.all, row, loaderFailure(resource.name)); err != nil {
+		if out[index], err = prepareLoaded(resource.all, row); err != nil {
 			return nil, err
 		}
 	}
