@@ -12,7 +12,11 @@
     "biome": {},
     "gofmt": {},
     "go-coverage-report": {},
-    "genever-go": {},
+    "genever-go": {
+      "outputs": [
+        "{projectRoot}/notes/notes.go"
+      ]
+    },
     "go-test": {
       "inputs": [
         "...",

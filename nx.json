@@ -745,11 +745,14 @@
         "dependency-builds",
         "^dependency-files",
         {
+          "env": "CI"
+        },
+        {
           "externalDependencies": []
         }
       ],
       "outputs": [
-        "{projectRoot}/**/index.(c|m)?ts"
+        "{projectRoot}/src/**/index.?(c|m)ts"
       ]
     },
     "schema-snapshot": {
@@ -938,8 +941,12 @@
       "cache": true,
       "inputs": [
         "ts-source",
+        "{projectRoot}/out/**/*",
         "dependency-builds",
-        "^dependency-files"
+        "^dependency-files",
+        {
+          "env": "CI"
+        }
       ],
       "outputs": [
         "{projectRoot}/out"
