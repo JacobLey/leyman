@@ -27,6 +27,7 @@ import {
     symlinkSync,
     writeFileSync,
 } from 'node:fs';
+import { isBuiltin } from 'node:module';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { readSkillFrontmatter } from './skill-frontmatter.mjs';
@@ -1238,6 +1239,28 @@ const targetFileProblems = ({ targetDefaults }, to) =>
             .map(file => `nx.json ${name}: names ${file}, which the fork doesn't have`)
     );
 
+// An input glob a fork's files can't match, by the directory it starts in. One with no file in it yet, such as `docs/`
+// for a fork that will add its own, is for a condition or a region to leave out
+const targetGlobProblems = ({ namedInputs, targetDefaults }, to) =>
+    [
+        ...Object.entries(namedInputs).map(([name, inputs]) => [`namedInputs.${name}`, inputs]),
+        ...Object.entries(targetDefaults).map(([name, { inputs = [] }]) => [name, inputs]),
+    ].flatMap(([name, inputs]) =>
+        inputs
+            .filter(input => typeof input === 'string' && input.includes('*'))
+            .map(input => ({
+                input,
+                directory: /^\{workspaceRoot\}\/(?<directory>[\w\-.\/]+)\//v.exec(input)?.groups
+                    .directory,
+            }))
+            .filter(
+                ({ directory }) => directory !== undefined && !existsSync(path.join(to, directory))
+            )
+            .map(
+                ({ input }) => `nx.json ${name}: hashes ${input}, a directory the fork doesn't have`
+            )
+    );
+
 const namedInputProblems = ({ targetDefaults }, stripped) =>
     Object.entries(targetDefaults).flatMap(([name, { inputs = [] }]) =>
         inputs
@@ -1254,10 +1277,23 @@ const pluginProblems = ({ plugins = [] }, to) =>
         .map(plugin => `nx.json plugin ${plugin}: missing`);
 
 const bindingProblems = ({ targetDefaults }, to) => {
-    const { bindings } = readJson(path.join(to, 'leyman/main/lifecycle.json'));
-    return Object.keys(bindings)
-        .filter(name => !Object.hasOwn(targetDefaults, name))
-        .map(name => `lifecycle.json: binds ${name}, which has no target default`);
+    const { bindings, stages } = readJson(path.join(to, 'leyman/main/lifecycle.json'));
+    const run = new Set([
+        ...Object.keys(bindings),
+        ...Object.entries(stages).flatMap(([stage, { hooks = [] }]) => [
+            stage,
+            `${stage}:_`,
+            ...hooks.map(hook => `${stage}:${hook}`),
+        ]),
+    ]);
+    return [
+        ...Object.keys(bindings)
+            .filter(name => !Object.hasOwn(targetDefaults, name))
+            .map(name => `lifecycle.json: binds ${name}, which has no target default`),
+        ...Object.keys(targetDefaults)
+            .filter(name => !run.has(name))
+            .map(name => `nx.json ${name}: no stage of lifecycle.json runs it`),
+    ];
 };
 
 const projectTargetProblems = ({ targetDefaults }, to) => {
@@ -1315,6 +1351,47 @@ const patchProblems = to =>
         .filter(patch => !existsSync(path.join(to, patch)))
         .map(patch => `pnpm-workspace.yaml: patch ${patch} wasn't taken`)
         .toArray();
+
+// The specifiers a module imports, statically or not, in the forms this repo's formatter leaves them in
+const importedSpecifiers = text =>
+    text
+        .matchAll(/(?:\bfrom |^import )'(?<fixed>[^\n']+)';$|\bimport\('(?<dynamic>[^\n']+)'\)/gmv)
+        .map(({ groups }) => groups.fixed ?? groups.dynamic)
+        .toArray();
+
+// `@scope/name/file` is in the package `@scope/name`
+const packageOf = specifier => specifier.split('/', specifier.startsWith('@') ? 2 : 1).join('/');
+
+// Whatever a script imports must have come along: a file beside it, or a package its own package.json declares. A build
+// (`dist/`) only exists once the fork runs one
+const importProblems = (files, to) => {
+    const declaredIn = new Map(
+        packageJsons(files).map(file => {
+            const packageJson = readJson(path.join(to, file));
+            const names = dependencyRanges(packageJson).map(({ name }) => name);
+            return [path.posix.dirname(file), new Set([...names, packageJson.name])];
+        })
+    );
+    const declaredBy = file => {
+        let directory = path.posix.dirname(file);
+        while (directory !== '.' && !declaredIn.has(directory)) {
+            directory = path.posix.dirname(directory);
+        }
+        return declaredIn.get(directory) ?? new Set();
+    };
+    return files
+        .filter(file => /\.[cm]?js$/v.test(file))
+        .flatMap(file =>
+            importedSpecifiers(readFileSync(path.join(to, file), 'utf8'))
+                .filter(specifier => !/^\.{1,2}\/(?:\.\.\/)*dist\//v.test(specifier))
+                .filter(specifier =>
+                    specifier.startsWith('.')
+                        ? !existsSync(path.join(to, path.dirname(file), specifier))
+                        : !isBuiltin(specifier) && !declaredBy(file).has(packageOf(specifier))
+                )
+                .map(specifier => `${file}: imports ${specifier}, which the fork doesn't have`)
+        );
+};
 
 // A path into `node_modules` only exists after an install, which this check never does
 const relativePathProblems = (files, to) =>
@@ -1376,6 +1453,7 @@ export const inspect = ({ conditions = [], files, to }) => {
     return [
         ...dependsOnProblems(nxJson),
         ...targetFileProblems(nxJson, to),
+        ...targetGlobProblems(nxJson, to),
         ...namedInputProblems(nxJson, stripped),
         ...pluginProblems(nxJson, to),
         ...bindingProblems(nxJson, to),
@@ -1383,6 +1461,7 @@ export const inspect = ({ conditions = [], files, to }) => {
         ...catalogProblems(files, to),
         ...unpublishedDependencyProblems(files, to),
         ...patchProblems(to),
+        ...importProblems(files, to),
         ...relativePathProblems(files, to),
         ...linkProblems(files, to),
     ];
