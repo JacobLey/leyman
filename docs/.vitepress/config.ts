@@ -436,6 +436,13 @@ const writeLlmsTxt = (outDir: string): void => {
     writeFileSync(join(outDir, 'llms.txt'), `${lines.join('\n')}\n`);
 };
 
+/**
+ * The link to a page from its path in `src/`: `packages/haywire/index.md` is linked as
+ * `packages/haywire/`, and any other page without its `.md`.
+ */
+const pageLink = (relativePath: string): string =>
+    relativePath.replace(/(?<=^|\/)index\.md$/v, '').replace(/\.md$/v, '');
+
 const nav: DefaultTheme.NavItem[] = [
     {
         text: 'Packages',
@@ -489,6 +496,7 @@ export default defineConfigWithTheme<DefaultTheme.Config & { links: Links }>({
     cleanUrls: true,
     lastUpdated: false,
     head: [
+        ['link', { rel: 'icon', type: 'image/svg+xml', href: '/leyman/favicon.svg' }],
         // Proves ownership of the site to Google Search Console. Not a secret: it only works for the
         // Google account that made it.
         [
@@ -527,10 +535,25 @@ export default defineConfigWithTheme<DefaultTheme.Config & { links: Links }>({
         writeRedirects(outDir, site.base);
         writeLlmsTxt(outDir);
     },
+    // What a link to a page shows when it is shared, and the one URL search engines file the page
+    // under, however it was reached
+    transformHead({ page, pageData, siteData, description }) {
+        if (page === '404.md') {
+            return [];
+        }
+        const url = `${siteUrl}${pageLink(page)}`;
+        return [
+            ['link', { rel: 'canonical', href: url }],
+            ['meta', { property: 'og:type', content: 'website' }],
+            ['meta', { property: 'og:site_name', content: siteData.title }],
+            ['meta', { property: 'og:title', content: pageData.title || siteData.title }],
+            ['meta', { property: 'og:description', content: description }],
+            ['meta', { property: 'og:url', content: url }],
+            ['meta', { name: 'twitter:card', content: 'summary' }],
+        ];
+    },
     transformPageData(pageData) {
-        // `packages/haywire/index.md` is linked as `/packages/haywire/`, other pages without `.md`
-        const link = `/${pageData.relativePath.replace(/(?<=^|\/)index\.md$/v, '').replace(/\.md$/v, '')}`;
-        const order = pageOrder.get(link);
+        const order = pageOrder.get(`/${pageLink(pageData.relativePath)}`);
         if (order) {
             pageData.frontmatter.prev ??= order.prev;
             pageData.frontmatter.next ??= order.next;
