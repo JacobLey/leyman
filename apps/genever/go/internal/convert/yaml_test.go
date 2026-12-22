@@ -64,6 +64,9 @@ func TestYAMLCoreSchema(t *testing.T) {
 	expectYAML(t, "[0, -12, +7, 010, 0o17, 0x1F, 0b1, 1_000]", `[0, -12, 7, 10, 15, 31, "0b1", "1_000"]`)
 	expectYAML(t, "[1.5, -.5, 2e3, 1., 1.5_0]", `[1.5, -0.5, 2000, 1, "1.5_0"]`)
 	expectYAML(t, `[!!str 1, "2", '3', !!bool maybe]`, `["1", "2", "3", "maybe"]`)
+	// A date is only a type of YAML 1.1's, and `<<` is only a merge key as a key
+	expectYAML(t, "version: 2024-01-01\n", `{"version": "2024-01-01"}`)
+	expectYAML(t, "[2024-01-01T10:00:00Z, <<, 2024-1-1]", `["2024-01-01T10:00:00Z", "<<", "2024-1-1"]`)
 	expectYAML(t, "{1: a, null: b, true: c}", `{"1": "a", "null": "b", "true": "c"}`)
 	expectYAML(t, "x: 9007199254740993\n", `{"x": 9007199254740992}`)
 }
@@ -95,6 +98,8 @@ func TestYAMLRecursiveAliasErrors(t *testing.T) {
 
 func TestYAMLErrors(t *testing.T) {
 	t.Parallel()
+
+	expectYAMLError(t, "a: !!timestamp 2024-01-01\n", convert.ErrYAML, "Tag !!timestamp has no JSON equivalent at line 1, column 4")
 
 	expectYAMLError(t, "a: 1\na: 2\n", convert.ErrYAML, "line 2, column 1")
 	expectYAMLError(t, "const: .inf\n", gerr.ErrInvalidSchema, ".inf")

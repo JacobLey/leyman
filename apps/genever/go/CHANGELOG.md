@@ -3,6 +3,7 @@
 ## 0.4.0
 
 - An object with `additionalProperties: true` (or `patternProperties`) keeps the keys of closed objects in the `anyOf`, `oneOf` or `allOf` beside it. The struct only had the object's own `properties`, so of `{ "properties": { "a": {} }, "additionalProperties": true, "anyOf": [{ "properties": { "a": {} }, "required": ["a"], "additionalProperties": false }, { "properties": { "b": {} }, "additionalProperties": false }] }`, `{"b": 1}` failed to decode with `unknown property "b"`. When yet another part required such a key, strict mode said the schema has no valid value.
+- An unquoted date in YAML, such as `version: 2024-01-01` of an OpenAPI document, is a string, as YAML 1.2's core schema and the TypeScript genever read it. It failed with `Tag !!timestamp has no JSON equivalent`, as did a plain `<<` that isn't a key.
 
 ## 0.3.3
 

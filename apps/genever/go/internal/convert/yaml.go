@@ -86,7 +86,9 @@ func nodeError(node *yaml.Node, problem string) error {
 func checkNode(node *yaml.Node, ancestors []*yaml.Node) error {
 	switch node.Kind {
 	case yaml.ScalarNode:
-		if !slices.Contains([]string{tagNull, tagBool, tagInt, tagFloat, tagStr}, node.Tag) {
+		// A plain scalar is of the core schema, whatever yaml.v3, which reads YAML 1.1's types too, tags it, such as a
+		// date with !!timestamp
+		if node.Style != 0 && !slices.Contains([]string{tagNull, tagBool, tagInt, tagFloat, tagStr}, node.Tag) {
 			return nodeError(node, "Tag "+node.Tag+" has no JSON equivalent")
 		}
 	case yaml.MappingNode:
