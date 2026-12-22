@@ -2,6 +2,7 @@ import { isCI } from 'ci-info';
 import { YAMLError } from 'yaml';
 import yargs from 'yargs';
 import { EntryScript, ExpectedError } from 'entry-script';
+import { parseCwd } from 'parse-cwd';
 import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
 import { geneverFile } from './genever-file.js';
 import { defaultTypedMinItems, readTypedMinItems } from './lib/convert.js';
@@ -30,7 +31,8 @@ const isSystemError = (error: unknown): boolean =>
 
 /**
  * Wraps an error the user caused (in the input, its files, the output file or the environment) in an
- * `ExpectedError` saying what to do, so it prints without a stack. Anything else is a bug, returned as is.
+ * `ExpectedError` saying what to do, so it prints without a stack. Anything else is a bug, in genever or in code the
+ * project's own Prettier config runs, returned as is for its stack.
  *
  * @param error - what `geneverFile` threw
  * @param input - the input, as given
@@ -56,13 +58,9 @@ const toCliError = (error: unknown, input: string): unknown => {
         error instanceof SyntaxError ||
         error instanceof YAMLError ||
         isSystemError(error);
-    // Only a bug in genever is not expected, which no test can cause
-    /* c8 ignore next 4 */
-    // eslint-disable-next-line unicorn/prefer-ternary -- a statement of its own, so coverage can skip it
-    if (!isExpected) {
-        return error;
-    }
-    return new ExpectedError(`Could not generate types for ${input}`, { cause: error });
+    return isExpected
+        ? new ExpectedError(`Could not generate types for ${input}`, { cause: error })
+        : error;
 };
 
 /**
@@ -202,6 +200,12 @@ export default class Cli extends EntryScript {
                             '--fetch-host loads URLs, which --no-fetch disables'
                         );
                     }
+                    let cwd: string;
+                    try {
+                        cwd = await parseCwd(options.cwd);
+                    } catch (error) {
+                        throw new ExpectedError('Invalid --cwd', { cause: error });
+                    }
                     try {
                         hostFilter(options.fetchHost ?? true);
                     } catch (error) {
@@ -216,7 +220,7 @@ export default class Cli extends EntryScript {
                     try {
                         const { output, updated } = await geneverFile(options.input, {
                             check: options.ci,
-                            cwd: options.cwd,
+                            cwd,
                             dryRun: options.dryRun,
                             force: options.force,
                             signed: options.signed,

@@ -132,6 +132,19 @@ suite('parseYaml', () => {
         );
     });
 
+    test('rejects aliases of aliases that multiply without end', () => {
+        const levels = Array.from({ length: 8 }, (_, i) => {
+            const aliases = Array.from({ length: 9 }, () => `*a${i}`).join(', ');
+            return `  a${i + 1}: &a${i + 1} { anyOf: [${aliases}] }\n`;
+        });
+        expectError(
+            `$defs:\n  a0: &a0 { type: string }\n${levels.join('')}`,
+            GeneverUnsupportedError,
+            "YAML can't be expanded into JSON",
+            '#'
+        );
+    });
+
     test('errors at a node have its code and line positions', () => {
         for (const [text, code, linePos] of [
             [

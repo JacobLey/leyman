@@ -1,6 +1,7 @@
 import type { TmpDirContext } from './lib/fixtures.js';
 import { exec } from 'node:child_process';
 import { access, writeFile } from 'node:fs/promises';
+import Path from 'node:path';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
 import { verify } from 'generated-signature';
@@ -173,6 +174,37 @@ suite('cli', () => {
             expect(stderr).to.match(
                 /^Could not generate types for user\.json\nCaused by: SyntaxError: [^\n]+\n$/v
             );
+        });
+
+        withTmpDir.test('fails on a --cwd that does not exist, without a stack', async ctx => {
+            expect(
+                await execFailure(`./bin.mjs user.json --ci=false --cwd ${ctx.resolve('nowhere')}`)
+            ).to.deep.equal({
+                code: 1,
+                stderr: [
+                    'Invalid --cwd',
+                    `Caused by: Error: Directory not found: ${ctx.resolve('nowhere')}`,
+                    `Caused by: Error: ENOENT: no such file or directory, stat '${ctx.resolve('nowhere')}'`,
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
+        });
+
+        withTmpDir.test("keeps the stack of an error in the project's own config", async ctx => {
+            await ctx.writeJson('user.json', userSchema);
+            await writeFile(
+                ctx.resolve('prettier.config.mjs'),
+                "throw new Error('The config is broken');"
+            );
+
+            const { code, stderr } = await execFailure(
+                `cd ${ctx.tmpDir.path} && ${Path.resolve('bin.mjs')} user.json --ci=false`
+            );
+
+            expect(code).to.equal(1);
+            expect(stderr).to.contain('Error: The config is broken');
+            expect(stderr).to.contain('prettier.config.mjs:1:7');
         });
 
         withTmpDir.test('--dry-run does not write', async ctx => {

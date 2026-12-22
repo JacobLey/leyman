@@ -397,11 +397,22 @@ export const parseYamlDocument = (text: string): Document => {
  * @param document - parsed document
  * @returns parsed value
  * @throws {GeneverInvalidSchemaError} if a value has no JSON equivalent
+ * @throws {GeneverUnsupportedError} if its aliases expand to too much, as in a document made to exhaust memory
  * @throws {GeneverUnsupportedError} if a recursive schema contains another resource
  * @throws {GeneverUnsupportedError} if the document is an unsupported OpenAPI version
  */
 export const yamlToJson = (document: Document): unknown => {
-    const parsed: unknown = document.toJS();
+    let parsed: unknown;
+    try {
+        parsed = document.toJS();
+    } catch (error) {
+        // Every alias has an anchor, so what's left is `yaml`'s limit on how far aliases of aliases multiply:
+        // https://eemeli.org/yaml/#tojs-options
+        throw new GeneverUnsupportedError("YAML can't be expanded into JSON", {
+            cause: error,
+            pointer: '#',
+        });
+    }
     const roots = inputSchemas(parsed, openApiDialect(parsed) !== null).map(
         ({ pointer }) => pointer
     );
