@@ -37,15 +37,16 @@ type checked struct {
 }
 
 // checkValue reads a value against its declared type (SPEC.md section 4), never coercing it: present is false for a
-// column or field the object doesn't have. Besides the values of the JSON data model, an integer or timestamp may be
-// any Go integer or a whole float within the safe range, a timestamp a [time.Time], and a set any slice. The message
-// says what is wrong, for the caller's error.
+// column or field the object doesn't have. Besides the values of the JSON data model, an integer may be any Go integer,
+// of a named type too, a timestamp a [time.Time] or one of Go's own integer types, and a set any slice or array. A nil
+// slice or map is null where the type is nullable, as a database's NULL is scanned into one; elsewhere a nil slice is
+// the empty set. The message says what is wrong, for the caller's error.
 func checkValue(typ *valueType, value any, present bool) (checked, string) {
 	if !present {
 		return checked{value: nil, raw: nil}, "is missing"
 	}
 
-	if value == nil {
+	if value == nil || (typ.nullable && isNilOf(typ, value)) {
 		if typ.nullable {
 			return checked{value: nil, raw: nil}, ""
 		}
@@ -67,6 +68,14 @@ func checkValue(typ *valueType, value any, present bool) (checked, string) {
 	}
 
 	return checked{value: scalar, raw: value}, ""
+}
+
+// isNilOf is a nil slice for a set, or a nil map for a record.
+func isNilOf(typ *valueType, value any) bool {
+	given := reflect.ValueOf(value)
+
+	return (typ.kind == setType && given.Kind() == reflect.Slice || typ.kind == recordType && given.Kind() == reflect.Map) &&
+		given.IsNil()
 }
 
 func checkSet(typ *valueType, value any) (checked, string) {
@@ -138,9 +147,14 @@ func scalarOf(scalar string, value any) (any, bool) {
 
 		return flag, ok
 	case scalarTimestamp:
-		// UnixMilli floors, on either side of the epoch, as SPEC.md section 4 reads a database time ("Database times")
 		if at, ok := value.(time.Time); ok {
-			return safeInt64(at.UnixMilli())
+			return millisecondsOf(at)
+		}
+
+		// A named integer type holds something other than epoch milliseconds: a time.Duration, or pgx's
+		// InfinityModifier, whose 1 is the end of time rather than 1970
+		if named := reflect.TypeOf(value); named != jsonNumberType && named.PkgPath() != "" {
+			return nil, false
 		}
 	}
 
@@ -151,6 +165,21 @@ func scalarOf(scalar string, value any) (any, bool) {
 	}
 
 	return safeInteger(value)
+}
+
+var jsonNumberType = reflect.TypeFor[json.Number]() //nolint:gochecknoglobals // A type, never changed
+
+// millisecondsOf is a time as epoch milliseconds, and whether they are a safe integer. UnixMilli floors, on either side
+// of the epoch, as SPEC.md section 4 reads a database time ("Database times"), but wraps around for a time far enough
+// away, so the seconds are checked first.
+func millisecondsOf(instant time.Time) (int64, bool) {
+	const mostSeconds = maxSafeInteger/1000 + 1
+
+	if seconds := instant.Unix(); seconds < -mostSeconds || seconds > mostSeconds {
+		return 0, false
+	}
+
+	return safeInt64(instant.UnixMilli())
 }
 
 // stringOf is a well-formed string, or a value of a named string type (type ID string) as a plain string. A string
@@ -169,10 +198,16 @@ func stringOf(value any) (string, bool) {
 	return text, utf8.ValidString(text)
 }
 
+// describeValue is a value for an error message: its JSON text, and its Go type when that is what is wrong with it, as
+// for a pointer or a named type, whose text can look like a valid value.
 func describeValue(value any) string {
 	text, err := json.Marshal(value)
 	if err != nil {
-		return fmt.Sprintf("%T", value)
+		return fmt.Sprintf("a %T", value)
+	}
+
+	if typ := reflect.TypeOf(value); typ != nil && (typ.Kind() == reflect.Pointer || typ.PkgPath() != "") {
+		return fmt.Sprintf("%s (a %T)", text, value)
 	}
 
 	return string(text)

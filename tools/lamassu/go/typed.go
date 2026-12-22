@@ -331,7 +331,7 @@ func fitsScalar(goType reflect.Type, scalar string) bool {
 	case scalarBoolean:
 		return goType.Kind() == reflect.Bool
 	case scalarTimestamp:
-		return goType == timeType || goType.Kind() == reflect.Int64
+		return goType == timeType || goType == reflect.TypeFor[int64]()
 	}
 
 	return goType.Kind() == reflect.Int64
@@ -381,6 +381,10 @@ func encodeValue(cell reflect.Value, typ *valueType) any {
 		return encodeScalar(cell)
 	}
 
+	if typ.nullable && cell.IsNil() {
+		return nil // As the gate reads a nil slice of a nullable set
+	}
+
 	out := make([]any, cell.Len())
 	for index := range out {
 		out[index] = encodeScalar(cell.Index(index))
@@ -391,7 +395,11 @@ func encodeValue(cell reflect.Value, typ *valueType) any {
 
 func encodeScalar(cell reflect.Value) any {
 	if at, isTime := reflect.TypeAssert[time.Time](cell); isTime {
-		return at.UnixMilli()
+		if milliseconds, ok := millisecondsOf(at); ok {
+			return milliseconds
+		}
+
+		return at // Too far away to be a timestamp, which the gate says
 	}
 
 	if cell.Kind() == reflect.String {

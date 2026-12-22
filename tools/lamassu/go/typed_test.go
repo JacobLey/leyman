@@ -168,6 +168,24 @@ func errOf(_ any, err error) error {
 	return err
 }
 
+// TestTypedValuesTheGateReads encodes a nil slice of a nullable set, which is null, as pgx leaves a slice it scans NULL
+// into, and a time too far away for its milliseconds, which the gate refuses.
+func TestTypedValuesTheGateReads(t *testing.T) {
+	t.Parallel()
+
+	_, items := typedLab(t)
+
+	var none []string
+
+	stored := randomItem(rand.New(rand.NewPCG(1, 2)), 1) //nolint:gosec // Picks test cases, not secrets
+	stored.Flags, stored.Tags, stored.At = &none, nil, time.Unix(1<<61, 0)
+
+	row := items.Rows([]typedItem{stored})[0]
+	if row["flags"] != nil || !reflect.DeepEqual(row["tags"], []any{}) || row["at"] != stored.At {
+		t.Errorf("flags %v, tags %v, at %v", row["flags"], row["tags"], row["at"])
+	}
+}
+
 func TestBindings(t *testing.T) {
 	t.Parallel()
 
