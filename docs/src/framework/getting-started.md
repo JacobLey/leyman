@@ -46,7 +46,7 @@ The [plugin's README](https://github.com/JacobLey/leyman/tree/main/leyman/nx-plu
 ## 3. Add a package
 
 ```sh
-pnpm nx g @leyman/nx-plugin:package packages/my-lib --description "Does one thing well."
+pnpm nx g @leyman/nx-plugin:package packages/my-app --description "Uses my-lib."
 pnpm nx sync
 ```
 
@@ -67,7 +67,7 @@ pnpm warns that eslint-plugin-react and eslint-plugin-jsx-a11y want an older ESL
 **Publish a package.** Pass `--published`, with the fields npm shows:
 
 ```sh
-pnpm nx g @leyman/nx-plugin:package packages/my-app --description "Uses my-lib." --published --repository https://github.com/owner/repo --author Me --license MIT
+pnpm nx g @leyman/nx-plugin:package packages/my-lib --description "Does one thing well." --published --repository https://github.com/owner/repo --author Me --license MIT
 ```
 
 A published package takes the tsconfig of its Node.js support floor (`--floor`, 22.12.0 by default, the oldest version mocha and vitest start on) and gets a `check-package` target. That target packs the package and checks it as npm would get it. Add a `LICENSE` at the root first, and the generator copies it into each published package. To pass the same options every time, set them once in `nx.json`:
@@ -87,6 +87,8 @@ A published package takes the tsconfig of its Node.js support floor (`--floor`, 
 ```sh
 pnpm --filter my-app add my-lib@workspace:^
 ```
+
+A published package can only depend on published ones. pnpm refuses to pack it otherwise, since nobody could install the result, and `check-package` fails.
 
 The dependency then needs `"sync-injected": {}` in its `project.json`. That target keeps a dependent's injected copy current after each build. nx-lifecycle fails, naming the project, until it is declared. Then run `pnpm nx sync` and `verify` again.
 
