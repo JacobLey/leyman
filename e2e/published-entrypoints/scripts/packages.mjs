@@ -8,7 +8,13 @@ import path from 'node:path';
 const readJson = file => JSON.parse(readFileSync(file, 'utf8'));
 
 /**
- * The exact oldest version an `engines.node` range allows.
+ * Floors older than Mocha starts on, and the oldest version of their line it does start on, which tests them instead.
+ * Mocha 12 needs Node.js 20.19: https://github.com/mochajs/mocha/blob/v12.0.3/package.json
+ */
+const oldestTestable = new Map([['20.0.0', '20.19.0']]);
+
+/**
+ * The exact oldest version an `engines.node` range allows, or {@link oldestTestable} for it.
  * `check-package` checks every published package names its floor as `>=<version>`.
  *
  * @param name - the package, for the error
@@ -22,7 +28,8 @@ const floorOf = (name, range) => {
         throw new Error(`${name}: engines.node "${range}" is not ">=<version>"`);
     }
     const { major, minor = '0', patch = '0' } = match.groups;
-    return `${major}.${minor}.${patch}`;
+    const floor = `${major}.${minor}.${patch}`;
+    return oldestTestable.get(floor) ?? floor;
 };
 
 /**

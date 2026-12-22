@@ -42,7 +42,7 @@ target=$(node -e '
     const floor = Number(/^>=\s*(\d+)/v.exec(range ?? "")?.[1]);
     // SWC has no target past es2024 yet. Node.js 24 runs all the syntax SWC compiles (ES2025, and `using`), so its
     // floor keeps `esnext`: es2024 would compile away `using`
-    const targets = { 22: "es2024", 24: "esnext" };
+    const targets = { 20: "es2023", 22: "es2024", 24: "esnext" };
     if (range === undefined || floor >= Number(process.versions.node.split(".")[0])) {
         console.log("esnext");
     } else if (floor in targets) {

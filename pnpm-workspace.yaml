@@ -347,6 +347,8 @@ catalogs:
   # `@types/node` for published packages, one catalog per support floor: a package uses the one its `engines.node`
   # names (checked by `check-package`), so its source can't use an API newer than the oldest Node.js it supports.
   # The default `catalog:` follows the toolchain.
+  node-20:
+    '@types/node': ^20.19.41
   node-22:
     '@types/node': ^22.20.5
   node-24:

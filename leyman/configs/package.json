@@ -33,6 +33,7 @@
     "skills",
     "swcrc.jsonc",
     "tsconfig.build.json",
+    "tsconfig.node-20.json",
     "tsconfig.node-22.json",
     "tsconfig.node-24.json",
     "tsconfig.test.json",

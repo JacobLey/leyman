@@ -43,9 +43,11 @@ const (
 // One image per support floor: the exact oldest Node.js a published package's `engines.node` allows (`>=24` is
 // 24.0.0), in version order. Must cover every floor a published package declares, or `floor-test` and `floor-suites`
 // in `e2e/published-entrypoints` fail naming the floor that has no image. Only each image's `node` binary is used, so
-// `-bookworm-slim` stands in for releases older than trixie.
+// `-bookworm-slim` stands in for releases older than trixie. A floor Mocha is too new for has the image of the version
+// its tests run on instead (`oldestTestable` in `packages.mjs`).
 func nodeFloorImages() []struct{ version, image string } {
 	return []struct{ version, image string }{
+		{"20.19.0", "node:20.19.0-bookworm-slim@sha256:5cfa999422613d3b34f766cbb814d964cbfcb76aaf3607e805da21cccb352bac"},
 		{"22.12.0", "node:22.12.0-bookworm-slim@sha256:35531c52ce27b6575d69755c73e65d4468dba93a25644eed56dc12879cae9213"},
 		{"22.13.0", "node:22.13.0-bookworm-slim@sha256:f5a0871ab03b035c58bdb3007c3d177b001c2145c18e81817b71624dcf7d8bff"},
 		{"24.0.0", "node:24.0.0-bookworm-slim@sha256:7b0f9cbb3f88da0e67873be5efcf38ce79ea25cfbb4986fad55a446af484e7c9"},

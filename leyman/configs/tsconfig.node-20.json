@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.build.json",
+  "compilerOptions": {
+    // Node.js 20 has ES2023
+    "lib": [
+      "DOM",
+      "ES2023"
+    ],
+    "target": "ES2023"
+  }
+}
