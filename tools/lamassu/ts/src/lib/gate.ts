@@ -637,6 +637,21 @@ const memoized = (fact: LoadedFact): LoadedFact => {
 };
 
 /**
+ * What a gate holds for a row fact's key: its value, or, until the load that asked for it succeeds, that load. A load
+ * that fails stays, so every later call needing the key fails with it.
+ */
+type FactEntry = LoadedFact | Promise<void>;
+
+/**
+ * The value of a row fact's key, which only a load that succeeded gives it.
+ *
+ * @param entry - what the gate holds for the key
+ * @returns the value, or `undefined` for a key not asked for, still loading, or whose load failed
+ */
+const settledOf = (entry: FactEntry | undefined): LoadedFact | undefined =>
+    entry instanceof Promise ? undefined : entry;
+
+/**
  * The value of a relational fact for a key matching no row: an empty set, a null record, or false.
  *
  * @param type - the fact's type, one that may be relational
@@ -801,17 +816,14 @@ export const createRuntimeGate = (
         }
     };
 
-    // Settled values, which rules read synchronously, and the loads asked for, settled or in flight, by the same ids: a
-    // call needing a key another call is loading awaits that load rather than asking again
+    // Settled values, which rules read synchronously, and the loads asked for: a call needing a key another call is
+    // loading awaits that load rather than asking again. Viewer facts and rows keep the two apart, by the same ids; a
+    // row fact keeps one entry per key, as a gate holds one for every row and fact it decides on
     const viewerMemo = new Map<string, { readonly value: RuntimeValue; readonly raw: unknown }>();
     const viewerLoads = new Map<string, Promise<void>>();
-    const factMemo = new Map<
-        string,
-        Map<string, { readonly value: RuntimeValue; readonly raw: unknown }>
-    >();
-    const factLoads = new Map<string, Map<string, Promise<void>>>();
+    const factMemo = new Map<string, Map<string, FactEntry>>();
     /**
-     * The settled values of a row fact, by key id.
+     * What the gate holds of a row fact, by key id.
      *
      * @param resource - the resource whose rows the fact is about
      * @param entry - the fact's tier
@@ -820,7 +832,7 @@ export const createRuntimeGate = (
     const factMemoOf = (
         resource: CompiledResource,
         entry: TierEntry & { kind: 'row' }
-    ): Map<string, { readonly value: RuntimeValue; readonly raw: unknown }> => {
+    ): Map<string, FactEntry> => {
         const id = `${resource.name}.${entry.name}`;
         let memo = factMemo.get(id);
         if (memo === undefined) {
@@ -1050,9 +1062,8 @@ export const createRuntimeGate = (
         rows: readonly Prepared[]
     ): Promise<void> => {
         const id = `${resource.name}.${entry.name}`;
-        const loads = loadsOf(factLoads, id);
-        const settled = factMemoOf(resource, entry);
-        const needed = new Set<string>();
+        const memo = factMemoOf(resource, entry);
+        const pending = new Set<Promise<void>>();
         const wanted = new Map<string, Key>();
         const isRowKey = isKeyedByRow(resource, entry);
         for (const row of rows) {
@@ -1060,12 +1071,17 @@ export const createRuntimeGate = (
             if (isUnmatched(entry, row)) {
                 // A null key matches no row of the relation, as `NULL = x` never holds in SQL: the absent value,
                 // without asking the loader (SPEC.md, "Load order and memo")
-                settled.set(keyId, absentOf(entry.type));
+                memo.set(keyId, absentOf(entry.type));
                 continue;
             }
-            needed.add(keyId);
-            if (!loads.has(keyId) && !wanted.has(keyId)) {
-                wanted.set(keyId, isRowKey ? row.key : freeze(pick(row.values, entry.key)));
+            const held = memo.get(keyId);
+            if (held === undefined) {
+                if (!wanted.has(keyId)) {
+                    wanted.set(keyId, isRowKey ? row.key : freeze(pick(row.values, entry.key)));
+                }
+            } else if (settledOf(held) === undefined) {
+                // Asked for and not settled, so what is held is the load, in flight or failed
+                pending.add(held as Promise<void>);
             }
         }
         if (wanted.size > 0) {
@@ -1075,22 +1091,26 @@ export const createRuntimeGate = (
             ) => unknown;
             const batch = (async () => {
                 const answers = await callLoader(id, loader, wanted.values().toArray());
-                for (const [index, keyId] of wanted.keys().toArray().entries()) {
-                    settled.set(
-                        keyId,
-                        memoized(
-                            checkValue(entry.type, answers[index], message => {
-                                throw new LamassuLoaderError(id, `key ${keyId}: ${message}`);
-                            })
-                        )
-                    );
+                const keyIds = wanted.keys().toArray();
+                const facts = keyIds.map((keyId, index) =>
+                    memoized(
+                        checkValue(entry.type, answers[index], message => {
+                            throw new LamassuLoaderError(id, `key ${keyId}: ${message}`);
+                        })
+                    )
+                );
+                // Only once every answer is checked: one bad answer fails the whole batch, so its valid keys must go
+                // on holding the failed load
+                for (const [index, keyId] of keyIds.entries()) {
+                    memo.set(keyId, facts[index]!);
                 }
             })();
+            pending.add(batch);
             for (const keyId of wanted.keys()) {
-                loads.set(keyId, batch);
+                memo.set(keyId, batch);
             }
         }
-        await awaitLoads(loads, needed);
+        await Promise.all(pending);
     };
 
     /**
@@ -1263,11 +1283,10 @@ export const createRuntimeGate = (
                 return viewerMemo.get(entry.name);
             }
             if (entry.kind === 'row') {
-                return factMemos[factTier - 1]!.get(
-                    rowKeyed.has(factTier)
-                        ? row.keyId
-                        : idOf(entry.key.map(column => row.values[column]))
-                );
+                const keyId = rowKeyed.has(factTier)
+                    ? row.keyId
+                    : idOf(entry.key.map(column => row.values[column]));
+                return settledOf(factMemos[factTier - 1]!.get(keyId));
             }
             const standing = entry.self
                 ? selfVisible.get(factTier)?.get(row)
