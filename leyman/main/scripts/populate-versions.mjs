@@ -8,13 +8,13 @@
 // rewritten in place: the rest of the file stays hand-written. That is why this doesn't sign the files with
 // populate-files, which owns a whole file, and also because CI's `test` job runs this straight from the checkout, with
 // no `node_modules`. A source without a version, or a copy that can't be found exactly once, fails, so renaming a pin
-// can't quietly drop it. With `CI` set (to anything but `false` or `0`) it writes nothing, and fails on each copy that
+// can't quietly drop it. A workflow not listed here that has the line gets it written too. With `CI` set (to anything but `false` or `0`) it writes nothing, and fails on each copy that
 // differs, naming its file and line.
 //
 // A version with no one source, such as an image both the devcontainer and the Dagger module pin, is compared by
 // `check-parity.mjs` instead. Has no dependencies.
 
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { isCi, isInDaggerSource } from './dagger-source.mjs';
 
@@ -53,6 +53,28 @@ const versions = [
 ];
 
 /**
+ * The workflows a version doesn't list that pin it anyway.
+ *
+ * @param version - an entry of `versions`
+ * @param version.variable - its variable
+ * @param version.copies - the copies it lists
+ * @returns each as a copy
+ */
+const unlistedWorkflows = ({ variable, copies }) => {
+    const listed = new Set(copies.map(({ file }) => file));
+    const directory = path.join(workspaceRoot, '.github/workflows');
+    return (
+        existsSync(directory) ? readdirSync(directory).toSorted((a, b) => a.localeCompare(b)) : []
+    )
+        .filter(name => /\.ya?ml$/v.test(name))
+        .map(name => workflow(name))
+        .filter(
+            ({ file, prefix }) =>
+                !listed.has(file) && readText(file).includes(`\n${prefix(variable)}`)
+        );
+};
+
+/**
  * Rewrites every copy of every version in memory.
  *
  * @returns the new content of each file, each copy that differed (with its 1-based line), and each source without a
@@ -68,7 +90,7 @@ const populate = () => {
             problems.push(`${source}: no ${name} version found`);
             continue;
         }
-        for (const { file, prefix } of copies) {
+        for (const { file, prefix } of [...copies, ...unlistedWorkflows({ variable, copies })]) {
             const text =
                 texts.get(file) ??
                 (existsSync(path.join(workspaceRoot, file)) ? readText(file) : undefined);

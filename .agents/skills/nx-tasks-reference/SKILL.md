@@ -364,7 +364,7 @@ Only in `@leyman/docs`: runs [`docs/scripts/populate-docs.mjs`](../../../docs/sc
 
 ### `populate-versions`
 
-Writes each version pinned in several files from its one source (`leyman/main/scripts/populate-versions.mjs`): the Dagger version from `engineVersion` in `dagger/dagger.json` into `ARG DAGGER_VERSION` in `.devcontainer/Dockerfile` and `DAGGER_VERSION` in the workflows' `env`. Each copy is one line, found by its name and rewritten in place, so the rest of those files stays hand-written; a copy it can't find fails. In CI it only checks, naming the file and line of each copy that differs. Runs in `prepare:generate`. Uncached: it reads a handful of small files. It skips inside Dagger, whose source leaves out `.devcontainer` and `.github`, so CI's `test` job runs the script from the checkout before Dagger starts.
+Writes each version pinned in several files from its one source (`leyman/main/scripts/populate-versions.mjs`): the Dagger version from `engineVersion` in `dagger/dagger.json` into `ARG DAGGER_VERSION` in `.devcontainer/Dockerfile` and `DAGGER_VERSION` in the workflows' `env`. Each copy is one line, found by its name and rewritten in place, so the rest of those files stays hand-written; a copy it can't find fails. A new workflow with the line is written too. In CI it only checks, naming the file and line of each copy that differs. Runs in `prepare:generate`. Uncached: it reads a handful of small files. It skips inside Dagger, whose source leaves out `.devcontainer` and `.github`, so CI's `test` job runs the script from the checkout before Dagger starts.
 
 **Add when:** Never: only `@leyman/main` has it. A new copy, or a new version with one source, goes in the script's `versions`.
 

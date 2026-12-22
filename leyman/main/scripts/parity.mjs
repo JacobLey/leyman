@@ -38,8 +38,18 @@ const pinned = (file, what, pattern, after = '') => ({
     },
 });
 
-const dockerArg = name =>
-    pinned(dockerfile, `\`ARG ${name}\``, new RegExp(`^ARG ${name}=(?<value>.+)$`, 'mv'));
+// The Dockerfile's later stages could set an `ARG` again, and that value would then be the one built with, so every
+// value it is given counts, and two that differ match nothing
+const dockerArg = name => ({
+    file: dockerfile,
+    what: `\`ARG ${name}\``,
+    read: text => {
+        const values = text
+            .matchAll(new RegExp(`^ARG ${name}=(?<value>.+)$`, 'gmv'))
+            .map(match => match.groups.value);
+        return [...new Set(values)].join(' and ') || undefined;
+    },
+});
 const daggerConst = name =>
     pinned(
         daggerModule,
