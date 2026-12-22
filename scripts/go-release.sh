@@ -5,8 +5,8 @@
 # A released Go module has a VERSION file, and is released by the tag `<directory>/v<VERSION>`, which the Go proxy
 # caches for good. For each one:
 # - It must have the `check-go-release` target, which checks its VERSION, CHANGELOG and requires.
-# - If its tag exists, what consumers build (its non-test `.go` files, `go.mod`, `go.sum` and VERSION) must not have
-#   changed since, or they would get the tagged code while this commit tests other code: bump its VERSION.
+# - If its tag exists, what consumers build (all but its tests, Markdown, LICENSE and project.json) must not have changed
+#   since, or they would get the tagged code while this commit tests other code: bump its VERSION.
 # `check` only checks, run by CI's `test` job so a pull request fails before merge. `tag` also tags each module whose
 # tag doesn't exist yet, in one atomic push, run by the `publish` job on main.
 
@@ -45,9 +45,10 @@ for file in $(git ls-files '*/VERSION'); do
         depth=(--depth=1)
     fi
     git fetch --quiet --no-tags "${depth[@]}" "$remote" "refs/tags/$tag"
-    if ! git diff --quiet FETCH_HEAD HEAD -- \
-        ":(glob)$directory/**/*.go" ":(exclude,glob)$directory/**/*_test.go" \
-        "$directory/go.mod" "$directory/go.sum" "$directory/VERSION"; then
+    # Everything a consumer builds from, not only `.go` files, since `go:embed` can read any other
+    if ! git diff --quiet FETCH_HEAD HEAD -- "$directory" \
+        ":(exclude,glob)$directory/**/*_test.go" ":(exclude,glob)$directory/**/testdata/**" \
+        ":(exclude,glob)$directory/**/*.md" ":(exclude)$directory/LICENSE" ":(exclude)$directory/project.json"; then
         stale+=("$tag")
     fi
 done
