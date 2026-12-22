@@ -183,6 +183,14 @@ export interface ReportOptions {
     readonly libraries?: readonly Library[];
 }
 
+/**
+ * How each scale's dataset for the search and cost cases is made.
+ */
+const scaledDatasets = {
+    bench: createBenchDataset,
+    small: createSmallDataset,
+} as const satisfies Record<ReportOptions['scale'], () => Promise<Dataset>>;
+
 const packageRoot = fileURLToPath(new URL('..', import.meta.url));
 
 const versionOf = async (packageName: string): Promise<string> => {
@@ -287,57 +295,55 @@ export const createReport = async ({
         }
     }
     const small = await createSmallDataset();
-    let scaled: Dataset = small;
     try {
-        // The bench dataset is the nightly report's alone (see createBenchDataset)
-        /* c8 ignore next 3 */
-        if (scale === 'bench') {
-            scaled = await createBenchDataset();
-        }
-        const context: CaseContext = { small, scaled, services };
-        const { rows } = await small.database.pool.query<{ version: string }>(
-            "SELECT current_setting('server_version') AS version"
-        );
-        const postgres = rows[0]!.version;
-        const reports: LibraryReport[] = [];
-        for (const library of compared) {
-            reports.push({
-                name: library.name,
-                packageName: library.packageName,
-                version:
-                    library.packageName === null ? postgres : await versionOf(library.packageName),
-                with: await Promise.all(
-                    library.with.map(async packageName => ({
-                        packageName,
-                        version: await versionOf(packageName),
-                    }))
-                ),
-                setup: library.setup,
-                server:
-                    library.service === null ? null : (services[library.service]?.image ?? null),
-                ...(await runLibrary(library, context)),
-            });
-        }
-        return {
-            generatedAt,
-            commit,
-            settings: {
-                smallDocuments: small.documents,
-                scaledDocuments: scaled.documents,
-                searchPersonas: scaled.personas,
-                searchWords: scaled.words.length,
-                searchLimit,
-            },
-            rows: rowsOf(scaled.documents),
-            libraries: reports,
-        };
-    } finally {
-        await small.database.drop();
-        // As above
-        /* c8 ignore next 3 */
-        if (scaled !== small) {
+        const scaled = await scaledDatasets[scale]();
+        try {
+            const context: CaseContext = { small, scaled, services };
+            const { rows } = await small.database.pool.query<{ version: string }>(
+                "SELECT current_setting('server_version') AS version"
+            );
+            const postgres = rows[0]!.version;
+            const reports: LibraryReport[] = [];
+            for (const library of compared) {
+                reports.push({
+                    name: library.name,
+                    packageName: library.packageName,
+                    version:
+                        library.packageName === null
+                            ? postgres
+                            : await versionOf(library.packageName),
+                    with: await Promise.all(
+                        library.with.map(async packageName => ({
+                            packageName,
+                            version: await versionOf(packageName),
+                        }))
+                    ),
+                    setup: library.setup,
+                    server:
+                        library.service === null
+                            ? null
+                            : (services[library.service]?.image ?? null),
+                    ...(await runLibrary(library, context)),
+                });
+            }
+            return {
+                generatedAt,
+                commit,
+                settings: {
+                    smallDocuments: small.documents,
+                    scaledDocuments: scaled.documents,
+                    searchPersonas: scaled.personas,
+                    searchWords: scaled.words.length,
+                    searchLimit,
+                },
+                rows: rowsOf(scaled.documents),
+                libraries: reports,
+            };
+        } finally {
             await scaled.database.drop();
         }
+    } finally {
+        await small.database.drop();
     }
 };
 

@@ -13,6 +13,7 @@ import {
 import { buildPolicy, createGate, defineSchema, unchecked } from 'lamassu';
 import {
     adaNewestFirst,
+    audit,
     compareListing,
     costPageSize,
     decideReader,
@@ -22,8 +23,8 @@ import {
     listingPageSize,
     median,
     medianMicroseconds,
-    noAudit,
     rawJoinSql,
+    refusalOf,
     runOn,
     searchesOf,
     searchLimit,
@@ -55,28 +56,19 @@ const gateFor = (sources: Sources<DocumentsPolicy>, subject: number): Gate<Docum
     createGate(documentsPolicy, {
         now,
         sources,
+        audit,
         principal: { kind: 'user', id: subject },
-        audit: noAudit,
     });
 
 /**
- * Runs a call that should be refused, and names how it was.
+ * An error as a cell names it.
  *
- * @param call - what the gate should refuse
- * @returns the error's class and message, or `null` when it resolved
+ * @param error - what the gate or a loader threw, which here is always an `Error`
+ * @returns its class and message
  */
-const refusal = async (call: () => Promise<unknown>): Promise<string | null> => {
-    try {
-        // Each call here is refused, as the tests assert, so nothing after it runs
-        /* c8 ignore start */
-        await call();
-        return null;
-        // A refusal is the only way out of the call above
-        /* c8 ignore stop */
-    } catch (error) {
-        // The gate and the loaders here only throw errors
-        return `${(error as Error).name}: ${(error as Error).message}`;
-    }
+const classAndMessage = (error: unknown): string => {
+    const { name, message } = error as Error;
+    return `${name}: ${message}`;
 };
 
 /**
@@ -138,13 +130,17 @@ const denyFact = async ({ small }: CaseContext): Promise<Outcome> => {
             { views: ['envelope'] }
         );
     const result = {
-        loaderThrows: await refusal(
+        loaderThrows: await refusalOf(
             read(async () => {
                 throw new Error('legal_holds timed out');
-            })
+            }),
+            classAndMessage
         ),
-        keyUnanswered: await refusal(read(async () => [])),
-        noSource: await refusal(read(null)),
+        keyUnanswered: await refusalOf(
+            read(async () => []),
+            classAndMessage
+        ),
+        noSource: await refusalOf(read(null), classAndMessage),
     };
     const isRefused = Object.values(result).every(value => value !== null);
     return {
@@ -316,8 +312,8 @@ const writeHides = async ({ small }: CaseContext): Promise<Outcome> => {
     const decided = await writePgDocuments(pool, async write => {
         const gate = createGate(writePolicy, {
             now,
+            audit,
             principal: { kind: 'user', id: users.dee },
-            audit: noAudit,
             sources: write.sources,
         });
         // Never applied: the case is what the gate decides before anything is written
@@ -465,8 +461,8 @@ export const decideWithLamassu = async (): Promise<number> => {
     const holds = new Map(decideRows.map(row => [row.id, row.legalHold]));
     const gate = createGate(decidePolicy, {
         now,
+        audit,
         principal: { kind: 'user', id: decideReader.id },
-        audit: noAudit,
         sources: {
             facts: {
                 memberWorkspaces: () => decideReader.workspaces,

@@ -267,10 +267,11 @@ export const medianMicroseconds = async (
 };
 
 /**
- * The audit sink of lamassu's gates. A gate reports only writes around it and bypasses to it, and no case makes one.
+ * The audit sink of lamassu's gates. A gate reports only writes around it and bypasses to it, and no case makes one, so
+ * an entry is a mistake in a case: it is shown rather than swallowed.
  */
-/* c8 ignore next -- Never called, as above */
-export const noAudit = (): void => {};
+// eslint-disable-next-line no-console -- A gate's entry has to reach whoever runs the cases
+export const audit = console.warn;
 
 /**
  * One of two texts, for what a library did. What the library does decides which, so a text for what it doesn't do is
@@ -292,6 +293,25 @@ export const either = (isMet: boolean, ifTrue: string, ifFalse: string): string 
  */
 export const messageOf = (error: unknown): string =>
     Error.isError(error) ? error.message : String(error);
+
+/**
+ * Runs a call that should be refused, for a cell to quote how it was. A call that isn't refused is a result too.
+ *
+ * @param call - what should be refused
+ * @param describe - what to say of the error, its message by default
+ * @returns what `describe` says of the error, or `null` when the call resolved
+ */
+export const refusalOf = async (
+    call: () => Promise<unknown>,
+    describe: (error: unknown) => string = messageOf
+): Promise<string | null> => {
+    try {
+        await call();
+        return null;
+    } catch (error) {
+        return describe(error);
+    }
+};
 
 /**
  * A dataset's searches: each persona searching for each word.

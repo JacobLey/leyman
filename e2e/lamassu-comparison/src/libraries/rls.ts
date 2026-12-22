@@ -9,15 +9,15 @@ import {
 import { createGate } from 'lamassu';
 import {
     adaNewestFirst,
+    audit,
     compareListing,
     costPageSize,
     either,
     joinOutcome,
     listingPageSize,
     median,
-    messageOf,
-    noAudit,
     rawJoinSql,
+    refusalOf,
     runOn,
     searchLimit,
 } from '#internal/cases.js';
@@ -52,8 +52,8 @@ const policyFor = async (
 ): Promise<{ readonly predicate: string; readonly isExact: boolean }> => {
     const gate = createGate(documentsPolicy, {
         now,
+        audit,
         principal: { kind: 'user', id: persona },
-        audit: noAudit,
         sources: createPgDocuments(database.pool).sources,
     });
     const scope = await gate.scope('document', { views: ['envelope'] });
@@ -109,25 +109,6 @@ const asApp = async <T>(
     }
 };
 
-/**
- * Runs a statement that should fail.
- *
- * @param run - the statement
- * @returns its error, or `null` when it succeeded
- */
-const failure = async (run: () => Promise<unknown>): Promise<string | null> => {
-    try {
-        // Postgres refuses each statement this runs, so nothing after it runs; a change would show as no error
-        /* c8 ignore start */
-        await run();
-        return null;
-        // A refusal is the only way out of the statement above
-        /* c8 ignore stop */
-    } catch (error) {
-        return messageOf(error);
-    }
-};
-
 const hiddenTitle = async (database: Database): Promise<string> => {
     const { rows } = await database.pool.query<{ title: string }>(
         'SELECT title FROM documents WHERE id = $1',
@@ -168,7 +149,7 @@ const denyFact = async ({ small }: CaseContext): Promise<Outcome> => {
     await database.admin(`REVOKE SELECT ON legal_holds FROM ${appRole}`);
     try {
         const error = await asApp(database, users.ada, ['SELECT'], async app =>
-            failure(async () =>
+            refusalOf(async () =>
                 app.query('SELECT id FROM documents WHERE id = $1', [documents.held])
             )
         );
@@ -299,7 +280,7 @@ const search = async ({ scaled }: CaseContext): Promise<Outcome> => {
 const writeHides = async ({ small }: CaseContext): Promise<Outcome> => {
     const { database } = small;
     const error = await asApp(database, users.dee, ['SELECT', 'UPDATE'], async app =>
-        failure(async () =>
+        refusalOf(async () =>
             app.query('UPDATE documents SET folder_id = $1 WHERE id = $2', [
                 folders.unshared,
                 documents.filed,
