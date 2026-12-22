@@ -25,6 +25,8 @@ const cache = new LeaseCache({
 **node-redis** (`redis`) takes keys and arguments in an options object:
 
 ```ts
+/// <reference types="node" />
+// ---cut---
 import type { LeaseCacheConnection } from 'lease-cache';
 import { createClient } from 'redis';
 
@@ -83,6 +85,8 @@ On a cluster, use the client's cluster mode (ioredis's `Cluster`, node-redis's `
 A `Cluster` from ioredis or iovalkey makes a command wait until the cluster is ready, which `commandTimeout` doesn't limit. Turn its offline queue off, and wait for `ready` before the first read:
 
 ```ts
+/// <reference types="node" />
+// ---cut---
 import { once } from 'node:events';
 import { Cluster } from 'ioredis';
 
