@@ -1,5 +1,6 @@
 import { exec } from 'node:child_process';
 import { access, writeFile } from 'node:fs/promises';
+import Path from 'node:path';
 import { promisify } from 'node:util';
 import { expect } from '@leyman/expect';
 import { formatText } from 'format-file';
@@ -227,15 +228,33 @@ suite('cli', () => {
             }
         );
 
-        test('prints the stack of an error it does not expect', async () => {
-            // A missing directory is a plain `Error` from parse-cwd, which isn't told apart from a bug
+        withTmpDir.test("keeps the stack of an error in the project's own config", async ctx => {
+            await ctx.write('prettier.config.mjs', "throw new Error('The config is broken');");
+
             const { code, stderr } = await execFailure(
-                './bin.mjs main.xsd --check=false --cwd ./missing-directory'
+                `cd ${ctx.tmpDir.path} && ${Path.resolve('bin.mjs')} main.xsd --check=false`
             );
 
             expect(code).to.equal(1);
-            expect(stderr).to.contain('Error: Directory not found: ');
-            expect(stderr).to.contain('    at ');
+            expect(stderr).to.contain('Error: The config is broken');
+            expect(stderr).to.contain('prettier.config.mjs:1:7');
+        });
+
+        test('--cwd fails on a directory that does not exist', async () => {
+            const directory = Path.resolve('missing-directory');
+
+            expect(
+                await execFailure('./bin.mjs main.xsd --check=false --cwd ./missing-directory')
+            ).to.deep.include({
+                code: 1,
+                stderr: [
+                    'Invalid --cwd',
+                    `Caused by: Error: Directory not found: ${directory}`,
+                    `Caused by: Error: ENOENT: no such file or directory, stat '${directory}'`,
+                    '',
+                ].join('\n'),
+                stdout: '',
+            });
         });
 
         withTmpDir.test('fails on an --ordered that names nothing, without a stack', async ctx => {

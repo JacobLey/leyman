@@ -1,6 +1,7 @@
 import { isCI } from 'ci-info';
 import yargs from 'yargs';
 import { EntryScript, ExpectedError } from 'entry-script';
+import { parseCwd } from 'parse-cwd';
 import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
 import { xeneverFile } from './lib/codegen/xenever-file.js';
 import { XeneverError } from './lib/errors.js';
@@ -177,13 +178,19 @@ export default class Cli extends EntryScript {
                     if ('error' in read) {
                         throw new ExpectedError(read.error);
                     }
+                    let cwd: string;
+                    try {
+                        cwd = await parseCwd(options.cwd);
+                    } catch (error) {
+                        throw new ExpectedError('Invalid --cwd', { cause: error });
+                    }
 
                     try {
                         const { output, updated } = await xeneverFile(options.input, {
                             bigint: options.bigint,
                             catalog: read.catalog,
                             check: options.ci,
-                            cwd: options.cwd,
+                            cwd,
                             dryRun: options.dryRun,
                             force: options.force,
                             ...(options.manifest !== undefined && { manifest: options.manifest }),
