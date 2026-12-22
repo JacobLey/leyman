@@ -356,7 +356,7 @@ func untaggedCases() []testCase {
 
 func allCases() []testCase {
 	return slices.Concat(
-		[]testCase{objectCase(), namedCase()}, caseCases(), valueCases(), shapeCases(), tupleCases(), unionCases(),
+		[]testCase{objectCase(), namedCase()}, caseCases(), valueCases(), mixedReferenceCases(), shapeCases(), tupleCases(), unionCases(),
 		untaggedCases(),
 	)
 }
@@ -403,6 +403,41 @@ func valueCases() []testCase {
 				named("B", model.UnknownType),
 			},
 			accept: []string{`{"a": 1}`, `null`, `"x"`},
+			reject: nil,
+		},
+	}
+}
+
+// An object that extends a $ref to a type of several kinds is of only its objects, and one no value fits is any value,
+// which a union wraps.
+func mixedReferenceCases() []testCase {
+	extended := func(base string) *model.Type {
+		return model.Intersection(ref(base), openObject(model.UnknownType, prop("id", model.StringType, false)))
+	}
+
+	return []testCase{
+		{
+			name: "mixedreference",
+			types: []convert.NamedType{
+				named("Schema", object(prop("a", model.Union(ref("Extended"), model.StringType), false))),
+				named("Extended", extended("Mixed")),
+				named("Mixed", model.Union(
+					model.StringType, model.Array(model.StringType),
+					openObject(model.UnknownType, prop("n", model.NumberType, true)), ref("Anything"),
+				)),
+				named("Anything", model.Union(model.NullType, model.ObjectType, ref("Extended"))),
+			},
+			accept: []string{`{"a": {"id": "x", "n": 1, "o": true}}`, `{"a": "s"}`},
+			reject: []string{`{"a": {"id": 1}}`, `{"a": 1}`, `{"a": {"n": 1}, "b": 1}`},
+		},
+		{
+			name: "impossiblereference",
+			types: []convert.NamedType{
+				named("Schema", object(prop("a", model.Union(ref("Extended"), model.StringType), false))),
+				named("Extended", extended("Text")),
+				named("Text", model.StringType),
+			},
+			accept: []string{`{"a": "s"}`},
 			reject: nil,
 		},
 	}

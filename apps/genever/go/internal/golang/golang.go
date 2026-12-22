@@ -144,11 +144,12 @@ func (g *generator) isAliasForm(typ *model.Type) bool {
 		return true
 	}
 
-	// An intersection Go writes as the type of its class, which is json.RawMessage or Null for these classes
+	// An intersection Go writes as the type of its class, which is json.RawMessage or Null for these classes: of
+	// objects too, when they aren't objectish, as no value is then an object of each part
 	class := g.classOf(typ)
 
 	return typ.Kind == model.KindIntersection && !g.isObjectish(typ) &&
-		(class == model.ClassNone || class == model.ClassNull)
+		(class == model.ClassNone || class == model.ClassNull || class == model.ClassObject)
 }
 
 // splitNull separates null from the other members of a union.
@@ -480,7 +481,8 @@ func (g *generator) classOf(typ *model.Type) model.Class {
 	return class
 }
 
-// isObjectish reports whether every value of a type is an object, so its parts can be merged into one struct.
+// isObjectish reports whether every value of a type is an object, so its parts can be merged into one struct. One part
+// of an intersection of only objects is enough, when the others hold objects too, such as a $ref to a string or object.
 func (g *generator) isObjectish(typ *model.Type) bool {
 	switch typ.Kind {
 	case model.KindObject:
@@ -496,14 +498,36 @@ func (g *generator) isObjectish(typ *model.Type) bool {
 		defer delete(g.resolving, typ.Name)
 
 		return g.isObjectish(g.named[typ.Name])
-	case model.KindIntersection, model.KindUnion:
-		for _, member := range typ.Members {
-			if !g.isObjectish(member) {
-				return false
-			}
+	case model.KindIntersection:
+		return slices.ContainsFunc(typ.Members, g.isObjectish) && g.holdsObjects(typ)
+	case model.KindUnion:
+		return !slices.ContainsFunc(typ.Members, func(member *model.Type) bool { return !g.isObjectish(member) })
+	case model.KindTuple, model.KindArray, model.KindLiteral, model.KindTemplate:
+	}
+
+	return false
+}
+
+// holdsObjects reports whether some values of a type are objects.
+func (g *generator) holdsObjects(typ *model.Type) bool {
+	switch typ.Kind {
+	case model.KindObject:
+		return true
+	case model.KindKeyword:
+		return typ.Is(model.AnyObject) || typ.Is(model.Unknown)
+	case model.KindReference:
+		if g.resolving[typ.Name] {
+			return true
 		}
 
-		return true
+		g.resolving[typ.Name] = true
+		defer delete(g.resolving, typ.Name)
+
+		return g.holdsObjects(g.named[typ.Name])
+	case model.KindIntersection:
+		return !slices.ContainsFunc(typ.Members, func(member *model.Type) bool { return !g.holdsObjects(member) })
+	case model.KindUnion:
+		return slices.ContainsFunc(typ.Members, g.holdsObjects)
 	case model.KindTuple, model.KindArray, model.KindLiteral, model.KindTemplate:
 	}
 
@@ -623,8 +647,10 @@ func (s *shaper) addAdmitted(shape *shaper, member *model.Type, closers []model.
 
 // visitUnion adds the properties of the members of a union: a property's type is its types in each member together,
 // and it is optional unless every member requires it. A member without the property allows it as any other key, by
-// its index signatures. The union is closed when every member is, allowing a key any member does.
-func (s *shaper) visitUnion(members []*model.Type, optional bool) (model.Closer, bool) {
+// its index signatures. The union is closed when every member is, allowing a key any member does. Only the members that
+// hold objects are read, as the union may have others when a part beside it is of only objects.
+func (s *shaper) visitUnion(all []*model.Type, optional bool) (model.Closer, bool) {
+	members := slices.DeleteFunc(slices.Clone(all), func(member *model.Type) bool { return !s.g.holdsObjects(member) })
 	shapes := make([]*shaper, len(members))
 	closed := true
 	predicates := make([]func(string) bool, len(members))
