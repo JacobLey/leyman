@@ -601,6 +601,9 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * expected to ignore any sibling properties.
      * Actual implementation is up to user (many `$ref` parsers will merge objects).
      *
+     * Keywords beside a `$ref` only add to it. Dropping one the referenced schema has (e.g. `partial()` drops `required`)
+     * can't be written there, so serializing throws.
+     *
      * @see {@link https://json-schema.org/understanding-json-schema/structuring.html#ref}
      *
      * @param this - this instance
@@ -679,6 +682,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
         return {
             deprecated: false,
             description: null,
+            nullable: false,
             readOnly: false,
             title: null,
             writeOnly: false,
@@ -1194,6 +1198,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
      * @param baseSchema - the schema serialized itself
      * @param params - serialization params
      * @returns JSON Schema
+     * @throws {Error} when a schema with a `.ref()` path no longer has a constraint of the one it references
      */
     static #getReference<T2>(
         schema: AbstractSchema<SchemaGenerics<T2>>,
@@ -1215,7 +1220,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
             (schema.constructor as typeof AbstractSchema).getDefaultValues(params);
         const definitions = params.definitions;
         const refPath = ref.name === null ? ref.path : definitionRef(definitions!.path, ref.name);
-        const merged = mergeRef<T2>({
+        const { merged, dropped } = mergeRef<T2>({
             baseSchema,
             refSchema,
             refPath,
@@ -1232,8 +1237,10 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
             }
         }
         const constraintKeys = Object.keys(constraints);
+        const droppedConstraints = dropped.filter(key => !annotationKeywords.has(key));
         // Only made nullable: `$ref` siblings must all match, so nullability wraps the reference instead.
         const isOnlyNullable =
+            droppedConstraints.length === 0 &&
             constraintKeys.length === 1 &&
             (params.openApi30
                 ? constraints.nullable === true
@@ -1243,6 +1250,12 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
                   constraints.type[1] === 'null');
 
         if (ref.name === null) {
+            if (droppedConstraints.length > 0) {
+                const keywords = droppedConstraints.map(key => `"${key}"`).join(', ');
+                throw new Error(
+                    `Cannot drop ${keywords} from the schema at "${refPath}": keywords beside a $ref only add to it. Drop it before calling ref(), or reference a schema without it.`
+                );
+            }
             return isOnlyNullable
                 ? AbstractSchema.#nullableRef(refPath, annotations, params.openApi30)
                 : merged;
@@ -1250,7 +1263,7 @@ export abstract class AbstractSchema<T extends SchemaGenerics<any>>
 
         const { name } = ref;
         const definitionSchema = ref.schema;
-        if (isOnlyNullable || constraintKeys.length === 0) {
+        if (isOnlyNullable || constraintKeys.length + droppedConstraints.length === 0) {
             AbstractSchema.#registerDefinition(definitions!, name, definitionSchema, refParams);
             return isOnlyNullable
                 ? AbstractSchema.#nullableRef(refPath, annotations, params.openApi30)

@@ -1415,6 +1415,28 @@ suite('schema', () => {
                 });
             });
 
+            test('Fails when a constraint is dropped, which nothing beside a $ref can undo', () => {
+                const user = objectSchema({
+                    properties: { name: stringSchema() },
+                    required: ['name'],
+                }).ref('#/user');
+
+                expect(() => user.partial().toJSON()).to.throw(
+                    'Cannot drop "required" from the schema at "#/user": keywords beside a $ref only add to it. Drop it before calling ref(), or reference a schema without it.'
+                );
+                expect(() => user.omit(['name']).toJSON()).to.throw('"properties", "required"');
+            });
+
+            test('No longer nullable', () => {
+                const schema = stringSchema().nullable().ref('#/name').not(nullSchema());
+
+                expect(schema.toJSON()).to.deep.equal({ $ref: '#/name', type: 'string' });
+                expect(schema.toJSON({ openApi30: true })).to.deep.equal({
+                    $ref: '#/name',
+                    nullable: false,
+                });
+            });
+
             test('Compares null values', () => {
                 const schema = objectSchema().nullable().default(null).ref('/path/to/ref');
 

@@ -7,6 +7,7 @@ import {
     components,
     defineRecursive,
     mergeSchema,
+    nullSchema,
     numberSchema,
     objectSchema,
     RecursiveSchema,
@@ -168,6 +169,44 @@ suite('define', () => {
                     home: { $ref: '#/$defs/Address', description: 'Home', title: 'Home address' },
                 },
                 $defs: { Address: addressJson },
+            });
+        });
+
+        test('Dropping a constraint is emitted inline', () => {
+            const patch = address.partial().define('AddressPatch');
+            const empty = address.omit(['city']);
+
+            const json = objectSchema({ properties: { patch, empty } }).toJSON();
+            expect(json).to.deep.equal({
+                type: 'object',
+                properties: {
+                    patch: { $ref: '#/$defs/AddressPatch' },
+                    empty: { type: 'object' },
+                },
+                $defs: {
+                    AddressPatch: { type: 'object', properties: { city: { type: 'string' } } },
+                },
+            });
+            const validate = compile(json);
+            expect(validate({ patch: {}, empty: { city: 1 } })).to.equal(true);
+            expect(address.partial().toJSON({ openApi30: true })).to.deep.equal({
+                type: 'object',
+                properties: { city: { type: 'string' } },
+            });
+        });
+
+        test('Dropping a constraint and made nullable is emitted inline', () => {
+            expect(address.partial().nullable().toJSON()).to.deep.equal({
+                type: ['object', 'null'],
+                properties: { city: { type: 'string' } },
+            });
+        });
+
+        test('No longer nullable is emitted inline for OpenAPI 3.0', () => {
+            const name = stringSchema().nullable().define('Name');
+
+            expect(name.not(nullSchema()).toJSON({ openApi30: true })).to.deep.equal({
+                type: 'string',
             });
         });
 

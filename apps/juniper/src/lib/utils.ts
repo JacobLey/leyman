@@ -91,7 +91,8 @@ export const mergeAllOf = <S extends JsonSchema<unknown>>(
  * @param params.defaultValues - dictionary of default values (defined per schema)
  * @param params.refPath - path to ref
  * @param params.refSchema - schema pointed to by `$ref`
- * @returns JSON schema with `$ref`
+ * @returns JSON schema with `$ref`, and the keywords of `refSchema` that `baseSchema` dropped and that have no default to
+ * write in their place
  */
 export const mergeRef = <T>({
     baseSchema,
@@ -103,8 +104,9 @@ export const mergeRef = <T>({
     defaultValues: Record<string, unknown>;
     refPath: string;
     refSchema: JsonSchema<T>;
-}): JsonSchema<T> => {
+}): { merged: JsonSchema<T>; dropped: string[] } => {
     const output: JsonSchema<T> = {};
+    const dropped: string[] = [];
 
     const baseKeys = Object.keys(baseSchema);
 
@@ -115,15 +117,17 @@ export const mergeRef = <T>({
     }
 
     for (const refKey of Object.keys(refSchema)) {
-        if (!Object.hasOwn(baseSchema, refKey) && Object.hasOwn(defaultValues, refKey)) {
+        if (Object.hasOwn(baseSchema, refKey)) {
+            continue;
+        }
+        if (Object.hasOwn(defaultValues, refKey)) {
             output[refKey] = defaultValues[refKey];
+        } else {
+            dropped.push(refKey);
         }
     }
 
-    return {
-        ...output,
-        $ref: refPath,
-    };
+    return { merged: { ...output, $ref: refPath }, dropped };
 };
 
 /**
