@@ -5,7 +5,7 @@ import { checkEncoding, readInputText } from './lib/options.js';
 import { defaultEncoding } from './lib/types.js';
 
 const BITS_PER_HEX = 4;
-const HEX_SIZE = 16;
+const HEX_PER_BYTE = 2;
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -74,10 +74,45 @@ const fromBase64 = (str: string): Uint8ArrayBuffer => {
     return bytes;
 };
 
-const toHex = (buf: Uint8ArrayBuffer): string =>
-    [...buf].map(x => x.toString(HEX_SIZE).padStart(2, '0')).join('');
+const LOW_DIGIT_MASK = 0xf;
+/**
+ * Character code of each hex digit, by its value.
+ */
+const hexCodes = encoder.encode('0123456789abcdef');
+/**
+ * Value of each hex digit, in either case, by its character code.
+ */
+const hexValues = new Uint8Array(encoder.encode('f')[0]! + 1);
+for (const [value, code] of hexCodes.entries()) {
+    hexValues[code] = value;
+    hexValues[encoder.encode(String.fromCodePoint(code).toUpperCase())[0]!] = value;
+}
+
+/**
+ * Encodes bytes to hex text.
+ * The characters are written as bytes, then decoded at once, as a string per byte takes a hundred times the memory.
+ *
+ * @param buf - bytes
+ * @returns hex text
+ */
+const toHex = (buf: Uint8ArrayBuffer): string => {
+    const codes = new Uint8Array(buf.length * HEX_PER_BYTE);
+    for (const [i, byte] of buf.entries()) {
+        codes[i * HEX_PER_BYTE] = hexCodes[byte >> BITS_PER_HEX]!;
+        codes[i * HEX_PER_BYTE + 1] = hexCodes[byte & LOW_DIGIT_MASK]!;
+    }
+    return decoder.decode(codes);
+};
+/**
+ * Decodes hex text to bytes.
+ *
+ * @param str - hex text
+ * @returns decoded bytes
+ * @throws {IsoCryptoInputError} for text with any other character
+ */
 const fromHex = (str: string): Uint8ArrayBuffer => {
-    if (!/^[\da-f]*$/iv.test(str)) {
+    // Looks for a character that isn't hex, rather than match them all, which overflows V8's stack for long text
+    if (/[^\da-f]/iv.test(str)) {
         throw ownError(
             IsoCryptoInputError,
             'Hex text contains characters other than 0-9 and a-f',
@@ -85,12 +120,13 @@ const fromHex = (str: string): Uint8ArrayBuffer => {
         );
     }
     // Odd lengths imply a leading 0, e.g. from `bigint.toString(16)`
-    const length = str.length % 2 ? str.length + 1 : str.length;
-    return new Uint8Array(
-        (str.padStart(length, '0').match(/.{2}/gv) ?? []).map(byte =>
-            Number.parseInt(byte, HEX_SIZE)
-        )
-    );
+    const offset = str.length % HEX_PER_BYTE;
+    const bytes = new Uint8Array((str.length + offset) / HEX_PER_BYTE);
+    for (let i = 0; i < str.length; i++) {
+        const index = (i + offset) >> 1;
+        bytes[index] = (bytes[index]! << BITS_PER_HEX) | hexValues[str.codePointAt(i)!]!;
+    }
+    return bytes;
 };
 
 const decodeRead = ({ encoding, text }: ReadInputText): Uint8ArrayBuffer => {

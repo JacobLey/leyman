@@ -115,6 +115,13 @@ suite('Encode', () => {
             }
         });
 
+        test('hex large input', () => {
+            // More characters than V8 matches with a regular expression that backtracks
+            const bytes = Encode.decode({ text: '0aF9'.repeat(2_000_000), encoding: 'hex' });
+            expect(bytes.byteLength).to.equal(4_000_000);
+            expect([...bytes.subarray(-4)]).to.deep.equal([0x0a, 0xf9, 0x0a, 0xf9]);
+        });
+
         test('utf8', () => {
             for (const { input, output } of [
                 {
