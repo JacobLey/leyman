@@ -5,6 +5,7 @@ import type { AllPart, ModelSymbol, Pattern } from './content.js';
 import type { CompiledIdentity } from './identity.js';
 import type { ProcessContents, SimpleType } from './ir.js';
 import { XeneverUnsupportedError } from '#internal/lib/errors.js';
+import { rethrowUnless } from '#internal/lib/rethrow-unless.js';
 import { InvalidValueError } from '#internal/lib/simple/builtins.js';
 import { compileSimple } from '#internal/lib/simple/compile-simple.js';
 import {
@@ -317,11 +318,7 @@ const compileValueConstraint = (
     try {
         type.parse(lexical, namespaces);
     } catch (error) {
-        // Unreachable: reading a value throws only invalid values.
-        /* c8 ignore next 3 */
-        if (!(error instanceof InvalidValueError)) {
-            throw error;
-        }
+        rethrowUnless(error, InvalidValueError);
         invalidSchema(
             `\`${property}\` is not valid for the type: ${error.message}`,
             constraintPath
@@ -927,7 +924,6 @@ const compileComplex = (type: object, path: string): CompiledComplex => {
  * @param type - a type the declaration lists
  * @param values - the `fixed` value as each type before it reads it, which this type's value is added to when
  * it has `text` the value is valid for
- * @throws {Error} unreachable: what reading a value throws besides an invalid value
  */
 const readFixedAs = (
     lexical: string,
@@ -943,11 +939,7 @@ const readFixedAs = (
         text.parse(lexical, namespaces);
         values.set(type, { lexical, key: text.identityKey(lexical, namespaces) });
     } catch (error) {
-        // Unreachable: reading a value throws only invalid values.
-        /* c8 ignore next 3 */
-        if (!(error instanceof InvalidValueError)) {
-            throw error;
-        }
+        rethrowUnless(error, InvalidValueError);
         // Not valid for this type, so no value of it matches: the document decides whether one occurs.
     }
 };

@@ -3,6 +3,7 @@ import type { BigIntegerKind, IntKind, SimpleType } from '#internal/lib/schema/i
 import type { CompiledSimple } from '#internal/lib/simple/compile-simple.js';
 import type { XmlAttributeNode } from '#internal/lib/xml/nodes.js';
 import type { Construct, Derivation, Located } from './located.js';
+import { rethrowUnless } from '#internal/lib/rethrow-unless.js';
 import { builtins, InvalidValueError, whitespaceOrder } from '#internal/lib/simple/builtins.js';
 import {
     checkDerivationSet,
@@ -559,11 +560,7 @@ export class SimpleTypeBuilder {
                     attribute.value
                 );
             } catch (error) {
-                // Unreachable: reading a value throws only invalid values.
-                /* c8 ignore next 3 */
-                if (!(error instanceof InvalidValueError)) {
-                    throw error;
-                }
+                rethrowUnless(error, InvalidValueError);
                 return invalid(
                     facet,
                     `${code(facet.node.localName)} is not valid for the base type: ${error.message}`,

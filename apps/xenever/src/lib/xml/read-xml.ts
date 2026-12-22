@@ -9,6 +9,7 @@ import {
     XmlText,
 } from '@rgrove/parse-xml';
 import { XeneverXmlError } from '#internal/lib/errors.js';
+import { rethrowUnless } from '#internal/lib/rethrow-unless.js';
 import { xmlNamespace, xmlnsNamespace } from './nodes.js';
 import { createLocate, locateAttributes, rejectDoctype } from './source.js';
 
@@ -378,12 +379,7 @@ export const readXml = (xml: string): XmlElementNode => {
     try {
         document = parseXml(xml, { includeOffsets: true, maxElementDepth });
     } catch (error) {
-        // Unreachable: `maxElementDepth` keeps the call stack from overflowing, the only other error the
-        // tokenizer could throw with these options.
-        /* c8 ignore next 3 */
-        if (!(error instanceof XmlError)) {
-            throw error;
-        }
+        rethrowUnless(error, XmlError);
         throw fromTokenizerError(error, xml, locate);
     }
 

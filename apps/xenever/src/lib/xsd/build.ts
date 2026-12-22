@@ -32,6 +32,7 @@ import {
     XeneverSchemaError,
     XeneverUnsupportedError,
 } from '#internal/lib/errors.js';
+import { rethrowUnless } from '#internal/lib/rethrow-unless.js';
 import { element as buildElement, lazy } from '#internal/lib/schema/builders.js';
 import {
     builtinBases,
@@ -579,7 +580,6 @@ const namespacesOf = (declaration: Attribute): ReadonlyMap<string, string> =>
  * @param fixed - the declaration with the fixed value
  * @param redeclared - the declaration that must keep it
  * @returns whether it is the same value
- * @throws {Error} unreachable: what reading a value throws besides an invalid value
  */
 const isSameFixed = (type: CompiledSimple, fixed: Attribute, redeclared: Attribute): boolean => {
     if (redeclared.fixed === undefined) {
@@ -589,11 +589,7 @@ const isSameFixed = (type: CompiledSimple, fixed: Attribute, redeclared: Attribu
         type.parse(fixed.fixed!, namespacesOf(fixed));
         type.parse(redeclared.fixed, namespacesOf(redeclared));
     } catch (error) {
-        // Unreachable: reading a value throws only invalid values.
-        /* c8 ignore next 3 */
-        if (!(error instanceof InvalidValueError)) {
-            throw error;
-        }
+        rethrowUnless(error, InvalidValueError);
         return false;
     }
     return (
@@ -1009,11 +1005,7 @@ export class SchemaBuilder {
         try {
             return run();
         } catch (error) {
-            // Unreachable: compiling throws only schema errors.
-            /* c8 ignore next 3 */
-            if (!(error instanceof XeneverSchemaError)) {
-                throw error;
-            }
+            rethrowUnless(error, XeneverSchemaError);
             let value: unknown = root;
             let at = fallback;
             const segments = error.path.split('/').filter(Boolean);

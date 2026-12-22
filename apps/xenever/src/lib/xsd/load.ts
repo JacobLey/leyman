@@ -13,6 +13,7 @@ import {
     XeneverOptionError,
     XeneverXmlError,
 } from '#internal/lib/errors.js';
+import { rethrowUnless } from '#internal/lib/rethrow-unless.js';
 import { InvalidValueError } from '#internal/lib/simple/builtins.js';
 import { compileSimple } from '#internal/lib/simple/compile-simple.js';
 import { ncNamePattern } from '#internal/lib/simple/names.js';
@@ -174,11 +175,7 @@ const checkAttributes = (doc: SchemaDocument): void => {
             try {
                 xmlLang.parse(lang.value, new Map());
             } catch (error) {
-                // Unreachable: reading a value throws only invalid values.
-                /* c8 ignore next 3 */
-                if (!(error instanceof InvalidValueError)) {
-                    throw error;
-                }
+                rethrowUnless(error, InvalidValueError);
                 invalid(at, `${JSON.stringify(lang.value)} is not a valid \`xml:lang\``, lang);
             }
         }
@@ -210,11 +207,7 @@ const readDocument = (
     try {
         root = readXml(text);
     } catch (error) {
-        // Unreachable: reading XML throws only XML errors.
-        /* c8 ignore next 3 */
-        if (!(error instanceof XeneverXmlError)) {
-            throw error;
-        }
+        rethrowUnless(error, XeneverXmlError);
         throw new XeneverInvalidSchemaError(
             `The schema is not well-formed XML: ${reasonOf(error)}`,
             {

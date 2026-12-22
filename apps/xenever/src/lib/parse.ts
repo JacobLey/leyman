@@ -20,6 +20,7 @@ import type { StandardSchemaV1 } from './standard-schema.js';
 import type { XmlAttributeNode, XmlElementNode } from './xml/nodes.js';
 import { XeneverDocumentError, XeneverValidationError } from './errors.js';
 import { IdentityScope } from './identity.js';
+import { rethrowUnless } from './rethrow-unless.js';
 import { builtinNames, builtinType, xsdNamespace } from './schema/builtin-types.js';
 import { anyKey, anyTypeName, compileRoot, describeName, expandedName } from './schema/compile.js';
 import { expectedLabels, matchingWildcards } from './schema/content.js';
@@ -194,11 +195,7 @@ const readValue = (
                 : undefined
         );
     } catch (error) {
-        // Unreachable: reading a value throws only invalid values.
-        /* c8 ignore next 3 */
-        if (!(error instanceof InvalidValueError)) {
-            throw error;
-        }
+        rethrowUnless(error, InvalidValueError);
         throw new XeneverValidationError(error.message, { ...location, cause: error });
     }
     ids?.add(found, node, location);
@@ -850,7 +847,6 @@ const readText = (
  * @param type - the type selected
  * @returns the value, `null` without a `fixed` value or when it isn't valid for the type, which no value then
  * matches
- * @throws {Error} unreachable: what reading a value throws besides an invalid value
  */
 const fixedAs = (declaration: CompiledElement, type: CompiledSimple): FixedValue | null => {
     if (!declaration.fixed) {
@@ -861,11 +857,7 @@ const fixedAs = (declaration: CompiledElement, type: CompiledSimple): FixedValue
         type.parse(lexical, declaration.emptyNamespaces);
         return { lexical, key: type.identityKey(lexical, declaration.emptyNamespaces) };
     } catch (error) {
-        // Unreachable: reading a value throws only invalid values.
-        /* c8 ignore next 3 */
-        if (!(error instanceof InvalidValueError)) {
-            throw error;
-        }
+        rethrowUnless(error, InvalidValueError);
         return null;
     }
 };
@@ -1166,11 +1158,7 @@ export const standardProps = <E extends Element>(
         try {
             return { value: readDocument(value, root) as Infer<E> };
         } catch (error) {
-            // Unreachable: anything else is a bug, not an issue with the document.
-            /* c8 ignore next 3 */
-            if (!(error instanceof XeneverDocumentError)) {
-                throw error;
-            }
+            rethrowUnless(error, XeneverDocumentError);
             return { issues: [{ message: error.message, path: issuePath(error.path) }] };
         }
     },

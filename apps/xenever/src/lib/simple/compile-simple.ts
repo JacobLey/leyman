@@ -3,6 +3,7 @@ import type { QNameValue } from '#internal/lib/schema/infer.js';
 import type { AtomicKind, BigIntegerKind, DateKind } from '#internal/lib/schema/ir.js';
 import type { Builtin, BuiltinValue, Namespaces, Whitespace } from './builtins.js';
 import type { Decimal } from './decimal.js';
+import { rethrowUnless } from '#internal/lib/rethrow-unless.js';
 import {
     checkArray,
     checkInteger,
@@ -301,11 +302,7 @@ const compileEnumerationKeys = (
             try {
                 return identify(value, namespaces);
             } catch (error) {
-                // Unreachable: reading a value throws only invalid values.
-                /* c8 ignore next 3 */
-                if (!(error instanceof InvalidValueError)) {
-                    throw error;
-                }
+                rethrowUnless(error, InvalidValueError);
                 return invalidSchema(error.message, valuePath);
             }
         })
@@ -600,7 +597,8 @@ const compileAtomic = (type: Readonly<Record<string, unknown>>, path: string): C
         try {
             return readBuiltin(text, new Map());
         } catch (error) {
-            return invalidSchema((error as InvalidValueError).message, facetPath);
+            rethrowUnless(error, InvalidValueError);
+            return invalidSchema(error.message, facetPath);
         }
     };
 
@@ -798,7 +796,8 @@ const compileDate = (type: Readonly<Record<string, unknown>>, path: string): Com
         try {
             lexical = readLexical(value);
         } catch (error) {
-            return invalidSchema((error as InvalidValueError).message, facetPath);
+            rethrowUnless(error, InvalidValueError);
+            return invalidSchema(error.message, facetPath);
         }
         return { lexical, value: order.read(lexical) };
     };
