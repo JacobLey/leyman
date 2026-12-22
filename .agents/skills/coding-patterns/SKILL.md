@@ -58,7 +58,7 @@ Immutability makes code easier to reason about — especially in a codebase with
 
 ## Dependency injection: when to use it, when not to
 
-DI earns its place for one of two reasons. Without either, import dependencies directly. Injecting everything "just in case" leads to tests that check how code is wired (which stub was called, with what) instead of what it does.
+Use DI for one of two reasons. Without either, import dependencies directly. Injecting everything "just in case" leads to tests that check how code is wired (which stub was called, with what) instead of what it does.
 
 ### 1. A test can't control the real dependency
 
