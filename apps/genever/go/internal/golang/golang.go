@@ -77,7 +77,7 @@ type hold struct {
 func Generate(types []convert.NamedType, pkg string) (Output, error) {
 	gen := &generator{
 		named:     map[string]*model.Type{},
-		names:     newNamespace(helperOptional, helperNull, helperNever),
+		names:     newNamespace(convert.HelperNames...),
 		helpers:   map[string]bool{},
 		imports:   map[string]bool{},
 		aliases:   map[string]bool{},

@@ -179,8 +179,12 @@ func TestNaming(t *testing.T) {
 			`{ "$defs": { "1st": { "type": "number" }, "_été": { "type": "string" }, "été": { "type": "boolean" } } }`,
 		},
 		"helper names": {
-			map[string]*model.Type{rootName: model.UnknownType, "Nullable2": model.ObjectType},
-			`{ "$defs": { "nullable": { "type": "object" } } }`,
+			map[string]*model.Type{
+				rootName: model.UnknownType, "Never2": model.ObjectType, "Null2": model.ObjectType,
+				"Optional2": model.ObjectType, "OptionalOf2": model.ObjectType,
+			},
+			`{ "$defs": { "never": { "type": "object" }, "Null": { "type": "object" }, "optional": { "type": "object" },
+				"optionalOf": { "type": "object" } } }`,
 		},
 		"no letters": {
 			map[string]*model.Type{rootName: model.UnknownType, "Type": model.StringType},

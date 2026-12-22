@@ -764,6 +764,24 @@ func TestGenerateFails(t *testing.T) {
 	}
 }
 
+// A type of a document never takes a name the generated helpers declare, so each has to be reserved.
+func TestHelperNamesAreReserved(t *testing.T) {
+	t.Parallel()
+
+	// Types that use every exported helper
+	pkg, _ := compile(t, []convert.NamedType{named("Schema", object(
+		prop("a", model.Union(model.StringType, model.NullType), true), prop("b", model.NullType, false),
+		prop("c", model.Array(model.NeverType), false),
+	))})
+
+	exported := slices.DeleteFunc(pkg.Scope().Names(), func(name string) bool {
+		return name == "Schema" || !token.IsExported(name)
+	})
+	if !slices.Equal(exported, convert.HelperNames) {
+		t.Errorf("the helpers declare %v, but %v are reserved", exported, convert.HelperNames)
+	}
+}
+
 func TestIdentifier(t *testing.T) {
 	t.Parallel()
 

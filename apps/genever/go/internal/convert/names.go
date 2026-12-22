@@ -40,9 +40,19 @@ type typeNames struct {
 	used map[string]bool
 }
 
-// newTypeNames reserves the names of the helper types generated code may declare.
+// HelperNames are the exported names generated code may declare for itself, which no type of a document takes.
+//
+//nolint:gochecknoglobals // Never changed
+var HelperNames = []string{"Never", "Null", "Optional", "OptionalOf"}
+
+// newTypeNames reserves the HelperNames.
 func newTypeNames() *typeNames {
-	return &typeNames{used: map[string]bool{"Nullable": true, "Optional": true}}
+	names := &typeNames{used: map[string]bool{}}
+	for _, name := range HelperNames {
+		names.used[name] = true
+	}
+
+	return names
 }
 
 // reserve returns a unique type name for a name, numbered from 2 if it is taken.
