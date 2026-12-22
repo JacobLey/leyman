@@ -11,14 +11,18 @@
 //   version the package works with (`workspace:^2.4.0` for a package in this workspace; `lowest-suites` in
 //   `e2e/published-entrypoints` tests third-party ones), while a catalog's rises with every bump and a bare
 //   `workspace:` one with every release of the peer, for no reason of the package's.
+// - A published package only depends on published ones, development aside. pnpm refuses to pack it otherwise, but only
+//   at the release, or in whichever test packs it.
 // - A peer dependency is also a devDependency: `autoInstallPeers: false` leaves it uninstalled otherwise, so the
 //   package's own build and tests wouldn't have it.
 // - Every named catalog is one of `namedCatalogs` below.
+// - Every catalog entry is used, by a package or an override, so none is bumped for nothing.
 // - `storeDir` isn't set: it takes precedence over `pnpm_config_store_dir`, which Dagger and the devcontainer each
 //   set to their own store, so it would split the store.
 // - A demo is private.
 // - A pending changeset names only packages in the workspace that are published. `changeset version` fails on one it
-//   doesn't know, and would version and write a changelog for a private one.
+//   doesn't know, and would version and write a changelog for a private one. Each bump is `patch`, `minor`, `major` or
+//   `none`, as it also fails on any other.
 
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -64,13 +68,25 @@ const isFloatingPeer = version =>
 
 const aliasTarget = version => /^npm:(?<name>@?[^@]+)/v.exec(version)?.groups?.name;
 
+const catalogKey = (catalogName, name) => `${catalogName || 'default'} ${name}`;
+const catalogName = version => version.slice('catalog:'.length);
+
 const publishedCopies = [];
 const problems = [];
+const usedEntries = new Set();
 
 for (const { file, json } of packages) {
     for (const field of dependencyFields) {
         const dependencies = Object.entries(json[field] ?? {});
         for (const [name, version] of dependencies) {
+            if (version.startsWith('catalog:')) {
+                usedEntries.add(catalogKey(catalogName(version), name));
+            }
+            if (field !== 'devDependencies' && !json.private && privateNames.has(name)) {
+                problems.push(
+                    `${file}: ${field} has ${name}, which is private, so nobody could install this package`
+                );
+            }
             const isPublishedCopy = workspaceNames.has(name) && !version.startsWith('workspace:');
             if (isPublishedCopy || workspaceNames.has(aliasTarget(version))) {
                 publishedCopies.push(`${file}: ${field} has ${name}: ${version}`);
@@ -101,14 +117,29 @@ for (const { file, json } of packages) {
     }
 }
 
-const { catalog, catalogs = {} } = workspaceYaml;
-const catalogEntries = [
-    ['catalog', catalog],
-    ...Object.entries(catalogs).map(([name, entries]) => [`catalog ${name}`, entries]),
-].flatMap(([where, entries]) =>
-    Object.entries(entries ?? {}).map(([name, version]) => ({ where, name, version }))
+const { catalog, catalogs = {}, overrides = {} } = workspaceYaml;
+// What the overrides that use a catalog replace, as `parent>name` or `name@range`
+const catalogOverrides = Object.entries(overrides)
+    .filter(([, version]) => version.startsWith('catalog:'))
+    .map(([selector]) => selector);
+const isOverridden = name =>
+    catalogOverrides.some(
+        selector =>
+            selector === name || selector.endsWith(`>${name}`) || selector.startsWith(`${name}@`)
+    );
+const catalogEntries = [['', catalog], ...Object.entries(catalogs)].flatMap(
+    ([inCatalog, entries]) =>
+        Object.entries(entries ?? {}).map(([name, version]) => ({
+            where: inCatalog ? `catalog ${inCatalog}` : 'catalog',
+            key: catalogKey(inCatalog, name),
+            name,
+            version,
+        }))
 );
-for (const { where, name, version } of catalogEntries) {
+for (const { where, key, name, version } of catalogEntries) {
+    if (!usedEntries.has(key) && !isOverridden(name)) {
+        problems.push(`pnpm-workspace.yaml: ${where} has ${name}, which nothing uses`);
+    }
     if (workspaceNames.has(name) || workspaceNames.has(aliasTarget(version))) {
         publishedCopies.push(`pnpm-workspace.yaml: ${where} has ${name}: ${version}`);
     }
@@ -128,6 +159,7 @@ if (Object.hasOwn(workspaceYaml, 'storeDir')) {
     );
 }
 
+const bumpTypes = new Set(['patch', 'minor', 'major', 'none']);
 const changesets = files.filter(file => /^\.changeset\/(?!README\.md$)[^\/]+\.md$/v.test(file));
 for (const file of changesets) {
     // The frontmatter: a mapping of package names to bump types
@@ -135,8 +167,13 @@ for (const file of changesets) {
         /^---$/mv,
         2
     );
-    const names = Object.keys(parse(frontmatter) ?? {});
-    for (const name of names) {
+    const bumps = Object.entries(parse(frontmatter) ?? {});
+    for (const [name, bump] of bumps) {
+        if (!bumpTypes.has(bump)) {
+            problems.push(
+                `${file}: ${name} has the bump ${bump}, not ${[...bumpTypes].join(', ')}`
+            );
+        }
         if (!workspaceNames.has(name)) {
             problems.push(`${file}: names ${name}, which isn't a package in the workspace`);
         } else if (privateNames.has(name)) {
