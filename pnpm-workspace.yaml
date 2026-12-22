@@ -360,7 +360,7 @@ catalogs:
 patchedDependencies:
   # Mocha 12 ships its CLI as `.cjs` files, and the runner `require`s `lib/cli/run-helpers`, `options` and
   # `collect-files` without an extension, so it fails to load. Tries each name, then the name with `.cjs`.
-  # @drop-when released https://github.com/stryker-mutator/stryker-js/issues/6239 tagged v*
+  # @drop-when released https://github.com/stryker-mutator/stryker-js/pull/6205 tagged v*
   '@stryker-mutator/mocha-runner@10.1.1': patches/@stryker-mutator__mocha-runner@10.1.1.patch
   # Nx keeps the plans of the up-front hashing pass for the tasks it defers, but leaves a task whose own inputs read its
   # dependencies' outputs out of that pass, so each is planned when it hashes, in a call of its own that sends the whole
