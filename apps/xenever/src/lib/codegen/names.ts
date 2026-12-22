@@ -1,8 +1,8 @@
 /**
  * Words a generated identifier can't be: JavaScript's reserved words, those reserved in strict mode and
  * modules, names strict mode can't bind, and globals best not shadowed
- * ([ECMAScript §13.1](https://tc39.es/ecma262/#sec-keywords-and-reserved-words)). `x` is the import of the
- * builders.
+ * ([ECMAScript §13.1](https://tc39.es/ecma262/#sec-keywords-and-reserved-words)), such as `Number`, which
+ * infinite facets are read from. `x` is the import of the builders.
  */
 const reservedValues: ReadonlySet<string> = new Set([
     'arguments',
@@ -37,6 +37,7 @@ const reservedValues: ReadonlySet<string> = new Set([
     'NaN',
     'new',
     'null',
+    'Number',
     'package',
     'private',
     'protected',

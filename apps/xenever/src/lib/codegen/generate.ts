@@ -126,9 +126,15 @@ const plainProperty = /^[\p{ID_Start}$_][\p{ID_Continue}$]*$/v;
  * A property name as written in source.
  *
  * @param key - name of the property, as in the value
- * @returns it bare when it is an identifier, quoted otherwise
+ * @returns it bare when it is an identifier, quoted otherwise, and computed when it is `__proto__`, which would
+ * otherwise set the object's prototype
  */
-const property = (key: string): string => (plainProperty.test(key) ? key : JSON.stringify(key));
+const property = (key: string): string => {
+    if (key === '__proto__') {
+        return '["__proto__"]';
+    }
+    return plainProperty.test(key) ? key : JSON.stringify(key);
+};
 
 /**
  * A number as a JavaScript expression: `NaN`, the infinities and `-0` have no plain literal.
@@ -420,12 +426,18 @@ const clark = (namespace: string | undefined, name: string): string =>
     namespace === undefined ? name : `{${namespace}}${name}`;
 
 /**
- * A doc comment.
+ * A doc comment. Names in it come from the XSD, and a namespace may be any text, so what would end the comment,
+ * and leave the rest of the name as code, is escaped. Everything else from the XSD is printed as a string
+ * literal by `JSON.stringify`, or as an identifier by `pascalCase` and `camelCase`, which keep only the
+ * characters of one.
  *
  * @param text - what it says, on one line
  * @returns the text in a JSDoc block
  */
-const docComment = (text: string): string => `/**\n * ${text}\n */`;
+const docComment = (text: string): string => {
+    const line = text.replaceAll('*/', String.raw`*\/`).replaceAll(/\s+/gv, ' ');
+    return `/**\n * ${line}\n */`;
+};
 
 /**
  * Literal type of an enumeration value.

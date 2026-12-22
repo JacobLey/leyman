@@ -35,6 +35,7 @@ const reservedValues = [
     'NaN',
     'new',
     'null',
+    'Number',
     'package',
     'private',
     'protected',

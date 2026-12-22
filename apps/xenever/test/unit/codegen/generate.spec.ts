@@ -87,6 +87,55 @@ suite('generate', () => {
         );
     });
 
+    test('Keeps any text of the XSD out of the code around it', async () => {
+        const hostile = ["*/;globalThis.xeneverTest='run';/*$", '{1}`"\\'].join('');
+        const written = hostile.replaceAll('"', '&quot;');
+        const body = `<xs:element name="e" type="t:T" default="${written}"/>
+            <xs:simpleType name="T"><xs:restriction base="xs:string">
+                <xs:enumeration value="${written}"/><xs:enumeration value="a&#10;b"/>
+            </xs:restriction></xs:simpleType>
+            <xs:complexType name="C"><xs:sequence>
+                <xs:any namespace="${written}" processContents="skip"/>
+            </xs:sequence></xs:complexType>`;
+        const attributes = `targetNamespace="${written}" xmlns:t="${written}"`;
+        const set = await loadSchema(body, { attributes });
+        const generated = (await importText('hostile', generate(set).text)) as Readonly<
+            Record<string, unknown>
+        >;
+        expect(generated.e).to.deep.equal(set.elements[0]);
+        expect([generated.T, generated.C]).to.deep.equal(set.types.map(({ type }) => type));
+        expect(globalThis).to.not.have.property('xeneverTest');
+    });
+
+    test('Builds names and prefixes called __proto__', async () => {
+        const body = `<xs:element name="q" type="xs:QName" default="__proto__:a" xmlns:__proto__="urn:p"/>
+            <xs:element name="e"><xs:complexType>
+                <xs:attribute name="__proto__" type="xs:string"/>
+            </xs:complexType></xs:element>`;
+        const generated = await importGenerated('proto', body);
+        expect(parse('<q/>', generated.q as never)).to.deep.equal({
+            namespace: 'urn:p',
+            localName: 'a',
+        });
+        expect(generate(await loadSchema(body)).text).to.include(
+            'attributes: { ["__proto__"]?: string }'
+        );
+    });
+
+    test('Reads infinite facets from the global Number, whatever the XSD names', async () => {
+        const generated = await importGenerated(
+            'number',
+            `<xs:simpleType name="number"><xs:restriction base="xs:int"/></xs:simpleType>
+            <xs:simpleType name="Finite"><xs:restriction base="xs:double">
+                <xs:maxExclusive value="INF"/>
+            </xs:restriction></xs:simpleType>`
+        );
+        expect(generated.Finite).to.have.nested.property(
+            'facets.maxExclusive',
+            Number.POSITIVE_INFINITY
+        );
+    });
+
     test('Builds consts that parse', async () => {
         const generated = await importGenerated(
             'parse',
