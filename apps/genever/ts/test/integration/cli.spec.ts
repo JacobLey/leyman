@@ -191,6 +191,21 @@ suite('cli', () => {
             });
         });
 
+        withTmpDir.test('fails on a --manifest that is not one, without a stack', async ctx => {
+            await ctx.writeJson('user.json', userSchema);
+            await ctx.writeJson('manifest.json', {});
+
+            expect(
+                await execFailure(
+                    `./bin.mjs user.json --ci=false --manifest manifest.json --cwd ${ctx.tmpDir.path}`
+                )
+            ).to.deep.equal({
+                code: 1,
+                stderr: 'Invalid --manifest\nCaused by: GeneratedSignatureManifestError: Invalid generated-signature manifest: unsupported version undefined\n',
+                stdout: '',
+            });
+        });
+
         withTmpDir.test("keeps the stack of an error in the project's own config", async ctx => {
             await ctx.writeJson('user.json', userSchema);
             await writeFile(

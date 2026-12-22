@@ -2,6 +2,7 @@ import { isCI } from 'ci-info';
 import { YAMLError } from 'yaml';
 import yargs from 'yargs';
 import { EntryScript, ExpectedError } from 'entry-script';
+import { GeneratedSignatureManifestError } from 'generated-signature';
 import { parseCwd } from 'parse-cwd';
 import { PopulateFilesCheckError, PopulateFilesOwnershipError } from 'populate-files';
 import { geneverFile } from './genever-file.js';
@@ -52,6 +53,9 @@ const toCliError = (error: unknown, input: string): unknown => {
             'The output file may hold edits, so it was not overwritten. Pass --force to overwrite it',
             { cause: error }
         );
+    }
+    if (error instanceof GeneratedSignatureManifestError) {
+        return new ExpectedError('Invalid --manifest', { cause: error });
     }
     const isExpected =
         error instanceof GeneverError ||
