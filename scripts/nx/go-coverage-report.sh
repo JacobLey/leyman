@@ -17,10 +17,17 @@ else
     cp cover.out "$profile"
 fi
 
-total="$(go tool cover -func="$profile" | tail -n 1 | awk '{ print $NF }')"
-if [ "$total" != "100.0%" ]; then
-    echo "Go coverage is $total, expected 100.0%:"
-    go tool cover -func="$profile" | grep -v '100.0%$'
+# Counted here, as `go tool cover -func` rounds to a tenth of a percent: one line of 2,000 not covered is 100.0% to it.
+# A block is listed once per test binary that has it, and is covered when any of them ran it.
+uncovered="$(awk '
+    NR > 1 { blocks++; if ($2 > 0) ran[$1] += $3 }
+    END {
+        if (blocks == 0) print "cover.out has no code of this module"
+        for (block in ran) if (ran[block] == 0) print block
+    }' "$profile" | sort -V)"
+if [ -n "$uncovered" ]; then
+    echo "Go coverage is not 100%. Not covered (<file>:<from>,<to>, each <line>.<column>):"
+    echo "$uncovered"
     exit 1
 fi
-echo "Go coverage is 100.0%"
+echo "Go coverage is 100%"
