@@ -3,18 +3,24 @@ import { withBase } from 'vitepress';
 import type { Card } from '../registry.js';
 
 defineProps<{ cards: readonly Card[] }>();
+
+// A package without pages here links its README on GitHub, which opens in a tab of its own, as a page's external links do
+const externalAttributes = (link: string) =>
+    link.startsWith('https:') ? { target: '_blank', rel: 'noreferrer' } : {};
 </script>
 
 <template>
     <ul class="cards vp-raw">
         <li v-for="card in cards" :key="card.link" class="card">
-            <a class="title" :href="withBase(card.link)">{{ card.title }}</a>
+            <a class="title" :href="withBase(card.link)" v-bind="externalAttributes(card.link)">{{
+                card.title
+            }}</a>
             <p v-if="card.details" class="details">{{ card.details }}</p>
             <p v-if="card.links?.length" class="links">
                 <span v-if="card.linksLabel" class="label">{{ card.linksLabel }}</span>
                 <template v-for="(link, index) in card.links" :key="link.link">
                     <template v-if="index > 0"> · </template>
-                    <a :href="withBase(link.link)">{{ link.text }}</a>
+                    <a :href="withBase(link.link)" v-bind="externalAttributes(link.link)">{{ link.text }}</a>
                 </template>
             </p>
         </li>

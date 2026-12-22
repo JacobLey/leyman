@@ -23,7 +23,7 @@ Leyman is a monorepo of TypeScript packages for Node.js. It also holds the share
 
 ## Packages
 
-Each package is published to npm on its own, and has a getting-started page, guides and a full reference here. [All packages →](/packages/)
+Each package is published to npm on its own. Most have a getting-started page, guides and a reference here, and the smaller ones are documented by their README. [All packages →](/packages/)
 
 <CategoryCards />
 

@@ -16,6 +16,7 @@ import {
     packages,
     siteUrl,
 } from './projects.js';
+import { readmePackages } from './readme-packages.js';
 
 const tsConfigPath = fileURLToPath(new URL('../tsconfig.twoslash.json', import.meta.url));
 const { options: compilerOptions, errors } = ts.convertCompilerOptionsFromJson(
@@ -223,11 +224,18 @@ const toSidebarItem = (base: string, page: Page): DefaultTheme.SidebarItem =>
         : { text: page.text, link: `${base}${page.link}` };
 
 /**
- * Every package's name, grouped by category, with the pages of `open` (if any) expanded.
+ * The categories with at least one package that has pages here: a menu links only those.
+ */
+const menuCategories = categories.filter(category =>
+    packages.some(pkg => pkg.category === category)
+);
+
+/**
+ * Every package with pages here, grouped by category, with the pages of `open` (if any) expanded.
  */
 const packagesSidebar = (open?: string): DefaultTheme.SidebarItem[] => [
     { text: 'All packages', link: '/packages/' },
-    ...categories.map(category => ({
+    ...menuCategories.map(category => ({
         text: category,
         items: packages
             .filter(pkg => pkg.category === category)
@@ -365,6 +373,34 @@ const writeRedirects = (outDir: string, base: string): void => {
 };
 
 /**
+ * Every published package as Markdown, a section per category: those with pages here link them,
+ * and the rest their README.
+ */
+const packageList = (): string[] =>
+    categories.flatMap(category => [
+        '',
+        `## ${category}`,
+        '',
+        ...packages
+            .filter(pkg => pkg.category === category)
+            .map(({ slug, title, pitch, sources }) => {
+                const npm = sources
+                    .map(source => {
+                        const name = npmName(source);
+                        return `[\`${name}\`](https://www.npmjs.com/package/${name}) ([README](${github(`${source}/README.md`)}))`;
+                    })
+                    .join(', ');
+                return `- [${title}](${siteUrl}packages/${slug}/): ${pitch} npm: ${npm}`;
+            }),
+        ...readmePackages
+            .filter(pkg => pkg.category === category)
+            .map(
+                ({ name, description, readme }) =>
+                    `- [${name}](${readme}): ${description} npm: [\`${name}\`](https://www.npmjs.com/package/${name})`
+            ),
+    ]);
+
+/**
  * Writes `/llms.txt` ([llmstxt.org](https://llmstxt.org/)): an index of every package, demo,
  * infrastructure entry and framework page for AI agents, with links to the pages, npm and GitHub.
  * Generated from the registry, so it lists exactly what the site does.
@@ -380,23 +416,8 @@ const writeLlmsTxt = (outDir: string): void => {
         '',
         '> Libraries in TypeScript, Go and Rust, the framework that builds and checks them, and demos tested against real services.',
         '',
-        'Packages are published to npm. Each ships its README and `.d.ts` files (with JSDoc) in the tarball, matching the installed version; the pages below document the latest release. Demos are never published: each is a small package tested against real services.',
-        ...categories.flatMap(category => [
-            '',
-            `## ${category}`,
-            '',
-            ...packages
-                .filter(pkg => pkg.category === category)
-                .map(({ slug, title, pitch, sources }) => {
-                    const npm = sources
-                        .map(source => {
-                            const name = npmName(source);
-                            return `[\`${name}\`](https://www.npmjs.com/package/${name}) ([README](${github(`${source}/README.md`)}))`;
-                        })
-                        .join(', ');
-                    return `- [${title}](${siteUrl}packages/${slug}/): ${pitch} npm: ${npm}`;
-                }),
-        ]),
+        'Packages are published to npm. Each ships its README and `.d.ts` files (with JSDoc) in the tarball, matching the installed version; the pages below document the latest release, and a package without pages here links its README. Demos are never published: each is a small package tested against real services.',
+        ...packageList(),
         '',
         '## Demos',
         '',
@@ -421,7 +442,7 @@ const nav: DefaultTheme.NavItem[] = [
         activeMatch: '^/packages/',
         items: [
             { text: 'All packages', link: '/packages/' },
-            ...categories.map(category => ({
+            ...menuCategories.map(category => ({
                 text: category,
                 items: packages
                     .filter(pkg => pkg.category === category)
@@ -516,7 +537,22 @@ export default defineConfigWithTheme<DefaultTheme.Config & { links: Links }>({
         }
     },
     themeConfig: {
-        search: { provider: 'local' },
+        search: {
+            provider: 'local',
+            options: {
+                // The package list is drawn by a component, which the index would otherwise not see,
+                // so a package without pages of its own could not be found
+                async _render(source, env, md) {
+                    const html = await md.renderAsync(
+                        env.relativePath === 'packages/index.md'
+                            ? source.replace('<PackageCards />', packageList().join('\n'))
+                            : source,
+                        env
+                    );
+                    return env.frontmatter?.search === false ? '' : html;
+                },
+            },
+        },
         nav,
         socialLinks: [{ icon: 'github', link: 'https://github.com/JacobLey/leyman' }],
         editLink: {

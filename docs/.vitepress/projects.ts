@@ -1,7 +1,7 @@
 /**
- * Every documented package and demo, once. The nav, sidebars, home page, package list and
+ * Every published package and demo, once. The nav, sidebars, home page, package list and
  * cross-links are all built from this, so adding a package or demo means adding an entry here
- * (plus its pages).
+ * (plus its pages, unless a package's README is enough: see `readmeOnly`).
  *
  * Plain data, imported by both `config.ts` (Node) and the theme (browser). Facts read from disk,
  * such as npm names, are added by `config.ts`.
@@ -24,8 +24,10 @@ export const categories = [
     'Dependency injection and scripts',
     'Testing',
     'Generated files and monorepo tooling',
+    'APIs and security',
     'Data and caching',
-    'Errors',
+    'Publishing and shared configs',
+    'Utilities',
 ] as const;
 export type Category = (typeof categories)[number];
 
@@ -544,7 +546,7 @@ export const packages: readonly Package[] = [
     {
         slug: 'idempotency-keys',
         title: 'idempotency-keys',
-        category: 'Data and caching',
+        category: 'APIs and security',
         pitch: 'Server-side support for the Idempotency-Key header, so clients can safely retry a POST. Works across instances on a shared store, with Postgres, DynamoDB and Valkey built in, in TypeScript and Go.',
         sources: ['tools/idempotency-keys/ts'],
         surface: ['tools/idempotency-keys/SPEC.md', 'tools/idempotency-keys/go/README.md'],
@@ -640,7 +642,7 @@ export const packages: readonly Package[] = [
     {
         slug: 'lamassu',
         title: 'lamassu',
-        category: 'Data and caching',
+        category: 'APIs and security',
         pitch: 'An authorization gate that checks every row before your app sees it, with rules written as data, facts loaded in batches, and a Postgres filter derived from the same rules.',
         sources: ['tools/lamassu/ts'],
         surface: ['tools/lamassu/ts/SPEC.md', 'tools/lamassu/go/README.md'],
@@ -689,7 +691,7 @@ export const packages: readonly Package[] = [
     {
         slug: 'unknown-error',
         title: 'unknown-error',
-        category: 'Errors',
+        category: 'Utilities',
         pitch: 'Turn any caught unknown into a real Error without throwing, even for hostile values, other realms and deep or circular cause chains.',
         sources: ['tools/unknown-error'],
         pages: [
@@ -706,6 +708,30 @@ export const packages: readonly Package[] = [
             { text: 'Why unknown-error', link: 'why' },
         ],
     },
+];
+
+/**
+ * Every published package without pages here, for which its README is enough, by its category on
+ * the package list. `docs/scripts/populate-docs.mjs` writes `readme-packages.ts` from it and each
+ * `package.json`, and fails when a published package is in neither this list nor `packages`.
+ */
+export const readmeOnly: readonly { readonly source: string; readonly category: Category }[] = [
+    { source: 'leyman/expect', category: 'Testing' },
+    { source: 'tools/test-chain/test-chain-core', category: 'Testing' },
+    { source: 'tools/format-file', category: 'Generated files and monorepo tooling' },
+    { source: 'tools/lifecycle-planner', category: 'Generated files and monorepo tooling' },
+    { source: 'tools/iso-crypto', category: 'APIs and security' },
+    { source: 'leyman/framework', category: 'Publishing and shared configs' },
+    { source: 'apps/check-package', category: 'Publishing and shared configs' },
+    { source: 'leyman/configs', category: 'Publishing and shared configs' },
+    { source: 'leyman/eslint-config', category: 'Publishing and shared configs' },
+    { source: 'leyman/nx-plugin', category: 'Publishing and shared configs' },
+    { source: 'tools/default-import', category: 'Utilities' },
+    { source: 'tools/enum-to-array', category: 'Utilities' },
+    { source: 'tools/find-import', category: 'Utilities' },
+    { source: 'tools/parse-cwd', category: 'Utilities' },
+    { source: 'tools/punycode-esm', category: 'Utilities' },
+    { source: 'tools/static-emitter', category: 'Utilities' },
 ];
 
 export const demos: readonly Demo[] = [

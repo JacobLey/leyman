@@ -1,4 +1,5 @@
 import { type Category, categories, demos, infrastructure, packages } from '../projects.js';
+import { readmePackages } from '../readme-packages.js';
 
 export { categories, demos, infrastructure, packages };
 
@@ -18,6 +19,12 @@ export const categoryId = (category: Category): string =>
 
 export const packagesIn = (category: Category): typeof packages =>
     packages.filter(pkg => pkg.category === category);
+
+/**
+ * The packages of a category whose README is all their documentation.
+ */
+export const readmePackagesIn = (category: Category): typeof readmePackages =>
+    readmePackages.filter(pkg => pkg.category === category);
 
 const packageTitles = new Map(packages.map(({ slug, title }) => [slug, title]));
 const demoTitles = new Map(demos.map(({ slug, title }) => [slug, title]));

@@ -1,15 +1,22 @@
 <script setup lang="ts">
-import { categories, categoryId, packagesIn } from '../registry.js';
+import { categories, categoryId, packagesIn, readmePackagesIn } from '../registry.js';
 import Cards from './Cards.vue';
 
 const sections = categories.map(category => ({
     category,
     id: categoryId(category),
-    cards: packagesIn(category).map(({ slug, title, pitch }) => ({
-        title,
-        link: `/packages/${slug}/`,
-        details: pitch,
-    })),
+    cards: [
+        ...packagesIn(category).map(({ slug, title, pitch }) => ({
+            title,
+            link: `/packages/${slug}/`,
+            details: pitch,
+        })),
+        ...readmePackagesIn(category).map(({ name, description, readme }) => ({
+            title: name,
+            link: readme,
+            details: description,
+        })),
+    ],
 }));
 </script>
 
