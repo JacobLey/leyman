@@ -18,6 +18,10 @@
 package genever
 
 import (
+	"errors"
+	"fmt"
+	"go/token"
+
 	"github.com/JacobLey/leyman/apps/genever/go/internal/convert"
 	"github.com/JacobLey/leyman/apps/genever/go/internal/gerr"
 	"github.com/JacobLey/leyman/apps/genever/go/internal/golang"
@@ -28,7 +32,8 @@ import (
 type Options struct {
 	// Name of the root schema's type. Defaults to Schema. An OpenAPI document has no root schema.
 	Name string
-	// Package of the generated file. Defaults to schema.
+	// Package of the generated file. Defaults to schema. Anything Go doesn't take as a package's name fails with
+	// ErrPackage.
 	Package string
 	// BaseURI is where the schema was read from, which relative `$id`s and `$ref`s resolve against. Defaults to a
 	// placeholder, so only references within the document resolve.
@@ -71,6 +76,8 @@ var (
 	// ErrYAML is a .yaml or .yml input of GenerateFile that is not a YAML document JSON can hold, e.g. a syntax error
 	// or more than one document. It is not an Error either.
 	ErrYAML = convert.ErrYAML
+	// ErrPackage is an Options.Package that Go doesn't take as a package's name, such as a keyword or one with a hyphen.
+	ErrPackage = errors.New("invalid package name")
 )
 
 // Generate generates Go types from a JSON Schema, and returns the source of a Go file, formatted as gofmt does. It
@@ -137,9 +144,9 @@ func generate(bundle convert.Bundle, options Options) (golang.Output, error) {
 		name = "Schema"
 	}
 
-	pkg := options.Package
-	if pkg == "" {
-		pkg = "schema"
+	pkg, err := packageName(options.Package)
+	if err != nil {
+		return golang.Output{Source: nil, Names: nil}, err
 	}
 
 	baseURI := options.BaseURI
@@ -178,4 +185,18 @@ func generate(bundle convert.Bundle, options Options) (golang.Output, error) {
 	}
 
 	return golang.Generate(types, pkg) //nolint:wrapcheck // Only fails on a bug in genever, which the error says
+}
+
+// packageName is the package of Options.Package.
+func packageName(name string) (string, error) {
+	if name == "" {
+		return "schema", nil
+	}
+
+	// The blank identifier can't be one: https://go.dev/ref/spec#Package_clause
+	if !token.IsIdentifier(name) || name == "_" {
+		return "", fmt.Errorf("%w: %q", ErrPackage, name)
+	}
+
+	return name, nil
 }

@@ -51,6 +51,42 @@ func TestGenerate(t *testing.T) {
 	}
 }
 
+// `go generate` says which package its line is in.
+func TestGoGeneratePackage(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	writeSchema(t, dir, "a.json", `{"type": "string"}`)
+
+	generating := func(name string) string {
+		if name == "GOPACKAGE" {
+			return "api"
+		}
+
+		return ""
+	}
+
+	for _, item := range []struct {
+		getenv   func(string) string
+		expected string
+		args     []string
+	}{
+		{noEnv, "package schema\n", nil},
+		{generating, "package api\n", nil},
+		{generating, "package other\n", []string{"--package", "other"}},
+	} {
+		code, _, stderr := command(t, item.getenv, append([]string{"a.json", "--cwd", dir}, item.args...)...)
+		if code != 0 {
+			t.Fatalf("got %d, %q", code, stderr)
+		}
+
+		source, err := os.ReadFile(filepath.Join(dir, "a.go")) //nolint:gosec // The test's own file
+		if err != nil || !bytes.Contains(source, []byte(item.expected)) {
+			t.Errorf("expected %q: got %s, %v", item.expected, source, err)
+		}
+	}
+}
+
 // In CI, an up to date output prints nothing, and an outdated one fails.
 func TestCI(t *testing.T) {
 	t.Parallel()

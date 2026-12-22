@@ -39,7 +39,7 @@ Versions are listed in the [changelog](./CHANGELOG.md).
 ## Command line
 
 ```go
-//go:generate go tool genever openapi.yaml --package api --signed
+//go:generate go tool genever openapi.yaml --signed
 ```
 
 Writes `openapi.go` beside the input, and prints its path when it changed. Flags may come before or after the input:
@@ -48,7 +48,7 @@ Writes `openapi.go` beside the input, and prints its path when it changed. Flags
 | ---------------------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `-o`, `--output`       | input path, with `.go` | Path of the Go file to write                                                                                                                |
 | `--name`               | `Schema`               | Name of the root schema type. Not used for an OpenAPI document                                                                              |
-| `--package`            | `schema`               | Package of the Go file                                                                                                                      |
+| `--package`            | the line's package     | Package of the Go file. Defaults to that of the file with the `go:generate` line (`$GOPACKAGE`), or else to `schema`                        |
 | `--no-strict`          |                        | Accept likely mistakes in the schema, such as unknown keywords                                                                              |
 | `--open-api-30`        |                        | Read the schema as an OpenAPI 3.0 schema. An OpenAPI document's own version is used instead                                                 |
 | `--parameter-defaults` |                        | With an OpenAPI document, also write each operation's [`<Id>Request`](#operations): what a handler gets once a validator fills in defaults  |
@@ -73,7 +73,7 @@ source, err := genever.Generate(schema, genever.Options{Name: "Pet", Package: "a
 
 `Generate(schema, options)` converts one JSON document, and loads nothing. `GenerateSource(schema, options)` returns the same source with where each name is: each type the document names (the root, its definitions and its operations' types) and each field of a property under `properties`, with its byte `Offset` and the JSON `Pointer` it is generated from (e.g. `#/$defs/Note/properties/body`), such as for an editor to go from a name to its schema. `GenerateFile(ctx, input, options)` is the command line as a function: it reads a file, loads what it references, and writes the output, returning its path and whether it changed. `Version()` is the module's version, as `--version` prints it.
 
-Errors match with `errors.Is`: `ErrInvalidSchema`, `ErrStrictMode`, `ErrUnsupported` and `ErrLoad`, each an `*Error` with the JSON Pointer of the problem, and `ErrSyntax` (input that isn't JSON) and `ErrYAML` (a `.yaml` or `.yml` input that isn't YAML JSON can hold), which have no pointer. `GenerateFile` also fails with [populate-files'](../../populate-files/go/) `ErrCheck` and `ErrOwnership`.
+Errors match with `errors.Is`: `ErrInvalidSchema`, `ErrStrictMode`, `ErrUnsupported` and `ErrLoad`, each an `*Error` with the JSON Pointer of the problem, and `ErrSyntax` (input that isn't JSON) and `ErrYAML` (a `.yaml` or `.yml` input that isn't YAML JSON can hold), which have no pointer, and `ErrPackage` for a `Package` that Go doesn't take as a name. `GenerateFile` also fails with [populate-files'](../../populate-files/go/) `ErrCheck` and `ErrOwnership`.
 
 A `Pointer`, of an error or a name, is in the same form as the TypeScript genever's ([Errors](../ts/README.md#errors)): a URI fragment, with each key's `~` and `/` escaped as `~0` and `~1` and then percent-encoded ([RFC 6901 §6](https://www.rfc-editor.org/rfc/rfc6901#section-6)), so it is also a `$ref` to the same place, e.g. `#/properties/50%25%20off` for the property `50% off`. Of several mistakes, the one reported is the same as there too: keywords are checked in a fixed order, and the members of every object (properties, definitions, paths and the rest) in the UTF-16 code unit order of their keys ([RFC 8785 §3.2.3](https://www.rfc-editor.org/rfc/rfc8785#section-3.2.3)), not the order they are written in. Generated code lists them in the order a JavaScript object keeps them, as the TypeScript genever does: keys that are array indices (`0` or `12`, not `012`) first, by value, then the rest in the order they are written.
 

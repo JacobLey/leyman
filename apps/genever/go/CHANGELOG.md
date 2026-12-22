@@ -6,6 +6,7 @@
 - An unquoted date in YAML, such as `version: 2024-01-01` of an OpenAPI document, is a string, as YAML 1.2's core schema and the TypeScript genever read it. It failed with `Tag !!timestamp has no JSON equivalent`, as did a plain `<<` that isn't a key.
 - A definition named `Null`, `Never` or `OptionalOf` is `Null2`, `Never2` or `OptionalOf2`, as one named `Optional` already was, since the generated file declares helpers of those names. The file didn't compile. One named `Nullable` keeps its name, instead of being `Nullable2`.
 - A `title` or `description` with a line starting with `+build` no longer leaves the generated file out of the build: gofmt read the comment as a build constraint and moved it to the top of the file. The line is written as `\+build`. Text with a NUL or a byte order mark, which Go source can't hold, no longer fails.
+- `--package` defaults to the package of the file with the `go:generate` line, which `go generate` sets as `$GOPACKAGE`, instead of always `schema`. A name Go doesn't take for a package fails with one line, as the new `ErrPackage`, where `my-pkg` printed the whole file and `_` was written.
 
 ## 0.3.3
 

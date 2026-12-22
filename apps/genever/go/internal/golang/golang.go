@@ -130,7 +130,7 @@ func Generate(types []convert.NamedType, pkg string) (Output, error) {
 
 	formatted, err := format.Source([]byte(source))
 	if err != nil {
-		return Output{Source: nil, Names: nil}, fmt.Errorf("format generated source: %w\n%s", err, source)
+		return Output{Source: nil, Names: nil}, fmt.Errorf("format generated source: %w", err)
 	}
 
 	return Output{Source: formatted, Names: sourceNames(formatted, gen.pointers, gen.fieldPointers)}, nil

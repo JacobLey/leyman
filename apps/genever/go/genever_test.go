@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"strings"
 	"testing"
 
 	genever "github.com/JacobLey/leyman/apps/genever/go"
@@ -76,6 +77,13 @@ func TestGenerateErrors(t *testing.T) {
 	var schemaErr *genever.Error
 	if !errors.Is(err, genever.ErrStrictMode) || !errors.As(err, &schemaErr) || schemaErr.Pointer == "" {
 		t.Errorf("got %v", err)
+	}
+
+	for _, name := range []string{"my-pkg", "type", "_", "x; import \"os\"", "1"} {
+		_, err := genever.Generate([]byte(`{}`), genever.Options{Package: name}) //nolint:exhaustruct_v5 // Defaults
+		if !errors.Is(err, genever.ErrPackage) || strings.Contains(err.Error(), "\n") {
+			t.Errorf("%q: got %v", name, err)
+		}
 	}
 
 	_, err = genever.Generate([]byte(`{"openapi": "2.0"}`), genever.Options{}) //nolint:exhaustruct_v5 // Defaults

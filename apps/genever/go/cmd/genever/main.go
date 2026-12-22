@@ -53,6 +53,16 @@ func isCI(getenv func(string) string) bool {
 	return false
 }
 
+// defaultPackage is the package of the file whose go:generate line runs the command, as `go generate` sets it
+// (https://pkg.go.dev/cmd/go#hdr-Generate_Go_files_by_processing_source), or else schema.
+func defaultPackage(getenv func(string) string) string {
+	if name := getenv("GOPACKAGE"); name != "" {
+		return name
+	}
+
+	return "schema"
+}
+
 // flags are the parsed command line.
 type flags struct {
 	options     genever.FileOptions
@@ -80,7 +90,8 @@ func newFlagSet(parsed *flags, stderr io.Writer, getenv func(string) string) *fl
 	}
 
 	set.StringVar(&options.Name, "name", "Schema", "Name of the root schema type. Not used for an OpenAPI document")
-	set.StringVar(&options.Package, "package", "schema", "Package of the Go file")
+	set.StringVar(&options.Package, "package", defaultPackage(getenv), "Package of the Go file. Defaults to that of the "+
+		"file with the go:generate line, or else to schema")
 	set.BoolVar(&options.NoStrict, "no-strict", false, "Accept likely mistakes in the schema, such as unknown keywords")
 	set.BoolVar(&options.OpenAPI30, "open-api-30", false, "Read the schema as an OpenAPI 3.0 schema, which allows "+
 		"nullable and example. An OpenAPI document's own version is used instead")
