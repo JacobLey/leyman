@@ -45,9 +45,21 @@ func docComment(doc *model.Doc) string {
 		}
 
 		for line := range strings.SplitSeq(paragraph, "\n") {
-			comment.WriteString(strings.TrimRight("// "+line, " ") + "\n")
+			comment.WriteString(strings.TrimRight("// "+commentText(line), " ") + "\n")
 		}
 	}
 
 	return comment.String()
+}
+
+// commentText is a line of a schema's text as it can be in a comment. Go reads a comment of `+build` as a build
+// constraint of the file (https://pkg.go.dev/cmd/go#hdr-Build_constraints), which gofmt moves above the package clause,
+// so it is escaped, and Go source can't hold a NUL or a byte order mark (https://go.dev/ref/spec#Source_code_representation).
+func commentText(line string) string {
+	line = strings.NewReplacer("\x00", "\uFFFD", "\uFEFF", "").Replace(line)
+	if text := strings.TrimSpace(line); strings.HasPrefix(text, "+build") {
+		return `\` + text
+	}
+
+	return line
 }

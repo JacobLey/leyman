@@ -2,6 +2,7 @@ package golang_test
 
 import (
 	"go/ast"
+	"go/build/constraint"
 	"go/importer"
 	"go/parser"
 	"go/token"
@@ -620,6 +621,32 @@ func TestObjectFields(t *testing.T) {
 		if !strings.Contains(comments.String(), text) {
 			t.Errorf("no comment %q", text)
 		}
+	}
+}
+
+// Text of a schema can't change how Go reads the file: gofmt makes a `+build` comment a constraint of the file, and Go
+// source can't hold a NUL or a byte order mark.
+func TestDocumentationIsOnlyText(t *testing.T) {
+	t.Parallel()
+
+	schema := named("Schema", object())
+	schema.Doc = &model.Doc{
+		Title: "\uFEFFa\x00b", Description: "Text\n+build ignore\n  +build !linux\n+builder\ngo:build ignore",
+		Tags: []model.Tag{{Name: "default", Text: "\"\uFEFF\""}}, Deprecated: false,
+	}
+
+	_, file := compile(t, []convert.NamedType{schema})
+
+	for _, group := range file.Comments {
+		for _, comment := range group.List {
+			if constraint.IsPlusBuild(comment.Text) || constraint.IsGoBuild(comment.Text) {
+				t.Errorf("%s constrains the build", comment.Text)
+			}
+		}
+	}
+
+	if text := file.Comments[1].Text(); !strings.Contains(text, "a\uFFFDb") || !strings.Contains(text, `\+build ignore`) {
+		t.Errorf("lost text: %s", text)
 	}
 }
 
