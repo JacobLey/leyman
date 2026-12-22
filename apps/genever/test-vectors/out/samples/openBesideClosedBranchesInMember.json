@@ -1,0 +1,80 @@
+{
+  "schema": {
+    "type": "object",
+    "allOf": [
+      {
+        "type": "object",
+        "allOf": [
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": true
+          }
+        ],
+        "anyOf": [
+          {
+            "type": "object",
+            "properties": {
+              "a": {
+                "type": "boolean"
+              },
+              "b": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false,
+            "required": [
+              "a"
+            ]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "b": {
+                "type": "string"
+              }
+            },
+            "additionalProperties": false
+          }
+        ]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "b": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "b"
+        ]
+      }
+    ]
+  },
+  "samples": [
+    {
+      "b": "b"
+    },
+    {
+      "a": true,
+      "b": "b"
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "b": 1
+      }
+    },
+    {
+      "value": {
+        "b": "b",
+        "c": 1
+      }
+    }
+  ]
+}

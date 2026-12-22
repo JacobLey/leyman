@@ -87,6 +87,11 @@ export type TsType =
            *   Another member keeps its properties, and only the index signatures it allows.
            */
           readonly closed?: 'evaluated' | 'own';
+          /**
+           * Keys of the index signatures a closed object dropped, as another member of an intersection doesn't allow
+           * them (see {@link closeTo}). It still allows them, so it leaves them to the members it is intersected with.
+           */
+          readonly dropped?: readonly TsType[];
           readonly index: readonly TsIndex[];
           readonly properties: readonly TsProperty[];
       }
@@ -258,6 +263,28 @@ export const canMatchPattern = (key: TsType, name: string): boolean =>
     key.kind !== 'template' || isInTemplate(key.parts, name);
 
 /**
+ * Keys of the index signatures of a closed object, and of those it dropped: all it allows beyond its properties, unless
+ * it is closed to the keys the other members evaluate.
+ *
+ * @param object - closed object
+ * @returns `string`, or template literals of patterns
+ */
+const allowedKeys = (object: TsType & { kind: 'object' }): TsType[] => [
+    ...object.index.map(signature => signature.key),
+    ...(object.dropped ?? []),
+];
+
+/**
+ * Whether keys include one, or every key.
+ *
+ * @param keys - keys of index signatures
+ * @param key - key of an index signature
+ * @returns true if one of them is `string`, or the same key
+ */
+const hasKey = (keys: readonly TsType[], key: TsType): boolean =>
+    keys.some(allowed => isKeyword(allowed, stringType) || typeKey(allowed) === typeKey(key));
+
+/**
  * Merge object types of an intersection into one object type.
  * A key in both is required if required in either, and its type is the intersection of both.
  * It is closed when one of them is, keeping the properties and index signatures {@link closeTo} left: to its own keys
@@ -296,6 +323,17 @@ const mergeObjects = (
     const merged = properties.values().toArray();
     const index = objects.flatMap(object => object.index);
     const isOwn = objects.some(object => object.closed === 'own');
+    // A dropped key stays allowed when each of the others allows it too
+    const dropped = objects.flatMap(object =>
+        (object.dropped ?? []).filter(key =>
+            objects.every(
+                other =>
+                    other === object ||
+                    other.closed === undefined ||
+                    hasKey(allowedKeys(other), key)
+            )
+        )
+    );
     return {
         kind: 'object',
         ...(isOwn
@@ -303,6 +341,7 @@ const mergeObjects = (
             : objects.some(object => object.closed === 'evaluated') && {
                   closed: 'evaluated' as const,
               }),
+        ...(dropped.length > 0 && { dropped }),
         // With no key, an index signature of `never` says so, as `{}` would allow any value. Unless a closed union
         // beside it allows the keys
         index:
@@ -319,8 +358,8 @@ const mergeObjects = (
 interface Closer {
     readonly member: TsType;
     /**
-     * Keys of its index signatures, which are all the keys it allows beyond its properties, or those of the other
-     * members too when it is closed to the keys they evaluate.
+     * Keys of its index signatures, and of those it dropped, which are all the keys it allows beyond its properties,
+     * or those of the other members too when it is closed to the keys they evaluate.
      */
     readonly keys: readonly TsType[];
     /**
@@ -332,7 +371,7 @@ interface Closer {
 
 /**
  * Whether a closed object allows a key: by a property, or an index signature that may match it, unless its values are
- * `never`.
+ * `never`, or one it dropped.
  *
  * @param object - object closed to its own keys
  * @param name - key of a property
@@ -342,7 +381,8 @@ const canHaveKey = (object: TsType & { kind: 'object' }, name: string): boolean 
     object.properties.some(property => property.name === name) ||
     object.index.some(
         signature => !isKeyword(signature.value, neverType) && canMatchPattern(signature.key, name)
-    );
+    ) ||
+    (object.dropped ?? []).some(key => canMatchPattern(key, name));
 
 /**
  * What a closed member of an intersection allows: a closed object, or a union of them, as of an `enum` of objects,
@@ -358,7 +398,7 @@ const closerOf = (type: TsType): Closer | null => {
         }
         return {
             member: type,
-            keys: type.index.map(signature => signature.key),
+            keys: allowedKeys(type),
             isAllowed: type.closed === 'own' ? name => canHaveKey(type, name) : () => true,
         };
     }
@@ -399,7 +439,9 @@ export const closersOf = (members: readonly TsType[]): Closer[] =>
  * reads only the `properties` beside it: an optional one is dropped, and a required one makes the member `never`. So
  * `{ "allOf": [{ "properties": { "a": {} }, "additionalProperties": false }, { "properties": { "b": {} } }] }` allows
  * only `a` too. A member closed to the keys the other members evaluate (`unevaluatedProperties`) leaves their
- * properties as they are.
+ * properties as they are. A closed member keeps the keys of the index signatures it drops, as it allows them itself: of
+ * an object with `additionalProperties: true` beside a union of closed objects, the keys left are those of the union, not
+ * only the properties beside `additionalProperties`.
  *
  * @param type - member of the intersection
  * @param closers - what each closed member allows, as {@link closerOf}
@@ -408,21 +450,22 @@ export const closersOf = (members: readonly TsType[]): Closer[] =>
 export const closeTo = (type: TsType, closers: readonly Closer[]): TsType => {
     const others = closers.filter(({ member }) => member !== type);
     if (type.kind === 'object') {
-        const index = type.index.filter(signature =>
-            others.every(({ keys }) =>
-                keys.some(
-                    key => isKeyword(key, stringType) || typeKey(key) === typeKey(signature.key)
-                )
-            )
-        );
+        const isKept = (signature: TsIndex): boolean =>
+            others.every(({ keys }) => hasKey(keys, signature.key));
+        const index = type.index.filter(signature => isKept(signature));
+        const droppedKeys = type.index
+            .filter(signature => !isKept(signature) && !isNever(signature.value))
+            .map(signature => signature.key);
+        const dropped = type.closed !== undefined &&
+            droppedKeys.length > 0 && { dropped: [...(type.dropped ?? []), ...droppedKeys] };
         const isAllowed = (name: string): boolean => others.every(closer => closer.isAllowed(name));
         const properties = type.properties.filter(property => isAllowed(property.name));
         if (properties.length < type.properties.length) {
             return type.properties.some(property => !property.optional && !isAllowed(property.name))
                 ? neverType
-                : { ...type, properties, index };
+                : { ...type, properties, index, ...dropped };
         }
-        return index.length === type.index.length ? type : { ...type, index };
+        return index.length === type.index.length ? type : { ...type, index, ...dropped };
     }
     if (type.kind === 'union') {
         return union(type.members.map(member => closeTo(member, others)));

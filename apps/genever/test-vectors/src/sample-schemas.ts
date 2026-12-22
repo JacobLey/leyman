@@ -161,6 +161,93 @@ export const sampleSchemas: Readonly<Record<string, SampleCase>> = {
         samples: [{}, { a: 'a' }],
         rejected: [{ value: { b: 1 } }, { value: { a: 'a', b: 1 } }],
     },
+    // An object with `additionalProperties: true` allows the keys of the closed branches beside it
+    openBesideClosedBranches: {
+        schema: {
+            type: 'object',
+            properties: { a: { type: 'boolean' } },
+            additionalProperties: true,
+            anyOf: [
+                {
+                    type: 'object',
+                    properties: { a: { type: 'boolean' } },
+                    additionalProperties: false,
+                    required: ['a'],
+                },
+                {
+                    type: 'object',
+                    properties: { b: { type: 'string' } },
+                    additionalProperties: false,
+                },
+            ],
+        },
+        samples: [{}, { a: true }, { b: 'b' }],
+        rejected: [{ value: { b: 1 } }, { value: { c: 1 } }, { value: { b: 'b', c: 1 } }],
+    },
+    // Beside another member too, which may require such a key
+    openBesideClosedBranchesInMember: {
+        schema: {
+            type: 'object',
+            allOf: [
+                {
+                    type: 'object',
+                    allOf: [
+                        {
+                            type: 'object',
+                            properties: { a: { type: 'boolean' } },
+                            additionalProperties: true,
+                        },
+                    ],
+                    anyOf: [
+                        {
+                            type: 'object',
+                            properties: { a: { type: 'boolean' }, b: { type: 'string' } },
+                            additionalProperties: false,
+                            required: ['a'],
+                        },
+                        {
+                            type: 'object',
+                            properties: { b: { type: 'string' } },
+                            additionalProperties: false,
+                        },
+                    ],
+                },
+                { type: 'object', properties: { b: { type: 'string' } }, required: ['b'] },
+            ],
+        },
+        samples: [{ b: 'b' }, { a: true, b: 'b' }],
+        rejected: [{ value: { b: 1 } }, { value: { b: 'b', c: 1 } }],
+    },
+    // And the keys a pattern of its matches, though the branches name them
+    patternBesideClosedBranches: {
+        schema: {
+            type: 'object',
+            allOf: [
+                {
+                    type: 'object',
+                    properties: { a: { type: 'boolean' } },
+                    patternProperties: { '^x-': { type: 'string' } },
+                    additionalProperties: false,
+                    anyOf: [
+                        {
+                            type: 'object',
+                            properties: { 'x-1': { type: 'string' }, b: {} },
+                            additionalProperties: false,
+                            required: ['x-1'],
+                        },
+                        {
+                            type: 'object',
+                            properties: { a: { type: 'boolean' } },
+                            additionalProperties: false,
+                        },
+                    ],
+                },
+                { type: 'object', properties: { 'x-1': { type: 'string' }, b: {} } },
+            ],
+        },
+        samples: [{}, { a: true }, { 'x-1': 'x' }],
+        rejected: [{ value: { b: 1 } }, { value: { 'x-1': 'x', b: 1 } }, { value: { 'x-1': 1 } }],
+    },
     // `unevaluatedProperties` evaluates only the keys of the members it is beside, not those of a schema it is a member of
     unevaluatedInMember: {
         schema: {

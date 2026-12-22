@@ -85,8 +85,11 @@ type Type struct {
 	Elements   []Element
 	Members    []*Type
 	Parts      []TemplatePart
-	Kind       Kind
-	Keyword    Keyword
+	// Dropped are the keys of an object's index signatures that a closed part beside it left out (see closeTo). The
+	// object still allows them, so it leaves them to the parts it is intersected with.
+	Dropped []*Type
+	Kind    Kind
+	Keyword Keyword
 	// Closure is how an object limits the keys of an intersection it is in.
 	Closure Closure
 }
@@ -180,6 +183,7 @@ func newType(kind Kind) *Type {
 		Elements:   nil,
 		Members:    nil,
 		Parts:      nil,
+		Dropped:    nil,
 		Kind:       kind,
 		Keyword:    Unknown,
 		Closure:    ClosureNone,
@@ -409,6 +413,12 @@ func (t *Type) writeObjectKey(builder *strings.Builder) {
 		index.Key.writeKey(builder)
 		index.Value.writeKey(builder)
 	}
+
+	builder.WriteByte('|')
+
+	for _, key := range t.Dropped {
+		key.writeKey(builder)
+	}
 }
 
 func (t *Type) writeTupleKey(builder *strings.Builder) {
@@ -522,19 +532,20 @@ func appendIndex(index, signatures []Index) []Index {
 // mergeObjects merges the object types of an intersection into one object type. A key in both is required if required
 // in either, and its type is the intersection of both. Each keeps only the properties and index signatures the closed
 // members of the intersection other than itself allow (see closeTo), and the merged type is closed as the most closed
-// of them.
+// of them, still allowing the dropped keys they all do.
 func mergeObjects(objects []*Type, closers []Closer) *Type {
 	closure := ClosureNone
 
 	var (
-		names []string
-		index []Index
+		names   []string
+		index   []Index
+		dropped []*Type
 	)
 
 	properties := map[string]Property{}
 
-	for _, object := range objects {
-		object = closeTo(object, closers)
+	for _, original := range objects {
+		object := closeTo(original, closers)
 		if object.Is(Never) {
 			return NeverType
 		}
@@ -570,6 +581,8 @@ func mergeObjects(objects []*Type, closers []Closer) *Type {
 		}
 
 		index = appendIndex(index, object.Index)
+
+		dropped = append(dropped, stillDropped(object, original, closers)...)
 	}
 
 	merged := make([]Property, len(names))
@@ -577,7 +590,10 @@ func mergeObjects(objects []*Type, closers []Closer) *Type {
 		merged[i] = properties[name]
 	}
 
-	return Closed(merged, index, closure)
+	result := Closed(merged, index, closure)
+	result.Dropped = dropped
+
+	return result
 }
 
 // Merge the arrays of an intersection (and at most one tuple) into one, intersecting their items, e.g.

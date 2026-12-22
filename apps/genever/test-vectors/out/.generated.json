@@ -184,8 +184,17 @@
     "samples/minPropertiesOfUnevaluatedMembers.json": {
       "hash": "v1:19ca14fb1379997d5ce700e3bf44282a"
     },
+    "samples/openBesideClosedBranches.json": {
+      "hash": "v1:2add0e37b39ba39313580b75f6e4a021"
+    },
+    "samples/openBesideClosedBranchesInMember.json": {
+      "hash": "v1:3b3cc03514cadc1c20541c656d480144"
+    },
     "samples/openReferenceBesideClosed.json": {
       "hash": "v1:76678615ecb3cdef1f8228e58d93b4a1"
+    },
+    "samples/patternBesideClosedBranches.json": {
+      "hash": "v1:01c5c2f9b84fada80548cf89ae865248"
     },
     "samples/propertyNameOfAnyPattern.json": {
       "hash": "v1:7246d38578ebcd8bf23beb4971d6df80"

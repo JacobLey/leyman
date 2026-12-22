@@ -1,5 +1,9 @@
 # genever-go
 
+## 0.4.0
+
+- An object with `additionalProperties: true` (or `patternProperties`) keeps the keys of closed objects in the `anyOf`, `oneOf` or `allOf` beside it. The struct only had the object's own `properties`, so of `{ "properties": { "a": {} }, "additionalProperties": true, "anyOf": [{ "properties": { "a": {} }, "required": ["a"], "additionalProperties": false }, { "properties": { "b": {} }, "additionalProperties": false }] }`, `{"b": 1}` failed to decode with `unknown property "b"`. When yet another part required such a key, strict mode said the schema has no valid value.
+
 ## 0.3.3
 
 - The keywords beside a `$ref` are ignored in a schema whose `$schema` is draft-04, draft-06 or draft-07, or inside one, and in OpenAPI 3.0, as the `$ref` replaces the whole schema in those dialects ([draft-07 §8.3](https://json-schema.org/draft-07/draft-handrews-json-schema-01#rfc.section.8.3), [OpenAPI 3.0.3 Reference Object](https://spec.openapis.org/oas/v3.0.3#reference-object)). So of `{ "$schema": "http://json-schema.org/draft-07/schema#", "properties": { "closed": { "$ref": "#/definitions/Open", "properties": { "a": { "type": "string" } }, "additionalProperties": false } }, "definitions": { "Open": { "type": "object" } } }`, `{"closed": {"a": 1, "b": 2}}` decodes, where it failed. In OpenAPI 3.0, `nullable: true` beside a `$ref` no longer allows `null`, as validators ignore it there too; an `allOf` of the `$ref` beside it still does. Strict mode fails on each such keyword, as in `Keyword "maxLength" beside "$ref" is ignored in draft-07`, but not on annotations, keywords starting with `x-`, or those that name the schema or hold others (`$schema`, `$id`, `$comment`, `definitions`, `$defs`), as ignoring them changes nothing.

@@ -127,3 +127,43 @@ func TestCloseEvaluated(t *testing.T) {
 	withReference := model.Intersection(evaluated, model.Reference("B"))
 	expectSame(t, model.CloseEvaluated(withReference), withReference)
 }
+
+// An object keeps allowing the keys of an index signature it drops beside closed parts, so what they are intersected
+// with next keeps the keys they name.
+func TestIntersectionKeepsDroppedKeys(t *testing.T) {
+	t.Parallel()
+
+	key := prop("x-a", model.StringType, true)
+	branches := model.Union(own(nil, key), own(nil, prop("a", model.StringType, true)))
+
+	for name, open := range map[string]*model.Type{
+		"every key":        own([]model.Index{signature(model.StringType, model.UnknownType)}),
+		"keys of a prefix": own([]model.Index{signature(template("x-"), model.StringType), signature(template("a"), model.StringType)}),
+		"unclosed":         model.Object(nil, []model.Index{signature(model.StringType, model.UnknownType)}),
+	} {
+		closed := model.Intersection(open, branches)
+
+		if key, rejected := model.RejectedRequired([]*model.Type{closed, object(prop("x-a", model.StringType, false))}); rejected {
+			t.Errorf("%s: required %q is rejected", name, key)
+		}
+
+		merged := model.Intersection(closed, object(key))
+		if merged.Kind != model.KindIntersection || len(merged.Members[0].Properties) != 1 {
+			t.Errorf("%s: lost the key of a later part: %s", name, merged.Key())
+		}
+	}
+
+	// Never values allow none of the keys, dropped or not
+	never := own([]model.Index{signature(template("x-"), model.NeverType)})
+	expectSame(t, model.Intersection(never, own(nil, prop("a", model.StringType, true)), object(key)), own(nil))
+
+	// One kept is not dropped
+	kept := signature(template("x-"), model.StringType)
+	expectSame(t, model.Intersection(own([]model.Index{kept, signature(template("y-"), model.StringType)}), own([]model.Index{kept})),
+		own([]model.Index{kept}))
+
+	// An object merged with the one that dropped the keys no longer allows them, unless it did too
+	narrow := own(nil, prop("a", model.StringType, true))
+	wide := own([]model.Index{signature(model.StringType, model.UnknownType)})
+	expectSame(t, model.Intersection(model.Intersection(wide, narrow), object(key)), narrow)
+}

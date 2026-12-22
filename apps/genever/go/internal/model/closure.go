@@ -12,8 +12,8 @@ type Closer struct {
 	// IsAllowed reports whether it allows a key a property of another part has: one it names, when it is closed to its
 	// own keys (ClosureOwn), or any otherwise.
 	IsAllowed func(name string) bool
-	// Keys are the keys of its index signatures: all the keys it allows beyond its properties, or the other parts' too
-	// when it is closed to the keys they evaluate.
+	// Keys are the keys of its index signatures, and of those it dropped: all the keys it allows beyond its properties,
+	// or the other parts' too when it is closed to the keys they evaluate.
 	Keys []*Type
 }
 
@@ -47,12 +47,13 @@ func isInTemplate(parts []TemplatePart, text string) bool {
 }
 
 // allowsKey reports whether a closed object allows a key: by a property, or an index signature that may match it,
-// unless its values are never.
+// unless its values are never, or one it dropped.
 func (t *Type) allowsKey(name string) bool {
 	return slices.ContainsFunc(t.Properties, func(property Property) bool { return property.Name == name }) ||
 		slices.ContainsFunc(t.Index, func(signature Index) bool {
 			return !signature.Value.Is(Never) && CanMatchPattern(signature.Key, name)
-		})
+		}) ||
+		slices.ContainsFunc(t.Dropped, func(key *Type) bool { return CanMatchPattern(key, name) })
 }
 
 // CloserOf reads what a closed part of an intersection allows: an object with a Closure or without index signatures,
@@ -68,6 +69,8 @@ func CloserOf(member *Type) (Closer, bool) {
 		for i, signature := range member.Index {
 			closer.Keys[i] = signature.Key
 		}
+
+		closer.Keys = append(closer.Keys, member.Dropped...)
 
 		if member.Closure == ClosureOwn {
 			closer.IsAllowed = member.allowsKey
@@ -127,9 +130,14 @@ func Admits(closers []Closer, part *Type, name string) bool {
 // same keys, or of every key. TypeScript and the struct apply every index signature a key matches, so one of keys a
 // closed part has none of would allow keys it doesn't.
 func AdmitsIndex(closers []Closer, part *Type, signature Index) bool {
+	return admitsKey(closers, part, signature.Key)
+}
+
+// admitsKey reports whether every closer but the part itself allows the keys of an index signature, by its key.
+func admitsKey(closers []Closer, part, key *Type) bool {
 	return !slices.ContainsFunc(closers, func(closer Closer) bool {
-		return closer.Member != part && !slices.ContainsFunc(closer.Keys, func(key *Type) bool {
-			return key.Is(String) || key.Key() == signature.Key.Key()
+		return closer.Member != part && !slices.ContainsFunc(closer.Keys, func(allowed *Type) bool {
+			return allowed.Is(String) || allowed.Key() == key.Key()
 		})
 	})
 }
@@ -139,7 +147,9 @@ func AdmitsIndex(closers []Closer, part *Type, signature Index) bool {
 // property is dropped, and a required one makes the object never, as `additionalProperties` reads only the
 // `properties` beside it. So `{ "allOf": [{ "properties": { "a": {} }, "additionalProperties": false },
 // { "properties": { "b": {} } }] }` allows only `a`. A part closed to the keys the others evaluate
-// (`unevaluatedProperties`) leaves their properties as they are.
+// (`unevaluatedProperties`) leaves their properties as they are. The object keeps the keys of the index signatures it
+// drops, as it allows them itself: of an object with `additionalProperties: true` beside a union of closed objects, the
+// keys left are those of the union, not only the properties beside `additionalProperties`.
 func closeTo(object *Type, closers []Closer) *Type {
 	properties := slices.DeleteFunc(slices.Clone(object.Properties), func(property Property) bool {
 		return !Admits(closers, object, property.Name)
@@ -158,7 +168,32 @@ func closeTo(object *Type, closers []Closer) *Type {
 		return object
 	}
 
-	return Closed(properties, index, object.Closure)
+	return closedDropping(object, properties, index, object.Closure)
+}
+
+// closedDropping is an object with some of its properties and index signatures, that still allows the keys of the index
+// signatures it dropped, now or before.
+func closedDropping(object *Type, properties []Property, index []Index, closure Closure) *Type {
+	closed := Closed(properties, index, closure)
+	closed.Dropped = slices.Clone(object.Dropped)
+
+	for _, signature := range object.Index {
+		if !signature.Value.Is(Never) && !slices.ContainsFunc(index, func(kept Index) bool { return kept.Key == signature.Key }) {
+			closed.Dropped = append(closed.Dropped, signature.Key)
+		}
+	}
+
+	return closed
+}
+
+// stillDropped are the dropped keys of an object, closed from original, that the other objects of its intersection allow
+// too. A union isn't merged with it, so it closes what is left by itself.
+func stillDropped(object, original *Type, closers []Closer) []*Type {
+	objects := slices.DeleteFunc(slices.Clone(closers), func(closer Closer) bool { return closer.Member.Kind != KindObject })
+
+	return slices.DeleteFunc(slices.Clone(object.Dropped), func(key *Type) bool {
+		return !admitsKey(objects, original, key)
+	})
 }
 
 // RejectedRequired returns the first property an object of an intersection requires that a part closed to its own
@@ -205,7 +240,7 @@ func closeMerged(typ *Type) *Type {
 	switch typ.Kind {
 	case KindObject:
 		if typ.Closure == ClosureEvaluated {
-			return Closed(typ.Properties, typ.Index, ClosureOwn)
+			return closedDropping(typ, typ.Properties, typ.Index, ClosureOwn)
 		}
 	case KindUnion, KindIntersection:
 		members := make([]*Type, len(typ.Members))

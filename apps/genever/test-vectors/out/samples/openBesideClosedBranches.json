@@ -1,0 +1,61 @@
+{
+  "schema": {
+    "type": "object",
+    "properties": {
+      "a": {
+        "type": "boolean"
+      }
+    },
+    "additionalProperties": true,
+    "anyOf": [
+      {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "boolean"
+          }
+        },
+        "additionalProperties": false,
+        "required": [
+          "a"
+        ]
+      },
+      {
+        "type": "object",
+        "properties": {
+          "b": {
+            "type": "string"
+          }
+        },
+        "additionalProperties": false
+      }
+    ]
+  },
+  "samples": [
+    {},
+    {
+      "a": true
+    },
+    {
+      "b": "b"
+    }
+  ],
+  "rejected": [
+    {
+      "value": {
+        "b": 1
+      }
+    },
+    {
+      "value": {
+        "c": 1
+      }
+    },
+    {
+      "value": {
+        "b": "b",
+        "c": 1
+      }
+    }
+  ]
+}
