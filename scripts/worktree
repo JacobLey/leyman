@@ -12,8 +12,9 @@ Usage: scripts/worktree <command> [args]
 Commands:
   new <branch> [--from <base>] [--no-open]
         Create a worktree for <branch> in <main checkout>-worktrees/ and open it in
-        your editor's devcontainer. Checks out <branch> if it exists, otherwise
-        creates it from <base> (default: the current HEAD). --no-open only prints.
+        your editor's devcontainer. Checks out <branch> if it exists. Otherwise
+        creates it: from <base> if given, else from origin's <branch> as last
+        fetched, tracking it, else from the current HEAD. --no-open only prints.
         Run it from the main checkout: it refuses inside a worktree.
   open <branch|path> [--local] [--print]
         Open a worktree in your editor, directly inside its devcontainer
@@ -25,7 +26,8 @@ Commands:
         Run a shell (or command) in a worktree's devcontainer, starting it if needed.
   rm <branch|path> [--delete-branch] [--force]
         Stop the worktree's devcontainer, remove the worktree, and optionally
-        delete its branch.
+        delete its branch. Refuses, before stopping anything, a worktree with
+        uncommitted changes, unless --force discards them.
   list
         List worktrees.
 
@@ -115,7 +117,7 @@ require_devcontainer_cli() {
 }
 
 cmd_new() {
-    local branch='' base=HEAD open=true
+    local branch='' base='' open=true
     while [ $# -gt 0 ]; do
         case "$1" in
         --from) base="${2:?--from requires a value}"; shift 2 ;;
@@ -139,8 +141,10 @@ cmd_new() {
 
     if git show-ref --verify --quiet "refs/heads/$branch"; then
         git worktree add "$path" "$branch"
+    elif [ -z "$base" ] && git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+        git worktree add --track -b "$branch" "$path" "origin/$branch"
     else
-        git worktree add -b "$branch" "$path" "$base"
+        git worktree add -b "$branch" "$path" "${base:-HEAD}"
     fi
     echo "Created $path"
 
@@ -231,6 +235,12 @@ cmd_rm() {
     [ "$path" != "$main_checkout" ] || die 'refusing to remove the main checkout'
     if [ "$path" = "$(git rev-parse --show-toplevel)" ]; then
         die 'refusing to remove the worktree you are in (and possibly its running container)'
+    fi
+
+    # `git worktree remove` refuses this too, but by then the devcontainer would be gone
+    if [ "$force" = false ] && [ -n "$(git -C "$path" status --porcelain)" ]; then
+        git -C "$path" status --short >&2
+        die "$path has uncommitted changes: commit them, or discard them with --force"
     fi
 
     local branch
