@@ -22,8 +22,8 @@ import { beforeEach, suite } from 'mocha-chain';
 suite('Counter', () => {
     const withCounter = beforeEach(() => ({ counter: new Counter() }));
 
-    withCounter.test('starts at zero', ({ counter }) => {
-    //                                    ^?
+    withCounter.test('counts from one', ({ counter }) => {
+    //                                     ^?
         expect(counter.increment()).to.equal(1);
     });
 });

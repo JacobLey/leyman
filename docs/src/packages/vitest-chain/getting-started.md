@@ -23,7 +23,7 @@ yarn add -D vitest-chain
 :::
 
 ::: tip
-vitest-chain wraps Vitest, which is a peer dependency. It is ESM only.
+vitest-chain wraps Vitest, which is a peer dependency. It is ESM only, for Node.js 22.12 or later.
 :::
 
 ## Run hooks in order
