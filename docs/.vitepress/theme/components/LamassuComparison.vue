@@ -67,7 +67,7 @@ const count = (value: number): string => value.toLocaleString('en-US');
             Last run {{ ranOn }}, at commit
             <a :href="`https://github.com/JacobLey/leyman/commit/${report.commit}`">
                 <code>{{ report.commit.slice(0, 8) }}</code>
-            </a>. The behaviour cases ran on {{ count(report.settings.smallDocuments) }} documents, and the
+            </a>. The behavior cases ran on {{ count(report.settings.smallDocuments) }} documents, and the
             search and cost cases on {{ count(report.settings.scaledDocuments) }}.
         </p>
 

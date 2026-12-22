@@ -76,7 +76,7 @@ visible, err := envelopes.Filter(ctx, gate, []Document{
 
 ## Where Go differs
 
-- Every call takes a `context.Context`. Loaders run under `context.WithoutCancel` of the call that started them, so one call cancelled stops waiting without failing the others that share the load. Give a loader's query its own bound, such as a statement timeout.
+- Every call takes a `context.Context`. Loaders run under `context.WithoutCancel` of the call that started them, so one call canceled stops waiting without failing the others that share the load. Give a loader's query its own bound, such as a statement timeout.
 - A gate's calls may run in several goroutines at once. A load another call started is awaited rather than repeated, and so is a delegation's standing another call is deciding. The audit sink gets one call's entries in order, but two calls may call it at the same time, so it must be safe for concurrent use.
 - `LoadConcurrency` is `loadConcurrency`, with zero meaning the default, 1. At 1, loaders bound to one `pgx.Tx`, which runs a query at a time, are safe as long as the gate's calls aren't made at once. A call whose context ends returns at once, without starting the scope's remaining loads.
 - An error from your own code inside a gate error stays reachable: when a cursor's `open` fails, the usage error wraps what it returned, so `errors.Is(err, context.Canceled)` and `errors.As` see it.

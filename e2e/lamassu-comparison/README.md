@@ -22,7 +22,7 @@ The cases, in [`src/libraries/`](./src/libraries/) per tool and described in [`s
 - **A write that would hide the row from its writer:** dee sees a document through a share of its folder and files it in the folder above, which isn't shared with her. The demo's policy has no such write, so [`src/policy.ts`](./src/policy.ts) has the demo's read rules with writes of its own.
 - **Queries per page** and **time to decide 50 rows:** where lamassu loses. It loads each row fact in a query of its own, where RLS and ZenStack put the policy in the page's one query, and CASL decides the same 50 rows in a fraction of the time.
 
-The behaviour cases run on a small dataset ([`src/seed.ts`](./src/seed.ts)) after the demo's `schema.sql`. The search and cost cases run on the demo's bench seed, with a body of random words and a full-text index added. Every run creates its own databases on the server `DATABASE_URL` points at, and drops them when it is done.
+The behavior cases run on a small dataset ([`src/seed.ts`](./src/seed.ts)) after the demo's `schema.sql`. The search and cost cases run on the demo's bench seed, with a body of random words and a full-text index added. Every run creates its own databases on the server `DATABASE_URL` points at, and drops them when it is done.
 
 Tests only assert lamassu's own results, and none of its times: another tool's results are what the report shows, and one behaving differently, failing or slowing down is a result, which fails nothing. A case a tool has nothing to run for has a note instead, marked in the report as not run.
 

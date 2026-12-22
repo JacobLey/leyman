@@ -12,7 +12,7 @@ Learned making a procedural world generator about 20x faster at half the memory,
 1. **Write down budgets from a load.** Say what load is assumed ("1,000 actors at 1 event a minute"), and what each operation may cost there. Mark assumed numbers as assumed. A budget is what says when to stop.
 2. **Bench before touching anything.** A command printing JSON, never in CI, repeating within about 10%. Record the baseline.
 3. **Make the bench's access pattern real.** Many actors scattered over the data, not one actor repeated. One walker repeated hits every cache and looks fine, while 300 scattered walkers evict each other's entries. The biggest win of that refactor showed up only under that load, and wasn't in the plan.
-4. **Pin behaviour first, in its own commit.** Generated vectors or golden outputs covering the paths being changed. During the refactor, any diff there is a bug, not a regeneration. Anything that really must change output goes in a separate commit.
+4. **Pin behavior first, in its own commit.** Generated vectors or golden outputs covering the paths being changed. During the refactor, any diff there is a bug, not a regeneration. Anything that really must change output goes in a separate commit.
 5. **Change one thing, rerun, keep the numbers.** Drop any change that doesn't pay for its complexity. Budget met means stop, including for planned items.
 6. **Reach for new languages, workers and services last.** Each adds a permanent cost. Measure what TypeScript can do first: that refactor needed none of them.
 

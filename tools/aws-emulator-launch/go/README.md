@@ -33,7 +33,7 @@ func TestMain(m *testing.M) {
 }
 ```
 
-`Launch` runs the emulator on a free port (`-p 0`) of 127.0.0.1 (`-b 127.0.0.1`, the address its certificate covers), authentication on (`-a on`), an idle timeout, and telemetry off (`-t off`), and returns once it has logged the line that says it serves requests. Telemetry has no option, since `-t on` can't override `EMULATOR_TELEMETRY` or the emulator's config file anyway: to run the emulator with telemetry, start it from its own command line instead. Cancelling its context stops the start, but not an emulator that already started, which runs until `Stop`.
+`Launch` runs the emulator on a free port (`-p 0`) of 127.0.0.1 (`-b 127.0.0.1`, the address its certificate covers), authentication on (`-a on`), an idle timeout, and telemetry off (`-t off`), and returns once it has logged the line that says it serves requests. Telemetry has no option, since `-t on` can't override `EMULATOR_TELEMETRY` or the emulator's config file anyway: to run the emulator with telemetry, start it from its own command line instead. Canceling its context stops the start, but not an emulator that already started, which runs until `Stop`.
 
 | `Options` field | Default          | Description                                                                                                                      |
 | --------------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |

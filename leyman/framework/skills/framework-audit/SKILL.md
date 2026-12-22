@@ -37,21 +37,21 @@ Install the package from its tarball (`pnpm pack`) in a scratch project and do o
 
 ### Comments
 
-- A comment states what the code does and why. Surprising behaviour links its justification: a spec, or a permalink to the upstream lines.
+- A comment states what the code does and why. Surprising behavior links its justification: a spec, or a permalink to the upstream lines.
 - No history ("this used to…"): that belongs in commit messages.
 - Every workaround in code says what ends it: `@ts-expect-error`, a skipped test, a version pinned in code, a disabled check.
 
 ### Tests
 
-- Tests import the package by its name and test behaviour through its public API.
+- Tests import the package by its name and test behavior through its public API.
 - Errors and edge values (empty, `null`, 0, the limits) are covered, not only the happy path.
-- Coverage comes from assertions on behaviour, not from calls that assert nothing.
+- Coverage comes from assertions on behavior, not from calls that assert nothing.
 - No sleeps, wall-clock time or order between tests.
 
 ### Versions
 
 - Pending changesets bump by what changed: a major only for a meaningful change, a bug fix a patch.
-- A breaking change offers an `unsafe`-prefixed option that restores the old behaviour, and data written by an earlier version stays readable.
+- A breaking change offers an `unsafe`-prefixed option that restores the old behavior, and data written by an earlier version stays readable.
 
 ## Report
 

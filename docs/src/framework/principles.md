@@ -21,7 +21,7 @@ Audits and reviews flag anything that misses one of these.
 
 - A **major** is for a meaningful change. A bug fix is a patch, a minor at most, even when correcting a wrong type breaks someone's compile.
 - Ship the non-breaking part first. Put breaking changes in their own commits, so they go out together in one major.
-- Every breaking change offers an explicit, `unsafe`-prefixed option that restores the old behaviour, so migrating means setting one option rather than rewriting code.
+- Every breaking change offers an explicit, `unsafe`-prefixed option that restores the old behavior, so migrating means setting one option rather than rewriting code.
 - Data written by an earlier version stays readable.
 - A change limited to something not yet released isn't breaking. Before calling something breaking, check what has actually shipped.
 
@@ -53,7 +53,7 @@ A list or table that comes entirely from data (package tables, path lists, index
 
 ## Comments state the contract
 
-A comment says what the code does and why. Where behaviour is surprising, link the justification: a spec, or the exact upstream source lines as a permalink. History ("this used to…", "upstream did…") goes in the commit message, not the code.
+A comment says what the code does and why. Where behavior is surprising, link the justification: a spec, or the exact upstream source lines as a permalink. History ("this used to…", "upstream did…") goes in the commit message, not the code.
 
 ## Every workaround says when it ends
 

@@ -6,7 +6,7 @@ Test coverage says which lines ran during the tests, not whether any test would 
 
 Every package here has 100% coverage, so a survivor is never code that didn't run. It is a line that ran without any test checking what it did: an error message never asserted, a promise never awaited by a test, a check that a later check makes redundant.
 
-`@leyman/mutation` runs [StrykerJS](https://stryker-mutator.io/) on one package at a time, with the configuration worked out from the package's files, so a package opts in with one target and nothing else. It's on demand: a run takes seconds to minutes and its result needs judgement, so it is in no stage of the lifecycle and never in `verify`.
+`@leyman/mutation` runs [StrykerJS](https://stryker-mutator.io/) on one package at a time, with the configuration worked out from the package's files, so a package opts in with one target and nothing else. It's on demand: a run takes seconds to minutes and its result needs judgment, so it is in no stage of the lifecycle and never in `verify`.
 
 ## Running it
 
