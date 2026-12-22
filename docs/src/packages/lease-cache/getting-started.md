@@ -35,7 +35,8 @@ import { Redis } from 'ioredis';
 import { LeaseCache } from 'lease-cache';
 
 const cache = new LeaseCache({
-    connection: new Redis('redis://valkey:6379'),
+    // Commands fail after 500 ms when Valkey is down, rather than wait for it
+    connection: new Redis('redis://valkey:6379', { commandTimeout: 500 }),
     prefix: 'users',
     // How long a loaded value is cached
     ttlMs: 60_000,
@@ -48,7 +49,7 @@ const cache = new LeaseCache({
 });
 ```
 
-The connection only needs an `eval` method, so an ioredis (or iovalkey) `Redis` or `Cluster` fits as it is. For node-redis or Valkey GLIDE, see [Clients](/packages/lease-cache/guides/clients). The cache never closes it, so it can be shared with anything else using the server.
+The connection only needs an `eval` method, so an ioredis (or iovalkey) `Redis` or `Cluster` fits as it is. For node-redis or Valkey GLIDE, and why each needs a time limit, see [Clients](/packages/lease-cache/guides/clients). The cache never closes it, so it can be shared with anything else using the server.
 
 ## Read through it
 

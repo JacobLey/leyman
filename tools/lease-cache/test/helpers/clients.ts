@@ -7,9 +7,17 @@ import { createClient } from 'redis';
 /**
  * The devcontainer runs Valkey as a sidecar under this hostname, and Dagger binds its service under the same one.
  */
-const host = 'valkey';
-const port = 6379;
+const valkey = { host: 'valkey', port: 6379 };
 const database = 5;
+
+export interface ConnectOptions {
+    readonly host: string;
+    readonly port: number;
+    /**
+     * How long a command waits for Valkey, in milliseconds.
+     */
+    readonly limitMs: number;
+}
 
 export interface TestClient {
     readonly connection: LeaseCacheConnection;
@@ -18,7 +26,10 @@ export interface TestClient {
 
 export interface ClientFactory {
     readonly name: string;
-    readonly connect: () => Promise<TestClient>;
+    /**
+     * Connects to the test server, unless told otherwise.
+     */
+    readonly connect: (options?: Partial<ConnectOptions>) => Promise<TestClient>;
 }
 
 /**
@@ -36,41 +47,61 @@ const splitArgs = (
     return { keys: strings.slice(0, numKeys), rest: strings.slice(numKeys) };
 };
 
+const defaults: ConnectOptions = { ...valkey, limitMs: 500 };
+
 /**
- * Every client the README documents, connected to the test server. ioredis and iovalkey fit as they are; node-redis
- * and Valkey GLIDE through the adapters the README shows.
+ * Commands report their own failures. A connection's errors are only here so that clients don't throw or log them.
+ */
+const ignoreError = (): void => {};
+
+/**
+ * Every client the README documents, with the options it shows. ioredis and iovalkey fit as they are; node-redis and
+ * Valkey GLIDE through the adapters the README shows.
  */
 export const clients: readonly ClientFactory[] = [
     {
         name: 'ioredis',
-        connect: async (): Promise<TestClient> => {
-            const client = new Redis({ host, port, db: database });
+        connect: async (options?: Partial<ConnectOptions>): Promise<TestClient> => {
+            const { limitMs, ...address } = { ...defaults, ...options };
+            const client = new Redis({ ...address, db: database, commandTimeout: limitMs });
+            client.on('error', ignoreError);
             return {
                 connection: client,
                 close: async () => {
-                    await client.quit();
+                    client.disconnect();
                 },
             };
         },
     },
     {
         name: 'iovalkey',
-        connect: async (): Promise<TestClient> => {
-            const client = new Valkey({ host, port, db: database });
+        connect: async (options?: Partial<ConnectOptions>): Promise<TestClient> => {
+            const { limitMs, ...address } = { ...defaults, ...options };
+            const client = new Valkey({ ...address, db: database, commandTimeout: limitMs });
+            client.on('error', ignoreError);
             return {
                 connection: client,
                 close: async () => {
-                    await client.quit();
+                    client.disconnect();
                 },
             };
         },
     },
     {
         name: 'node-redis',
-        connect: async (): Promise<TestClient> => {
-            const client = await createClient({
+        connect: async (options?: Partial<ConnectOptions>): Promise<TestClient> => {
+            const { host, port, limitMs } = { ...defaults, ...options };
+            const client = createClient({
                 url: `redis://${host}:${port}/${database}`,
-            }).connect();
+                commandOptions: { timeout: limitMs },
+                pingInterval: limitMs * 2,
+                socket: {
+                    socketTimeout: limitMs * 4,
+                    reconnectStrategy: retries => Math.min(retries * 50, 2000),
+                },
+            });
+            client.on('error', ignoreError);
+            await client.connect();
             const connection: LeaseCacheConnection = {
                 eval: async (script, numKeys, ...args) => {
                     const { keys, rest } = splitArgs(numKeys, args);
@@ -87,10 +118,12 @@ export const clients: readonly ClientFactory[] = [
     },
     {
         name: 'Valkey GLIDE',
-        connect: async (): Promise<TestClient> => {
+        connect: async (options?: Partial<ConnectOptions>): Promise<TestClient> => {
+            const { limitMs, ...address } = { ...defaults, ...options };
             const client = await GlideClient.createClient({
-                addresses: [{ host, port }],
+                addresses: [address],
                 databaseId: database,
+                requestTimeout: limitMs,
             });
             // GLIDE loads each script once and runs it by hash. Scripts must be released, so keep one per source.
             const scripts = new Map<string, Script>();

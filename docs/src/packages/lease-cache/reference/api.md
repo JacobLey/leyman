@@ -16,7 +16,7 @@ description: LeaseCache, its options, get, read and invalidate, its errors, and 
 | `waitMs`        | `number`                                        | —         | How long a reader waits on another's load before loading itself. It then caches nothing, as it holds no lease. Bounds how long a stuck load can stall everyone else.                                                                               |
 | `staleMs`       | `number`                                        | `0` (off) | After `invalidate()`, how long the old value is kept as stale. A reader that would wait on another's load returns it instead. See [Serving stale values](/packages/lease-cache/guides/invalidation#serving-stale-values-while-the-next-load-runs). |
 | `onWait`        | `(key: string) => void`                         | —         | Called once for each read that finds another reader loading the key, and waits on it. For example, to count the loads that leases saved.                                                                                                           |
-| `onUnavailable` | `(error: unknown, key: string) => void`         | —         | Called when Valkey fails. Given, a read loads the value without caching it rather than reject, so reads keep working while Valkey is down. See [`read`](#cache-read-key-load-options).                                                             |
+| `onUnavailable` | `(error: unknown, key: string) => void`         | —         | Called when Valkey fails. Given, a read loads the value without caching it rather than reject, so reads keep working while Valkey is down. The client has to give up first: see [When Valkey is down](/packages/lease-cache/guides/clients#when-valkey-is-down).                                                             |
 
 Durations are rounded up to whole milliseconds, as Valkey takes. Each must be a finite number above 0, except `waitMs` and `staleMs`, which may be 0: otherwise the constructor throws [`LeaseCacheDurationError`](#errors).
 
@@ -115,8 +115,11 @@ The one command the cache needs: `eval(script: string, numKeys: number, ...args:
 import { Cluster, Redis } from 'ioredis';
 import type { LeaseCacheConnection } from 'lease-cache';
 
-const single: LeaseCacheConnection = new Redis('redis://valkey:6379');
-const cluster: LeaseCacheConnection = new Cluster([{ host: 'valkey', port: 6379 }]);
+const single: LeaseCacheConnection = new Redis('redis://valkey:6379', { commandTimeout: 500 });
+const cluster: LeaseCacheConnection = new Cluster([{ host: 'valkey', port: 6379 }], {
+    enableOfflineQueue: false,
+    redisOptions: { commandTimeout: 500 },
+});
 ```
 
 The keys of each value share a hash tag (`<prefix>:{<key>}:...`), so on a cluster they live on the same node, which the scripts need. That's why a key can't be empty or start with `}` (its tag would be empty), and the prefix can't contain `{` (it would change the tag).

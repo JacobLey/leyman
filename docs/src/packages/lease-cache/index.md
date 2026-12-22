@@ -26,7 +26,8 @@ import { Redis } from 'ioredis';
 import { LeaseCache } from 'lease-cache';
 
 const cache = new LeaseCache({
-    connection: new Redis('redis://valkey:6379'),
+    // Commands fail after 500 ms when Valkey is down, rather than wait for it
+    connection: new Redis('redis://valkey:6379', { commandTimeout: 500 }),
     prefix: 'users',
     ttlMs: 60_000,
     leaseMs: 5000,

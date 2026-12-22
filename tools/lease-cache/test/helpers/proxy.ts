@@ -2,7 +2,7 @@ import type { AddressInfo, Socket } from 'node:net';
 import { once } from 'node:events';
 import { connect, createServer } from 'node:net';
 
-export interface DroppingProxy {
+export interface FaultyProxy {
     readonly port: number;
     /**
      * Drops the connection in place of the next reply, once Valkey has run the command.
@@ -12,17 +12,22 @@ export interface DroppingProxy {
      * Number of connections dropped so far.
      */
     readonly dropped: () => number;
+    /**
+     * Stops passing anything on, while every connection stays open.
+     */
+    readonly silence: () => void;
     readonly close: () => Promise<void>;
 }
 
 /**
- * A server in front of Valkey that can lose a reply along with its connection, as a failover or a network fault does.
- * A client that resends the command then runs it twice.
+ * A server in front of Valkey that can fail as a network does: lose a reply along with its connection, so that a client
+ * that resends the command runs it twice, or go silent.
  *
  * @returns Proxy, listening on localhost
  */
-export const droppingProxy = async (): Promise<DroppingProxy> => {
+export const faultyProxy = async (): Promise<FaultyProxy> => {
     let isDropping = false;
+    let isSilent = false;
     let dropped = 0;
     const sockets = new Set<Socket>();
     const server = createServer(client => {
@@ -40,7 +45,9 @@ export const droppingProxy = async (): Promise<DroppingProxy> => {
             socket.on('error', () => {});
         }
         client.on('data', command => {
-            valkey.write(command);
+            if (!isSilent) {
+                valkey.write(command);
+            }
         });
         valkey.on('data', reply => {
             if (isDropping) {
@@ -60,6 +67,9 @@ export const droppingProxy = async (): Promise<DroppingProxy> => {
             isDropping = true;
         },
         dropped: () => dropped,
+        silence: () => {
+            isSilent = true;
+        },
         close: async () => {
             for (const socket of sockets) {
                 socket.destroy();

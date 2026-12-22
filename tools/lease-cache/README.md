@@ -71,7 +71,8 @@ import { Redis } from 'ioredis';
 import { LeaseCache } from 'lease-cache';
 
 const cache = new LeaseCache({
-    connection: new Redis('redis://valkey:6379'),
+    // Commands fail after 500 ms when Valkey is down, rather than wait for it
+    connection: new Redis('redis://valkey:6379', { commandTimeout: 500 }),
     prefix: 'users',
     ttlMs: 60_000,
     leaseMs: 5000,
@@ -88,15 +89,19 @@ await cache.invalidate(`user:${id}`);
 
 ## Clients
 
-The cache only needs `eval`, so it works with any Valkey or Redis client. Each of the clients below is tested against Valkey.
+The cache only needs `eval`, so it works with any Valkey or Redis client. Each of the clients below is tested against Valkey, with the options shown.
+
+Those options limit how long a command waits when Valkey is down. The cache relies on its client to say that a command failed, and most clients wait a long time by default (see [When Valkey is down](#when-valkey-is-down)).
 
 **ioredis** and **iovalkey** (the Valkey community's fork of ioredis) fit as they are, `Redis` and `Cluster` alike:
 
 ```ts
 import { Redis } from 'iovalkey'; // or 'ioredis'
 
-const connection = new Redis('redis://valkey:6379');
+const connection = new Redis('redis://valkey:6379', { commandTimeout: 500 });
 ```
+
+On a `Cluster`, a command first waits for the cluster to be ready, which `commandTimeout` doesn't limit. Give it `{ enableOfflineQueue: false, redisOptions: { commandTimeout: 500 } }`, and wait for its `ready` event before the first read.
 
 **node-redis** (`redis`) takes keys and arguments in an options object:
 
@@ -104,7 +109,17 @@ const connection = new Redis('redis://valkey:6379');
 import type { LeaseCacheConnection } from 'lease-cache';
 import { createClient } from 'redis';
 
-const client = await createClient({ url: 'redis://valkey:6379' }).connect();
+const client = createClient({
+    url: 'redis://valkey:6379',
+    // How long a command waits to be sent
+    commandOptions: { timeout: 500 },
+    // Closes a connection that stays silent, which the pings prevent while Valkey answers, then connects again
+    pingInterval: 1000,
+    socket: { socketTimeout: 2000, reconnectStrategy: retries => Math.min(retries * 50, 2000) },
+});
+// node-redis throws a connection error nobody listens to
+client.on('error', console.error);
+await client.connect();
 const connection: LeaseCacheConnection = {
     eval: async (script, numKeys, ...args) => {
         const strings = args.map(String);
@@ -122,7 +137,10 @@ const connection: LeaseCacheConnection = {
 import { GlideClient, Script } from '@valkey/valkey-glide';
 import type { LeaseCacheConnection } from 'lease-cache';
 
-const client = await GlideClient.createClient({ addresses: [{ host: 'valkey', port: 6379 }] });
+const client = await GlideClient.createClient({
+    addresses: [{ host: 'valkey', port: 6379 }],
+    requestTimeout: 500,
+});
 // lease-cache uses a handful of fixed scripts, so these live as long as the client
 const scripts = new Map<string, Script>();
 const connection: LeaseCacheConnection = {
@@ -158,6 +176,16 @@ Values are stored as JSON. `null` is cached like any other value, so a row that 
 ## When Valkey is down
 
 By default, a read rejects with Valkey's error, so the cache is exactly as available as Valkey. If you pass `onUnavailable`, a read that hits a Valkey error reports it to that callback, then loads the value and returns it without caching it (`source: 'unavailable'`). Reads keep working that way, but every one of them goes to the source of truth, on every instance, until Valkey is back. If a value was already loaded when Valkey failed, it is returned rather than loaded again.
+
+The cache only knows that Valkey failed once its client says so, and by default most clients wait for Valkey to come back first. Until they give up, a read hangs, with `onUnavailable` or without. So limit how long the client waits, as the examples in [Clients](#clients) do:
+
+| Client            | By default, while Valkey is down                                                                                                                        | Option                                                                   |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| ioredis, iovalkey | A command waits for 20 reconnections: over a minute with ioredis 6, 10 seconds with iovalkey. If Valkey accepts it but never answers, it waits forever. | `commandTimeout`                                                         |
+| node-redis        | A command waits 5 seconds to be sent. If Valkey accepts it but never answers, it waits forever.                                                         | `commandOptions.timeout`, and `socket.socketTimeout` with `pingInterval` |
+| Valkey GLIDE      | A command fails after 250 ms.                                                                                                                           | `requestTimeout`                                                         |
+
+Pick a limit well above how long Valkey takes to answer, and below how long a caller can wait.
 
 `invalidate()` rejects either way. If an invalidation didn't happen, the old value is still cached once Valkey comes back, so the caller needs to know.
 

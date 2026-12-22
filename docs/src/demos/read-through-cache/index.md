@@ -4,7 +4,7 @@ description: A read-through cache on Valkey built from BentoCache and lease-cach
 # @manual-end frontmatter
 ---
 
-<!-- @generated-signature v1:ff6726d0055307deaa525d562618b5c7 Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
+<!-- @generated-signature v1:34ea9d97b79ad6bde4ffed935fc750e0 Generated from demos/read-through-cache/README.md by docs/scripts/populate-docs.mjs (nx run @leyman/docs:populate-docs). Edit demos/read-through-cache/README.md instead, and the description only here. -->
 
 # Read-through cache
 
@@ -28,7 +28,8 @@ declare const id: number;
 import { createReadThroughCache } from '@leyman/demo-read-through-cache';
 import { Redis } from 'ioredis';
 
-const valkey = new Redis('redis://valkey:6379');
+// Commands fail after 500 ms when Valkey is down, rather than wait for it
+const valkey = new Redis('redis://valkey:6379', { commandTimeout: 500 });
 
 const { cache, close } = createReadThroughCache({
     connection: valkey,

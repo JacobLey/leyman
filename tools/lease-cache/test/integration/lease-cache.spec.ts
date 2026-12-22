@@ -17,7 +17,7 @@ import {
 import { before, suite, test } from 'mocha-chain';
 import { clients } from '#test/helpers/clients.js';
 import { controlledLoader } from '#test/helpers/loader.js';
-import { droppingProxy } from '#test/helpers/proxy.js';
+import { faultyProxy } from '#test/helpers/proxy.js';
 
 suite('LeaseCache', () => {
     test('Accepts ioredis and iovalkey connections', () => {
@@ -281,7 +281,7 @@ suite('LeaseCache', () => {
     withValkey.test(
         'Loads when the connection drops before the reply that gives it the lease',
         async () => {
-            const proxy = await droppingProxy();
+            const proxy = await faultyProxy();
             const dropped = new Redis({ host: '127.0.0.1', port: proxy.port, db: 5 });
             try {
                 await dropped.ping();
@@ -312,6 +312,35 @@ suite('LeaseCache', () => {
             const withClient = withValkey.before(async () => ({ client: await connect() }));
             withClient.after(async ({ client }) => {
                 await client.close();
+            });
+
+            test('Loads without Valkey once it stops answering, with the options the README shows', async () => {
+                const proxy = await faultyProxy();
+                const { connection, close } = await connect({
+                    host: '127.0.0.1',
+                    port: proxy.port,
+                    limitMs: 50,
+                });
+                try {
+                    const cache = new LeaseCache({
+                        connection,
+                        prefix: `test-${randomUUID()}`,
+                        ttlMs: 60_000,
+                        leaseMs: 60_000,
+                        pollMs: 1,
+                        waitMs: 60_000,
+                        onUnavailable: () => {},
+                    });
+                    await cache.invalidate('key');
+
+                    proxy.silence();
+                    const read = await cache.read('key', async () => 'value');
+
+                    expect(read).to.include({ value: 'value', source: 'unavailable' });
+                } finally {
+                    await close();
+                    await proxy.close();
+                }
             });
 
             const withConnection = withClient.beforeEach(({ client: { connection } }) => {

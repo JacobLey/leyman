@@ -41,6 +41,9 @@ export type JsonValue<T> = [T] extends [Json]
 
 /**
  * The one command needed from a Valkey (or Redis) client. An ioredis `Redis` or `Cluster` fits as is.
+ *
+ * A read waits for `eval` to settle, however long that takes, so set the client's own time limit (`commandTimeout` for
+ * ioredis): by default, most clients wait for Valkey to come back.
  */
 export interface LeaseCacheConnection {
     eval: (script: string, numKeys: number, ...args: (number | string)[]) => Promise<unknown>;

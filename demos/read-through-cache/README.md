@@ -19,7 +19,8 @@ declare const id: number;
 import { createReadThroughCache } from '@leyman/demo-read-through-cache';
 import { Redis } from 'ioredis';
 
-const valkey = new Redis('redis://valkey:6379');
+// Commands fail after 500 ms when Valkey is down, rather than wait for it
+const valkey = new Redis('redis://valkey:6379', { commandTimeout: 500 });
 
 const { cache, close } = createReadThroughCache({
     connection: valkey,
