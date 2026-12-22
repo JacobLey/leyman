@@ -407,7 +407,7 @@
         "{workspaceRoot}/**/package.json",
         "{workspaceRoot}/**/*.md",
         "!{workspaceRoot}/**/CHANGELOG.md",
-        "{workspaceRoot}/docs/.vitepress/projects.ts"
+        "{workspaceRoot}/**/.vitepress/projects.ts"
       ],
       "outputs": [],
       "dependsOn": [
