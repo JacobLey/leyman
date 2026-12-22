@@ -127,6 +127,27 @@ suite('Built-in types', () => {
         });
     });
 
+    suite('Characters that look like whitespace but are not in XML', () => {
+        const spaces = ['\u{A0}', '\u{FEFF}', '\u{2028}', '\u{3000}'];
+
+        test('Are kept in a token', () => {
+            expectValues(
+                x.token(),
+                spaces.map(space => [` ${space}a${space} `, `${space}a${space}`])
+            );
+        });
+
+        test('Make a value of another type invalid', () => {
+            for (const type of [x.int(), x.boolean(), x.date(), x.token({ enumeration: ['1'] })]) {
+                expectInvalid(
+                    type,
+                    spaces.map(space => `${space}1`),
+                    /is not (?:a valid|one of)/v
+                );
+            }
+        });
+    });
+
     suite('Integers', () => {
         test('Reads an integer with a sign and leading zeros', () => {
             expectValues(x.int(), [

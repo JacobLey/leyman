@@ -43,7 +43,7 @@ import {
 import { ShapeConflictError } from '#internal/lib/schema/check.js';
 import { compileElement } from '#internal/lib/schema/compile.js';
 import { parseIdentityPaths } from '#internal/lib/schema/identity.js';
-import { InvalidValueError } from '#internal/lib/simple/builtins.js';
+import { InvalidValueError, processWhitespace } from '#internal/lib/simple/builtins.js';
 import { bigIntegerKinds, compileSimple } from '#internal/lib/simple/compile-simple.js';
 import { xmlNamespace } from '#internal/lib/xml/nodes.js';
 import {
@@ -454,7 +454,7 @@ const checkAttributeName = (at: Located, nameAttribute: XmlAttributeNode): strin
  */
 const readNamespaceConstraint = (at: Located, construct: Construct): Wildcard => {
     const attribute = construct.attributes.get('namespace');
-    const value = attribute ? attribute.value.trim() : '##any';
+    const value = attribute ? processWhitespace(attribute.value, 'collapse') : '##any';
     const { targetNamespace } = at.doc;
     if (value === '##any') {
         return { mode: 'any' };
@@ -464,7 +464,7 @@ const readNamespaceConstraint = (at: Located, construct: Construct): Wildcard =>
         return { mode: 'not', namespaces: new Set([targetNamespace, null]) };
     }
     const namespaces = new Set<string | null>();
-    const tokens = value.split(/[\t\n\r ]+/v).filter(Boolean);
+    const tokens = value.split(' ').filter(Boolean);
     for (const token of tokens) {
         if (token === '##targetNamespace') {
             namespaces.add(targetNamespace);

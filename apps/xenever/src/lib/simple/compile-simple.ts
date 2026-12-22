@@ -3,6 +3,7 @@ import type { QNameValue } from '#internal/lib/schema/infer.js';
 import type { AtomicKind, BigIntegerKind, DateKind } from '#internal/lib/schema/ir.js';
 import type { Builtin, BuiltinValue, Namespaces, Whitespace } from './builtins.js';
 import type { Decimal } from './decimal.js';
+import { quoted } from '#internal/lib/quoted.js';
 import { rethrowUnless } from '#internal/lib/rethrow-unless.js';
 import {
     checkArray,
@@ -316,7 +317,7 @@ const compileEnumerationKeys = (
  * @throws {InvalidValueError} always
  */
 const notEnumerated = (lexical: string): never => {
-    throw new InvalidValueError(`${JSON.stringify(lexical)} is not one of the enumerated values`);
+    throw new InvalidValueError(`${quoted(lexical)} is not one of the enumerated values`);
 };
 
 /**
@@ -342,7 +343,7 @@ const compilePatterns = (value: unknown, path: string): ((lexical: string) => vo
         for (const { pattern, regExp } of patterns) {
             if (!regExp.test(lexical)) {
                 throw new InvalidValueError(
-                    `${JSON.stringify(lexical)} does not match the pattern ${JSON.stringify(pattern)}`
+                    `${quoted(lexical)} does not match the pattern ${JSON.stringify(pattern)}`
                 );
             }
         }
@@ -399,9 +400,7 @@ const checkLength = (length: number, check: LengthCheck, text: string): void => 
     } else if (check.max === Number.POSITIVE_INFINITY) {
         allowed = `at least ${check.min}`;
     }
-    throw new InvalidValueError(
-        `${JSON.stringify(text)} has length ${length}, expected ${allowed}`
-    );
+    throw new InvalidValueError(`${quoted(text)} has length ${length}, expected ${allowed}`);
 };
 
 /**
@@ -710,13 +709,13 @@ const compileAtomic = (type: Readonly<Record<string, unknown>>, path: string): C
                 // NaN compares as neither smaller nor larger, so fails every range facet.
                 if (!isInRange(facet, comparison)) {
                     throw new InvalidValueError(
-                        `${JSON.stringify(read.lexical)} is outside \`${facet}\` ${written}`
+                        `${quoted(read.lexical)} is outside \`${facet}\` ${written}`
                     );
                 }
             }
             if (totalDigitsFacet !== undefined && totalDigits(read.decimal!) > totalDigitsFacet) {
                 throw new InvalidValueError(
-                    `${JSON.stringify(read.lexical)} has more than \`totalDigits\` ${totalDigitsFacet}`
+                    `${quoted(read.lexical)} has more than \`totalDigits\` ${totalDigitsFacet}`
                 );
             }
             if (
@@ -724,7 +723,7 @@ const compileAtomic = (type: Readonly<Record<string, unknown>>, path: string): C
                 read.decimal!.fraction.length > fractionDigitsFacet
             ) {
                 throw new InvalidValueError(
-                    `${JSON.stringify(read.lexical)} has more than \`fractionDigits\` ${fractionDigitsFacet}`
+                    `${quoted(read.lexical)} has more than \`fractionDigits\` ${fractionDigitsFacet}`
                 );
             }
             if (enumeration && !enumeration.has(read.value)) {
@@ -861,7 +860,7 @@ const compileDate = (type: Readonly<Record<string, unknown>>, path: string): Com
                 // An indeterminate comparison is NaN, which fails every range facet.
                 if (!isInRange(facet, compare(value, limit))) {
                     throw new InvalidValueError(
-                        `${JSON.stringify(lexical)} is outside \`${facet}\` ${written}`
+                        `${quoted(lexical)} is outside \`${facet}\` ${written}`
                     );
                 }
             }
@@ -1007,7 +1006,7 @@ const compileUnion = (type: Readonly<Record<string, unknown>>, path: string): Co
             }
         }
         throw new InvalidValueError(
-            `${JSON.stringify(processWhitespace(text, 'collapse'))} is not valid for any member of the union`
+            `${quoted(processWhitespace(text, 'collapse'))} is not valid for any member of the union`
         );
     };
 

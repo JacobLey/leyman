@@ -6,9 +6,11 @@ import type {
     CompiledType,
 } from './schema/compile.js';
 import type { CompiledField, CompiledIdentity, IdentityPath, NameTest } from './schema/identity.js';
+import type { Namespaces } from './simple/builtins.js';
 import type { CompiledSimple } from './simple/compile-simple.js';
 import type { XmlElementNode } from './xml/nodes.js';
 import { XeneverValidationError } from './errors.js';
+import { quoted } from './quoted.js';
 import { describeName, expandedName } from './schema/compile.js';
 import { isNameMatch } from './schema/identity.js';
 import { compileSimple } from './simple/compile-simple.js';
@@ -118,7 +120,7 @@ interface Selected {
      * The namespaces a `QName` in its text resolves against: those in scope at the element, or those of the
      * declaration whose `default` or `fixed` filled it in.
      */
-    readonly namespaces: ReadonlyMap<string, string>;
+    readonly namespaces: Namespaces;
     /**
      * Where it is: an attribute filled in by its `default` or `fixed` is at its element.
      */
@@ -253,7 +255,7 @@ const attributeType = (
  * @returns e.g. `("CA", "123")`
  */
 const describeValues = (values: readonly FieldValue[]): string =>
-    `(${values.map(({ text }) => JSON.stringify(text)).join(', ')})`;
+    `(${values.map(({ text }) => quoted(text)).join(', ')})`;
 
 /**
  * Checks the identity constraints of the elements read inside an element that has some, which are evaluated over
@@ -600,7 +602,7 @@ export class IdentityScope {
             simple = type.kind === 'simple' ? type.simple : type.text;
         }
         let text: string | null = null;
-        let namespaces = element.inScopeNamespaces;
+        let namespaces: Namespaces = element.inScopeNamespaces;
         if (simple !== null && !read!.isNilled) {
             const { empty, emptyNamespaces } = read!.declaration;
             if (empty !== null && element.children.length === 0) {

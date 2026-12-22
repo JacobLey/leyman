@@ -1,4 +1,5 @@
 import type { XmlErrorLocation, XmlLocation } from '#internal/lib/errors.js';
+import type { NamespaceScope } from './namespace-scope.js';
 
 /**
  * Namespace name of the `xml` prefix, which is always in scope and can't be bound to another prefix
@@ -89,7 +90,7 @@ export interface XmlElementNode {
      * Namespaces in scope at this element, including its own declarations: prefix to namespace name, with the
      * default namespace under `''` (absent when there is none). Always has `xml`. For resolving QName values.
      */
-    readonly inScopeNamespaces: ReadonlyMap<string, string>;
+    readonly inScopeNamespaces: NamespaceScope;
 }
 
 /**

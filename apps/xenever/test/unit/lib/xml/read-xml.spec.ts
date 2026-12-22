@@ -3,6 +3,7 @@ import { XmlError } from '@rgrove/parse-xml';
 import { expect } from '@leyman/expect';
 import { suite, test } from 'mocha-chain';
 import { XeneverXmlError } from 'xenever';
+import { NamespaceScope } from '#internal/lib/xml/namespace-scope.js';
 import { maxElementDepth, readXml } from '#internal/lib/xml/read-xml.js';
 
 const xmlNamespace = 'http://www.w3.org/XML/1998/namespace';
@@ -85,7 +86,7 @@ suite('readXml', () => {
                 ],
                 location: { line: 1, column: 1, offset: 0 },
                 path: '/order',
-                inScopeNamespaces: new Map([['xml', xmlNamespace]]),
+                inScopeNamespaces: NamespaceScope.root,
             });
         });
 
@@ -210,19 +211,24 @@ suite('readXml', () => {
             const root = readXml('<a xmlns="urn:a"><b xmlns=""/></a>');
             const child = childElement(root, 0);
             expect(child.namespace).to.equal(null);
-            expect(child.inScopeNamespaces).to.deep.equal(new Map([['xml', xmlNamespace]]));
+            expect(child.inScopeNamespaces.get('')).to.equal(undefined);
+            expect(child.inScopeNamespaces.toRecord()).to.deep.equal({ xml: xmlNamespace });
         });
 
         test('In-scope namespaces include the default and every declared prefix', () => {
             const root = readXml('<a xmlns="urn:a" xmlns:p="urn:p"><b xmlns:q="urn:q"/></a>');
-            expect(childElement(root, 0).inScopeNamespaces).to.deep.equal(
-                new Map([
-                    ['xml', xmlNamespace],
-                    ['', 'urn:a'],
-                    ['p', 'urn:p'],
-                    ['q', 'urn:q'],
-                ])
-            );
+            expect(childElement(root, 0).inScopeNamespaces.toRecord()).to.deep.equal({
+                xml: xmlNamespace,
+                '': 'urn:a',
+                p: 'urn:p',
+                q: 'urn:q',
+            });
+        });
+
+        test('The root element without declarations has only xml in scope', () => {
+            expect(readXml('<a/>').inScopeNamespaces.toRecord()).to.deep.equal({
+                xml: xmlNamespace,
+            });
         });
 
         test('A child without declarations shares its parent in-scope namespaces', () => {
@@ -232,7 +238,26 @@ suite('readXml', () => {
 
         test('A declaration on a child does not change its parent', () => {
             const root = readXml('<a><b xmlns:p="urn:p"/></a>');
-            expect(root.inScopeNamespaces.has('p')).to.equal(false);
+            expect(root.inScopeNamespaces.get('p')).to.equal(undefined);
+        });
+
+        test('A prefix declared again on a child is bound to the new namespace', () => {
+            const root = readXml('<a xmlns:p="urn:p"><b xmlns:p="urn:q"/></a>');
+            const { inScopeNamespaces } = childElement(root, 0);
+            expect(inScopeNamespaces.get('p')).to.equal('urn:q');
+            expect(inScopeNamespaces.toRecord()).to.deep.equal({ xml: xmlNamespace, p: 'urn:q' });
+        });
+
+        // Copying what is in scope for each declaration, or for each element with one, would take minutes.
+        test('Reads thousands of declarations, on one element and on each of its children', () => {
+            const count = 20_000;
+            const declarations = Array.from({ length: count }, (_, i) => `xmlns:p${i}="urn:${i}"`);
+            const children = Array.from({ length: count }, (_, i) => `<b xmlns:q="urn:${i}"/>`);
+            const root = readXml(`<a ${declarations.join(' ')}>${children.join('')}</a>`);
+            expect(root.inScopeNamespaces.get(`p${count - 1}`)).to.equal(`urn:${count - 1}`);
+            const last = childElement(root, count - 1).inScopeNamespaces;
+            expect(last.get('q')).to.equal(`urn:${count - 1}`);
+            expect(last.get('p0')).to.equal('urn:0');
         });
 
         test('Attributes with the same local name in different namespaces are distinct', () => {

@@ -25,6 +25,7 @@ Parses an XML document, checks it against `element` as its root, and returns the
 - [`XeneverValidationError`](#errors) when the document doesn't match the schema.
 - [`XeneverInvalidSchemaError`](#errors) when the schema value breaks the XML Schema rules, such as a `maxOccurs` below its `minOccurs` or a keyref that refers to no key.
 - [`XeneverUnsupportedError`](#errors) when the schema value uses something xenever doesn't support, such as a Unicode block escape in a `pattern`.
+- A `TypeError` when `xml` isn't a string. Bytes, such as the `Buffer` that `readFile` returns without an encoding, need decoding first.
 
 The schema is checked the first time a root is parsed, before the document is read, and only once per root.
 
@@ -413,6 +414,7 @@ The `x` namespace exports the types of the schema value and of what `parse` retu
 | `x.ElementOf<Key, Value>`                                                                                        | An element declaration with the key and value it has in `children`, to annotate an `x.lazy` getter.                                                                                   |
 | `x.ComplexOf<Key, Value>`                                                                                        | A complex type with the `type` key and value it has where an element's `types` lists it, to annotate a `types` getter.                                                                |
 | `x.ElementSchema<Key, Value>`                                                                                    | `x.ElementOf<Key, Value>` that also implements Standard Schema with `Value` as its output. Generated files annotate each global element with it.                                      |
+| `x.ElementBuilt`, `x.BigInteger`, `x.List`, `x.Union`                                                            | What `x.element`, the big integer builders, `x.list` and `x.union` return. TypeScript names them in the declarations of a package that exports a schema.                              |
 | `x.Element`, `x.Attribute`, `x.ComplexType`, `x.SimpleType`, `x.AtomicType`, `x.Type`                            | Declarations and types.                                                                                                                                                               |
 | `x.Sequence`, `x.Choice`, `x.All`, `x.ModelGroup`, `x.Lazy`, `x.Any`, `x.Particle`, `x.Occurs`                   | Content models.                                                                                                                                                                       |
 | `x.AnyAttribute`, `x.NamespaceConstraint`                                                                        | Attribute wildcards, and the namespaces a wildcard allows.                                                                                                                            |
@@ -443,4 +445,4 @@ Every error extends `XeneverError`, so one `instanceof` catches any of them.
 - A document error has the `line`, `column` and `offset` of the problem in the XML text, and its `path`, such as `/order/item[2]/@sku`. Lines and columns are 1-based, and the offset is 0-based. Columns and offsets count UTF-16 code units, as JavaScript strings do.
 - A schema error has a `path`. For a schema value it is a JSON Pointer into it, such as `/type/content/particles/0`. For an XSD it is the path to the construct in its file, such as `/xs:schema/xs:complexType[2]/xs:sequence`, and the error also has the `filePath`, `line` and `column`.
 
-The location is repeated at the end of the message.
+The location is repeated at the end of the message. A value from the document longer than 100 characters is quoted only up to there, followed by its length.

@@ -1,6 +1,7 @@
 import type { QNameValue } from '#internal/lib/schema/infer.js';
 import type { AtomicKind } from '#internal/lib/schema/ir.js';
 import type { Decimal } from './decimal.js';
+import { quoted } from '#internal/lib/quoted.js';
 import { canonicalDecimal, readDecimal } from './decimal.js';
 import { namePattern, ncNamePattern, nmtokenPattern } from './names.js';
 
@@ -44,13 +45,16 @@ export const processWhitespace = (text: string, whitespace: Whitespace): string 
         return text;
     }
     const replaced = text.replaceAll(/[\t\n\r]/gv, ' ');
-    return whitespace === 'replace' ? replaced : replaced.replaceAll(/ +/gv, ' ').trim();
+    return whitespace === 'replace'
+        ? replaced
+        : replaced.replaceAll(/ +/gv, ' ').replaceAll(/^ | $/gv, '');
 };
 
 /**
- * Namespaces in scope where a value is written: prefix to namespace name, the default namespace under `''`.
+ * Namespaces in scope where a value is written: finds the namespace name of a prefix, the default namespace under
+ * `''`.
  */
-export type Namespaces = ReadonlyMap<string, string>;
+export type Namespaces = Pick<ReadonlyMap<string, string>, 'get'>;
 
 /**
  * The value of a built-in type, before facets.
@@ -91,7 +95,7 @@ export interface Builtin {
  * @throws {InvalidValueError} always
  */
 const invalid = (text: string, kind: string): never => {
-    throw new InvalidValueError(`${JSON.stringify(text)} is not a valid ${kind}`);
+    throw new InvalidValueError(`${quoted(text)} is not a valid ${kind}`);
 };
 
 /**
@@ -189,7 +193,7 @@ const integerType = (kind: string): Builtin => {
                 value > BigInt(Number.MAX_SAFE_INTEGER)
             ) {
                 throw new InvalidValueError(
-                    `${JSON.stringify(text)} is outside the safe integer range of a number; declare the type with \`bigint: true\``
+                    `${quoted(text)} is outside the safe integer range of a number; declare the type with \`bigint: true\``
                 );
             }
             return { value: Number(value), decimal };
@@ -435,9 +439,7 @@ export const builtins: Readonly<Record<AtomicKind, Builtin>> = {
             }
             const namespace = namespaces.get(prefix ?? '');
             if (prefix !== null && namespace === undefined) {
-                throw new InvalidValueError(
-                    `The prefix of QName ${JSON.stringify(text)} is not declared`
-                );
+                throw new InvalidValueError(`The prefix of QName ${quoted(text)} is not declared`);
             }
             return { value: { namespace: namespace ?? null, localName } satisfies QNameValue };
         },

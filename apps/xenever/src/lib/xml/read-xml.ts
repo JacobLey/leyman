@@ -10,6 +10,7 @@ import {
 } from '@rgrove/parse-xml';
 import { XeneverXmlError } from '#internal/lib/errors.js';
 import { rethrowUnless } from '#internal/lib/rethrow-unless.js';
+import { NamespaceScope } from './namespace-scope.js';
 import { xmlNamespace, xmlnsNamespace } from './nodes.js';
 import { createLocate, locateAttributes, rejectDoctype } from './source.js';
 
@@ -191,7 +192,7 @@ class DocumentReader {
     public readElement(
         element: XmlElement,
         path: string,
-        parentNamespaces: ReadonlyMap<string, string>
+        parentNamespaces: NamespaceScope
     ): XmlElementNode {
         const location = this.#locate(element.start);
         const elementName = splitQName(element.name);
@@ -216,18 +217,7 @@ class DocumentReader {
             attributeEntries.map(([name]) => name)
         );
 
-        // Shared with the parent until this element declares something.
-        let namespaces = parentNamespaces;
-        const declare = (prefix: string, namespace: string): void => {
-            const copy = new Map(namespaces);
-            if (namespace === '') {
-                copy.delete(prefix);
-            } else {
-                copy.set(prefix, namespace);
-            }
-            namespaces = copy;
-        };
-
+        const declared = new Map<string, string>();
         const attributes: {
             readonly name: QName;
             readonly value: string;
@@ -241,14 +231,16 @@ class DocumentReader {
             }
             if (attributeName.prefix === null && attributeName.localName === 'xmlns') {
                 checkDeclaration('', value, at);
-                declare('', value);
+                declared.set('', value);
             } else if (attributeName.prefix === 'xmlns') {
                 checkDeclaration(attributeName.localName, value, at);
-                declare(attributeName.localName, value);
+                declared.set(attributeName.localName, value);
             } else {
                 attributes.push({ name: attributeName, value, at });
             }
         }
+
+        const namespaces = parentNamespaces.declare(declared);
 
         const resolvePrefix = (prefix: string, at: XmlErrorLocation): string => {
             const namespace = namespaces.get(prefix);
@@ -316,7 +308,7 @@ class DocumentReader {
     #readChildren(
         element: XmlElement,
         path: string,
-        namespaces: ReadonlyMap<string, string>
+        namespaces: NamespaceScope
     ): (XmlElementNode | XmlTextNode)[] {
         // A path only numbers an element whose name is repeated among its siblings.
         const nameCounts = new Map<string, number>();
@@ -391,5 +383,5 @@ export const readXml = (xml: string): XmlElementNode => {
         }
     }
     const root = document.root!;
-    return reader.readElement(root, `/${root.name}`, new Map([['xml', xmlNamespace]]));
+    return reader.readElement(root, `/${root.name}`, NamespaceScope.root);
 };

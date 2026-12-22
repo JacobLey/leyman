@@ -472,7 +472,79 @@ suite('parse', () => {
         });
     });
 
+    suite('Property names', () => {
+        test('Keeps a declared attribute named __proto__ as a property of its own', () => {
+            const element = x.element(
+                'e',
+                x.complex({ attributes: [x.attribute('__proto__', x.string())] })
+            );
+            const { attributes } = parse('<e __proto__="a"/>', element);
+            expect(Object.entries(attributes)).to.deep.equal([['__proto__', 'a']]);
+            expect(Object.getPrototypeOf(attributes)).to.equal(Object.prototype);
+        });
+
+        test('Keeps a declared element named __proto__ as a property of its own', () => {
+            const element = x.element(
+                'e',
+                x.complex({
+                    content: x.sequence([
+                        x.element(
+                            '__proto__',
+                            x.complex({ attributes: [x.attribute('isAdmin', x.boolean())] })
+                        ),
+                    ]),
+                })
+            );
+            const { children } = parse('<e><__proto__ isAdmin="true"/></e>', element);
+            expect(Object.entries(children)).to.deep.equal([
+                ['__proto__', { attributes: { isAdmin: true } }],
+            ]);
+            expect(children).to.not.have.property('attributes');
+        });
+    });
+
+    suite('Wildcard namespaces', () => {
+        test('Gives each element the namespaces in scope, the same object where they are the same', () => {
+            const element = x.element(
+                'e',
+                x.complex({
+                    content: x.sequence([
+                        x.any({ processContents: 'skip', maxOccurs: 'unbounded' }),
+                    ]),
+                })
+            );
+            const { children } = parse(
+                '<e xmlns:p="urn:p"><a/><b/><c xmlns:q="urn:q"/></e>',
+                element
+            );
+            const [a, b, c] = children['#any'];
+            expect(a!.inScopeNamespaces).to.equal(b!.inScopeNamespaces);
+            expect(Object.isFrozen(a!.inScopeNamespaces)).to.equal(true);
+            // Its getter is enumerable, so a copy has it.
+            expect({ ...c }.inScopeNamespaces).to.deep.equal({
+                xml: 'http://www.w3.org/XML/1998/namespace',
+                p: 'urn:p',
+                q: 'urn:q',
+            });
+        });
+    });
+
     suite('Document errors', () => {
+        test('Rejects XML that is not a string', () => {
+            expect(() => parse(Buffer.from('<s/>') as never, x.element('s', x.string()))).to.throw(
+                TypeError,
+                /^The XML to parse must be a string/v
+            );
+        });
+
+        test('Quotes only the start of a long value', () => {
+            const text = 'a'.repeat(1000);
+            expect(() => parse(`<n>${text}</n>`, x.element('n', x.int()))).to.throw(
+                XeneverValidationError,
+                `"${'a'.repeat(100)}"... (1000 characters) is not a valid int (at /n, line 1, column 1)`
+            );
+        });
+
         test('Rejects a root with another name', () => {
             expectInvalid(
                 () => parse('<other/>', order),

@@ -15,11 +15,13 @@ import type {
 } from './schema/compile.js';
 import type { Infer, QNameValue, XmlAttribute, XmlNode } from './schema/infer.js';
 import type { Element, ProcessContents } from './schema/ir.js';
+import type { Namespaces } from './simple/builtins.js';
 import type { CompiledSimple } from './simple/compile-simple.js';
 import type { StandardSchemaV1 } from './standard-schema.js';
 import type { XmlAttributeNode, XmlElementNode } from './xml/nodes.js';
 import { XeneverDocumentError, XeneverValidationError } from './errors.js';
 import { IdentityScope } from './identity.js';
+import { quoted } from './quoted.js';
 import { rethrowUnless } from './rethrow-unless.js';
 import { builtinNames, builtinType, xsdNamespace } from './schema/builtin-types.js';
 import { anyKey, anyTypeName, compileRoot, describeName, expandedName } from './schema/compile.js';
@@ -121,7 +123,7 @@ class IdTable {
             const bound = this.#bound.get(id);
             if (bound !== undefined && bound !== element) {
                 throw new XeneverValidationError(
-                    `ID ${JSON.stringify(id)} is already the ID of \`${bound.path}\``,
+                    `ID ${quoted(id)} is already the ID of \`${bound.path}\``,
                     location
                 );
             }
@@ -138,7 +140,7 @@ class IdTable {
         for (const { id, location } of this.#references) {
             if (!this.#bound.has(id)) {
                 throw new XeneverValidationError(
-                    `IDREF ${JSON.stringify(id)} is not the ID of any element in the document`,
+                    `IDREF ${quoted(id)} is not the ID of any element in the document`,
                     location
                 );
             }
@@ -180,7 +182,7 @@ const readValue = (
     node: XmlElementNode,
     location: XmlErrorLocation,
     ids: IdTable | null,
-    namespaces: ReadonlyMap<string, string> = node.inScopeNamespaces
+    namespaces: Namespaces = node.inScopeNamespaces
 ): unknown => {
     const found: [kind: 'ID' | 'IDREF', id: string][] = [];
     let value: unknown;
@@ -203,6 +205,17 @@ const readValue = (
 };
 
 /**
+ * An object with a property for each entry. Assigning to a property named `__proto__`, which a declaration may be,
+ * would set the object's prototype instead.
+ *
+ * @param entries - each key and value
+ * @returns the object
+ */
+const ownProperties = (
+    entries: readonly (readonly [key: string, value: unknown])[]
+): Record<string, unknown> => Object.fromEntries(entries);
+
+/**
  * An attribute a wildcard allowed, as written.
  *
  * @param attribute - attribute of the XML tree
@@ -215,47 +228,28 @@ const toXmlAttribute = ({ namespace, localName, value }: XmlAttributeNode): XmlA
 });
 
 /**
- * Public form of each in-scope namespace map, so elements that share a map (those declaring no namespaces)
- * share one object.
- */
-const namespaceRecords = new WeakMap<
-    ReadonlyMap<string, string>,
-    Readonly<Record<string, string>>
->();
-
-/**
- * Public form of an in-scope namespace map.
- *
- * @param namespaces - prefix to namespace name
- * @returns the same, as a frozen plain object
- */
-const toNamespaceRecord = (
-    namespaces: ReadonlyMap<string, string>
-): Readonly<Record<string, string>> => {
-    let record = namespaceRecords.get(namespaces);
-    if (!record) {
-        record = Object.freeze(Object.fromEntries(namespaces));
-        namespaceRecords.set(namespaces, record);
-    }
-    return record;
-};
-
-/**
  * An element a wildcard allowed, as written.
  *
  * @param node - node of the XML tree
  * @returns its public shape, children included
  */
-const toXmlNode = (node: XmlElementNode): XmlNode => ({
-    kind: 'element',
-    namespace: node.namespace,
-    localName: node.localName,
-    attributes: node.attributes.map(attribute => toXmlAttribute(attribute)),
-    children: node.children.map(child =>
-        child.kind === 'text' ? { kind: 'text', text: child.text } : toXmlNode(child)
-    ),
-    inScopeNamespaces: toNamespaceRecord(node.inScopeNamespaces),
-});
+const toXmlNode = (node: XmlElementNode): XmlNode => {
+    const { inScopeNamespaces } = node;
+    return {
+        kind: 'element',
+        namespace: node.namespace,
+        localName: node.localName,
+        attributes: node.attributes.map(attribute => toXmlAttribute(attribute)),
+        children: node.children.map(child =>
+            child.kind === 'text' ? { kind: 'text', text: child.text } : toXmlNode(child)
+        ),
+        // A getter, as the namespaces around an element are in scope at each one inside it: built for all of
+        // them, a document's could take far more memory than the document.
+        get inScopeNamespaces() {
+            return inScopeNamespaces.toRecord();
+        },
+    };
+};
 
 /**
  * Reads an attribute's value as its declaration says.
@@ -358,13 +352,13 @@ const readAttributes = (
             );
         }
     }
-    const attributes: Record<string, unknown> = {};
     if (!type) {
-        return attributes;
+        return {};
     }
+    const attributes: [key: string, value: unknown][] = [];
     for (const declaration of type.attributes.values()) {
         if (values.has(declaration.key)) {
-            attributes[declaration.key] = values.get(declaration.key);
+            attributes.push([declaration.key, values.get(declaration.key)]);
         } else if (declaration.required) {
             // Even with a `fixed` value, which only fills in an optional attribute
             // ([XSD 1.0 Part 1 §3.4.4](https://www.w3.org/TR/xmlschema-1/#cvc-complex-type), clause 4).
@@ -374,20 +368,23 @@ const readAttributes = (
             );
         } else if (declaration.absent !== null) {
             // A default `IDREF` still needs its `ID`.
-            attributes[declaration.key] = readValue(
-                declaration.type,
-                declaration.absent,
-                node,
-                at(node),
-                ids,
-                declaration.absentNamespaces
-            );
+            attributes.push([
+                declaration.key,
+                readValue(
+                    declaration.type,
+                    declaration.absent,
+                    node,
+                    at(node),
+                    ids,
+                    declaration.absentNamespaces
+                ),
+            ]);
         }
     }
     if (wildcardMatches.length > 0) {
-        attributes[anyKey] = wildcardMatches;
+        attributes.push([anyKey, wildcardMatches]);
     }
-    return attributes;
+    return ownProperties(attributes);
 };
 
 /**
@@ -714,14 +711,14 @@ const readChildren = (
     if (type.ordered) {
         return entries;
     }
-    const children: Record<string, unknown> = {};
+    const children: [key: string, value: unknown][] = [];
     for (const { key, array } of keys) {
         const list = values.get(key);
         if (list) {
-            children[key] = array ? list : list[0];
+            children.push([key, array ? list : list[0]]);
         }
     }
-    return children;
+    return ownProperties(children);
 };
 
 /**
@@ -785,7 +782,7 @@ const isNil = (node: XmlElementNode, declaration: CompiledElement): boolean => {
 const textAndNamespaces = (
     node: XmlElementNode,
     declaration: CompiledElement
-): { readonly text: string; readonly namespaces: ReadonlyMap<string, string> } =>
+): { readonly text: string; readonly namespaces: Namespaces } =>
     declaration.empty !== null && node.children.length === 0
         ? { text: declaration.empty, namespaces: declaration.emptyNamespaces }
         : { text: textOf(node), namespaces: node.inScopeNamespaces };
@@ -1119,14 +1116,21 @@ const readDocument = (xml: string, root: CompiledElement): unknown => {
  * @param xml - XML text
  * @param element - declaration of its root element (its `minOccurs` and `maxOccurs` are ignored)
  * @returns the root's value, shaped by the declaration
+ * @throws {TypeError} when `xml` is not a string, such as a `Buffer`, which needs decoding first
  * @throws {XeneverXmlError} when the document is not namespace-well-formed XML, or has a DOCTYPE
  * @throws {XeneverValidationError} when the document doesn't match the declaration
  * @throws {XeneverInvalidSchemaError} when the declaration is not a valid schema value
  * @throws {XeneverUnsupportedError} when the declaration uses something xenever doesn't support, such as a
  * facet it has no value comparison for
  */
-export const parse = <const E extends Element>(xml: string, element: E): Infer<E> =>
-    readDocument(xml, compileRoot(element)) as Infer<E>;
+export const parse = <const E extends Element>(xml: string, element: E): Infer<E> => {
+    if (typeof xml !== 'string') {
+        throw new TypeError(
+            'The XML to parse must be a string; decode bytes first, such as with `buffer.toString()`'
+        );
+    }
+    return readDocument(xml, compileRoot(element)) as Infer<E>;
+};
 
 /**
  * Standard Schema issue path of a document path: its steps, `/order/item[2]/@sku` as
