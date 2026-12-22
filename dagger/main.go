@@ -207,7 +207,7 @@ func (m *Ci) Test(
 		return err
 	})
 	group.Go(func() error {
-		// `build` already ran it on the rest. With these files present, it checks them too (`CI` is set, so a file that
+		// `test-ci` runs it on the rest. With these files present, it checks them too (`CI` is set, so a file that
 		// would change fails it). On the built workspace: it needs `populate-files`, `generated-signature` and Biome.
 		// Then the Nx commands the skills name, which need the project graph: the rest of `check-skill-references` runs
 		// before Dagger, from the checkout, as this source has no `.git`
@@ -490,7 +490,7 @@ func (m *Ci) Publish(
 		return "", nil
 	}
 
-	built := withPostgres(installed).WithExec([]string{"nx", "run-many", "-t", "build", "--skip-nx-cache"})
+	built := withPostgres(installed).WithExec(append(buildPackages(), "--skip-nx-cache"))
 
 	// pnpm resolves `workspace:` and `catalog:` specifiers while packing. Each package gets its own directory, so
 	// its tarball is known by package rather than by file name.
@@ -551,13 +551,20 @@ func tarballPath(i int) string {
 	return fmt.Sprintf("%s/%d", tarballDir, i)
 }
 
-// The workspace installed and built, with Postgres bound, as `Test` and `Floors` start from.
+// The workspace installed and built, all but the docs site, with Postgres bound, as `Test` and `Floors` start from.
 func (m *Ci) built(nxCache *dagger.Service) *dagger.Container {
 	// Pending changesets don't affect tests, so keep them from invalidating the cache
 	ctr := withNxCache(m.installed(m.Source.WithoutDirectory(".changeset")), nxCache)
 
 	// Some targets run against real services, at the same hostnames as the devcontainer's sidecars
-	return withPostgres(ctr).WithExec([]string{"nx", "run-many", "-t", "build"})
+	return withPostgres(ctr).WithExec(buildPackages())
+}
+
+// The command that builds every project but the docs site. The site takes minutes, after everything else since it reads
+// their builds, and nothing reads it but `Docs`, which builds it, and its own `verify`, which `Test` runs beside the
+// other tests.
+func buildPackages() []string {
+	return []string{"nx", "run-many", "-t", "build", "--exclude", "@leyman/docs"}
 }
 
 // Public workspace packages whose current version is not on the registry, in dependency order.
