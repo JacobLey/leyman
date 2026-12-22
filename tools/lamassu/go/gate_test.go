@@ -258,9 +258,6 @@ func TestNewGate(t *testing.T) {
 		expectKind(t, name, err, lamassu.KindUsage)
 	}
 
-	_, err := lamassu.NewGate(t.Context(), nil, valid)
-	expectKind(t, "no policy", err, lamassu.KindUsage)
-
 	// A nil loader is not given, even under a name the policy doesn't declare
 	options := withSources(func(sources *lamassu.Sources) {
 		sources.Facts["nope"] = nil
@@ -269,6 +266,9 @@ func TestNewGate(t *testing.T) {
 	if _, err := lamassu.NewGate(t.Context(), policy, options); err != nil {
 		t.Error(err)
 	}
+
+	_, err := lamassu.NewGate(t.Context(), nil, valid)
+	expectKind(t, "no policy", err, lamassu.KindUsage)
 
 	unbounded := withPrincipal(lamassu.UnboundedService{Name: "indexer", Reason: "reindex", Scope: []string{}})
 	unbounded.Audit = func(context.Context, lamassu.AuditEntry) error { return errApp }
@@ -922,6 +922,67 @@ func failsWaiters(t *testing.T, test panicCase) {
 
 	if _, err := gate.Filter(t.Context(), "item", rows, views); err == nil || err.Error() != test.message {
 		t.Errorf("%s: a call after the panic fails with %v", test.name, err)
+	}
+}
+
+// TestCodeRulesAreAuditedHoweverTheCallEnds ends a call after a code rule ran, by its context and by a panic of the
+// rule: the run is audited all the same, by a sink whose context goes on.
+func TestCodeRulesAreAuditedHoweverTheCallEnds(t *testing.T) {
+	t.Parallel()
+
+	for name, rule := range map[string]lamassu.CodeRule{
+		"context": func(map[string]any, map[string]any, lamassu.RuleContext) (bool, error) { return false, nil },
+		"panic":   func(map[string]any, map[string]any, lamassu.RuleContext) (bool, error) { panic(errApp) },
+	} {
+		code := labCode()
+		code["item"]["quick"] = rule
+
+		policy, err := lamassu.ParsePolicy([]byte(labPolicy), code)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		ctx, cancel := context.WithCancel(t.Context())
+		sources := labSources()
+		sources.Facts["teams"] = func(ctx context.Context, _ lamassu.LoaderContext) (any, error) {
+			cancel()
+			<-ctx.Done()
+
+			return nil, ctx.Err()
+		}
+		sink := &countingSink{lock: sync.Mutex{}, received: map[string]int{}}
+
+		gate, err := lamassu.NewGate(t.Context(), policy, lamassu.GateOptions{
+			Principal: lamassu.User{ID: "ada"}, Now: time.UnixMilli(100), Sources: sources,
+			Audit: func(ctx context.Context, entry lamassu.AuditEntry) error {
+				return errors.Join(ctx.Err(), sink.write(ctx, entry))
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		func() {
+			defer func() {
+				if recovered, _ := recover().(error); (name == "panic") != errors.Is(recovered, errApp) {
+					t.Errorf("%s: panicked with %v", name, recovered)
+				}
+			}()
+
+			// The quick view runs its code rule before the main view's fact loads
+			_, err := gate.Filter(ctx, "item", []map[string]any{item("i1", 1)}, lamassu.Views{
+				Required: []string{"quick", "main"}, Optional: nil,
+			})
+			if !errors.Is(err, context.Canceled) {
+				t.Errorf("%s: %v", name, err)
+			}
+		}()
+
+		sink.take(t, map[string]any{
+			"kind": "code-rule", "principal": map[string]any{"kind": "user", "id": "ada"}, "resource": "item",
+			"rule": "quick", "keys": []any{map[string]any{"id": "i1"}}, "now": 100,
+		})
+		cancel()
 	}
 }
 

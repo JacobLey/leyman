@@ -191,13 +191,19 @@ func (g *Gate) decide(ctx context.Context, resource *compiledResource, rows rowR
 	}
 
 	current := &call{play: g.checked.play, code: nil}
-	units, err := g.run(ctx, resource, pairs, evaluation, current, false)
 
-	if flushErr := g.flush(ctx, current); flushErr != nil {
-		return nil, nil, flushErr
+	var units []*unit
+
+	err = g.audited(ctx, current, func() error {
+		units, err = g.run(ctx, resource, pairs, evaluation, current, false)
+
+		return err
+	})
+	if err != nil {
+		return nil, nil, err
 	}
 
-	return rowsRead, units, err
+	return rowsRead, units, nil
 }
 
 // output is the row a caller gets, from the views decided (required ones first) and whether each was allowed: the key

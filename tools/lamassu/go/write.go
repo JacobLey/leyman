@@ -423,13 +423,8 @@ func (g *Gate) evaluated(ctx context.Context, decide func(current *call) error) 
 	}
 
 	current := &call{play: play, code: nil}
-	err := decide(current)
 
-	if flushErr := g.flush(ctx, current); flushErr != nil {
-		return flushErr
-	}
-
-	return err
+	return g.audited(ctx, current, func() error { return decide(current) })
 }
 
 // Authorize decides one write (SPEC.md section 14.3). A request that isn't valid is a usage error, except that a row

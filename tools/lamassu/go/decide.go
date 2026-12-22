@@ -303,6 +303,18 @@ func (c *call) ran(code *compiledCode, row *prepared) {
 	}
 }
 
+// audited runs a call's evaluation, then audits the code rules it ran, however it ended: with an error, a context that
+// ended or a panic, which goes on afterwards. The sink's own error wins over the evaluation's.
+func (g *Gate) audited(ctx context.Context, current *call, evaluate func() error) (err error) {
+	defer func() {
+		if failed := g.flush(context.WithoutCancel(ctx), current); failed != nil {
+			err = failed
+		}
+	}()
+
+	return evaluate()
+}
+
 // flush writes a call's code-rule entries to the audit sink, one at a time, in the order each first ran.
 func (g *Gate) flush(ctx context.Context, done *call) error {
 	for _, use := range done.code {
