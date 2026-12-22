@@ -154,12 +154,6 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `leyman/main/scripts/dagger-source.mjs` | tells populate-versions it runs in the source Dagger tests, which has nothing to write |
 | `dagger` | the CI module, to copy and adapt |
 
-### `docs-site`: has a VitePress docs site
-
-| Path | Why |
-|------|-----|
-| `.agents/skills/docs-site` | writing docs pages |
-
 ### `drizzle`: has packages with Drizzle migrations
 
 | Path | Why |
@@ -228,6 +222,7 @@ Generated from the manifest by `node leyman/main/scripts/fork-manifest.mjs rende
 | `.agents/skills/nx-lifecycle` | a link to nx-lifecycle's source; a fork has pnpm link its installed copy (approved in pnpm-workspace.yaml by `apply`, as by nx-plugin init) |
 | `.agents/skills/fork-manifest` | how this repo's classification works; a fork keeps the list of what it took |
 | `.agents/skills/projects` | this repo's table of packages; a fork writes its own |
+| `.agents/skills/docs-site` | written by, and about, the scripts and pages in this repo's `docs`; a fork with a docs site writes its own |
 | `.github/ISSUE_TEMPLATE` | names this repo's packages and links |
 | `.github/workflows/comparison-report.yml` | reports on genever against other tools, for this repo's docs site |
 | `.github/workflows/adoption-audits.yml` | audits this repo's classification and getting-started page |

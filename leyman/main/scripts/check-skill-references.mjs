@@ -26,7 +26,9 @@
 // The Nx commands need the project graph, read with this package's `nx`, so the workspace installed; the rest needs
 // only Node.js and a Git checkout. CI runs the two apart: `--no-nx-targets` from the checkout, before anything is
 // installed, and `--only-nx-targets` on the installed workspace, which has no `.git`, so it finds the repository
-// skills in `.agents/skills` directories on disk instead. Each prints what it left out. Without a root `.agents`
+// skills in `.agents/skills` directories on disk instead. Without the graph, the project of an `nx run` is still looked
+// up among the names in the `project.json` files, but not its target, which a plugin may infer. Each prints what it
+// left out. Without a root `.agents`
 // directory (the source the CI tests run in leaves it out) it checks nothing and says so; with one, the frontmatter,
 // link and path checks fail outside a Git checkout.
 
@@ -152,6 +154,30 @@ const readProjects = () => {
         ])
     );
 };
+
+// The `name` in a JSON file, if there is such a file and it has one
+const readName = file =>
+    existsSync(path.join(workspaceRoot, file))
+        ? JSON.parse(readFileSync(path.join(workspaceRoot, file), 'utf8')).name
+        : undefined;
+
+/**
+ * Every project by the name its `project.json` gives it, or the `package.json` beside it, without its targets.
+ *
+ * @param files - what Git would commit
+ * @returns `null`, for unknown targets, by project
+ */
+const declaredProjects = files =>
+    new Map(
+        files
+            .filter(file => path.posix.basename(file) === 'project.json')
+            .map(file => [
+                readName(file) ??
+                    readName(path.posix.join(path.posix.dirname(file), 'package.json')) ??
+                    path.posix.basename(path.posix.dirname(file)),
+                null,
+            ])
+    );
 
 const checkFrontmatter = (file, text) => {
     try {
@@ -443,7 +469,8 @@ const hasTarget = (targets, rest) =>
         );
     });
 
-// The problem with `nx run <spec>`, if any
+// The problem with `nx run <spec>`, if any that can be told: without the graph, `allTargets` and a project's targets are
+// `null`
 const runProblem = (spec, projects, allTargets) => {
     const [project, ...rest] = spec.split(':');
     const target = rest.join(':');
@@ -451,6 +478,9 @@ const runProblem = (spec, projects, allTargets) => {
         return null;
     }
     if (isPlaceholder(project)) {
+        if (allTargets === null) {
+            return null;
+        }
         const isKnown = allTargets
             .values()
             .some(name => name === target || target.startsWith(`${name}:`));
@@ -460,14 +490,17 @@ const runProblem = (spec, projects, allTargets) => {
     if (targets === undefined) {
         return `no project ${project}`;
     }
-    return hasTarget(targets, rest) ? null : `${project} has no target ${target}`;
+    return targets === null || hasTarget(targets, rest)
+        ? null
+        : `${project} has no target ${target}`;
 };
 
 /**
  * The problems with the Nx commands on a line. Flags may come before the project (`nx run --verbose <spec>`).
  *
  * @param line - a line of a skill
- * @param graph - each project's targets and their configurations, and every target of any project
+ * @param graph - each project's targets and their configurations, and every target of any project, each `null` when
+ * only the projects' names are known
  * @returns the problems, without the file and line
  */
 const nxProblems = (line, { allTargets, projects }) => [
@@ -482,7 +515,7 @@ const nxProblems = (line, { allTargets, projects }) => [
             /\bnx (?:affected|run-many)\b[^#`\|]*?(?:--targets?|-t)[ =](?<names>[^\s"'\)`]+)/gv
         )
         .flatMap(({ groups }) => withoutTrailingPunctuation(groups.names).split(','))
-        .filter(target => !isPlaceholder(target) && !allTargets.has(target))
+        .filter(target => allTargets !== null && !isPlaceholder(target) && !allTargets.has(target))
         .map(target => `\`-t ${target}\`: no project has a target ${target}`),
 ];
 
@@ -528,7 +561,7 @@ const readGraph = () => {
  * @param options - what to check
  * @param options.git - what Git would commit (`gitFiles`), for the frontmatter, link and path checks; `null` leaves
  * them out, and the repository skills are found in `.agents/skills` directories on disk
- * @param options.graph - the project graph, for the Nx commands; `null` leaves them out
+ * @param options.graph - the project graph, or only its projects' names, for the Nx commands
  * @returns each problem, with its file and line
  */
 const failures = ({ git: committed, graph }) => {
@@ -552,7 +585,7 @@ const failures = ({ git: committed, graph }) => {
         for (const { inCode, line, number } of markdownLines(text)) {
             problems.push(
                 ...[
-                    ...(graph !== null && isRepositorySkill(file) ? nxProblems(line, graph) : []),
+                    ...(isRepositorySkill(file) ? nxProblems(line, graph) : []),
                     ...(resolve === null || inCode ? [] : lineProblems({ file, line, resolve })),
                 ].map(problem => `${file}:${number}: ${problem}`)
             );
@@ -576,12 +609,15 @@ const main = () => {
         console.log('Skipped: no .agents directory, so no repository skills to check');
         return;
     }
+    const committed = values['only-nx-targets'] ? null : gitFiles();
     const found = failures({
-        git: values['only-nx-targets'] ? null : gitFiles(),
-        graph: values['no-nx-targets'] ? null : readGraph(),
+        git: committed,
+        graph: values['no-nx-targets']
+            ? { allTargets: null, projects: declaredProjects(committed.files) }
+            : readGraph(),
     });
     if (values['no-nx-targets']) {
-        console.log('Skipped the Nx commands (--no-nx-targets)');
+        console.log("Skipped the Nx commands' targets (--no-nx-targets)");
     }
     if (values['only-nx-targets']) {
         console.log('Skipped the frontmatter, links and paths (--only-nx-targets)');

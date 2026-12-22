@@ -107,11 +107,6 @@
       "why": "running CI locally and releasing"
     },
     {
-      "path": ".agents/skills/docs-site",
-      "when": "docs-site",
-      "why": "writing docs pages"
-    },
-    {
       "path": ".agents/skills/versioning",
       "when": "publishing",
       "why": "changesets"
@@ -457,6 +452,10 @@
     {
       "path": ".agents/skills/projects",
       "why": "this repo's table of packages; a fork writes its own"
+    },
+    {
+      "path": ".agents/skills/docs-site",
+      "why": "written by, and about, the scripts and pages in this repo's `docs`; a fork with a docs site writes its own"
     },
     {
       "path": ".github/ISSUE_TEMPLATE",
