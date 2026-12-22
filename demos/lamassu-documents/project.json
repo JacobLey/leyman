@@ -12,6 +12,7 @@
     "mocha-integration-test": {
       "inputs": [
         "...",
+        "{projectRoot}/README.md",
         "postgres"
       ]
     },

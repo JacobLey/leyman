@@ -36,6 +36,7 @@
     "mocha-integration-test": {
       "inputs": [
         "...",
+        "{projectRoot}/migrations/**/*",
         "postgres"
       ]
     },

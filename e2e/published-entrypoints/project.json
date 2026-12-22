@@ -19,9 +19,8 @@
       "inputs": [
         "test-source",
         "^dependency-files",
-        "{workspaceRoot}/apps/**/package.json",
-        "{workspaceRoot}/leyman/**/package.json",
-        "{workspaceRoot}/tools/**/package.json"
+        "{workspaceRoot}/**/package.json",
+        "{workspaceRoot}/tools/{format-file,haywire,unknown-error}/src/**/*"
       ]
     },
     "floor-test": {
