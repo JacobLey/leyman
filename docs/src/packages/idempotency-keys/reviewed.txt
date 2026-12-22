@@ -3,8 +3,8 @@
 # `nx run @leyman/docs:check-docs-reviewed` fails when one changes. Once the pages are right again,
 # rewrite this file with `nx run @leyman/docs:docs-reviewed -- idempotency-keys`, never by hand.
 f24cd254001ad7812a404348f889b9f5676af3509ba30b5f9ddd3c0a215709d9  tools/idempotency-keys/SPEC.md
-e50b5af2c7f15fcbfd87f3d12d2ad60e5f61616f838f6d18ebe20c7c8eac72e6  tools/idempotency-keys/go/README.md
-1cb9d39992714ccb93284a503fbf6dfa73c72fa7fd920556cd42ab4a93d4f8b2  tools/idempotency-keys/ts/README.md
+ede6d31a0a06f70fd4781d6f20e8a1712c9e1ab383fff536b2cd16a7cddfc86e  tools/idempotency-keys/go/README.md
+179bdca7b4ddc058354b62e6f0e0414fb39299024bde2937863f5cd17fbabbef  tools/idempotency-keys/ts/README.md
 af05cea4ad67a3025b7187e7427fd588bbf5e79124b1f31933a1160b757b4a97  tools/idempotency-keys/ts/dist/dynamodb.d.ts
 f9dfc12d8f5106bd49f4c94afc997b8132ca3a90f1a8b00210b970fa66bccd62  tools/idempotency-keys/ts/dist/idempotency-keys.d.ts
 06690cbc2f8fe4ad5420426b800145a37e48e8baabc46a6c8eec3c76f80ee241  tools/idempotency-keys/ts/dist/lib/attempt.d.ts
@@ -12,7 +12,7 @@ f9dfc12d8f5106bd49f4c94afc997b8132ca3a90f1a8b00210b970fa66bccd62  tools/idempote
 a8a0f7ef16291c9fc7fceb463ba0d932a2109c0889ee9955e0fe835f0dbba506  tools/idempotency-keys/ts/dist/lib/errors.d.ts
 e1905752e2598634b8e65b9ed2c7284b8b642d0eb096c3ed2ece2245757175ba  tools/idempotency-keys/ts/dist/lib/hashes.d.ts
 5710b2e1deff22f70cea693847ebf9f0bd6137c3f5347def8413e66d8985227e  tools/idempotency-keys/ts/dist/lib/http.d.ts
-516e05c16a7acc200f0271831e75b4d2567de795c7fe926ea838cf98d2bc94c0  tools/idempotency-keys/ts/dist/lib/idempotency-keys.d.ts
+467d687fc5c4e544f19a6f8acab483bf4be014ac4b40593062740be734da6dae  tools/idempotency-keys/ts/dist/lib/idempotency-keys.d.ts
 089f462dd20873745820d973faff9c24596fb29d81e3c2b70eafbdb25c503f53  tools/idempotency-keys/ts/dist/lib/key.d.ts
 a7e7bde47e2ad08cba4d4e49cc78ce1cb54ead59d8c474629180e342b62b3b3d  tools/idempotency-keys/ts/dist/lib/listeners.d.ts
 c363b35a95a7c1d0a4df8d03d5fe70c43651d23b384c88962d62f529804fa560  tools/idempotency-keys/ts/dist/lib/postgres-notifier.d.ts

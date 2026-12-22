@@ -72,6 +72,8 @@ Keys are kept per caller. Pass the user or tenant id as `Scope`, so that two use
 
 `Operation` is optional. If you set it (any name you pick, such as an OpenAPI `operationId`), a client can reuse the same key on different endpoints and each is treated separately. If you leave it empty, a key belongs to the caller as a whole, and reusing it on another endpoint gets a `422`.
 
+Once a request with a key runs, it runs to its end. `net/http` cancels a request's context when its caller hangs up, and a handler that stopped halfway would have its failure stored as the answer to every retry. So the handler's context keeps the values of the one it came with, but not its cancellation or deadline, including one set by middleware outside this one. If the handler needs a deadline, set it inside, below the lease. Requests without a key keep their context as it is.
+
 When `Handle` or `Middleware` turns a request away itself, it responds with an [RFC 9457](https://www.rfc-editor.org/rfc/rfc9457) problem document (`application/problem+json`), using the status codes from the [IETF draft](https://datatracker.ietf.org/doc/html/draft-ietf-httpapi-idempotency-key-header-07):
 
 | Status | When                                                                                                |

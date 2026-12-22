@@ -129,6 +129,10 @@ func (k *Keys) Middleware(options func(r *http.Request) HandleOptions) func(next
 // connection, or send informational (1xx) responses. Go's Header is a map, so its response headers are stored in byte
 // order of their lower-case names (names differing only in case in byte order), each name's values in order.
 //
+// Once a request with a key runs, it runs to its end: its context has the caller's values, but neither its cancellation
+// nor its deadline, so a caller that hangs up doesn't stop next halfway, with that failure stored as the answer to every
+// retry. A handler that needs a deadline sets its own, below the lease.
+//
 // A request without a key runs as is, unless Required. When next panics, the attempt doesn't end: its lease runs out,
 // and a later request with the key runs. When the response can't be stored ([ErrUnsendableResponse]) or the store
 // fails to complete or release it, it is still sent, the failure goes to the [WithOnError] hook, and the attempt is
@@ -197,14 +201,15 @@ func (k *Keys) handleKey(
 }
 
 func (k *Keys) run(writer http.ResponseWriter, request *http.Request, attempt *Attempt, body []byte, next http.Handler) {
-	run := request.WithContext(request.Context())
+	// A caller that hangs up must not stop the handler halfway: whatever it answers then is every retry's answer
+	ctx := context.WithoutCancel(request.Context())
+	run := request.WithContext(ctx)
 	run.Body = io.NopCloser(bytes.NewReader(body))
 	recorder := &recorder{header: make(http.Header), sent: nil, body: bytes.Buffer{}, status: 0}
 	next.ServeHTTP(recorder, run)
 	response := recorder.response()
 
-	// The request ran, so storing its response doesn't depend on its caller still waiting for it
-	if _, err := attempt.Respond(context.WithoutCancel(request.Context()), response); err != nil {
+	if _, err := attempt.Respond(ctx, response); err != nil {
 		k.onError(err, attempt.Identity())
 	}
 

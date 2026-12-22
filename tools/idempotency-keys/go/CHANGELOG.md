@@ -1,5 +1,9 @@
 # idempotency-keys-go
 
+## 0.4.0
+
+- `Handle` runs a request with a key to its end when its caller hangs up. Its handler used to get the caller's context, so a dropped connection canceled its work, and the `500` it answered with was stored and replayed to every retry. The handler's context now keeps the request's values but not its cancellation or deadline: a deadline set by middleware outside `Handle` no longer reaches it, so set one inside the handler. Requests without a key are unchanged.
+
 ## 0.3.1
 
 The `GET`/`HEAD` body and ASCII case changes below mean a 0.3.0 and a 0.3.1 server sharing a store disagree on those requests (a replay on one is a `422` on the other), so deploy them together. `SpecVersion` stays `"1.1"`: the spec records them as clarifications.

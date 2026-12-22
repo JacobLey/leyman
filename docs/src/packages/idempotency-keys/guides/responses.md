@@ -31,6 +31,12 @@ const keys = new IdempotencyKeys({
 
 A handler that may have partly written must not release, because the retry would write again.
 
+## Callers that hang up
+
+A caller that gives up waiting closes its connection, and most servers then abort the request: its `signal` in TypeScript, its context in Go. A handler that stops there may have written half of its work, and its failure would be stored as the answer to the retry that is probably on its way.
+
+So a request with a key runs to its end once it starts. `handle()` gives your handler a copy of the request whose `signal` never aborts, and Go's middleware a context that is never canceled. The response is stored, and the retry gets it. Read the request from the handler's own argument, not from the one passed to `handle()`, and if the handler needs a deadline, set one inside it, below `leaseMs`.
+
 ## Requests that never answer
 
 A request that fails before it has a response (its server crashed, or the handler threw) neither completes nor releases. Its claim is a lease (`leaseMs`, 60 seconds by default), and once that runs out, a waiting or later request with the same key and fingerprint takes over and runs.

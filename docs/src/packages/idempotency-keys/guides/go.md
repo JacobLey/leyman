@@ -58,6 +58,8 @@ Besides the statuses of the TypeScript package, `Handle` answers two of its own,
 
 `WithProblem` changes the answer to the first three, and `WithErrorHandler` to the last two.
 
+A request with a key runs to its end once it starts, even if [its caller hangs up](/packages/idempotency-keys/guides/responses#callers-that-hang-up): the handler's context has the values of the request's own, but not its cancellation or deadline, including one set by middleware outside this one. Set a deadline inside the handler if it needs one.
+
 `next` writes to a recorder, so its response is buffered and only sent once it returns. That means it can't flush, hijack the connection, or send informational (`1xx`) responses.
 
 ## Valkey

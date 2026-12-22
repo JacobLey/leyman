@@ -146,6 +146,38 @@ suite('handle', () => {
         expect(await response.text()).to.equal('{"title":"Hi"}');
     });
 
+    withKeys.test('Runs a request to its end once its caller is gone', async ({ create }) => {
+        const caller = new AbortController();
+        // A handler as most are: its work stops with the request's signal, and it answers with what failed
+        const { run, runs } = handler(({ signal }) => {
+            caller.abort();
+            return signal.aborted ? new Response('aborted', { status: 500 }) : created();
+        });
+        const keys = create();
+        await keys.handle(new Request(createNote(), { signal: caller.signal }), options, run);
+        const retry = await keys.handle(createNote(), options, run);
+        expect(retry.status).to.equal(201);
+        expect(retry.headers.get('idempotent-replayed')).to.equal('true');
+        expect(runs()).to.equal(1);
+    });
+
+    withKeys.test('Runs a request without a body', async ({ create }) => {
+        const request = new Request('http://localhost/notes/n_1', {
+            method: 'DELETE',
+            headers: { 'idempotency-key': 'k1' },
+        });
+        const response = await create().handle(request, options, async given =>
+            Response.json([given.method, given.url, given.body])
+        );
+        expect(await response.json()).to.deep.equal(['DELETE', 'http://localhost/notes/n_1', null]);
+    });
+
+    withKeys.test('Leaves the request it was given readable', async ({ create }) => {
+        const request = createNote({ body: '{"title":"Mine"}' });
+        await create().handle(request, options, async given => new Response(await given.text()));
+        expect(await request.text()).to.equal('{"title":"Mine"}');
+    });
+
     withKeys.test('Replays the response once, marked Idempotent-Replayed', async ({ create }) => {
         const keys = create();
         const { run, runs } = handler();

@@ -2,6 +2,7 @@ package idempotencykeys_test
 
 import (
 	"bufio"
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -337,6 +338,53 @@ func TestHandlePassesTheRequestToNextWithItsBodyUnread(t *testing.T) {
 	if got != "the body" {
 		t.Fatalf("got %q", got)
 	}
+}
+
+func TestHandleRunsARequestToItsEndOnceItsCallerIsGone(t *testing.T) {
+	t.Parallel()
+
+	type contextKey struct{}
+
+	keys := newKeys(t, testEnv.valkeyStore())
+	caller, hangUp := context.WithCancel(context.WithValue(t.Context(), contextKey{}, "user_1"))
+	// A handler as most are: its work stops with its context, and it answers with what failed
+	handler := http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		hangUp()
+
+		if err := request.Context().Err(); err != nil {
+			http.Error(writer, err.Error(), http.StatusInternalServerError)
+
+			return
+		}
+
+		writer.WriteHeader(http.StatusCreated)
+
+		if request.Context().Value(contextKey{}) == "user_1" {
+			_, _ = io.WriteString(writer, "for user_1")
+		}
+	})
+
+	serve(keys, newRequest(t, "/notes", "k1", "{}").WithContext(caller), handleOptions(), handler)
+
+	retry := serve(keys, newRequest(t, "/notes", "k1", "{}"), handleOptions(), handler)
+	if retry.Code != http.StatusCreated || retry.Body.String() != "for user_1" || retry.Header().Get("Idempotent-Replayed") != "true" {
+		t.Fatalf("got %d %s %v", retry.Code, retry.Body, retry.Header())
+	}
+}
+
+func TestHandleKeepsTheContextOfARequestWithoutAKey(t *testing.T) {
+	t.Parallel()
+
+	caller, hangUp := context.WithCancel(t.Context())
+	hangUp()
+
+	serve(newKeys(t, testEnv.valkeyStore()), newRequest(t, "/notes", "", "{}").WithContext(caller), handleOptions(), http.HandlerFunc(
+		func(_ http.ResponseWriter, r *http.Request) {
+			if !errors.Is(r.Context().Err(), context.Canceled) {
+				t.Errorf("got %v", r.Context().Err())
+			}
+		},
+	))
 }
 
 func TestHandleHandlesARequestWithoutABody(t *testing.T) {

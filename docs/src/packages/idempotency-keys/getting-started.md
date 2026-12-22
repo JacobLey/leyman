@@ -104,7 +104,9 @@ app.post(
         c.res = await keys.handle(
             c.req.raw,
             { scope: c.get('userId'), operation: 'createNote' },
-            async () => {
+            async request => {
+                // The handler's request: its signal doesn't abort when the caller hangs up
+                c.req.raw = request;
                 await next();
                 return c.res;
             }

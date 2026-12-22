@@ -294,9 +294,13 @@ export class IdempotencyKeys {
      * its lease runs out, and a later request with the key runs. When the response can't be stored (a replay couldn't
      * send it, or the store fails to complete or release it), it is still returned, and the failure goes to `onError`.
      *
-     * @param request - Request to handle, whose body is read from a clone
+     * Once a request with a key runs, it runs to its end: `run` gets a copy whose `signal` never aborts, so a caller
+     * that hangs up doesn't stop it halfway, with that failure stored as the answer to every retry. A handler that needs a
+     * deadline sets its own, below `leaseMs`. The request given to `handle()` keeps its signal and stays unread.
+     *
+     * @param request - Request to handle
      * @param options - Scope and operation of the request
-     * @param run - Runs the request, given the request as it came
+     * @param run - Runs the request, given it with its body unread: without a key as it came, else without its `signal`
      * @returns `run`'s response, a replay, or a problem response
      * @rejects {IdempotencyKeysBodyUsedError} When the request's body was already read
      */
@@ -316,12 +320,13 @@ export class IdempotencyKeys {
         if (key === false) {
             return this.#problem('invalid-key', request);
         }
+        const requestBody = new Uint8Array(await request.clone().arrayBuffer());
         const fingerprint = await computeFingerprint({
             method: request.method,
             target: requestTarget(request.url),
             headers: request.headers,
             named: this.#fingerprintHeaders,
-            body: new Uint8Array(await request.clone().arrayBuffer()),
+            body: requestBody,
         });
 
         const result = await this.begin({ ...identity, key, fingerprint });
@@ -331,7 +336,14 @@ export class IdempotencyKeys {
         if (result.outcome !== 'run') {
             return this.#problem(result.outcome, request);
         }
-        const response = await run(request);
+        // Given its body, the copy leaves the original's unread
+        const response = await run(
+            new Request(request, {
+                method: request.method,
+                signal: null,
+                body: request.body === null ? null : requestBody,
+            })
+        );
         const body = new Uint8Array(await response.arrayBuffer());
         try {
             await result.attempt.respond({

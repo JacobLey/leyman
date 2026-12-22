@@ -130,7 +130,10 @@ app.post(
         // Assigned, not returned: once the handler has set `c.res`, Hono ignores a middleware's return value
         // (https://github.com/honojs/hono/blob/v4.13.14/src/compose.ts#L67) and would send the handler's response,
         // whose body `handle()` already read to store it
-        c.res = await keys.handle(c.req.raw, { scope: c.get('userId'), operation: 'createNote' }, async () => {
+        c.res = await keys.handle(c.req.raw, { scope: c.get('userId'), operation: 'createNote' }, async request => {
+            // The handler reads its request from the context: this one's signal
+            // never aborts when the caller hangs up
+            c.req.raw = request;
             await next();
             return c.res;
         });
@@ -247,7 +250,7 @@ Durations are whole milliseconds. **Throws** `IdempotencyKeysOptionError` for a 
 
 #### `.handle(request, options, run)`
 
-Reads the request's `Idempotency-Key`, runs `run(request)` at most once per key, and stores its response by the policy. The fingerprint is the method, the path and query of `request.url`, the `fingerprintHeaders` and the body, read from a clone, so `run` gets the request unread.
+Reads the request's `Idempotency-Key`, runs `run(request)` at most once per key, and stores its response by the policy. The fingerprint is the method, the path and query of `request.url`, the `fingerprintHeaders` and the body, read from a clone, so both the request and the copy `run` gets are unread.
 
 | Parameter           | Type                                      | Description                                                     |
 | ------------------- | ----------------------------------------- | --------------------------------------------------------------- |
@@ -255,9 +258,11 @@ Reads the request's `Idempotency-Key`, runs `run(request)` at most once per key,
 | `options.scope`     | `string`                                  | Required, not empty. Who is calling.                            |
 | `options.operation` | `string`                                  | Not empty. Which operation the request is for.                  |
 | `options.required`  | `boolean`                                 | Whether a request without a key is a `400`. `false` by default. |
-| `run`               | `(request: Request) => Promise<Response>` | Runs the request.                                               |
+| `run`               | `(request: Request) => Promise<Response>` | Runs the request it is given.                                   |
 
 **Returns** `Promise<Response>`: `run`'s response, a replay (with `Idempotent-Replayed: true`), or a problem. **Rejects** when the store fails before `run`, so a request never runs unprotected, with `run`'s error (the key stays held until its lease runs out), or with `IdempotencyKeysOptionError` for an empty or not well-formed `scope` or `operation` (checked once the request has a key). Once `run` has a response, `handle()` returns it even if it then can't be stored or released, and reports that failure to `onError`.
+
+Once a request with a key runs, it runs to its end. A caller that hangs up aborts its request's `signal`, and a handler that stopped halfway would have its failure stored as the answer to every retry, so `run` gets a copy whose `signal` never aborts. Use that copy rather than the request you passed in, and if the handler needs a deadline, set one of your own below `leaseMs`.
 
 The request's body must be unread: `handle()` **rejects** with `IdempotencyKeysBodyUsedError` otherwise, since it couldn't fingerprint it. It reads the whole body, so put a body-size limit before it. It reads each response whole to store it, so a streamed response is buffered before it is sent.
 
