@@ -597,7 +597,10 @@ request, which a retry would start over.
 
 **Concurrent calls.** A gate's calls may run at the same time. A load in flight is shared: a viewer fact, row fact
 key or row key that another call has already asked for is awaited, not asked again, so concurrent calls never load a
-key twice, and a key whose load failed fails every call that needs it. The load log above is defined for calls made
+key twice, and a key whose load failed fails every call that needs it. Where a call can be canceled, one that is stops
+waiting, and the load goes on for the calls that still need it. When none does, the implementation may cancel the
+load: it then counts as never asked, so a later call asks again, and the canceled call returns only once the loader
+has. The load log above is defined for calls made
 one after another; with concurrent calls its entries interleave by timing, but no key appears twice. `read` doesn't
 batch across calls: concurrent `read`s of different keys are separate loads, so read many rows with `filter` or
 `require` instead.

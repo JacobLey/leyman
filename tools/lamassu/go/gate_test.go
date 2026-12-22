@@ -855,7 +855,7 @@ func TestPanickingLoadersFailTheirWaiters(t *testing.T) {
 
 	for _, test := range []panicCase{
 		{
-			name: "viewer fact", view: "main", message: "lamassu loader error: loader teams: didn't return",
+			name: "viewer fact", view: "main", message: "lamassu loader error: loader teams: panicked: the app's own error",
 			sources: func(load func()) lamassu.Sources {
 				sources := labSources()
 				sources.Facts["teams"] = func(context.Context, lamassu.LoaderContext) (any, error) {
@@ -868,7 +868,7 @@ func TestPanickingLoadersFailTheirWaiters(t *testing.T) {
 			},
 		},
 		{
-			name: "row fact", view: "owned", message: "lamassu loader error: loader item.owned: panicked",
+			name: "row fact", view: "owned", message: "lamassu loader error: loader item.owned: panicked: the app's own error",
 			sources: func(load func()) lamassu.Sources {
 				return ownedSources(func(context.Context, lamassu.LoaderContext, []map[string]any) ([]lamassu.Answer,
 					error,

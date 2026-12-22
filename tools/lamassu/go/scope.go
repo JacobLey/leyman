@@ -1032,11 +1032,12 @@ func (g *Gate) loadInTurn(ctx context.Context, entries []*tierEntry) error {
 // loadTogether loads viewer facts with up to the gate's loadConcurrency in flight at once, starting them in order, the
 // next as soon as one settles; a load another call has in flight is awaited, and counts as in flight. Like
 // [Gate.loadInTurn], it asks for every one of them even after one fails, waits for all to settle, and fails with the
-// first failure in their order, not the first in time. A context that ends returns at once and starts no more loads;
-// those in flight go on under [shareLoad], and the goroutines awaiting them return as their context ends too.
+// first failure in their order, not the first in time. A context that ends starts no more loads, and fails the call once
+// those in flight are left (see [load]). A loader's panic goes on in the call, once all have settled.
 func (g *Gate) loadTogether(ctx context.Context, entries []*tierEntry) error {
 	var (
 		errs    = make([]error, len(entries))
+		panics  = make([]any, len(entries))
 		slots   = make(chan struct{}, g.loadConcurrency)
 		pending sync.WaitGroup
 	)
@@ -1048,28 +1049,28 @@ func (g *Gate) loadTogether(ctx context.Context, entries []*tierEntry) error {
 		}
 
 		// Checked after a slot is taken too, since a slot freed by a load that ended the context can be taken first
-		if err := ctx.Err(); err != nil {
-			return fmt.Errorf("lamassu: awaiting a load: %w", err)
+		if ctx.Err() != nil {
+			break
 		}
 
 		pending.Go(func() {
 			defer func() { <-slots }()
+			defer func() { panics[index] = recover() }()
 
 			errs[index] = g.loadViewerFact(ctx, entry)
 		})
 	}
 
-	settled := make(chan struct{})
+	pending.Wait()
 
-	go func() {
-		pending.Wait()
-		close(settled)
-	}()
+	for _, recovered := range panics {
+		if recovered != nil {
+			panic(recovered)
+		}
+	}
 
-	select {
-	case <-settled:
-	case <-ctx.Done():
-		return fmt.Errorf("lamassu: awaiting a load: %w", ctx.Err())
+	if err := contextEnded(ctx); err != nil {
+		return err
 	}
 
 	for _, err := range errs {

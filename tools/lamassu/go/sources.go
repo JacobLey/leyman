@@ -38,11 +38,12 @@ func AnswerOf(value any) Answer {
 
 // Sources are what a gate loads facts and rows through (SPEC.md section 7). A nil loader is not given.
 //
-// A load is shared: calls that need a fact or row another call is loading await that load. So a loader runs under
-// [context.WithoutCancel] of the context of the call that started it, keeping its values but not its cancellation or
-// deadline: a call that gives up stops waiting, and the load goes on for the calls still awaiting it. Bound a loader's
-// work yourself (a statement timeout, say). Its keys are copies, so changing one changes nothing the gate holds; a
-// row answered as a nil map is no row, as nil is.
+// A load is shared: calls that need a fact or row another call is loading await that load. So a loader's context has
+// the values of the context of the call that started it, but not its cancellation or deadline: a call that gives up
+// leaves the load to the calls still awaiting it. When the last of them gives up, the loader's context is canceled, and
+// that call returns only once the loader has, so nothing it used (a pgx.Tx, say) is still in use. A loader that doesn't
+// return when its context is done holds its call for as long. Its keys are copies, so changing one changes nothing the
+// gate holds; a row answered as a nil map is no row, as nil is.
 type Sources struct {
 	// Facts are the viewer facts' loaders, by name.
 	Facts map[string]FactLoader
@@ -149,7 +150,7 @@ const (
 	AuditUnboundedService AuditKind = kindUnboundedService
 	// AuditBypass is written on each [Gate.UnsafeBypass], before it returns the rows.
 	AuditBypass AuditKind = "bypass"
-	// AuditCodeRule is written once per call and code rule it ran, after the call's evaluation.
+	// AuditCodeRule is written once per call and code rule it ran, after the call's evaluation, however it ended.
 	AuditCodeRule AuditKind = "code-rule"
 )
 
@@ -174,6 +175,10 @@ type AuditEntry struct {
 // so it must be safe for concurrent use, as an [net/http.Handler] must: an app shares one sink across its requests
 // and gates. An error fails the call that wrote the entry, unchanged (or, for an unbounded service, creating the
 // gate).
+//
+// The entries of the code rules a call ran are written after its evaluation, however that ended. Their context has the
+// values of the call's, but isn't canceled with it, so a run is audited though its caller has gone: bound the sink's
+// work yourself.
 type AuditSink func(ctx context.Context, entry AuditEntry) error
 
 // MarshalJSON writes the entry as SPEC.md section 7.6 does: only its kind's fields.

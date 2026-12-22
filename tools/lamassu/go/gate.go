@@ -33,10 +33,10 @@ type GateOptions struct {
 
 // Gate decides rows for one principal at one time, for one request (SPEC.md section 7). Facts, loaded rows and the
 // standings of delegations are memoized for its lifetime, and never shared with another gate. Its calls may run at
-// the same time: a load in flight is shared, never asked twice, and so is a delegation's standing being decided, so
-// the code rules it runs run once, audited by the call deciding it. A call that fails deciding a standing memoizes
-// nothing, and a call awaiting it decides it itself. The audit sink may be called by several calls at once (see
-// [AuditSink]).
+// the same time: a load in flight is shared, never asked twice, and lasts as long as a call needs it (see [Sources]).
+// So is a delegation's standing being decided, so the code rules it runs run once, audited by the call deciding it. A
+// call that fails deciding a standing memoizes nothing, and a call awaiting it decides it itself. The audit sink may be
+// called by several calls at once (see [AuditSink]).
 type Gate struct {
 	policy    *Policy
 	principal Principal
@@ -135,89 +135,6 @@ func (g *Gate) inScope(viewID string) bool {
 	return g.checked.scope == nil || g.checked.scope[viewID]
 }
 
-// load is one call of a loader, for a viewer fact or a batch of row fact keys or row keys: done closes once it has
-// loaded or failed, and a load in flight is awaited through it. A load succeeds or fails as a whole, so err is the
-// failure of every key it asked for. It is written only before done closes.
-type load struct {
-	done chan struct{}
-	err  error
-}
-
-func newLoad() *load {
-	return &load{done: make(chan struct{}), err: nil}
-}
-
-// slot is a memoized viewer fact or row fact key (a checked value), or row key (a loaded row, nil when there is none),
-// loaded by its load: nil for a value that needed no load. A slot is written only before its load's done closes, and
-// the slots of one batch are allocated together.
-type slot[T any] struct {
-	load  *load
-	value T
-}
-
-// settled is a slot that loaded: its value is in the memo.
-func (s *slot[T]) settled() bool {
-	if s.load == nil {
-		return true
-	}
-
-	select {
-	case <-s.load.done:
-		return s.load.err == nil
-	default:
-		return false
-	}
-}
-
-func (s *slot[T]) wait(ctx context.Context) error {
-	if s.load == nil {
-		return nil
-	}
-
-	select {
-	case <-s.load.done:
-		return s.load.err
-	case <-ctx.Done():
-		return fmt.Errorf("lamassu: awaiting a load: %w", ctx.Err())
-	}
-}
-
-// shareLoad runs a load that other calls may await, under [context.WithoutCancel], so a caller that gives up (its
-// context cancelled, or past its deadline) stops waiting without failing the load for the calls still waiting, or
-// for the rest of the gate. The caller waits for it on its own context. A load that fails still fails every call
-// awaiting it, as the load holds the error. A panic in the load reaches the caller when it is still waiting, and
-// otherwise only fails the load, as a load that didn't return does.
-func shareLoad(ctx context.Context, load func(ctx context.Context)) error {
-	finished := make(chan any, 1)
-
-	go func() {
-		defer func() { finished <- recover() }()
-
-		load(context.WithoutCancel(ctx))
-	}()
-
-	select {
-	case recovered := <-finished:
-		if recovered != nil {
-			panic(recovered)
-		}
-
-		return nil
-	case <-ctx.Done():
-		return fmt.Errorf("lamassu: awaiting a load: %w", ctx.Err())
-	}
-}
-
-func waitAll[T any](ctx context.Context, slots []*slot[T]) error {
-	for _, waiting := range slots {
-		if err := waiting.wait(ctx); err != nil {
-			return err
-		}
-	}
-
-	return nil
-}
-
 // deciding is a call's claim on a delegation standing it is deciding: done closes once the call has memoized it, or
 // failed and memoized nothing.
 type deciding struct {
@@ -235,7 +152,7 @@ func awaitStandings(ctx context.Context, claims []*deciding) error {
 		}
 	}
 
-	return nil
+	return contextEnded(ctx)
 }
 
 // memo holds a gate's loads (SPEC.md section 7.5): viewer facts by name, row facts by `resource.fact` then key id,
@@ -285,37 +202,33 @@ func slotsOf[T any](slots map[string]map[string]*slot[T], id string) map[string]
 
 // loadViewerFact loads a viewer fact once per gate: a call asking while another loads it awaits that load.
 func (g *Gate) loadViewerFact(ctx context.Context, entry *tierEntry) error {
+	if err := contextEnded(ctx); err != nil {
+		return err
+	}
+
+	var started *load
+
 	g.memo.mu.Lock()
 	loading, asked := g.memo.viewer[entry.name]
 
 	if !asked {
-		loading = &slot[checked]{load: newLoad(), value: checked{value: nil, raw: nil}}
+		started = newLoad(func() { delete(g.memo.viewer, entry.name) })
+		loading = &slot[checked]{load: started, value: checked{value: nil, raw: nil}}
 		g.memo.viewer[entry.name] = loading
+
+		started.start(ctx, entry.name, func(ctx context.Context) error {
+			var err error
+
+			loading.value, err = g.viewerFact(ctx, entry)
+
+			return err
+		})
 	}
+
+	loads := join([]*slot[checked]{loading})
 	g.memo.mu.Unlock()
 
-	if !asked {
-		err := shareLoad(ctx, func(ctx context.Context) {
-			returned := false
-
-			defer func() {
-				// A loader that panics leaves this error for every call awaiting it, so they fail closed
-				if !returned {
-					loading.load.err = loaderError(entry.name, "didn't return")
-				}
-
-				close(loading.load.done)
-			}()
-
-			loading.value, loading.load.err = g.viewerFact(ctx, entry)
-			returned = true
-		})
-		if err != nil {
-			return err
-		}
-	}
-
-	return loading.wait(ctx)
+	return g.memo.await(ctx, loads, started)
 }
 
 // viewerFact calls a viewer fact's loader, and checks its value.
@@ -372,9 +285,10 @@ type wanted[T any] struct {
 	slots []*slot[T]
 }
 
-func (w *wanted[T]) add(keyID string, key []any, loading *slot[T]) {
+// add asks for a key, whose slot in the memo is loading: byKey holds it.
+func (w *wanted[T]) add(byKey map[string]*slot[T], keyID string, key []any, loading *slot[T]) {
 	if w.load == nil {
-		w.load = newLoad()
+		w.load = newLoad(func() { w.forget(byKey) })
 	}
 
 	loading.load = w.load
@@ -383,17 +297,33 @@ func (w *wanted[T]) add(keyID string, key []any, loading *slot[T]) {
 	w.slots = append(w.slots, loading)
 }
 
-// fill settles a batch's slots: with each value, or every one with the batch's error.
-func (w *wanted[T]) fill(values []T, err error) {
-	if err == nil {
+func (w *wanted[T]) forget(byKey map[string]*slot[T]) {
+	for _, keyID := range w.ids {
+		delete(byKey, keyID)
+	}
+}
+
+// start loads the keys asked for, when there are any, and settles their slots with the values load returns, one per
+// key. It returns the load, or nil when no key was asked for.
+func (w *wanted[T]) start(ctx context.Context, name string, answer func(ctx context.Context) ([]T, error)) *load {
+	if w.load == nil {
+		return nil
+	}
+
+	w.load.start(ctx, name, func(ctx context.Context) error {
+		values, err := answer(ctx)
+		if err != nil {
+			return err
+		}
+
 		for index, loading := range w.slots {
 			loading.value = values[index]
 		}
-	}
 
-	w.load.err = err
+		return nil
+	})
 
-	close(w.load.done)
+	return w.load
 }
 
 // isUnmatched reports whether a relational fact's key, given as the values of its columns, matches no row of its
@@ -448,10 +378,14 @@ func factKeys(resource *compiledResource, entry *tierEntry, rows []*prepared) ([
 func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entry *tierEntry, rows []*prepared) (
 	[]*slot[checked], error,
 ) {
+	if err := contextEnded(ctx); err != nil {
+		return nil, err
+	}
+
 	factID := resource.name + "." + entry.name
 	needed := make([]*slot[checked], len(rows))
 	keys, ids := factKeys(resource, entry, rows)
-	asking := wanted[checked]{load: nil, ids: nil, keys: nil, slots: nil}
+	asking := &wanted[checked]{load: nil, ids: nil, keys: nil, slots: nil}
 
 	g.memo.mu.Lock()
 	byKey := slotsOf(g.memo.facts, factID)
@@ -483,37 +417,25 @@ func (g *Gate) loadRowFact(ctx context.Context, resource *compiledResource, entr
 				// without asking the loader
 				loading.value = absentOf(entry.typ)
 			} else {
-				asking.add(ids[index], keys[index], loading)
+				asking.add(byKey, ids[index], keys[index], loading)
 			}
 		}
 
 		needed[index] = loading
 	}
+
+	started := asking.start(ctx, factID, func(ctx context.Context) ([]checked, error) {
+		return g.answerFacts(ctx, factID, resource.name, entry, asking)
+	})
+	loads := join(needed)
 	g.memo.mu.Unlock()
 
-	if len(asking.ids) > 0 {
-		err := shareLoad(ctx, func(ctx context.Context) {
-			values, err := g.answerFacts(ctx, factID, resource.name, entry, asking)
-			asking.fill(values, err)
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	return needed, waitAll(ctx, needed)
+	return needed, g.memo.await(ctx, loads, started)
 }
 
-func (g *Gate) answerFacts(ctx context.Context, factID, resource string, entry *tierEntry, asking wanted[checked]) (
+func (g *Gate) answerFacts(ctx context.Context, factID, resource string, entry *tierEntry, asking *wanted[checked]) (
 	[]checked, error,
 ) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			asking.fill(nil, loaderError(factID, "panicked"))
-			panic(recovered)
-		}
-	}()
-
 	answers, err := g.callLoader(ctx, factID, g.sources.rowFact(resource, entry.name), entry.key, asking.keys)
 	if err != nil {
 		return nil, err
@@ -542,6 +464,10 @@ type keyRef struct {
 // loadRows loads rows by key through the resource's loader, memoized for the gate: keys another call is loading are
 // awaited, not asked again. It returns each key's row, nil when there is none.
 func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []keyRef) (map[string]loadedRow, error) {
+	if err := contextEnded(ctx); err != nil {
+		return nil, err
+	}
+
 	needed := make([]*slot[loadedRow], len(keys))
 
 	g.memo.mu.Lock()
@@ -562,19 +488,14 @@ func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []
 	for index, key := range keys {
 		needed[index] = byKey[key.id]
 	}
+
+	started := asking.start(ctx, resource.name, func(ctx context.Context) ([]loadedRow, error) {
+		return g.answerRows(ctx, resource, loader, asking)
+	})
+	loads := join(needed)
 	g.memo.mu.Unlock()
 
-	if len(asking.ids) > 0 {
-		err := shareLoad(ctx, func(ctx context.Context) {
-			rows, err := g.answerRows(ctx, resource, loader, asking)
-			asking.fill(rows, err)
-		})
-		if err != nil {
-			return nil, err
-		}
-	}
-
-	if err := waitAll(ctx, needed); err != nil {
+	if err := g.memo.await(ctx, loads, started); err != nil {
 		return nil, err
 	}
 
@@ -587,8 +508,8 @@ func (g *Gate) loadRows(ctx context.Context, resource *compiledResource, keys []
 }
 
 // unasked are the keys no call has asked for, each once, in order.
-func unasked(byKey map[string]*slot[loadedRow], keys []keyRef) wanted[loadedRow] {
-	out := wanted[loadedRow]{load: nil, ids: nil, keys: nil, slots: nil}
+func unasked(byKey map[string]*slot[loadedRow], keys []keyRef) *wanted[loadedRow] {
+	out := &wanted[loadedRow]{load: nil, ids: nil, keys: nil, slots: nil}
 	asked := map[string]bool{}
 
 	for _, key := range keys {
@@ -604,7 +525,7 @@ func unasked(byKey map[string]*slot[loadedRow], keys []keyRef) wanted[loadedRow]
 
 // claim memoizes the slots of the keys a load asks for as in flight, allocated together.
 func (w *wanted[T]) claim(byKey map[string]*slot[T]) {
-	w.load = newLoad()
+	w.load = newLoad(func() { w.forget(byKey) })
 	batch := make([]slot[T], len(w.ids))
 	w.slots = make([]*slot[T], len(w.ids))
 
@@ -616,17 +537,10 @@ func (w *wanted[T]) claim(byKey map[string]*slot[T]) {
 }
 
 func (g *Gate) answerRows(ctx context.Context, resource *compiledResource, loader BatchLoader,
-	asking wanted[loadedRow],
+	asking *wanted[loadedRow],
 ) (
 	[]loadedRow, error,
 ) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			asking.fill(nil, loaderError(resource.name, "panicked"))
-			panic(recovered)
-		}
-	}()
-
 	answers, err := g.callLoader(ctx, resource.name, loader, resource.key, asking.keys)
 	if err != nil {
 		return nil, err

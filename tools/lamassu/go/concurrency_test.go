@@ -474,14 +474,14 @@ func TestACallStopsWaitingOnAStanding(t *testing.T) {
 }
 
 // TestACancelledStandingIsDecidedAgain cancels the call deciding a standing, while it loads the target row and
-// another call waits on it: the waiting call doesn't inherit the cancellation, but decides the standing itself, and
-// audits the run.
+// another call waits on the standing: the waiting call doesn't inherit the cancellation, but loads the row and decides
+// the standing itself, and audits the run.
 func TestACancelledStandingIsDecidedAgain(t *testing.T) {
 	t.Parallel()
 
-	loading, loaded := make(chan struct{}), make(chan struct{})
+	loading := make(chan struct{})
 
-	var runs atomic.Int64
+	var asked, runs atomic.Int64
 
 	released := make(chan struct{})
 	close(released)
@@ -489,8 +489,12 @@ func TestACancelledStandingIsDecidedAgain(t *testing.T) {
 	gate, sink := delegating(t, blockingRule(make(chan struct{}), released, &runs, nil), func(
 		ctx context.Context, loader lamassu.LoaderContext, keys []map[string]any,
 	) ([]lamassu.Answer, error) {
-		close(loading)
-		<-loaded
+		if asked.Add(1) == 1 {
+			close(loading)
+			<-ctx.Done()
+
+			return nil, ctx.Err()
+		}
 
 		return rowsOf(map[string]any{"id": "f1", "ownerId": "ada"})(ctx, loader, keys)
 	})
@@ -517,8 +521,6 @@ func TestACancelledStandingIsDecidedAgain(t *testing.T) {
 	if err := <-first; !errors.Is(err, context.Canceled) {
 		t.Errorf("the cancelled call: %v", err)
 	}
-
-	close(loaded)
 
 	if err := <-second; err != nil || runs.Load() != 1 {
 		t.Errorf("the waiting call: %v, %d runs", err, runs.Load())

@@ -10,6 +10,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -369,7 +370,9 @@ func (loads *factLoads) leave() {
 
 // threeFactsGate is a gate over threeFactsPolicy with the given LoadConcurrency, whose loaders record the facts asked
 // for and, once answer returns for one, answer false or fail with the error it returned.
-func threeFactsGate(t *testing.T, concurrency int, answer func(name string) error) (*lamassu.Gate, *factLoads) {
+func threeFactsGate(t *testing.T, concurrency int, answer func(ctx context.Context, name string) error) (
+	*lamassu.Gate, *factLoads,
+) {
 	t.Helper()
 
 	policy, err := lamassu.ParsePolicy([]byte(threeFactsPolicy), nil)
@@ -381,11 +384,11 @@ func threeFactsGate(t *testing.T, concurrency int, answer func(name string) erro
 
 	loaders := map[string]lamassu.FactLoader{}
 	for _, name := range threeFactNames() {
-		loaders[name] = func(context.Context, lamassu.LoaderContext) (any, error) {
+		loaders[name] = func(ctx context.Context, _ lamassu.LoaderContext) (any, error) {
 			loads.enter(name)
 			defer loads.leave()
 
-			if err := answer(name); err != nil {
+			if err := answer(ctx, name); err != nil {
 				return nil, err
 			}
 
@@ -438,7 +441,7 @@ func TestAScopeAsksEveryViewerFact(t *testing.T) {
 			"two fail":           {map[string]error{"alpha": errAlpha, "mid": errMid}, errAlpha},
 		} {
 			label := fmt.Sprintf("%s, %d at once", name, concurrency)
-			gate, loads := threeFactsGate(t, concurrency, func(name string) error { return test.failures[name] })
+			gate, loads := threeFactsGate(t, concurrency, func(_ context.Context, name string) error { return test.failures[name] })
 
 			if err := scopeMain(t.Context(), gate); !errors.Is(err, test.want) {
 				t.Errorf("%s: want the first failure in the policy's order, %v, got %v", label, test.want, err)
@@ -489,7 +492,7 @@ func TestAScopeLoadsOneAtATimeByDefault(t *testing.T) {
 
 	// Zero is the default, 1
 	for _, concurrency := range []int{0, 1} {
-		gate, loads := threeFactsGate(t, concurrency, func(string) error { return nil })
+		gate, loads := threeFactsGate(t, concurrency, func(context.Context, string) error { return nil })
 
 		if err := scopeMain(t.Context(), gate); err != nil {
 			t.Fatal(err)
@@ -515,7 +518,7 @@ func heldFacts(t *testing.T, concurrency int) (*lamassu.Gate, *factLoads, <-chan
 		release[name] = make(chan struct{})
 	}
 
-	gate, loads := threeFactsGate(t, concurrency, func(name string) error {
+	gate, loads := threeFactsGate(t, concurrency, func(_ context.Context, name string) error {
 		started <- name
 
 		<-release[name]
@@ -601,7 +604,7 @@ func TestAScopeFailsWithTheFirstFailureInOrderNotInTime(t *testing.T) {
 	for _, concurrency := range []int{2, len(all)} {
 		// alpha fails only once mid has failed
 		midFailed := make(chan struct{})
-		gate, loads := threeFactsGate(t, concurrency, func(name string) error {
+		gate, loads := threeFactsGate(t, concurrency, func(_ context.Context, name string) error {
 			switch name {
 			case "alpha":
 				<-midFailed
@@ -633,7 +636,7 @@ func TestAScopeStopsWhenItsContextEnds(t *testing.T) {
 	defer cancel()
 
 	// The first loader ends the call's context, and fails: the scope returns without asking the rest
-	gate, loads := threeFactsGate(t, 0, func(name string) error {
+	gate, loads := threeFactsGate(t, 0, func(_ context.Context, name string) error {
 		if name == "zeta" {
 			cancel()
 
@@ -658,23 +661,21 @@ func TestAScopeLoadingTogetherStopsWhenItsContextEnds(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 
-	// alpha's load is still in flight when the scope returns, and finishes once the test does
-	stuck := make(chan struct{})
+	// The first loader ends the call's context, and fails: the scope returns once alpha's loader has, which its own
+	// context ending stops, and without starting mid
+	var alphaReturned atomic.Bool
 
-	t.Cleanup(func() { close(stuck) })
-
-	// The first loader ends the call's context, and fails: the scope returns without waiting for alpha, and without
-	// starting mid
-	gate, loads := threeFactsGate(t, 2, func(name string) error {
+	gate, loads := threeFactsGate(t, 2, func(ctx context.Context, name string) error {
 		switch name {
 		case "zeta":
 			cancel()
 
 			return errApp
 		case "alpha":
-			<-stuck
+			<-ctx.Done()
+			alphaReturned.Store(true)
 
-			return nil
+			return ctx.Err() //nolint:wrapcheck // A loader's own error
 		default:
 			return nil
 		}
@@ -684,45 +685,40 @@ func TestAScopeLoadingTogetherStopsWhenItsContextEnds(t *testing.T) {
 		t.Errorf("a scope whose context ended: %v", err)
 	}
 
-	if got := loads.Asked(); slices.Contains(got, "mid") {
-		t.Errorf("a scope whose context ended asked %v", got)
+	asked := loads.Asked()
+	if slices.Contains(asked, "mid") {
+		t.Errorf("a scope whose context ended asked %v", asked)
+	}
+
+	if slices.Contains(asked, "alpha") && !alphaReturned.Load() {
+		t.Error("the scope returned before alpha's loader did")
 	}
 }
 
-func TestAScopeLoadingTogetherStopsWaitingWhenItsContextEnds(t *testing.T) {
+// TestAPanicAmongLoadsTogetherReachesTheCall panics in one of the loaders a scope runs together: the call panics, once
+// the others have settled, where an app's recovery middleware can catch it.
+func TestAPanicAmongLoadsTogetherReachesTheCall(t *testing.T) {
 	t.Parallel()
 
-	ctx, cancel := context.WithCancel(t.Context())
-	defer cancel()
-
-	// alpha's load is still in flight when the scope returns, and finishes once the test does
-	stuck := make(chan struct{})
-
-	t.Cleanup(func() { close(stuck) })
-
-	// Every load has started when zeta's ends the call's context: the scope stops waiting for alpha's
-	midEntered := make(chan struct{})
-	gate, _ := threeFactsGate(t, len(threeFactNames()), func(name string) error {
-		switch name {
-		case "zeta":
-			<-midEntered
-			cancel()
-
-			return nil
-		case "alpha":
-			<-stuck
-
-			return nil
-		default:
-			close(midEntered)
-
-			return nil
+	gate, loads := threeFactsGate(t, 3, func(_ context.Context, name string) error {
+		if name == "alpha" {
+			panic(errApp)
 		}
+
+		return nil
 	})
 
-	if err := scopeMain(ctx, gate); !errors.Is(err, context.Canceled) {
-		t.Errorf("a scope whose context ended: %v", err)
-	}
+	defer func() {
+		if recovered, _ := recover().(error); !errors.Is(recovered, errApp) {
+			t.Errorf("the call panicked with %v", recovered)
+		}
+
+		if asked := loads.Asked(); len(asked) != 3 {
+			t.Errorf("asked %v", asked)
+		}
+	}()
+
+	_ = scopeMain(t.Context(), gate) // It panics
 }
 
 func TestUncheckedAggregates(t *testing.T) {
