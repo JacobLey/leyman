@@ -1,6 +1,6 @@
 import type { HashAlgorithm, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import type { HkdfOptions, Pbkdf2Options } from './types.js';
-import { decode } from '#encode';
+import { decodeCopy } from '#encode';
 import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
 import {
     checkDeriveAlgorithm,
@@ -140,6 +140,6 @@ export const readDeriveOptions = (options: HkdfOptions | Pbkdf2Options): DeriveO
         hash,
         size: algorithm === 'HKDF' ? hkdfKeySize(size, hash) : keySize(size),
         iterations: pbkdf2Iterations(iterations),
-        info: decode(info),
+        info: decodeCopy(info),
     };
 };

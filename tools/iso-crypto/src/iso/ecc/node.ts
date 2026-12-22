@@ -2,8 +2,9 @@ import type { ECDH } from 'node:crypto';
 import type { Curve, InputText, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import type * as Ecc from './types.js';
 import { createECDH } from 'node:crypto';
-import { decode } from '#encode';
+import { decode, decodeCopy } from '#encode';
 import { decrypt, encrypt } from '#encrypt';
+import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
 import { padBytes } from '#internal/iso/lib/bytes-length.js';
 import { IsoCryptoInputError, platformError } from '#internal/iso/lib/errors.js';
 import {
@@ -87,14 +88,16 @@ export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (params, options = {
     } = options;
     checkCurve(curve);
     const encryption = readEncryption(encryptionOption);
+    const aad = decodeAdditionalData(encryption, additionalData);
+    const decodedData = decodeCopy(data);
     const ecdh = withPrivateKey(privateKey, curve);
     const sharedSecret = computeSecret(ecdh, publicKey, curve);
     const encrypted = await encrypt(
         {
-            data,
+            data: decodedData,
             secret: await eccKey(sharedSecret, curve, encryption),
         },
-        { encryption, additionalData, hash: Algorithms.RAW }
+        { encryption, additionalData: aad, hash: Algorithms.RAW }
     );
 
     return {
@@ -112,14 +115,17 @@ export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (params, options = {
     } = options;
     checkCurve(curve);
     const encryption = readEncryption(encryptionOption);
+    const aad = decodeAdditionalData(encryption, additionalData);
+    const content = decodeCopy(encrypted);
+    const decodedIv = decodeCopy(iv);
     const ecdh = withPrivateKey(privateKey, curve);
     const sharedSecret = computeSecret(ecdh, publicKey, curve);
     return decrypt(
         {
-            encrypted,
-            iv,
+            encrypted: content,
+            iv: decodedIv,
             secret: await eccKey(sharedSecret, curve, encryption),
         },
-        { encryption, additionalData, hash: Algorithms.RAW }
+        { encryption, additionalData: aad, hash: Algorithms.RAW }
     );
 };

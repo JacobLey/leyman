@@ -1,6 +1,6 @@
 import type { HashAlgorithm } from '#internal/iso/lib/types.js';
 import type * as Derive from './types.js';
-import { decode } from '#encode';
+import { decode, decodeCopy } from '#encode';
 import { checkParams } from '#internal/iso/lib/options.js';
 import { readDeriveOptions } from './options.js';
 
@@ -15,12 +15,15 @@ export const deriveKey: (typeof Derive)['deriveKey'] = async (params, options = 
     const name = derive.algorithm;
     const hash = hashAlgorithm(derive.hash);
 
-    const key = await crypto.subtle.importKey('raw', decode(secret), name, false, ['deriveBits']);
+    const decodedSecret = decode(secret);
+    const decodedSalt = decodeCopy(salt);
+
+    const key = await crypto.subtle.importKey('raw', decodedSecret, name, false, ['deriveBits']);
 
     const algorithm: HkdfParams | Pbkdf2Params =
         derive.algorithm === 'HKDF'
-            ? { name, hash, salt: decode(salt), info: derive.info }
-            : { name, hash, salt: decode(salt), iterations: derive.iterations };
+            ? { name, hash, salt: decodedSalt, info: derive.info }
+            : { name, hash, salt: decodedSalt, iterations: derive.iterations };
 
     const bits = await crypto.subtle.deriveBits(algorithm, key, derive.size);
     return new Uint8Array(bits);

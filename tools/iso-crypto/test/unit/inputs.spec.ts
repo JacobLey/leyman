@@ -1,0 +1,146 @@
+import type { Uint8ArrayBuffer } from 'iso-crypto';
+import type * as Derive from '#derive';
+import type * as Ecc from '#ecc';
+import type * as Encrypt from '#encrypt';
+import type * as Hash from '#hash';
+import type * as Hmac from '#hmac';
+import { expect } from '@leyman/expect';
+import { decode, encode } from 'iso-crypto';
+import { suite, test } from 'mocha-chain';
+import * as BrowserDerive from '#internal/iso/derive/browser.js';
+import * as NodeDerive from '#internal/iso/derive/node.js';
+import * as BrowserEcc from '#internal/iso/ecc/browser.js';
+import * as NodeEcc from '#internal/iso/ecc/node.js';
+import * as BrowserEncrypt from '#internal/iso/encrypt/browser.js';
+import * as NodeEncrypt from '#internal/iso/encrypt/node.js';
+import * as BrowserHash from '#internal/iso/hash/browser.js';
+import * as NodeHash from '#internal/iso/hash/node.js';
+import * as BrowserHmac from '#internal/iso/hmac/browser.js';
+import * as NodeHmac from '#internal/iso/hmac/node.js';
+
+type Build = typeof Derive & typeof Ecc & typeof Encrypt & typeof Hash & typeof Hmac;
+
+const builds: Readonly<Record<string, Build>> = {
+    Browser: {
+        ...BrowserDerive,
+        ...BrowserEcc,
+        ...BrowserEncrypt,
+        ...BrowserHash,
+        ...BrowserHmac,
+    },
+    Node: { ...NodeDerive, ...NodeEcc, ...NodeEncrypt, ...NodeHash, ...NodeHmac },
+};
+
+type Inputs<Name extends string> = Readonly<Record<Name, Uint8ArrayBuffer>>;
+
+/**
+ * A function to call, with every input it takes as bytes.
+ */
+interface Call {
+    readonly name: string;
+    readonly inputs: Inputs<string>;
+    /**
+     * Calls the function, and returns its result in a form that is the same every time for the same inputs.
+     */
+    readonly run: (build: Build, inputs: Inputs<string>) => Promise<unknown>;
+}
+
+const call = <Name extends string>(
+    name: string,
+    inputs: Inputs<Name>,
+    run: (build: Build, inputs: Inputs<Name>) => Promise<unknown>
+): Call => ({ name, inputs, run });
+
+const toHex = async (bytes: Promise<Uint8ArrayBuffer>): Promise<string> =>
+    encode(await bytes, 'hex');
+
+const filled = (length: number, value: number): Uint8ArrayBuffer => {
+    const bytes = new Uint8Array(length);
+    return bytes.fill(value);
+};
+
+const data = decode('This is my message');
+const additionalData = decode('user:1');
+const key = filled(32, 7);
+const salt = filled(16, 8);
+const raw = { hash: 'raw' } as const;
+
+const anne = filled(32, 1);
+const bob = filled(32, 2);
+const annePublic = NodeEcc.generateEccPublicKey(anne);
+const bobPublic = NodeEcc.generateEccPublicKey(bob);
+
+const signature = await NodeHmac.hmac({ data, secret: key });
+const encrypted = await NodeEncrypt.encrypt({ data, secret: key }, { additionalData, ...raw });
+const eccEncrypted = await NodeEcc.eccEncrypt(
+    { data, privateKey: anne, publicKey: bobPublic },
+    { additionalData }
+);
+
+const calls: readonly Call[] = [
+    call('hash', { data }, async (build, input) => toHex(build.hash(input.data))),
+    call('hmac', { data, secret: key }, async (build, input) => toHex(build.hmac(input))),
+    call('verifyHmac', { data, signature, secret: key }, async (build, input) =>
+        build.verifyHmac(input)
+    ),
+    call('deriveKey with PBKDF2', { salt, secret: key }, async (build, input) =>
+        toHex(build.deriveKey(input, { iterations: 1 }))
+    ),
+    call('deriveKey with HKDF', { salt, info: data, secret: key }, async (build, input) =>
+        toHex(build.deriveKey(input, { algorithm: 'HKDF', info: input.info }))
+    ),
+    call('encrypt', { additionalData, data, secret: key }, async (build, input) => {
+        const result = await build.encrypt(input, {
+            ...raw,
+            additionalData: input.additionalData,
+        });
+        return toHex(NodeEncrypt.decrypt({ ...result, secret: key }, { additionalData, ...raw }));
+    }),
+    call('decrypt', { additionalData, ...encrypted, secret: key }, async (build, input) =>
+        toHex(build.decrypt(input, { ...raw, additionalData: input.additionalData }))
+    ),
+    call(
+        'eccEncrypt',
+        { additionalData, data, privateKey: anne, publicKey: bobPublic },
+        async (build, input) => {
+            const result = await build.eccEncrypt(input, {
+                additionalData: input.additionalData,
+            });
+            return toHex(NodeEcc.eccDecrypt({ ...result, privateKey: bob }, { additionalData }));
+        }
+    ),
+    call(
+        'eccDecrypt',
+        {
+            additionalData,
+            encrypted: eccEncrypted.encrypted,
+            iv: eccEncrypted.iv,
+            privateKey: bob,
+            publicKey: annePublic,
+        },
+        async (build, input) =>
+            toHex(build.eccDecrypt(input, { additionalData: input.additionalData }))
+    ),
+];
+
+// Not `slice()`, which for a `Buffer`, as some inputs are, shares its memory
+const copyInputs = (inputs: Inputs<string>): Inputs<string> =>
+    Object.fromEntries(
+        Object.entries(inputs).map(([name, bytes]) => [name, new Uint8Array(bytes)])
+    );
+
+suite('Inputs changed once a function is called', () => {
+    for (const [buildName, build] of Object.entries(builds)) {
+        for (const { name, inputs, run } of calls) {
+            test(`${buildName} ${name} uses the bytes it was called with`, async () => {
+                const expected = await run(build, inputs);
+                for (const input of Object.keys(inputs)) {
+                    const copies = copyInputs(inputs);
+                    const result = run(build, copies);
+                    copies[input]!.fill(0);
+                    await expect(result, input).to.eventually.equal(expected);
+                }
+            });
+        }
+    }
+});

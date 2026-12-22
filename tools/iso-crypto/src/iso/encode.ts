@@ -1,3 +1,4 @@
+import type { ReadInputText } from './lib/options.js';
 import type { Encoding, InputText, Uint8ArrayBuffer } from './lib/types.js';
 import { IsoCryptoInputError, ownError, platformError } from './lib/errors.js';
 import { checkEncoding, readInputText } from './lib/options.js';
@@ -92,6 +93,16 @@ const fromHex = (str: string): Uint8ArrayBuffer => {
     );
 };
 
+const decodeRead = ({ encoding, text }: ReadInputText): Uint8ArrayBuffer => {
+    if (encoding === 'raw') {
+        return text;
+    }
+    if (encoding === 'utf8') {
+        return encoder.encode(text);
+    }
+    return encoding === 'hex' ? fromHex(text) : fromBase64(text);
+};
+
 /**
  * Decodes the incoming text to a Uint8Array.
  *
@@ -102,16 +113,24 @@ const fromHex = (str: string): Uint8ArrayBuffer => {
  * @throws {IsoCryptoInputError} for input that isn't `InputText`, hex text with characters other than 0-9 and a-f (in
  * either case), or text that isn't valid base64 or base64url
  */
-export const decode = (input: InputText): Uint8ArrayBuffer => {
-    const { encoding, text } = readInputText(input);
+export const decode = (input: InputText): Uint8ArrayBuffer => decodeRead(readInputText(input));
 
-    if (encoding === 'raw') {
-        return text;
-    }
-    if (encoding === 'utf8') {
-        return encoder.encode(text);
-    }
-    return encoding === 'hex' ? fromHex(text) : fromBase64(text);
+/**
+ * Decodes the incoming text to bytes of its own, where `decode` gives bytes on the caller's memory for bytes.
+ *
+ * An asynchronous function reads every input it uses after its first `await` with this, before that `await`. The caller
+ * may change the bytes once the function is called, as by wiping a key or reusing a buffer, and Web Crypto copies its
+ * inputs when called for the same reason.
+ *
+ * @see {@link https://w3c.github.io/webcrypto/#SubtleCrypto-method-encrypt} (step 2, "getting a copy of the bytes")
+ *
+ * @param input - text to decode
+ * @returns decoded, on memory nothing else holds
+ * @throws {IsoCryptoInputError} for input `decode` refuses
+ */
+export const decodeCopy = (input: InputText): Uint8ArrayBuffer => {
+    const read = readInputText(input);
+    return read.encoding === 'raw' ? new Uint8Array(read.text) : decodeRead(read);
 };
 
 /**

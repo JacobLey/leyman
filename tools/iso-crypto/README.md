@@ -314,6 +314,8 @@ A `Uint8Array` input must be typed `Uint8Array<ArrayBuffer>`. That is what `new 
 
 Bytes backed by a resizable `ArrayBuffer` (`new ArrayBuffer(n, { maxByteLength })`) throw an `IsoCryptoInputError` too, as Web Crypto refuses them where `node:crypto` accepts them, and so do bytes backed by a detached `ArrayBuffer`, whose memory was transferred away (by `postMessage`, `structuredClone` or `transfer()`), as they have no bytes left to read. Copy resizable bytes to a new `Uint8Array` to pass them in. Every check reads a `Uint8Array` by its internal slots, as Node.js and Web Crypto do, so a `buffer`, `byteLength` or `Symbol.toStringTag` the array, its buffer or its subclass defines is ignored. A function that returns bytes it was given, such as `decode` or `hash` with `raw`, returns a new `Uint8Array` on the same memory, rather than the object passed in.
 
+Every function reads its inputs before it returns, asynchronous ones included, and copies the bytes it still needs after that, as Web Crypto does. So a key can be wiped (`key.fill(0)`), or a buffer reused, as soon as the function has been called, without waiting for its promise.
+
 Algorithm options are literal types. An options object declared on its own widens `'AES'` to `string` and `128` to `number`, which is a type error when passed in. Annotate it (`const encryption: Encryption = { ... }`), add `as const`, or write it inline in the call. The `Sizes`, `Ciphers`, `Modes` and `Algorithms` enums are exported and accepted in place of the literals.
 
 Any method that performs hashing can take the Hash algorithm as an option. The default algorithm is `SHA256`. In any case where hashing _should not_ be used (e.g. custom hashing already implemented), declare the `raw` option.

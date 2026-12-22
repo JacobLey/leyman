@@ -6,7 +6,7 @@ import * as Encode from '#encode';
 
 suite('Encode', () => {
     test('types', () => {
-        expectTypeOf(IsoCrypto).toExtend<typeof Encode>();
+        expectTypeOf(IsoCrypto).toExtend<Pick<typeof Encode, 'decode' | 'encode'>>();
     });
 
     suite('decode', () => {

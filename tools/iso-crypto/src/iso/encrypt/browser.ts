@@ -1,6 +1,6 @@
 import type { Encryption, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import type * as Encrypt from './types.js';
-import { decode } from '#encode';
+import { decodeCopy } from '#encode';
 import { hash } from '#hash';
 import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
 import { checkTagLength, decryptionError } from '#internal/iso/lib/decrypt-errors.js';
@@ -70,10 +70,12 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (params, options = {})
     const sizes = encryptionMeta(encryption);
     const algorithm = encryptionToAlgorithm(encryption);
     const aad = decodeAdditionalData(encryption, additionalData);
+    const decodedSecret = decodeCopy(secret);
+    const decodedData = decodeCopy(data);
 
     const [iv, secretHash] = await Promise.all([
         randomBytes(sizes.iv),
-        hash(secret, hashAlgorithm),
+        hash(decodedSecret, hashAlgorithm),
     ]);
 
     const key = await importKey(
@@ -90,7 +92,7 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (params, options = {})
             ...(aad && { additionalData: aad }),
         },
         key,
-        decode(data)
+        decodedData
     );
 
     return {
@@ -110,16 +112,17 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (params, options = {})
     const hashAlgorithm = readHash(hashOption);
     const algorithm = encryptionToAlgorithm(encryption);
     const aad = decodeAdditionalData(encryption, additionalData);
+    const decodedSecret = decodeCopy(secret);
+    const decodedIv = decodeCopy(iv);
+    const content = decodeCopy(encrypted);
 
-    const hashedSecret = await hash(secret, hashAlgorithm);
+    const hashedSecret = await hash(decodedSecret, hashAlgorithm);
 
     const key = await importKey(
         fitKey(hashedSecret, encryption, hashAlgorithm),
         encryption,
         'decrypt'
     );
-    const decodedIv = decode(iv);
-    const content = decode(encrypted);
     checkTagLength(encryption, content);
 
     try {

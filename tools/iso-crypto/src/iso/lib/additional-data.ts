@@ -1,5 +1,5 @@
 import type { Encryption, InputText, Uint8ArrayBuffer } from './types.js';
-import { decode } from '#encode';
+import { decodeCopy } from '#encode';
 import { IsoCryptoInputError, ownError } from './errors.js';
 
 /**
@@ -10,7 +10,7 @@ import { IsoCryptoInputError, ownError } from './errors.js';
  *
  * @param encryption - encryption algorithm
  * @param additionalData - additional authenticated data, if any
- * @returns decoded additional data, or `undefined` when there is none
+ * @returns decoded additional data, copied, or `undefined` when there is none
  * @throws {IsoCryptoInputError} when additional data is given for a mode other than GCM
  */
 export const decodeAdditionalData = (
@@ -27,5 +27,5 @@ export const decodeAdditionalData = (
             message => new TypeError(message)
         );
     }
-    return decode(additionalData);
+    return decodeCopy(additionalData);
 };

@@ -2,7 +2,7 @@ import type { CipherGCM, CipherGCMOptions, DecipherGCM } from 'node:crypto';
 import type { Encryption, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import type * as Encrypt from './types.js';
 import { createCipheriv, createDecipheriv } from 'node:crypto';
-import { decode } from '#encode';
+import { decodeCopy } from '#encode';
 import { hash } from '#hash';
 import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
 import { checkTagLength, decryptionError } from '#internal/iso/lib/decrypt-errors.js';
@@ -49,10 +49,12 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (params, options = {})
     const hashAlgorithm = readHash(hashOption);
     const sizes = encryptionMeta(encryption);
     const aad = decodeAdditionalData(encryption, additionalData);
+    const decodedSecret = decodeCopy(secret);
+    const decodedData = decodeCopy(data);
 
     const [iv, secretHash] = await Promise.all([
         randomBytes(sizes.iv),
-        hash(secret, hashAlgorithm),
+        hash(decodedSecret, hashAlgorithm),
     ]);
 
     const cipher = createCipheriv(
@@ -65,7 +67,7 @@ export const encrypt: (typeof Encrypt)['encrypt'] = async (params, options = {})
     if (aad) {
         (cipher as CipherGCM).setAAD(aad);
     }
-    const encrypted = mergeUint8Array(cipher.update(decode(data)), cipher.final());
+    const encrypted = mergeUint8Array(cipher.update(decodedData), cipher.final());
 
     return {
         // Matches Web Crypto, which appends the authentication tag to the encrypted content
@@ -87,10 +89,12 @@ export const decrypt: (typeof Encrypt)['decrypt'] = async (params, options = {})
     const encryption = readEncryption(encryptionOption);
     const hashAlgorithm = readHash(hashOption);
     const aad = decodeAdditionalData(encryption, additionalData);
-    const hashedSecret = await hash(secret, hashAlgorithm);
+    const decodedSecret = decodeCopy(secret);
+    const decodedIv = decodeCopy(iv);
+    const content = decodeCopy(encrypted);
+
+    const hashedSecret = await hash(decodedSecret, hashAlgorithm);
     const key = fitKey(hashedSecret, encryption, hashAlgorithm);
-    const decodedIv = decode(iv);
-    const content = decode(encrypted);
     checkTagLength(encryption, content);
 
     try {

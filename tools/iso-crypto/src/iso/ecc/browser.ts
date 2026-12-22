@@ -1,8 +1,9 @@
 import type { Point } from '#internal/iso/lib/math.js';
 import type { Curve, InputText, Uint8ArrayBuffer } from '#internal/iso/lib/types.js';
 import type * as Ecc from './types.js';
-import { decode, encode } from '#encode';
+import { decode, decodeCopy, encode } from '#encode';
 import { decrypt, encrypt } from '#encrypt';
+import { decodeAdditionalData } from '#internal/iso/lib/additional-data.js';
 import { fixBytes, padBytes } from '#internal/iso/lib/bytes-length.js';
 import { IsoCryptoInputError, ownError } from '#internal/iso/lib/errors.js';
 import { curves, derivePublicKey, isOnCurve, NOT_ON_CURVE } from '#internal/iso/lib/math.js';
@@ -194,11 +195,16 @@ export const eccEncrypt: (typeof Ecc)['eccEncrypt'] = async (params, options = {
     } = options;
     checkCurve(curve);
     const encryption = readEncryption(encryptionOption);
+    const aad = decodeAdditionalData(encryption, additionalData);
+    const decodedData = decodeCopy(data);
     const secretKey = await eccSecret({ curve, privateKey, publicKey });
 
     const secret = await eccKey(secretKey.secret, curve, encryption);
     const [encrypted, jwk] = await Promise.all([
-        encrypt({ data, secret }, { encryption, additionalData, hash: Algorithms.RAW }),
+        encrypt(
+            { data: decodedData, secret },
+            { encryption, additionalData: aad, hash: Algorithms.RAW }
+        ),
         crypto.subtle.exportKey('jwk', secretKey.privateEc),
     ]);
 
@@ -222,14 +228,17 @@ export const eccDecrypt: (typeof Ecc)['eccDecrypt'] = async (params, options = {
     } = options;
     checkCurve(curve);
     const encryption = readEncryption(encryptionOption);
+    const aad = decodeAdditionalData(encryption, additionalData);
+    const content = decodeCopy(encrypted);
+    const decodedIv = decodeCopy(iv);
     const { secret } = await eccSecret({ curve, privateKey, publicKey });
 
     return decrypt(
         {
-            encrypted,
-            iv,
+            encrypted: content,
+            iv: decodedIv,
             secret: await eccKey(secret, curve, encryption),
         },
-        { encryption, additionalData, hash: Algorithms.RAW }
+        { encryption, additionalData: aad, hash: Algorithms.RAW }
     );
 };
