@@ -17,6 +17,7 @@ import {
 import { before, suite, test } from 'mocha-chain';
 import { clients } from '#test/helpers/clients.js';
 import { controlledLoader } from '#test/helpers/loader.js';
+import { droppingProxy } from '#test/helpers/proxy.js';
 
 suite('LeaseCache', () => {
     test('Accepts ioredis and iovalkey connections', () => {
@@ -276,6 +277,35 @@ suite('LeaseCache', () => {
     withValkey.after(async ({ valkey }) => {
         await valkey.quit();
     });
+
+    withValkey.test(
+        'Loads when the connection drops before the reply that gives it the lease',
+        async () => {
+            const proxy = await droppingProxy();
+            const dropped = new Redis({ host: '127.0.0.1', port: proxy.port, db: 5 });
+            try {
+                await dropped.ping();
+                const cache = new LeaseCache({
+                    connection: dropped,
+                    prefix: `test-${randomUUID()}`,
+                    ttlMs: 60_000,
+                    leaseMs: 60_000,
+                    pollMs: 1,
+                    // Finding the lease taken would load as a `timeout`
+                    waitMs: 0,
+                });
+
+                proxy.dropNextReply();
+                const read = await cache.read('key', async () => 'value');
+
+                expect(proxy.dropped()).to.equal(1);
+                expect(read).to.include({ value: 'value', source: 'filled' });
+            } finally {
+                dropped.disconnect();
+                await proxy.close();
+            }
+        }
+    );
 
     for (const { name, connect } of clients) {
         suite(name, () => {

@@ -6,4 +6,4 @@ e8b8d2496083817ab0f80a6ab10a0ce77e554efb12f93f6f3391b3e158bca535  tools/lease-ca
 dc576ebac39ffad7f0656914ec47f22d34ee6124a6cee74ba41ded8f2e430600  tools/lease-cache/WHY-LEASE-CACHE.md
 abbd905fc09129681cdefa6074aa7ec3ef97bd6fd3f8f0e9c9403e2fca886f18  tools/lease-cache/dist/lease-cache.d.ts
 09fe8f8d0287b3cbf24ebc3eea8b10c2042c3829e8badd7afd84e716e2c397b8  tools/lease-cache/dist/lib/errors.d.ts
-7f2ec223872ef5fd8a01fa6214760d0daadbce692b600e0ad5f2aabcdb67a142  tools/lease-cache/dist/lib/lease-cache.d.ts
+64002ab58eaa5823558a35eba6c66907591795be3186483cdd352bc783478a9c  tools/lease-cache/dist/lib/lease-cache.d.ts

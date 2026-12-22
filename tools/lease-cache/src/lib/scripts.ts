@@ -7,6 +7,10 @@
  * Returns `{'hit', value, ttl}` when the value is cached, with how many milliseconds it has left. Otherwise takes the lease with `ARGV[1]` (the token) for
  * `ARGV[2]` milliseconds, returning `{'lease'}`, unless another reader holds it: `{'wait', stale}`, with the stale
  * value if one is kept (`false` otherwise).
+ *
+ * A lease that already holds our token is ours too: a client that loses its connection before the reply sends the
+ * script again (ioredis does by default), and the first run took the lease. Answering `wait` would leave this reader,
+ * and every other, waiting on a load nobody started.
  */
 export const readOrLeaseScript = `
 local value = redis.call('GET', KEYS[1])
@@ -14,6 +18,9 @@ if value then
     return {'hit', value, redis.call('PTTL', KEYS[1])}
 end
 if redis.call('SET', KEYS[2], ARGV[1], 'PX', ARGV[2], 'NX') then
+    return {'lease'}
+end
+if redis.call('GET', KEYS[2]) == ARGV[1] then
     return {'lease'}
 end
 return {'wait', redis.call('GET', KEYS[3])}

@@ -110,7 +110,9 @@ export interface GetOptions<T> {
  *
  * - `hit`: cached already
  * - `filled`: loaded with the lease, and cached
- * - `lost`: loaded, but the lease was lost (invalidated, or run out) before the value could be cached
+ * - `lost`: loaded, but the lease was lost (invalidated, or run out) before the value could be cached. Also when the
+ *   client lost its connection while caching it and sent the command again, as the second run finds the lease gone:
+ *   the value may be cached after all.
  * - `stale`: kept by an invalidation, returned rather than waiting on another reader's load
  * - `timeout`: loaded without a lease, after waiting `waitMs` on another reader's load
  * - `unavailable`: loaded without the cache, as Valkey failed (only with `onUnavailable`)
