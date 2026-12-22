@@ -39,7 +39,7 @@ ESM only, for Node.js 24 or later. Needs a Postgres server in `DATABASE_URL` (as
 ## Example
 
 ```sh
-pg-dolly-schema --migrate 'drizzle-kit migrate'
+npx pg-dolly-schema --migrate 'drizzle-kit migrate'
 ```
 
 This clones an empty database on the server, runs the migrate command with `DATABASE_URL` set to it, dumps its schema and writes it to `schema.sql`. In CI (or with `--check`) it fails instead if `schema.sql` would change.
@@ -62,7 +62,7 @@ Every dump leaves out owners, privileges and tablespaces, which name one server'
 Migration tools add a table of their own to record what ran (Drizzle's `drizzle.__drizzle_migrations`, Prisma's `_prisma_migrations`). A schema-only dump keeps that table but not its rows, so a database built from `schema.sql` looks like nothing was migrated, and migrating it (say, an app that migrates on startup, in a test) would run every migration again. `--data` keeps a table's rows too:
 
 ```sh
-pg-dolly-schema --migrate 'drizzle-kit migrate' --data drizzle.__drizzle_migrations
+npx pg-dolly-schema --migrate 'drizzle-kit migrate' --data drizzle.__drizzle_migrations
 ```
 
 Migrating a database built from that file then does nothing.

@@ -9,7 +9,7 @@ description: Keep a schema.sql of what your Postgres migrations build, for any m
 Keep a `schema.sql` of what your Postgres migrations build, for any migration tool, and fail CI when the committed file is stale.
 
 ```sh
-pg-dolly-schema --migrate 'drizzle-kit migrate'
+npx pg-dolly-schema --migrate 'drizzle-kit migrate'
 ```
 
 This clones an empty database on the server, runs the migrate command with `DATABASE_URL` set to it, dumps its schema and writes it to `schema.sql`. In CI it fails instead if `schema.sql` would change.

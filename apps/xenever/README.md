@@ -295,7 +295,7 @@ The loader is strict. A construct outside the supported subset throws `XeneverUn
 Loading an XSD at runtime gives you a schema, but not types: the compiler can't see inside a file read while the program runs. So xenever can also turn an XSD into a TypeScript file, written once and committed like any other generated code. The file holds the same schema values `loadXsd` would build, written with the `x` builders, and a named type for each value, so `parse` returns a type you can import.
 
 ```sh
-xenever schemas/order.xsd
+npx xenever schemas/order.xsd
 ```
 
 That writes `schemas/order.ts`, next to the XSD, formatted with the project's Biome or Prettier when it has one (through [`format-file`](https://www.npmjs.com/package/format-file)). For a schema like this one:
