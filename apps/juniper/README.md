@@ -61,7 +61,7 @@ declare function getUserInput(): unknown;
 -->
 ```ts
 import { Ajv2020 } from 'ajv/dist/2020.js';
-import { SchemaType, stringSchema, objectSchema } from 'juniper';
+import { objectSchema, type SchemaType, stringSchema } from 'juniper';
 
 const schema = objectSchema({
     properties: {
@@ -215,7 +215,7 @@ Notes:
 `.define(name)` makes a schema a reusable definition. Wherever it is used, it is emitted as a `$ref`, and `toJSON()` adds every definition it references to `$defs`. You reference the schema variable itself, so types flow exactly as they do without `define`, and a reference can never point at a missing definition.
 
 ```ts
-import { arraySchema, objectSchema, SchemaType, stringSchema } from 'juniper';
+import { arraySchema, objectSchema, type SchemaType, stringSchema } from 'juniper';
 
 const address = objectSchema({
     properties: { city: stringSchema() },
@@ -905,7 +905,7 @@ Represents `type: 'object'`. TypeScript type: `{}`.
 **Note on `additionalProperties`:** JSON Schema interprets omitting `additionalProperties` as `additionalProperties: true`. The emitted TypeScript type includes the index signature only when `additionalProperties` is explicitly set to `true`:
 
 ```ts
-import { objectSchema, SchemaType } from 'juniper';
+import { objectSchema, type SchemaType } from 'juniper';
 
 const empty = objectSchema();
 // EmptyObject — no index signature
@@ -921,7 +921,7 @@ type IndexedObject = SchemaType<typeof indexed>;
 **Note on `patternProperties`:** The key is a regular expression pattern and cannot be interpreted directly as a TypeScript string type. Wrap the key with the `PatternProperties` helper type:
 
 ```ts
-import { numberSchema, objectSchema, PatternProperties, SchemaType } from 'juniper';
+import { numberSchema, objectSchema, type PatternProperties, type SchemaType } from 'juniper';
 
 const startsOrEndsWith = objectSchema()
     .patternProperties(
@@ -940,7 +940,7 @@ type Output = SchemaType<typeof startsOrEndsWith>;
 **Deriving schemas with `pick`, `omit` and `partial`:** Build variants of an object schema, such as the create, update and response shapes of the same resource. They only change `properties` and `required`. Every other keyword (`additionalProperties`, `title`, ...) is kept, so reset any that no longer fit.
 
 ```ts
-import { numberSchema, objectSchema, SchemaType, stringSchema } from 'juniper';
+import { numberSchema, objectSchema, type SchemaType, stringSchema } from 'juniper';
 
 const user = objectSchema({
     properties: {
