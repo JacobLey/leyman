@@ -84,7 +84,8 @@ const attempt = async <T>(
 };
 
 /**
- * The raw join through the policy client, and the same join written with its query builder.
+ * The raw join through the policy client, and the same join written with its query builder, which also joins a title ada
+ * sees, and gets it.
  *
  * @param context - where it runs
  * @returns what each returned
@@ -95,20 +96,27 @@ const rawJoin = async ({ small }: CaseContext): Promise<Outcome> => {
     const hidden = rows[0]!.title;
     const result = await withClient(database, users.ada, async db => {
         const raw = await attempt(async () => db.$queryRawUnsafe<{ title: string }[]>(rawJoinSql));
-        const built = await db.$qb
-            .selectFrom('Document as a')
-            .innerJoin('Document as b', join => join.on('b.id', '=', documents.hidden))
-            .select(['a.id', 'b.title'])
-            .where('a.id', '=', documents.visible)
-            .execute();
-        return { queryRaw: raw, queryBuilder: built.map(row => row.title) };
+        const titlesFrom = async (titled: number): Promise<readonly string[]> => {
+            const built = await db.$qb
+                .selectFrom('Document as a')
+                .innerJoin('Document as b', join => join.on('b.id', '=', titled))
+                .select(['a.id', 'b.title'])
+                .where('a.id', '=', documents.visible)
+                .execute();
+            return built.map(row => row.title);
+        };
+        return {
+            queryRaw: raw,
+            queryBuilder: await titlesFrom(documents.hidden),
+            queryBuilderVisible: await titlesFrom(documents.alsoVisible),
+        };
     });
     const refusal = (result.queryRaw as { readonly error?: string }).error;
     const built = joinOutcome(result.queryBuilder, hidden);
     return {
         text: either(
             refusal !== undefined,
-            `Refuses raw SQL through its policy client (“${String(refusal)}”). The same join in its query builder: ${built.text.toLowerCase()}, as the policy holds for both tables`,
+            `Refuses raw SQL through its policy client (“${String(refusal)}”). The same join in its query builder: ${built.text.toLowerCase()}, as the policy holds for both tables (joined to a title ada sees, it returns ${result.queryBuilderVisible.length})`,
             `Runs raw SQL through its policy client: ${JSON.stringify(result.queryRaw)}`
         ),
         result,

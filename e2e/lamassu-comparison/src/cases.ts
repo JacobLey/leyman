@@ -113,14 +113,30 @@ export interface Library {
 }
 
 /**
- * The raw join of the first case: document `documents.visible`'s key and columns, with the title of
- * `documents.hidden`, which the reader can't see. Every column under the policy's name.
+ * Document `documents.visible`'s key and columns, with the title of another. Every column under the policy's name.
+ *
+ * @param titled - the document whose title it takes
+ * @returns a query for one {@link JoinedRow}
  */
-export const rawJoinSql = `SELECT a.id, a.workspace_id AS "workspaceId", a.org_id AS "orgId",
+const joinSql = (
+    titled: number
+): string => `SELECT a.id, a.workspace_id AS "workspaceId", a.org_id AS "orgId",
     a.recipient_org_id AS "recipientOrgId", a.folder_id AS "folderId", a.created_by AS "createdBy",
     a.created_at::float8 AS "createdAt", a.archived_at::float8 AS "archivedAt", b.title
-    FROM documents a JOIN documents b ON b.id = ${documents.hidden}
+    FROM documents a JOIN documents b ON b.id = ${titled}
     WHERE a.id = ${documents.visible}`;
+
+/**
+ * The raw join of the first case: document `documents.visible`'s key and columns, with the title of
+ * `documents.hidden`, which the reader can't see.
+ */
+export const rawJoinSql = joinSql(documents.hidden);
+
+/**
+ * The same join with the title of `documents.alsoVisible`, which the reader sees too. A library that returns no row
+ * for {@link rawJoinSql} runs this one as well, so its cell shows that the policy left the row out, not the join.
+ */
+export const visibleJoinSql = joinSql(documents.alsoVisible);
 
 /**
  * The documents ada sees, newest first and then by id: what listing them all must return, in that order.

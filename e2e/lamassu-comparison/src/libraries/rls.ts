@@ -20,6 +20,7 @@ import {
     refusalOf,
     runOn,
     searchLimit,
+    visibleJoinSql,
 } from '#internal/cases.js';
 import { appRole } from '#internal/database.js';
 import { adaVisible, documents, folders, now, users } from '#internal/seed.js';
@@ -118,7 +119,8 @@ const hiddenTitle = async (database: Database): Promise<string> => {
 };
 
 /**
- * The raw join, run by the app with ada's policy, and by the table's owner for contrast.
+ * The raw join, run by the app with ada's policy, and by the table's owner for contrast. The app also joins a title ada
+ * sees, which it gets.
  *
  * @param context - where it runs
  * @returns the titles each got
@@ -126,15 +128,18 @@ const hiddenTitle = async (database: Database): Promise<string> => {
 const rawJoin = async ({ small }: CaseContext): Promise<Outcome> => {
     const { database } = small;
     const hidden = await hiddenTitle(database);
-    const returned = await asApp(database, users.ada, ['SELECT'], async app => {
-        const { rows } = await app.query<{ title: string }>(rawJoinSql);
-        return rows.map(row => row.title);
+    const [returned, returnedVisible] = await asApp(database, users.ada, ['SELECT'], async app => {
+        const titlesOf = async (sql: string): Promise<readonly string[]> => {
+            const { rows } = await app.query<{ title: string }>(sql);
+            return rows.map(row => row.title);
+        };
+        return [await titlesOf(rawJoinSql), await titlesOf(visibleJoinSql)] as const;
     });
     const { rows: asOwner } = await database.pool.query<{ title: string }>(rawJoinSql);
     const outcome = joinOutcome(returned, hidden);
     return {
-        text: `${outcome.text}: the policy holds for both sides of the join (the table's owner, which skips it, gets the hidden title)`,
-        result: { returned, asOwner: asOwner.map(row => row.title) },
+        text: `${outcome.text}: the policy holds for both sides of the join, so one with a title ada sees returns ${returnedVisible.length} (the table's owner, which skips the policy, gets the hidden title)`,
+        result: { returned, returnedVisible, asOwner: asOwner.map(row => row.title) },
     };
 };
 

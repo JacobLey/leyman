@@ -22,6 +22,7 @@ export const users = { ada, dee, cy, gus } as const;
 
 // The first of the 1,502 documents in workspace 1, which ada sees
 const visibleDocument = 100_001;
+const alsoVisibleDocument = 100_002;
 // In workspace 3, which ada can't see
 const hiddenDocument = 300_001;
 // In workspace 1, under a legal hold
@@ -34,6 +35,7 @@ const filedDocument = 200_001;
  */
 export const documents = {
     visible: visibleDocument,
+    alsoVisible: alsoVisibleDocument,
     hidden: hiddenDocument,
     held: heldDocument,
     filed: filedDocument,

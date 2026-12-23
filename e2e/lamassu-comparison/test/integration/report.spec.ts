@@ -141,6 +141,12 @@ suite('createReport', () => {
         for (const { cells } of notRun) {
             expect(cells[0]!.text).to.match(/^Not run: needs /v);
         }
+        // The two that return no row for the hidden title ran the same join onto a visible one, which finds its row: a
+        // join that never matched would read as a policy holding
+        const joinOf = (name: string) =>
+            report.libraries.find(library => library.name === name)!.results['raw-join'];
+        expect(joinOf('Postgres RLS')).to.deep.include({ returnedVisible: ['Workspace note 2'] });
+        expect(joinOf('ZenStack')).to.deep.include({ queryBuilderVisible: ['Workspace note 2'] });
     });
 
     test('a library failing to start is a result', async () => {
