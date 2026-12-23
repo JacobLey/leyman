@@ -36,9 +36,9 @@ const versions = [
         // `v0.21.11` in `dagger.json`, `0.21.11` everywhere else
         read: text =>
             /^v(?<version>\d+\.\d+\.\d+)$/v.exec(JSON.parse(text).engineVersion)?.groups?.version,
-        // The `ARG` in the Dockerfile, and the `env` entry in each workflow
         variable: 'DAGGER_VERSION',
         copies: [
+            // The `ARG` in the Dockerfile, and the `env` entry in each workflow
             dockerfile,
             // fork-manifest:when ci
             workflow('ci.yml'),

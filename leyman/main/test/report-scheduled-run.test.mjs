@@ -34,6 +34,7 @@ const title = 'The nightly run fails';
 const runUrl = 'https://github.com/owner/repo/actions/runs/42';
 
 const options = {
+    // Skipped where `jq` isn't installed
     // fork-manifest:when dagger
     skip:
         isInDaggerSource(path.resolve(import.meta.dirname, '../../..')) &&

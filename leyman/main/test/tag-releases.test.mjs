@@ -67,6 +67,7 @@ const attestationsOf = ({
 };
 
 const options = {
+    // Skipped where `git` isn't installed
     // fork-manifest:when dagger
     skip:
         isInDaggerSource(path.resolve(import.meta.dirname, '../../..')) &&

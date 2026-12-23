@@ -12,12 +12,13 @@ import {
     readFileSync,
     realpathSync,
     rmSync,
+    symlinkSync,
     writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { apply, drift, inspect, resync, samplePackage } from './fork-manifest.mjs';
+import { apply, drift, inspect, readManifest, resync, samplePackage } from './fork-manifest.mjs';
 
 const repositoryRoot = path.resolve(import.meta.dirname, '../../..');
 
@@ -76,6 +77,34 @@ const run = (label, command, ...args) => {
     );
 };
 
+/**
+ * Checks the format of what a fork takes with each condition alone, and with all of them: a region left out can leave
+ * lines the formatter would join. Only this fork gets an install, so the others borrow its Biome and config, and only
+ * `leyman/main`, the one project the manifest gives a fork, is checked.
+ *
+ * @returns A line for each set of conditions that leaves a file unformatted
+ */
+const formatProblems = () => {
+    const names = Object.keys(readManifest().conditions);
+    const modules = 'leyman/main/node_modules';
+    return [names, ...names.map(name => [name])].flatMap(set => {
+        const fork = mkdtempSync(path.join(tempRoot, 'fork-manifest-format-'));
+        try {
+            apply({ conditions: set, to: fork, extraPackages: [samplePackage] });
+            symlinkSync(path.join(to, modules), path.join(fork, modules));
+            // eslint-disable-next-line sonarjs/no-os-command-from-path -- the fork's own Biome, first on `env.PATH`
+            const { status, stderr, stdout } = spawnSync('biome', ['format', '.'], {
+                cwd: path.join(fork, 'leyman/main'),
+                encoding: 'utf8',
+                env,
+            });
+            return status === 0 ? [] : `Unformatted with ${set.join(', ')}:\n${stdout}${stderr}`;
+        } finally {
+            rmSync(fork, { force: true, recursive: true });
+        }
+    });
+};
+
 try {
     const { files } = apply({ conditions, to, extraPackages: [samplePackage] });
     const sinceApply = drift(to);
@@ -119,6 +148,10 @@ try {
 
     run('Git', 'git', 'init', '--quiet');
     run('Install', 'pnpm', 'install', '--no-frozen-lockfile');
+    const unformatted = formatProblems();
+    if (unformatted.length > 0) {
+        throw new Error(unformatted.join('\n'));
+    }
     // With auto-fix, because import order depends on what is in the workspace, and the sample's imports just moved to npm
     run('Verify', 'nx', 'run-many', '-t', 'verify', '-c', 'fix', '--outputStyle', 'static');
     // The lifecycle targets the manifest cut down must be exactly what the fork's own lifecycle.json generates
