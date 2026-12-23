@@ -52,14 +52,20 @@ Renders the JSON Schema document. The result should be immediately passed to a v
 
 The output is deterministic: the same schema always renders the same JSON, and `$defs` (like `components()`) are sorted by name rather than by where they are used. Committed schema or OpenAPI files only change when the schema does.
 
-| Parameter         | Type      | Default                                                   | Description                                                                                                                                                                                                                                                                |
-| ----------------- | --------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `openApi30`       | `boolean` | `false`                                                   | Output a JSON Schema compliant with OpenAPI 3.0. Keywords 3.0 lacks are rewritten where possible, and dropped otherwise, so the schema may accept more than its 2020-12 form. The [OpenAPI 3.0 column](/packages/juniper/reference/schemas) lists which keywords are kept. |
-| `id`              | `string`  | —                                                         | Value to place in the `$id` field of the document.                                                                                                                                                                                                                         |
-| `schema`          | `boolean` | `false`                                                   | Include the draft as the `$schema` property.                                                                                                                                                                                                                               |
-| `definitionsPath` | `string`  | `'#/$defs/'` (`'#/components/schemas/'` with `openApi30`) | `$ref` prefix for [defined](/packages/juniper/guides/reusing-schemas) schemas. Only `#/$defs/` is embedded in the output; use `components()` for other paths.                                                                                                              |
+| Parameter         | Type      | Default                                                   | Description                                                                                                                                                                                                                                                                                |
+| ----------------- | --------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `openApi30`       | `boolean` | `false`                                                   | Output a JSON Schema compliant with OpenAPI 3.0. Keywords 3.0 lacks are rewritten where possible, and dropped otherwise, so the schema may accept more than its 2020-12 form, and never less. The [OpenAPI 3.0 column](/packages/juniper/reference/schemas) lists which keywords are kept. |
+| `id`              | `string`  | —                                                         | Value to place in the `$id` field of the document.                                                                                                                                                                                                                                         |
+| `schema`          | `boolean` | `false`                                                   | Include the draft as the `$schema` property.                                                                                                                                                                                                                                               |
+| `definitionsPath` | `string`  | `'#/$defs/'` (`'#/components/schemas/'` with `openApi30`) | `$ref` prefix for [defined](/packages/juniper/guides/reusing-schemas) schemas. Only `#/$defs/` is embedded in the output; use `components()` for other paths.                                                                                                                              |
 
 **Returns** `JsonSchema<T>`, or `OpenApi30JsonSchema<T>` when `openApi30` is `true` — the rendered JSON Schema document.
+
+To compile the output with Ajv yourself in strict mode, turn off three of its checks, which reject valid JSON Schema that Juniper builds. [Juniper Validator](/packages/juniper-validator/) does this for you:
+
+- `strictTuples: false`, for open tuples: `arraySchema().prefixItem(...)`.
+- `allowMatchingProperties: true`, for a property that is in `properties` and also matches a `patternProperties` pattern.
+- `strictRequired: false`, for a `required` property that `properties` doesn't name.
 
 ## `['~standard']`
 
@@ -96,7 +102,9 @@ Prefer [`.define(name)`](/packages/juniper/guides/reusing-schemas) for schemas y
 | --------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `path`    | `string` | —       | Required. Path to where the schema is actually stored in the document. Final document structure is implementation-specific and not verifiable. |
 
-If referencing a JSON Schema entirely outside of Juniper's control, use `ref` on a `CustomSchema`. Otherwise it is designed for instances where common schemas are pulled into a reusable section, such as [OpenAPI's `components`](https://swagger.io/docs/specification/components/).
+The referenced schema keeps every constraint it has, since keywords beside a `$ref` can only add to it. Removing one after `ref` (`.ref(path).maxLength(null)`) makes `toJSON()` throw, so remove it first.
+
+To reference a JSON Schema entirely outside of Juniper's control, use `customSchema({ $ref: '...' })`. `ref` is designed for instances where common schemas are pulled into a reusable section, such as [OpenAPI's `components`](https://swagger.io/docs/specification/components/).
 
 ```ts
 import { stringSchema, objectSchema } from 'juniper';

@@ -18,7 +18,7 @@ schema.toJSON({ openApi30: true });
 // { type: 'string', nullable: true }
 ```
 
-Keywords that 3.0 lacks are converted where possible. For example, `if`/`then`/`else` and `dependentRequired` become `anyOf` branches. Keywords with no 3.0 equivalent, like `contains`, are dropped, so the 3.0 schema may accept more than the 2020-12 one. The [schema reference](/packages/juniper/reference/schemas) lists which keywords each version supports.
+Keywords that 3.0 lacks are converted where possible. For example, `if`/`then`/`else` and `dependentRequired` become `anyOf` branches. Keywords with no 3.0 equivalent, like `contains`, are dropped, so the 3.0 schema may accept more than the 2020-12 one, and never less. A `not` around a schema that loses a keyword would accept less, so it is left out too, as is the `then` of an `if` on one. A `oneOf` whose branches could then overlap becomes an `anyOf`. The [schema reference](/packages/juniper/reference/schemas) lists which keywords each version supports.
 
 ## Typed output
 

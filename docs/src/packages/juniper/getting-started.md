@@ -163,7 +163,7 @@ And schemas that can never match, like an object that must also be a string, are
 // @errors: 2345
 import { objectSchema, stringSchema } from 'juniper';
 
-objectSchema().allOf([stringSchema()]);
+objectSchema().allOf(stringSchema());
 ```
 
 ::: warning

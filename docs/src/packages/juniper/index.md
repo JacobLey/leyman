@@ -33,7 +33,7 @@ Hover over any identifier in the examples on this site to see its inferred type.
 
 - `SchemaType<typeof schema>` gives a schema's TypeScript type, so you write the shape once and there is nothing to keep in sync.
 - Each schema type only exposes the keywords that apply to it. `maxLength` on an array, or a `required` key missing from `properties`, fails to build instead of quietly changing what the schema accepts.
-- Emitted schemas pass [Ajv's strict mode](https://ajv.js.org/strict-mode.html), and render the same JSON every time, so a committed spec only changes when a schema does.
+- Emitted schemas pass [Ajv's strict mode](https://ajv.js.org/strict-mode.html), with [three of its checks off](/packages/juniper/reference/api#tojson-options) that reject valid JSON Schema. They render the same JSON every time, so a committed spec only changes when a schema does.
 - One definition renders as JSON Schema 2020-12 (also used by OpenAPI 3.1) or as OpenAPI 3.0. Keywords 3.0 lacks are rewritten where possible, and dropped otherwise.
 - Every schema implements [Standard JSON Schema](https://standardschema.dev/), so tools that accept it can take Juniper schemas directly.
 - `.define('User')` emits a schema as a `$ref` and adds it to `$defs` or OpenAPI `components` for you.

@@ -246,7 +246,11 @@ Accepts arbitrary JSON Schema content. TypeScript type is provided via the gener
 ```ts
 import { customSchema } from 'juniper';
 
-const mySchema = customSchema<{ foo: string }>({ foo: { type: 'string' } });
+const mySchema = customSchema<{ foo: string }>({
+    type: 'object',
+    properties: { foo: { type: 'string' } },
+    required: ['foo'],
+});
 ```
 
 Use `CustomSchema` when integrating with pre-existing JSON Schemas or adopting Juniper incrementally. Its use is discouraged in greenfield code.

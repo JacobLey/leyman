@@ -16,7 +16,7 @@ Juniper is a JSON Schema generator that focuses on solving two problems:
 1. Writing strict and maintainable JSON Schemas.
 2. Using those enforced schemas as TypeScript types.
 
-Each schema type (`objectSchema()`, `arraySchema()`, ...) only exposes the keywords that apply to it, so mistakes like the ones above fail to compile. The schemas it emits pass [Ajv's strict mode](https://ajv.js.org/strict-mode.html). `SchemaType<typeof schema>` is the TypeScript type of the data a schema accepts, so the schema is the only place the shape is written down.
+Each schema type (`objectSchema()`, `arraySchema()`, ...) only exposes the keywords that apply to it, so mistakes like the ones above fail to compile. The schemas it emits pass [Ajv's strict mode](https://ajv.js.org/strict-mode.html), with [three of its checks off](#tojsonoptions) that reject valid JSON Schema. `SchemaType<typeof schema>` is the TypeScript type of the data a schema accepts, so the schema is the only place the shape is written down.
 
 Other features:
 
@@ -177,8 +177,8 @@ The above code fails TypeScript validation. It does not necessarily fail at runt
 TypeScript's errors for these don't say what to change:
 
 - **Enum values need `as const`.** `enumSchema({ enum: ['a', 'b'] })` is typed `string`, not `'a' | 'b'`. Write `enumSchema({ enum: ['a', 'b'] as const })`.
-- **`required` needs literal keys.** `const keys = ['id']; objectSchema({ properties, required: keys })` fails with `Type 'string[]' is not assignable to type '"id"[]'`. Write `required: ['id']` in place, or declare the variable `as const`.
-- **`Schema<T>` cannot be nested.** `Schema<T>` is for accepting a schema and rendering it (`toJSON`, `components`, `serializeSpec`, `anyOf`). Inside `properties`, `arraySchema(...)` or other builders, `const item: Schema<Item> = ...; arraySchema(item)` fails with `Type 'Schema<Item>' is missing the following properties from type 'AbstractSchema<...>'`. Annotate a schema you'll build on as `NestableSchema<Item>`, or keep its inferred type.
+- **`required` needs literal keys.** `const keys = ['id']; objectSchema({ properties, required: keys })` fails with `Type 'string[]' is not assignable to type 'readonly "id"[]'`. Write `required: ['id']` in place, or declare the variable `as const`.
+- **`Schema<T>` cannot be nested.** `Schema<T>` is for accepting a schema and rendering it (`toJSON`, `components`, `serializeSpec`, `anyOf`). Inside `properties`, `arraySchema(...)` or other builders, `const item: Schema<Item> = ...; objectSchema({ properties: { item } })` fails with `Type 'Schema<Item>' is missing the following properties from type 'AbstractSchema<...>'`, and `arraySchema(item)` with `No overload matches this call`. Annotate a schema you'll build on as `NestableSchema<Item>`, or keep its inferred type.
 - **`SchemaType` is the validated shape, not your class.** Dates are strings (`stringSchema({ format: 'date-time' })` is `string`), and with `exactOptionalPropertyTypes` an optional property cannot be `undefined`.
 - **`EnumSchema` has no `nullable()`** (it is typed `never`, so calling it reports `This expression is not callable`). Put `null` in the enum, or use `mergeSchema().anyOf([enumSchema(...), nullSchema()])`.
 
@@ -514,14 +514,22 @@ The output is deterministic: the same schema always renders the same JSON, and `
 
 **Parameters**
 
-| Parameter         | Type      | Default                                                   | Description                                                                                                                                                                                                                                                    |
-| ----------------- | --------- | --------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `openApi30`       | `boolean` | `false`                                                   | Output a JSON Schema compliant with OpenAPI 3.0. Keywords 3.0 lacks are rewritten where possible, and dropped otherwise, so the schema may accept more than its 2020-12 form. The OpenAPI 3.0 column of each [schema](#schemas) lists which keywords are kept. |
-| `id`              | `string`  | —                                                         | Value to place in the `$id` field of the document.                                                                                                                                                                                                             |
-| `schema`          | `boolean` | `false`                                                   | Include the draft as the `$schema` property.                                                                                                                                                                                                                   |
-| `definitionsPath` | `string`  | `'#/$defs/'` (`'#/components/schemas/'` with `openApi30`) | `$ref` prefix for [defined](#reusing-schemas-with-define) schemas. Only `#/$defs/` is embedded in the output; use `components()` for other paths.                                                                                                              |
+| Parameter         | Type      | Default                                                   | Description                                                                                                                                                                                                                                                                    |
+| ----------------- | --------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `openApi30`       | `boolean` | `false`                                                   | Output a JSON Schema compliant with OpenAPI 3.0. Keywords 3.0 lacks are rewritten where possible, and dropped otherwise, so the schema may accept more than its 2020-12 form, and never less. The OpenAPI 3.0 column of each [schema](#schemas) lists which keywords are kept. |
+| `id`              | `string`  | —                                                         | Value to place in the `$id` field of the document.                                                                                                                                                                                                                             |
+| `schema`          | `boolean` | `false`                                                   | Include the draft as the `$schema` property.                                                                                                                                                                                                                                   |
+| `definitionsPath` | `string`  | `'#/$defs/'` (`'#/components/schemas/'` with `openApi30`) | `$ref` prefix for [defined](#reusing-schemas-with-define) schemas. Only `#/$defs/` is embedded in the output; use `components()` for other paths.                                                                                                                              |
 
 **Returns** `JsonSchema<T>`, or `OpenApi30JsonSchema<T>` when `openApi30` is `true` — the rendered JSON Schema document.
+
+In OpenAPI 3.0, a schema that loses a keyword accepts more, so whatever negates it would accept less. A `not` of such a schema is left out too, as is the `then` of an `if` on one, and a `oneOf` whose branches could then overlap becomes an `anyOf`.
+
+To compile the output with Ajv yourself in strict mode, turn off three of its checks, which reject valid JSON Schema that Juniper builds. [Juniper Validator](https://www.npmjs.com/package/juniper-validator) does this for you:
+
+- `strictTuples: false`, for open tuples: `arraySchema().prefixItem(...)`.
+- `allowMatchingProperties: true`, for a property that is in `properties` and also matches a `patternProperties` pattern.
+- `strictRequired: false`, for a `required` property that `properties` doesn't name.
 
 ---
 
@@ -564,7 +572,9 @@ Prefer [`.define(name)`](#reusing-schemas-with-define) for schemas you build wit
 | --------- | -------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
 | `path`    | `string` | —       | Required. Path to where the schema is actually stored in the document. Final document structure is implementation-specific and not verifiable. |
 
-If referencing a JSON Schema entirely outside of Juniper's control, use `ref` on a `CustomSchema`. Otherwise it is designed for instances where common schemas are pulled into a reusable section, such as [OpenAPI's `components`](https://swagger.io/docs/specification/components/).
+The referenced schema keeps every constraint it has, since keywords beside a `$ref` can only add to it. Removing one after `ref` (`.ref(path).maxLength(null)`) makes `toJSON()` throw, so remove it first.
+
+To reference a JSON Schema entirely outside of Juniper's control, use `customSchema({ $ref: '...' })`. `ref` is designed for instances where common schemas are pulled into a reusable section, such as [OpenAPI's `components`](https://swagger.io/docs/specification/components/).
 
 ```ts
 import { stringSchema, objectSchema } from 'juniper';
@@ -1128,7 +1138,11 @@ Accepts arbitrary JSON Schema content. TypeScript type is provided via the gener
 ```ts
 import { customSchema } from 'juniper';
 
-const mySchema = customSchema<{ foo: string }>({ foo: { type: 'string' } });
+const mySchema = customSchema<{ foo: string }>({
+    type: 'object',
+    properties: { foo: { type: 'string' } },
+    required: ['foo'],
+});
 ```
 
 Use `CustomSchema` when integrating with pre-existing JSON Schemas or adopting Juniper incrementally. Its use is discouraged in greenfield code.
